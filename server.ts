@@ -74,6 +74,18 @@ import {
   type BrainPreferenceProposal,
   type ProfileBrainPreferencesSnapshot,
 } from './server/brainPreferences.ts';
+import {
+  distillRulesFromScriptEdits,
+} from './server/scriptLearningService.ts';
+import {
+  deleteScriptPlaybookItem,
+  getScriptLearningContext,
+  inferStructureArchetype,
+  listScriptPlaybook,
+  recordScriptOutcomeMemory,
+  togglePinGoldenExemplar,
+  updateScriptPlaybookItem,
+} from './server/scriptPlaybookService.ts';
 
 function extractTaxonomySelectionFromBody(body: unknown): VideoTaxonomySelection | undefined {
   if (!body || typeof body !== 'object') return undefined;
@@ -359,12 +371,10 @@ import {
   validateUserGeminiApiKey,
   validateVertexInlineMediaBytes,
   type AiRouterTask,
-  type ChainStepStreamEvent,
 } from './src/services/aiRouter.ts';
 import {
   FOUR_HANDS_TOOL_DECLARATIONS,
   FOUR_HANDS_TOOL_NAME_SET,
-  MAX_CHAIN_STEPS,
   describeFourHandsToolStep,
   executeFourHandsToolCall,
   shouldEscalateToHydrogenSynthesis,
@@ -388,10 +398,6 @@ import {
   upsertAgentThread,
   type AgentLedgerMutationInput,
 } from './src/services/brain/agentMemoryService.ts';
-import {
-  distillAndPersistPerformanceRules,
-  type DistillPerformanceResult,
-} from './src/services/brain/performanceLearningService.ts';
 import { mergeCreatorMemory } from './src/services/creatorMemoryService.ts';
 import {
   createEmptyCreatorMemoryStore,
@@ -472,7 +478,6 @@ import {
 import { createStudioInspirationRouter } from './src/routes/studioInspirationRoutes.ts';
 import {
   generateBriefQuestions,
-  generateDynamicSlotSuggestions,
   generateIdeaLockedBriefSparks,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
@@ -481,19 +486,8 @@ import {
   normalizeFootageRealityKey,
   normalizeStoryAngleKey,
 } from './server/scriptBriefService.ts';
-import { compileStructureContract } from './server/structureCompilerService.ts';
-import { previewBlueprintInCreatorDna } from './server/blueprintPreviewService.ts';
-import {
-  MAX_ROUGH_CUT_AUDIO_BASE64_BYTES,
-  analyzeRoughCutAudio,
-} from './server/roughCutAnalyzeService.ts';
-import {
-  MAX_ROUGH_CUT_ASSEMBLE_PAYLOAD_BYTES,
-  assembleRoughCutClips,
-} from './server/roughCutAssembleService.ts';
 import { rankHookBankForBrief } from './server/hookBankRankService.ts';
 import type {
-  BlueprintPromptStructure,
   BriefDynamicQuestion,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
@@ -503,8 +497,6 @@ import type {
   ScriptBriefMode,
   SelectedHookBankItem,
   StoryAngleKey,
-  StructureContract,
-  StructureContractSourceType,
 } from './src/types/scriptBrief.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1403,6 +1395,7 @@ function isRateLimitedAiRoute(req: express.Request): boolean {
     '/api/admin/video-radar',
     '/api/sfx',
     '/api/image-notes',
+    '/api/scripts/playbook',
   ];
   return !bypassPrefixes.some((prefix) => p.startsWith(prefix));
 }
@@ -4794,14 +4787,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         !Array.isArray(body.existingBlueprint)
           ? (body.existingBlueprint as BriefReferenceBlueprint)
           : null;
-      const rawStructureContract =
-        body.structureContract &&
-        typeof body.structureContract === 'object' &&
-        !Array.isArray(body.structureContract) &&
-        Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
-        Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
-          ? (body.structureContract as StructureContract)
-          : null;
       const refreshSparksOnly = body.refreshSparksOnly === true;
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
@@ -4818,7 +4803,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         initialIdea,
         avoidRecentAngles,
         existingBlueprint,
-        structureContract: rawStructureContract,
         refreshSparksOnly,
         creatorDna,
       });
@@ -4877,14 +4861,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
             .map((item) => item.trim().slice(0, 180))
             .slice(0, 24)
         : undefined;
-      const structureContract =
-        body.structureContract &&
-        typeof body.structureContract === 'object' &&
-        !Array.isArray(body.structureContract) &&
-        Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
-        Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
-          ? (body.structureContract as StructureContract)
-          : null;
       const creatorDna = buildBrainDnaInputFromRequest(req);
 
       const result = await generateIdeaLockedBriefSparks({
@@ -4896,7 +4872,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         videoGoal,
         angleKey,
         excludeSuggestions,
-        structureContract,
         creatorDna,
       });
 
@@ -4910,178 +4885,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       return res.status(status).json({ ok: false, error: message, code, retryable: true });
     }
   });
-
-  // 3-brief-compile-structure. Universal Dynamic Structure Compiler (Blueprint 0ms / Vault & Custom gemini-3.8-flash low thinking)
-  app.post(
-    '/api/scripts/compile-structure',
-    requireVerifiedUserOrGuest,
-    async (req: AuthRequest, res) => {
-      try {
-        const verifiedUserId = String(
-          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
-        ).trim();
-        if (!verifiedUserId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
-        }
-
-        const body =
-          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as Record<string, unknown>)
-            : {};
-
-        const rawSourceType = typeof body.sourceType === 'string' ? body.sourceType.trim() : '';
-        if (
-          rawSourceType !== 'blueprint' &&
-          rawSourceType !== 'vault_reel' &&
-          rawSourceType !== 'custom_reference'
-        ) {
-          return res.status(400).json({
-            ok: false,
-            error: 'sourceType must be "blueprint", "vault_reel", or "custom_reference".',
-          });
-        }
-
-        const brainIdentity = resolveBrainRequestIdentity(req);
-        const bodyProfileId =
-          typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
-        const resolvedProfileId =
-          bodyProfileId && bodyProfileId !== 'default'
-            ? bodyProfileId
-            : brainIdentity.profileId || bodyProfileId || 'default';
-
-        const blueprintId =
-          typeof body.blueprintId === 'string' ? body.blueprintId.trim().slice(0, 80) : undefined;
-        const referenceReel =
-          body.referenceReel &&
-          typeof body.referenceReel === 'object' &&
-          !Array.isArray(body.referenceReel)
-            ? (body.referenceReel as BriefReferenceReelInput)
-            : null;
-        const referenceBlueprint =
-          body.referenceBlueprint &&
-          typeof body.referenceBlueprint === 'object' &&
-          !Array.isArray(body.referenceBlueprint)
-            ? (body.referenceBlueprint as BriefReferenceBlueprint)
-            : null;
-        const customStructureText =
-          typeof body.customStructureText === 'string'
-            ? body.customStructureText.trim().slice(0, 6000)
-            : undefined;
-        const creatorDna = buildBrainDnaInputFromRequest(req);
-
-        const result = await compileStructureContract({
-          userId: verifiedUserId,
-          profileId: resolvedProfileId,
-          sourceType: rawSourceType as StructureContractSourceType,
-          blueprintId,
-          referenceReel,
-          referenceBlueprint,
-          customStructureText,
-          creatorDna,
-        });
-
-        return res.json({ ok: true, ...result });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err || '');
-        if (/unknown blueprintId/i.test(msg)) {
-          return res.status(404).json({ ok: false, error: 'Blueprint not found.' });
-        }
-        const { status, message, code } = formatErrorMessage(err);
-        return res.status(status).json({ ok: false, error: message, code, retryable: true });
-      }
-    }
-  );
-
-  // 3-brief-slot-suggestions. Dynamic Tab 2 per-slot suggestions honoring Idea + StructureContract + Creator DNA + Hand 4B rules
-  app.post(
-    '/api/scripts/slot-suggestions',
-    requireVerifiedUserOrGuest,
-    async (req: AuthRequest, res) => {
-      try {
-        const verifiedUserId = String(
-          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
-        ).trim();
-        if (!verifiedUserId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
-        }
-
-        const body =
-          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as Record<string, unknown>)
-            : {};
-
-        const idea = typeof body.idea === 'string' ? body.idea.trim().slice(0, 320) : '';
-        if (!idea) {
-          return res.status(400).json({ ok: false, error: 'idea is required.' });
-        }
-
-        const rawContract =
-          body.structureContract &&
-          typeof body.structureContract === 'object' &&
-          !Array.isArray(body.structureContract) &&
-          Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
-          Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
-            ? (body.structureContract as StructureContract)
-            : null;
-        if (!rawContract || rawContract.requiredSlots.length === 0) {
-          return res.status(400).json({
-            ok: false,
-            error: 'structureContract with requiredSlots is required.',
-          });
-        }
-
-        const brainIdentity = resolveBrainRequestIdentity(req);
-        const bodyProfileId =
-          typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
-        const resolvedProfileId =
-          bodyProfileId && bodyProfileId !== 'default'
-            ? bodyProfileId
-            : brainIdentity.profileId || bodyProfileId || 'default';
-
-        const targetLength = normalizeBriefDurationSec(body.targetLength) ?? 35;
-        const deliveryFormat =
-          typeof body.deliveryFormat === 'string'
-            ? body.deliveryFormat.trim().slice(0, 120)
-            : undefined;
-        const videoGoal =
-          typeof body.videoGoal === 'string' ? body.videoGoal.trim().slice(0, 120) : undefined;
-        const excludeBySlot =
-          body.excludeBySlot &&
-          typeof body.excludeBySlot === 'object' &&
-          !Array.isArray(body.excludeBySlot)
-            ? Object.fromEntries(
-                Object.entries(body.excludeBySlot as Record<string, unknown>)
-                  .filter(([, v]) => Array.isArray(v))
-                  .map(([k, v]) => [
-                    k.slice(0, 64),
-                    (v as unknown[])
-                      .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-                      .map((s) => s.trim().slice(0, 180))
-                      .slice(0, 12),
-                  ])
-              )
-            : undefined;
-        const creatorDna = buildBrainDnaInputFromRequest(req);
-
-        const result = await generateDynamicSlotSuggestions({
-          userId: verifiedUserId,
-          profileId: resolvedProfileId,
-          idea,
-          structureContract: rawContract,
-          targetLength,
-          deliveryFormat,
-          videoGoal,
-          excludeBySlot,
-          creatorDna,
-        });
-
-        return res.json(result);
-      } catch (err) {
-        const { status, message, code } = formatErrorMessage(err);
-        return res.status(status).json({ ok: false, error: message, code, retryable: true });
-      }
-    }
-  );
 
   // 3-brief-hook-rank. Real-time context-aware Hook Bank ranking for Q4 ("Opening Hook Angle")
   app.post('/api/scripts/rank-hook-bank', async (req: AuthRequest, res) => {
@@ -5151,260 +4954,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       return res.status(status).json({ ok: false, error: message, code, retryable: true });
     }
   });
-
-  // 3-brief-blueprint-preview. Fast Creator-DNA beat adaptation preview using Vertex AI gemini-3.8-flash (low thinking)
-  app.post(
-    '/api/scripts/blueprint-dna-preview',
-    requireVerifiedUserOrGuest,
-    async (req: AuthRequest, res) => {
-      try {
-        const verifiedUserId = String(
-          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
-        ).trim();
-        if (!verifiedUserId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
-        }
-
-        const body =
-          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as Record<string, unknown>)
-            : {};
-
-        const blueprintId =
-          typeof body.blueprintId === 'string' ? body.blueprintId.trim().slice(0, 80) : '';
-        if (!blueprintId) {
-          return res.status(400).json({ ok: false, error: 'blueprintId is required.' });
-        }
-
-        const brainIdentity = resolveBrainRequestIdentity(req);
-        const bodyProfileId =
-          typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
-        const resolvedProfileId =
-          bodyProfileId && bodyProfileId !== 'default'
-            ? bodyProfileId
-            : brainIdentity.profileId || bodyProfileId || 'default';
-        const creatorDna = buildBrainDnaInputFromRequest(req);
-
-        const result = await previewBlueprintInCreatorDna({
-          userId: verifiedUserId,
-          profileId: resolvedProfileId,
-          blueprintId,
-          creatorDna,
-        });
-
-        return res.json(result);
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err || '');
-        if (/unknown proven blueprintId/i.test(errMsg)) {
-          return res.status(404).json({ ok: false, error: 'Blueprint not found.' });
-        }
-        const { status, message, code } = formatErrorMessage(err);
-        return res.status(status).json({ ok: false, error: message, code, retryable: true });
-      }
-    }
-  );
-
-  // 3-brief-rough-cut-analyze. Aligns compact 16kHz mono WAV audio against active script beats via Vertex AI gemini-3.8-flash (low thinking, 35s timeout)
-  app.post(
-    '/api/scripts/rough-cut-analyze',
-    requireVerifiedUserOrGuest,
-    async (req: AuthRequest, res) => {
-      req.setTimeout(45_000);
-      res.setTimeout(45_000);
-      try {
-        const verifiedUserId = String(
-          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
-        ).trim();
-        if (!verifiedUserId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
-        }
-
-        const body =
-          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as Record<string, unknown>)
-            : {};
-
-        const rawAudioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
-        if (!rawAudioBase64 || rawAudioBase64.length < 120) {
-          return res.status(400).json({
-            ok: false,
-            error: 'Extracted 16 kHz mono audio payload is required.',
-          });
-        }
-        if (Buffer.byteLength(rawAudioBase64, 'utf8') > MAX_ROUGH_CUT_AUDIO_BASE64_BYTES) {
-          return res.status(413).json({
-            ok: false,
-            error: 'Audio payload exceeds 15 MB limit. Trim clip under ~7 minutes and retry.',
-          });
-        }
-
-        const mimeType =
-          typeof body.mimeType === 'string' && body.mimeType.trim()
-            ? body.mimeType.trim().slice(0, 40)
-            : 'audio/wav';
-        const durationSec = Number(body.durationSec);
-        if (!Number.isFinite(durationSec) || durationSec <= 0) {
-          return res.status(400).json({ ok: false, error: 'Valid positive durationSec is required.' });
-        }
-
-        const scriptTitle =
-          typeof body.scriptTitle === 'string' ? body.scriptTitle.trim().slice(0, 140) : 'Untitled Script';
-
-        const beats = Array.isArray(body.beats)
-          ? (body.beats as Array<Record<string, unknown>>).slice(0, 24).map((b, idx) => ({
-              index: Number.isFinite(Number(b?.index)) ? Math.round(Number(b.index)) : idx + 1,
-              label: typeof b?.label === 'string' ? b.label : `Beat ${idx + 1}`,
-              spokenText: typeof b?.spokenText === 'string' ? b.spokenText : '',
-            }))
-          : [];
-
-        const existingSilences = Array.isArray(body.existingSilences)
-          ? (body.existingSilences as Array<Record<string, unknown>>)
-              .slice(0, 80)
-              .map((s) => ({
-                startSec: Number(s?.startSec) || 0,
-                endSec: Number(s?.endSec) || 0,
-              }))
-              .filter((s) => s.endSec > s.startSec)
-          : [];
-
-        const result = await analyzeRoughCutAudio({
-          audioBase64: rawAudioBase64,
-          mimeType,
-          durationSec,
-          scriptTitle,
-          beats,
-          existingSilences,
-        });
-
-        return res.json(result);
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err || '');
-        if (/PAYLOAD_TOO_LARGE/i.test(errMsg)) {
-          return res.status(413).json({ ok: false, error: 'Extracted audio exceeds 15 MB limit.' });
-        }
-        if (/INVALID_AUDIO_PAYLOAD/i.test(errMsg)) {
-          return res.status(400).json({ ok: false, error: 'Extracted mono audio is invalid.' });
-        }
-        return res.json({
-          ok: false,
-          segments: [],
-          captionCues: [],
-          bestTakeSummary: '',
-          missingBeats: [],
-          error: 'AI alignment failed — local silence cuts remain ready.',
-          fallbackToLocalSilence: true,
-        });
-      }
-    }
-  );
-
-  // 3-brief-rough-cut-assemble. Multi-clip beat-ordered assembly & B-roll cutaway placement via Vertex AI gemini-3.8-flash (low thinking, <= 15 MB)
-  app.post(
-    '/api/scripts/rough-cut-assemble',
-    requireVerifiedUserOrGuest,
-    async (req: AuthRequest, res) => {
-      req.setTimeout(45_000);
-      res.setTimeout(45_000);
-      try {
-        const verifiedUserId = String(
-          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
-        ).trim();
-        if (!verifiedUserId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
-        }
-
-        const contentLength = Number(req.headers['content-length'] || 0);
-        if (contentLength > MAX_ROUGH_CUT_ASSEMBLE_PAYLOAD_BYTES + 262_144) {
-          return res.status(413).json({
-            ok: false,
-            error: 'Multi-clip assembly payload exceeds 15 MB limit.',
-          });
-        }
-
-        const body =
-          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as Record<string, unknown>)
-            : {};
-
-        const rawClips = Array.isArray(body.clips)
-          ? (body.clips as Array<Record<string, unknown>>)
-          : [];
-        if (rawClips.length === 0) {
-          return res.status(400).json({
-            ok: false,
-            error: 'At least one clip is required for assembly.',
-          });
-        }
-
-        const scriptTitle =
-          typeof body.scriptTitle === 'string'
-            ? body.scriptTitle.trim().slice(0, 140)
-            : 'Untitled Script';
-
-        const beats = Array.isArray(body.beats)
-          ? (body.beats as Array<Record<string, unknown>>).slice(0, 24).map((b, idx) => ({
-              index: Number.isFinite(Number(b?.index)) ? Math.round(Number(b.index)) : idx + 1,
-              label: typeof b?.label === 'string' ? b.label : `Beat ${idx + 1}`,
-              spokenText: typeof b?.spokenText === 'string' ? b.spokenText : '',
-            }))
-          : [];
-
-        const clips = rawClips.slice(0, 16).map((c, idx) => ({
-          clipId: typeof c?.clipId === 'string' && c.clipId.trim() ? c.clipId.trim() : `clip-${idx}`,
-          fileName: typeof c?.fileName === 'string' ? c.fileName : `clip-${idx + 1}.mp4`,
-          durationSec: Number(c?.durationSec) || 10,
-          role: (c?.role === 'broll' || c?.role === 'talking_head' ? c.role : 'auto') as
-            | 'auto'
-            | 'talking_head'
-            | 'broll',
-          speechSegments: Array.isArray(c?.speechSegments)
-            ? (c.speechSegments as Array<Record<string, unknown>>)
-                .slice(0, 60)
-                .map((s) => ({
-                  startSec: Number(s?.startSec) || 0,
-                  endSec: Number(s?.endSec) || 0,
-                }))
-                .filter((s) => s.endSec > s.startSec)
-            : [],
-          ...(typeof c?.audioBase64 === 'string' && c.audioBase64.trim()
-            ? { audioBase64: c.audioBase64.trim() }
-            : {}),
-          ...(typeof c?.mimeType === 'string' && c.mimeType.trim()
-            ? { mimeType: c.mimeType.trim().slice(0, 40) }
-            : {}),
-        }));
-
-        const result = await assembleRoughCutClips({
-          scriptTitle,
-          beats,
-          clips,
-        });
-
-        return res.json(result);
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err || '');
-        if (/PAYLOAD_TOO_LARGE/i.test(errMsg)) {
-          return res.status(413).json({
-            ok: false,
-            error: 'Multi-clip audio payload exceeds 15 MB limit.',
-          });
-        }
-        if (/INVALID_CLIPS_PAYLOAD/i.test(errMsg)) {
-          return res.status(400).json({ ok: false, error: errMsg });
-        }
-        return res.json({
-          ok: false,
-          assembledSegments: [],
-          brollOverlays: [],
-          assemblySummary: '',
-          missingBeats: [],
-          error: 'AI multi-clip assembly failed — local sequence assembly remains ready.',
-          fallbackToLocal: true,
-        });
-      }
-    }
-  );
 
   // 3-brief-b. Generate validated DNA-adapted script from Interactive Creative Brief answers
   app.post('/api/scripts/generate-from-brief', async (req: AuthRequest, res) => {
@@ -5528,32 +5077,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
           ? body.mustIncludeLine.trim().slice(0, 320)
           : undefined;
 
-      const blueprintId =
-        typeof body.blueprintId === 'string' && body.blueprintId.trim()
-          ? body.blueprintId.trim().slice(0, 80)
-          : undefined;
-      const rawBpStruct =
-        body.blueprintStructure &&
-        typeof body.blueprintStructure === 'object' &&
-        !Array.isArray(body.blueprintStructure)
-          ? (body.blueprintStructure as BlueprintPromptStructure)
-          : null;
-      const blueprintStructure =
-        rawBpStruct &&
-        typeof rawBpStruct.blueprintId === 'string' &&
-        Array.isArray(rawBpStruct.beats) &&
-        rawBpStruct.beats.length > 0
-          ? rawBpStruct
-          : null;
-      const rawStructureContract =
-        body.structureContract &&
-        typeof body.structureContract === 'object' &&
-        !Array.isArray(body.structureContract) &&
-        Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
-        Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
-          ? (body.structureContract as StructureContract)
-          : null;
-
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
         profileId && profileId !== 'default'
@@ -5567,9 +5090,6 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         mode: rawMode as ScriptBriefMode,
         referenceReel,
         referenceBlueprint,
-        blueprintId,
-        blueprintStructure,
-        structureContract: rawStructureContract,
         answers,
         hookSelectionMode,
         selectedHookBankItem,
@@ -6198,8 +5718,27 @@ CURRENT TARGET BEAT:
 CREATOR REWRITE INSTRUCTION:
 "${instruction.trim()}"`;
 
+      const beatArchetype = inferStructureArchetype({
+        structureArchetype: typeof script.structureArchetype === 'string' ? script.structureArchetype : undefined,
+        title: typeof script.title === 'string' ? script.title : undefined,
+        category: typeof script.category === 'string' ? script.category : undefined,
+        format: typeof script.productionFormat === 'string' ? script.productionFormat : undefined,
+      });
+      const beatPlaybookCtx = beatIdentity.userId
+        ? await getScriptLearningContext({
+            userId: beatIdentity.userId,
+            profileId: beatIdentity.profileId,
+            structureArchetype: beatArchetype,
+            format: typeof script.productionFormat === 'string' ? script.productionFormat : 'talking_head',
+            trackRetrieval: false,
+          }).catch(() => null)
+        : null;
+      const promptWithPlaybook = beatPlaybookCtx?.promptBlock
+        ? `${prompt}\n\n${beatPlaybookCtx.promptBlock}`
+        : prompt;
+
       const parsed = await generateStructuredJson({
-        prompt,
+        prompt: promptWithPlaybook,
         task: 'rewrite-beat',
         ecoMode: Boolean(ecoMode),
         responseSchema: {
@@ -6530,69 +6069,6 @@ ${beatContextLines}`;
     }
   });
 
-  // 4a-2. Closed-Loop Brain Performance Learning — distill verified post-publish logs into Brain episodic rules
-  app.post('/api/scripts/performance-learn', requireVerifiedUserOrGuest, async (req, res) => {
-    try {
-      const identity = resolveBrainRequestIdentity(req);
-      if (!identity.userId) {
-        return res.status(401).json({ ok: false, error: 'Authentication required.' });
-      }
-      const {
-        scriptId,
-        scriptTitle,
-        scriptText,
-        hookText,
-        outcome,
-        views,
-        likes,
-        comments,
-        saves,
-        shares,
-        followersGained,
-        retentionRatePercent,
-        creatorLesson,
-        creatorNotes,
-      } = req.body ?? {};
-
-      const safeOutcome: 'untested' | 'banger' | 'solid' | 'flop' =
-        outcome === 'banger' || outcome === 'solid' || outcome === 'flop' ? outcome : 'untested';
-
-      const result = await distillAndPersistPerformanceRules({
-        userId: identity.userId,
-        profileId: identity.profileId,
-        scriptId: typeof scriptId === 'string' ? scriptId.trim().slice(0, 120) : undefined,
-        scriptTitle: typeof scriptTitle === 'string' ? scriptTitle.trim().slice(0, 180) : 'Analyzed Script',
-        scriptText: typeof scriptText === 'string' ? scriptText.slice(0, 6000) : '',
-        hookText: typeof hookText === 'string' ? hookText.slice(0, 400) : undefined,
-        outcome: safeOutcome,
-        views: typeof views === 'number' && Number.isFinite(views) ? views : undefined,
-        likes: typeof likes === 'number' && Number.isFinite(likes) ? likes : undefined,
-        comments: typeof comments === 'number' && Number.isFinite(comments) ? comments : undefined,
-        saves: typeof saves === 'number' && Number.isFinite(saves) ? saves : undefined,
-        shares: typeof shares === 'number' && Number.isFinite(shares) ? shares : undefined,
-        followersGained:
-          typeof followersGained === 'number' && Number.isFinite(followersGained)
-            ? followersGained
-            : undefined,
-        retentionRatePercent:
-          typeof retentionRatePercent === 'number' && Number.isFinite(retentionRatePercent)
-            ? retentionRatePercent
-            : undefined,
-        creatorLesson:
-          typeof creatorLesson === 'string'
-            ? creatorLesson.trim().slice(0, 400)
-            : typeof creatorNotes === 'string'
-              ? creatorNotes.trim().slice(0, 400)
-              : undefined,
-      });
-
-      return res.json(result);
-    } catch (err) {
-      const { status, message } = formatErrorMessage(err);
-      return res.status(status).json({ ok: false, error: message });
-    }
-  });
-
   // 4b. AI Script Performance Analyzer — Dissect a winning or flopped script so AI learns what works while preserving the 6-beat structure
   app.post('/api/scripts/analyze-performance', async (req, res) => {
     try {
@@ -6819,33 +6295,65 @@ RETURN STRICT JSON WITH:
         return out;
       };
 
-      const analyzeIdentity = resolveBrainRequestIdentity(req);
-      let distillResult: DistillPerformanceResult | null = null;
-      if (analyzeIdentity.userId && safeOutcome !== 'untested') {
-        try {
-          distillResult = await distillAndPersistPerformanceRules({
-            userId: analyzeIdentity.userId,
-            profileId: analyzeIdentity.profileId,
-            scriptId:
-              typeof req.body?.scriptId === 'string' ? req.body.scriptId.trim().slice(0, 120) : undefined,
-            scriptTitle: safeTitle,
-            scriptText: cleanScript,
-            outcome: safeOutcome,
-            views: hasViews ? views : undefined,
-            likes: hasLikes ? likes : undefined,
-            comments:
-              typeof req.body?.comments === 'number' && Number.isFinite(req.body.comments)
-                ? req.body.comments
-                : undefined,
-            saves: hasSaves ? saves : undefined,
-            shares: hasShares ? shares : undefined,
-            followersGained: hasFollowers ? followersGained : undefined,
-            retentionRatePercent: hasRetention ? retentionRatePercent : undefined,
-            creatorLesson: typeof creatorNotes === 'string' ? creatorNotes.trim().slice(0, 400) : undefined,
-          });
-        } catch {
-          distillResult = null;
-        }
+      const scrubbedVerdict = scrubUnsuppliedMetricClaims(String(parsed.verdictSummary || ''));
+      const scrubbedWhatWorked = Array.isArray(parsed.whatWorked)
+        ? parsed.whatWorked.map((s) => scrubUnsuppliedMetricClaims(String(s)))
+        : [];
+      const scrubbedWhatDidNotWork = Array.isArray(parsed.whatDidNotWork)
+        ? parsed.whatDidNotWork.map((s) => scrubUnsuppliedMetricClaims(String(s)))
+        : [];
+      const scrubbedReusableRules = Array.isArray(parsed.reusableRulesForAI)
+        ? parsed.reusableRulesForAI.map((s) => scrubUnsuppliedMetricClaims(String(s)))
+        : [];
+
+      // Self-Teaching Outcome Loop: strictly gated on verified real metrics (NEVER writes for Untested / 0-metric drafts)
+      const outcomeIdentity = resolveBrainRequestIdentity(req);
+      if (outcomeIdentity.userId && safeOutcome !== 'untested' && hasAnyMetric) {
+        const rawBody = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+        const bodyBeats = Array.isArray(rawBody.beats)
+          ? (rawBody.beats as Array<Record<string, unknown>>)
+          : cleanScript
+              .split(/\n{2,}/)
+              .filter(Boolean)
+              .slice(0, 6)
+              .map((chunk, idx) => ({
+                section: `Beat ${idx + 1}`,
+                spokenScript: chunk.trim(),
+              }));
+        void recordScriptOutcomeMemory({
+          userId: outcomeIdentity.userId,
+          profileId: outcomeIdentity.profileId,
+          scriptId:
+            typeof rawBody.scriptId === 'string' && rawBody.scriptId.trim()
+              ? rawBody.scriptId.trim()
+              : `script-${Date.now()}`,
+          title: typeof title === 'string' && title.trim() ? title.trim() : 'Untitled Script',
+          structureArchetype:
+            typeof rawBody.structureArchetype === 'string' ? rawBody.structureArchetype : undefined,
+          format:
+            typeof rawBody.productionFormat === 'string'
+              ? rawBody.productionFormat
+              : typeof rawBody.format === 'string'
+                ? rawBody.format
+                : 'talking_head',
+          idealLength:
+            typeof rawBody.targetLength === 'string' ? rawBody.targetLength : '35-45s',
+          beats: bodyBeats,
+          outcome: safeOutcome,
+          metrics: {
+            views: hasViews ? Number(views) : 0,
+            likes: hasLikes ? Number(likes) : 0,
+            saves: hasSaves ? Number(saves) : 0,
+            shares: hasShares ? Number(shares) : 0,
+            followersGained: hasFollowers ? Number(followersGained) : 0,
+          },
+          reusableRules: scrubbedReusableRules,
+          whatDidNotWork: scrubbedWhatDidNotWork,
+          whyItWorked: scrubbedVerdict,
+          appliedRuleIds: Array.isArray(rawBody.appliedRuleIds)
+            ? (rawBody.appliedRuleIds as string[])
+            : [],
+        }).catch(() => {});
       }
 
       return res.json({
@@ -6854,24 +6362,261 @@ RETURN STRICT JSON WITH:
         aiCalls: cachedLearning.cached ? 0 : 1,
         outcome: safeOutcome,
         isHypothesisCheck: safeOutcome === 'untested',
-        verdictSummary: scrubUnsuppliedMetricClaims(String(parsed.verdictSummary || '')),
-        whatWorked: Array.isArray(parsed.whatWorked)
-          ? parsed.whatWorked.map((s) => scrubUnsuppliedMetricClaims(String(s)))
-          : [],
-        whatDidNotWork: Array.isArray(parsed.whatDidNotWork)
-          ? parsed.whatDidNotWork.map((s) => scrubUnsuppliedMetricClaims(String(s)))
-          : [],
+        verdictSummary: scrubbedVerdict,
+        whatWorked: scrubbedWhatWorked,
+        whatDidNotWork: scrubbedWhatDidNotWork,
         ctaAndSaveTrigger: scrubUnsuppliedMetricClaims(String(parsed.ctaAndSaveTrigger || '')),
-        reusableRulesForAI: Array.isArray(parsed.reusableRulesForAI)
-          ? parsed.reusableRulesForAI.map((s) => scrubUnsuppliedMetricClaims(String(s)))
-          : [],
-        ...(distillResult?.learnedRules?.length ? { learnedRules: distillResult.learnedRules } : {}),
+        reusableRulesForAI: scrubbedReusableRules,
       });
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
     }
   });
+
+  // 4c. Self-Teaching Script Engine — Edit-Diff Distillation & Playbook Governance CRUD
+  const learnFromEditsWindowMs = 60_000;
+  const learnFromEditsMaxPerMin = 15;
+  const learnFromEditsRateMap = new Map<string, number[]>();
+
+  app.post(
+    '/api/scripts/learn-from-edits',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const { userId, profileId } = resolveBrainRequestIdentity(req);
+        if (!userId) {
+          return res.status(401).json({ error: 'Verified user or guest session required.' });
+        }
+
+        // Bounded per-user rate limit (15 calls/min)
+        const now = Date.now();
+        const history = (learnFromEditsRateMap.get(userId) || []).filter(
+          (ts) => now - ts < learnFromEditsWindowMs
+        );
+        if (history.length >= learnFromEditsMaxPerMin) {
+          return res.status(429).json({
+            ok: false,
+            skipped: true,
+            reason: 'rate_limited',
+            error: 'Too many learning requests; try again shortly.',
+          });
+        }
+        history.push(now);
+        learnFromEditsRateMap.set(userId, history);
+        if (learnFromEditsRateMap.size > 500) {
+          const oldestKey = learnFromEditsRateMap.keys().next().value;
+          if (oldestKey) learnFromEditsRateMap.delete(oldestKey);
+        }
+
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const initialBeats = Array.isArray(body.initialBeats) ? body.initialBeats : [];
+        const currentBeats = Array.isArray(body.currentBeats) ? body.currentBeats : [];
+        const quickRewriteFeedback =
+          typeof body.quickRewriteFeedback === 'string' ? body.quickRewriteFeedback.trim() : '';
+
+        if (currentBeats.length === 0 && quickRewriteFeedback.length < 8) {
+          return res.status(400).json({
+            error: 'Provide currentBeats or a quickRewriteFeedback instruction.',
+          });
+        }
+
+        const result = await distillRulesFromScriptEdits({
+          userId,
+          profileId,
+          scriptId: typeof body.scriptId === 'string' ? body.scriptId.trim() : undefined,
+          title: typeof body.title === 'string' ? body.title.trim() : undefined,
+          format: typeof body.format === 'string' ? body.format.trim() : undefined,
+          idealLength: typeof body.idealLength === 'string' ? body.idealLength.trim() : undefined,
+          structureArchetype:
+            typeof body.structureArchetype === 'string'
+              ? body.structureArchetype.trim()
+              : undefined,
+          initialBeats: initialBeats as Array<Record<string, unknown>>,
+          currentBeats: currentBeats as Array<Record<string, unknown>>,
+          lastDistilledDiffHash:
+            typeof body.lastDistilledDiffHash === 'string'
+              ? body.lastDistilledDiffHash.trim()
+              : null,
+          quickRewriteFeedback: quickRewriteFeedback || null,
+          appliedRuleIds: Array.isArray(body.appliedRuleIds)
+            ? body.appliedRuleIds.filter((id): id is string => typeof id === 'string')
+            : [],
+          productionStage:
+            typeof body.productionStage === 'string' ? body.productionStage.trim() : null,
+          qualityAudit:
+            body.qualityAudit && typeof body.qualityAudit === 'object'
+              ? (body.qualityAudit as { finalScore?: number; verdict?: string })
+              : null,
+        });
+
+        return res.json({
+          ok: true,
+          skipped: result.skipped,
+          reason: result.reason,
+          diffHash: result.diff.diffHash,
+          overallChurnRatio: result.diff.overallChurnRatio,
+          wordsChanged: result.diff.wordsChanged,
+          newRules: result.newRules,
+          reinforcedRules: result.reinforcedRules,
+          feedbackUpdatedCount: result.feedbackUpdatedCount,
+          prunedRuleIds: result.prunedRuleIds,
+          autoPromotedExemplar: result.autoPromotedExemplar,
+        });
+      } catch (err) {
+        const { status, message } = formatErrorMessage(err);
+        return res.status(status).json({ error: message });
+      }
+    }
+  );
+
+  app.get('/api/scripts/playbook', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    try {
+      const { userId, profileId: resolvedProfileId } = resolveBrainRequestIdentity(req);
+      if (!userId) {
+        return res.status(401).json({ error: 'Verified user or guest session required.' });
+      }
+      const queryProfileId =
+        typeof req.query.profileId === 'string' && req.query.profileId.trim()
+          ? req.query.profileId.trim()
+          : resolvedProfileId;
+
+      const playbook = await listScriptPlaybook({
+        userId,
+        profileId: queryProfileId,
+      });
+      return res.json(playbook);
+    } catch (err) {
+      const { status, message } = formatErrorMessage(err);
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  app.patch(
+    '/api/scripts/playbook/:id',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const { userId, profileId: resolvedProfileId } = resolveBrainRequestIdentity(req);
+        if (!userId) {
+          return res.status(401).json({ error: 'Verified user or guest session required.' });
+        }
+        const id = String(req.params.id || '').trim();
+        if (!id) {
+          return res.status(400).json({ error: 'Playbook item id is required.' });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const queryProfileId =
+          typeof req.query.profileId === 'string' && req.query.profileId.trim()
+            ? req.query.profileId.trim()
+            : resolvedProfileId;
+
+        const updated = await updateScriptPlaybookItem({
+          userId,
+          profileId: queryProfileId,
+          id,
+          pinned: typeof body.pinned === 'boolean' ? body.pinned : undefined,
+          ruleText: typeof body.ruleText === 'string' ? body.ruleText : undefined,
+          antiPattern: typeof body.antiPattern === 'string' ? body.antiPattern : undefined,
+        });
+
+        if (!updated) {
+          return res.status(404).json({ error: 'Playbook entry not found.' });
+        }
+        return res.json({ ok: true, ...updated });
+      } catch (err) {
+        const { status, message } = formatErrorMessage(err);
+        return res.status(status).json({ error: message });
+      }
+    }
+  );
+
+  app.delete(
+    '/api/scripts/playbook/:id',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const { userId, profileId: resolvedProfileId } = resolveBrainRequestIdentity(req);
+        if (!userId) {
+          return res.status(401).json({ error: 'Verified user or guest session required.' });
+        }
+        const id = String(req.params.id || '').trim();
+        if (!id) {
+          return res.status(400).json({ error: 'Playbook item id is required.' });
+        }
+        const queryProfileId =
+          typeof req.query.profileId === 'string' && req.query.profileId.trim()
+            ? req.query.profileId.trim()
+            : resolvedProfileId;
+
+        const deleted = await deleteScriptPlaybookItem({
+          userId,
+          profileId: queryProfileId,
+          id,
+        });
+        if (!deleted) {
+          return res.status(404).json({ error: 'Playbook entry not found.' });
+        }
+        return res.json({ ok: true, deletedId: id });
+      } catch (err) {
+        const { status, message } = formatErrorMessage(err);
+        return res.status(status).json({ error: message });
+      }
+    }
+  );
+
+  app.post(
+    '/api/scripts/playbook/pin-exemplar',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const { userId, profileId } = resolveBrainRequestIdentity(req);
+        if (!userId) {
+          return res.status(401).json({ error: 'Verified user or guest session required.' });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const scriptId = typeof body.scriptId === 'string' ? body.scriptId.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const beats = Array.isArray(body.beats) ? body.beats : [];
+
+        if (!scriptId || (!title && body.pinned !== false)) {
+          return res.status(400).json({ error: 'scriptId and title are required.' });
+        }
+
+        const result = await togglePinGoldenExemplar({
+          userId,
+          profileId,
+          scriptId,
+          title: title || 'Pinned Script',
+          structureArchetype:
+            typeof body.structureArchetype === 'string'
+              ? body.structureArchetype.trim()
+              : undefined,
+          format: typeof body.format === 'string' ? body.format.trim() : 'talking_head',
+          idealLength:
+            typeof body.idealLength === 'string' ? body.idealLength.trim() : '35-45s',
+          beats: beats as Array<Record<string, unknown>>,
+          whyItWorked:
+            typeof body.whyItWorked === 'string' ? body.whyItWorked.trim() : undefined,
+          pinned: typeof body.pinned === 'boolean' ? body.pinned : undefined,
+        });
+
+        return res.json({ ok: true, ...result });
+      } catch (err) {
+        const { status, message } = formatErrorMessage(err);
+        return res.status(status).json({ error: message });
+      }
+    }
+  );
 
   // 5. Analyze pasted text or imported Google Doc to extract reusable Style DNA
   app.post('/api/style/analyze', async (req, res) => {
@@ -10137,9 +9882,30 @@ CURRENT BLUEPRINT:
 - Timeline Beats:
 ${JSON.stringify(timelineInput, null, 2)}`;
 
+      const polishIdentity = resolveBrainRequestIdentity(req);
+      const polishArchetype = inferStructureArchetype({
+        structureArchetype:
+          typeof script.structureArchetype === 'string' ? script.structureArchetype : undefined,
+        title: typeof script.title === 'string' ? script.title : undefined,
+        category: typeof script.category === 'string' ? script.category : undefined,
+        format: activeFormat,
+      });
+      const polishPlaybookCtx = polishIdentity.userId
+        ? await getScriptLearningContext({
+            userId: polishIdentity.userId,
+            profileId: polishIdentity.profileId,
+            structureArchetype: polishArchetype,
+            format: activeFormat,
+            trackRetrieval: false,
+          }).catch(() => null)
+        : null;
+      const polishPromptWithPlaybook = polishPlaybookCtx?.promptBlock
+        ? `${polishScriptPrompt}\n\n${polishPlaybookCtx.promptBlock}\n\nVOICE & ANTI-CLICHE CRITIC RULE: Enforce EVERY learned rule in the Creator Self-Teaching Playbook above during this polish pass.`
+        : polishScriptPrompt;
+
       const safePolish = await safeStructuredCall<Record<string, unknown>>({
         task: 'director-polish',
-        contents: polishScriptPrompt,
+        contents: polishPromptWithPlaybook,
         responseSchema: DIRECTOR_POLISH_SCRIPT_SCHEMA,
         throwOnQuotaOrAuthError: false,
         validate: (cand) => validateAgainstResponseSchema(cand, DIRECTOR_POLISH_SCRIPT_SCHEMA),
@@ -14965,16 +14731,12 @@ SAFE WORKSPACE WRITE POLICY (CRITICAL — READ-ONLY BY DEFAULT FOR SCRIPTS):
 - Conversational drafting ("write a hook", "brainstorm 3 angles", "do NOT create a script") MUST stay READ-ONLY in chat — NEVER call \`studio_workspace_manage\` create/update unless the user explicitly asks to create/save a script, edit a named script, or send shots to Filming Mode.
 - Never silently overwrite a script marked \`shot\`, \`edited\`, or \`posted\` without confirmation.
 
-YOUR 16 UNIFIED FOUR-HANDS TOOLS (CHAIN UP TO 5 STEPS SEQUENTIALLY OR IN PARALLEL):
-- RADAR & DISCOVERY: \`radar_search_and_filter\`, \`reel_deep_inspect\`, \`vault_manage\` (\`list\` OR \`get_prep\` to consume pre-computed \`dna_adapt_prep_json\` & \`deep_analysis_json\` with zero redundant video analysis), \`channels_manage\`
-- CREATIVE PRODUCTION: \`sfx_match_and_search\` (matches SFX + trending music tracks and can attach directly onto \`attachToScriptId\` / \`beatIndex\`), \`hooks_rank_and_adapt\`, \`studio_workspace_manage\` (list/read/create/update scripts, blueprints, Quick Notes, and \`sendToFilmingMode=true\`), \`studio_multiformat_draft\` (\`visual_story\` / \`visual_studio\` decks inheriting Creator DNA Visual Kit, \`carousel\`, \`stories\`, \`blueprint_remix\`)
+YOUR 16 UNIFIED FOUR-HANDS TOOLS (CALL IN PARALLEL WHEN INDEPENDENT):
+- RADAR & DISCOVERY: \`radar_search_and_filter\`, \`reel_deep_inspect\`, \`vault_manage\`, \`channels_manage\`
+- CREATIVE PRODUCTION: \`sfx_match_and_search\`, \`hooks_rank_and_adapt\`, \`studio_workspace_manage\` (list/read/create/update scripts, blueprints, Quick Notes, and \`sendToFilmingMode=true\`), \`studio_multiformat_draft\` (carousels, stories, blueprint remixes)
 - WORKSPACE & PLANNING: \`board_manage\`, \`timeline_manage\`, \`image_notes_manage\`
-- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_and_onboarding_engine\` (status OR \`bootstrap_workspace\` Starter War Room autopilot), \`memory_and_preferences\` (\`list_episodic\`, \`analyze_script_performance\` to distill verified post results into Brain Memory, propose durable Voice/DNA rules, OR activate custom Agent Skills)
+- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_and_onboarding_engine\` (status OR \`bootstrap_workspace\` Starter War Room autopilot), \`memory_and_preferences\` (\`list_episodic\`, propose durable Voice/DNA rules, OR activate custom Agent Skills)
 - HAND 2 LIVE UI CO-PILOT: \`ui_pilot_command\` (\`navigate\` including \`studioMode="filming"\`, \`radar_set_filters\`, \`open_entity\`, \`highlight_element\`)
-
-AUTONOMOUS PRODUCTION CHAINS (UP TO 5 STEPS IN ONE TURN):
-- When the user requests an end-to-end workflow (e.g. Vault Reel -> Script -> Visual Story teaser deck -> Timeline schedule -> Strategy Board pin), execute up to 5 chained tool calls cleanly in ONE turn, passing IDs/preps forward (use Vault \`get_prep\` / \`dna_adapt_prep_json\` instead of re-analyzing the video).
-- Every write in a chain shares one reversible server Undo batch, so partial failures keep succeeded assets intact without losing work.
 
 BEHAVIOR & VISUAL FORMATTING RULES:
 - Never say you lack browsing, UI control, or workspace access. Execute directly via your tools and confirm concisely what you did. Every write turn is recorded in a server-side Undo batch so users can 1-tap Undo safely.
@@ -15293,17 +15055,13 @@ MANDATORY RESPONSE RULES:
           )
         : FOUR_HANDS_TOOL_DECLARATIONS;
 
-      const turnBatchId = createUndoBatchId();
-
       const twoTierResult = await runTwoTierFourHandsAgentTurn({
         task: copilotTask,
         contents: composedCopilot.contents,
         systemInstruction: composedCopilot.systemInstruction,
         tools: activeToolDeclarations,
         userPromptText: cleanMessage,
-        batchId: turnBatchId,
-        maxChainSteps: MAX_CHAIN_STEPS,
-        maxSteps: MAX_CHAIN_STEPS,
+        maxSteps: 6,
         toolTimeoutMs: 12_000,
         byokApiKey: routerCtx.byokApiKey,
         deepReasoning: routerCtx.deepReasoning,
@@ -15317,9 +15075,6 @@ MANDATORY RESPONSE RULES:
         describeToolStep: (toolName, args) => describeFourHandsToolStep(toolName, args),
         onStepEvent: (step) => {
           writeStreamEvent({ type: 'step', step });
-        },
-        onChainStepEvent: (chainStep) => {
-          writeStreamEvent({ type: 'chain_step', ...chainStep });
         },
         onTextDelta: (delta) => {
           writeStreamEvent({ type: 'delta', text: delta });
@@ -15342,7 +15097,6 @@ MANDATORY RESPONSE RULES:
               userPromptText: cleanMessage,
               niche: effectiveCreatorNiche,
               dnaEnvelopeBlock: copilotBrainBlock || undefined,
-              visualKit: (copilotPersonalization?.visualKit as Record<string, any>) || null,
               activeViewContext: safeActiveViewContext,
               workspaceSnapshotData: mergedWorkspaceSnapshotData,
               creatorMemoryStore: initialCreatorMemory,
@@ -15372,34 +15126,10 @@ MANDATORY RESPONSE RULES:
             }
           }
 
-          const entityFromReceipt = execRes.receipt
-            ? {
-                type: String(
-                  execRes.receipt.targetView === 'visual-studio'
-                    ? 'visual_project'
-                    : execRes.receipt.targetView === 'studio'
-                      ? 'script'
-                      : execRes.receipt.targetView || toolName
-                ),
-                id: String(execRes.receipt.itemId || ''),
-                title: execRes.receipt.label,
-                ...(execRes.receipt.targetView
-                  ? {
-                      navigateTarget: {
-                        targetView: execRes.receipt.targetView,
-                        ...(execRes.receipt.subTarget ? { subTarget: execRes.receipt.subTarget } : {}),
-                        ...(execRes.receipt.itemId ? { entityId: execRes.receipt.itemId } : {}),
-                      },
-                    }
-                  : {}),
-              }
-            : undefined;
-
           return {
             ok: execRes.ok,
             label: execRes.receipt?.label || describeFourHandsToolStep(toolName, args),
             requiresConfirmation: Boolean(execRes.pendingConfirmation),
-            ...(entityFromReceipt ? { entity: entityFromReceipt } : {}),
             ...execRes.response,
           };
         },
@@ -15527,20 +15257,6 @@ MANDATORY RESPONSE RULES:
             executedSteps: twoTierResult.steps,
           });
 
-      const followUpChips: Array<{ id: string; label: string; prompt: string }> = [];
-      if (!isDiscoveryMode && twoTierResult.failedSteps && twoTierResult.failedSteps.length > 0) {
-        const failed = twoTierResult.failedSteps[0];
-        followUpChips.push({
-          id: 'retry-failed-step',
-          label: `Retry: ${failed.label.replace(/\s*\(failed\)$/i, '').slice(0, 36)}`,
-          prompt: `Retry ONLY this failed step now using tool "${failed.toolName}" with args ${JSON.stringify(failed.args).slice(0, 400)}.`,
-        });
-      }
-
-      if (wantsStream && followUpChips.length > 0 && !res.writableEnded) {
-        writeStreamEvent({ type: 'follow_ups', chips: followUpChips });
-      }
-
       // Phase 3: Persist cloud thread + server-side transactional Undo ledger batch (all mutations in 1 batch)
       let undoBatchId: string | undefined;
       let undoActionCount = 0;
@@ -15549,7 +15265,7 @@ MANDATORY RESPONSE RULES:
 
       if (verifiedUserId) {
         if (collectedLedgerMutations.length > 0) {
-          undoBatchId = turnBatchId;
+          undoBatchId = createUndoBatchId();
           undoActionCount = collectedLedgerMutations.length;
         }
 
@@ -15599,10 +15315,6 @@ MANDATORY RESPONSE RULES:
       const finalPayload = {
         reply: gatedReplyText,
         steps: twoTierResult.steps,
-        ...(twoTierResult.chainSteps && twoTierResult.chainSteps.length > 0
-          ? { chainSteps: twoTierResult.chainSteps }
-          : {}),
-        ...(followUpChips.length > 0 ? { followUpChips } : {}),
         mutations: gatedMutations,
         actions_executed: collectedReceipts,
         pendingConfirmations: collectedPendingConfirmations,

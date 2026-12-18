@@ -34,9 +34,15 @@ interface SystemStatusViewProps {
 
 function formatCompactKeyLabel(rawLabel: string): string {
   const upper = String(rawLabel || 'KEY').trim().toUpperCase();
-  if (upper === 'SCRAPECREATORS_API_KEY') return 'KEY';
+  if (upper === 'SCRAPECREATORS_API_KEY' || upper === 'SCRAPECREATORS_KEY') return 'KEY';
   if (upper.startsWith('SCRAPECREATORS_API_')) {
     return upper.slice('SCRAPECREATORS_API_'.length);
+  }
+  if (upper.startsWith('SCRAPECREATORS_')) {
+    return upper.slice('SCRAPECREATORS_'.length);
+  }
+  if (upper.startsWith('SCRAPE_CREATORS_API_')) {
+    return upper.slice('SCRAPE_CREATORS_API_'.length);
   }
   return upper;
 }
@@ -278,7 +284,10 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
             type="button"
             data-testid="system-status-refresh-btn"
             disabled={loading}
-            onClick={onRefresh}
+            onClick={() => {
+              setSyncNotice(null);
+              onRefresh();
+            }}
             className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -443,11 +452,12 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     </span>
                     {pool.dopplerSync && (
                       <span
+                        data-testid="scrapecreators-doppler-status"
                         className={
                           pool.dopplerSync.ok
                             ? 'text-[#38B27A]'
                             : pool.dopplerSync.attempted
-                              ? 'text-[#E89D3C]'
+                              ? 'text-[#F8B4B4] break-words'
                               : 'text-[#7C8896]'
                         }
                       >

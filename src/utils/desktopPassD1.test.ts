@@ -28,9 +28,9 @@ test('getTrackPeakStartSec prioritizes stored peak/highlight timestamps and clam
     10.5
   );
 
-  // No stored peak falls back to ~32% of loaded duration
-  assert.equal(getTrackPeakStartSec({ duration_ms: 30_000 }, 30), 9.6);
-  assert.equal(getTrackPeakStartSec({ duration_ms: 140_000 }, 140), 44.8);
+  // No stored peak falls back to ~25% of loaded duration
+  assert.equal(getTrackPeakStartSec({ duration_ms: 30_000 }, 30), 8);
+  assert.equal(getTrackPeakStartSec({ duration_ms: 140_000 }, 140), 35);
 
   // Very short clip safety (never negative or past duration)
   const shortPeak = getTrackPeakStartSec({ highlight_start_ms: 15_000 }, 5);

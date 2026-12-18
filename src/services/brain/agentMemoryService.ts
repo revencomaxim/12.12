@@ -1299,6 +1299,13 @@ export async function listActiveEpisodicMemories(params: {
   const active = (data as EpisodicMemoryRow[])
     .filter((row) => {
       if (row.dismissed_at) return false;
+      if (
+        row.category === 'script_rule' ||
+        row.category === 'golden_exemplar' ||
+        String(row.fact_key || '').startsWith('sp_')
+      ) {
+        return false;
+      }
       if (row.expires_at) {
         const expMs = Date.parse(row.expires_at);
         if (!Number.isNaN(expMs) && expMs <= nowMs) return false;

@@ -60,8 +60,9 @@ test('local strategy board items save, create, update, and delete cleanly when o
   saveLocalStrategyBoardItems('u-test', 'board-1', []);
   assert.equal(loadLocalStrategyBoardItems('u-test', 'board-1').length, 0);
 
+  const localUuid = '11111111-1111-4111-8111-111111111111';
   const created = await createStrategyBoardItem('u-test', {
-    id: 'item-local-1',
+    id: localUuid,
     board_id: 'board-1',
     item_type: 'note',
     title: 'Test Hook Idea',
@@ -69,17 +70,17 @@ test('local strategy board items save, create, update, and delete cleanly when o
     is_selected: true,
   });
 
-  assert.equal(created.item.id, 'item-local-1');
+  assert.equal(created.item.id, localUuid);
   assert.equal(created.item.is_selected, true);
   assert.equal(loadLocalStrategyBoardItems('u-test', 'board-1').length, 1);
 
-  const updated = await updateStrategyBoardItem('u-test', 'board-1', 'item-local-1', {
+  const updated = await updateStrategyBoardItem('u-test', 'board-1', localUuid, {
     is_selected: false,
     pos_x: 200,
   });
   assert.equal(updated.item?.is_selected, false);
   assert.equal(updated.item?.pos_x, 200);
 
-  await deleteStrategyBoardItem('u-test', 'board-1', 'item-local-1');
+  await deleteStrategyBoardItem('u-test', 'board-1', localUuid);
   assert.equal(loadLocalStrategyBoardItems('u-test', 'board-1').length, 0);
 });

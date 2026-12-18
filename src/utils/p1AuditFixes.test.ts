@@ -237,8 +237,6 @@ test('P1 #2: runUniversalReelSearch local mode filters @porsche/devinjatho accur
   const fallthroughRes = await runUniversalReelSearch(
     {
       query: 'devinjatho',
-      localOnly: true,
-      live: false,
       limit: 20,
     },
     {

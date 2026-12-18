@@ -124,8 +124,8 @@ test('creatorBrain builds and compiles taxonomy without leaking request selectio
   assert.match(explicitPrompt, /\[first_person_pov — First-Person POV\]/);
   assert.match(explicitPrompt, /\[raw_native_phone — Native Phone \/ Raw Unpolished\]/);
   assert.match(explicitPrompt, /\[quick_fix — 30-Second Quick Fix\]/);
-  assert.match(explicitPrompt, /Avoid Formats \(Disliked\): skit_roleplay/);
-  assert.match(explicitPrompt, /Avoid Editing Styles \(Disliked\): fast_cut_retention/);
+  assert.match(explicitPrompt, /Avoid these video formats: Comedy Skit \/ Roleplay\./);
+  assert.match(explicitPrompt, /Avoid these editing styles: Fast-Cut Retention Edit\./);
 
   // Call 2: Cached profile hit with Auto/omitted taxonomy must NOT inherit Call 1's selection
   const ctxAuto = await buildBrainContext({

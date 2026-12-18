@@ -90,6 +90,17 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
       const raw = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       const summary = normalizeScrapeCreatorsPoolSummary(raw.scrapeCreatorsPool);
       if (!res.ok) {
+        if (summary) {
+          setHealth((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  scrapeCreatorsPool: summary,
+                  checkedAt: new Date().toISOString(),
+                }
+              : prev
+          );
+        }
         return {
           ok: false,
           syncedFromDoppler: false,

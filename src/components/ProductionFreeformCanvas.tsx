@@ -3370,37 +3370,39 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
         })()}
 
         {/* Quiet Bottom Telemetry & Controls Hint */}
-        <div className="absolute bottom-2 left-2 right-2 lg:left-16 lg:right-auto flex flex-col items-start gap-1.5 pointer-events-none">
-          <div
-            data-testid="canvas-touch-hint"
-            className={`px-2 py-0.5 border rounded text-[10px] font-mono leading-snug max-w-full lg:hidden [@media(max-height:500px)]:hidden ${
-              isWhite
-                ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
-                : 'bg-[#090F13]/90 border-[#1E2E37] text-[#8CA0AB]'
-            }`}
-          >
-            Swipe to pan · Hold 1s to select/drag · Hold 3s for tools
+        <div className="absolute bottom-2 left-2 right-2 lg:left-16 flex items-end justify-between gap-3 pointer-events-none">
+          <div className="flex flex-col items-start gap-1.5 min-w-0 shrink-0">
+            <div
+              data-testid="canvas-touch-hint"
+              className={`px-2 py-0.5 border rounded text-[10px] font-mono leading-snug max-w-full lg:hidden [@media(max-height:500px)]:hidden ${
+                isWhite
+                  ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
+                  : 'bg-[#090F13]/90 border-[#1E2E37] text-[#8CA0AB]'
+              }`}
+            >
+              Swipe to pan · Hold 1s to select/drag · Hold 3s for tools
+            </div>
+            <div
+              data-testid="canvas-grid-telemetry"
+              className={`px-2.5 py-1 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:text-[10px] border rounded text-[11px] font-mono tabular-nums whitespace-nowrap ${
+                isWhite
+                  ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
+                  : 'bg-[#090F13]/90 border-[#1E2E37] text-[#7D939E]'
+              }`}
+            >
+              {items.length} cards · {magneticConnectorCount} links ·{' '}
+              {Math.round(viewportSize.width / zoom)}×{Math.round(viewportSize.height / zoom)}px
+            </div>
           </div>
           <div
-            data-testid="canvas-grid-telemetry"
-            className={`px-2.5 py-1 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:text-[10px] border rounded text-[11px] font-mono tabular-nums max-w-full ${
+            className={`px-2.5 py-1 border rounded text-[11px] font-mono hidden lg:block [@media(max-height:500px)]:hidden min-w-0 truncate ${
               isWhite
                 ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
                 : 'bg-[#090F13]/90 border-[#1E2E37] text-[#7D939E]'
             }`}
           >
-            {items.length} cards · {magneticConnectorCount} links ·{' '}
-            {Math.round(viewportSize.width / zoom)}×{Math.round(viewportSize.height / zoom)}px
+            Double-click to add memo · Drag card · V Select · H Pan · A Arrow · 0 Fit · F Focus
           </div>
-        </div>
-        <div
-          className={`absolute bottom-2 right-2 px-2.5 py-1 border rounded text-[11px] font-mono pointer-events-none hidden lg:block [@media(max-height:500px)]:hidden ${
-            isWhite
-              ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
-              : 'bg-[#090F13]/90 border-[#1E2E37] text-[#7D939E]'
-          }`}
-        >
-          Double-click to add memo · Drag card · V Select · H Pan · A Arrow · 0 Fit · F Focus
         </div>
       </div>
 

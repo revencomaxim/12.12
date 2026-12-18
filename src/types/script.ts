@@ -1,10 +1,9 @@
+import type { ScriptCreativeBrief } from './scriptBrief';
+
 import type {
-  InitialAiBeatSnapshot,
-  ScriptCreativeBrief,
-  ScriptQualityAudit,
-  StructureContract,
-} from './scriptBrief';
-import type { RoughCutEdl } from '../services/videoEditor/roughCutEdlStorage';
+  ScriptInitialBeatSnapshot,
+  ScriptQualityAuditSnapshot,
+} from './scriptPlaybook';
 
 export type ProductionFormat =
   | 'cinematic_visual'
@@ -199,12 +198,12 @@ export interface ScriptBlueprint {
   googleDocSyncedAt?: string;
   autoDocSync?: boolean;
   creativeBrief?: ScriptCreativeBrief;
+  /** Self-Teaching Script Engine metadata stored transparently inside studio_records JSON */
+  initialAiBeatsSnapshot?: ScriptInitialBeatSnapshot[];
   structureArchetype?: string;
-  structureContract?: StructureContract | null;
-  qualityAudit?: ScriptQualityAudit | null;
-  initialAiBeatsSnapshot?: InitialAiBeatSnapshot[];
-  /** Lightweight JSON EDL (<= 24 KB) for Rough Cut & Voice Studio; zero binary media */
-  roughCutEdl?: RoughCutEdl;
+  qualityAudit?: ScriptQualityAuditSnapshot;
+  appliedRuleIds?: string[];
+  lastDistilledDiffHash?: string;
 }
 
 export interface StyleDNA {

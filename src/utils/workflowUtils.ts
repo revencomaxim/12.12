@@ -58,7 +58,9 @@ export function getCarouselStage(deck: CarouselDeck): ProductionStage {
     (s) =>
       s.headline.trim().length > 0 &&
       !s.headline.includes('Your Scroll-Stopping Cover Headline') &&
+      !s.headline.includes('Your Scroll-Stopping Visual Post') &&
       !s.headline.includes('Save This Before Your Next Shoot') &&
+      !s.headline.includes('Save This For Later') &&
       !s.headline.startsWith('Key Takeaway 0')
   );
   return hasRealSlides ? 'scripted' : 'idea';

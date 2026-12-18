@@ -105,7 +105,7 @@ import { normalizeReelInteraction } from '../utils/freshMixUtils.ts';
 import { normalizeUniversalSearchScope } from '../utils/universalSearchUtils.ts';
 import { getR2Config, isAllowedMediaSourceHost, MAX_IMAGE_BYTES } from '../services/r2Media.ts';
 import { readResponseBufferWithLimit, safeFetchPublicUrl } from '../utils/ssrfGuard.ts';
-import { getDopplerStatus } from '../../server/loadDoppler.ts';
+import { getDopplerStatus, resolveDopplerToken } from '../../server/loadDoppler.ts';
 import {
   buildCleanUpstreamVideoHeaders,
   classifyScrapeCreatorsLookupFailure,
@@ -979,7 +979,10 @@ export function createReelsFeedRouter(routerOpts?: {
           isFreshPull;
         if (isFreshPull || isForceFresh) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
-        } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+        } else if (
+          !hasAnyScrapeCreatorsKey() &&
+          resolveDopplerToken(process.env as Record<string, string | undefined>)
+        ) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 

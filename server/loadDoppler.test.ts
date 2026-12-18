@@ -8,6 +8,7 @@ import {
   buildDopplerDownloadUrl,
   loadDopplerSecrets,
   parseAndApplyDotEnvFile,
+  refreshDopplerSecrets,
 } from './loadDoppler.ts';
 
 test('loadDopplerSecrets returns skipped when DOPPLER_TOKEN is absent', async () => {
@@ -271,3 +272,112 @@ test('loadDopplerSecrets strips outer quotes and replaces VALUE / ${{...}} place
   assert.equal(env.SCRAPECREATORS_API_KEY_4, 'sc_real_4444');
   assert.equal(env.SCRAPECREATORS_API_KEY_5, undefined);
 });
+
+test('dp.st.* Service Token calls /v3/configs/config/secrets/download WITHOUT project/config even if DOPPLER_PROJECT/CONFIG are set', async () => {
+  const env: Record<string, string | undefined> = {
+    DOPPLER_TOKEN: '  "dp.st.prd.serviceTokenAbc123"  ',
+    DOPPLER_PROJECT: '"youtumax"',
+    DOPPLER_CONFIG: ' prd ',
+  };
+
+  let capturedUrl = '';
+  let capturedAuth = '';
+  const res = await refreshDopplerSecrets({
+    env,
+    silent: true,
+    fetchFn: (async (url: string | URL | Request, init?: RequestInit) => {
+      capturedUrl = String(url);
+      capturedAuth = new Headers(init?.headers).get('Authorization') || '';
+      return new Response(
+        JSON.stringify({
+          SCRAPECREATORS_API_KEY: 'sc_key_one_1111',
+          SCRAPECREATORS_API_KEY_2: 'sc_key_two_2222',
+          SCRAPECREATORS_API_KEYS: 'sc_key_three_3333,sc_key_four_4444',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch,
+  });
+
+  assert.equal(
+    capturedUrl,
+    'https://api.doppler.com/v3/configs/config/secrets/download?format=json'
+  );
+  assert.equal(capturedAuth, 'Bearer dp.st.prd.serviceTokenAbc123');
+  assert.equal(res.status, 'loaded');
+  assert.equal(res.secrets.SCRAPECREATORS_API_KEY, 'sc_key_one_1111');
+  assert.equal(res.secrets.SCRAPECREATORS_API_KEY_2, 'sc_key_two_2222');
+  assert.equal(res.secrets.SCRAPECREATORS_API_KEYS, 'sc_key_three_3333,sc_key_four_4444');
+});
+
+test('dp.sa.* / dp.pt.* / dp.ct.* tokens pass project & config when configured and return actionable error when missing', async () => {
+  let fetchedWhenMissing = false;
+  const missingRes = await refreshDopplerSecrets({
+    env: {
+      DOPPLER_TOKEN: 'dp.sa.serviceAccountToken123',
+      DOPPLER_PROJECT: 'youtumax',
+    },
+    silent: true,
+    fetchFn: (async () => {
+      fetchedWhenMissing = true;
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch,
+  });
+
+  assert.equal(fetchedWhenMissing, false);
+  assert.equal(missingRes.status, 'error');
+  assert.equal(
+    missingRes.error,
+    'Personal/Service Account Doppler token requires DOPPLER_PROJECT and DOPPLER_CONFIG (or use a dp.st.* Service Token)'
+  );
+
+  let capturedUrl = '';
+  const configuredRes = await refreshDopplerSecrets({
+    env: {
+      DOPPLER_API_TOKEN: "'dp.pt.personalToken999'",
+      DOPPLER_PROJECT: '"youtumax"',
+      DOPPLER_CONFIG: '"prd"',
+    },
+    silent: true,
+    fetchFn: (async (url: string | URL | Request) => {
+      capturedUrl = String(url);
+      return new Response(JSON.stringify({ SCRAPECREATORS_API_KEY: 'sc_pt_1111' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch,
+  });
+
+  assert.equal(
+    capturedUrl,
+    'https://api.doppler.com/v3/configs/config/secrets/download?format=json&project=youtumax&config=prd'
+  );
+  assert.equal(configuredRes.status, 'loaded');
+  assert.equal(configuredRes.secrets.SCRAPECREATORS_API_KEY, 'sc_pt_1111');
+});
+
+test('non-2xx Doppler responses extract data.messages cleanly without leaking token values', async () => {
+  const secretToken = 'dp.st.prd.neverLeakThisToken999';
+  const res = await refreshDopplerSecrets({
+    env: { DOPPLER_TOKEN: secretToken },
+    silent: true,
+    fetchFn: (async () =>
+      new Response(
+        JSON.stringify({
+          messages: [
+            `Missing required parameter: project for token ${secretToken}`,
+            'Invalid config scope',
+          ],
+          success: false,
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch,
+  });
+
+  assert.equal(res.status, 'error');
+  assert.ok(res.error?.startsWith('Doppler HTTP 400:'));
+  assert.ok(res.error?.includes('Missing required parameter: project'));
+  assert.ok(res.error?.includes('Invalid config scope'));
+  assert.ok(!res.error?.includes(secretToken), 'Doppler token must NEVER leak in error message');
+});
+

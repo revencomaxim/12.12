@@ -1275,8 +1275,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               id="studio-tour-content-stage"
               className={
                 fullViewportContent
-                  ? 'relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pb-[calc(72px+env(safe-area-inset-bottom))] md:pb-0'
-                  : 'relative z-10 flex-1 min-w-0 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-6'
+                  ? 'relative flex-1 min-h-0 flex flex-col overflow-hidden pb-[calc(72px+env(safe-area-inset-bottom))] md:pb-0'
+                  : 'relative flex-1 min-w-0 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-6'
               }
             >
               {/* Persistent VideoRadar Mount (never unmounts on tab switch — zero lost scroll / zero extra API calls) */}

@@ -5,6 +5,7 @@ import {
   AllScrapeCreatorsKeysRateLimitedError,
   DEFAULT_SCRAPECREATORS_TIMEOUT_MS,
   discoverKeysFromEnv,
+  EXHAUSTED_COOLDOWN_MS,
   EXHAUSTED_DOPPLER_THROTTLE_MS,
   getMatchedScrapeCreatorsEnvVarNames,
   maskScrapeCreatorsKey,
@@ -880,7 +881,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(afterReq1.coolingDownKeys, 1);
     assert.equal(afterReq1.skippedExhaustedKeys, 1);
     assert.equal(afterReq1.keys[0]?.status, 'exhausted');
-    assert.equal(afterReq1.keys[0]?.cooldownUntil, null);
+    assert.ok(afterReq1.keys[0]?.cooldownUntil, 'Exhausted key must carry a bounded recovery cooldown TTL');
     assert.equal(afterReq1.keys[1]?.status, 'rate_limited');
     assert.ok(afterReq1.keys[1]?.cooldownUntil);
     assert.equal(afterReq1.keys[2]?.status, 'active');
@@ -1283,7 +1284,140 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(afterFresh.activeKeys, 1);
     assert.equal(afterFresh.coolingDownKeys, 0);
   });
+
+  it('merges process.env and Doppler keys cleanly, deduplicates values, excludes *_HEADER/*_URL, and rotates immediately on 402 while leaving 502 non-exhausted', async () => {
+    const processEnv = {
+      SCRAPECREATORS_API_KEY: 'sc_key_1_VYi1',
+      SCRAPECREATORS_API_URL: 'https://api.scrapecreators.com',
+      SCRAPECREATORS_AUTH_HEADER: 'x-api-key',
+    };
+    const dopplerSecrets = {
+      SCRAPECREATORS_API_KEY_2: 'sc_key_2_A2b2',
+      SCRAPECREATORS_KEY_3: 'sc_key_3_C3d3',
+      SCRAPECREATORS_API_KEYS: 'sc_key_2_A2b2, sc_key_4_E4f4',
+    };
+
+    const merged = discoverKeysFromEnv(processEnv, dopplerSecrets);
+    assert.deepEqual(
+      merged.map((k) => [k.label, k.maskedKey]),
+      [
+        ['SCRAPECREATORS_API_KEY', '****VYi1'],
+        ['SCRAPECREATORS_API_KEY_2', '****A2b2'],
+        ['SCRAPECREATORS_KEY_3', '****C3d3'],
+        ['SCRAPECREATORS_API_KEYS_2', '****E4f4'],
+      ]
+    );
+
+    const pool = new ScrapeCreatorsKeyPool({
+      SCRAPECREATORS_API_KEY: 'sc_key_1_VYi1',
+      SCRAPECREATORS_API_KEY_2: 'sc_key_2_A2b2',
+      SCRAPECREATORS_API_KEY_3: 'sc_key_3_C3d3',
+    });
+
+    let now = 1_700_002_000_000;
+    const tried: string[] = [];
+    const resp = await pool.fetch('/v1/instagram/user/reels?handle=director', {
+      nowMs: () => now,
+      fetchImpl: async (_input, init) => {
+        const key = new Headers(init?.headers).get('x-api-key') || '';
+        tried.push(key);
+        if (key === 'sc_key_1_VYi1') {
+          return jsonResponse({ message: 'Out of credits' }, 402);
+        }
+        if (key === 'sc_key_2_A2b2') {
+          return jsonResponse({ message: 'Bad Gateway' }, 502);
+        }
+        return jsonResponse({ items: [{ code: 'RotatedToKey3' }] }, 200);
+      },
+    });
+
+    assert.equal(resp.status, 200);
+    assert.deepEqual(tried, ['sc_key_1_VYi1', 'sc_key_2_A2b2', 'sc_key_3_C3d3']);
+    const mid = pool.getSummary(undefined, now);
+    assert.equal(mid.keys[0]?.status, 'exhausted');
+    assert.equal(mid.keys[1]?.status, 'rate_limited', '502 must NEVER mark key exhausted');
+    assert.equal(mid.keys[2]?.status, 'active');
+
+    // After 6h EXHAUSTED_COOLDOWN_MS TTL elapses, even exhausted Key 1 auto-recovers instead of staying permanently locked
+    now += EXHAUSTED_COOLDOWN_MS + 1_000;
+    const recovered = pool.getSummary(undefined, now);
+    assert.equal(recovered.activeKeys, 3);
+    assert.equal(recovered.exhaustedKeys, 0);
+  });
+
+  it('bypasses cached Doppler HTTP 400 failure on Sync Keys, loads newly added Key 3, and recovers pool cleanly', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: 'sc_exhausted_VYi1',
+      DOPPLER_API_TOKEN: 'dp.st.prd.syncRecoveryToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    let now = 1_700_003_000_000;
+
+    // 1. Initial sync fails with Doppler HTTP 400 + messages payload
+    const failedSync = await pool.syncFromDoppler({
+      force: true,
+      nowMs: now,
+      fetchImpl: async () =>
+        jsonResponse({ messages: ['Invalid parameter: project'] }, 400),
+    });
+    assert.equal(failedSync.syncedFromDoppler, false);
+    assert.ok(failedSync.error?.includes('Doppler HTTP 400: Invalid parameter: project'));
+    assert.equal(failedSync.summary.dopplerSync.ok, false);
+    assert.ok(failedSync.summary.dopplerSync.reason?.includes('Invalid parameter: project'));
+
+    // Exhaust Key 1
+    await assert.rejects(
+      () =>
+        pool.fetch('/v1/instagram/user/reels?handle=test', {
+          nowMs: () => now,
+          fetchImpl: async (input) => {
+            const url = String(input);
+            if (url.startsWith('https://api.doppler.com/')) {
+              return jsonResponse({ messages: ['Invalid parameter: project'] }, 400);
+            }
+            return jsonResponse({ message: 'Payment required' }, 402);
+          },
+        }),
+      (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
+    );
+    assert.equal(pool.getSummary(undefined, now).activeKeys, 0);
+    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 1);
+
+    // 2. Clicking Sync Keys immediately afterward MUST bypass cached failure and load Key 2 + Key 3
+    now += 1_000;
+    const recoveredSync = await pool.syncFromDoppler({
+      force: true,
+      resetExhausted: true,
+      nowMs: now,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://api.doppler.com/')) {
+          return jsonResponse(
+            {
+              SCRAPECREATORS_API_KEY: 'sc_exhausted_VYi1',
+              SCRAPECREATORS_API_KEY_2: 'sc_new_doppler_2222',
+              SCRAPECREATORS_API_KEY_3: 'sc_new_doppler_3333',
+            },
+            200
+          );
+        }
+        const key = new Headers(init?.headers).get('x-api-key');
+        if (key === 'sc_exhausted_VYi1') {
+          return jsonResponse({ creditCount: 0 }, 200);
+        }
+        return jsonResponse({ creditCount: 500 }, 200);
+      },
+    });
+
+    assert.equal(recoveredSync.syncedFromDoppler, true);
+    assert.equal(recoveredSync.error, null);
+    assert.equal(recoveredSync.summary.dopplerSync.ok, true);
+    assert.equal(recoveredSync.summary.totalKeys, 3);
+    assert.equal(recoveredSync.summary.activeKeys, 2);
+    assert.equal(recoveredSync.summary.exhaustedKeys, 1);
+  });
 });
+
 
 
 

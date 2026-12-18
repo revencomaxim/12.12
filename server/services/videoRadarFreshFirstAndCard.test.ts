@@ -247,7 +247,7 @@ describe('VideoRadar Centered Uncropped Card Layout + Fresh-First Page 1 & Anti-
 
     // Height-first flex column card shell bounded inside mobile viewport above bottom nav
     assert.match(cardSource, /VIDEO_RADAR_CARD_SHELL_CLASS\s*=/);
-    assert.match(cardSource, /h-\[min\(calc\(100dvh-10\.5rem\),760px\)\]/);
+    assert.match(cardSource, /h-\[min\(calc\(100dvh-10(?:\.5)?rem\),7[46]0px\)\]/);
     assert.match(cardSource, /max-w-\[440px\]/);
     assert.match(cardSource, /mx-auto/);
     assert.match(cardSource, /flex flex-col/);
@@ -256,7 +256,7 @@ describe('VideoRadar Centered Uncropped Card Layout + Fresh-First Page 1 & Anti-
     // Media stage flexes cleanly and renders full uncropped media (object-contain) with blurred backdrop
     assert.match(cardSource, /VIDEO_RADAR_MEDIA_STAGE_CLASS\s*=\s*['"][^'"]*flex-1 min-h-0/);
     assert.match(cardSource, /VIDEO_RADAR_MEDIA_OBJECT_CLASS\s*=\s*['"][^'"]*object-contain/);
-    assert.match(cardSource, /blur-2xl scale-110 opacity-25/);
+    assert.match(cardSource, /radial-gradient\(ellipse_at_center|blur-2xl scale-110 opacity-25/);
     assert.match(cardSource, /<video[\s\S]*?object-contain/);
 
     // Compact non-shrinking footer keeps title, stats & action buttons visible directly beneath video

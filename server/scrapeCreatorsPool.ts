@@ -1,16 +1,16 @@
-import { refreshDopplerSecrets } from './loadDoppler.ts';
+import { refreshDopplerSecrets, resolveDopplerToken } from './loadDoppler.ts';
 
 export const SCRAPECREATORS_BASE_URL = 'https://api.scrapecreators.com';
 export const SCRAPECREATORS_CREDIT_BALANCE_PATH = '/v1/account/credit-balance';
 
 export const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5-minute automatic background Doppler refresh
 export const EXHAUSTED_DOPPLER_THROTTLE_MS = 30 * 1000; // Max 1 on-demand Doppler check per 30s when all keys are dead/cooling down
-export const EXHAUSTED_COOLDOWN_MS = 6 * 60 * 60 * 1000; // Legacy export retained; dead keys stay auto-skipped until CHECK or key rotation
+export const EXHAUSTED_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6h cooldown TTL for 401/402/403/out-of-credits keys (auto-recovers on TTL or CHECK/Sync Keys)
 export const RATE_LIMIT_DEFAULT_COOLDOWN_MS = 60 * 1000; // 60s default HTTP 429 cooldown
 export const TRANSIENT_FAILURE_COOLDOWN_MS = 10 * 1000; // 10s short cooldown for transient timeouts/network/5xx failover
 export const SINGLE_KEY_5XX_COOLDOWN_MS = 2 * 1000; // 2s micro-backoff when no backup key exists
 export const RATE_LIMIT_MIN_COOLDOWN_MS = 1 * 1000;
-export const RATE_LIMIT_MAX_COOLDOWN_MS = 300 * 1000;
+export const RATE_LIMIT_MAX_COOLDOWN_MS = 15 * 60 * 1000;
 export const DEFAULT_SCRAPECREATORS_TIMEOUT_MS = 35 * 1000; // >= 35s client timeout so ScrapeCreators requests are not cut off prematurely
 export const DOPPLER_SYNC_TIMEOUT_MS = 5_000;
 export const CREDIT_CHECK_TIMEOUT_MS = 10_000;
@@ -76,6 +76,9 @@ const NON_KEY_CONFIG_NAME_TOKENS = new Set([
   'ORIGIN',
   'DOMAIN',
   'REGION',
+  'HEADER',
+  'HEADERS',
+  'SIGNATURE',
 ]);
 
 const CREDIT_EXHAUSTION_TEXT_PATTERN =
@@ -250,7 +253,7 @@ function redactSecretsFromText(text: string, keysToScrub: readonly string[] = []
       out = out.split(secret).join('[REDACTED]');
     }
   }
-  out = out.replace(/dp\.st\.[A-Za-z0-9._-]+/g, '[REDACTED]');
+  out = out.replace(/dp\.(?:st|pt|sa|ct)\.[A-Za-z0-9._-]+/g, '[REDACTED]');
   out = out.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
   return out.slice(0, 220);
 }
@@ -293,18 +296,27 @@ export function getMatchedScrapeCreatorsEnvVarNames(
  * - Comma-, semicolon-, or newline-separated lists in `/^SCRAPE_?CREATORS?_.*KEYS$/i` (or any single key containing separators)
  */
 export function discoverKeysFromEnv(
-  envObj: Record<string, string | undefined> = process.env
+  envObj: Record<string, string | undefined> = process.env,
+  dopplerSecretsObj?: Record<string, string | undefined>
 ): DiscoveredScrapeCreatorsKey[] {
-  if (!envObj || typeof envObj !== 'object') return [];
+  const mergedEnv: Record<string, string | undefined> =
+    envObj && typeof envObj === 'object'
+      ? dopplerSecretsObj && typeof dopplerSecretsObj === 'object'
+        ? { ...envObj, ...dopplerSecretsObj }
+        : envObj
+      : dopplerSecretsObj && typeof dopplerSecretsObj === 'object'
+        ? dopplerSecretsObj
+        : {};
+  if (Object.keys(mergedEnv).length === 0) return [];
 
   const discovered: DiscoveredScrapeCreatorsKey[] = [];
   const seenKeyValues = new Set<string>();
 
-  const envNames = Object.keys(envObj).sort(compareEnvKeyNames);
+  const envNames = Object.keys(mergedEnv).sort(compareEnvKeyNames);
 
   for (const name of envNames) {
     if (!isScrapeCreatorsEnvKeyName(name)) continue;
-    const rawVal = envObj[name];
+    const rawVal = mergedEnv[name];
     if (typeof rawVal !== 'string' || !rawVal.trim()) continue;
 
     const upperName = name.toUpperCase();
@@ -633,15 +645,15 @@ export class ScrapeCreatorsKeyPool {
 
   private refreshExpiredCooldowns(nowMs: number): void {
     for (const entry of this.entries) {
-      // Only transient cooling-down keys auto-recover when cooldown expires.
-      // Confirmed dead/exhausted keys (401/402/403/out-of-credits) stay auto-skipped until CHECK or key change.
       if (
-        entry.status === 'rate_limited' &&
+        (entry.status === 'rate_limited' || entry.status === 'exhausted') &&
         entry.cooldownUntil !== null &&
         entry.cooldownUntil <= nowMs
       ) {
         entry.status = 'active';
         entry.cooldownUntil = null;
+        entry.exhaustedAt = null;
+        entry.lastError = null;
       }
     }
   }
@@ -738,7 +750,11 @@ export class ScrapeCreatorsKeyPool {
     const runPromise = (async (): Promise<ScrapeCreatorsPoolSyncResult> => {
       this.lastDopplerSyncAttemptMs = nowMs;
       this.lazyRefreshBaselineMs = nowMs;
-      const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
+      if (resetExhausted) {
+        this.lastExhaustedDopplerCheckMs = 0;
+        this.lastFreshPullCheckMs = 0;
+      }
+      const dopplerToken = resolveDopplerToken(targetEnv);
       if (!dopplerToken) {
         this.lastDopplerSyncDiagnostics = {
           attempted: false,
@@ -820,7 +836,7 @@ export class ScrapeCreatorsKeyPool {
               if (!creditRes.hasCredits) {
                 entry.status = 'exhausted';
                 entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
-                entry.cooldownUntil = null;
+                entry.cooldownUntil = nowMs + EXHAUSTED_COOLDOWN_MS;
                 entry.lastError = creditRes.reason || '0 remaining credits';
               } else if (creditRes.rateLimited) {
                 entry.status = 'rate_limited';
@@ -905,7 +921,8 @@ export class ScrapeCreatorsKeyPool {
     let prunedCount = 0;
     let syncError: string | null = null;
 
-    if (String(targetEnv.DOPPLER_TOKEN || '').trim()) {
+    const dopplerToken = resolveDopplerToken(targetEnv);
+    if (dopplerToken) {
       const syncRes = await this.syncFromDoppler({
         force: true,
         resetExhausted: false,
@@ -928,7 +945,7 @@ export class ScrapeCreatorsKeyPool {
     if (this.entries.length > 0) {
       const allSecrets = [
         ...this.entries.map((e) => e.key),
-        String(targetEnv.DOPPLER_TOKEN || ''),
+        dopplerToken,
       ];
       const probeResults = await Promise.all(
         this.entries.map(async (entry) => ({
@@ -941,7 +958,7 @@ export class ScrapeCreatorsKeyPool {
         if (!creditRes.hasCredits) {
           entry.status = 'exhausted';
           entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
-          entry.cooldownUntil = null;
+          entry.cooldownUntil = nowMs + EXHAUSTED_COOLDOWN_MS;
           entry.lastError = creditRes.reason || '0 remaining credits';
         } else if (creditRes.rateLimited) {
           entry.status = 'rate_limited';
@@ -988,7 +1005,7 @@ export class ScrapeCreatorsKeyPool {
       return this.getSummary(undefined, nowMs);
     }
 
-    const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
+    const dopplerToken = resolveDopplerToken(targetEnv);
     if (!dopplerToken) {
       return this.getSummary(undefined, nowMs);
     }
@@ -1046,7 +1063,7 @@ export class ScrapeCreatorsKeyPool {
         }
       }
 
-      const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
+      const dopplerToken = resolveDopplerToken(targetEnv);
       const canRunFreshSync =
         this.lastFreshPullCheckMs === 0 ||
         nowMs - this.lastFreshPullCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS;
@@ -1108,7 +1125,7 @@ export class ScrapeCreatorsKeyPool {
           if (!creditRes.hasCredits) {
             entry.status = 'exhausted';
             entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
-            entry.cooldownUntil = null;
+            entry.cooldownUntil = nowMs + EXHAUSTED_COOLDOWN_MS;
             entry.lastError = creditRes.reason || '0 remaining credits';
           } else if (creditRes.rateLimited) {
             entry.status = 'rate_limited';
@@ -1164,10 +1181,12 @@ export class ScrapeCreatorsKeyPool {
 
     this.syncFromEnv(targetEnv, { nowMs });
 
+    const dopplerToken = resolveDopplerToken(targetEnv);
+
     // Background lazy 5-minute Doppler refresh when keys are already present (never blocks hot path).
     // Track lazyRefreshBaselineMs separately from lastDopplerSyncAttemptMs so ensureSynced() still runs
     // its first sync cleanly instead of thinking a Doppler sync was already attempted.
-    if (this.entries.length > 0 && targetEnv.DOPPLER_TOKEN) {
+    if (this.entries.length > 0 && dopplerToken) {
       if (this.lazyRefreshBaselineMs === 0) {
         this.lazyRefreshBaselineMs = nowMs;
       } else if (nowMs - this.lazyRefreshBaselineMs >= SYNC_INTERVAL_MS) {
@@ -1182,7 +1201,7 @@ export class ScrapeCreatorsKeyPool {
     }
 
     if (this.entries.length === 0) {
-      if (targetEnv.DOPPLER_TOKEN) {
+      if (dopplerToken) {
         if (this.inFlightDopplerSync) {
           await this.inFlightDopplerSync;
         } else if (
@@ -1221,7 +1240,7 @@ export class ScrapeCreatorsKeyPool {
 
     const allSecretsForRedaction = () => [
       ...this.entries.map((e) => e.key),
-      String(targetEnv.DOPPLER_TOKEN || ''),
+      dopplerToken,
     ];
 
     while (true) {
@@ -1231,7 +1250,7 @@ export class ScrapeCreatorsKeyPool {
       if (!candidate) {
         // Before giving up when 0 healthy keys remain, join any active single-flight Doppler sync
         // or trigger a debounced (once per 30s) sync so concurrent failures share ONE Doppler request.
-        if (!triggeredExhaustedDopplerCheck && targetEnv.DOPPLER_TOKEN) {
+        if (!triggeredExhaustedDopplerCheck && dopplerToken) {
           if (this.inFlightDopplerSync) {
             triggeredExhaustedDopplerCheck = true;
             await this.inFlightDopplerSync;
@@ -1434,7 +1453,7 @@ export class ScrapeCreatorsKeyPool {
             candidate.failCount += 1;
             candidate.status = 'exhausted';
             candidate.exhaustedAt = new Date(failNow).toISOString();
-            candidate.cooldownUntil = null;
+            candidate.cooldownUntil = failNow + EXHAUSTED_COOLDOWN_MS;
             candidate.lastError = explicitCreditError;
             await response.body?.cancel().catch(() => undefined);
             continue;
@@ -1490,7 +1509,7 @@ export class ScrapeCreatorsKeyPool {
         candidate.failCount += 1;
         candidate.status = 'exhausted';
         candidate.exhaustedAt = new Date(failNow).toISOString();
-        candidate.cooldownUntil = null;
+        candidate.cooldownUntil = failNow + EXHAUSTED_COOLDOWN_MS;
         candidate.lastError = cleanPreview || `HTTP ${status} (key exhausted or invalid)`;
         await response.body?.cancel().catch(() => undefined);
         continue;
@@ -1628,7 +1647,7 @@ export function startScrapeCreatorsBackgroundSync(intervalMs = SYNC_INTERVAL_MS)
   if (backgroundDopplerSyncTimer) return;
   const safeInterval = Math.max(10_000, Math.round(intervalMs));
   backgroundDopplerSyncTimer = setInterval(() => {
-    if (!String(process.env.DOPPLER_TOKEN || '').trim()) {
+    if (!resolveDopplerToken(process.env as Record<string, string | undefined>)) {
       defaultPool.syncFromEnv(process.env as Record<string, string | undefined>);
       return;
     }
@@ -1664,7 +1683,11 @@ export function initScrapeCreatorsPoolOnBoot(): Promise<ScrapeCreatorsPoolSyncRe
     .catch((err) => {
       console.warn(
         `[ScrapeCreatorsPool] Boot Doppler sync fallback to process.env: ${
-          err instanceof Error ? redactSecretsFromText(err.message, [String(process.env.DOPPLER_TOKEN || '')]) : 'Sync error'
+          err instanceof Error
+            ? redactSecretsFromText(err.message, [
+                resolveDopplerToken(process.env as Record<string, string | undefined>),
+              ])
+            : 'Sync error'
         }`
       );
       defaultPool.syncFromEnv(process.env as Record<string, string | undefined>);

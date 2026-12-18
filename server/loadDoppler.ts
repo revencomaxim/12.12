@@ -18,11 +18,58 @@ export interface LoadDopplerOptions {
 const DOPPLER_DOWNLOAD_URL =
   'https://api.doppler.com/v3/configs/config/secrets/download?format=json';
 
-export function buildDopplerDownloadUrl(
+function cleanDopplerValue(raw: string | undefined): string {
+  if (typeof raw !== 'string') return '';
+  return stripOuterQuotes(raw);
+}
+
+export function resolveDopplerToken(
   targetEnv: Record<string, string | undefined> = process.env
 ): string {
-  const project = targetEnv.DOPPLER_PROJECT?.trim() || '';
-  const config = targetEnv.DOPPLER_CONFIG?.trim() || '';
+  const primary = cleanDopplerValue(targetEnv.DOPPLER_TOKEN);
+  if (primary && !isPlaceholderEnvValue(primary)) return primary;
+  const fallback = cleanDopplerValue(targetEnv.DOPPLER_API_TOKEN);
+  if (fallback && !isPlaceholderEnvValue(fallback)) return fallback;
+  return '';
+}
+
+export function isScopedDopplerServiceToken(token: string): boolean {
+  return token.startsWith('dp.st.');
+}
+
+export function requiresDopplerProjectAndConfig(token: string): boolean {
+  return (
+    token.startsWith('dp.pt.') ||
+    token.startsWith('dp.sa.') ||
+    token.startsWith('dp.ct.')
+  );
+}
+
+export function validateDopplerCredentials(
+  token: string,
+  targetEnv: Record<string, string | undefined> = process.env
+): string | null {
+  if (!token) return null;
+  if (requiresDopplerProjectAndConfig(token)) {
+    const project = cleanDopplerValue(targetEnv.DOPPLER_PROJECT);
+    const config = cleanDopplerValue(targetEnv.DOPPLER_CONFIG);
+    if (!project || !config) {
+      return 'Personal/Service Account Doppler token requires DOPPLER_PROJECT and DOPPLER_CONFIG (or use a dp.st.* Service Token)';
+    }
+  }
+  return null;
+}
+
+export function buildDopplerDownloadUrl(
+  targetEnv: Record<string, string | undefined> = process.env,
+  explicitToken?: string
+): string {
+  const token = cleanDopplerValue(explicitToken) || resolveDopplerToken(targetEnv);
+  if (token && isScopedDopplerServiceToken(token)) {
+    return DOPPLER_DOWNLOAD_URL;
+  }
+  const project = cleanDopplerValue(targetEnv.DOPPLER_PROJECT);
+  const config = cleanDopplerValue(targetEnv.DOPPLER_CONFIG);
   if (project && config) {
     const params = new URLSearchParams({
       format: 'json',
@@ -92,9 +139,50 @@ function redactSecretSubstrings(text: string, token?: string): string {
   if (token) {
     out = out.split(token).join('[REDACTED]');
   }
-  out = out.replace(/dp\.st\.[A-Za-z0-9._-]+/g, '[REDACTED]');
+  out = out.replace(/dp\.(?:st|pt|sa|ct)\.[A-Za-z0-9._-]+/g, '[REDACTED]');
   out = out.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
   return out;
+}
+
+async function extractDopplerErrorMessage(
+  response: Response,
+  token: string
+): Promise<string> {
+  const prefix = `Doppler HTTP ${response.status}`;
+  let rawText = '';
+  try {
+    rawText = await response.text();
+  } catch {
+    return prefix;
+  }
+  const trimmed = rawText.trim();
+  if (!trimmed) return prefix;
+
+  let detail = '';
+  try {
+    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+        detail = parsed.messages
+          .map((m) => String(m ?? '').trim())
+          .filter(Boolean)
+          .join('; ');
+      } else if (typeof parsed.message === 'string' && parsed.message.trim()) {
+        detail = parsed.message.trim();
+      } else if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        detail = parsed.error.trim();
+      }
+    }
+  } catch {
+    detail = trimmed;
+  }
+
+  if (!detail) {
+    detail = trimmed;
+  }
+
+  const safeDetail = redactSecretSubstrings(detail, token).slice(0, 300);
+  return safeDetail ? `${prefix}: ${safeDetail}` : prefix;
 }
 
 /**
@@ -189,7 +277,7 @@ export async function loadDopplerSecrets(
     parseAndApplyDotEnvFile(resolvedDotEnv, targetEnv);
   }
 
-  const token = targetEnv.DOPPLER_TOKEN?.trim() || '';
+  const token = resolveDopplerToken(targetEnv);
   if (!token) {
     alignSupabaseEnvAliases(targetEnv);
     const skipped: DopplerStatusResult = { status: 'skipped', loadedCount: 0 };
@@ -199,8 +287,21 @@ export async function loadDopplerSecrets(
     return skipped;
   }
 
+  const credentialValidationError = validateDopplerCredentials(token, targetEnv);
+  if (credentialValidationError) {
+    if (!options?.silent) {
+      console.warn(`[Doppler] ${credentialValidationError}`);
+    }
+    alignSupabaseEnvAliases(targetEnv);
+    const errResult: DopplerStatusResult = { status: 'error', loadedCount: 0 };
+    if (useDefaultEnv) {
+      latestDopplerStatus = errResult;
+    }
+    return errResult;
+  }
+
   const fetchImpl = options?.fetchFn ?? fetch;
-  const dopplerUrl = buildDopplerDownloadUrl(targetEnv);
+  const dopplerUrl = buildDopplerDownloadUrl(targetEnv, token);
 
   try {
     const response = await fetchImpl(dopplerUrl, {
@@ -213,8 +314,9 @@ export async function loadDopplerSecrets(
     });
 
     if (!response.ok) {
+      const errMsg = await extractDopplerErrorMessage(response, token);
       if (!options?.silent) {
-        console.warn(`[Doppler] Failed to hydrate secrets (HTTP ${response.status}).`);
+        console.warn(`[Doppler] Failed to hydrate secrets (${errMsg}).`);
       }
       alignSupabaseEnvAliases(targetEnv);
       const errResult: DopplerStatusResult = { status: 'error', loadedCount: 0 };
@@ -317,7 +419,7 @@ export async function refreshDopplerSecrets(
   const targetEnv: Record<string, string | undefined> =
     options?.env ?? (process.env as Record<string, string | undefined>);
   const useDefaultEnv = options?.env === undefined;
-  const token = targetEnv.DOPPLER_TOKEN?.trim() || '';
+  const token = resolveDopplerToken(targetEnv);
 
   if (!token) {
     return {
@@ -326,6 +428,20 @@ export async function refreshDopplerSecrets(
       updatedCount: 0,
       prunedCount: 0,
       error: null,
+    };
+  }
+
+  const credentialValidationError = validateDopplerCredentials(token, targetEnv);
+  if (credentialValidationError) {
+    if (!options?.silent) {
+      console.warn(`[Doppler] ${credentialValidationError}`);
+    }
+    return {
+      status: 'error',
+      secrets: {},
+      updatedCount: 0,
+      prunedCount: 0,
+      error: credentialValidationError,
     };
   }
 
@@ -338,7 +454,7 @@ export async function refreshDopplerSecrets(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  const dopplerUrl = buildDopplerDownloadUrl(targetEnv);
+  const dopplerUrl = buildDopplerDownloadUrl(targetEnv, token);
 
   try {
     const response = await fetchImpl(dopplerUrl, {
@@ -351,7 +467,7 @@ export async function refreshDopplerSecrets(
     });
 
     if (!response.ok) {
-      const msg = `Doppler returned HTTP ${response.status}`;
+      const msg = await extractDopplerErrorMessage(response, token);
       if (!options?.silent) {
         console.warn(`[Doppler] ${msg}.`);
       }
@@ -420,6 +536,13 @@ export async function refreshDopplerSecrets(
         targetEnv[key] = value;
         updatedCount += 1;
       }
+    }
+
+    if (useDefaultEnv) {
+      latestDopplerStatus = {
+        status: 'loaded',
+        loadedCount: Math.max(latestDopplerStatus.loadedCount, latestDopplerSecrets.size),
+      };
     }
 
     return {
