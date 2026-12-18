@@ -1221,7 +1221,9 @@ export function createOnboardingBrandRouter(deps: OnboardingBrandDeps = {}) {
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
       try {
-        const userId = String(req.verifiedActor?.uid || req.user?.uid || '').trim();
+        const userId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
         if (!userId) {
           return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
         }
@@ -1247,7 +1249,9 @@ export function createOnboardingBrandRouter(deps: OnboardingBrandDeps = {}) {
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
       try {
-        const userId = String(req.verifiedActor?.uid || req.user?.uid || '').trim();
+        const userId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
         if (!userId) {
           return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
         }

@@ -10,11 +10,13 @@ import {
   GalleryHorizontalEnd,
   GripVertical,
   Layers,
+  Sparkles,
   Undo2,
   Video,
   X,
 } from 'lucide-react';
-import type { ProductionStage, ScriptBlueprint } from '../types/script';
+import type { ProductionStage, ScriptBlueprint, ScriptPerformanceLog } from '../types/script';
+import { PostPublishCheckinModal } from './PostPublishCheckinModal';
 import type { CarouselDeck } from '../utils/carouselUtils';
 import {
   getCarouselStage,
@@ -39,9 +41,11 @@ interface PipelineBoardSectionProps {
   scripts: ScriptBlueprint[];
   carouselDecks: CarouselDeck[];
   seriesModeEnabled?: boolean;
+  activeProfileId?: string;
   onOpenScript: (scriptId: string) => void;
   onStartFilmingScript: (scriptId: string) => void;
   onAdvanceScriptStage: (script: ScriptBlueprint, nextStage: ProductionStage) => void;
+  onSaveScriptPerformanceLog?: (script: ScriptBlueprint, log: ScriptPerformanceLog) => void;
   onOpenCarousel: (deckId: string) => void;
   onAdvanceCarouselStage: (deck: CarouselDeck, nextStage: ProductionStage) => void;
 }
@@ -71,13 +75,16 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
   scripts,
   carouselDecks,
   seriesModeEnabled = false,
+  activeProfileId,
   onOpenScript,
   onStartFilmingScript,
   onAdvanceScriptStage,
+  onSaveScriptPerformanceLog,
   onOpenCarousel,
   onAdvanceCarouselStage,
 }) => {
   const [filter, setFilter] = useState<PipelineFilter>('all');
+  const [checkinScript, setCheckinScript] = useState<ScriptBlueprint | null>(null);
   const [viewMode, setViewMode] = useState<PipelineViewMode>(() => readStoredPipelineViewMode());
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
@@ -612,6 +619,24 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               <span>{getStageMeta(nextCardStage).shortLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
             </button>
+          ) : card.kind === 'script' && card.script ? (
+            <button
+              type="button"
+              data-no-drag="true"
+              data-testid={`pipeline-log-results-btn-${card.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setCheckinScript(card.script ?? null);
+              }}
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[28px] px-3 md:px-2.5 py-1 text-xs md:text-[11px] font-semibold text-[#FDE3C2] bg-[#E89D3C]/12 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#E89D3C]" aria-hidden="true" />
+              <span>
+                {card.script.performanceLog && card.script.performanceLog.outcome !== 'untested'
+                  ? 'Update Results'
+                  : 'Log 10s Results'}
+              </span>
+            </button>
           ) : (
             <span className="text-xs font-mono text-emerald-400">Shipped</span>
           )}
@@ -1097,6 +1122,23 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
           </span>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {moveToast.itemType === 'script' && moveToast.toStage === 'posted' && (
+              <button
+                type="button"
+                data-testid="pipeline-toast-log-results-btn"
+                onClick={() => {
+                  const matched = scripts.find((s) => s.id === moveToast.itemId) || null;
+                  if (matched) {
+                    setCheckinScript(matched);
+                  }
+                  setMoveToast(null);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E89D3C] hover:bg-[#F5B04F] text-[#0B0E11] font-semibold cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                <span>Log 10s Results</span>
+              </button>
+            )}
             {effectiveViewMode === 'carousel' && activeStage !== moveToast.toStage && (
               <button
                 type="button"
@@ -1128,6 +1170,15 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
           </div>
         </div>
       )}
+
+      <PostPublishCheckinModal
+        script={checkinScript}
+        profileId={activeProfileId}
+        onClose={() => setCheckinScript(null)}
+        onSaved={(savedScript, log) => {
+          onSaveScriptPerformanceLog?.(savedScript, log);
+        }}
+      />
     </section>
   );
 };

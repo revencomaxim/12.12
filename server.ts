@@ -23,6 +23,8 @@ import {
 import { createGuestAuthRouter } from './src/routes/guestAuthRoutes.ts';
 import { createOnboardingRouter } from './src/routes/onboardingRoutes.ts';
 import { createScriptFidelityRouter } from './src/routes/scriptFidelityRoutes.ts';
+import { createPerformanceCheckinRouter } from './src/routes/performanceCheckinRoutes.ts';
+import { createSystemDiagnosticsRouter } from './src/routes/systemDiagnosticsRoutes.ts';
 import { createOnboardingWinnersRouter } from './server/onboardingWinners.ts';
 import { createOnboardingBrandRouter } from './server/onboardingBrandAnalysis.ts';
 import {
@@ -1701,30 +1703,19 @@ async function createServer() {
       });
   });
 
-  app.get('/api/health', (_req, res) => {
-    void ensureScrapeCreatorsPoolSynced();
-    const keyPool = getActiveGeminiKeyPool();
-    const readiness = inspectAiProviderReadiness();
-    res.json({
-      ok: true,
-      model: PRIMARY_MODEL,
-      tiers: {
-        heavy: TIER_1_HEAVY_MODEL,
-        creative: TIER_2_CREATIVE_MODEL,
-        utility: TIER_3_UTILITY_MODEL,
-      },
-      reasoningLevels: ['LOW', 'MEDIUM', 'HIGH'],
-      freeTierOnly: true,
-      configured: readiness.aiStudio.ready || readiness.vertexAi.ready,
-      activeProvider: getActiveServerAiProvider(),
-      aiStudioConfigured: readiness.aiStudio.ready,
-      vertexConfigured: readiness.vertexAi.ready,
-      keyPoolSize: keyPool.size(),
-      scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
-      unlimitedQueueEnabled: true,
-      promptCacheEnabled: true,
-    });
-  });
+  app.use(
+    createSystemDiagnosticsRouter({
+      ensureScrapeCreatorsPoolSynced,
+      getActiveGeminiKeyPoolSize: () => getActiveGeminiKeyPool().size(),
+      inspectAiProviderReadiness,
+      getActiveServerAiProvider,
+      getScrapeCreatorsPoolSummary,
+      primaryModel: PRIMARY_MODEL,
+      tier1HeavyModel: TIER_1_HEAVY_MODEL,
+      tier2CreativeModel: TIER_2_CREATIVE_MODEL,
+      tier3UtilityModel: TIER_3_UTILITY_MODEL,
+    })
+  );
 
   async function extractVerifiedAdminFromReq(
     req: express.Request
@@ -2555,6 +2546,9 @@ async function createServer() {
       defaultModel: TIER_2_CREATIVE_MODEL,
     })
   );
+
+  // Modular 10-Second Post-Publish Check-In -> Voice DNA Learning API
+  app.use(createPerformanceCheckinRouter());
 
   // Modular Voice DNA Script Fidelity Pass API (1-Tap "Sound More Like Me")
   app.use(

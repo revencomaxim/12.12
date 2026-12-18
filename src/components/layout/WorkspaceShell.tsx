@@ -49,6 +49,7 @@ import {
 import { isAdminUser } from '../../utils/adminAccess';
 
 import { resolveDiscoverNavTapAction } from '../../utils/videoRadarScrollUtils';
+import { WorkspaceUsageCard } from '../WorkspaceUsageCard';
 
 export interface WorkspaceShellProps {
   activeSection: WorkspaceSection;
@@ -89,6 +90,8 @@ export interface WorkspaceShellProps {
   creatorDisplayName?: string | null;
   userEmail?: string | null;
   isGuestSession?: boolean;
+  scriptsCount?: number;
+  guestRemainingMs?: number | null;
   cloudSynced?: boolean;
   pendingCloudSyncCount?: number;
   onRetryCloudSync?: () => void;
@@ -163,6 +166,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   creatorDisplayName,
   userEmail,
   isGuestSession = false,
+  scriptsCount = 0,
+  guestRemainingMs = null,
   cloudSynced = false,
   pendingCloudSyncCount = 0,
   onRetryCloudSync,
@@ -533,6 +538,21 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </button>
         )}
       </div>
+
+      <WorkspaceUsageCard
+        variant="compact"
+        isGuestSession={isGuestSession}
+        scriptsCount={scriptsCount}
+        guestRemainingMs={guestRemainingMs}
+        onUpgradeOrSignIn={
+          onSignIn
+            ? () => {
+                onSignIn();
+                setAccountMenuOpen(false);
+              }
+            : undefined
+        }
+      />
 
       {/* Popover Menu Actions */}
       <div className="space-y-1">

@@ -1419,8 +1419,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       setContextScope('workspace');
       setActiveTabId('chat');
       const prompt = nicheLabel
-        ? `Launch my Starter War Room for "${nicheLabel}": call niche_and_onboarding_engine with action="bootstrap_workspace" and niche="${nicheLabel}" to seed my Vault, Strategy Board, and Timeline.`
-        : 'Launch my Starter War Room: call niche_and_onboarding_engine with action="bootstrap_workspace" to seed my Vault, Strategy Board, and Timeline.';
+        ? `Launch my Starter Workspace for "${nicheLabel}": call niche_and_onboarding_engine with action="bootstrap_workspace" and niche="${nicheLabel}" to seed my Vault, Strategy Board, and Timeline.`
+        : 'Launch my Starter Workspace: call niche_and_onboarding_engine with action="bootstrap_workspace" to seed my Vault, Strategy Board, and Timeline.';
       window.setTimeout(() => {
         void handleSend(prompt);
       }, 120);

@@ -675,7 +675,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#E89D3C]/15 border border-[#E89D3C]/50 hover:bg-[#E89D3C]/25 text-[12px] font-semibold text-[#F3F5F7] transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" />
-                <span>Launch My Starter War Room</span>
+                <span>Launch Starter Workspace</span>
               </button>
             )}
 

@@ -5848,9 +5848,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   live: true,
                 });
               }}
-              className="flex items-center gap-2 min-w-0"
+              className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0"
             >
-              <div className="relative flex-1 min-w-0">
+              <div className="relative w-full sm:w-auto sm:flex-1 min-w-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8D99A6]" />
                 <input
                   type="text"

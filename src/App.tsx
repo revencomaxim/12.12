@@ -15032,6 +15032,8 @@ export default function App() {
         creatorDisplayName={googleUser?.displayName || googleUser?.email || null}
         userEmail={googleUser?.email || null}
         isGuestSession={isGuestActive}
+        scriptsCount={savedScripts.filter((s) => !s.archived).length}
+        guestRemainingMs={guestRemainingMs}
         cloudSynced={Boolean(syncedUid)}
         pendingCloudSyncCount={pendingCloudSyncCount}
         onRetryCloudSync={handleRetryCloudSync}
@@ -16403,6 +16405,7 @@ export default function App() {
                   scripts={savedScripts.filter((s) => !s.archived)}
                   carouselDecks={carouselDecks}
                   seriesModeEnabled={productionSettings.seriesModeEnabled}
+                  activeProfileId={activeCreatorProfileRecord?.id}
                   onOpenScript={(scriptId) => {
                     handleSelectScript(scriptId, true);
                     navigateTab('studio', { studioScreen: 'editor' });
@@ -16415,6 +16418,13 @@ export default function App() {
                     handleUpdateScript({
                       ...script,
                       productionStage: nextStage,
+                      updatedAt: new Date().toISOString(),
+                    })
+                  }
+                  onSaveScriptPerformanceLog={(script, log) =>
+                    handleUpdateScript({
+                      ...script,
+                      performanceLog: log,
                       updatedAt: new Date().toISOString(),
                     })
                   }
@@ -16511,6 +16521,8 @@ export default function App() {
               user={googleUser}
               isGuestSession={isGuestActive}
               isSigningIn={isSigningIn}
+              scriptsCount={savedScripts.filter((s) => !s.archived).length}
+              guestRemainingMs={guestRemainingMs}
               onSignIn={() => handleGoogleSignIn(false)}
               onSignOut={handleGoogleSignOut}
               onExitGuest={() => handleExitGuestMode('manual')}

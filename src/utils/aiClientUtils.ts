@@ -19,6 +19,7 @@ import {
   encodeCreatorMemoryHeader,
   type CreatorMemoryStore,
 } from './creatorMemoryUtils';
+import { recordWorkspaceAiRun } from './workspaceUsageMeter';
 
 export const REASONING_LEVEL_STORAGE_KEY = 'cutline_reasoning_level_v1';
 export const REASONING_LEVEL_HEADER = 'X-AI-Reasoning-Level';
@@ -577,6 +578,14 @@ export async function aiFetch(
     if (response.ok) {
       if (currentRateLimitNotice) {
         clearRateLimitNotice();
+      }
+      recordWorkspaceAiRun();
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new CustomEvent('youtumax:usage-updated'));
+        } catch {
+          // ignore event dispatch errors in restricted contexts
+        }
       }
       return response;
     }

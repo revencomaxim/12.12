@@ -27,6 +27,12 @@ import {
 } from '../utils/onboardingUtils';
 import type { CreatorProfileRecord } from '../types/creatorPersonalization';
 import type { NicheAllocationMode } from '../types/nicheLearning';
+import {
+  ONBOARDING_QUICK_START_PRESETS,
+  buildQuickStartDnaPayload,
+  findOnboardingQuickStartPreset,
+  type OnboardingQuickStartPreset,
+} from '../utils/onboardingQuickStartPresets';
 
 export type GuidedPlatform = 'instagram' | 'youtube' | 'tiktok' | 'website';
 
@@ -103,14 +109,14 @@ const FORMAT_LABELS: Record<string, string> = {
 };
 
 const QUICK_NICHE_SUGGESTIONS = [
-  'Filmmaking & Videography',
   'Fitness & Nutrition',
-  'AI & Tech',
-  'Personal Finance',
   'Business & Marketing',
-  'Creative Coaching',
-  'Design & Photography',
-  'Lifestyle & Productivity',
+  'AI & Tech',
+  'Cooking & Recipes',
+  'Beauty & Skincare',
+  'Travel & Lifestyle',
+  'Personal Finance',
+  'Filmmaking & Video',
 ];
 
 const LANGUAGE_OPTIONS = [
@@ -341,6 +347,8 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     }
   };
 
+  const [selectedQuickPresetId, setSelectedQuickPresetId] = useState<string | null>(null);
+
   const handleStartFreshManual = () => {
     setErrorMessage('');
     setInsufficientDataBanner('');
@@ -351,13 +359,20 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     setStep('manual');
   };
 
-  const handleConfirmAndLaunch = async (opts: { useDraftAsIs?: boolean } = {}) => {
+  const handleConfirmAndLaunch = async (
+    opts: { useDraftAsIs?: boolean; quickStartPreset?: OnboardingQuickStartPreset | null } = {}
+  ) => {
     if (isConfirming) return;
     setErrorMessage('');
 
-    const sourceDraft = opts.useDraftAsIs && draftProfile ? draftProfile : null;
+    const quickPreset = opts.quickStartPreset ?? null;
+    const sourceDraft = !quickPreset && opts.useDraftAsIs && draftProfile ? draftProfile : null;
     const resolvedPrimaryNiche = (
-      sourceDraft ? sourceDraft.primaryNiche : primaryNiche
+      quickPreset
+        ? quickPreset.primaryNiche
+        : sourceDraft
+          ? sourceDraft.primaryNiche
+          : primaryNiche
     ).trim();
 
     if (!resolvedPrimaryNiche) {
@@ -387,24 +402,26 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         ? normalizeInstagramIdentity(handleOrUrl)
         : normalizeInstagramIdentity(draftProfile?.resolvedHandle || '');
 
-    const confirmedDna: GuidedConfirmedDnaPayload = {
-      primaryNiche: resolvedPrimaryNiche,
-      secondaryNiches: cleanedSecondary,
-      nicheAllocationMode,
-      brandSummary: (sourceDraft ? sourceDraft.brandNameOrIdentity : brandSummary).trim(),
-      businessModelAndOffer: combinedOffer.trim(),
-      targetAudience: (sourceDraft ? sourceDraft.targetAudience : targetAudience).trim(),
-      contentOutputLanguage:
-        (sourceDraft ? sourceDraft.contentOutputLanguage : contentOutputLanguage).trim() ||
-        'English',
-      voiceAndTone: (sourceDraft ? sourceDraft.voiceAndTone : voiceAndTone).trim(),
-      gearFormat: opts.useDraftAsIs ? '' : gearFormat.trim(),
-      tabooWords: opts.useDraftAsIs ? [] : parseTabooInput(tabooWordsText),
-      extraNotes: opts.useDraftAsIs ? '' : extraNotes.trim(),
-      instagramHandle: igCandidate.handle || '',
-      detectedFormats: draftProfile?.detectedFormats || [],
-      topWinnerHighlights: draftProfile?.topWinnerHighlights || [],
-    };
+    const confirmedDna: GuidedConfirmedDnaPayload = quickPreset
+      ? buildQuickStartDnaPayload(quickPreset, contentOutputLanguage)
+      : {
+          primaryNiche: resolvedPrimaryNiche,
+          secondaryNiches: cleanedSecondary,
+          nicheAllocationMode,
+          brandSummary: (sourceDraft ? sourceDraft.brandNameOrIdentity : brandSummary).trim(),
+          businessModelAndOffer: combinedOffer.trim(),
+          targetAudience: (sourceDraft ? sourceDraft.targetAudience : targetAudience).trim(),
+          contentOutputLanguage:
+            (sourceDraft ? sourceDraft.contentOutputLanguage : contentOutputLanguage).trim() ||
+            'English',
+          voiceAndTone: (sourceDraft ? sourceDraft.voiceAndTone : voiceAndTone).trim(),
+          gearFormat: opts.useDraftAsIs ? '' : gearFormat.trim(),
+          tabooWords: opts.useDraftAsIs ? [] : parseTabooInput(tabooWordsText),
+          extraNotes: opts.useDraftAsIs ? '' : extraNotes.trim(),
+          instagramHandle: igCandidate.handle || '',
+          detectedFormats: draftProfile?.detectedFormats || [],
+          topWinnerHighlights: draftProfile?.topWinnerHighlights || [],
+        };
 
     setIsConfirming(true);
     try {
@@ -464,7 +481,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         brandVoices: toneList,
         brandIdentity: {
           ...initialProfile?.brandIdentity,
-          brandName: confirmedDna.brandSummary || confirmedDna.primaryNiche,
+          brandName: quickPreset
+            ? quickPreset.label
+            : confirmedDna.brandSummary || confirmedDna.primaryNiche,
           positioning: confirmedDna.brandSummary,
           coreOffers: confirmedDna.businessModelAndOffer,
           targetAudience: confirmedDna.targetAudience,
@@ -608,14 +627,123 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
           <div className="space-y-6" data-testid="onboarding-step-connect">
             <div className="space-y-2.5 max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
-                Step 1 · Tell Us Where You Create
+                60-Second Creator Setup
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                Let AI study your brand before we train anything
+                Tailor YouTuMax to your niche in seconds
               </h1>
               <p className="text-sm sm:text-base text-[#95AAB7] leading-relaxed">
-                Drop your Instagram handle, YouTube channel, TikTok, or website. We’ll inspect your public bio and recent posts, show you what we found, and let you confirm or edit before locking in Creator DNA.
+                Pick a niche below to jump straight into VideoRadar and Script Studio, or drop your handle so we study your existing content and Voice DNA first.
               </p>
+            </div>
+
+            {/* Instant 1-Tap Niche Quick-Start (any niche creator, zero form friction) */}
+            <div
+              data-testid="onboarding-niche-quickstart-panel"
+              className="bg-[#0D1418] border border-[#1C2A32] rounded-2xl p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-white">
+                    Quick-Start by Niche
+                  </h2>
+                  <p className="text-xs text-[#8DA2AF]">
+                    No handle needed — pick your lane and start discovering &amp; scripting immediately.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="quickstart-language" className="text-[11px] font-mono text-[#8DA2AF]">
+                    Language
+                  </label>
+                  <select
+                    id="quickstart-language"
+                    data-testid="onboarding-quickstart-language"
+                    value={
+                      LANGUAGE_OPTIONS.includes(contentOutputLanguage)
+                        ? contentOutputLanguage
+                        : 'English'
+                    }
+                    onChange={(e) => setContentOutputLanguage(e.target.value)}
+                    className="bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
+                  >
+                    {LANGUAGE_OPTIONS.map((lang) => (
+                      <option key={lang} value={lang}>
+                        {lang}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {ONBOARDING_QUICK_START_PRESETS.map((preset) => {
+                  const selected = selectedQuickPresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      data-testid={`onboarding-quickstart-niche-${preset.id}`}
+                      aria-pressed={selected}
+                      disabled={isConfirming || isAnalyzing}
+                      onClick={() => {
+                        setSelectedQuickPresetId(preset.id);
+                        setErrorMessage('');
+                      }}
+                      className={`min-h-[44px] px-3 py-2 rounded-xl border text-left text-xs font-medium transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#1D160B] border-[#F28C28] text-white'
+                          : 'bg-[#080D11] border-[#1F2E38] text-[#B8C7D1] hover:border-[#354B59] hover:text-white'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(() => {
+                const chosenPreset = findOnboardingQuickStartPreset(selectedQuickPresetId);
+                if (!chosenPreset) return null;
+                return (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-[#1C2A32]">
+                    <p className="text-xs text-[#95AAB7]">
+                      Seeds <strong className="text-white">{chosenPreset.primaryNiche}</strong> radar filters &amp; creator voice defaults ({contentOutputLanguage}).
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="onboarding-quickstart-launch-btn"
+                      disabled={isConfirming}
+                      onClick={() => void handleConfirmAndLaunch({ quickStartPreset: chosenPreset })}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+                    >
+                      {isConfirming ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-4 h-4" />
+                      )}
+                      <span>
+                        {isConfirming
+                          ? 'Launching Workspace...'
+                          : `Start Creating in ${chosenPreset.label}`}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })()}
+              {errorMessage && selectedQuickPresetId && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+                >
+                  {errorMessage}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 text-[11px] font-mono uppercase tracking-[0.12em] text-[#6B808E]">
+              <span className="h-px flex-1 bg-[#1C2A32]" />
+              <span>Or import from your handle</span>
+              <span className="h-px flex-1 bg-[#1C2A32]" />
             </div>
 
             <form
@@ -709,7 +837,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   type="text"
                   value={optionalContext}
                   onChange={(e) => setOptionalContext(e.target.value)}
-                  placeholder="e.g. I teach moody cinematography for solo creators and sell a lighting guide"
+                  placeholder="e.g. I share simple high-protein recipes and weekly meal-prep guides"
                   disabled={isAnalyzing}
                   className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
                 />
@@ -983,7 +1111,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       type="text"
                       value={extraOfferAddon}
                       onChange={(e) => setExtraOfferAddon(e.target.value)}
-                      placeholder="e.g. $99 LUT pack + 1-on-1 consulting funnel"
+                      placeholder="e.g. Digital guide, coaching program, SaaS, or brand sponsorships"
                       className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
                     />
                   </div>
@@ -1000,7 +1128,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       type="text"
                       value={gearFormat}
                       onChange={(e) => setGearFormat(e.target.value)}
-                      placeholder="e.g. Sony FX3 + 35mm, iPhone 16 Pro, wireless lav"
+                      placeholder="e.g. Phone camera + clip-on mic, or mirrorless camera + desk light"
                       className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
                     />
                   </div>
@@ -1273,7 +1401,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       placeholder={
                         secondaryNiches.length >= 3
                           ? 'Maximum 3 reached'
-                          : 'e.g. Color Grading, Gear Reviews'
+                          : 'e.g. Quick Tips, Behind the Scenes'
                       }
                       className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
                     />
@@ -1354,7 +1482,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     type="text"
                     value={brandSummary}
                     onChange={(e) => setBrandSummary(e.target.value)}
-                    placeholder="e.g. Solo filmmaker helping creators shoot moody studio Reels"
+                    placeholder="e.g. Strength coach helping busy professionals stay consistent in 20 minutes"
                     className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                   />
                 </div>
@@ -1393,7 +1521,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     type="text"
                     value={targetAudience}
                     onChange={(e) => setTargetAudience(e.target.value)}
-                    placeholder="e.g. Indie filmmakers and YouTube educators with 1–50K followers"
+                    placeholder="e.g. Busy founders, everyday athletes, or first-time home cooks"
                     className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                   />
                 </div>
@@ -1456,7 +1584,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     type="text"
                     value={gearFormat}
                     onChange={(e) => setGearFormat(e.target.value)}
-                    placeholder="e.g. Sony FX3, iPhone + desk key light"
+                    placeholder="e.g. Phone + clip-on mic, or mirrorless camera + window light"
                     className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
                   />
                 </div>
@@ -1527,7 +1655,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#F28C28]/45 bg-[#F28C28]/12 hover:bg-[#F28C28]/20 text-[#F3F5F7] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 text-[#F28C28]" />
-                    <span>Launch My Starter War Room</span>
+                    <span>Launch Starter Workspace</span>
                   </button>
                   <button
                     type="submit"

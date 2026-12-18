@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ObsidianSelect } from './ObsidianSelect';
 import { OverlayPortal } from './OverlayPortal';
+import { WorkspaceUsageCard } from './WorkspaceUsageCard';
 import { LAYER_CLASS } from '../utils/layerScale';
 import type { AuthUser as User } from '../types/auth';
 import {
@@ -138,6 +139,8 @@ interface ProfileVoiceDnaViewProps {
   user: User | null;
   isGuestSession: boolean;
   isSigningIn: boolean;
+  scriptsCount?: number;
+  guestRemainingMs?: number | null;
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onExitGuest: () => Promise<void> | void;
@@ -184,6 +187,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   user,
   isGuestSession,
   isSigningIn,
+  scriptsCount = 0,
+  guestRemainingMs = null,
   onSignIn,
   onSignOut,
   onExitGuest,
@@ -1320,7 +1325,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         placeholder={
                           draftSecondaryNiches.length >= MAX_SECONDARY_NICHES
                             ? 'Maximum 3 secondary niches reached for this profile'
-                            : 'Add a secondary content pillar (e.g. Color Grading, Client Acquisition)...'
+                            : 'Add a secondary content pillar (e.g. Behind the Scenes, Myths & Fixes)...'
                         }
                         className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none disabled:opacity-50"
                       />
@@ -3250,6 +3255,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
             </div>
           </section>
+
+          <WorkspaceUsageCard
+            variant="full"
+            isGuestSession={isGuestSession}
+            scriptsCount={scriptsCount}
+            guestRemainingMs={guestRemainingMs}
+            onUpgradeOrSignIn={() => void onSignIn()}
+          />
 
           {/* Account & Session Card (with strictly gated Admin-only System Status button) */}
           <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
