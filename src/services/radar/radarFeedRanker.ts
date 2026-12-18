@@ -141,6 +141,7 @@ const RADAR_FEED_LEAN_SELECT_COLUMNS = [
   'serve_count',
   'last_served_at',
   'audio_title',
+  'audio_artist',
   'audio_is_original',
   'duration_sec',
   'updated_at',
@@ -274,28 +275,35 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       return false;
     }
 
-    // 0b. Language check without dropping unbackfilled (`language IS NULL`) rows that genuinely match target script/language
+    // 0b. Strict language gate across ALL rows (even rows previously stamped `language = "en"`),
+    //     inspecting caption, title, transcript, handle, tags, and audio metadata so off-language Reels never leak.
     if (targetLangCode && targetLangCode !== 'auto') {
       const rowLangNorm = row.language ? normalizeLanguageCode(row.language).code : 'auto';
-      if (row.language && rowLangNorm !== 'auto') {
-        if (rowLangNorm !== targetLangCode) {
-          return false;
-        }
-      } else {
-        const langCheck = evaluateReelLanguageAndQuality(
-          {
-            caption: [row.title, row.caption].filter(Boolean).join(' '),
-            creatorHandle: row.creator_handle,
-            views: row.views,
-            likes: row.likes,
-            durationSec: row.duration_sec,
-          },
-          targetLangLabel,
-          { allowVisualOnly: true }
-        );
-        if (!langCheck.allowed && langCheck.category === 'off_language') {
-          return false;
-        }
+      if (row.language && rowLangNorm !== 'auto' && rowLangNorm !== targetLangCode) {
+        return false;
+      }
+      const rowTags = [
+        ...(Array.isArray(row.search_tags) ? row.search_tags : []),
+        ...(Array.isArray(row.trend_keywords) ? row.trend_keywords : []),
+        ...(Array.isArray(row.niche_tags) ? row.niche_tags : []),
+      ];
+      const langCheck = evaluateReelLanguageAndQuality(
+        {
+          caption: [row.title, row.caption].filter(Boolean).join(' '),
+          transcript: row.transcript ?? null,
+          creatorHandle: row.creator_handle,
+          hashtags: rowTags.length > 0 ? rowTags : null,
+          audioTitle: row.audio_title ?? null,
+          audioArtist: row.audio_artist ?? null,
+          views: row.views,
+          likes: row.likes,
+          durationSec: row.duration_sec,
+        },
+        targetLangLabel,
+        { allowVisualOnly: true }
+      );
+      if (!langCheck.allowed && langCheck.category === 'off_language') {
+        return false;
       }
     }
 

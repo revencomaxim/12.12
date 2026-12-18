@@ -16,6 +16,8 @@ export interface ReelFilterInput {
   creatorBio?: string | null;
   hashtags?: string[] | null;
   locationName?: string | null;
+  audioTitle?: string | null;
+  audioArtist?: string | null;
   views?: number | null;
   likes?: number | null;
   comments?: number | null;
@@ -54,11 +56,25 @@ type ScriptFamily =
   | 'telugu'
   | 'kannada'
   | 'malayalam'
+  | 'sinhala'
+  | 'myanmar'
+  | 'khmer'
+  | 'lao'
   | 'cyrillic'
   | 'cjk_kana_hangul'
-  | 'thai';
+  | 'thai'
+  | 'hebrew'
+  | 'greek'
+  | 'georgian'
+  | 'armenian'
+  | 'ethiopic'
+  | 'vietnamese_diacritics';
 
-const NON_LATIN_SCRIPT_PATTERNS: ReadonlyArray<{ script: ScriptFamily; regex: RegExp }> = [
+const NON_LATIN_SCRIPT_PATTERNS: ReadonlyArray<{
+  script: ScriptFamily;
+  regex: RegExp;
+  minCount?: number;
+}> = [
   { script: 'devanagari', regex: /[\u0900-\u097F]/g },
   { script: 'arabic_urdu', regex: /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF]/g },
   { script: 'bengali', regex: /[\u0980-\u09FF]/g },
@@ -68,9 +84,23 @@ const NON_LATIN_SCRIPT_PATTERNS: ReadonlyArray<{ script: ScriptFamily; regex: Re
   { script: 'telugu', regex: /[\u0C00-\u0C7F]/g },
   { script: 'kannada', regex: /[\u0C80-\u0CFF]/g },
   { script: 'malayalam', regex: /[\u0D00-\u0D7F]/g },
+  { script: 'sinhala', regex: /[\u0D80-\u0DFF]/g },
+  { script: 'myanmar', regex: /[\u1000-\u109F]/g },
+  { script: 'khmer', regex: /[\u1780-\u17FF]/g },
+  { script: 'lao', regex: /[\u0E80-\u0EFF]/g },
   { script: 'cyrillic', regex: /[\u0400-\u04FF]/g },
   { script: 'cjk_kana_hangul', regex: /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g },
   { script: 'thai', regex: /[\u0E00-\u0E7F]/g },
+  { script: 'hebrew', regex: /[\u0590-\u05FF]/g },
+  { script: 'greek', regex: /[\u0370-\u03FF]/g },
+  { script: 'georgian', regex: /[\u10A0-\u10FF]/g },
+  { script: 'armenian', regex: /[\u0530-\u058F]/g },
+  { script: 'ethiopic', regex: /[\u1200-\u137F]/g },
+  {
+    script: 'vietnamese_diacritics',
+    regex: /[ăâđêôơưĂÂĐÊÔƠƯảẻỉỏủỳỷỹỵạẹịọụậệộựớờởỡợấầẩẫậếềểễệốồổỗộứừửữự]/g,
+    minCount: 3,
+  },
 ];
 
 // Curated high-frequency Romanized Hindi/Urdu ("Hinglish") words (zero common English collisions)
@@ -223,6 +253,76 @@ const ROMANIZED_HINDI_URDU_WORDS = new Set<string>([
   'milenge',
   'chahiye',
   'dekhna',
+  'kuchh',
+  'bahot',
+  'tumhara',
+  'humse',
+  'iska',
+  'iski',
+  'iske',
+  'unka',
+  'unki',
+  'unke',
+  'kisi',
+  'baat',
+  'zyada',
+  'jyada',
+  'samajhna',
+  'seekho',
+  'seekhna',
+  'banane',
+  'banaya',
+  'banayi',
+  'dikhao',
+  'dikhata',
+  'bataya',
+  'bataiye',
+  'kijiye',
+  'rehta',
+  'rehti',
+  'chalta',
+  'chalti',
+  'karoge',
+  'karega',
+  'karenge',
+  'hoga',
+  'hogi',
+  'honge',
+  'dekhne',
+  'sahi',
+  'galat',
+  'jaldi',
+  'dheere',
+  'achha',
+  'accha',
+  'theek',
+  'tareeka',
+  'tarika',
+  'asli',
+  'sasta',
+  'mehnga',
+  'kamyabi',
+  'manzil',
+  'safar',
+  'paani',
+  'khana',
+  'ghar',
+  'shehar',
+  'desh',
+  'dukaan',
+  'chhota',
+  'bada',
+  'naya',
+  'purana',
+  'bura',
+  'upar',
+  'neeche',
+  'andar',
+  'bahar',
+  'aage',
+  'peeche',
+  'sawaal',
+  'jawaab',
 ]);
 
 const ROMANIZED_HINDI_URDU_PHRASES: ReadonlyArray<RegExp> = [
@@ -439,6 +539,125 @@ const NON_ENGLISH_LATIN_CLUSTERS: ReadonlyArray<{ lang: string; words: ReadonlyS
       'delle',
     ]),
   },
+  {
+    lang: 'tagalog',
+    words: new Set([
+      'ang',
+      'mga',
+      'pero',
+      'kasi',
+      'dito',
+      'yung',
+      'naman',
+      'talaga',
+      'hindi',
+      'pwede',
+      'sana',
+      'parang',
+      'ako',
+      'ikaw',
+      'tayo',
+      'natin',
+      'nila',
+      'kayo',
+      'siya',
+      'grabe',
+      'sobrang',
+      'ganito',
+      'ganun',
+    ]),
+  },
+  {
+    lang: 'romanized_arabic',
+    words: new Set([
+      'habibi',
+      'wallah',
+      'wallahi',
+      'yalla',
+      'shukran',
+      'khalas',
+      'yaani',
+      'mashallah',
+      'inshallah',
+      'alhamdulillah',
+      'subhanallah',
+      'marhaba',
+      'kifak',
+      'shabab',
+      'mabrook',
+      'tamam',
+    ]),
+  },
+  {
+    lang: 'polish',
+    words: new Set([
+      'jest',
+      'nie',
+      'tego',
+      'bardzo',
+      'tutaj',
+      'teraz',
+      'zawsze',
+      'nigdy',
+      'tylko',
+      'wszystko',
+      'moze',
+      'ktory',
+      'ktore',
+      'przez',
+      'przed',
+      'dzieki',
+      'wiecej',
+      'dlaczego',
+      'bedzie',
+    ]),
+  },
+  {
+    lang: 'romanian',
+    words: new Set([
+      'este',
+      'pentru',
+      'sunt',
+      'foarte',
+      'acum',
+      'aici',
+      'cand',
+      'unde',
+      'doar',
+      'toate',
+      'despre',
+      'daca',
+      'poti',
+      'faci',
+      'mereu',
+      'niciodata',
+      'deci',
+    ]),
+  },
+  {
+    lang: 'dutch',
+    words: new Set([
+      'niet',
+      'voor',
+      'maar',
+      'deze',
+      'altijd',
+      'nooit',
+      'hier',
+      'waar',
+      'wanneer',
+      'alleen',
+      'alles',
+      'omdat',
+      'kunnen',
+      'hebben',
+      'worden',
+      'jullie',
+      'mijn',
+      'jouw',
+      'echt',
+    ]),
+  },
 ];
 
 const ENGLISH_ANCHOR_STOPWORDS = new Set<string>([
@@ -569,14 +788,46 @@ const REGIONAL_NON_ENGLISH_TAGS = new Set<string>([
   'nagpur',
   'kochi',
   'coimbatore',
+  'bangladesh',
+  'bangladeshi',
+  'dhaka',
+  'bangla',
+  'bengali',
+  'nepal',
+  'nepali',
+  'kathmandu',
+  'srilanka',
+  'sinhala',
+  'lollywood',
+  'bharat',
+  'hindustan',
+  'punjabistatus',
+  'urdustatus',
+  'desivlog',
+  'indianvlogger',
+  'pakistanivlogger',
+  'indiancreator',
+  'pakistanicreator',
+  'delhigram',
+  'mumbaigram',
+  'karachigram',
+  'lahoregram',
 ]);
 
 const REGIONAL_HANDLE_PATTERN =
-  /(hindireels|indianreels|reelsindia|bollywood|desimeme|desicomedy|tollywood|kollywood|shayari|whatsappstatus|cricketreels|hindimeme|indianmeme|punjabireels|tamilreels|telugureels|marathireels|gujaratireels)/i;
+  /(hindireels|indianreels|reelsindia|pakistanireels|bollywood|lollywood|desimeme|desicomedy|desivlog|tollywood|kollywood|shayari|whatsappstatus|cricketreels|hindimeme|indianmeme|punjabireels|tamilreels|telugureels|marathireels|gujaratireels|bengalireels|bhojpurireels)/i;
+
+const REGIONAL_HANDLE_SEGMENT_PATTERN =
+  /(^|[._-])(pakistan|pakistani|indian|india|bharat|hindustan|karachi|lahore|islamabad|rawalpindi|faisalabad|multan|peshawar|mumbai|delhi|newdelhi|bangalore|bengaluru|kolkata|hyderabad|chennai|pune|jaipur|lucknow|ahmedabad|chandigarh|dhaka|bangladesh|bangladeshi|bangla|kathmandu|nepal|nepali|srilanka|urdu|hindi|punjabi|marathi|gujarati|tamil|telugu|kannada|malayalam|bengali|bhojpuri|desi)($|[._0-9-])/i;
+
+const REGIONAL_AUDIO_CUE_PATTERN =
+  /\b(bollywood|lollywood|bhojpuri|tollywood|kollywood|mollywood|qawwali|ghazal|shayari|bhajan|hindi\s+(?:song|lofi|remix|music|dialogue|podcast|audio)|punjabi\s+(?:song|lofi|remix|music|beats)|urdu\s+(?:song|poetry|shayari|dialogue|audio)|pakistani\s+(?:song|drama|ost|music)|indian\s+(?:lofi|remix|song|bgm)|desi\s+(?:remix|lofi|beats|hip\s*hop)|tamil\s+(?:song|bgm|status)|telugu\s+(?:song|bgm|status)|marathi\s+(?:song|status)|gujarati\s+(?:song|status)|bengali\s+(?:song|lofi)|bangla\s+(?:song|gaan)|nepali\s+(?:song|geet))\b/i;
 
 const REGIONAL_LOCATION_WORDS = new Set<string>([
   'india',
   'pakistan',
+  'bangladesh',
+  'nepal',
   'mumbai',
   'delhi',
   'karachi',
@@ -596,13 +847,17 @@ const REGIONAL_LOCATION_WORDS = new Set<string>([
   'faisalabad',
   'multan',
   'peshawar',
+  'dhaka',
+  'kathmandu',
   'hindi',
   'urdu',
   'bollywood',
+  'lollywood',
   'shayari',
   'bhojpuri',
   'tollywood',
   'kollywood',
+  'bangla',
 ]);
 
 const FOLLOW_BAIT_TAGS = new Set<string>([
@@ -759,6 +1014,36 @@ function getAllowedNonLatinScriptsForLanguage(targetLanguage: string): ReadonlyS
   if (/thai/.test(norm)) {
     return new Set<ScriptFamily>(['thai']);
   }
+  if (/sinhala/.test(norm)) {
+    return new Set<ScriptFamily>(['sinhala']);
+  }
+  if (/(burmese|myanmar)/.test(norm)) {
+    return new Set<ScriptFamily>(['myanmar']);
+  }
+  if (/(khmer|cambodian)/.test(norm)) {
+    return new Set<ScriptFamily>(['khmer']);
+  }
+  if (/lao/.test(norm)) {
+    return new Set<ScriptFamily>(['lao']);
+  }
+  if (/hebrew/.test(norm)) {
+    return new Set<ScriptFamily>(['hebrew']);
+  }
+  if (/greek/.test(norm)) {
+    return new Set<ScriptFamily>(['greek']);
+  }
+  if (/georgian/.test(norm)) {
+    return new Set<ScriptFamily>(['georgian']);
+  }
+  if (/armenian/.test(norm)) {
+    return new Set<ScriptFamily>(['armenian']);
+  }
+  if (/(amharic|ethiopic)/.test(norm)) {
+    return new Set<ScriptFamily>(['ethiopic']);
+  }
+  if (/vietnamese/.test(norm)) {
+    return new Set<ScriptFamily>(['vietnamese_diacritics']);
+  }
   // Latin-script languages (English, Spanish, Portuguese, French, German, Romanian, Italian, Turkish, Indonesian, etc.)
   return new Set<ScriptFamily>();
 }
@@ -816,21 +1101,24 @@ function detectDisallowedNonLatinScript(
   let totalDisallowed = 0;
   let dominantScript: ScriptFamily | null = null;
   let dominantCount = 0;
+  let dominantMinCount = 2;
 
   for (const entry of NON_LATIN_SCRIPT_PATTERNS) {
     if (allowedScripts.has(entry.script)) continue;
     const matches = combinedText.match(entry.regex);
     const count = matches ? matches.length : 0;
+    const minNeeded = entry.minCount ?? 2;
     if (count > 0) {
       totalDisallowed += count;
       if (count > dominantCount) {
         dominantCount = count;
         dominantScript = entry.script;
+        dominantMinCount = minNeeded;
       }
     }
   }
 
-  if (totalDisallowed >= 2 && dominantScript) {
+  if (dominantScript && (dominantCount >= dominantMinCount || (dominantMinCount <= 2 && totalDisallowed >= 2))) {
     return { script: dominantScript, count: totalDisallowed };
   }
   return null;
@@ -876,6 +1164,8 @@ export function evaluateReelLanguageAndQuality(
   const creatorName = String(reel.creatorName || '');
   const creatorBio = String(reel.creatorBio || '');
   const locationName = String(reel.locationName || '');
+  const audioTitle = String(reel.audioTitle || '');
+  const audioArtist = String(reel.audioArtist || '');
 
   const rawHashtags = extractHashtagsFromReel(reel);
   const uniqueHashtags = Array.from(new Set(rawHashtags));
@@ -927,6 +1217,8 @@ export function evaluateReelLanguageAndQuality(
     creatorName,
     creatorBio,
     locationName,
+    audioTitle,
+    audioArtist,
     uniqueHashtags.join(' '),
   ]
     .filter(Boolean)
@@ -943,7 +1235,7 @@ export function evaluateReelLanguageAndQuality(
     };
   }
 
-  // C. Regional Non-English Tag / Handle / Location Gate (English & German Latin targets)
+  // C. Regional Non-English Tag / Handle / Location / Audio Gate (English & German Latin targets)
   if (enforceWesternLatinRegionalGate) {
     for (const tag of uniqueHashtags) {
       if (REGIONAL_NON_ENGLISH_TAGS.has(tag)) {
@@ -954,7 +1246,12 @@ export function evaluateReelLanguageAndQuality(
         };
       }
     }
-    if (REGIONAL_HANDLE_PATTERN.test(creatorHandle) || REGIONAL_HANDLE_PATTERN.test(creatorName)) {
+    if (
+      REGIONAL_HANDLE_PATTERN.test(creatorHandle) ||
+      REGIONAL_HANDLE_PATTERN.test(creatorName) ||
+      REGIONAL_HANDLE_SEGMENT_PATTERN.test(creatorHandle) ||
+      REGIONAL_HANDLE_SEGMENT_PATTERN.test(creatorName)
+    ) {
       return {
         allowed: false,
         reason: 'regional_non_english_tags',
@@ -967,6 +1264,33 @@ export function evaluateReelLanguageAndQuality(
         reason: 'regional_non_english_tags',
         category: 'off_language',
       };
+    }
+
+    const audioCombined = `${audioTitle} ${audioArtist}`.trim();
+    if (audioCombined) {
+      if (REGIONAL_AUDIO_CUE_PATTERN.test(audioCombined)) {
+        return {
+          allowed: false,
+          reason: 'regional_non_english_audio',
+          category: 'off_language',
+        };
+      }
+      const audioTitleClean = audioTitle.trim();
+      if (audioTitleClean) {
+        const audioTokens = tokenizeLatinWords(audioTitleClean);
+        const audioHinglishDistinct = new Set<string>();
+        for (const t of audioTokens) {
+          if (ROMANIZED_HINDI_URDU_WORDS.has(t)) audioHinglishDistinct.add(t);
+        }
+        const audioHasPhrase = ROMANIZED_HINDI_URDU_PHRASES.some((re) => re.test(audioTitleClean));
+        if (audioHasPhrase || audioHinglishDistinct.size >= 2) {
+          return {
+            allowed: false,
+            reason: 'regional_non_english_audio',
+            category: 'off_language',
+          };
+        }
+      }
     }
 
     // B. Romanized Hindi/Urdu ("Hinglish") & Non-Target Latin Stopword Gate

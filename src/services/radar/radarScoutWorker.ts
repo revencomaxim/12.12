@@ -668,9 +668,13 @@ export function filterAndNormalizeScoutedReel(params: {
       caption: parsed.caption || parsed.title || '',
       creatorHandle: parsed.creatorHandle,
       creatorName: parsed.creatorFullName,
+      locationName: parsed.locationName ?? null,
+      audioTitle: parsed.audioTitle ?? null,
+      audioArtist: parsed.audioArtist ?? null,
       views: parsed.views,
       likes: parsed.likes,
       comments: parsed.comments,
+      durationSec: parsed.durationSec ?? null,
     },
     plan.targetLanguageLabel,
     {

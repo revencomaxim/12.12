@@ -1473,6 +1473,8 @@ function evaluateParsedReelQuality(
       creatorHandle: item.creatorHandle,
       creatorName: item.creatorFullName,
       locationName: item.locationName ?? null,
+      audioTitle: item.audioTitle ?? null,
+      audioArtist: item.audioArtist ?? null,
       views: item.views,
       likes: item.likes,
       comments: item.comments,
@@ -1495,15 +1497,24 @@ function evaluateGlobalReelRowQuality(
       : row.title && !isRawShortcodeTitle(row.title)
         ? row.title
         : '';
+  const rowTags = [
+    ...(Array.isArray(row.search_tags) ? row.search_tags : []),
+    ...(Array.isArray(row.trend_keywords) ? row.trend_keywords : []),
+    ...(Array.isArray(row.niche_tags) ? row.niche_tags : []),
+  ];
   return evaluateReelLanguageAndQuality(
     {
       caption: combinedCaption,
       transcript: row.transcript ?? null,
       creatorHandle: row.creator_handle,
       creatorName: creatorName ?? null,
+      hashtags: rowTags.length > 0 ? rowTags : null,
+      audioTitle: row.audio_title ?? null,
+      audioArtist: row.audio_artist ?? null,
       views: row.views,
       likes: row.likes,
       comments: row.comments,
+      durationSec: row.duration_sec ?? null,
     },
     normalizeTargetLanguage(targetLanguage),
     filterOpts
@@ -13346,10 +13357,24 @@ export async function purgeFilteredGlobalReels(
   while (scanned < maxScan) {
     const remaining = maxScan - scanned;
     const batchLimit = Math.min(pageSize, remaining);
-    const { data, error } = await supabase
+    const extendedRes = await supabase
       .from('global_reels')
-      .select('shortcode, creator_handle, title, caption, transcript, views, likes, comments')
+      .select(
+        'shortcode, creator_handle, title, caption, transcript, views, likes, comments, audio_title, audio_artist, search_tags, trend_keywords, niche_tags, duration_sec'
+      )
       .range(offset, offset + batchLimit - 1);
+
+    let data: unknown[] | null = (extendedRes.data as unknown[] | null) ?? null;
+    let error: { message?: string } | null = extendedRes.error ?? null;
+
+    if (error && /column .* does not exist/i.test(error.message || '')) {
+      const fallbackRes = await supabase
+        .from('global_reels')
+        .select('shortcode, creator_handle, title, caption, transcript, views, likes, comments')
+        .range(offset, offset + batchLimit - 1);
+      data = (fallbackRes.data as unknown[] | null) ?? null;
+      error = fallbackRes.error ?? null;
+    }
 
     if (error) {
       throw new Error(`Failed scanning global_reels for language/quality purge: ${error.message}`);

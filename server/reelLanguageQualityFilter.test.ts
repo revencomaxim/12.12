@@ -15,6 +15,7 @@ import {
 } from '../src/services/reelsDatabaseService.ts';
 import { createReelsFeedRouter } from '../src/routes/reelsFeedRoutes.ts';
 import { runSingleNicheLearnerTick } from './nicheLearner.ts';
+import { applyStrictRadarFilters } from '../src/services/radar/radarFeedRanker.ts';
 
 function makeReelRow(overrides: Partial<GlobalReelRow> = {}): GlobalReelRow {
   return {
@@ -618,4 +619,220 @@ test('runSingleNicheLearnerTick skips queued Hinglish Reel before any LLM call a
     `Expected skip_reason to start with "filter:", got "${items[0].skip_reason}"`
   );
   assert.equal(jobs[0].skipped_videos, 1);
+});
+
+// ============================================================================
+// 4. STRICT ENGLISH-ONLY AUDIO, HANDLE, MULTI-SCRIPT & CACHED-ROW REGRESSION TESTS
+// ============================================================================
+
+test('rejects English-captioned Reels with non-Latin or regional non-English audio metadata', () => {
+  const devanagariAudio = evaluateReelLanguageAndQuality(
+    {
+      caption: 'Golden hour street shots.',
+      creatorHandle: 'urban_frames',
+      audioTitle: 'तेरा यार हूँ मैं - Original Audio',
+      views: 110000,
+      likes: 6200,
+      durationSec: 18,
+    },
+    'English'
+  );
+  assert.equal(devanagariAudio.allowed, false);
+  assert.equal(devanagariAudio.category, 'off_language');
+  assert.equal(devanagariAudio.reason, 'non_latin_script');
+
+  const regionalAudioCue = evaluateReelLanguageAndQuality(
+    {
+      caption: 'Night b-roll test on 35mm.',
+      creatorHandle: 'night_cinematography',
+      audioTitle: 'Slowed Bollywood Lofi Remix',
+      views: 95000,
+      likes: 4100,
+      durationSec: 16,
+    },
+    'English'
+  );
+  assert.equal(regionalAudioCue.allowed, false);
+  assert.equal(regionalAudioCue.category, 'off_language');
+  assert.equal(regionalAudioCue.reason, 'regional_non_english_audio');
+
+  const hinglishAudioTitle = evaluateReelLanguageAndQuality(
+    {
+      caption: 'Behind the scenes.',
+      creatorHandle: 'lens_studio',
+      audioTitle: 'Mera Pyar Tera Saath',
+      views: 88000,
+      likes: 3900,
+      durationSec: 19,
+    },
+    'English'
+  );
+  assert.equal(hinglishAudioTitle.allowed, false);
+  assert.equal(hinglishAudioTitle.category, 'off_language');
+  assert.equal(hinglishAudioTitle.reason, 'regional_non_english_audio');
+});
+
+test('blocks segmented regional non-English handles while keeping indie/indiana English handles allowed', () => {
+  const blockedHandles = [
+    'filmmaker_india',
+    'karachi.edits',
+    'pakistan_cinema',
+    'lahore_vlogs',
+    'dhaka_frames',
+  ];
+  for (const handle of blockedHandles) {
+    const res = evaluateReelLanguageAndQuality(
+      {
+        caption: 'Behind the scenes lighting breakdown for creators.',
+        creatorHandle: handle,
+        views: 90000,
+        likes: 4200,
+        durationSec: 20,
+      },
+      'English'
+    );
+    assert.equal(res.allowed, false, `Expected handle "${handle}" to be rejected`);
+    assert.equal(res.category, 'off_language');
+  }
+
+  const safeEnglishHandles = ['indie_filmmaker', 'indiana_dp', 'cine_director', 'film_studio_la'];
+  for (const handle of safeEnglishHandles) {
+    const res = evaluateReelLanguageAndQuality(
+      {
+        caption: 'Behind the scenes lighting breakdown for creators.',
+        creatorHandle: handle,
+        views: 90000,
+        likes: 4200,
+        durationSec: 20,
+      },
+      'English'
+    );
+    assert.equal(res.allowed, true, `Expected English handle "${handle}" to remain allowed`);
+  }
+});
+
+test('blocks additional non-English scripts (Vietnamese, Greek, Hebrew, Sinhala) and Latin clusters (Tagalog, Romanian, Polish)', () => {
+  const samples = [
+    'Hướng dẫn quay phim điện ảnh đẹp bằng điện thoại tại nhà',
+    'Πώς να φτιάξεις κινηματογραφικό φωτισμό στο σπίτι',
+    'איך לצלם וידאו קולנועי עם תאורה אחת בבית',
+    'Ang ganda talaga nito kasi pwede natin gawin ito dito lang sa bahay pero sobrang linaw',
+    'Acesta este cel mai bun mod pentru care poti face lumina foarte buna mereu aici',
+    'To jest bardzo proste bo tutaj zawsze mozna zrobic wszystko tylko przed kamera',
+  ];
+  for (const caption of samples) {
+    const res = evaluateReelLanguageAndQuality(
+      {
+        caption,
+        creatorHandle: 'creator_frames',
+        views: 120000,
+        likes: 5400,
+        durationSec: 22,
+      },
+      'English'
+    );
+    assert.equal(res.allowed, false, `Expected non-English caption to be rejected: ${caption}`);
+    assert.equal(res.category, 'off_language');
+  }
+});
+
+test('applyStrictRadarFilters enforces English-only gate even when cached DB rows are pre-stamped language="en"', () => {
+  const nowIso = new Date().toISOString();
+  const base = {
+    posted_at: nowIso,
+    views: 140000,
+    likes: 7000,
+    comments: 180,
+    outlier_score: 4.5,
+    niche_clusters: ['cinematic-filmmaking'],
+    verified_niche: 'cinematic-filmmaking',
+    niche_confidence: 0.92,
+    language: 'en',
+  };
+
+  const kept = makeReelRow({
+    ...base,
+    shortcode: 'STRICT_EN_OK',
+    creator_handle: 'indie_filmmaker',
+    title: 'Moody one-light setup',
+    caption: 'How I light talking-head interviews with a single softbox and negative fill.',
+    audio_title: 'Original audio',
+  });
+  const leakedAudio = makeReelRow({
+    ...base,
+    shortcode: 'LEAKED_AUDIO_EN_STAMP',
+    creator_handle: 'street_frames',
+    title: 'Moody one-light setup',
+    caption: 'Quick lighting test on camera.',
+    audio_title: 'Bollywood Lofi Slowed Remix',
+  });
+  const leakedHandle = makeReelRow({
+    ...base,
+    shortcode: 'LEAKED_HANDLE_EN_STAMP',
+    creator_handle: 'karachi_cinematographer',
+    title: 'Moody one-light setup',
+    caption: 'How I light talking-head interviews with a single softbox.',
+  });
+  const leakedTag = makeReelRow({
+    ...base,
+    shortcode: 'LEAKED_TAG_EN_STAMP',
+    creator_handle: 'lens_craft',
+    title: 'Moody one-light setup',
+    caption: 'How I light talking-head interviews with a single softbox.',
+    search_tags: ['filmmaking', 'reelsindia'],
+  });
+
+  const filtered = applyStrictRadarFilters(
+    [kept, leakedAudio, leakedHandle, leakedTag],
+    {
+      minViews: 25000,
+      languageCode: 'en',
+      targetLanguageLabel: 'English',
+      targetClusters: ['cinematic-filmmaking'],
+      scope: 'my_niche',
+    }
+  );
+
+  assert.deepEqual(
+    filtered.map((r) => r.shortcode),
+    ['STRICT_EN_OK']
+  );
+});
+
+test('purgeFilteredGlobalReels deletes cached rows whose off-language signal is in audio_title or search_tags', async () => {
+  const mockDb = createMockGlobalReelsSupabase([
+    makeReelRow({
+      shortcode: 'PURGE_KEEP',
+      caption: 'Three lighting rules for talking head videos.',
+      audio_title: 'Original audio',
+      views: 95000,
+      likes: 4800,
+    }),
+    makeReelRow({
+      shortcode: 'PURGE_AUDIO_NON_LATIN',
+      caption: 'Night street b-roll test.',
+      audio_title: 'तेरा यार हूँ मैं',
+      views: 95000,
+      likes: 4800,
+    }),
+    makeReelRow({
+      shortcode: 'PURGE_TAG_REGIONAL',
+      caption: 'Cinematic camera rig breakdown.',
+      search_tags: ['filmmaking', 'pakistanireels'],
+      views: 95000,
+      likes: 4800,
+    }),
+  ]);
+
+  const res = await purgeFilteredGlobalReels(
+    { targetLanguage: 'English', dryRun: false },
+    { supabase: mockDb.supabase }
+  );
+
+  assert.equal(res.scanned, 3);
+  assert.equal(res.removed, 2);
+  assert.deepEqual(
+    mockDb.getRows().map((r) => r.shortcode),
+    ['PURGE_KEEP']
+  );
 });
