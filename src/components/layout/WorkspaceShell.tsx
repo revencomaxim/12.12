@@ -160,7 +160,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
   isAdmin: isAdminProp,
-  advancedMode = false,
+  advancedMode = true,
   onToggleAdvancedMode,
   onOpenQuickNote,
   onOpenQuickIgStories,

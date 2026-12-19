@@ -101,6 +101,19 @@ const CORE_DOCK_IDS: FloatingDockItemId[] = [
   'dna',
 ];
 
+const PRO_DOCK_IDS: FloatingDockItemId[] = [
+  'discover',
+  'vault',
+  'studio',
+  'video-editor',
+  'brainstorm',
+  'video-analyzer',
+  'content-studio',
+  'pipeline',
+  'dm-inbox',
+  'dna',
+];
+
 const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>([
   'notes',
   'video-analyzer',
@@ -131,7 +144,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   onSelectDockItem,
   onSelectTool,
   dueReminderCount = 0,
-  advancedMode = false,
+  advancedMode = true,
   onToggleAdvancedMode,
   collapsed = false,
   onToggleCollapsed,
@@ -164,7 +177,9 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
     };
   }, [moreOpen]);
 
-  const isMoreActive = MORE_DOCK_ID_SET.has(activeDockId);
+  const visibleDockIds = advancedMode ? PRO_DOCK_IDS : CORE_DOCK_IDS;
+  const isMoreActive =
+    MORE_DOCK_ID_SET.has(activeDockId) && !visibleDockIds.includes(activeDockId);
 
   // Inside the "All Tools" directory, always show all organized tools so newcomers
   // can discover 100% of capabilities in 1 click without hunting behind a hidden switch.
@@ -224,7 +239,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           collapsed ? 'w-[52px] items-center' : 'w-[52px] lg:w-[154px]'
         }`}
       >
-        {CORE_DOCK_IDS.map((id) => {
+        {visibleDockIds.map((id) => {
           const item = DOCK_ITEM_META[id];
           const Icon = item.icon;
           const isActive = activeDockId === id;
@@ -476,12 +491,12 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
               >
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-[#F3F5F7] group-hover:text-white">
-                    Show Extra Studio Tabs in Top Bar
+                    Pro Studio Mode (Power Tools Upfront)
                   </div>
                   <div className="text-[11px] text-[#8D99A6] truncate">
                     {advancedMode
-                      ? 'Strategy Board, Visual Studio & Blueprints pinned to top tabs'
-                      : 'Keep top tabs clean & focused (all tools remain right here)'}
+                      ? 'All pro studios pinned to sidebar & top tabs (Brainstorm, Analyzer, Repurpose, DMs)'
+                      : 'Compact Core Loop sidebar (all 22 tools still accessible right here)'}
                   </div>
                 </div>
                 <span

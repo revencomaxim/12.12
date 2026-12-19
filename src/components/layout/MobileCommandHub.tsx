@@ -90,7 +90,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
   onClose,
   activeSurfaceKey,
   onSelectTool,
-  advancedMode = false,
+  advancedMode = true,
   onToggleAdvancedMode,
   helperBrief,
   onOpenDailyBrief,
@@ -203,8 +203,47 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
           </div>
         ) : null}
 
-        {/* 3. Featured Standalone Video Editor Card */}
-        {!query.trim() &&
+        {/* 2b. Quick Pro Studios 1-Tap Launch Grid (mobile power-user shortcuts) */}
+        {!query.trim() && (
+          <div data-testid="mobile-pro-quick-studios" className="space-y-1.5">
+            <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] px-0.5">
+              Pro Power Studios
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['video-editor', 'aiboard', 'video-analyzer', 'content-studio', 'carousels', 'dm-inbox'] as const)
+                .map((id) => WORKSPACE_TOOL_REGISTRY.find((t) => t.id === id))
+                .filter((item): item is WorkspaceToolRegistryItem => Boolean(item))
+                .map((item) => {
+                  const Icon = TOOL_ICON_MAP[item.icon] || LayoutGrid;
+                  const isActive = activeSurfaceKey === item.surfaceKey;
+                  return (
+                    <button
+                      key={`quick-${item.id}`}
+                      type="button"
+                      data-testid={`mobile-pro-quick-${item.id}`}
+                      onClick={() => {
+                        handleClose();
+                        onSelectTool(item);
+                      }}
+                      className={`flex flex-col items-center justify-center gap-1 min-h-[60px] px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+                          : 'bg-[#161B22]/85 border-white/[0.08] hover:border-white/[0.16] text-[#E4E4E7]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span className="text-[11px] font-medium leading-tight line-clamp-1">
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
+        {/* 3. Featured Standalone Video Editor Card (shown in Compact Core Loop mode where Pro Quick Grid is hidden or compact) */}
+        {!query.trim() && !advancedMode &&
           (() => {
             const videoEditorTool = WORKSPACE_TOOL_REGISTRY.find(
               (t) => t.id === 'video-editor'

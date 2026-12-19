@@ -33,6 +33,7 @@ import {
   findOnboardingQuickStartPreset,
   type OnboardingQuickStartPreset,
 } from '../utils/onboardingQuickStartPresets';
+import { buildSevenDayPlanPreviewSummary } from '../utils/onboardingSevenDayPlan';
 
 export type GuidedPlatform = 'instagram' | 'youtube' | 'tiktok' | 'website';
 
@@ -594,9 +595,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         {/* Progress Stepper */}
         <div className="flex items-center gap-2 mb-8 text-xs font-mono">
           {[
-            { num: 1, label: 'Connect Channel', active: step === 'connect', done: step !== 'connect' },
+            { num: 1, label: 'Pick Niche or Handle', active: step === 'connect', done: step !== 'connect' },
             { num: 2, label: 'Review & Refine', active: step === 'review' || step === 'manual', done: false },
-            { num: 3, label: 'Train & Launch', active: isConfirming, done: false },
+            { num: 3, label: 'Launch 7-Day Plan', active: isConfirming, done: false },
           ].map((item, idx) => (
             <React.Fragment key={item.num}>
               <div
@@ -630,10 +631,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 60-Second Creator Setup
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                Tailor YouTuMax to your niche in seconds
+                Build your personalized 7-day posting plan in seconds
               </h1>
               <p className="text-sm sm:text-base text-[#95AAB7] leading-relaxed">
-                Pick a niche below to jump straight into VideoRadar and Script Studio, or drop your handle so we study your existing content and Voice DNA first.
+                Pick a niche below to auto-build your 7-day content schedule and Day 1 shoot-ready script immediately, or drop your handle so we learn your Voice DNA first.
               </p>
             </div>
 
@@ -648,7 +649,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     Quick-Start by Niche
                   </h2>
                   <p className="text-xs text-[#8DA2AF]">
-                    No handle needed — pick your lane and start discovering &amp; scripting immediately.
+                    Pick your lane to preview and launch your custom 7-day posting plan + Pro Studio.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -704,29 +705,62 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               {(() => {
                 const chosenPreset = findOnboardingQuickStartPreset(selectedQuickPresetId);
                 if (!chosenPreset) return null;
+                const previewPosts = buildSevenDayPlanPreviewSummary(chosenPreset.primaryNiche);
                 return (
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-[#1C2A32]">
-                    <p className="text-xs text-[#95AAB7]">
-                      Sets up your <strong className="text-white">{chosenPreset.primaryNiche}</strong> discovery feed and creator voice ({contentOutputLanguage}).
-                    </p>
-                    <button
-                      type="button"
-                      data-testid="onboarding-quickstart-launch-btn"
-                      disabled={isConfirming}
-                      onClick={() => void handleConfirmAndLaunch({ quickStartPreset: chosenPreset })}
-                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+                  <div className="space-y-3.5 pt-3 border-t border-[#1C2A32]">
+                    <div
+                      data-testid="onboarding-7day-preview"
+                      className="rounded-xl border border-[#24343E] bg-[#080D11] p-3.5 space-y-2.5"
                     >
-                      {isConfirming ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-4 h-4" />
-                      )}
-                      <span>
-                        {isConfirming
-                          ? 'Launching Workspace...'
-                          : `Start Creating in ${chosenPreset.label}`}
-                      </span>
-                    </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-white">
+                          Auto-Generated 7-Day Posting Plan Preview · {chosenPreset.primaryNiche}
+                        </span>
+                        <span className="text-[11px] text-[#E89D3C]">
+                          Includes Day 1 shoot-ready script
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {previewPosts.map((item) => (
+                          <div
+                            key={item.dayLabel}
+                            className="rounded-lg border border-white/[0.07] bg-[#0D1418] p-2.5 space-y-1"
+                          >
+                            <div className="text-[11px] font-medium text-[#E89D3C]">
+                              {item.dayLabel} · {item.pillar}
+                            </div>
+                            <div className="text-xs font-medium text-[#F8FAFC] leading-snug">
+                              {item.hookTitle}
+                            </div>
+                            <div className="text-[10.5px] text-[#8DA2AF]">{item.formatLabel}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                      <p className="text-xs text-[#95AAB7]">
+                        Creates your <strong className="text-white">{chosenPreset.primaryNiche}</strong> 7-day schedule, Day 1 script, and Creator DNA ({contentOutputLanguage}).
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="onboarding-quickstart-launch-btn"
+                        disabled={isConfirming}
+                        onClick={() => void handleConfirmAndLaunch({ quickStartPreset: chosenPreset })}
+                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+                      >
+                        {isConfirming ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-4 h-4" />
+                        )}
+                        <span>
+                          {isConfirming
+                            ? 'Building Your 7-Day Plan...'
+                            : 'Build My 7-Day Plan & Launch'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 );
               })()}

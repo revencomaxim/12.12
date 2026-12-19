@@ -60,6 +60,13 @@ export interface WeeklyContentPlannerViewProps {
   onDeleteCalendarTask: (taskId: string) => void;
   onOpenScript: (scriptId: string) => void;
   onStartFilmingScript: (scriptId: string) => void;
+  onOpenVideoEditor?: (scriptId?: string | null) => void;
+  welcomeSevenDayBanner?: {
+    niche: string;
+    taskCount: number;
+    starterScriptId?: string;
+  } | null;
+  onDismissWelcomeBanner?: () => void;
   onOpenQuickCreateScript?: () => void;
   onCommitProductionPack?: (pack: {
     script: ScriptBlueprint;
@@ -124,6 +131,9 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
   onDeleteCalendarTask,
   onOpenScript,
   onStartFilmingScript,
+  onOpenVideoEditor,
+  welcomeSevenDayBanner = null,
+  onDismissWelcomeBanner,
   onOpenQuickCreateScript,
   onCommitProductionPack,
   onOpenResultsTab,
@@ -401,6 +411,19 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                   <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>Film</span>
                 </button>
+                {onOpenVideoEditor && (
+                  <button
+                    type="button"
+                    data-testid={`weekly-task-edit-video-${task.id}`}
+                    onClick={() => onOpenVideoEditor(linkedScript.id)}
+                    className={`inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:border-amber-500/45 text-[#E2E8F0] hover:text-white font-medium transition-colors cursor-pointer ${
+                      compact ? 'px-2 h-6 text-[10.5px]' : 'px-2.5 min-h-[34px] text-[11.5px]'
+                    }`}
+                  >
+                    <Scissors className="w-3 h-3 shrink-0 text-[#E89D3C]" aria-hidden="true" />
+                    <span>Cut</span>
+                  </button>
+                )}
               </>
             ) : (
               <span className="text-[10.5px] text-[#64748B] whitespace-nowrap">
@@ -445,6 +468,61 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
       data-testid="weekly-content-planner"
       className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 space-y-4 min-w-0"
     >
+      {/* 0. Onboarding 7-Day Posting Plan Launch Welcome Banner */}
+      {welcomeSevenDayBanner && (
+        <section
+          data-testid="weekly-7day-welcome-banner"
+          aria-label="Your personalized 7-day posting plan is ready"
+          className="rounded-2xl border border-[#E89D3C]/40 bg-[#141920] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="text-xs font-medium text-[#E89D3C]">
+              Personalized 7-Day Plan Ready · {welcomeSevenDayBanner.niche}
+            </div>
+            <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC] leading-snug">
+              We scheduled {welcomeSevenDayBanner.taskCount} filming and posting blocks for your week—with Day 1 scripted and ready.
+            </h2>
+            <p className="text-xs text-[#94A3B8]">
+              Open Day 1 in Script Studio, jump straight into Teleprompter, or test cuts and animated captions in Video Editor.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {welcomeSevenDayBanner.starterScriptId && (
+              <button
+                type="button"
+                data-testid="weekly-welcome-open-script-btn"
+                onClick={() => onOpenScript(welcomeSevenDayBanner.starterScriptId!)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Open Day 1 Script</span>
+              </button>
+            )}
+            {onOpenVideoEditor && (
+              <button
+                type="button"
+                data-testid="weekly-welcome-open-editor-btn"
+                onClick={() => onOpenVideoEditor(welcomeSevenDayBanner.starterScriptId ?? null)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl border border-white/[0.14] bg-[#0B0D10] hover:border-[#E89D3C]/50 text-[#F8FAFC] text-xs font-medium transition-colors cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                <span>Open in Video Editor</span>
+              </button>
+            )}
+            {onDismissWelcomeBanner && (
+              <button
+                type="button"
+                onClick={onDismissWelcomeBanner}
+                aria-label="Dismiss welcome banner"
+                className="inline-flex items-center justify-center min-h-[42px] min-w-[42px] rounded-xl text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* 1. Weekly Consistency Header + Controls */}
       <section
         aria-label="Weekly posting consistency header"

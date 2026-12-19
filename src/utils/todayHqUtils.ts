@@ -11,10 +11,12 @@ export const ADVANCED_MODE_STORAGE_KEY = 'youtumax_advanced_mode_v1';
 
 export function readAdvancedModePreference(): boolean {
   try {
-    if (typeof window === 'undefined') return false;
-    return window.localStorage.getItem(ADVANCED_MODE_STORAGE_KEY) === 'true';
+    if (typeof window === 'undefined') return true;
+    const raw = window.localStorage.getItem(ADVANCED_MODE_STORAGE_KEY);
+    if (raw === null) return true;
+    return raw === 'true';
   } catch {
-    return false;
+    return true;
   }
 }
 

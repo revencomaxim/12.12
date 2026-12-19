@@ -362,6 +362,19 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
             </div>
           </div>
         )}
+
+        {/* Linked Script Readiness Hint when footage hasn't been dropped yet */}
+        {linkedScript && editorStats.clipCount === 0 && (
+          <div
+            data-testid="video-editor-linked-script-ready-hint"
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#090F13] border border-white/[0.06] text-[11px] text-[#9BB0BC]"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              Script linked ({Array.isArray(linkedScript.timeline) ? linkedScript.timeline.length : 0} beats) — drop your footage or tap <strong className="text-[#F1F5F6] font-semibold">Try Demo Clip</strong> to preview script-synced captions.
+            </span>
+          </div>
+        )}
       </header>
 
       {/* Full Rough Cut Engine — works identically in Freeform or Script-Linked mode */}

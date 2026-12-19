@@ -113,15 +113,15 @@ const FAQ_ITEMS: FaqEntry[] = [
   },
   {
     id: 'full-feature-access',
-    question: 'Do I really get all 6 features on every plan?',
+    question: 'Do I really get every Pro Studio tool on every plan?',
     answer:
-      'Yes. Creator, Pro, and Studio include full access to VideoRadar, Creator DNA, Connected AI Agent, Script Studio & Carousels, Sounds Library, and Tracked Channels & Vault. We never gate core tools behind higher tiers.',
+      'Yes. Creator, Pro, and Studio include full access to VideoRadar, Creator DNA, Connected AI Agent, Script Studio & Carousels, Local Video Editor with auto-cut & captions, 7-Day Weekly Autopilot Planner, Strategy Board, Sounds Library, and Tracked Channels. We never gate core tools behind higher tiers.',
   },
   {
     id: 'plan-differences',
     question: 'What is the difference between Creator, Pro, and Studio?',
     answer:
-      'Every plan unlocks the complete YouTuMax workspace. The only difference is your monthly usage allowance—such as video analyses, AI scripts, AI Agent messages, tracked channels, and Creator DNA profiles.',
+      'Every plan unlocks the complete YouTuMax Pro Studio workspace and starts with a 7-day free trial. The only difference is your monthly usage allowance—such as video analyses, AI scripts, AI Agent messages, tracked channels, and Creator DNA profiles.',
   },
   {
     id: 'cancellation-upgrades',
@@ -133,7 +133,7 @@ const FAQ_ITEMS: FaqEntry[] = [
     id: 'who-it-is-for',
     question: 'Who is YouTuMax built for?',
     answer:
-      'YouTuMax is built for solo creators, filmmakers, educators, and personal brands who are tired of juggling scattered tools and want one calm workspace to turn inspiration into original, high-retention videos.',
+      'YouTuMax is built for solo creators, filmmakers, educators, and personal brands who are tired of juggling scattered tools and want one calm workspace to turn inspiration into a 7-day posting plan, shoot-ready scripts, and polished cuts.',
   },
 ];
 
@@ -150,6 +150,7 @@ function buildPlanModalPayload(tier: PricingTierKey, cycle: BillingCycle): AuthM
     tier,
     billingCycle: cycle,
     priceLabel: `${price}/mo`,
+    trialLabel: '7-day free trial included',
   };
 }
 
@@ -401,10 +402,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             )}
             <button
               type="button"
+              data-testid="landing-header-trial-cta"
               onClick={() => handleSelectPlan('pro')}
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-amber-500 px-4 py-2 text-xs font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)] transition hover:bg-amber-400 active:scale-[0.98] sm:min-h-[38px]"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)] transition hover:bg-amber-400 active:scale-[0.98] sm:min-h-[38px]"
             >
-              Get Started
+              Start Free Trial
             </button>
             <button
               type="button"
@@ -578,9 +580,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 setMobileMenuOpen(false);
                 handleSelectPlan('pro');
               }}
-              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full bg-amber-500 px-4 text-sm font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)]"
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-amber-500 px-4 text-sm font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)]"
             >
-              Get Started
+              Start 7-Day Free Trial
             </button>
           </div>
         </div>
@@ -588,60 +590,79 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <main>
         {/* =========================================================
-            2. ULTRA-CONCISE HERO (~200 CHARACTERS TOTAL COPY)
+            2. HIGH-CONVERTING HERO WITH DIRECT FREE TRIAL SIGN-UP CTA
             ========================================================= */}
-        <section className="relative overflow-hidden pt-20 pb-20 sm:pt-28 sm:pb-28">
+        <section className="relative overflow-hidden pt-16 pb-20 sm:pt-24 sm:pb-28">
           <div className="ytm-hero-tungsten pointer-events-none absolute inset-0 z-0" />
           <div className="ytm-landing-grid pointer-events-none absolute inset-0 z-0" />
 
           <div className="ytm-reveal is-visible relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-amber-300 shadow-[0_0_24px_-6px_rgba(245,158,11,0.45)]">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <span>ALL-IN-ONE CREATOR WORKSPACE</span>
-            </div>
+            <p className="mb-5 text-xs font-medium tracking-[0.14em] text-amber-400">
+              Pro Creator Studio · 7-Day Free Trial Included
+            </p>
 
-            <h1 className="mx-auto max-w-3xl text-4xl font-semibold leading-[1.07] tracking-[-0.035em] text-[#F8FAFC] sm:text-5xl lg:text-6xl">
+            <h1 className="mx-auto max-w-3xl text-balance text-4xl font-semibold leading-[1.07] tracking-[-0.035em] text-[#F8FAFC] sm:text-5xl lg:text-6xl">
               Stop guessing what to film. Create content that sounds like you.
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[#A1A1AA] sm:text-lg">
-              Discover breakout short-form videos, lock in your Creator DNA, and turn proven formats into shoot-ready scripts—all in one place.
+              Build a personalized 7-day posting plan in 60 seconds, discover breakout videos, draft voice-locked scripts, and cut finished reels in one workspace.
             </p>
 
             <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-              <a
-                href="#pricing"
-                className="inline-flex w-full items-center justify-center rounded-lg bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_28px_-6px_rgba(245,158,11,0.6)] transition hover:bg-amber-400 active:scale-[0.98] sm:w-auto"
+              <button
+                type="button"
+                data-testid="landing-hero-trial-cta"
+                onClick={() => handleSelectPlan('pro')}
+                className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-lg bg-amber-500 px-7 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_28px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98] sm:w-auto"
               >
-                View Plans
-              </a>
+                Start 7-Day Free Trial
+              </button>
               <a
                 href="#features"
-                className="inline-flex w-full items-center justify-center rounded-lg border border-white/[0.12] bg-[#111419]/90 px-6 py-3 text-sm font-medium text-[#F8FAFC] backdrop-blur-md transition hover:border-amber-500/40 hover:bg-[#171B22] sm:w-auto"
+                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg border border-white/[0.12] bg-[#111419]/90 px-6 py-3 text-sm font-medium text-[#F8FAFC] backdrop-blur-md transition hover:border-amber-500/40 hover:bg-[#171B22] sm:w-auto"
               >
                 See What&apos;s Included
               </a>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#94A3B8]">
+              <span>Personalized 7-day posting plan on signup</span>
+              <span aria-hidden="true">·</span>
+              <span>Full Pro Studio unlocked</span>
+              <span aria-hidden="true">·</span>
+              <span>Cancel anytime</span>
+              {!isAuthenticated && onEnterGuestMode && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    data-testid="landing-hero-guest-preview-btn"
+                    onClick={() => void onEnterGuestMode()}
+                    className="cursor-pointer font-medium text-amber-400 underline underline-offset-4 transition hover:text-amber-300"
+                  >
+                    Try 30-min live sandbox
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </section>
 
         {/* =========================================================
-            3. ASYMMETRIC 6-MODULE BENTO GRID (#features)
+            3. ASYMMETRIC PLATFORM SUITE BENTO GRID (#features)
             ========================================================= */}
         <section id="features" className="scroll-mt-24 sm:scroll-mt-16 border-t border-white/[0.08] py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="ytm-reveal max-w-2xl">
               <div className="font-mono text-[11px] font-medium tracking-[0.14em] text-amber-500">
-                PLATFORM SUITE
+                PRO CREATOR SUITE
               </div>
               <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-[#F8FAFC] sm:text-4xl">
-                Six engines. One calm workspace.
+                Every pro creator tool. One calm studio.
               </h2>
               <p className="mt-3 text-base text-[#A1A1AA]">
-                Every tool connects together—so finding an idea, shaping it in your voice, and writing the script happens in minutes.
+                Every engine connects together—so planning your week, spotting winning angles, writing scripts, and cutting your final reel happens in minutes.
               </p>
             </div>
 
@@ -1108,7 +1129,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </li>
                   <li className="flex items-start gap-3">
                     <span className="mt-0.5 font-mono text-xs text-amber-400">✓</span>
-                    <span>Zero feature gating—all 6 platform engines included on every plan.</span>
+                    <span>Zero feature gating—every Pro Studio tool, Video Editor &amp; 7-Day Planner included on every plan.</span>
                   </li>
                 </ul>
               </div>
@@ -1126,10 +1147,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 PRICING
               </div>
               <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-[#F8FAFC] sm:text-4xl">
-                Every feature included. Choose your pace.
+                Every Pro Studio tool included. Choose your pace.
               </h2>
               <p className="mt-3 text-base text-[#A1A1AA]">
-                No locked tools or hidden paywalls. Every tier includes all 6 features—only monthly volume scales.
+                Start with a 7-day free trial. Every tier unlocks VideoRadar, Script Studio, Video Editor, and 7-Day Planner—only monthly volume scales.
               </p>
 
               {/* Monthly / Yearly Toggle */}
@@ -1202,9 +1223,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         {billingCycle === 'yearly' ? 'billed yearly' : 'billed monthly'}
                       </div>
 
-                      <div className="mt-6 inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        <span>All 6 features included</span>
+                      <div className="mt-6 text-xs font-medium text-emerald-400">
+                        7-day free trial · All Pro Studio tools included
                       </div>
 
                       <ul
@@ -1228,11 +1248,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       onClick={() => handleSelectPlan(plan.key)}
                       className={
                         plan.popular
-                          ? 'mt-8 w-full cursor-pointer rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98]'
-                          : 'mt-8 w-full cursor-pointer rounded-lg border border-white/[0.14] bg-[#0B0D10] py-3 text-sm font-medium text-[#F8FAFC] transition hover:border-amber-500/50 hover:bg-[#161A22] active:scale-[0.98]'
+                          ? 'mt-8 min-h-[44px] w-full cursor-pointer rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98]'
+                          : 'mt-8 min-h-[44px] w-full cursor-pointer rounded-lg border border-white/[0.14] bg-[#0B0D10] py-3 text-sm font-medium text-[#F8FAFC] transition hover:border-amber-500/50 hover:bg-[#161A22] active:scale-[0.98]'
                       }
                     >
-                      Subscribe
+                      Start 7-Day Free Trial
                     </button>
                   </div>
                 );
@@ -1303,15 +1323,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onMouseMove={handleCardMouseMove}
               className="ytm-spotlight-card flex flex-col items-center justify-between gap-6 rounded-2xl px-6 py-10 text-center sm:flex-row sm:px-10 sm:text-left"
             >
-              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[#F8FAFC]">
-                Ready to film with clarity?
-              </h2>
-              <a
-                href="#pricing"
-                className="shrink-0 rounded-lg bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98]"
+              <div>
+                <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[#F8FAFC]">
+                  Ready to build your 7-day posting plan?
+                </h2>
+                <p className="mt-1 text-sm text-[#A1A1AA]">
+                  Start your 7-day free trial and unlock the full Pro Creator Studio immediately.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSelectPlan('pro')}
+                className="min-h-[44px] shrink-0 cursor-pointer rounded-lg bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98]"
               >
-                Choose Your Plan
-              </a>
+                Start 7-Day Free Trial
+              </button>
             </div>
           </div>
         </section>

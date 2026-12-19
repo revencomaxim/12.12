@@ -1794,15 +1794,52 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   };
 
   const handleGenerateLocalCaptions = () => {
+    const scriptLines = scriptBeats.map((b) => b.spokenText).filter(Boolean);
+    const fallbackLines =
+      scriptLines.length > 0
+        ? scriptLines
+        : [
+            'Stop guessing what to film every week.',
+            'Cut dead air and punch in on key moments.',
+            'Export crisp vertical reels in one click.',
+          ];
     const generated = generateFallbackCaptionCuesFromSegments(
       segments,
-      scriptBeats.map((b) => b.spokenText).filter(Boolean),
+      fallbackLines,
       true
     );
     if (generated.length > 0) {
       setCaptionCues(generated);
       setCaptionsEnabled(true);
     }
+  };
+
+  const handleApplyOneClickViralPolish = () => {
+    const scriptLines = scriptBeats.map((b) => b.spokenText).filter(Boolean);
+    const fallbackLines =
+      scriptLines.length > 0
+        ? scriptLines
+        : [
+            'Stop guessing what to film every week.',
+            'Cut dead air and punch in on key moments.',
+            'Export crisp vertical reels in one click.',
+          ];
+    const generated = generateFallbackCaptionCuesFromSegments(
+      segments,
+      fallbackLines,
+      true
+    );
+    if (generated.length > 0) {
+      setCaptionCues(generated);
+    }
+    setCaptionsEnabled(true);
+    setCaptionStylePreset('high_contrast_pill');
+    setAutoPunchIn((prev) => ({
+      ...prev,
+      enabled: true,
+      scalePct: prev.scalePct || 112,
+    }));
+    setVoicePreset('broadcast');
   };
 
   const handleUpdateCaptionCueText = (cueId: string, nextText: string) => {
@@ -3222,20 +3259,20 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         <div
                           data-testid="rough-cut-live-caption"
                           aria-live="off"
-                          className={`pointer-events-none absolute left-1.5 right-[19%] flex justify-center px-1 ${
+                          className={`pointer-events-none absolute inset-x-2 sm:left-1.5 sm:right-[19%] flex justify-center px-1 ${
                             captionPlacement === 'center'
                               ? 'top-1/2 -translate-y-1/2'
-                              : 'bottom-[28%]'
+                              : 'bottom-[26%] sm:bottom-[28%]'
                           }`}
                           style={{ fontFamily: dnaTheme.fontFamily }}
                         >
                           <div
-                            className={`text-center leading-tight px-2.5 py-1.5 rounded-lg max-w-full break-words ${
+                            className={`inline-flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-center leading-tight px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg max-w-full ${
                               captionStylePreset === 'high_contrast_pill'
-                                ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-xs sm:text-base shadow-lg'
+                                ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-[11px] sm:text-base shadow-lg'
                                 : captionStylePreset === 'minimal_cinema'
-                                  ? 'bg-[#070B0E]/65 font-semibold text-[11px] sm:text-sm tracking-wide'
-                                  : 'font-extrabold text-xs sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
+                                  ? 'bg-[#070B0E]/65 font-semibold text-[10px] sm:text-sm tracking-wide'
+                                  : 'font-extrabold text-[11px] sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
                             }`}
                           >
                             {activePreviewCue.cue.text
@@ -3247,7 +3284,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                   return (
                                     <span
                                       key={wi}
-                                      className="inline-block px-1.5 py-0.5 mx-0.5 rounded text-[#070B0E]"
+                                      className="inline-block whitespace-nowrap px-1.5 py-0.5 rounded text-[#070B0E]"
                                       style={{ backgroundColor: dnaTheme.accentHex }}
                                     >
                                       {word}
@@ -3257,7 +3294,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 return (
                                   <span
                                     key={wi}
-                                    className="mx-0.5"
+                                    className="whitespace-nowrap"
                                     style={{
                                       color:
                                         captionStylePreset === 'dna_clean' && isCurrent
@@ -3922,6 +3959,51 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                   {/* TAB 2: POLISH — Voice DSP, Auto Punch-In, Safe Zones, Creator DNA Captions, Music/SFX */}
                   {activeEditorTab === 'polish' && (
                     <div data-testid="video-editor-panel-polish" className="space-y-3.5 min-w-0">
+                      {/* 1-Click Viral Polish: Animated Captions + Zoom Punch-In + Broadcast Voice + SFX */}
+                      <section
+                        data-testid="rough-cut-viral-polish-card"
+                        className="rounded-xl border border-[#E89D3C]/30 bg-gradient-to-r from-[#17120A] via-[#10161B] to-[#0B1217] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                            <span>1-Click Viral Polish</span>
+                          </div>
+                          <p className="text-xs text-[#9BB0BC] leading-relaxed">
+                            {scriptBeats.length > 0
+                              ? `Syncs ${scriptBeats.length} linked script beats into animated captions, 112% zoom punch-in, and broadcast voice.`
+                              : 'Enables animated word-by-word captions, 112% zoom punch-in, and broadcast voice polish in one tap.'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            data-testid="rough-cut-viral-polish-btn"
+                            onClick={handleApplyOneClickViralPolish}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                              {captionsEnabled && autoPunchIn.enabled && voicePreset === 'broadcast'
+                                ? 'Re-Sync Viral Polish'
+                                : 'Apply Viral Polish'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="rough-cut-quick-sfx-btn"
+                            onClick={() => {
+                              setMusicCatalogTab('sfx');
+                              setMusicPanelExpanded(true);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#162129] border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Music2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                            <span>Add SFX</span>
+                          </button>
+                        </div>
+                      </section>
+
                       {/* Voice Polish & Visual Framing */}
                       <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-4">
                         <div className="space-y-2">

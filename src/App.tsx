@@ -244,6 +244,7 @@ import {
   type CreatorProfile,
   type RecommendedFirstAction,
 } from './utils/onboardingUtils';
+import { buildPersonalizedSevenDayPlan } from './utils/onboardingSevenDayPlan';
 import {
   loadCalibrationRecordFromStorage,
   mergeCalibrationProfiles,
@@ -1593,6 +1594,11 @@ export default function App() {
 
   // Fresh post-Creator DNA transition bridge (strictly in-memory, never triggered on refresh)
   const [dnaBridgeNiche, setDnaBridgeNiche] = useState<string | null>(null);
+  const [onboardingSevenDayBanner, setOnboardingSevenDayBanner] = useState<{
+    niche: string;
+    taskCount: number;
+    starterScriptId?: string;
+  } | null>(null);
   const dnaBridgeLaunchTourRef = useRef(false);
   const handleCompleteDnaBridge = useCallback(() => {
     setDnaBridgeNiche(null);
@@ -6821,18 +6827,63 @@ export default function App() {
     );
     await Promise.allSettled(criticalSaves);
 
-    // 5. Close onboarding & transition into the workspace
+    // 5. Auto-build the creator's personalized 7-day posting plan + Day 1 shoot-ready script
     setOnboardingForceOpen(false);
     setOnboardingAutoDetectMode(false);
     updateFirstVideoChecklist({ dnaMapped: true });
     const resolvedBridgeNiche =
-      cleanProfile.niche ||
+      options.confirmedDna?.primaryNiche ||
+      patchedActiveRecord?.niche ||
       cleanProfile.radarProfile?.nicheLabel ||
+      cleanProfile.niche ||
       cleanProfile.aiContext?.nicheLabel ||
       'your niche';
     dnaBridgeLaunchTourRef.current = Boolean(options.launchTour);
-    setDnaBridgeNiche(resolvedBridgeNiche);
-    handleSelectWorkspaceSubTab('discover', 'videoradar');
+
+    const sevenDayPlan = buildPersonalizedSevenDayPlan({
+      niche: resolvedBridgeNiche,
+      brandName: patchedActiveRecord?.brandIdentity?.brandName || undefined,
+      audience: patchedActiveRecord?.brandIdentity?.targetAudience || undefined,
+      voiceAndTone: patchedActiveRecord?.brandIdentity?.toneOfVoice || undefined,
+      language: patchedActiveRecord?.personalization?.identityVoice?.contentOutputLanguage || 'English',
+    });
+
+    const weekKeySet = new Set(sevenDayPlan.weekDays.map((d) => d.dateKey));
+    const hasExistingWeekTasks = calendarTasksRef.current.some((t) => weekKeySet.has(t.dateKey));
+
+    let starterScriptId: string | undefined = savedScriptsRef.current.find((s) => !s.archived)?.id;
+    if (!starterScriptId) {
+      const nextStarter = sevenDayPlan.starterScript;
+      const nextScripts = [nextStarter, ...savedScriptsRef.current];
+      savedScriptsRef.current = nextScripts;
+      setSavedScripts(nextScripts);
+      setActiveScriptId(nextStarter.id);
+      persistScriptDebounced(nextStarter);
+      starterScriptId = nextStarter.id;
+    }
+
+    let createdPlanTasksCount = 0;
+    if (!hasExistingWeekTasks) {
+      for (const draftTask of sevenDayPlan.tasks) {
+        handleCreateCalendarTask({
+          dateKey: draftTask.dateKey,
+          title: draftTask.title,
+          notes: draftTask.notes,
+          category: draftTask.category,
+          priority: draftTask.priority,
+          linkedScriptId: draftTask.linkToStarterScript ? starterScriptId : undefined,
+        });
+        createdPlanTasksCount += 1;
+      }
+    }
+
+    setOnboardingSevenDayBanner({
+      niche: sevenDayPlan.nicheLabel,
+      taskCount: createdPlanTasksCount || sevenDayPlan.tasks.length,
+      starterScriptId,
+    });
+    setPlanSubView('weekly');
+    navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
 
     // 6. Decoupled background VideoRadar warm-up + 30-video Niche Auto-Learner AFTER navigation —
     // skipped when POST /api/onboarding/confirm-profile already launched them with confirmed language & niches.
@@ -16686,6 +16737,9 @@ export default function App() {
                   handleSelectScript(scriptId);
                   setFilmingScriptId(scriptId);
                 }}
+                onOpenVideoEditor={(scriptId) => handleOpenVideoEditor(scriptId ?? null)}
+                welcomeSevenDayBanner={onboardingSevenDayBanner}
+                onDismissWelcomeBanner={() => setOnboardingSevenDayBanner(null)}
                 onOpenQuickCreateScript={() =>
                   setExpressReelModalState({ isOpen: true, sourceReel: null })
                 }

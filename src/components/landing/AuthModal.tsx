@@ -25,6 +25,7 @@ export interface AuthModalPlan {
   tier: string;
   billingCycle: 'monthly' | 'yearly';
   priceLabel: string;
+  trialLabel?: string | null;
 }
 
 export interface EmailRegisterOutcome {
@@ -337,25 +338,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               ? 'Reset your password'
               : mode === 'signin'
                 ? 'Welcome back'
-                : 'Create your account'}
+                : 'Start your 7-day free trial'}
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
             {showReset
               ? 'Enter your email to receive a password reset link.'
               : mode === 'signin'
                 ? 'Sign in to open your YouTuMax studio workspace.'
-                : 'Set up your account to unlock all 6 YouTuMax engines.'}
+                : 'Unlock the full Pro Studio and get your personalized 7-day posting plan in 60 seconds.'}
           </p>
         </div>
 
-        {/* Optional Selected Plan Pill */}
-        {selectedPlan && !showReset && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-medium text-amber-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-            <span>
-              {formatPlanTierLabel(selectedPlan.tier)} · {selectedPlan.priceLabel} ·{' '}
-              {selectedPlan.billingCycle === 'yearly' ? 'Yearly' : 'Monthly'}
-            </span>
+        {/* Free Trial & Selected Plan Summary */}
+        {!showReset && (selectedPlan || mode === 'signup') && (
+          <div
+            data-testid="auth-modal-trial-banner"
+            className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200"
+          >
+            <div className="font-semibold text-amber-300">
+              {selectedPlan?.trialLabel || '7-day free trial included'} · Full Pro Studio access
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#CBD5E1]">
+              {selectedPlan
+                ? `${formatPlanTierLabel(selectedPlan.tier)} plan (${selectedPlan.priceLabel} ${selectedPlan.billingCycle === 'yearly' ? 'billed yearly' : 'billed monthly'}) after trial · Cancel anytime.`
+                : 'Auto-builds your personalized 7-day posting plan on launch · Cancel anytime.'}
+            </div>
           </div>
         )}
 
