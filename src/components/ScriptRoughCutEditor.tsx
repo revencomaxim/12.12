@@ -69,6 +69,7 @@ import {
   type ExportResolutionPreset,
 } from '../services/videoEditor/exportCapabilities';
 import type { RoughCutExportProgress } from '../services/videoEditor/webCodecsMp4Exporter';
+import { createLocalDemoVideoClipFile } from '../utils/demoVideoClipGenerator';
 import {
   DEFAULT_AUTO_PUNCH_IN,
   computeSegmentPunchInMap,
@@ -267,6 +268,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoObjectUrl, setVideoObjectUrl] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isCreatingDemoClip, setIsCreatingDemoClip] = useState(false);
 
   const [isDecodingAudio, setIsDecodingAudio] = useState(false);
   const [decodeError, setDecodeError] = useState<string | null>(null);
@@ -1187,6 +1189,24 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     },
     [handleSelectClipBatch]
   );
+
+  const handleLoadDemoClip = useCallback(async () => {
+    if (isCreatingDemoClip) return;
+    setDecodeError(null);
+    setIsCreatingDemoClip(true);
+    try {
+      const demoFile = await createLocalDemoVideoClipFile(3600);
+      await handleSelectClipBatch([demoFile], 'replace');
+    } catch (err) {
+      setDecodeError(
+        err instanceof Error
+          ? err.message
+          : 'Could not generate a demo clip in this browser. Select a local MP4/MOV/WEBM file instead.'
+      );
+    } finally {
+      setIsCreatingDemoClip(false);
+    }
+  }, [handleSelectClipBatch, isCreatingDemoClip]);
 
   const handleClearVideo = () => {
     exportAbortRef.current?.abort();
@@ -2841,15 +2861,38 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
             )}
 
             <div className="pt-1 flex flex-col items-center gap-2.5">
-              <button
-                type="button"
-                data-testid="rough-cut-pick-video-btn"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 text-sm font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Select Video Clips</span>
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 w-full sm:w-auto">
+                <button
+                  type="button"
+                  data-testid="rough-cut-pick-video-btn"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 text-sm font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Select Video Clips</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="rough-cut-load-demo-btn"
+                  disabled={isCreatingDemoClip}
+                  onClick={() => {
+                    void handleLoadDemoClip();
+                  }}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#E2EBEE] bg-[#111920] hover:bg-[#17222B] border border-white/[0.12] hover:border-[#E89D3C]/50 rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                >
+                  {isCreatingDemoClip ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span>Building Demo Clip…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span>Try Demo Clip</span>
+                    </>
+                  )}
+                </button>
+              </div>
               <span className="text-[11px] font-mono text-[#64748B]">
                 .MP4 · .MOV · .WEBM · Single or multi-clip takes &amp; B-roll
               </span>

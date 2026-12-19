@@ -16,6 +16,7 @@ import {
   synthesizeViralInsightsFromWinners,
   type PersonalWinnerRecord,
 } from './personalWinnersUtils.ts';
+import { dedupeCreatorNicheLabels } from './workspaceAuditPolish.ts';
 
 export type CreatorNichePresetId =
   | 'fitness'
@@ -1389,7 +1390,7 @@ export function resolveCombinedNicheSelection(input: {
   ).slice(0, 5);
 
   const presetLabels = validPresetIds.map((id) => getNichePresetMeta(id).label);
-  const selectedNiches = [...presetLabels, ...customNiches];
+  const selectedNiches = dedupeCreatorNicheLabels(presetLabels, customNiches);
 
   if (selectedNiches.length > 0) {
     const primaryPresetId: CreatorNichePresetId =
@@ -1498,9 +1499,11 @@ export function compileCreatorAIContext(
       ? `combining ${occupationsSkills.join(', ')} expertise`
       : `operating as a ${businessModelsLabel.toLowerCase()}`;
 
+  const cadenceLabel = /\bpacing$/i.test(cadence) ? cadence.toLowerCase() : `${cadence.toLowerCase()} pacing`;
+
   const strategicBlendNarrative =
     aiOverrides?.strategicBlendNarrative?.trim() ||
-    `${subjectLabel} sits at the intersection of ${nicheLabel}, ${skillsClause} across ${businessModelsLabel}. Every piece of content blends a ${tones.join(' + ')} delivery with ${cadence.toLowerCase()} pacing—turning domain depth into practical outcomes for ${audience}${
+    `${subjectLabel} sits at the intersection of ${nicheLabel}, ${skillsClause} across ${businessModelsLabel}. Every piece of content blends a ${tones.join(' + ')} delivery with ${cadenceLabel}—turning real experience into practical outcomes for ${audience}${
       viralInsights?.repeatableFormula ? ` while doubling down on proven winner patterns (${viralInsights.repeatableFormula})` : ''
     }.`;
 

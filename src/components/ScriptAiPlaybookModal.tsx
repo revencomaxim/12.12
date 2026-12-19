@@ -364,7 +364,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
-                <span>Golden Exemplars</span>
+                <span>Top Examples</span>
                 <span
                   className={`text-[11px] px-1.5 py-0.2 rounded ${
                     activeTab === 'exemplars'
@@ -705,10 +705,10 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 className="py-10 px-4 text-center rounded-xl border border-dashed border-white/[0.1] bg-[#0D161B]/60"
               >
                 <Bookmark className="w-6 h-6 mx-auto text-[#E89D3C]/80 mb-2" />
-                <p className="text-sm font-medium text-[#E9F0F3]">No Golden Exemplars yet</p>
+                <p className="text-sm font-medium text-[#E9F0F3]">No Top Examples yet</p>
                 <p className="mt-1 text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">
-                  Click <strong className="text-[#E9F0F3]">Pin as Golden Example</strong> on any
-                  script you love — or log a verified <strong className="text-[#F5B060]">Banger</strong>{' '}
+                  Click <strong className="text-[#E9F0F3]">Pin as Top Example</strong> on any
+                  script you love — or log a standout <strong className="text-[#F5B060]">Banger</strong>{' '}
                   in Results. Untested drafts are never auto-promoted.
                 </p>
               </div>

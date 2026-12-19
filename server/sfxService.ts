@@ -3706,6 +3706,7 @@ export function createSfxRouter(
         categoryCounts,
         categories: SFX_CATEGORIES,
         storageReady: readiness.ready,
+        isAdmin: Boolean(callerIsAdmin),
         ...(callerIsAdmin
           ? {
               bootstrapStatus: buildSfxBootstrapStatusSnapshot(),

@@ -6782,11 +6782,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <Film className="h-5 w-5" />
             </div>
             <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">
-              Connect your Reels Database Secrets
+              Discovery feed is temporarily unavailable
             </h3>
             <p className="mt-2 mx-auto max-w-md text-[13px] leading-relaxed text-[#8D99A6]">
-              {feedError ||
-                'Add SUPABASE_SECRET_KEY, SCRAPECREATORS_API_KEY, and Cloudflare R2 credentials in Settings to enable instant cross-user Reels discovery.'}
+              Live video discovery is offline right now. Try refreshing in a moment, or continue working in your Saved Library and Script Studio.
             </p>
             <button
               type="button"
@@ -6794,33 +6793,38 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] hover:border-[#E89D3C] transition-colors cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry connection
+              Try again
             </button>
           </div>
         ) : reels.length === 0 && (feedError || liveFetchError) ? (
           <div
             data-testid="videoradar-live-fetch-error"
-            className="rounded-[10px] border border-[#E04F4F]/40 bg-[#13181E] p-6 text-center"
+            className="rounded-[10px] border border-[#222B35] bg-[#13181E] p-7 text-center"
           >
-            <p className="text-[13px] font-medium text-[#FCA5A5]">
-              {liveFetchError?.message || feedError}
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#222B35] bg-[#0B0E11] text-[#E89D3C]">
+              <Film className="h-4.5 w-4.5" />
+            </div>
+            <h3 className="mt-3.5 text-[14px] font-semibold text-[#F3F5F7]">
+              Live discovery is temporarily at capacity
+            </h3>
+            <p className="mt-1.5 mx-auto max-w-md text-[12.5px] leading-relaxed text-[#8D99A6]">
+              {(() => {
+                const rawMsg = String(liveFetchError?.message || feedError || '').trim();
+                const looksInternal =
+                  /scrapecreators|doppler|supabase|api[_ ]?key|r2|secret|exhausted|http\s*4\d\d|http\s*5\d\d/i.test(
+                    rawMsg
+                  );
+                return !rawMsg || looksInternal
+                  ? 'Fresh video discovery is taking a brief pause. Try again in a moment, or explore your Saved Library and Script Studio.'
+                  : rawMsg;
+              })()}
             </p>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              {activeTab !== 'vault' && (
-                <button
-                  type="button"
-                  data-testid="videoradar-try-fresh-pull-btn"
-                  onClick={() => void fetchFeed({ force: true })}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-3.5 py-1.5 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Try Fresh Pull
-                </button>
-              )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
-                onClick={() => void fetchFeed()}
-                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] px-3.5 py-1.5 text-[12px] font-medium text-[#F3F5F7] hover:border-[#E89D3C] cursor-pointer"
+                data-testid={activeTab !== 'vault' ? 'videoradar-try-fresh-pull-btn' : undefined}
+                onClick={() => void fetchFeed(activeTab !== 'vault' ? { force: true } : undefined)}
+                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Try again

@@ -1600,8 +1600,8 @@ export async function getProactiveDirectorNudges(params: {
     nudges.push({
       id: 'nudge_starter_war_room',
       kind: 'starter_war_room',
-      label: 'Build my Starter War Room (3 ideas + first script + SFX)',
-      detail: 'Seed 3 niche-matched reels, starter board ideas, and your first shoot task',
+      label: 'Set up my Starter Workspace (3 ideas + first script)',
+      detail: 'Add 3 niche-matched reels, starter board ideas, and your first shoot task',
       prompt: 'Call niche_and_onboarding_engine with action="bootstrap_workspace" right now to build my Starter War Room (seed 3 warm-DB reels, pin 3 starter video ideas to my Strategy Board, and add Shoot #1 Tonight to my Timeline).',
       priority: 100,
     });
@@ -1779,11 +1779,11 @@ export async function getProactiveDirectorNudges(params: {
       nudges.push({
         id: `nudge_log_results_${scriptId}`,
         kind: 'log_posted_results',
-        badge: 'Teach Brain',
+        badge: 'Log Results',
         scriptId,
-        label: `Log results for '${scriptTitle}' to teach Brain`,
-        detail: 'Posted 48h+ ago — paste Reel URL or metrics in Results tab (0 tokens)',
-        prompt: `Open Script "${scriptTitle}" (${scriptId}) Results tab so I can log its published metrics and teach Brain.`,
+        label: `Log results for '${scriptTitle}'`,
+        detail: 'Posted 48h+ ago — paste Reel URL or metrics in the Results tab',
+        prompt: `Open Script "${scriptTitle}" (${scriptId}) Results tab so I can log its published metrics and update my playbook.`,
         priority: 92,
         navigateTarget: {
           targetView: 'studio',
@@ -1810,8 +1810,8 @@ export async function getProactiveDirectorNudges(params: {
     nudges.push({
       id: 'nudge_starter_war_room',
       kind: 'starter_war_room',
-      label: 'Build my Starter War Room (3 ideas + first script + SFX)',
-      detail: 'One-click warm-DB workspace bootstrap with full Undo support',
+      label: 'Set up my Starter Workspace (3 ideas + first script)',
+      detail: 'One-click starter pack with Undo support',
       prompt: 'Call niche_and_onboarding_engine with action="bootstrap_workspace" right now to build my Starter War Room (seed 3 warm-DB reels, pin 3 starter video ideas to my Strategy Board, and add Shoot #1 Tonight to my Timeline).',
       priority: 95,
     });

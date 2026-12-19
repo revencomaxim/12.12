@@ -110,7 +110,7 @@ const INSPECTOR_TABS: Array<{
   Icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
 }> = [
   { id: 'brief', label: 'Brief', Icon: FileText },
-  { id: 'shoot', label: 'Shoot', Icon: Clapperboard },
+  { id: 'shoot', label: 'Shot List', Icon: Clapperboard },
   { id: 'caption', label: 'Caption', Icon: MessageSquareText },
   { id: 'edit', label: 'Edit', Icon: SlidersHorizontal },
   { id: 'results', label: 'Results', Icon: BarChart3 },

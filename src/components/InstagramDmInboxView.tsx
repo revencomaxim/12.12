@@ -1798,7 +1798,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     onClick={onOpenSettingsIntegrations}
                     className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
                   >
-                    Webhook &amp; Simulator &rarr;
+                    Connection Settings &rarr;
                   </button>
                 )}
               </div>

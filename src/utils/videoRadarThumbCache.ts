@@ -10,6 +10,7 @@ const MAX_CACHE_ENTRIES = 600;
 const resolvedThumbUrlMap = new Map<string, string>();
 const loadedThumbUrlSet = new Set<string>();
 const preloadedUrlSet = new Set<string>();
+const failedThumbShortcodeSet = new Set<string>();
 
 function trimSetIfNeeded<T>(set: Set<T>, max: number): void {
   while (set.size > max) {
@@ -33,6 +34,7 @@ export function clearVideoRadarThumbCacheForTests(): void {
   resolvedThumbUrlMap.clear();
   loadedThumbUrlSet.clear();
   preloadedUrlSet.clear();
+  failedThumbShortcodeSet.clear();
 }
 
 export function getResolvedRadarThumbUrl(shortcode: string): string | null {
@@ -46,9 +48,16 @@ export function isRadarThumbUrlLoaded(url: string | null | undefined): boolean {
 
 export function recordLoadedRadarThumbUrl(shortcode: string, url: string): void {
   if (!shortcode || !url) return;
+  failedThumbShortcodeSet.delete(shortcode);
   setBoundedEntry(resolvedThumbUrlMap, shortcode, url);
   loadedThumbUrlSet.add(url);
   trimSetIfNeeded(loadedThumbUrlSet, MAX_CACHE_ENTRIES);
+}
+
+export function recordFailedRadarThumbShortcode(shortcode: string): void {
+  if (!shortcode) return;
+  failedThumbShortcodeSet.add(shortcode);
+  trimSetIfNeeded(failedThumbShortcodeSet, MAX_CACHE_ENTRIES);
 }
 
 export interface VideoRadarThumbPlan {
@@ -71,11 +80,12 @@ export function resolveVideoRadarThumbPlan(
     getProxiedImageUrl(reel.thumb_r2_url) ||
     baseThumbRoute;
 
+  // Only fall back to the proxy route when a direct R2 URL failed.
+  // GET /api/reels/:shortcode/thumb already performs an automatic forceFresh pass server-side,
+  // so retrying `?fresh=1` from the browser only duplicates 404 requests.
   let fallbackThumbUrl: string | null = null;
   if (directR2Thumb && proxyThumbUrl && proxyThumbUrl !== directR2Thumb) {
     fallbackThumbUrl = proxyThumbUrl;
-  } else if (primaryThumbUrl === baseThumbRoute || primaryThumbUrl === proxyThumbUrl) {
-    fallbackThumbUrl = `${baseThumbRoute}?fresh=1`;
   }
 
   return {
@@ -99,7 +109,11 @@ export function resolveInitialCardThumbState(params: {
   thumbRetryVersion: number;
 }): CardThumbInitialState {
   if (params.thumbRetryVersion > 0) {
+    failedThumbShortcodeSet.delete(params.shortcode);
     return { thumbLoaded: false, usedProxyFallback: false, thumbFailed: false };
+  }
+  if (failedThumbShortcodeSet.has(params.shortcode)) {
+    return { thumbLoaded: false, usedProxyFallback: false, thumbFailed: true };
   }
   const cachedUrl = resolvedThumbUrlMap.get(params.shortcode);
   if (cachedUrl && loadedThumbUrlSet.has(cachedUrl)) {

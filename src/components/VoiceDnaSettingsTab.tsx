@@ -710,7 +710,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           <div className="bg-[#121A20] border border-[#F28C28]/40 rounded-lg p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#F28C28]">
               <Mic className="w-4 h-4" aria-hidden="true" />
-              <span>Speaking Test — Style Only (Zero Topic Leakage)</span>
+              <span>Speaking Test — Voice &amp; Delivery</span>
             </div>
             <p className="text-xs text-[#E2EBEF] leading-relaxed font-medium">
               Topic does not matter. Talk like you&apos;re sending a voice note to a friend. We ignore what you did—we only study how you talk.
@@ -1442,11 +1442,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             <div className="flex items-center gap-2">
               <Brain className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
               <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                Creator Memory (Self-Cleaning Creator Brain)
+                Creator Memory
               </h3>
             </div>
             <p className="text-xs text-[#8CA0AB] leading-relaxed max-w-2xl">
-              Distilled rules injected into your static prompt prefix right after Voice DNA. Automatically deduplicates overlapping habits, replaces conflicting older rules when your style evolves, and stays strictly capped at {MAX_CREATOR_MEMORY_RULES} rules / {MAX_CREATOR_MEMORY_WORDS} words so implicit prefix caching stays hot.
+              Saved style rules that automatically guide your scripts, hooks, and captions. Overlapping notes are merged and outdated rules are replaced as your voice evolves (up to {MAX_CREATOR_MEMORY_RULES} rules / {MAX_CREATOR_MEMORY_WORDS} words).
             </p>
           </div>
           <div

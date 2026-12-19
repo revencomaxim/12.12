@@ -149,6 +149,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         setCategoryCounts(data.categoryCounts || {});
         setTotalActive(Number(data.totalActive ?? data.total ?? 0));
         setStorageReady(data.storageReady !== false);
+        setIsAdmin(Boolean(data.isAdmin));
         setMissingConfigKeys(
           Array.isArray(data.missingConfigKeys)
             ? data.missingConfigKeys.map((k: unknown) => String(k))
@@ -171,24 +172,6 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
     },
     [selectedCategory, searchQuery]
   );
-
-  // Check admin privilege silently against backend
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const resp = await aiFetch('/api/admin/sfx/presets', { method: 'GET' });
-        if (active && resp.ok) {
-          setIsAdmin(true);
-        }
-      } catch {
-        // Non-admin or unauthenticated: leave hidden
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     void fetchCatalog();

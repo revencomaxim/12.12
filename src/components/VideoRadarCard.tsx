@@ -36,6 +36,7 @@ import {
 import {
   computeThumbErrorTransition,
   extractFallbackHookExcerpt,
+  recordFailedRadarThumbShortcode,
   recordLoadedRadarThumbUrl,
   resolveInitialCardThumbState,
   resolveVideoRadarThumbPlan,
@@ -587,6 +588,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       }
                       setThumbLoaded(next.nextThumbLoaded);
                       if (next.nextThumbFailed) {
+                        recordFailedRadarThumbShortcode(reel.shortcode);
                         setThumbFailed(true);
                         onThumbFailed?.(reel.shortcode);
                       }
@@ -955,8 +957,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   onClick={(e) => onTrainBrain(e, reel)}
                   title={
                     isTrainedInBrain
-                      ? 'Active in your personal Creator Brain — click to refresh'
-                      : 'Dissect and save this Reel into your personal Creator Brain'
+                      ? 'Style saved to your profile — click to refresh'
+                      : 'Save this Reel’s pacing and hook style to personalize future scripts'
                   }
                   className={`flex-1 md:flex-none inline-flex items-center justify-center gap-1 px-2.5 md:px-2 min-h-[44px] md:min-h-0 md:h-6 rounded-lg md:rounded-md border font-mono text-[11px] md:text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
                     isTrainedInBrain
@@ -971,10 +973,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   )}
                   <span className="truncate">
                     {isTrainingBrain
-                      ? 'Training...'
+                      ? 'Matching...'
                       : isTrainedInBrain
-                        ? 'Trained ✓'
-                        : 'Train Brain'}
+                        ? 'Matched ✓'
+                        : 'Match Style'}
                   </span>
                 </button>
               )}

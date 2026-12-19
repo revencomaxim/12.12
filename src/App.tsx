@@ -8666,31 +8666,46 @@ export default function App() {
         personalHelperName,
         activePersonalization
       );
-      const res = await aiFetch('/api/instagram/daily-pulse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          instagramUrlOrHandle: targetUrl,
-          previousSnapshot: igPulseState.latestSnapshot,
-          manualVerifiedViews: igPulseState.manualVerifiedViews || {},
-          timelineWindow: igPulseState.timelineWindow || '30d',
-          brandName:
-            liveCreatorDna.brandName ||
-            activeBrand?.name ||
-            creatorProfile?.instagramHandle ||
-            'Creator Studio',
-          brandNiche:
-            liveCreatorDna.niche ||
-            activeBrand?.niche ||
-            creatorProfile?.niche ||
-            'Creator & Content Growth',
-          brandVoiceSummary: liveCreatorDna.voiceAndTone || activeBrand?.voiceSummary || '',
-          creatorDnaContext: liveCreatorDna,
-          todayDateKey,
-          ultraEcoMode,
-          ...(options?.forceRefresh ? { forceRefresh: true } : {}),
-        }),
-      });
+      const pulseController = new AbortController();
+      const pulseTimeoutId = window.setTimeout(() => pulseController.abort(), 20_000);
+      let res: Response;
+      try {
+        res = await aiFetch('/api/instagram/daily-pulse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: pulseController.signal,
+          body: JSON.stringify({
+            instagramUrlOrHandle: targetUrl,
+            previousSnapshot: igPulseState.latestSnapshot,
+            manualVerifiedViews: igPulseState.manualVerifiedViews || {},
+            timelineWindow: igPulseState.timelineWindow || '30d',
+            brandName:
+              liveCreatorDna.brandName ||
+              activeBrand?.name ||
+              creatorProfile?.instagramHandle ||
+              'Creator Studio',
+            brandNiche:
+              liveCreatorDna.niche ||
+              activeBrand?.niche ||
+              creatorProfile?.niche ||
+              'Creator & Content Growth',
+            brandVoiceSummary: liveCreatorDna.voiceAndTone || activeBrand?.voiceSummary || '',
+            creatorDnaContext: liveCreatorDna,
+            todayDateKey,
+            ultraEcoMode,
+            ...(options?.forceRefresh ? { forceRefresh: true } : {}),
+          }),
+        });
+      } catch (fetchErr) {
+        if (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') {
+          throw new Error(
+            'Channel sync timed out — public Instagram data is currently unavailable. Retry in a moment or calibrate Creator DNA directly.'
+          );
+        }
+        throw fetchErr;
+      } finally {
+        window.clearTimeout(pulseTimeoutId);
+      }
       const data = await parseJsonResponse<{
         snapshot?: InstagramDailySnapshot;
         analysis?: InstagramPulseAnalysis;

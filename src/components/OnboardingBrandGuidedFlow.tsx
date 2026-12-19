@@ -707,7 +707,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 return (
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-[#1C2A32]">
                     <p className="text-xs text-[#95AAB7]">
-                      Seeds <strong className="text-white">{chosenPreset.primaryNiche}</strong> radar filters &amp; creator voice defaults ({contentOutputLanguage}).
+                      Sets up your <strong className="text-white">{chosenPreset.primaryNiche}</strong> discovery feed and creator voice ({contentOutputLanguage}).
                     </p>
                     <button
                       type="button"
@@ -861,7 +861,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 </div>
               )}
 
-              {errorMessage && (
+              {errorMessage && !selectedQuickPresetId && (
                 <div
                   role="alert"
                   className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-xs text-rose-200"

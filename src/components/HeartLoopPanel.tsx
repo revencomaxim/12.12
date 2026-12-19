@@ -189,7 +189,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
 
   return (
     <section
-      aria-label="Auto-Learning Heart Loop"
+      aria-label="Learned Style Playbook"
       data-testid="heart-loop-panel"
       className="rounded-2xl border border-white/[0.08] bg-[#11151B] p-4 sm:p-5 space-y-4"
     >
@@ -198,33 +198,33 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
         <div className="min-w-0 space-y-1">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-[#94A3B8] tabular-nums">
             <span className="uppercase tracking-[0.09em] text-[#E89D3C] font-medium">
-              Auto-Learning Heart Loop
+              Learned Style Playbook
             </span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">
               ·
             </span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span>{counts.totalActiveRules} Active Brain Rules</span>
+              <span>{counts.totalActiveRules} Active Patterns</span>
               <span className="text-white/25" aria-hidden="true">
                 ·
               </span>
-              <span>{counts.goldenExemplars} Golden Exemplars</span>
+              <span>{counts.goldenExemplars} Top Examples</span>
               {autoSyncedScriptsCount > 0 && (
                 <>
                   <span className="text-white/25" aria-hidden="true">
                     ·
                   </span>
-                  <span>{autoSyncedScriptsCount} Auto-Synced Reels</span>
+                  <span>{autoSyncedScriptsCount} Synced Reels</span>
                 </>
               )}
             </div>
           </div>
           <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-            Live Rules Steering Every AI Studio
+            Patterns Guiding Your Studio
           </h2>
           <p className="text-xs text-[#94A3B8] leading-relaxed max-w-2xl">
-            Verified post-publish outcomes, Instagram Pulse matches, and your script edits feed back
-            into Script Studio, Copilot, Carousel Studio, and Brainstorm automatically.
+            Verified post-publish results, Instagram Pulse matches, and your script edits automatically
+            sharpen future scripts, carousels, and brainstorm ideas.
           </p>
         </div>
 
@@ -323,7 +323,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
           className="border-t border-white/[0.07] pt-4 pb-1 text-xs text-[#94A3B8] leading-relaxed"
         >
           {activeFilter === 'all'
-            ? 'No active learned rules yet. Log a post-publish check-in, rewrite a draft in Script Studio, or sync your Instagram Pulse to start teaching your Brain automatically.'
+            ? 'No learned patterns yet. Log a post-publish check-in, rewrite a draft in Script Studio, or sync your Instagram Pulse to start building your playbook automatically.'
             : `No ${FILTER_TABS.find((t) => t.id === activeFilter)?.label.toLowerCase() || 'rules'} recorded for this profile yet.`}
         </div>
       ) : (

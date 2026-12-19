@@ -49,7 +49,7 @@ const SOUNDTRACK_PRESETS = [
   },
   {
     label: 'High-Contrast Drive',
-    mood: 'High-Contrast Drive',
+    mood: 'Dark Electronic Energy',
     prompt:
       'Modern dark electronic track for a high-energy short-form video, atmospheric intro with distant piano and risers, hard minimalist beat drop at 0:06, pulsing bassline, 122 BPM.',
   },

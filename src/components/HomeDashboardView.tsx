@@ -1140,7 +1140,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               : undefined
           }
         />
-      ) : (
+      ) : myNormalizedInstagramHandle ? (
         <div
           data-testid="personal-outlier-empty-cta"
           className="rounded-xl border border-[#1E2E38] bg-[#10181E]/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1194,7 +1194,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             )}
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Native HTML5 R2 Player Modal for Dashboard Outlier Winner */}
       {playingWinnerReel && (

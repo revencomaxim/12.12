@@ -215,7 +215,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
       aria-label="Primary workspace navigation"
       data-testid="workspace-floating-dock"
       data-rail-collapsed={collapsed ? 'true' : 'false'}
-      className={`hidden md:flex fixed left-3.5 top-[72px] ${LAYER_CLASS.APP_CHROME} items-start gap-2.5 pointer-events-none select-none`}
+      className={`hidden md:flex fixed left-3.5 top-1/2 -translate-y-1/2 ${LAYER_CLASS.APP_CHROME} items-center gap-2.5 pointer-events-none select-none`}
     >
       {/* Labeled Desktop Navigation Rail (compact icon rail on md or when collapsed, labeled on lg+) */}
       <div
@@ -364,7 +364,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
         <div
           role="menu"
           data-testid="workspace-floating-dock-more-menu"
-          className="pointer-events-auto relative z-[80] w-[min(640px,calc(100vw-196px))] max-h-[calc(100dvh-96px)] flex flex-col rounded-2xl bg-[#111419]/98 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.78)] overflow-hidden"
+          className="pointer-events-auto relative z-[80] w-[min(640px,calc(100vw-196px))] max-h-[calc(100dvh-144px)] flex flex-col rounded-2xl bg-[#111419]/98 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.78)] overflow-hidden"
         >
           {/* Directory Header & Instant Filter */}
           <div className="shrink-0 px-4 py-3 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 bg-[#0E1116]/90">

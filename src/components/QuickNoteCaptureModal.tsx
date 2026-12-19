@@ -1084,6 +1084,11 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
 
         {/* Pinned Footer Actions */}
         <div className="shrink-0 px-5 sm:px-6 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pb-5 border-t border-white/[0.08] bg-[#111419] space-y-2">
+          {!canSave && !isUploadingAny && (
+            <p className="text-[11px] text-[#8CA0AB]">
+              Add a title, note text, or photo to save.
+            </p>
+          )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <button
               type="button"

@@ -188,8 +188,19 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
     const id = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 30);
-    return () => window.clearTimeout(id);
-  }, [isOpen]);
+    const onGlobalKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown, true);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('keydown', onGlobalKeyDown, true);
+    };
+  }, [isOpen, onClose]);
 
   const entries = useMemo<QuickJumpEntry[]>(() => {
     const viewEntries = buildQuickJumpToolEntries({

@@ -42,6 +42,7 @@ import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import { toLocalDateKey } from '../utils/plannerUtils';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { getDefaultCtaItem } from '../utils/creatorProfiles';
+import { formatRepurposeBrandVoice } from '../utils/workspaceAuditPolish';
 import {
   ActiveRepurposeTab,
   MyContentPlatformFilter,
@@ -730,7 +731,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
     [activeDeskFields.hashtags]
   );
 
-  const brandDisplayName = (activeBrand?.name || 'your creator').trim();
+  const brandVoiceDisplay = formatRepurposeBrandVoice(activeBrand?.name);
 
   return (
     <div
@@ -749,7 +750,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
               Turn one idea or script into multi-platform assets and publish-ready packs in{' '}
-              <span className="text-zinc-200 font-medium">{brandDisplayName}&apos;s</span> voice.
+              <span className="text-zinc-200 font-medium">{brandVoiceDisplay.phrase}</span>.
             </p>
           </div>
 

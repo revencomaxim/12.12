@@ -145,7 +145,7 @@ export function getDesktopSubTabsForView({
   advancedMode = true,
 }: DesktopSubTabContext): SubTabDescriptor[] {
   if (activeSection === 'discover') {
-    if (activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
+    if (activeSubTabs.discover === 'tracked') {
       return [];
     }
     return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'tracked');
@@ -154,11 +154,6 @@ export function getDesktopSubTabsForView({
   if (activeSection === 'vault') {
     if (activeSubTabs.vault === 'quick-notes') {
       return [];
-    }
-    if (!advancedMode) {
-      return SECTION_SUB_TABS.vault.filter(
-        (tab) => tab.id !== 'quick-notes' && tab.id !== 'blueprints'
-      );
     }
     return SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'quick-notes');
   }
@@ -211,9 +206,6 @@ export function getMobileSubTabsForSection(
     if (section === 'discover') {
       return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'tracked');
     }
-    if (section === 'vault') {
-      return SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'blueprints');
-    }
     if (section === 'studio') {
       // Single focused Script Studio in Core Loop — omit redundant 1-item sub-tab bar to preserve mobile viewport
       return [];
@@ -233,8 +225,10 @@ export function getDesktopStandaloneSectionLabel({
   studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
 }: DesktopSubTabContext): { step?: string; label: string } {
-  if (activeSection === 'discover' && activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
-    return { label: 'My Channel Pulse' };
+  if (activeSection === 'discover' && activeSubTabs.discover === 'tracked') {
+    return {
+      label: discoverTrackedMode === 'my-channel' ? 'My Channel Pulse' : 'Tracked Channels',
+    };
   }
   if (activeSection === 'vault' && activeSubTabs.vault === 'quick-notes') {
     return { label: 'Notes' };

@@ -3191,7 +3191,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 </span>
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8CA0AB] shrink-0">
-                <span>({activeScripts.length})</span>
+                <span> ({activeScripts.length})</span>
                 <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
             </button>

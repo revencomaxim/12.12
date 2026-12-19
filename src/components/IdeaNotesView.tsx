@@ -860,7 +860,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   <BellOff className="w-3.5 h-3.5 text-[#7D939E]" />
                   <span>
                     {notificationPermission === 'denied'
-                      ? 'Browser Alerts Blocked'
+                      ? 'Browser Alerts Off'
                       : 'Enable Browser Alerts'}
                   </span>
                 </>
@@ -1608,7 +1608,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
           </p>
           <p className="text-sm text-[#8CA0AB] max-w-md mx-auto">
             {notes.length === 0
-              ? 'Type or dictate a thought above—or press ⌘K / tap Quick Note from anywhere in the studio. We will remind you automatically.'
+              ? 'Type or dictate a thought above—or tap + New from anywhere in the studio. We will remind you automatically.'
               : 'Try switching back to Active or All notes, or clear your search query.'}
           </p>
         </div>

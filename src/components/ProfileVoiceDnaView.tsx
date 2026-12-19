@@ -1804,7 +1804,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     ) : (
                       <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
                     )}
-                    <span>Re-analyze Profile &amp; Interests</span>
+                    <span>Refresh Feed Interests</span>
                   </button>
                 )}
                 {onRerunBrandAutoDetect && (
@@ -1815,7 +1815,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/12 border border-amber-400/35 hover:border-amber-400 text-xs font-medium text-amber-200 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Re-run Brand Auto-Detect</span>
+                    <span>Auto-Detect Brand</span>
                   </button>
                 )}
                 <button
@@ -1874,7 +1874,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         Learned Dislikes &amp; Preferences
                       </h2>
                       <p className="text-xs text-[#94A3B8] mt-0.5">
-                        Confirmed in Global AI Agent or AI Agent Board — avoided automatically across all 11 AI tools unless manually overridden.
+                        Confirmed in Ask AI or Strategy Board — avoided automatically across your studio unless you override it.
                       </p>
                     </div>
                   </div>

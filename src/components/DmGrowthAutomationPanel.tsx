@@ -77,7 +77,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.1] text-xs font-medium text-zinc-200 cursor-pointer"
               >
                 <Settings2 className="w-3.5 h-3.5 text-[#E89D3C]" />
-                <span>Webhook &amp; Simulator</span>
+                <span>Connection Settings</span>
               </button>
             )}
           </div>

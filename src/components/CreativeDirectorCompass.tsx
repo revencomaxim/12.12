@@ -281,11 +281,11 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
               ·
             </span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span>{briefing?.activeRulesCount ?? 0} Active Brain Rules</span>
+              <span>{briefing?.activeRulesCount ?? 0} Active Patterns</span>
               <span className="text-white/25" aria-hidden="true">
                 ·
               </span>
-              <span>{briefing?.goldenExemplarsCount ?? 0} Golden Exemplars</span>
+              <span>{briefing?.goldenExemplarsCount ?? 0} Top Examples</span>
               <span className="text-white/25" aria-hidden="true">
                 ·
               </span>
@@ -406,7 +406,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
               One-Click Production Pack
             </h3>
             <p className="text-[11.5px] text-[#94A3B8] leading-snug">
-              Generates a Brain-steered 4-beat script and schedules Film, Edit, and Post blocks across the next 3 days.
+              Generates a personalized 4-beat script and schedules Film, Edit, and Post blocks across the next 3 days.
             </p>
           </div>
 

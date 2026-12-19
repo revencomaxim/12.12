@@ -1211,9 +1211,6 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             <h1 className="text-sm font-bold tracking-tight text-[#F5F7FA] whitespace-nowrap">
               Visual Studio
             </h1>
-            <span className="hidden md:inline text-[11px] font-mono tabular-nums text-[#7E90A0]">
-              {exportDims.width}×{exportDims.height}
-            </span>
           </div>
 
           {/* 9:16 vs 4:5 Aspect Ratio Toggle */}

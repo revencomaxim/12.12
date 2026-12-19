@@ -1355,7 +1355,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   }, [activeBoards, selectedFolderId, boardsFilter, boardsSearchQuery]);
 
   const sectionLabelMap: Record<BoardWorkspaceSection, string> = {
-    canvas: 'AI Agent Board',
+    canvas: 'Strategy Board',
     boards: 'Boards',
     deleted: 'Deleted Boards',
     videos: 'Video Radar',
@@ -1520,7 +1520,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {/* Swipe-Shrinkable & Collapsible Workspace Functions Section */}
           {(() => {
             const navItems = [
-              { id: 'canvas', label: language === 'ro' ? 'Tablă AI Agent' : 'AI Agent Board', icon: Sparkles },
+              { id: 'canvas', label: language === 'ro' ? 'Tablă Strategie' : 'Strategy Board', icon: Sparkles },
               {
                 id: 'boards',
                 label: `${language === 'ro' ? 'Table' : 'Boards'} (${activeBoards.filter((b) => !b.archived).length})`,
@@ -1980,7 +1980,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   : 'text-[#F8FAFC] hover:bg-white/[0.07]'
               }`}
             >
-              <span className="truncate">{activeBoard?.title || 'AI Agent Board'}</span>
+              <span className="truncate">{activeBoard?.title || 'Strategy Board'}</span>
             </button>
 
             <div

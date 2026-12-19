@@ -748,7 +748,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       </div>
 
       {/* Zone 2: Center Sub-Tab Bar or Current Section Indicator */}
-      <div className="flex-1 min-w-0 flex items-center justify-center pointer-events-none">
+      <div className="flex-1 min-w-0 flex items-center justify-center pointer-events-none xl:absolute xl:left-1/2 xl:-translate-x-1/2 xl:max-w-[calc(100vw-720px)] xl:z-10">
         <div className="pointer-events-auto min-w-0 max-w-full">
           {desktopSubTabs.length > 0 ? (
             <div

@@ -1253,10 +1253,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 )}
                 <span>
                   {isTrainingBrain
-                    ? 'Training...'
+                    ? 'Matching...'
                     : isTrainedInBrain
-                      ? 'Trained ✓'
-                      : 'Train Brain'}
+                      ? 'Matched ✓'
+                      : 'Match Style'}
                 </span>
               </button>
             )}

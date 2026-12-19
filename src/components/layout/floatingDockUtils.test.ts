@@ -562,7 +562,7 @@ test('Core Loop (advancedMode=false) hides secondary studios while keeping Disco
       activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'saved-reels' },
       advancedMode: false,
     }).map((t) => t.id),
-    ['saved-reels', 'saved-sounds']
+    ['saved-reels', 'blueprints', 'saved-sounds']
   );
   assert.deepEqual(getMobileSubTabsForSection('studio', false, false), []);
   assert.deepEqual(

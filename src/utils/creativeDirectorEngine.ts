@@ -323,8 +323,8 @@ export function diagnoseCreatorSoul(params: {
   let bottleneckHeadline = `On pace for your ${target}/week publishing target`;
   let bottleneckDetail =
     briefing?.topWinningRule
-      ? `Brain is actively steering new packs with your winning rule: "${briefing.topWinningRule}".`
-      : 'Keep shipping scripted videos into Film and Post blocks so your Heart Loop keeps compounding.';
+      ? `New packs are guided by your top winning pattern: "${briefing.topWinningRule}".`
+      : 'Keep shipping scripted videos into Film and Post blocks so your playbook keeps getting sharper.';
 
   if (activeScripts.length === 0) {
     bottleneck = 'no_scripts';
@@ -341,7 +341,7 @@ export function diagnoseCreatorSoul(params: {
       unloggedPosted.length === 1 ? 'video is' : 'videos are'
     } missing results`;
     bottleneckDetail =
-      'Logging outcomes takes 10 seconds and unlocks Winning Patterns and Golden Exemplars inside your Brain.';
+      'Logging outcomes takes 10 seconds and unlocks Winning Patterns and Top Examples in your playbook.';
   } else if (unscheduledReadyScripts.length > 0 && scheduledPostsThisWeek < target) {
     bottleneck = 'unscheduled_ready_scripts';
     bottleneckHeadline = `${unscheduledReadyScripts.length} ready ${
@@ -388,7 +388,7 @@ export function diagnoseCreatorSoul(params: {
       kind: 'log_results',
       title: `Log results for "${firstUnlogged.title}"`,
       whyItMatters:
-        'Feeds real views and outcome lessons back into your Brain so future packs replicate what worked.',
+        'Feeds real views and outcome lessons back into your playbook so future packs replicate what worked.',
       actionLabel: 'Open Results',
       estimatedMinutes: 2,
       completed: false,
@@ -477,7 +477,7 @@ export function diagnoseCreatorSoul(params: {
         : 'Launch a fresh 4-beat Production Pack',
       whyItMatters:
         briefing?.topWinningRule
-          ? `Pre-applies your active Brain rule ("${briefing.topWinningRule.slice(0, 68)}") to script + 3-day schedule.`
+          ? `Pre-applies your active pattern ("${briefing.topWinningRule.slice(0, 68)}") to script + 3-day schedule.`
           : 'Creates a complete 4-beat retention script and schedules Film, Edit, and Post in one click.',
       actionLabel: 'Focus Launcher',
       estimatedMinutes: 2,
@@ -508,13 +508,13 @@ export function diagnoseCreatorSoul(params: {
     pushMove({
       id: 'move-review-heart-loop',
       kind: 'log_results',
-      title: 'Audit Results & Active Brain Rules',
+      title: 'Review Results & Active Patterns',
       whyItMatters:
         briefing && briefing.activeRulesCount > 0
-          ? `${briefing.activeRulesCount} learned Brain ${
-              briefing.activeRulesCount === 1 ? 'rule is' : 'rules are'
+          ? `${briefing.activeRulesCount} learned ${
+              briefing.activeRulesCount === 1 ? 'pattern is' : 'patterns are'
             } active — log new posts to sharpen them further.`
-          : 'Log your next posted Reel in Results & Hooks to start building Winning Patterns and Golden Exemplars.',
+          : 'Log your next posted Reel in Results & Hooks to start building Winning Patterns and Top Examples.',
       actionLabel: 'Open Results',
       estimatedMinutes: 2,
       completed: false,
@@ -699,7 +699,7 @@ export function buildAutonomousProductionPack(
     productionStage: 'scripted',
     caption:
       appliedRules.length > 0
-        ? `${cleanTopic}\n\nSave this before your next shoot. (Brain-steered: ${appliedRules[0]})`
+        ? `${cleanTopic}\n\nSave this before your next shoot.`
         : `${cleanTopic}\n\nSave this breakdown before your next shoot.`,
     createdAt: nowIso,
     updatedAt: nowIso,

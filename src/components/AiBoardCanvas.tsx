@@ -3814,7 +3814,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         className="bg-transparent font-semibold text-xs sm:text-[13px] leading-snug text-[var(--ab-text)] focus:outline-none min-w-0 flex-1 truncate"
                       />
                       <span className="text-[10px] font-mono tabular-nums text-[var(--ab-muted)] shrink-0">
-                        {memberCount}c
+                        {memberCount} {memberCount === 1 ? 'card' : 'cards'}
                       </span>
                     </div>
                   </div>
@@ -3833,6 +3833,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     {chatNodes.length > 0 && (
                       <button
                         type="button"
+                        title={wired ? 'Connected to AI Chat — click to disconnect' : 'Connect group context to AI Chat'}
                         onClick={() => handleToggleDirectWire(group.id, 'group', group.title)}
                         className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer whitespace-nowrap transition-colors ${
                           wired
@@ -3840,7 +3841,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                             : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] bg-[var(--ab-surface)]'
                         }`}
                       >
-                        {wired ? 'Wired' : 'Wire'}
+                        {wired ? 'Linked' : 'Link AI'}
                       </button>
                     )}
                     <div

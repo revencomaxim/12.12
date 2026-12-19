@@ -878,7 +878,14 @@ async function persistConfirmedOnboardingProfileToStudioSync(params: {
   dna: RequiredNormalizedConfirmedDna;
   nowIso: string;
 }): Promise<void> {
-  if (!isStudioSyncBackendConfigured() || !params.userId || params.userId === 'guest') {
+  const normalizedUid = String(params.userId || '').trim().toLowerCase();
+  if (
+    !isStudioSyncBackendConfigured() ||
+    !normalizedUid ||
+    normalizedUid === 'guest' ||
+    normalizedUid.startsWith('guest_') ||
+    normalizedUid.startsWith('guest-')
+  ) {
     return;
   }
 
@@ -1020,7 +1027,15 @@ async function persistConfirmedOnboardingProfileToStudioSync(params: {
     updatedAt: nowIso,
   };
 
-  await upsertWorkspaceSettings(userId, nextSettings);
+  try {
+    await upsertWorkspaceSettings(userId, nextSettings);
+  } catch (err) {
+    console.warn(
+      '[onboardingConfirm] Workspace settings sync warning (client retains local profile):',
+      err instanceof Error ? err.message : err
+    );
+    return;
+  }
 
   // Also keep primary `user_profiles` row in sync so legacy readers see completed onboarding immediately
   const compiledContext = compileCreatorAIContext({
@@ -1255,7 +1270,11 @@ export function createOnboardingBrandRouter(deps: OnboardingBrandDeps = {}) {
         if (!userId) {
           return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
         }
-        const outcome = await confirmOnboardingProfile(userId, req.body, deps);
+        const isGuestActor = req.verifiedActor?.kind === 'guest';
+        const effectiveDeps: OnboardingBrandDeps = isGuestActor
+          ? { ...deps, persistProfileFn: deps.persistProfileFn ?? (async () => undefined) }
+          : deps;
+        const outcome = await confirmOnboardingProfile(userId, req.body, effectiveDeps);
         return res.status(outcome.status).json(outcome.body);
       } catch (err) {
         console.error('[onboarding/confirm-profile] Error:', err);

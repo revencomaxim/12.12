@@ -178,6 +178,12 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
     const isCatalogTrack = getAudioTrackSource(track) === 'catalog';
     const hasGlobalUsage = Boolean(track.global_usage_count || track.global_usage_label);
     const showScrubber = isActiveTrack || isScrubberOpen;
+    const proxiedCoverUrl = getProxiedImageUrl(track.cover_url);
+    const [coverFailed, setCoverFailed] = useState(false);
+
+    useEffect(() => {
+      setCoverFailed(false);
+    }, [proxiedCoverUrl]);
 
     const metaTokens: Array<{ key: string; text: string; className?: string }> = [];
     if (usageLabel) {
@@ -228,23 +234,24 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 : 'border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC] hover:border-amber-500/50'
             }`}
           >
-            {(() => {
-              const proxiedCoverUrl = getProxiedImageUrl(track.cover_url);
-              if (!proxiedCoverUrl) return null;
-              return (
-                <img
-                  src={proxiedCoverUrl}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover opacity-45"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              );
-            })()}
+            {proxiedCoverUrl && !coverFailed ? (
+              <img
+                src={proxiedCoverUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover opacity-45"
+                onError={() => {
+                  setCoverFailed(true);
+                }}
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-br from-amber-500/18 via-[#151A22] to-[#0B0D10]"
+              />
+            )}
             <span className="relative z-10 flex items-center justify-center w-8 h-8 rounded-full bg-[#0B0D10]/75">
               {isLoadingAudio ? (
                 <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
