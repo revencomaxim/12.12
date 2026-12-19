@@ -114,8 +114,10 @@ export interface ScriptPerformanceLog {
   shares?: number;
   followersGained?: number;
   publishedReelUrl?: string;
+  publishedShortcode?: string;
   metricsFetchedAt?: string;
-  metricsSource?: 'brightdata' | 'manual';
+  autoSyncedAt?: string;
+  metricsSource?: 'brightdata' | 'manual' | 'instagram_auto_sync';
   outcome: PerformanceOutcome;
   lesson: string;
   loggedAt: string;

@@ -6,11 +6,13 @@ import {
   type LearnedPerformanceRule,
   type VerifiedPerformanceOutcome,
 } from '../services/brain/performanceLearningService.ts';
+import { recordScriptOutcomeMemory } from '../../server/scriptPlaybookService.ts';
 import type { ScriptPerformanceLog } from '../types/script.ts';
 
 export interface PerformanceCheckinRouterDeps {
   authMiddleware?: typeof requireVerifiedUserOrGuest;
   distillRulesImpl?: typeof distillAndPersistPerformanceRules;
+  recordOutcomeMemoryImpl?: typeof recordScriptOutcomeMemory;
   nowIso?: () => string;
 }
 
@@ -57,12 +59,14 @@ export function createPerformanceCheckinRouter(deps?: PerformanceCheckinRouterDe
   const router = express.Router();
   const authGuard = deps?.authMiddleware ?? requireVerifiedUserOrGuest;
   const distillImpl = deps?.distillRulesImpl ?? distillAndPersistPerformanceRules;
+  const recordOutcomeImpl = deps?.recordOutcomeMemoryImpl ?? recordScriptOutcomeMemory;
   const nowIso = deps?.nowIso ?? (() => new Date().toISOString());
 
   /**
    * POST /api/scripts/performance-checkin
-   * 10-second Post-Publish Results Check-In that records performance metadata and distills
-   * a concrete winning/guardrail rule into Creator Brain / Voice DNA memory.
+   * 10-second Post-Publish Results Check-In that records performance metadata, distills
+   * a concrete winning/guardrail rule into Creator Brain / Voice DNA memory, and promotes
+   * verified Bangers into Golden Exemplars while reinforcing/decaying applied playbook rules.
    */
   router.post(
     '/api/scripts/performance-checkin',
@@ -102,6 +106,26 @@ export function createPerformanceCheckinRouter(deps?: PerformanceCheckinRouterDe
         const scriptText = String(body.scriptText || '').trim().slice(0, 4000);
         const profileId = String(body.profileId || 'profile-primary').trim().slice(0, 96);
         const lesson = String(body.lesson ?? body.creatorLesson ?? '').trim().slice(0, 500);
+        const format = typeof body.format === 'string' ? body.format.trim().slice(0, 64) : undefined;
+        const idealLength =
+          typeof body.idealLength === 'string' ? body.idealLength.trim().slice(0, 32) : undefined;
+        const structureArchetype =
+          typeof body.structureArchetype === 'string'
+            ? body.structureArchetype.trim().slice(0, 64)
+            : undefined;
+        const beats = Array.isArray(body.beats)
+          ? (body.beats as Array<{
+              section?: string;
+              label?: string;
+              spokenScript?: string;
+              voiceover?: string;
+              onScreenText?: string;
+              visualCue?: string;
+            }>)
+          : undefined;
+        const appliedRuleIds = Array.isArray(body.appliedRuleIds)
+          ? body.appliedRuleIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
+          : undefined;
 
         const views = parseOptionalNonNegativeInt(body.views);
         const likes = parseOptionalNonNegativeInt(body.likes);
@@ -125,6 +149,11 @@ export function createPerformanceCheckinRouter(deps?: PerformanceCheckinRouterDe
           ok: true,
           skipped: true,
           learnedRules: [],
+        };
+        let outcomeMemoryResult = {
+          skipped: true,
+          rulesSaved: 0,
+          exemplarSaved: false,
         };
 
         const hasAnyMetric =
@@ -154,6 +183,51 @@ export function createPerformanceCheckinRouter(deps?: PerformanceCheckinRouterDe
           } catch {
             distillResult = { ok: false, skipped: true, learnedRules: [] };
           }
+
+          const distilledRuleTexts = Array.isArray(distillResult.learnedRules)
+            ? distillResult.learnedRules.map((r) => r.ruleText).filter(Boolean)
+            : [];
+
+          try {
+            outcomeMemoryResult = await recordOutcomeImpl({
+              userId,
+              profileId,
+              scriptId,
+              title: scriptTitle,
+              structureArchetype,
+              format,
+              idealLength,
+              beats,
+              outcome,
+              metrics: {
+                views,
+                likes,
+                saves,
+                shares,
+                followersGained,
+              },
+              reusableRules:
+                outcome === 'banger'
+                  ? distilledRuleTexts.length > 0
+                    ? distilledRuleTexts
+                    : lesson
+                      ? [lesson]
+                      : []
+                  : [],
+              whatDidNotWork:
+                outcome === 'flop'
+                  ? distilledRuleTexts.length > 0
+                    ? distilledRuleTexts
+                    : lesson
+                      ? [lesson]
+                      : []
+                  : [],
+              whyItWorked: lesson || distilledRuleTexts[0] || undefined,
+              appliedRuleIds,
+            });
+          } catch {
+            outcomeMemoryResult = { skipped: true, rulesSaved: 0, exemplarSaved: false };
+          }
         }
 
         const learnedRules = Array.isArray(distillResult.learnedRules)
@@ -176,7 +250,9 @@ export function createPerformanceCheckinRouter(deps?: PerformanceCheckinRouterDe
           },
           learnedRules,
           voiceDnaTakeaway,
-          trainedBrain: learnedRules.length > 0,
+          trainedBrain: learnedRules.length > 0 || outcomeMemoryResult.rulesSaved > 0,
+          goldenExemplarPromoted: outcomeMemoryResult.exemplarSaved,
+          playbookRulesSaved: outcomeMemoryResult.rulesSaved,
         });
       } catch (err) {
         return res.status(500).json({

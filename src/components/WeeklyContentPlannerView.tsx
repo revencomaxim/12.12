@@ -20,9 +20,12 @@ import {
 import type {
   CalendarPlanCategory,
   CalendarPlanItem,
+  IdeaNote,
   IdeaNotePriority,
   ScriptBlueprint,
 } from '../types/script';
+import { CreativeDirectorCompass } from './CreativeDirectorCompass';
+import type { AutonomousCalendarTaskDraft } from '../utils/creativeDirectorEngine';
 import { getScriptStage } from '../utils/workflowUtils';
 import {
   buildAutoWeeklyPlanProposals,
@@ -40,6 +43,10 @@ import {
 export interface WeeklyContentPlannerViewProps {
   calendarTasks: CalendarPlanItem[];
   scripts: ScriptBlueprint[];
+  notes?: IdeaNote[];
+  userId?: string | null;
+  activeProfileId?: string | null;
+  creatorNiche?: string | null;
   weekStreak: number;
   onCreateCalendarTask: (payload: {
     dateKey: string;
@@ -54,6 +61,11 @@ export interface WeeklyContentPlannerViewProps {
   onOpenScript: (scriptId: string) => void;
   onStartFilmingScript: (scriptId: string) => void;
   onOpenQuickCreateScript?: () => void;
+  onCommitProductionPack?: (pack: {
+    script: ScriptBlueprint;
+    calendarTasks: AutonomousCalendarTaskDraft[];
+  }) => void;
+  onOpenResultsTab?: () => void;
 }
 
 const CATEGORY_META: Record<
@@ -102,6 +114,10 @@ const TARGET_PRESETS = [3, 4, 5, 7];
 export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> = ({
   calendarTasks,
   scripts,
+  notes = [],
+  userId = null,
+  activeProfileId = null,
+  creatorNiche = null,
   weekStreak,
   onCreateCalendarTask,
   onUpdateCalendarTask,
@@ -109,6 +125,8 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
   onOpenScript,
   onStartFilmingScript,
   onOpenQuickCreateScript,
+  onCommitProductionPack,
+  onOpenResultsTab,
 }) => {
   const [weekOffset, setWeekOffset] = useState(0);
   const [weeklyPostTarget, setWeeklyPostTarget] = useState<number>(() => readWeeklyPostTarget());
@@ -580,6 +598,26 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           </div>
         )}
       </section>
+
+      {/* Phase 3: Creative Director Compass (Soul 3-Move Battle Plan + Legs 1-Click Production Pack) */}
+      {onCommitProductionPack && (
+        <CreativeDirectorCompass
+          userId={userId}
+          profileId={activeProfileId}
+          creatorNiche={creatorNiche}
+          scripts={activeScripts}
+          notes={notes}
+          calendarTasks={calendarTasks}
+          weekDateKeys={weekDays.map((d) => d.dateKey)}
+          todayDateKey={todayDateKey}
+          weeklyPostTarget={weeklyPostTarget}
+          onCommitProductionPack={onCommitProductionPack}
+          onRunAutoScheduleWeek={handleAutoPlanWeek}
+          onOpenScript={onOpenScript}
+          onStartFilmingScript={onStartFilmingScript}
+          onOpenResultsTab={onOpenResultsTab}
+        />
+      )}
 
       {/* 2. Today's Mission Spotlight Card */}
       <section

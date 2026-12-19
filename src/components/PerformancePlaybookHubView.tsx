@@ -21,10 +21,16 @@ import {
   formatCompactMetric,
 } from '../utils/performancePlaybookModel';
 import { PostPublishCheckinModal } from './PostPublishCheckinModal';
+import { HeartLoopPanel } from './HeartLoopPanel';
 
 export interface PerformancePlaybookHubViewProps {
   scripts: ScriptBlueprint[];
+  userId?: string | null;
   activeProfileId?: string;
+  igPulseHandle?: string | null;
+  isSyncingIgPulse?: boolean;
+  onSyncIgPulseNow?: () => void;
+  lastAutoSyncSummary?: string | null;
   onSaveScriptPerformanceLog: (script: ScriptBlueprint, log: ScriptPerformanceLog) => void;
   onOpenScript: (scriptId: string) => void;
   onOpenQuickCreateScript?: () => void;
@@ -57,7 +63,12 @@ function formatStagePill(stage: string): { label: string; className: string } {
 
 export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProps> = ({
   scripts,
+  userId,
   activeProfileId,
+  igPulseHandle,
+  isSyncingIgPulse,
+  onSyncIgPulseNow,
+  lastAutoSyncSummary,
   onSaveScriptPerformanceLog,
   onOpenScript,
   onOpenQuickCreateScript,
@@ -66,6 +77,15 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const activeScripts = useMemo(() => scripts.filter((s) => !s.archived), [scripts]);
+  const autoSyncedScriptsCount = useMemo(
+    () =>
+      activeScripts.filter(
+        (s) =>
+          s.performanceLog?.metricsSource === 'instagram_auto_sync' ||
+          Boolean(s.performanceLog?.autoSyncedAt)
+      ).length,
+    [activeScripts]
+  );
   const analytics = useMemo(
     () => computePerformancePlaybookAnalytics(activeScripts),
     [activeScripts]
@@ -265,6 +285,17 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
           </p>
         </div>
       </div>
+
+      {/* Phase 2 Auto-Learning Heart Loop: Live Active Brain Rules & IG Auto-Sync */}
+      <HeartLoopPanel
+        userId={userId}
+        profileId={activeProfileId}
+        igPulseHandle={igPulseHandle}
+        isSyncingIgPulse={isSyncingIgPulse}
+        onSyncIgPulseNow={onSyncIgPulseNow}
+        autoSyncedScriptsCount={autoSyncedScriptsCount}
+        lastAutoSyncSummary={lastAutoSyncSummary}
+      />
 
       {/* Pending 10-Second Check-In Queue */}
       {analytics.pendingCheckinScripts.length > 0 && (

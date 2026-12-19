@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdminClient } from '../src/services/reelsDatabaseService.ts';
+import { invalidateBrainCache } from './creatorBrain.ts';
 import type {
   GoldenExemplar,
   GoldenExemplarBeatExcerpt,
@@ -543,6 +544,7 @@ export async function upsertPlaybookRule(
     if (error) {
       return { action: 'skipped', rule: null, prunedCount: 0 };
     }
+    invalidateBrainCache(input.userId, safeProfileId);
     return { action: 'reinforced', rule: nextRule, prunedCount: 0 };
   }
 
@@ -610,6 +612,7 @@ export async function upsertPlaybookRule(
     supabase: db,
   });
 
+  invalidateBrainCache(input.userId, safeProfileId);
   return { action: 'inserted', rule: savedRule, prunedCount };
 }
 
@@ -897,6 +900,7 @@ export async function upsertGoldenExemplar(
     supabase: db,
   });
 
+  invalidateBrainCache(input.userId, safeProfileId);
   return { saved: true, exemplar, reason: gate.reason, prunedCount };
 }
 
@@ -1314,6 +1318,10 @@ export async function recordAppliedRulesFeedback(params: {
     }
   }
 
+  if (updatedCount > 0) {
+    invalidateBrainCache(params.userId, safeProfileId);
+  }
+
   return { updatedCount, prunedIds };
 }
 
@@ -1591,6 +1599,7 @@ export async function updateScriptPlaybookItem(params: {
       .eq('profile_id', safeProfileId);
 
     if (updErr) return null;
+    invalidateBrainCache(params.userId, safeProfileId);
     return { kind: 'rule', item: updated };
   }
 
@@ -1615,6 +1624,7 @@ export async function updateScriptPlaybookItem(params: {
       .eq('profile_id', safeProfileId);
 
     if (updErr) return null;
+    invalidateBrainCache(params.userId, safeProfileId);
     return { kind: 'exemplar', item: updated };
   }
 
@@ -1650,5 +1660,70 @@ export async function deleteScriptPlaybookItem(params: {
     .eq('user_id', params.userId)
     .eq('profile_id', safeProfileId);
 
+  if (!delErr) {
+    invalidateBrainCache(params.userId, safeProfileId);
+  }
   return !delErr;
+}
+
+/**
+ * Loads top active creator-wide voice & style habits learned from script edits so
+ * Copilot, Carousel Studio, Storyboard, and Brainstorm all inherit the creator's exact voice refinements.
+ */
+export async function listActiveVoiceStyleRules(params: {
+  userId: string;
+  profileId: string;
+  limit?: number;
+  supabase?: SupabaseClient | null;
+}): Promise<ScriptPlaybookRule[]> {
+  const db = resolveDb(params.supabase);
+  const limit = Math.max(1, Math.min(8, Math.round(Number(params.limit || 4))));
+  if (!db || !params.userId) return [];
+
+  const safeProfileId = (params.profileId || 'default').trim() || 'default';
+  const rows = await fetchActivePlaybookRows({
+    userId: params.userId,
+    profileId: safeProfileId,
+    category: SCRIPT_RULE_CATEGORY,
+    supabase: db,
+  });
+
+  return rows
+    .map(parsePlaybookRuleRow)
+    .filter(
+      (r): r is ScriptPlaybookRule =>
+        Boolean(r && r.scope === 'voice_style' && (r.pinned || r.utilityScore >= 0.45))
+    )
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (a.utilityScore !== b.utilityScore) return b.utilityScore - a.utilityScore;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    })
+    .slice(0, limit);
+}
+
+export function formatVoicePlaybookRulesPromptBlock(
+  rules: ScriptPlaybookRule[],
+  maxItems = 4
+): string {
+  if (!Array.isArray(rules) || rules.length === 0) return '';
+  const limit = Math.max(1, Math.min(8, Math.round(Number(maxItems || 4))));
+  const header =
+    'LEARNED VOICE & EDIT HABITS (distilled from how this creator actually rewrites drafts; apply across all copy):';
+  const lines: string[] = [header];
+  let totalChars = header.length;
+
+  for (const rule of rules.slice(0, limit)) {
+    const cleanRule = String(rule.ruleText || '').trim().slice(0, 180);
+    if (!cleanRule) continue;
+    const anti = rule.antiPattern
+      ? ` (Avoid: ${String(rule.antiPattern).trim().slice(0, 80)})`
+      : '';
+    const line = `- ${cleanRule}${anti}`;
+    if (totalChars + line.length + 1 > 900) break;
+    lines.push(line);
+    totalChars += line.length + 1;
+  }
+
+  return lines.length > 1 ? lines.join('\n') : '';
 }

@@ -24,6 +24,8 @@ import { createGuestAuthRouter } from './src/routes/guestAuthRoutes.ts';
 import { createOnboardingRouter } from './src/routes/onboardingRoutes.ts';
 import { createScriptFidelityRouter } from './src/routes/scriptFidelityRoutes.ts';
 import { createPerformanceCheckinRouter } from './src/routes/performanceCheckinRoutes.ts';
+import { createHeartLoopRouter } from './src/routes/heartLoopRoutes.ts';
+import { createDirectorSoulRouter } from './src/routes/directorSoulRoutes.ts';
 import { createSystemDiagnosticsRouter } from './src/routes/systemDiagnosticsRoutes.ts';
 import { createOnboardingWinnersRouter } from './server/onboardingWinners.ts';
 import { createOnboardingBrandRouter } from './server/onboardingBrandAnalysis.ts';
@@ -1409,6 +1411,8 @@ function isRateLimitedAiRoute(req: express.Request): boolean {
     '/api/sfx',
     '/api/image-notes',
     '/api/scripts/playbook',
+    '/api/heart/',
+    '/api/director/',
   ];
   return !bypassPrefixes.some((prefix) => p.startsWith(prefix));
 }
@@ -1451,6 +1455,8 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
     p.startsWith('/api/niche-learning') ||
     p.startsWith('/api/sfx') ||
     p.startsWith('/api/image-notes') ||
+    p.startsWith('/api/heart/') ||
+    p.startsWith('/api/director/') ||
     p === '/api/onboarding/analyze-brand' ||
     p === '/api/onboarding/confirm-profile'
   ) {
@@ -2549,6 +2555,12 @@ async function createServer() {
 
   // Modular 10-Second Post-Publish Check-In -> Voice DNA Learning API
   app.use(createPerformanceCheckinRouter());
+
+  // Phase 2 Auto-Learning Heart Loop API (Instagram auto-sync + unified Brain Rules view/dismiss)
+  app.use(createHeartLoopRouter());
+
+  // Phase 3 Creative Director Soul & Autonomous Execution API (/api/director/pulse & /api/director/execute-pack)
+  app.use(createDirectorSoulRouter());
 
   // Modular Voice DNA Script Fidelity Pass API (1-Tap "Sound More Like Me")
   app.use(

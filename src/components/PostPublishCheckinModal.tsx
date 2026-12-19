@@ -184,6 +184,11 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
           scriptTitle: script.title,
           hookText,
           scriptText,
+          beats: script.timeline || [],
+          format: script.productionFormat || script.format,
+          idealLength: script.targetLength,
+          structureArchetype: script.structureArchetype,
+          appliedRuleIds: script.appliedRuleIds || [],
           profileId: profileId || 'profile-primary',
           outcome,
           views: parsedViews,
@@ -196,6 +201,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
       const data = (await res.json().catch(() => ({}))) as {
         performanceLog?: ScriptPerformanceLog;
         voiceDnaTakeaway?: string;
+        goldenExemplarPromoted?: boolean;
         error?: string;
       };
 
@@ -223,9 +229,12 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
         ...(parsedSaves !== undefined ? { saves: parsedSaves } : {}),
         ...(parsedShares !== undefined ? { shares: parsedShares } : {}),
       };
-      const takeaway =
+      const baseTakeaway =
         data.voiceDnaTakeaway ||
         'Saved to your performance history and synced to Creator Voice DNA.';
+      const takeaway = data.goldenExemplarPromoted
+        ? `${baseTakeaway} Promoted to your Golden Exemplar library.`
+        : baseTakeaway;
 
       setLearnedTakeaway(takeaway);
       onSaved(script, savedLog, takeaway);

@@ -128,6 +128,11 @@ import {
 } from './utils/ecosystemBus';
 import type { ProactiveNudgeChip } from './utils/proactiveNudgesClient';
 import {
+  buildAutoSyncedPerformancePatch,
+  matchPulsePostsToScripts,
+} from './utils/heartLoopAutoSync';
+import { extractPrimaryHookText } from './utils/performancePlaybookModel';
+import {
   buildProfileStorageKey,
   buildUserStorageKey,
   clearActiveStorageScope,
@@ -3291,6 +3296,7 @@ export default function App() {
   igPulseStateRef.current = igPulseState;
   const [isSyncingIgPulse, setIsSyncingIgPulse] = useState(false);
   const [igPulseError, setIgPulseError] = useState<string | null>(null);
+  const [lastHeartAutoSyncSummary, setLastHeartAutoSyncSummary] = useState<string | null>(null);
   const igAutoSyncAttemptedRef = useRef(false);
   const igHydratedBucketRef = useRef<string | null>(null);
   const cloudReelContextsRef = useRef<InstagramReelContextRecord[]>([]);
@@ -8704,6 +8710,103 @@ export default function App() {
         });
         return nextPulse;
       });
+
+      // Phase 2 Auto-Learning Heart Loop: match live Instagram Reels back to saved scripts & distill Brain rules automatically
+      const syncedPosts = Array.isArray(data.snapshot?.recentPosts)
+        ? data.snapshot.recentPosts
+        : [];
+      if (syncedPosts.length > 0 && savedScriptsRef.current.length > 0) {
+        const scriptMatches = matchPulsePostsToScripts(syncedPosts, savedScriptsRef.current);
+        const nowIso = new Date().toISOString();
+        let updatedMatchesCount = 0;
+        const brainDistillBatch: Array<Record<string, unknown>> = [];
+
+        for (const match of scriptMatches) {
+          const patch = buildAutoSyncedPerformancePatch(match, nowIso);
+          if (patch.changed) {
+            updatedMatchesCount += 1;
+            handleUpdateScript({
+              ...match.script,
+              productionStage: 'posted',
+              performanceLog: patch.nextLog,
+              updatedAt: nowIso,
+            });
+          }
+          if (patch.shouldDistillBrain) {
+            const scriptText = (match.script.timeline || [])
+              .map((b) => b.spokenScript || b.voiceover || b.onScreenText || b.visualCue)
+              .filter(Boolean)
+              .join('\n');
+            brainDistillBatch.push({
+              scriptId: match.script.id,
+              scriptTitle: match.script.title,
+              hookText: extractPrimaryHookText(match.script),
+              scriptText,
+              beats: match.script.timeline || [],
+              format: match.script.productionFormat || match.script.format,
+              idealLength: match.script.targetLength,
+              structureArchetype: match.script.structureArchetype,
+              appliedRuleIds: match.script.appliedRuleIds || [],
+              outcome: patch.nextLog.outcome,
+              views: patch.nextLog.views,
+              likes: patch.nextLog.likes,
+              comments: patch.nextLog.comments,
+              saves: patch.nextLog.saves,
+              shares: patch.nextLog.shares,
+              followersGained: patch.nextLog.followersGained,
+              lesson: patch.nextLog.lesson,
+              evidenceSummary: match.evidenceSummary,
+            });
+          }
+        }
+
+        if (updatedMatchesCount > 0) {
+          setLastHeartAutoSyncSummary(
+            `Auto-synced live Instagram metrics onto ${updatedMatchesCount} ${
+              updatedMatchesCount === 1 ? 'script' : 'scripts'
+            }.`
+          );
+          emitEcosystemEvent('scripts:updated', {
+            source: 'instagram-heart-auto-sync',
+          });
+        }
+
+        if (brainDistillBatch.length > 0) {
+          const activePid = activeCreatorProfileRecord?.id || 'profile-primary';
+          void aiFetch('/api/heart/auto-sync-results', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              profileId: activePid,
+              matches: brainDistillBatch.slice(0, 5),
+            }),
+          })
+            .then(async (heartRes) => {
+              if (!heartRes.ok) return;
+              const heartData = (await heartRes.json().catch(() => ({}))) as {
+                trainedCount?: number;
+                goldenExemplarsPromoted?: number;
+              };
+              if ((heartData.trainedCount ?? 0) > 0) {
+                const exemplarNote =
+                  (heartData.goldenExemplarsPromoted ?? 0) > 0
+                    ? ` and promoted ${heartData.goldenExemplarsPromoted} Golden ${
+                        heartData.goldenExemplarsPromoted === 1 ? 'Exemplar' : 'Exemplars'
+                      }`
+                    : '';
+                setLastHeartAutoSyncSummary(
+                  `Auto-synced ${updatedMatchesCount || brainDistillBatch.length} Reels, trained ${
+                    heartData.trainedCount
+                  } new Brain ${heartData.trainedCount === 1 ? 'rule' : 'rules'}${exemplarNote}.`
+                );
+                emitEcosystemEvent('scripts:updated', {
+                  source: 'instagram-heart-auto-sync-trained',
+                });
+              }
+            })
+            .catch(() => {});
+        }
+      }
 
       // Distill new Bright Data top-performing / underperforming signals into Self-Cleaning Creator Memory
       const brightDataSignals = extractBrightDataSignalsForMemory({
@@ -16547,6 +16650,15 @@ export default function App() {
               <WeeklyContentPlannerView
                 calendarTasks={calendarTasks}
                 scripts={savedScripts}
+                notes={ideaNotes}
+                userId={syncedUid || googleUser?.uid || 'guest'}
+                activeProfileId={activeCreatorProfileRecord?.id || 'profile-primary'}
+                creatorNiche={
+                  creatorProfile?.radarProfile?.nicheLabel ||
+                  creatorProfile?.aiContext?.nicheLabel ||
+                  creatorProfile?.niche ||
+                  null
+                }
                 weekStreak={consistencyStats.weekStreak}
                 onCreateCalendarTask={handleCreateCalendarTask}
                 onUpdateCalendarTask={handleUpdateCalendarTask}
@@ -16562,6 +16674,27 @@ export default function App() {
                 onOpenQuickCreateScript={() =>
                   setExpressReelModalState({ isOpen: true, sourceReel: null })
                 }
+                onCommitProductionPack={({ script, calendarTasks: packTasks }) => {
+                  const nextScripts = [
+                    script,
+                    ...savedScriptsRef.current.filter((s) => s.id !== script.id),
+                  ];
+                  savedScriptsRef.current = nextScripts;
+                  setSavedScripts(nextScripts);
+                  setActiveScriptId(script.id);
+                  persistScriptDebounced(script);
+                  updateFirstVideoChecklist({ draftedScript: true });
+                  recordResumeActivity(
+                    'studio',
+                    script.title || 'Production Pack',
+                    'Continue Script',
+                    script.id
+                  );
+                  for (const task of packTasks) {
+                    handleCreateCalendarTask(task);
+                  }
+                }}
+                onOpenResultsTab={() => setPlanSubView('results')}
               />
             ) : planSubView === 'shoot-board' ? (
               <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -16603,7 +16736,14 @@ export default function App() {
             ) : planSubView === 'results' ? (
               <PerformancePlaybookHubView
                 scripts={savedScripts}
-                activeProfileId={activeCreatorProfileRecord?.id}
+                userId={syncedUid || googleUser?.uid || 'guest'}
+                activeProfileId={activeCreatorProfileRecord?.id || 'profile-primary'}
+                igPulseHandle={connectedPulseHandle || igPulseState.instagramUrlOrHandle || null}
+                isSyncingIgPulse={isSyncingIgPulse}
+                onSyncIgPulseNow={() => {
+                  void handleSyncInstagramPulse(undefined, { forceRefresh: true });
+                }}
+                lastAutoSyncSummary={lastHeartAutoSyncSummary}
                 onSaveScriptPerformanceLog={(script, log) =>
                   handleUpdateScript({
                     ...script,

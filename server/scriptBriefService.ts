@@ -2497,6 +2497,7 @@ export function buildScriptGenerationPrompt(
   const cleanMustInclude = cleanText(mustIncludeLine, 400);
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
     skipPerformanceRules: true,
+    skipVoicePlaybookRules: true,
   });
 
   const resolvedBlueprintStructure: BlueprintPromptStructure | null =

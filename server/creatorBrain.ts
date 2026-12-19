@@ -48,6 +48,11 @@ import {
   formatPerformanceRulesPromptBlock,
   listVerifiedPerformanceRules,
 } from '../src/services/brain/performanceLearningService.ts';
+import {
+  formatVoicePlaybookRulesPromptBlock,
+  listActiveVoiceStyleRules,
+} from './scriptPlaybookService.ts';
+import type { ScriptPlaybookRule } from '../src/types/scriptPlaybook.ts';
 
 export type BrainTaskType =
   | 'script_studio'
@@ -116,6 +121,7 @@ export interface CreatorBrainContext {
   radarTasteSummary?: RadarTastePromptSummary | null;
   verifiedPerformanceRules?: EpisodicMemoryRow[];
   episodicMemories?: EpisodicMemoryRow[];
+  voicePlaybookRules?: ScriptPlaybookRule[];
   playbookStatus: 'active' | 'empty' | 'unavailable';
   taxonomySelection?: VideoTaxonomySelection;
   topicHint?: string;
@@ -158,12 +164,17 @@ export interface BuildBrainContextParams {
     userId: string,
     profileId: string
   ) => Promise<EpisodicMemoryRow[]>;
+  loadVoicePlaybookRulesFn?: (
+    userId: string,
+    profileId: string
+  ) => Promise<ScriptPlaybookRule[]>;
 }
 
 export interface CompileBrainPromptBlockOptions {
   skipWorkspaceContext?: boolean;
   skipPerformanceRules?: boolean;
   skipEpisodicMemories?: boolean;
+  skipVoicePlaybookRules?: boolean;
 }
 
 const MIN_PATTERN_VIEWS_FLOOR = 25_000;
@@ -180,6 +191,7 @@ interface BrainCacheEntry {
   radarTasteSummary: RadarTastePromptSummary | null;
   verifiedPerformanceRules: EpisodicMemoryRow[];
   episodicMemories: EpisodicMemoryRow[];
+  voicePlaybookRules: ScriptPlaybookRule[];
   expiresAt: number;
 }
 
@@ -925,6 +937,15 @@ export async function buildBrainContext(
         limit: 6,
         supabase: params.supabaseClient ?? undefined,
       }));
+  const loadVoiceRulesFn =
+    params.loadVoicePlaybookRulesFn ||
+    ((uid: string, pid: string) =>
+      listActiveVoiceStyleRules({
+        userId: uid,
+        profileId: pid,
+        limit: 4,
+        supabase: params.supabaseClient ?? undefined,
+      }));
   const taxonomySelection = normalizeTaxonomySelection(params.taxonomySelection);
   const topicHint = cleanFullString(params.topicHint || params.goalHint || '');
 
@@ -948,6 +969,7 @@ export async function buildBrainContext(
       ...(cached.radarTasteSummary ? { radarTasteSummary: cached.radarTasteSummary } : {}),
       verifiedPerformanceRules: cached.verifiedPerformanceRules,
       episodicMemories: cached.episodicMemories,
+      voicePlaybookRules: cached.voicePlaybookRules,
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus: cached.playbookStatus,
@@ -963,9 +985,10 @@ export async function buildBrainContext(
   let radarTasteSummary: RadarTastePromptSummary | null = null;
   let verifiedPerformanceRules: EpisodicMemoryRow[] = [];
   let episodicMemories: EpisodicMemoryRow[] = [];
+  let voicePlaybookRules: ScriptPlaybookRule[] = [];
 
   if (userId) {
-    const [dnaRes, wsRes, tasteRes, perfRes, episodicRes] = await Promise.all([
+    const [dnaRes, wsRes, tasteRes, perfRes, episodicRes, voiceRes] = await Promise.all([
       loadDnaFn(userId, profileId).catch(() => null),
       params.workspaceSummary !== undefined
         ? Promise.resolve(null)
@@ -973,12 +996,14 @@ export async function buildBrainContext(
       loadTasteFn(userId, profileId).catch(() => null),
       loadPerfRulesFn(userId, profileId).catch(() => [] as EpisodicMemoryRow[]),
       loadEpisodicFn(userId, profileId).catch(() => [] as EpisodicMemoryRow[]),
+      loadVoiceRulesFn(userId, profileId).catch(() => [] as ScriptPlaybookRule[]),
     ]);
     dbDnaRaw = dnaRes;
     dbWorkspaceSummary = wsRes;
     radarTasteSummary = tasteRes;
     verifiedPerformanceRules = Array.isArray(perfRes) ? perfRes : [];
     episodicMemories = Array.isArray(episodicRes) ? episodicRes : [];
+    voicePlaybookRules = Array.isArray(voiceRes) ? voiceRes : [];
   }
 
   const dna = mergeDnaWithDbBaseline(dbDnaRaw, params.creatorDna);
@@ -1023,6 +1048,7 @@ export async function buildBrainContext(
         radarTasteSummary,
         verifiedPerformanceRules,
         episodicMemories,
+        voicePlaybookRules,
         expiresAt: Date.now() + BRAIN_CACHE_TTL_MS,
       });
     }
@@ -1039,6 +1065,7 @@ export async function buildBrainContext(
       ...(radarTasteSummary ? { radarTasteSummary } : {}),
       verifiedPerformanceRules,
       episodicMemories,
+      voicePlaybookRules,
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus,
@@ -1634,6 +1661,14 @@ export function compileBrainPromptBlock(
       ? formatEpisodicMemoriesPromptBlock(nonPerfEpisodicList)
       : '';
 
+  const voiceRulesList = Array.isArray(context.voicePlaybookRules)
+    ? context.voicePlaybookRules
+    : [];
+  const voicePlaybookBlock =
+    !options?.skipVoicePlaybookRules && voiceRulesList.length > 0
+      ? formatVoicePlaybookRulesPromptBlock(voiceRulesList, 4)
+      : '';
+
   return [
     universalManners,
     dnaLines.join('\n'),
@@ -1643,6 +1678,7 @@ export function compileBrainPromptBlock(
     taxonomyBlock,
     playbookSlice,
     perfRulesBlock,
+    voicePlaybookBlock,
     episodicBlock,
   ]
     .filter(Boolean)
