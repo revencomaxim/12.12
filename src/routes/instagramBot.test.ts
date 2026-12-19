@@ -28,6 +28,7 @@ import {
   createMetaSignedRequest,
   extractMessagingEventsFromWebhookEntry,
   handleInstagramMessagingEvent,
+  resolveLiveWebhookCallbackUrl,
   verifyAndParseMetaSignedRequest,
   verifyMetaWebhookSignature,
   type RawBodyRequest,
@@ -1501,5 +1502,71 @@ test('4-digit numeric pairing codes (1000-9999), Unified Login entry.changes[] p
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('Flexible Meta DM shapes (from object, text.body, msgObj.id fallback), unmatched short code diagnostics, and dynamic callbackUrl', async () => {
+  resetInstagramBotStoreForTests();
+
+  // 1. Dynamic webhook callback URL prefers public domain env vars and falls back safely when unset
+  assert.equal(
+    resolveLiveWebhookCallbackUrl({ APP_PUBLIC_URL: 'https://youtumax.com/' }),
+    'https://youtumax.com/api/webhooks/instagram'
+  );
+  assert.equal(
+    resolveLiveWebhookCallbackUrl({ RAILWAY_PUBLIC_DOMAIN: 'app.youtumax.com' }),
+    'https://app.youtumax.com/api/webhooks/instagram'
+  );
+  assert.equal(
+    resolveLiveWebhookCallbackUrl({}),
+    'https://revencofilms.ai.studio/api/webhooks/instagram'
+  );
+
+  // 2. Unified Login changes[].value.messages[] with from as { id }, text as { body }, and id fallback for mid
+  const codeRec = await createInstagramPairingCode('user_flex_shape');
+  const extracted = extractMessagingEventsFromWebhookEntry({
+    id: '0',
+    changes: [
+      {
+        field: 'messages',
+        value: {
+          messages: [
+            {
+              id: 'wamid_or_ig_mid_1',
+              from: { id: 99887766 },
+              text: { body: `\u200B#${codeRec.code}\u200B` },
+            },
+          ],
+        },
+      },
+    ],
+  });
+  assert.equal(extracted.sawChanges, true);
+  assert.equal(extracted.events.length, 1);
+
+  const action = await handleInstagramMessagingEvent({
+    messagingEvent: extracted.events[0],
+    isSimulated: true,
+    awaitProcessing: true,
+  });
+  assert.equal(action.kind, 'pairing');
+  assert.equal(action.pairingSuccess, true);
+  assert.equal(action.mid, 'wamid_or_ig_mid_1');
+  assert.equal(action.senderIgsid, '99887766');
+  assert.equal(action.linkedUserId, 'user_flex_shape');
+
+  // 3. Unmatched 4-digit code in a short pairing-intent phrase logs reason='not_found' instead of dropping silently
+  const unmatched = await handleInstagramMessagingEvent({
+    messagingEvent: {
+      sender: { id: '55443322' },
+      message: { mid: 'mid_unmatched_code_1', text: 'my code 0000' },
+    },
+    isSimulated: true,
+    awaitProcessing: true,
+  });
+  assert.equal(unmatched.kind, 'pairing');
+  assert.equal(unmatched.pairingSuccess, false);
+  assert.equal(unmatched.reason, 'not_found');
+  assert.equal(unmatched.matchedCode, '0000');
+});
+
 
 

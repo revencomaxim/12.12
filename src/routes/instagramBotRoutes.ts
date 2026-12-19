@@ -8,6 +8,7 @@ import {
   consumeInstagramPairingCode,
   createInstagramDmInboxItem,
   createInstagramPairingCode,
+  createInstagramPairingCodeWithMeta,
   deleteAllInstagramDataForIgsid,
   deleteInstagramDmInboxItem,
   getActiveInstagramPairingCodeForUser,
@@ -88,6 +89,43 @@ import {
 
 const LIVE_WEBHOOK_CALLBACK_URL = 'https://revencofilms.ai.studio/api/webhooks/instagram';
 const LIVE_WEBHOOK_PATH = '/api/webhooks/instagram';
+
+export function resolveLiveWebhookCallbackUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const candidates = [env.APP_PUBLIC_URL, env.PUBLIC_APP_URL, env.RAILWAY_PUBLIC_DOMAIN];
+  for (const raw of candidates) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (!trimmed) continue;
+    const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    try {
+      const parsed = new URL(withScheme);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return `${parsed.origin}${LIVE_WEBHOOK_PATH}`;
+      }
+    } catch {
+      // skip malformed env value
+    }
+  }
+  return LIVE_WEBHOOK_CALLBACK_URL;
+}
+
+function extractMessageText(message: Record<string, unknown>): string {
+  if (typeof message.text === 'string') {
+    return message.text.trim();
+  }
+  if (message.text && typeof message.text === 'object') {
+    const textObj = message.text as Record<string, unknown>;
+    if (typeof textObj.body === 'string') {
+      return textObj.body.trim();
+    }
+  }
+  return '';
+}
+
+function normalizeIdLike(raw: unknown): string {
+  if (typeof raw === 'string') return raw.trim();
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+  return '';
+}
 
 export interface RawBodyRequest extends AuthRequest {
   rawBody?: Buffer;
@@ -437,24 +475,31 @@ export function extractMessagingEventsFromWebhookEntry(entry: Record<string, unk
         for (const rawMsg of value.messages) {
           if (!rawMsg || typeof rawMsg !== 'object') continue;
           const msgObj = rawMsg as Record<string, unknown>;
+          const fromObjId =
+            msgObj.from && typeof msgObj.from === 'object'
+              ? normalizeIdLike((msgObj.from as Record<string, unknown>).id)
+              : normalizeIdLike(msgObj.from);
           const sender =
             msgObj.sender && typeof msgObj.sender === 'object'
               ? msgObj.sender
               : value.sender && typeof value.sender === 'object'
                 ? value.sender
-                : typeof msgObj.from === 'string'
-                  ? { id: msgObj.from }
+                : fromObjId
+                  ? { id: fromObjId }
                   : undefined;
-          const messagePayload =
+          const baseMessagePayload =
             msgObj.message && typeof msgObj.message === 'object'
-              ? msgObj.message
-              : msgObj;
+              ? ({ ...(msgObj.message as Record<string, unknown>) } as Record<string, unknown>)
+              : ({ ...msgObj } as Record<string, unknown>);
+          if (!baseMessagePayload.mid && typeof msgObj.id === 'string' && msgObj.id.trim()) {
+            baseMessagePayload.mid = msgObj.id.trim();
+          }
           sawChanges = true;
           events.push({
             sender,
             recipient: msgObj.recipient ?? value.recipient,
             timestamp: msgObj.timestamp ?? value.timestamp,
-            message: messagePayload,
+            message: baseMessagePayload,
           });
         }
         continue;
@@ -489,7 +534,7 @@ function detectSharedMediaFromMessage(message: Record<string, unknown>): {
   caption: string | null;
   senderNote: string | null;
 } {
-  const text = typeof message.text === 'string' ? message.text.trim() : '';
+  const text = extractMessageText(message);
   const attachments = Array.isArray(message.attachments)
     ? (message.attachments as Array<Record<string, unknown>>)
     : [];
@@ -630,13 +675,13 @@ export async function handleInstagramMessagingEvent(params: {
       ? (event.recipient as Record<string, unknown>)
       : null;
   const senderIgsid =
-    typeof sender?.id === 'string' || typeof sender?.id === 'number'
-      ? String(sender.id).trim()
-      : '';
+    normalizeIdLike(sender?.id) ||
+    normalizeIdLike(event.sender_id) ||
+    '';
   const recipientIgsid =
-    typeof recipient?.id === 'string' || typeof recipient?.id === 'number'
-      ? String(recipient.id).trim()
-      : '';
+    normalizeIdLike(recipient?.id) ||
+    normalizeIdLike(event.recipient_id) ||
+    '';
 
   if (event.read || event.delivery || event.reaction) {
     return {
@@ -675,9 +720,9 @@ export async function handleInstagramMessagingEvent(params: {
   }
 
   const mid =
-    typeof message.mid === 'string' && message.mid.trim()
-      ? message.mid.trim()
-      : `mid_${crypto.randomUUID()}`;
+    (typeof message.mid === 'string' && message.mid.trim()) ||
+    (typeof message.id === 'string' && message.id.trim()) ||
+    `mid_${crypto.randomUUID()}`;
 
   const isFirstReceive = await claimInstagramWebhookMid(mid);
   if (!isFirstReceive) {
@@ -690,7 +735,7 @@ export async function handleInstagramMessagingEvent(params: {
     };
   }
 
-  const text = typeof message.text === 'string' ? message.text.trim() : '';
+  const text = extractMessageText(message);
   const detectedMedia = detectSharedMediaFromMessage(message);
   const hasInlineSimulatedVideo = Boolean(
     params.inlineVideoBase64 && params.inlineVideoBase64.trim()
@@ -794,6 +839,14 @@ export async function handleInstagramMessagingEvent(params: {
             }
           }
         }
+        // If user sent a short message or explicit pairing phrase with an unmatched 4-digit code,
+        // still surface CODE_NOT_FOUND_OR_EXPIRED in diagnostics and reply helpfully instead of dropping silently.
+        if (
+          !chosenCode &&
+          (text.length <= 24 || /\b(code|link|pair|pin|connect|youtumax)\b/i.test(text))
+        ) {
+          chosenCode = candidateMatches[0];
+        }
       }
 
       if (chosenCode) {
@@ -839,7 +892,9 @@ export async function handleInstagramMessagingEvent(params: {
             ? 'That 4-digit pairing code has expired (15-minute limit). Click "Generate Code" in YouTuMax -> Vault & Docs -> DM Inbox for a fresh code.'
             : consumed.reason === 'already_used'
               ? 'That 4-digit pairing code has already been used. If you need to re-link, click "Generate Code" in YouTuMax -> Vault & Docs -> DM Inbox.'
-              : 'Could not find that 4-digit pairing code. Open YouTuMax -> Vault & Docs -> DM Inbox and click "Generate Code".';
+              : consumed.reason === 'db_write_failed'
+                ? 'We received your code, but could not save the link right now. Please try again in a moment.'
+                : 'Could not find that 4-digit pairing code. Open YouTuMax -> Vault & Docs -> DM Inbox and click "Generate Code".';
 
         const replyRes = await dispatchReply(reasonText, params.onAsyncReplySettled);
 
@@ -848,7 +903,7 @@ export async function handleInstagramMessagingEvent(params: {
           mid,
           senderIgsid,
           pairingSuccess: false,
-          reason: consumed.reason,
+          reason: consumed.reason === 'db_write_failed' ? 'db_write_failed' : consumed.reason,
           matchedCode: chosenCode,
           outboundReplyPreview: replyRes.clampedText,
           outboundReplyBytes: replyRes.byteLength,
@@ -859,7 +914,7 @@ export async function handleInstagramMessagingEvent(params: {
                 sentLive: replyRes.sentLive,
                 error: replyRes.error,
               }),
-          outboundReplyError: replyRes.error || null,
+          outboundReplyError: replyRes.error || consumed.error || null,
         };
       }
     }
@@ -1496,6 +1551,13 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
         .filter((r) => r.memoryGroup === 'visual_taste_dna' || r.source === 'dm_taste_dna')
         .map((r) => r.text);
 
+      const pairingStoreMode: 'supabase_service_role' | 'cloud_sql' | 'ram_fallback' =
+        hasInstagramServiceRoleDb()
+          ? 'supabase_service_role'
+          : isCloudSqlConfigured()
+            ? 'cloud_sql'
+            : 'ram_fallback';
+
       const resolvedHandle = maskedConfig.botHandle || DEFAULT_INSTAGRAM_BOT_HANDLE;
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.setHeader('Pragma', 'no-cache');
@@ -1504,6 +1566,7 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
         botDmUrl: `https://ig.me/m/${encodeURIComponent(resolvedHandle)}`,
         isWebhookConfigured: maskedConfig.isReadyForWebhook,
         isOutboundConfigured: maskedConfig.isReadyForOutboundDm,
+        pairingStoreMode,
         paired: Boolean(userLink),
         pairedAt: userLink?.created_at || null,
         lastMessageAt: userLink?.last_message_at || null,
@@ -1536,18 +1599,32 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
       const userId = req.verifiedActor!.id;
-      const [record, maskedConfig] = await Promise.all([
-        createInstagramPairingCode(userId),
+      const [writeResult, maskedConfig] = await Promise.all([
+        createInstagramPairingCodeWithMeta(userId),
         getMaskedInstagramBotConfig(),
       ]);
 
+      const dbConfigured = hasInstagramServiceRoleDb() || isCloudSqlConfigured();
+      if (dbConfigured && !writeResult.persisted) {
+        return res.status(503).json({
+          error:
+            writeResult.persistenceError
+              ? `Could not save pairing code to the database (${writeResult.persistenceError}). Check Supabase DM tables in Settings -> Instagram DM Bot.`
+              : 'Could not save pairing code to the shared database right now. Please try again.',
+          storeMode: writeResult.storeMode,
+          persisted: false,
+        });
+      }
+
       const resolvedHandle = maskedConfig.botHandle || DEFAULT_INSTAGRAM_BOT_HANDLE;
       return res.json({
-        code: record.code,
-        expiresAt: record.expires_at,
+        code: writeResult.record.code,
+        expiresAt: writeResult.record.expires_at,
         ttlSeconds: Math.floor(INSTAGRAM_PAIRING_CODE_TTL_MS / 1000),
         botHandle: resolvedHandle,
         botDmUrl: `https://ig.me/m/${encodeURIComponent(resolvedHandle)}`,
+        storeMode: writeResult.storeMode,
+        persisted: writeResult.persisted,
       });
     }
   );
@@ -1794,11 +1871,12 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
             ? 'cloud_sql'
             : 'ram_fallback';
 
+      const callbackUrl = resolveLiveWebhookCallbackUrl();
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.setHeader('Pragma', 'no-cache');
       return res.json({
-        webhookUrl: LIVE_WEBHOOK_CALLBACK_URL,
-        callbackUrl: LIVE_WEBHOOK_CALLBACK_URL,
+        webhookUrl: callbackUrl,
+        callbackUrl,
         webhookPath: LIVE_WEBHOOK_PATH,
         secrets,
         pairingStoreMode,

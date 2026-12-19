@@ -105,12 +105,18 @@ export function extractFourDigitPairingCode(text: string | null | undefined): {
   isDirectCodeMessage: boolean;
   allCandidates: string[];
 } {
-  const normalized = String(text || '').trim();
-  if (!normalized) {
+  // Strip invisible zero-width characters (common on iOS/Android copy-paste) and normalize full-width digits
+  const cleaned = String(text || '')
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+    .replace(/[\uFF10-\uFF19]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFF10 + 0x30))
+    .trim();
+  if (!cleaned) {
     return { code: null, isDirectCodeMessage: false, allCandidates: [] };
   }
 
-  const directMatch = normalized.match(/^\s*(?:code[:\s-]*)?(\d{4})\s*$/i);
+  const directMatch = cleaned.match(
+    /^\s*(?:(?:code|link|pair|pin)\s*[:=\s#-]*|#)?(\d{4})[.!?\s]*$/i
+  );
   if (directMatch && directMatch[1]) {
     return {
       code: directMatch[1],
@@ -120,7 +126,7 @@ export function extractFourDigitPairingCode(text: string | null | undefined): {
   }
 
   const candidates = Array.from(
-    new Set(Array.from(normalized.matchAll(/\b(\d{4})\b/g), (m) => m[1]))
+    new Set(Array.from(cleaned.matchAll(/\b(\d{4})\b/g), (m) => m[1]))
   );
   return {
     code: candidates[0] ?? null,

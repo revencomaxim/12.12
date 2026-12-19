@@ -297,6 +297,7 @@ export async function savePairingCodeToSupabase(
       handleSupabaseTableError(table, error);
       return 'unavailable';
     }
+    lastTableErrorByName.delete(table);
     return 'saved';
   } catch (err) {
     handleSupabaseTableError(table, err);
@@ -382,7 +383,7 @@ export async function lookupPairingCodeFromSupabase(
 export async function markPairingCodeUsedInSupabase(
   code: string,
   nowMs: number
-): Promise<'marked' | 'already_used' | 'unavailable'> {
+): Promise<'marked' | 'already_used' | 'missing_row' | 'unavailable'> {
   const table = 'instagram_pairing_codes';
   const client = getClient();
   if (!client || isTableTemporarilyUnavailable(table)) return 'unavailable';
@@ -399,8 +400,22 @@ export async function markPairingCodeUsedInSupabase(
       return 'unavailable';
     }
     if (!Array.isArray(data) || data.length === 0) {
+      // Distinguish a row that was already consumed by another request vs a row missing from Supabase
+      const { data: existing, error: checkError } = await client
+        .from(table)
+        .select('used_at')
+        .eq('code', code)
+        .maybeSingle();
+      if (checkError) {
+        handleSupabaseTableError(table, checkError);
+        return 'unavailable';
+      }
+      if (!existing) {
+        return 'missing_row';
+      }
       return 'already_used';
     }
+    lastTableErrorByName.delete(table);
     return 'marked';
   } catch (err) {
     handleSupabaseTableError(table, err);
@@ -440,6 +455,7 @@ export async function upsertUserLinkToSupabase(record: InstagramUserLinkRecord):
       handleSupabaseTableError(table, error);
       return false;
     }
+    lastTableErrorByName.delete(table);
     return true;
   } catch (err) {
     handleSupabaseTableError(table, err);

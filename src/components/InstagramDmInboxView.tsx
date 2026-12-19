@@ -141,6 +141,7 @@ interface DmBotStatusResponse {
   botDmUrl: string;
   isWebhookConfigured: boolean;
   isOutboundConfigured: boolean;
+  pairingStoreMode?: 'supabase_service_role' | 'cloud_sql' | 'ram_fallback';
   paired: boolean;
   pairedAt: string | null;
   lastMessageAt: string | null;
@@ -290,6 +291,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
   const [countdownSeconds, setCountdownSeconds] = useState<number>(0);
   const [showMobileQr, setShowMobileQr] = useState(false);
   const [isPollingPairing, setIsPollingPairing] = useState(false);
+  const [checkingPairingNow, setCheckingPairingNow] = useState(false);
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, boolean>>({});
   const [expandedReplyIds, setExpandedReplyIds] = useState<Record<string, boolean>>({});
   const [refreshingThumbIds, setRefreshingThumbIds] = useState<Record<string, boolean>>({});
@@ -682,6 +684,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
         ttlSeconds?: number;
         botHandle?: string;
         botDmUrl?: string;
+        storeMode?: 'supabase_service_role' | 'cloud_sql' | 'ram_fallback';
         error?: string;
       } | null;
 
@@ -707,6 +710,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
             ...base,
             botHandle: nextHandle,
             botDmUrl: targetDmUrl,
+            ...(data.storeMode ? { pairingStoreMode: data.storeMode } : {}),
             activePairingCode: {
               code: data.code!.trim(),
               expiresAt: safeExpiresAt,
@@ -725,6 +729,49 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
       setGeneratingCode(false);
     }
   };
+
+  const handleCheckPairingNow = useCallback(async () => {
+    setCheckingPairingNow(true);
+    try {
+      const res = await aiFetch(`/api/instagram/status?t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        onNotifyRef.current?.('Could not check Instagram link status right now.');
+        return;
+      }
+      const nextStatus = (await res.json()) as DmBotStatusResponse;
+      setStatus(nextStatus);
+      if (Array.isArray(nextStatus.visualTasteDnaRules)) {
+        setTasteDnaRules(nextStatus.visualTasteDnaRules);
+      }
+      if (nextStatus.paired) {
+        setIsPollingPairing(false);
+        setShowMobileQr(false);
+        setCountdownSeconds(0);
+        const connectedHandle = normalizeInstagramBotHandle(nextStatus.botHandle);
+        onNotifyRef.current?.(
+          `Instagram connected — share any public Reel to @${connectedHandle}`
+        );
+        void fetchStatusAndInbox(filterRef.current, true);
+      } else if (nextStatus.pairingStoreMode === 'ram_fallback') {
+        onNotifyRef.current?.(
+          'No link detected yet. Shared DM storage is not connected on this server — check Settings -> Instagram DM Bot.'
+        );
+      } else if (!nextStatus.activePairingCode) {
+        setCountdownSeconds(0);
+        onNotifyRef.current?.('That pairing code is no longer active. Click Generate Code for a fresh 4-digit code.');
+      } else {
+        onNotifyRef.current?.(
+          `Still waiting for DM to @${normalizeInstagramBotHandle(nextStatus.botHandle)}. Verify the message was sent to the right handle.`
+        );
+      }
+    } catch {
+      onNotifyRef.current?.('Could not check Instagram link status right now.');
+    } finally {
+      setCheckingPairingNow(false);
+    }
+  }, [fetchStatusAndInbox]);
 
   const handleCopyPairingCode = async (code: string) => {
     try {
@@ -1244,17 +1291,33 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 </a>
 
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <div
-                    data-testid="ig-dm-mobile-waiting-indicator"
-                    className="inline-flex items-center gap-2 text-xs text-zinc-400"
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full bg-[#D6A662] ${
-                        isPollingPairing ? 'animate-pulse' : ''
-                      }`}
-                    />
-                    <span>Waiting for DM...</span>
+                <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                  <div className="inline-flex items-center gap-2">
+                    <div
+                      data-testid="ig-dm-mobile-waiting-indicator"
+                      className="inline-flex items-center gap-2 text-xs text-zinc-400"
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full bg-[#D6A662] ${
+                          isPollingPairing ? 'animate-pulse' : ''
+                        }`}
+                      />
+                      <span>Waiting for DM...</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCheckPairingNow()}
+                      disabled={checkingPairingNow}
+                      data-testid="ig-dm-mobile-check-now-btn"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {checkingPairingNow ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3 h-3" />
+                      )}
+                      Check now
+                    </button>
                   </div>
 
                   <button
@@ -1267,6 +1330,11 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     {showMobileQr ? 'Hide QR code' : 'Show QR code'}
                   </button>
                 </div>
+                {status?.pairingStoreMode === 'ram_fallback' && (
+                  <p className="text-[11px] text-amber-300/90 leading-snug">
+                    Temporary storage mode: live webhook pairing requires shared database setup in Settings → Instagram DM Bot.
+                  </p>
+                )}
               </div>
 
               {/* Local SVG QR Code Matrix strictly for https://ig.me/m/<handle> */}
@@ -1391,18 +1459,37 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   data-testid="ig-dm-waiting-indicator"
                   className="hidden md:flex items-center justify-between gap-3 pt-2 border-t border-white/[0.06] text-xs"
                 >
-                  <div className="inline-flex items-center gap-2 text-zinc-300">
+                  <div className="inline-flex items-center gap-2.5 text-zinc-300">
                     <span
                       className={`w-2 h-2 rounded-full bg-[#D6A662] ${
                         isPollingPairing ? 'animate-pulse' : ''
                       }`}
                     />
                     <span>Waiting for DM...</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCheckPairingNow()}
+                      disabled={checkingPairingNow}
+                      data-testid="ig-dm-check-now-btn"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-medium text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {checkingPairingNow ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3 h-3" />
+                      )}
+                      Check now
+                    </button>
                   </div>
                   <span className="text-[11px] text-zinc-500 font-mono tabular-nums">
                     Single-use 4-digit code · expires in {formatCountdown(countdownSeconds)}
                   </span>
                 </div>
+                {status?.pairingStoreMode === 'ram_fallback' && (
+                  <p className="hidden md:block text-[11px] text-amber-300/90 leading-snug">
+                    Temporary storage mode: live webhook pairing requires shared database setup in Settings → Instagram DM Bot.
+                  </p>
+                )}
               </div>
             </div>
           </div>

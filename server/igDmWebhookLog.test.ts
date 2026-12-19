@@ -502,3 +502,32 @@ test('aiorevenco@gmail.com admin gate, multi-secret matchedSecretEnv, Meta v27.0
     }
   }
 });
+
+test('extractFourDigitPairingCode handles zero-width characters, full-width digits, prefixes, and trailing punctuation', () => {
+  assert.deepEqual(extractFourDigitPairingCode('\u200B4821\uFEFF'), {
+    code: '4821',
+    isDirectCodeMessage: true,
+    allCandidates: ['4821'],
+  });
+  assert.deepEqual(extractFourDigitPairingCode('#4821'), {
+    code: '4821',
+    isDirectCodeMessage: true,
+    allCandidates: ['4821'],
+  });
+  assert.deepEqual(extractFourDigitPairingCode('code=4821'), {
+    code: '4821',
+    isDirectCodeMessage: true,
+    allCandidates: ['4821'],
+  });
+  assert.deepEqual(extractFourDigitPairingCode('link 4821!'), {
+    code: '4821',
+    isDirectCodeMessage: true,
+    allCandidates: ['4821'],
+  });
+  assert.deepEqual(extractFourDigitPairingCode('４８２１.'), {
+    code: '4821',
+    isDirectCodeMessage: true,
+    allCandidates: ['4821'],
+  });
+});
+

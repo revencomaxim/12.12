@@ -1156,10 +1156,19 @@ function isPairingCodeActiveInMemory(code: string, nowMs: number): boolean {
   return Boolean(existing && existing.used_at === null && existing.expires_at > nowMs);
 }
 
-export async function createInstagramPairingCode(
+export interface InstagramPairingCodeWriteResult {
+  record: InstagramPairingCodeRecord;
+  persistedSql: boolean;
+  persistedSupabase: boolean;
+  persisted: boolean;
+  storeMode: 'cloud_sql' | 'supabase_service_role' | 'ram_fallback';
+  persistenceError: string | null;
+}
+
+export async function createInstagramPairingCodeWithMeta(
   userId: string,
   nowMs = Date.now()
-): Promise<InstagramPairingCodeRecord> {
+): Promise<InstagramPairingCodeWriteResult> {
   const cleanUserId = userId.trim();
   if (!cleanUserId) {
     throw new Error('userId is required to generate an Instagram pairing code.');
@@ -1187,6 +1196,8 @@ export async function createInstagramPairingCode(
 
   const expiresAt = nowMs + INSTAGRAM_PAIRING_CODE_TTL_MS;
   let savedRecord: InstagramPairingCodeRecord | null = null;
+  let persistedSql = false;
+  let persistedSupabase = false;
 
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const candidate = generatePairingCodeString();
@@ -1194,6 +1205,7 @@ export async function createInstagramPairingCode(
       continue;
     }
 
+    let attemptSqlSaved = false;
     if (sqlReady) {
       try {
         const res = await pool.query(
@@ -1212,6 +1224,7 @@ export async function createInstagramPairingCode(
           // Collided with another user's active unexpired code in PostgreSQL; retry
           continue;
         }
+        attemptSqlSaved = true;
       } catch (err) {
         console.warn('Could not persist instagram_pairing_codes to PostgreSQL:', err);
       }
@@ -1230,6 +1243,8 @@ export async function createInstagramPairingCode(
     }
 
     savedRecord = candidateRecord;
+    persistedSql = attemptSqlSaved;
+    persistedSupabase = sbSave === 'saved';
     break;
   }
 
@@ -1238,7 +1253,32 @@ export async function createInstagramPairingCode(
   }
 
   pairingCodesByCode.set(savedRecord.code, savedRecord);
-  return savedRecord;
+  const storeMode: 'cloud_sql' | 'supabase_service_role' | 'ram_fallback' = persistedSupabase
+    ? 'supabase_service_role'
+    : persistedSql
+      ? 'cloud_sql'
+      : 'ram_fallback';
+  const persistenceError =
+    !persistedSql && !persistedSupabase
+      ? getLastSupabaseErrorForTable('instagram_pairing_codes')
+      : null;
+
+  return {
+    record: savedRecord,
+    persistedSql,
+    persistedSupabase,
+    persisted: persistedSql || persistedSupabase,
+    storeMode,
+    persistenceError,
+  };
+}
+
+export async function createInstagramPairingCode(
+  userId: string,
+  nowMs = Date.now()
+): Promise<InstagramPairingCodeRecord> {
+  const result = await createInstagramPairingCodeWithMeta(userId, nowMs);
+  return result.record;
 }
 
 export async function getActiveInstagramPairingCodeForUser(
@@ -1353,8 +1393,8 @@ export async function consumeInstagramPairingCode(params: {
   igUsernameHint?: string | null;
   nowMs?: number;
 }): Promise<
-  | { ok: true; link: InstagramUserLinkRecord }
-  | { ok: false; reason: 'not_found' | 'expired' | 'already_used' }
+  | { ok: true; link: InstagramUserLinkRecord; dbPersisted: boolean; storeMode: 'cloud_sql' | 'supabase_service_role' | 'ram_fallback' }
+  | { ok: false; reason: 'not_found' | 'expired' | 'already_used' | 'db_write_failed'; error?: string }
 > {
   const normalizedCode = params.code.trim().toUpperCase();
   const cleanIgsid = params.igsid.trim();
@@ -1372,6 +1412,7 @@ export async function consumeInstagramPairingCode(params: {
     return { ok: false, reason: 'expired' };
   }
 
+  let markedInSql = false;
   if (await ensureInstagramBotSqlTables()) {
     try {
       const updateRes = await pool.query(
@@ -1383,6 +1424,7 @@ export async function consumeInstagramPairingCode(params: {
         pairingCodesByCode.set(normalizedCode, record);
         return { ok: false, reason: 'already_used' };
       }
+      markedInSql = true;
     } catch (err) {
       console.warn('Could not mark instagram_pairing_codes used in PostgreSQL:', err);
     }
@@ -1394,38 +1436,63 @@ export async function consumeInstagramPairingCode(params: {
     pairingCodesByCode.set(normalizedCode, record);
     return { ok: false, reason: 'already_used' };
   }
+  if (sbMarked === 'missing_row' && !markedInSql) {
+    console.warn(
+      `[IG Pairing] Pairing code ${normalizedCode} was found outside Supabase (missing_row) — continuing link write so valid code is not falsely rejected as already_used.`
+    );
+  }
 
-  record.used_at = nowMs;
-  pairingCodesByCode.set(normalizedCode, record);
-
-  const link = await upsertInstagramUserLink({
+  const linkResult = await upsertInstagramUserLinkWithMeta({
     userId: record.user_id,
     igsid: cleanIgsid,
     igUsernameHint: params.igUsernameHint ?? null,
     nowMs,
   });
 
-  return { ok: true, link };
+  // If a shared database is configured, do NOT falsely report success when the user link failed to persist
+  const dbConfigured = hasInstagramServiceRoleDb() || isCloudSqlConfigured();
+  if (dbConfigured && !linkResult.persisted) {
+    return {
+      ok: false,
+      reason: 'db_write_failed',
+      error:
+        linkResult.persistenceError ||
+        'Could not persist Instagram account link to the database.',
+    };
+  }
+
+  record.used_at = nowMs;
+  pairingCodesByCode.set(normalizedCode, record);
+
+  return {
+    ok: true,
+    link: linkResult.link,
+    dbPersisted: linkResult.persisted,
+    storeMode: linkResult.storeMode,
+  };
 }
 
-export async function upsertInstagramUserLink(params: {
+export interface InstagramUserLinkWriteResult {
+  link: InstagramUserLinkRecord;
+  persistedSql: boolean;
+  persistedSupabase: boolean;
+  persisted: boolean;
+  storeMode: 'cloud_sql' | 'supabase_service_role' | 'ram_fallback';
+  persistenceError: string | null;
+}
+
+export async function upsertInstagramUserLinkWithMeta(params: {
   userId: string;
   igsid: string;
   igUsernameHint?: string | null;
   nowMs?: number;
-}): Promise<InstagramUserLinkRecord> {
+}): Promise<InstagramUserLinkWriteResult> {
   const cleanUserId = params.userId.trim();
   const cleanIgsid = params.igsid.trim();
   const nowIso = new Date(params.nowMs ?? Date.now()).toISOString();
 
   const prevByUser = userLinksByUserId.get(cleanUserId);
-  if (prevByUser && prevByUser.igsid !== cleanIgsid) {
-    userLinksByIgsid.delete(prevByUser.igsid);
-  }
   const prevByIgsid = userLinksByIgsid.get(cleanIgsid);
-  if (prevByIgsid && prevByIgsid.user_id !== cleanUserId) {
-    userLinksByUserId.delete(prevByIgsid.user_id);
-  }
 
   const record: InstagramUserLinkRecord = {
     id: prevByIgsid?.id || prevByUser?.id || `iglink_${crypto.randomUUID()}`,
@@ -1436,9 +1503,8 @@ export async function upsertInstagramUserLink(params: {
     created_at: prevByIgsid?.created_at || prevByUser?.created_at || nowIso,
   };
 
-  userLinksByIgsid.set(cleanIgsid, record);
-  userLinksByUserId.set(cleanUserId, record);
-
+  let persistedSql = false;
+  let sqlError: string | null = null;
   if (await ensureInstagramBotSqlTables()) {
     try {
       await pool.query('DELETE FROM instagram_user_links WHERE user_id = $1 OR igsid = $2', [
@@ -1457,14 +1523,56 @@ export async function upsertInstagramUserLink(params: {
           record.created_at,
         ]
       );
+      persistedSql = true;
     } catch (err) {
+      sqlError = err instanceof Error ? err.message : String(err);
       console.warn('Could not persist instagram_user_links to PostgreSQL:', err);
     }
   }
 
-  await upsertUserLinkToSupabase(record);
+  const persistedSupabase = await upsertUserLinkToSupabase(record);
+  const persisted = persistedSql || persistedSupabase;
+  const dbConfigured = hasInstagramServiceRoleDb() || isCloudSqlConfigured();
 
-  return record;
+  // Only mutate in-memory caches if persistence succeeded or running in pure local RAM mode
+  if (persisted || !dbConfigured) {
+    if (prevByUser && prevByUser.igsid !== cleanIgsid) {
+      userLinksByIgsid.delete(prevByUser.igsid);
+    }
+    if (prevByIgsid && prevByIgsid.user_id !== cleanUserId) {
+      userLinksByUserId.delete(prevByIgsid.user_id);
+    }
+    userLinksByIgsid.set(cleanIgsid, record);
+    userLinksByUserId.set(cleanUserId, record);
+  }
+
+  const storeMode: 'cloud_sql' | 'supabase_service_role' | 'ram_fallback' = persistedSupabase
+    ? 'supabase_service_role'
+    : persistedSql
+      ? 'cloud_sql'
+      : 'ram_fallback';
+  const persistenceError = !persisted
+    ? getLastSupabaseErrorForTable('instagram_user_links') || sqlError
+    : null;
+
+  return {
+    link: record,
+    persistedSql,
+    persistedSupabase,
+    persisted,
+    storeMode,
+    persistenceError,
+  };
+}
+
+export async function upsertInstagramUserLink(params: {
+  userId: string;
+  igsid: string;
+  igUsernameHint?: string | null;
+  nowMs?: number;
+}): Promise<InstagramUserLinkRecord> {
+  const result = await upsertInstagramUserLinkWithMeta(params);
+  return result.link;
 }
 
 export async function updateInstagramUserLinkUsernameHint(
