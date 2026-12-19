@@ -793,3 +793,71 @@ test('6. End-to-End HTTP POST /api/reels/feed & /api/reels/load-more enforce min
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }
 });
+
+test('7. FormatClassifier handles AbortError silently with per-shortcode cooldown and isolates thumbnail failures from Vision signal', async () => {
+  const row = makeReel({
+    shortcode: 'DcU1QA-zfh7',
+    video_format: 'unclassified',
+    format_source: 'heuristic',
+    format_confidence: 0.2,
+    thumb_r2_url: 'https://media.example.com/slow-thumb.jpg',
+  });
+  const db = createMockSupabase([row]);
+
+  const warnMessages: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnMessages.push(args.map(String).join(' '));
+  };
+
+  let invocations = 0;
+  let signalWasAbortedOnStart: boolean | null = null;
+  try {
+    const failFetch = (async () => {
+      throw new Error('ECONNRESET');
+    }) as unknown as typeof fetch;
+
+    const first = await classifyReelsFormatWithVision([row], {
+      supabase: db.client,
+      fetchImpl: failFetch,
+      timeoutMs: 2_000,
+      visionModelImpl: async (args) => {
+        invocations += 1;
+        signalWasAbortedOnStart = args.signal.aborted;
+        const abortErr = new Error('This operation was aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      },
+    });
+
+    assert.equal(first.length, 0);
+    assert.equal(invocations, 1);
+    assert.equal(signalWasAbortedOnStart, false, 'Thumbnail failure must not abort Vision model signal');
+    assert.equal(
+      warnMessages.filter((m) => m.includes('FormatClassifier')).length,
+      0,
+      `Expected zero noisy FormatClassifier warnings on transient AbortError, got: ${warnMessages.join('; ')}`
+    );
+
+    // Immediate retry should be skipped by per-shortcode cooldown
+    const second = await classifyReelsFormatWithVision([row], {
+      supabase: db.client,
+      fetchImpl: failFetch,
+      timeoutMs: 2_000,
+      visionModelImpl: async () => {
+        invocations += 1;
+        return JSON.stringify({
+          format: 'talking_head',
+          confidence: 0.9,
+          has_visible_speaker: true,
+          is_music_broll: false,
+        });
+      },
+    });
+    assert.equal(second.length, 0);
+    assert.equal(invocations, 1, 'Expected timed-out shortcode to cool down and skip immediate retry');
+  } finally {
+    console.warn = origWarn;
+  }
+});
+

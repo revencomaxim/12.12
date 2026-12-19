@@ -20,12 +20,14 @@ import {
   type VideoRadarStoredFormat,
 } from '../../utils/videoRadarFormats.ts';
 
-export const VISION_CLASSIFIER_CONCURRENCY = 5;
-export const VISION_CLASSIFIER_TIMEOUT_MS = 12_000;
+export const VISION_CLASSIFIER_CONCURRENCY = 3;
+export const VISION_CLASSIFIER_TIMEOUT_MS = 18_000;
 export const VISION_CLASSIFIER_MAX_PER_CYCLE = 24;
 export const VISION_BACKFILL_MAX_PER_CYCLE = 12;
 const VISION_BACKFILL_COOLDOWN_MS = 2 * 60_000; // 2 minutes between bounded backfill sweeps
-const THUMB_FETCH_TIMEOUT_MS = 5_000;
+const THUMB_FETCH_TIMEOUT_MS = 3_000;
+const THUMB_TOTAL_BUDGET_MS = 4_500;
+const FAILED_SHORTCODE_COOLDOWN_MS = 10 * 60_000; // 10 min backoff after timeout/abort
 const MAX_THUMB_BYTES = 2 * 1024 * 1024; // 2 MB cap per thumbnail
 
 export interface DeterministicFormatResult {
@@ -79,13 +81,46 @@ export interface VisionClassifierDependencies {
 }
 
 const inFlightVisionShortcodes = new Set<string>();
+const failedShortcodeCooldowns = new Map<string, number>();
 let inFlightBackfillPromise: Promise<VisionFormatClassificationResult[]> | null = null;
 let lastBackfillAtMs = 0;
 
 export function clearFormatClassifierStateForTests(): void {
   inFlightVisionShortcodes.clear();
+  failedShortcodeCooldowns.clear();
   inFlightBackfillPromise = null;
   lastBackfillAtMs = 0;
+}
+
+function isAbortOrTimeoutError(err: unknown): boolean {
+  if (!err) return false;
+  if (typeof err === 'object' && 'name' in err) {
+    const name = String((err as { name?: unknown }).name || '');
+    if (name === 'AbortError' || name === 'TimeoutError') return true;
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  return /abort|timeout|timed out|deadline exceeded/i.test(msg);
+}
+
+function markShortcodeFailureCooldown(shortcode: string): void {
+  if (!shortcode) return;
+  const now = Date.now();
+  failedShortcodeCooldowns.set(shortcode, now + FAILED_SHORTCODE_COOLDOWN_MS);
+  if (failedShortcodeCooldowns.size > 500) {
+    for (const [key, expiresAt] of failedShortcodeCooldowns.entries()) {
+      if (expiresAt <= now) failedShortcodeCooldowns.delete(key);
+    }
+  }
+}
+
+function isShortcodeInFailureCooldown(shortcode: string): boolean {
+  const expiresAt = failedShortcodeCooldowns.get(shortcode);
+  if (!expiresAt) return false;
+  if (expiresAt <= Date.now()) {
+    failedShortcodeCooldowns.delete(shortcode);
+    return false;
+  }
+  return true;
 }
 
 export function getFormatClassifierStateForTests(): {
@@ -148,8 +183,7 @@ function isAllowedThumbUrl(raw: string | null | undefined): string | null {
 
 async function fetchThumbnailInlineData(
   reel: VisionClassifierInputReel,
-  fetchImpl: typeof fetch,
-  parentSignal: AbortSignal
+  fetchImpl: typeof fetch
 ): Promise<{ base64: string; mimeType: string } | null> {
   const ephemeral = getEphemeralMediaUrls(reel.shortcode);
   const candidateUrls = [
@@ -158,24 +192,21 @@ async function fetchThumbnailInlineData(
     isAllowedThumbUrl(ephemeral.thumbUrl),
   ].filter((u): u is string => Boolean(u));
 
+  const deadlineMs = Date.now() + THUMB_TOTAL_BUDGET_MS;
+
   for (const url of candidateUrls) {
-    if (parentSignal.aborted) return null;
+    const remainingBudgetMs = deadlineMs - Date.now();
+    if (remainingBudgetMs < 350) return null;
+
+    const perAttemptMs = Math.min(THUMB_FETCH_TIMEOUT_MS, remainingBudgetMs);
     const thumbController = new AbortController();
-    const onParentAbort = () => {
-      try {
-        thumbController.abort();
-      } catch {
-        // ignore
-      }
-    };
-    parentSignal.addEventListener('abort', onParentAbort, { once: true });
     const timer = setTimeout(() => {
       try {
         thumbController.abort();
       } catch {
         // ignore
       }
-    }, THUMB_FETCH_TIMEOUT_MS);
+    }, perAttemptMs);
 
     try {
       const resp = await fetchImpl(url, {
@@ -202,7 +233,6 @@ async function fetchThumbnailInlineData(
       // Try next candidate URL gracefully
     } finally {
       clearTimeout(timer);
-      parentSignal.removeEventListener('abort', onParentAbort);
     }
   }
   return null;
@@ -401,6 +431,11 @@ async function classifySingleReelWithVision(
     visionModelImpl?: VisionClassifierDependencies['visionModelImpl'];
   }
 ): Promise<VisionFormatClassificationResult | null> {
+  // Fetch thumbnail inside its own isolated budget BEFORE starting the Vision model timer
+  // so slow/expired Instagram CDN thumbnails never starve or abort the Vertex AI call.
+  const thumb = await fetchThumbnailInlineData(reel, deps.fetchImpl);
+  const prompt = buildVisionClassificationPrompt(reel);
+
   const controller = new AbortController();
   const timer = setTimeout(() => {
     try {
@@ -411,9 +446,6 @@ async function classifySingleReelWithVision(
   }, deps.timeoutMs);
 
   try {
-    const thumb = await fetchThumbnailInlineData(reel, deps.fetchImpl, controller.signal);
-    const prompt = buildVisionClassificationPrompt(reel);
-
     let rawModelOutput: string | VisionFormatRawResponse;
     if (deps.visionModelImpl) {
       rawModelOutput = await deps.visionModelImpl({
@@ -442,7 +474,7 @@ async function classifySingleReelWithVision(
         provider: 'vertex_ai',
         singleModelProbe: {
           model: TIER_2_CREATIVE_MODEL,
-          thinkingLevel: 'low',
+          thinkingLevel: 'minimal',
         },
         signal: controller.signal,
         timeoutMs: deps.timeoutMs,
@@ -492,8 +524,13 @@ async function classifySingleReelWithVision(
       persisted,
     };
   } catch (err) {
+    markShortcodeFailureCooldown(reel.shortcode);
+    if (isAbortOrTimeoutError(err)) {
+      // Background Tier B enrichment timed out; reel keeps its Tier A classification and cools down cleanly.
+      return null;
+    }
     console.warn(
-      `[FormatClassifier] Vision classification failed for ${reel.shortcode}:`,
+      `[FormatClassifier] Vision classification skipped for ${reel.shortcode}:`,
       err instanceof Error ? err.message : String(err)
     );
     return null;
@@ -504,8 +541,9 @@ async function classifySingleReelWithVision(
 
 /**
  * Tier B — Async Vertex AI (`gemini-3.8-flash`) multimodal format classifier.
- * Runs with bounded concurrency (default 5), per-call 12s AbortController timeout,
- * per-cycle cap (max 24 reels), and per-shortcode single-flight deduplication.
+ * Runs with bounded concurrency (default 3), isolated thumbnail fetch budget,
+ * dedicated 18s AbortController timeout for the Vision model, per-cycle cap (max 24 reels),
+ * and per-shortcode single-flight + failure-cooldown deduplication.
  *
  * CRITICAL: NEVER await this inside synchronous user feed reads (`POST /api/reels/feed`
  * or `POST /api/reels/load-more`). Always run inside background scout / backfill workers.
@@ -521,11 +559,11 @@ export async function classifyReelsFormatWithVision(
     Math.min(VISION_CLASSIFIER_MAX_PER_CYCLE, deps?.maxItems ?? VISION_CLASSIFIER_MAX_PER_CYCLE)
   );
   const concurrency = Math.max(1, Math.min(6, deps?.concurrency ?? VISION_CLASSIFIER_CONCURRENCY));
-  const timeoutMs = Math.max(1_000, Math.min(20_000, deps?.timeoutMs ?? VISION_CLASSIFIER_TIMEOUT_MS));
+  const timeoutMs = Math.max(1_000, Math.min(30_000, deps?.timeoutMs ?? VISION_CLASSIFIER_TIMEOUT_MS));
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient();
   const fetchImpl = deps?.fetchImpl ?? fetch;
 
-  // Select eligible reels not already verified by ai_vision and not currently in flight
+  // Select eligible reels not already verified by ai_vision, not in flight, and not cooling down
   const queue: VisionClassifierInputReel[] = [];
   const seenInBatch = new Set<string>();
   for (const reel of reels) {
@@ -533,6 +571,7 @@ export async function classifyReelsFormatWithVision(
     if (!code || seenInBatch.has(code)) continue;
     if (reel.format_source === 'ai_vision') continue;
     if (inFlightVisionShortcodes.has(code)) continue;
+    if (isShortcodeInFailureCooldown(code)) continue;
     seenInBatch.add(code);
     queue.push(reel);
     if (queue.length >= maxItems) break;
