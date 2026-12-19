@@ -1,5 +1,7 @@
 import {
+  computeCaptionAnimationFrame,
   findActiveCaptionCueAtTime,
+  type CaptionAnimationStyle,
   type CaptionCue,
   type CaptionPlacement,
   type CaptionStylePreset,
@@ -74,6 +76,7 @@ export function computeSafeZoneCaptionPosition(
 export interface CompositorCaptionsConfig {
   enabled: boolean;
   stylePreset: CaptionStylePreset;
+  animationStyle?: CaptionAnimationStyle;
   placement: CaptionPlacement;
   theme: CreatorDnaCaptionTheme;
   editedCues: CaptionCue[];
@@ -139,8 +142,10 @@ export function renderCompositedExportFrame(params: {
         active.cue,
         active.activeWordIndex,
         captions.stylePreset,
+        captions.animationStyle ?? 'pop',
         captions.placement,
-        captions.theme
+        captions.theme,
+        outTimestampSec
       );
     }
   }
@@ -154,13 +159,21 @@ function drawCaptionCueOnCanvas(
   cue: CaptionCue,
   activeWordIndex: number,
   preset: CaptionStylePreset,
+  animationStyle: CaptionAnimationStyle,
   placement: CaptionPlacement,
-  theme: CreatorDnaCaptionTheme
+  theme: CreatorDnaCaptionTheme,
+  outTimestampSec: number
 ): void {
   const words = cue.text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return;
 
-  const { centerX, centerY, maxTextWidth } = computeSafeZoneCaptionPosition(dstW, dstH, placement);
+  const { centerX, centerY: baseCenterY, maxTextWidth } = computeSafeZoneCaptionPosition(
+    dstW,
+    dstH,
+    placement
+  );
+  const anim = computeCaptionAnimationFrame(cue, outTimestampSec, animationStyle);
+  const centerY = baseCenterY + anim.translateYPx;
   const shortSide = Math.min(dstW, dstH);
   const baseFontPx =
     preset === 'minimal_cinema'
@@ -169,6 +182,12 @@ function drawCaptionCueOnCanvas(
   const fontWeight = preset === 'minimal_cinema' ? 600 : 800;
 
   ctx.save();
+  ctx.globalAlpha = anim.opacity;
+  if (anim.blockScale !== 1) {
+    ctx.translate(centerX, centerY);
+    ctx.scale(anim.blockScale, anim.blockScale);
+    ctx.translate(-centerX, -centerY);
+  }
   ctx.font = `${fontWeight} ${baseFontPx}px ${theme.fontFamily}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -252,10 +271,11 @@ function drawCaptionCueOnCanvas(
         ctx.shadowColor = 'transparent';
         ctx.fillText(item.word, cursorX, lineY);
       } else {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-        ctx.shadowBlur = Math.round(baseFontPx * 0.22);
-        ctx.shadowOffsetY = 2;
-        if (preset === 'dna_clean' && isHighlighted) {
+        const useGlow = isHighlighted && anim.glowBlurPx > 0;
+        ctx.shadowColor = useGlow ? theme.accentHex : 'rgba(0, 0, 0, 0.9)';
+        ctx.shadowBlur = useGlow ? anim.glowBlurPx : Math.round(baseFontPx * 0.22);
+        ctx.shadowOffsetY = useGlow ? 0 : 2;
+        if ((preset === 'dna_clean' || animationStyle === 'karaoke_glow') && isHighlighted) {
           ctx.fillStyle = theme.accentHex;
         } else {
           ctx.fillStyle = '#FFFFFF';

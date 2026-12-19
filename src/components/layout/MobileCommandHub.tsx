@@ -210,7 +210,17 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
               Pro Power Studios
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {(['video-editor', 'aiboard', 'video-analyzer', 'content-studio', 'carousels', 'dm-inbox'] as const)
+              {([
+                'video-editor',
+                'calendar',
+                'pulse',
+                'aiboard',
+                'video-analyzer',
+                'content-studio',
+                'carousels',
+                'storyboard',
+                'dm-inbox',
+              ] as const)
                 .map((id) => WORKSPACE_TOOL_REGISTRY.find((t) => t.id === id))
                 .filter((item): item is WorkspaceToolRegistryItem => Boolean(item))
                 .map((item) => {
@@ -233,7 +243,11 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                     >
                       <Icon className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
                       <span className="text-[11px] font-medium leading-tight line-clamp-1">
-                        {item.label}
+                        {item.id === 'calendar'
+                          ? 'Calendar'
+                          : item.id === 'pulse'
+                            ? 'Channel Pulse'
+                            : item.label}
                       </span>
                     </button>
                   );

@@ -1,5 +1,6 @@
 import type { ScriptCreativeBrief, StructureContract } from './scriptBrief';
 import type { RoughCutEdl } from '../services/videoEditor/roughCutEdlStorage';
+import type { ScriptReviewState } from '../utils/clientReviewModel';
 
 import type {
   ScriptInitialBeatSnapshot,
@@ -209,6 +210,8 @@ export interface ScriptBlueprint {
   qualityAudit?: ScriptQualityAuditSnapshot;
   appliedRuleIds?: string[];
   lastDistilledDiffHash?: string;
+  /** Shareable client review status and beat-anchored script feedback */
+  reviewFeedback?: ScriptReviewState;
 }
 
 export interface StyleDNA {

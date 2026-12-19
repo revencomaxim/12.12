@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { VideoRadarShowcase } from './VideoRadarShowcase';
 import { CreatorDnaHelix } from './CreatorDnaHelix';
+import { LandingSevenDayPreview } from './LandingSevenDayPreview';
 import { AuthModal, type AuthModalPlan, type EmailRegisterOutcome } from './AuthModal';
 
 export type PricingTierKey = 'creator' | 'pro' | 'studio';
@@ -314,7 +315,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   return (
     <div
       ref={rootRef}
-      className="min-h-[100dvh] bg-[#0B0D10] text-[#F8FAFC] font-sans antialiased selection:bg-amber-500/25 selection:text-white"
+      className="min-h-[100dvh] overflow-x-hidden bg-[#0B0D10] text-[#F8FAFC] font-sans antialiased selection:bg-amber-500/25 selection:text-white"
     >
       {/* =========================================================
           1. TOP STICKY NAVIGATION
@@ -596,40 +597,40 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="ytm-hero-tungsten pointer-events-none absolute inset-0 z-0" />
           <div className="ytm-landing-grid pointer-events-none absolute inset-0 z-0" />
 
-          <div className="ytm-reveal is-visible relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-            <p className="mb-5 text-xs font-medium tracking-[0.14em] text-amber-400">
-              Pro Creator Studio · 7-Day Free Trial Included
+          <div className="ytm-reveal is-visible relative z-10 mx-auto max-w-6xl px-4 text-center sm:px-6 lg:px-8">
+            <p className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#E89D3C]">
+              Pro Creator Studio · 22 Integrated Tools · 7-Day Free Trial
             </p>
 
-            <h1 className="mx-auto max-w-3xl text-balance text-4xl font-semibold leading-[1.07] tracking-[-0.035em] text-[#F8FAFC] sm:text-5xl lg:text-6xl">
-              Stop guessing what to film. Create content that sounds like you.
+            <h1 className="mx-auto max-w-3xl text-balance text-4xl font-semibold leading-[1.06] tracking-[-0.035em] text-[#F8FAFC] sm:text-5xl lg:text-6xl">
+              Stop guessing what to film. Build your 7-day plan in 60 seconds.
             </h1>
 
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[#A1A1AA] sm:text-lg">
-              Build a personalized 7-day posting plan in 60 seconds, discover breakout videos, draft voice-locked scripts, and cut finished reels in one workspace.
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#A1A1AA] sm:text-lg">
+              Auto-fill your weekly posting calendar, turn any breakout Reel into a voice-locked script, cut finished videos with animated captions, SFX layers &amp; zoom cuts, and share client review links in one studio.
             </p>
 
-            <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
+            <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
               <button
                 type="button"
                 data-testid="landing-hero-trial-cta"
                 onClick={() => handleSelectPlan('pro')}
-                className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-lg bg-amber-500 px-7 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_28px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98] sm:w-auto"
+                className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#E89D3C] px-7 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_28px_-6px_rgba(232,157,60,0.65)] transition hover:bg-[#f2aa4c] active:scale-[0.98] sm:w-auto"
               >
                 Start 7-Day Free Trial
               </button>
               <a
                 href="#features"
-                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg border border-white/[0.12] bg-[#111419]/90 px-6 py-3 text-sm font-medium text-[#F8FAFC] backdrop-blur-md transition hover:border-amber-500/40 hover:bg-[#171B22] sm:w-auto"
+                className="inline-flex min-h-[46px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-[#111419]/90 px-6 py-3 text-sm font-medium text-[#F8FAFC] backdrop-blur-md transition hover:border-amber-500/40 hover:bg-[#171B22] sm:w-auto"
               >
-                See What&apos;s Included
+                Explore All 22 Pro Tools
               </a>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#94A3B8]">
               <span>Personalized 7-day posting plan on signup</span>
               <span aria-hidden="true">·</span>
-              <span>Full Pro Studio unlocked</span>
+              <span>Desktop &amp; mobile ready</span>
               <span aria-hidden="true">·</span>
               <span>Cancel anytime</span>
               {!isAuthenticated && onEnterGuestMode && (
@@ -639,13 +640,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     data-testid="landing-hero-guest-preview-btn"
                     onClick={() => void onEnterGuestMode()}
-                    className="cursor-pointer font-medium text-amber-400 underline underline-offset-4 transition hover:text-amber-300"
+                    className="cursor-pointer font-medium text-[#E89D3C] underline underline-offset-4 transition hover:text-amber-300"
                   >
                     Try 30-min live sandbox
                   </button>
                 </>
               )}
             </div>
+
+            <LandingSevenDayPreview
+              isAuthenticated={isAuthenticated}
+              onLaunchPlan={() => handleSelectPlan('pro')}
+              onEnterGuestMode={onEnterGuestMode}
+            />
           </div>
         </section>
 
@@ -689,34 +696,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
                         </svg>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] text-emerald-400">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                        LIVE ENGINE
+                      <span className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-emerald-400">
+                        REAL-TIME OUTLIER RADAR
                       </span>
                     </div>
 
                     <h3 className="mt-4 text-2xl font-semibold tracking-tight text-[#F8FAFC]">
-                      VideoRadar
+                      VideoRadar → 1-Click Script → Video Editor
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
-                      Watch breakout short-form content surface in real time—filtered by niche, storytelling style, and outlier performance.
+                      Spot breakout short-form outliers in real time, spin them into a voice-locked script in one click, and jump straight into the local Video Editor with animated captions, SFX layers, and zoom cuts.
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-2.5">
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      OUTLIER DETECTION
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      STORYTELLING &amp; NICHES
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      LIVE SIGNAL
-                    </span>
-                  </div>
+                  <p className="font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
+                    OUTLIER DETECTION · ONE-CLICK PIPELINE · LIVE SIGNAL
+                  </p>
                 </div>
 
                 <VideoRadarShowcase />
@@ -749,24 +744,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Your creative fingerprint—the unique mix of your voice, pacing, worldview, and visual taste that makes people recognize your videos instantly.
                   </p>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      YOUR VOICE
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      YOUR PACING
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      YOUR WORLDVIEW
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      ZERO IMITATION
-                    </span>
-                  </div>
+                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
+                    YOUR VOICE · YOUR PACING · PERFORMANCE FEEDBACK LOOP
+                  </p>
                 </div>
 
                 <CreatorDnaHelix />
@@ -799,16 +779,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Reference any winning Reel, saved note, or pillar—and brainstorm original angles tailored directly to your Creator DNA.
                   </p>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      CONTEXT-AWARE
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      INSTANT IDEATION
-                    </span>
-                  </div>
+                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
+                    CONTEXT-AWARE · LIVE PERFORMANCE LEARNING
+                  </p>
                 </div>
 
                 <div
@@ -849,9 +822,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     />
                   </svg>
 
-                  <div className="mx-auto flex w-fit items-center gap-2 rounded-full border border-amber-500/50 bg-amber-500/15 px-3.5 py-1 font-mono text-[10px] font-semibold text-amber-300 shadow-[0_0_20px_-4px_rgba(245,158,11,0.6)]">
-                    <span className="h-1.5 w-1.5 animate-ping rounded-full bg-amber-400" />
-                    <span>AI AGENT CORE</span>
+                  <div className="mx-auto w-fit rounded-lg border border-amber-500/45 bg-amber-500/12 px-3.5 py-1 font-mono text-[10px] font-semibold text-amber-300">
+                    AI AGENT CORE
                   </div>
 
                   <div className="mx-auto my-2 h-4 w-px bg-gradient-to-b from-amber-500/70 to-emerald-500/70" />
@@ -887,22 +859,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <h3 className="mt-4 text-lg font-semibold tracking-tight text-[#F8FAFC]">
-                    Script Studio &amp; Carousels
+                    Script Studio &amp; Client Review Links
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Turn raw inspiration into structured, shoot-ready scripts and high-retention carousels in minutes.
+                    Write beat-by-beat scripts, share distraction-free client review links for beat-level feedback &amp; sign-off, and send directly to Video Editor.
                   </p>
 
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      HOOK-TO-CTA
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      SHOOT-READY
-                    </span>
-                  </div>
+                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
+                    HOOK-TO-CTA · CLIENT FEEDBACK MODE
+                  </p>
                 </div>
 
                 <div
@@ -922,7 +887,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       >
                         <div className="flex items-center justify-between font-mono text-[9.5px]">
                           <span className="font-semibold text-amber-400">{beat.step}</span>
-                          <span className="text-[#71717A]">{beat.time}</span>
+                          <span className="text-[#71717A] tabular-nums">{beat.time}</span>
                         </div>
                         <div
                           className={`mt-1.5 h-1.5 ${beat.barWidth} rounded-full ${
@@ -935,7 +900,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </article>
 
-              {/* CARD 5 (4 COLS): SOUNDS LIBRARY */}
+              {/* CARD 5 (4 COLS): VIDEO EDITOR, ANIMATED CAPTIONS & SFX */}
               <article
                 onMouseMove={handleCardMouseMove}
                 className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 md:col-span-6 lg:col-span-4"
@@ -955,22 +920,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <h3 className="mt-4 text-lg font-semibold tracking-tight text-[#F8FAFC]">
-                    Sounds Library
+                    Video Editor, SFX Layers &amp; Zoom Cuts
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Surface rising audio tied to high-performing content before the trend peaks in your feed.
+                    Auto-cut dead air, style animated word-by-word captions, layer whooshes &amp; risers independently from music, and add dynamic zoom punch-ins locally.
                   </p>
 
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      RISING AUDIO
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      EARLY SIGNAL
-                    </span>
-                  </div>
+                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
+                    ANIMATED CAPTIONS · SFX TRACK · ZOOM CUTS
+                  </p>
                 </div>
 
                 <div
@@ -988,15 +946,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <span className="ytm-eq-bar h-12 w-1.5 rounded-full bg-amber-400 [animation-delay:350ms]" />
                   </div>
                   <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-right">
-                    <div className="font-mono text-xs font-semibold text-emerald-400">+340%</div>
+                    <div className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">-14 LUFS</div>
                     <div className="font-mono text-[9px] tracking-[0.1em] text-[#A1A1AA]">
-                      VELOCITY
+                      MASTERED
                     </div>
                   </div>
                 </div>
               </article>
 
-              {/* CARD 6 (4 COLS): TRACKED CHANNELS, VAULT & QUICK NOTES */}
+              {/* CARD 6 (4 COLS): 7-DAY AUTOPILOT & PERFORMANCE LOOP */}
               <article
                 onMouseMove={handleCardMouseMove}
                 className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 md:col-span-12 lg:col-span-4"
@@ -1017,22 +975,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <h3 className="mt-4 text-lg font-semibold tracking-tight text-[#F8FAFC]">
-                    Tracked Channels, Vault &amp; Quick Notes
+                    7-Day Autopilot &amp; Performance Loop
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Capture fleeting ideas, organize reference blueprints, and monitor niche benchmarks in one calm workspace.
+                    Auto-fill your weekly posting schedule, log live Reel metrics, and let winning hooks automatically guide your next batch of scripts.
                   </p>
 
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      ZERO SCATTER
-                    </span>
-                    <span className="ytm-cap-pill">
-                      <span className="ytm-cap-dot" />
-                      ONE WORKSPACE
-                    </span>
-                  </div>
+                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
+                    WEEKLY AUTOPILOT · LIVE FEEDBACK LOOP
+                  </p>
                 </div>
 
                 <div

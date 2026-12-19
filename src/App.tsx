@@ -97,6 +97,11 @@ import {
   hydrateCreatorDnaFromOnboarding,
   mergeRadarAnalysisSafely,
 } from './utils/onboardingHydration';
+import {
+  decodeClientReviewToken,
+  extractReviewTokenFromSearch,
+} from './utils/clientReviewModel';
+import { computePerformancePlaybookAnalytics } from './utils/performancePlaybookModel';
 import { computeRadarNicheSignature } from './utils/videoRadarNicheUtils';
 import {
   convertTypedAgentScriptToBlueprint,
@@ -667,6 +672,9 @@ const ScriptBriefInterviewModal = lazyWithRetry(() =>
 );
 const ReelToScriptExpressModal = lazyWithRetry(() =>
   import('./components/ReelToScriptExpressModal').then((m) => ({ default: m.ReelToScriptExpressModal }))
+);
+const ClientReviewModeView = lazyWithRetry(() =>
+  import('./components/ClientReviewModeView').then((m) => ({ default: m.ClientReviewModeView }))
 );
 const AiSkillTrainerModal = lazyWithRetry(() =>
   import('./components/AiSkillTrainerModal').then((m) => ({ default: m.AiSkillTrainerModal }))
@@ -2791,7 +2799,38 @@ export default function App() {
   const [expressReelModalState, setExpressReelModalState] = useState<{
     isOpen: boolean;
     sourceReel: GlobalReelItem | null;
+    initialTopicHint?: string;
+    extraPerformanceHints?: string[];
   } | null>(null);
+  const standaloneClientReviewSnapshot = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const token = extractReviewTokenFromSearch(window.location.search);
+    return decodeClientReviewToken(token);
+  }, []);
+  const winningPerformanceHints = useMemo(() => {
+    const hints: string[] = [];
+    const analytics = computePerformancePlaybookAnalytics(
+      savedScripts.filter((s) => !s.archived)
+    );
+    for (const signal of analytics.synthesizedTakeaways) {
+      if (signal && !hints.includes(signal)) hints.push(signal);
+    }
+    for (const insight of scriptLearnings) {
+      if (!insight.activeForAI) continue;
+      for (const rule of insight.reusableRulesForAI || []) {
+        const clean = rule.trim();
+        if (clean && !hints.includes(clean)) hints.push(clean);
+      }
+      if (insight.hookFormulaLearned?.trim() && !hints.includes(insight.hookFormulaLearned.trim())) {
+        hints.push(insight.hookFormulaLearned.trim());
+      }
+    }
+    for (const extra of expressReelModalState?.extraPerformanceHints || []) {
+      const clean = extra.trim();
+      if (clean && !hints.includes(clean)) hints.unshift(clean);
+    }
+    return hints.slice(0, 6);
+  }, [savedScripts, scriptLearnings, expressReelModalState?.extraPerformanceHints]);
 
   const [creatorProfiles, setCreatorProfiles] = useState<CreatorProfileCollection>(() =>
     loadProfileCollectionFromStorage({
@@ -14027,6 +14066,14 @@ export default function App() {
     clearAllUserLocalStorageKeys();
   }, [authReady, guestChecked, googleUser, guestSession, isAutostartPreview]);
 
+  if (standaloneClientReviewSnapshot) {
+    return (
+      <Suspense fallback={<LazyBootFallback />}>
+        <ClientReviewModeView snapshot={standaloneClientReviewSnapshot} />
+      </Suspense>
+    );
+  }
+
   if ((!authReady || !guestChecked) && !isAutostartPreview) {
     return (
       <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
@@ -14374,7 +14421,8 @@ export default function App() {
 
   const handleBriefModalScriptGenerated = (
     rawScript: unknown,
-    sourceReelOverride?: GlobalReelItem | null
+    sourceReelOverride?: GlobalReelItem | null,
+    options?: { openInVideoEditor?: boolean }
   ) => {
     const sourceReel =
       sourceReelOverride !== undefined
@@ -14419,8 +14467,12 @@ export default function App() {
     });
     clearMinimizedVideoDetails();
     setPlayingJumpReel(null);
-    setStudioViewMode('editor');
-    handleSelectWorkspaceSubTab('studio', 'scripts');
+    if (options?.openInVideoEditor) {
+      handleOpenVideoEditor(finalScript.id);
+    } else {
+      setStudioViewMode('editor');
+      handleSelectWorkspaceSubTab('studio', 'scripts');
+    }
     showPipelineToast(finalScript.title, 'script');
 
     if (googleUserRef.current?.emailVerified) {
@@ -16827,6 +16879,16 @@ export default function App() {
                 onOpenQuickCreateScript={() =>
                   setExpressReelModalState({ isOpen: true, sourceReel: null })
                 }
+                onDraftNextScriptFromWinner={({ hookPattern, topicHint, winningRule }) =>
+                  setExpressReelModalState({
+                    isOpen: true,
+                    sourceReel: null,
+                    initialTopicHint: topicHint,
+                    extraPerformanceHints: [
+                      `${hookPattern}: ${winningRule}`,
+                    ],
+                  })
+                }
               />
             ) : (
               <HomeDashboardView
@@ -17485,9 +17547,11 @@ export default function App() {
               dislikedStyles: activeCreatorProfileRecord?.dislikedStyles || [],
               dislikedArchetypes: activeCreatorProfileRecord?.dislikedArchetypes || [],
             }}
+            initialTopicHint={expressReelModalState?.initialTopicHint}
+            winningPerformanceHints={winningPerformanceHints}
             onClose={() => setExpressReelModalState(null)}
-            onScriptGenerated={(rawScript, usedReel) =>
-              handleBriefModalScriptGenerated(rawScript, usedReel)
+            onScriptGenerated={(rawScript, usedReel, options) =>
+              handleBriefModalScriptGenerated(rawScript, usedReel, options)
             }
             onCustomizeFullBrief={(reel) => handleOpenFullBriefForReel(reel)}
           />

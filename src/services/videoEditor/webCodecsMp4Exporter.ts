@@ -3,10 +3,12 @@ import { hasMultiClipSegments, type RoughCutSegment } from './audioSilenceAnalyz
 import {
   remapCaptionCuesToEditedTimeline,
   resolveCreatorDnaCaptionTheme,
+  type CaptionAnimationStyle,
   type CaptionCue,
   type CaptionPlacement,
   type CaptionStylePreset,
 } from './captionEngine';
+import type { RoughCutSfxCue } from './sfxLayerEngine';
 import type { SupportedFcpxmlFps } from './fcpxmlExporter';
 import {
   findActiveBrollOverlayAtTime,
@@ -63,6 +65,7 @@ export interface RoughCutExportProgress {
 export interface ExportRoughCutCaptionsOptions {
   enabled: boolean;
   stylePreset: CaptionStylePreset;
+  animationStyle?: CaptionAnimationStyle;
   placement: CaptionPlacement;
   cues: CaptionCue[];
   visualKit?: VisualKitSummary | null;
@@ -76,6 +79,7 @@ export interface ExportRoughCutVideoOptions {
   primaryClipId?: string;
   brollOverlays?: BrollOverlayItem[];
   musicMix?: MasterRoughCutMusicMixOptions | null;
+  sfxCues?: RoughCutSfxCue[];
   keptSegments: RoughCutSegment[];
   fps: SupportedFcpxmlFps;
   resolution: ExportResolutionPreset;
@@ -354,6 +358,7 @@ export async function exportRoughCutVideo(
     voicePreset,
     normalizeTo14Lufs,
     musicMix,
+    sfxCues: opts.sfxCues,
   });
   throwIfAborted(signal);
 
@@ -487,6 +492,7 @@ export async function exportRoughCutVideo(
         ? {
             enabled: true,
             stylePreset: opts.captions.stylePreset,
+            animationStyle: opts.captions.animationStyle ?? 'pop',
             placement: opts.captions.placement,
             theme: resolveCreatorDnaCaptionTheme(opts.captions.visualKit),
             editedCues: remapCaptionCuesToEditedTimeline(opts.captions.cues, keptSegments),

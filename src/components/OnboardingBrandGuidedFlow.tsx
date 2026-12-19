@@ -33,7 +33,11 @@ import {
   findOnboardingQuickStartPreset,
   type OnboardingQuickStartPreset,
 } from '../utils/onboardingQuickStartPresets';
-import { buildSevenDayPlanPreviewSummary } from '../utils/onboardingSevenDayPlan';
+import {
+  buildSevenDayFullCalendarPreview,
+  clearLandingPlanSeed,
+  readLandingPlanSeed,
+} from '../utils/onboardingSevenDayPlan';
 
 export type GuidedPlatform = 'instagram' | 'youtube' | 'tiktok' | 'website';
 
@@ -348,7 +352,21 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     }
   };
 
-  const [selectedQuickPresetId, setSelectedQuickPresetId] = useState<string | null>(null);
+  const [selectedQuickPresetId, setSelectedQuickPresetId] = useState<string | null>(() => {
+    const landingSeed = readLandingPlanSeed();
+    if (!landingSeed) return null;
+    if (landingSeed.presetId && findOnboardingQuickStartPreset(landingSeed.presetId)) {
+      return landingSeed.presetId;
+    }
+    const lowerNiche = landingSeed.niche.toLowerCase();
+    const matched = ONBOARDING_QUICK_START_PRESETS.find(
+      (p) =>
+        p.primaryNiche.toLowerCase().includes(lowerNiche) ||
+        lowerNiche.includes(p.id) ||
+        p.label.toLowerCase().includes(lowerNiche)
+    );
+    return matched?.id ?? null;
+  });
 
   const handleStartFreshManual = () => {
     setErrorMessage('');
@@ -705,36 +723,43 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               {(() => {
                 const chosenPreset = findOnboardingQuickStartPreset(selectedQuickPresetId);
                 if (!chosenPreset) return null;
-                const previewPosts = buildSevenDayPlanPreviewSummary(chosenPreset.primaryNiche);
+                const fullPreview = buildSevenDayFullCalendarPreview(chosenPreset.primaryNiche);
+                const postDays = fullPreview.days.filter((d) => d.kind === 'post');
                 return (
                   <div className="space-y-3.5 pt-3 border-t border-[#1C2A32]">
                     <div
                       data-testid="onboarding-7day-preview"
-                      className="rounded-xl border border-[#24343E] bg-[#080D11] p-3.5 space-y-2.5"
+                      className="rounded-xl border border-[#24343E] bg-[#080D11] p-3.5 space-y-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-white">
-                          Auto-Generated 7-Day Posting Plan Preview · {chosenPreset.primaryNiche}
+                          Auto-Generated 7-Day Posting Plan · {chosenPreset.primaryNiche}
                         </span>
-                        <span className="text-[11px] text-[#E89D3C]">
-                          Includes Day 1 shoot-ready script
+                        <span className="text-[11px] font-medium text-[#E89D3C]">
+                          4 scheduled posts + Day 1 shoot-ready script
                         </span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {previewPosts.map((item) => (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        {postDays.map((item) => (
                           <div
-                            key={item.dayLabel}
+                            key={item.dayShort}
                             className="rounded-lg border border-white/[0.07] bg-[#0D1418] p-2.5 space-y-1"
                           >
                             <div className="text-[11px] font-medium text-[#E89D3C]">
-                              {item.dayLabel} · {item.pillar}
+                              {item.dayShort} · {item.pillar}
                             </div>
                             <div className="text-xs font-medium text-[#F8FAFC] leading-snug">
-                              {item.hookTitle}
+                              {item.title}
                             </div>
                             <div className="text-[10.5px] text-[#8DA2AF]">{item.formatLabel}</div>
                           </div>
                         ))}
+                      </div>
+                      <div className="rounded-lg border border-[#E89D3C]/20 bg-[#14110B] px-3 py-2 text-xs text-[#E2E8F0]">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#E89D3C]">
+                          Day 1 Spoken Hook:
+                        </span>{' '}
+                        &ldquo;{fullPreview.dayOneConcept.spokenHook}&rdquo;
                       </div>
                     </div>
 
@@ -746,7 +771,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         type="button"
                         data-testid="onboarding-quickstart-launch-btn"
                         disabled={isConfirming}
-                        onClick={() => void handleConfirmAndLaunch({ quickStartPreset: chosenPreset })}
+                        onClick={() => {
+                          clearLandingPlanSeed();
+                          void handleConfirmAndLaunch({ quickStartPreset: chosenPreset });
+                        }}
                         className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
                       >
                         {isConfirming ? (

@@ -1,11 +1,17 @@
 import type { RoughCutSegment } from './audioSilenceAnalyzer';
-import type { CaptionCue, CaptionPlacement, CaptionStylePreset } from './captionEngine';
+import type {
+  CaptionAnimationStyle,
+  CaptionCue,
+  CaptionPlacement,
+  CaptionStylePreset,
+} from './captionEngine';
 import type {
   BrollOverlayItem,
   ClipRole,
   RoughCutClipFingerprint,
 } from './multiClipPool';
-import type { PunchInScalePct } from './punchInPlanner';
+import type { PunchInScalePct, ZoomCutMode } from './punchInPlanner';
+import { sanitizeSfxCues, type RoughCutSfxCue } from './sfxLayerEngine';
 import type { VoicePolishPreset } from './voicePolishChain';
 
 export const ROUGH_CUT_EDL_VERSION = 1 as const;
@@ -21,6 +27,7 @@ export interface RoughCutFileFingerprint {
 export interface RoughCutAutoPunchInConfig {
   enabled: boolean;
   scalePct: PunchInScalePct;
+  mode?: ZoomCutMode;
 }
 
 export interface RoughCutMusicLaneConfig {
@@ -42,6 +49,7 @@ export interface RoughCutEdl {
   clips?: RoughCutClipFingerprint[];
   brollOverlays?: BrollOverlayItem[];
   musicLane?: RoughCutMusicLaneConfig;
+  sfxCues?: RoughCutSfxCue[];
   silenceSettings: {
     silenceThresholdDb: number;
     minSilenceSec: number;
@@ -55,6 +63,7 @@ export interface RoughCutEdl {
   captions: {
     enabled: boolean;
     stylePreset: CaptionStylePreset;
+    animationStyle?: CaptionAnimationStyle;
     placement: CaptionPlacement;
     cues: CaptionCue[];
   };
@@ -85,6 +94,20 @@ function sanitizeCaptionStyle(raw: unknown): CaptionStylePreset {
 
 function sanitizeCaptionPlacement(raw: unknown): CaptionPlacement {
   return raw === 'center' ? 'center' : 'lower_third';
+}
+
+function sanitizeCaptionAnimationStyle(raw: unknown): CaptionAnimationStyle {
+  if (raw === 'pop' || raw === 'slide_up' || raw === 'karaoke_glow' || raw === 'none') {
+    return raw;
+  }
+  return 'pop';
+}
+
+function sanitizeZoomCutMode(raw: unknown): ZoomCutMode {
+  if (raw === 'alternating_cuts' || raw === 'hook_punch' || raw === 'dynamic_beats') {
+    return raw;
+  }
+  return 'alternating_cuts';
 }
 
 /**
@@ -253,6 +276,8 @@ export function sanitizeRoughCutEdl(raw: unknown): RoughCutEdl | null {
         }
       : undefined;
 
+  const sfxCues = sanitizeSfxCues(obj.sfxCues);
+
   const edl: RoughCutEdl = {
     version: ROUGH_CUT_EDL_VERSION,
     fileFingerprint: {
@@ -263,6 +288,7 @@ export function sanitizeRoughCutEdl(raw: unknown): RoughCutEdl | null {
     ...(clips.length > 0 ? { clips } : {}),
     ...(brollOverlays.length > 0 ? { brollOverlays } : {}),
     ...(musicLane ? { musicLane } : {}),
+    ...(sfxCues.length > 0 ? { sfxCues } : {}),
     silenceSettings: {
       silenceThresholdDb: clamp(Number(silenceRaw.silenceThresholdDb ?? -34) || -34, -50, -20),
       minSilenceSec: clamp(Number(silenceRaw.minSilenceSec ?? 0.45) || 0.45, 0.2, 1.2),
@@ -273,12 +299,16 @@ export function sanitizeRoughCutEdl(raw: unknown): RoughCutEdl | null {
     autoPunchIn: {
       enabled: punchRaw.enabled !== false,
       scalePct: sanitizeScalePct(punchRaw.scalePct),
+      ...(punchRaw.mode ? { mode: sanitizeZoomCutMode(punchRaw.mode) } : {}),
     },
     safeZoneOverlay: Boolean(obj.safeZoneOverlay),
     segments,
     captions: {
       enabled: Boolean(captionsRaw.enabled),
       stylePreset: sanitizeCaptionStyle(captionsRaw.stylePreset),
+      ...(captionsRaw.animationStyle
+        ? { animationStyle: sanitizeCaptionAnimationStyle(captionsRaw.animationStyle) }
+        : {}),
       placement: sanitizeCaptionPlacement(captionsRaw.placement),
       cues,
     },

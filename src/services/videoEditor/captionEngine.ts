@@ -3,6 +3,7 @@ import { hasMultiClipSegments, type RoughCutSegment } from './audioSilenceAnalyz
 
 export type CaptionStylePreset = 'dna_clean' | 'high_contrast_pill' | 'minimal_cinema';
 export type CaptionPlacement = 'center' | 'lower_third';
+export type CaptionAnimationStyle = 'pop' | 'slide_up' | 'karaoke_glow' | 'none';
 
 export interface CaptionWordTiming {
   word: string;
@@ -46,6 +47,87 @@ export const CAPTION_STYLE_PRESETS: ReadonlyArray<{
     description: 'Refined editorial lower-third subtitle look for talking-head storytelling',
   },
 ];
+
+export const CAPTION_ANIMATION_STYLES: ReadonlyArray<{
+  id: CaptionAnimationStyle;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: 'pop',
+    label: 'Pop Bounce',
+    description: 'Punchy active-word pop scale with snappy entrance',
+  },
+  {
+    id: 'slide_up',
+    label: 'Slide Up',
+    description: 'Smooth upward editorial reveal on every caption cue',
+  },
+  {
+    id: 'karaoke_glow',
+    label: 'Karaoke Glow',
+    description: 'Highlighted brand-accent halo on the spoken word',
+  },
+  {
+    id: 'none',
+    label: 'Static',
+    description: 'Clean zero-motion subtitle presentation',
+  },
+];
+
+export interface CaptionAnimationFrame {
+  opacity: number;
+  translateYPx: number;
+  blockScale: number;
+  activeWordScale: number;
+  glowBlurPx: number;
+}
+
+/**
+ * Deterministic motion math shared between the live React preview and the Canvas export compositor.
+ */
+export function computeCaptionAnimationFrame(
+  cue: CaptionCue,
+  timeSec: number,
+  style: CaptionAnimationStyle = 'pop'
+): CaptionAnimationFrame {
+  if (style === 'none') {
+    return { opacity: 1, translateYPx: 0, blockScale: 1, activeWordScale: 1, glowBlurPx: 0 };
+  }
+  const elapsed = Math.max(0, timeSec - cue.startSec);
+  const introT = Math.min(1, elapsed / 0.14);
+  const easeOut = 1 - Math.pow(1 - introT, 3);
+
+  if (style === 'slide_up') {
+    return {
+      opacity: Math.max(0.2, easeOut),
+      translateYPx: Math.round((1 - easeOut) * 14 * 10) / 10,
+      blockScale: 1,
+      activeWordScale: 1.04,
+      glowBlurPx: 0,
+    };
+  }
+
+  if (style === 'karaoke_glow') {
+    return {
+      opacity: Math.max(0.35, easeOut),
+      translateYPx: 0,
+      blockScale: 1,
+      activeWordScale: 1.08,
+      glowBlurPx: 14,
+    };
+  }
+
+  // 'pop' — snappy micro-bounce entrance + active word scale pop
+  const popScale = introT < 0.7 ? 0.92 + (introT / 0.7) * 0.12 : 1.04 - ((introT - 0.7) / 0.3) * 0.04;
+  return {
+    opacity: Math.max(0.3, easeOut),
+    translateYPx: Math.round((1 - easeOut) * 5 * 10) / 10,
+    blockScale: Math.round(popScale * 1000) / 1000,
+    activeWordScale: 1.12,
+    glowBlurPx: 0,
+  };
+}
 
 function roundSec(sec: number): number {
   return Math.round(sec * 1000) / 1000;

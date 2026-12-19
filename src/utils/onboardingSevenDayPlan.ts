@@ -383,6 +383,131 @@ export function buildSevenDayPlanPreviewSummary(niche: string): Array<{
   }));
 }
 
+export interface LandingSevenDaySeed {
+  presetId?: string;
+  niche: string;
+  savedAt: string;
+}
+
+export const LANDING_SEVEN_DAY_SEED_KEY = 'youtumax_landing_7day_seed_v1';
+
+export function saveLandingPlanSeed(seed: { presetId?: string; niche: string }): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  const cleanNiche = String(seed.niche || '').trim().slice(0, 80);
+  if (!cleanNiche) return;
+  try {
+    const payload: LandingSevenDaySeed = {
+      ...(seed.presetId ? { presetId: seed.presetId } : {}),
+      niche: cleanNiche,
+      savedAt: new Date().toISOString(),
+    };
+    window.sessionStorage.setItem(LANDING_SEVEN_DAY_SEED_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readLandingPlanSeed(): LandingSevenDaySeed | null {
+  if (typeof window === 'undefined' || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(LANDING_SEVEN_DAY_SEED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LandingSevenDaySeed>;
+    if (!parsed || typeof parsed.niche !== 'string' || !parsed.niche.trim()) return null;
+    return {
+      ...(typeof parsed.presetId === 'string' && parsed.presetId.trim()
+        ? { presetId: parsed.presetId.trim() }
+        : {}),
+      niche: parsed.niche.trim().slice(0, 80),
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLandingPlanSeed(): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.removeItem(LANDING_SEVEN_DAY_SEED_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export interface SevenDayPreviewSlot {
+  dayIndex: number;
+  dayShort: string;
+  kind: 'post' | 'prep';
+  pillar: string;
+  title: string;
+  formatLabel: string;
+  spokenHook?: string;
+}
+
+export function buildSevenDayFullCalendarPreview(niche: string): {
+  nicheLabel: string;
+  days: SevenDayPreviewSlot[];
+  dayOneConcept: SevenDayPostConcept;
+} {
+  const { nicheLabel, concepts } = resolveSevenDayConceptsForNiche(niche);
+  const dayShorts = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const conceptByOffset = new Map<number, SevenDayPostConcept>();
+  concepts.forEach((c) => conceptByOffset.set(c.dayOffset, c));
+
+  const prepLabels: Record<number, { pillar: string; title: string; formatLabel: string }> = {
+    1: {
+      pillar: 'Script & Hook Polish',
+      title: 'Refine Day 3 opener & generate animated captions',
+      formatLabel: 'Script Studio + Caption Engine',
+    },
+    3: {
+      pillar: 'Batch Film & Cut',
+      title: 'Record Day 5 + Day 7 takes in one lighting setup',
+      formatLabel: 'Teleprompter + Video Editor',
+    },
+    5: {
+      pillar: 'Review & Performance Loop',
+      title: 'Share client review link & log live Reel retention',
+      formatLabel: 'Client Review + Playbook Loop',
+    },
+  };
+
+  const days: SevenDayPreviewSlot[] = dayShorts.map((dayShort, idx) => {
+    const post = conceptByOffset.get(idx);
+    if (post) {
+      return {
+        dayIndex: idx,
+        dayShort,
+        kind: 'post',
+        pillar: post.pillar,
+        title: post.hookTitle,
+        formatLabel: post.formatLabel,
+        spokenHook: post.spokenHook,
+      };
+    }
+    const prep = prepLabels[idx] || {
+      pillar: 'Studio Prep',
+      title: 'Prep B-roll, SFX cues & rough cut',
+      formatLabel: 'Video Editor',
+    };
+    return {
+      dayIndex: idx,
+      dayShort,
+      kind: 'prep',
+      pillar: prep.pillar,
+      title: prep.title,
+      formatLabel: prep.formatLabel,
+    };
+  });
+
+  return {
+    nicheLabel,
+    days,
+    dayOneConcept: concepts[0],
+  };
+}
+
 /**
  * Generates a complete personalized 7-Day Posting Plan + a linked Day 1 Shoot-Ready Script
  * right when a creator finishes Onboarding so they hit an immediate 60-second aha moment.

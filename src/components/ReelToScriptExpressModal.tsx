@@ -5,8 +5,10 @@ import {
   Clock,
   Flame,
   Loader2,
+  Scissors,
   SlidersHorizontal,
   Sparkles,
+  TrendingUp,
   Video,
   X,
   Zap,
@@ -37,8 +39,16 @@ export interface ReelToScriptExpressModalProps {
   creatorDna: ExpressCreatorDnaInput;
   /** Whether the user has an active authenticated or 30-min guest API session */
   hasActiveApiSession: boolean;
+  /** Live performance playbook signals / winning hook rules feeding into the next script */
+  winningPerformanceHints?: string[];
+  /** Optional pre-seeded topic or winner hook angle when launched from Performance Playbook */
+  initialTopicHint?: string;
   onClose: () => void;
-  onScriptGenerated: (rawScript: unknown, sourceReel: GlobalReelItem | null) => void;
+  onScriptGenerated: (
+    rawScript: unknown,
+    sourceReel: GlobalReelItem | null,
+    options?: { openInVideoEditor?: boolean }
+  ) => void;
   onCustomizeFullBrief: (reel: GlobalReelItem | null) => void;
 }
 
@@ -62,6 +72,8 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
   profileId,
   creatorDna,
   hasActiveApiSession,
+  winningPerformanceHints = [],
+  initialTopicHint = '',
   onClose,
   onScriptGenerated,
   onCustomizeFullBrief,
@@ -101,7 +113,8 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
   // Sync clean smart defaults whenever modal opens or selected reel changes
   useEffect(() => {
     if (!isOpen) return;
-    setSubjectTwist(deriveDefaultSubjectTwist(referenceBriefInput, creatorDna));
+    const defaultTwist = deriveDefaultSubjectTwist(referenceBriefInput, creatorDna);
+    setSubjectTwist(initialTopicHint.trim() || defaultTwist);
     setSelectedAngleId('curiosity');
     setErrorMsg(null);
     setIsGenerating(false);
@@ -125,7 +138,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
     } else {
       setTargetDurationSec(35);
     }
-  }, [isOpen, activeReel.shortcode, creatorDna.primaryNiche]);
+  }, [isOpen, activeReel.shortcode, creatorDna.primaryNiche, initialTopicHint]);
 
   // Keyboard Escape close
   useEffect(() => {
@@ -145,7 +158,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
   const selectedHook =
     hookCandidates.find((h) => h.angleId === selectedAngleId) || hookCandidates[0];
 
-  const handleBuildInstantDraft = () => {
+  const handleBuildInstantDraft = (openInVideoEditor = false) => {
     const previewScript = buildInstantPreviewScriptFromReel({
       reel: referenceBriefInput,
       creatorDna,
@@ -155,17 +168,17 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
       targetDurationSec,
       shootStyle,
     });
-    onScriptGenerated(previewScript, activeReel);
+    onScriptGenerated(previewScript, activeReel, { openInVideoEditor });
     onClose();
   };
 
-  const handleAutoGenerate = async () => {
+  const handleAutoGenerate = async (openInVideoEditor = false) => {
     if (isGenerating) return;
     setErrorMsg(null);
 
     // If visitor is in unauthenticated preview mode without an API session, build an instant shoot-ready starter script immediately
     if (!hasActiveApiSession) {
-      handleBuildInstantDraft();
+      handleBuildInstantDraft(openInVideoEditor);
       return;
     }
 
@@ -175,11 +188,14 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
     const t2 = window.setTimeout(() => setGenStepIndex(2), 4200);
 
     try {
+      const topPerfSignal = winningPerformanceHints[0]
+        ? ` | Apply proven channel winning rule: ${winningPerformanceHints[0]}`
+        : '';
       const payload = buildExpressGenerateBriefPayload({
         profileId,
         reel: referenceBriefInput,
         creatorDna,
-        subjectTwist,
+        subjectTwist: `${subjectTwist}${topPerfSignal}`.trim(),
         selectedHook,
         targetDurationSec,
         shootStyle,
@@ -199,7 +215,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
 
       if (!resp.ok || !data.script) {
         if (resp.status === 401) {
-          handleBuildInstantDraft();
+          handleBuildInstantDraft(openInVideoEditor);
           return;
         }
         throw new Error(data.error || 'Could not generate script right now. Please try again.');
@@ -219,7 +235,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               })),
       };
 
-      onScriptGenerated(enrichedScript, activeReel);
+      onScriptGenerated(enrichedScript, activeReel, { openInVideoEditor });
       onClose();
     } catch (err) {
       setErrorMsg(
@@ -279,6 +295,24 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
 
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-4">
+            {/* Live Performance Playbook Signal Active Banner */}
+            {winningPerformanceHints.length > 0 && (
+              <div
+                data-testid="express-performance-feedback-banner"
+                className="flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] px-3.5 py-2.5 text-xs text-emerald-100"
+              >
+                <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-400">
+                    Live Performance Loop Active · Auto-Applied to Next Script
+                  </div>
+                  <p className="mt-0.5 text-[12px] text-[#E2E8F0] leading-snug">
+                    {winningPerformanceHints[0]}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Starter Reel Picker (shown only when launched from First Video 60s Quick-Win without a specific reel) */}
             {!sourceReel && (
               <div className="space-y-2">
@@ -522,7 +556,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 <p className="text-xs text-red-200">{errorMsg}</p>
                 <button
                   type="button"
-                  onClick={handleBuildInstantDraft}
+                  onClick={() => handleBuildInstantDraft(false)}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5B153] hover:underline cursor-pointer"
                 >
                   <span>Open editable starter draft in Studio instead</span>
@@ -533,7 +567,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="px-4 py-3.5 sm:px-5 border-t border-white/[0.08] bg-[#0D1015] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+          <div className="px-4 py-3.5 sm:px-5 border-t border-white/[0.08] bg-[#0D1015] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
             <button
               type="button"
               data-testid="express-customize-brief-btn"
@@ -542,36 +576,47 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 onClose();
                 onCustomizeFullBrief(activeReel);
               }}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-white/[0.22] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-white/[0.22] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#8D99A6]" aria-hidden="true" />
-              <span>Customize Full Brief</span>
+              <span>Full Brief</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="express-generate-script-btn"
-              disabled={isGenerating}
-              onClick={() => void handleAutoGenerate()}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-5 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  <span>Building Script...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {hasActiveApiSession
-                      ? 'Auto-Generate Ready-to-Film Script'
-                      : 'Create Ready-to-Film Script Now'}
-                  </span>
-                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                </>
-              )}
-            </button>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <button
+                type="button"
+                data-testid="express-generate-open-editor-btn"
+                disabled={isGenerating}
+                onClick={() => void handleAutoGenerate(true)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-[#E89D3C]/45 bg-[#E89D3C]/12 hover:bg-[#E89D3C]/20 text-[#F5B153] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Script → Video Editor</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="express-generate-script-btn"
+                disabled={isGenerating}
+                onClick={() => void handleAutoGenerate(false)}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    <span>Building Script...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {hasActiveApiSession ? 'Generate Script' : 'Create Script Now'}
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>

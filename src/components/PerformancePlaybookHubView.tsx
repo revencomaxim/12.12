@@ -34,6 +34,11 @@ export interface PerformancePlaybookHubViewProps {
   onSaveScriptPerformanceLog: (script: ScriptBlueprint, log: ScriptPerformanceLog) => void;
   onOpenScript: (scriptId: string) => void;
   onOpenQuickCreateScript?: () => void;
+  onDraftNextScriptFromWinner?: (params: {
+    hookPattern: string;
+    topicHint: string;
+    winningRule: string;
+  }) => void;
 }
 
 function formatStagePill(stage: string): { label: string; className: string } {
@@ -72,6 +77,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
   onSaveScriptPerformanceLog,
   onOpenScript,
   onOpenQuickCreateScript,
+  onDraftNextScriptFromWinner,
 }) => {
   const [checkinScript, setCheckinScript] = useState<ScriptBlueprint | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -136,12 +142,37 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onDraftNextScriptFromWinner && (
+            <button
+              type="button"
+              data-testid="performance-draft-next-script-btn"
+              onClick={() => {
+                const topHook = analytics.hookLeaderboard[0];
+                const topBreakout = analytics.topBreakouts[0];
+                const topSignal = analytics.synthesizedTakeaways[0];
+                onDraftNextScriptFromWinner({
+                  hookPattern: topHook?.pattern || topBreakout?.hookPattern || 'Proven Breakout Hook',
+                  topicHint: topBreakout?.script.title
+                    ? `Follow-up sequel to "${topBreakout.script.title}" using ${topHook?.pattern || 'winning hook'}`
+                    : `New high-retention reel using ${topHook?.pattern || 'our top winning hook'}`,
+                  winningRule:
+                    topSignal ||
+                    topBreakout?.log.lesson ||
+                    'Double down on the highest-performing Beat 1 opener and tight pacing.',
+                });
+              }}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-[#E89D3C]/15 border border-[#E89D3C]/40 text-[#F8C27A] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+              <span>Draft Next Script from Winners</span>
+            </button>
+          )}
           {activeScripts.length > 0 ? (
             <button
               type="button"
               data-testid="results-log-new-btn"
               onClick={handleOpenLogResult}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Log Video Result</span>
@@ -152,7 +183,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                 type="button"
                 data-testid="results-empty-create-btn"
                 onClick={onOpenQuickCreateScript}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Create First Script (60s)</span>

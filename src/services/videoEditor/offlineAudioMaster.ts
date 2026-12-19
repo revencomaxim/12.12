@@ -6,6 +6,7 @@ import {
   type DuckingEnvelopePoint,
 } from './autoDuckingEngine';
 import { VOICE_POLISH_PRESETS, type VoicePolishPreset } from './voicePolishChain';
+import { mixSfxCuesIntoStereoChannels, type RoughCutSfxCue } from './sfxLayerEngine';
 
 export const TARGET_INTEGRATED_LUFS = -14.0;
 export const PEAK_CEILING_DBTP = -1.5;
@@ -42,6 +43,7 @@ export interface MasterRoughCutAudioOptions {
   crossfadeMs?: number;
   targetSampleRate?: number;
   musicMix?: MasterRoughCutMusicMixOptions | null;
+  sfxCues?: RoughCutSfxCue[];
 }
 
 export interface MasterRoughCutAudioResult {
@@ -775,6 +777,7 @@ export async function masterRoughCutAudio(
     crossfadeMs = DEFAULT_CROSSFADE_MS,
     targetSampleRate = 48_000,
     musicMix,
+    sfxCues,
   } = opts;
 
   const stitched = stitchSegmentsWithMicroCrossfades(
@@ -831,6 +834,13 @@ export async function masterRoughCutAudio(
       mixedR[i] = (voiceR[i] ?? 0) + (duckedR[i] ?? 0);
     }
     preNormChannels = [mixedL, mixedR];
+  }
+
+  // Layer independent SFX cues cleanly on top of voice + music bed before final loudness & peak limiter
+  if (Array.isArray(sfxCues) && sfxCues.some((c) => c && c.enabled)) {
+    const chL = preNormChannels[0];
+    const chR = preNormChannels[1] ?? preNormChannels[0];
+    preNormChannels = mixSfxCuesIntoStereoChannels(chL, chR, polished.sampleRate, sfxCues);
   }
 
   const polishedBuffer = createAudioBufferLike(preNormChannels, polished.sampleRate);

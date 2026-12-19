@@ -58,9 +58,9 @@ const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
   'video-analyzer': { id: 'video-analyzer', label: 'Video Analyzer', hint: 'Break down hooks', icon: Film },
   carousels: { id: 'carousels', label: 'Carousels', hint: 'Multi-slide photo posts', icon: Layers },
   'content-studio': { id: 'content-studio', label: 'Repurpose', hint: 'Adapt for other platforms', icon: Repeat2 },
-  pulse: { id: 'pulse', label: 'My Channel Pulse', hint: 'Channel performance stats', icon: Activity },
+  pulse: { id: 'pulse', label: 'Channel Pulse', hint: 'Channel performance stats', icon: Activity },
   notes: { id: 'notes', label: 'Quick Notes', hint: 'Ideas, photos & reminders', icon: StickyNote },
-  calendar: { id: 'calendar', label: 'Content Calendar', hint: 'Schedule filming & posts', icon: CalendarDays },
+  calendar: { id: 'calendar', label: 'Calendar', hint: '7-day autopilot schedule', icon: CalendarDays },
   storyboard: { id: 'storyboard', label: 'Storyboard', hint: 'Visual scenes & shots', icon: Clapperboard },
 };
 
@@ -108,8 +108,11 @@ const PRO_DOCK_IDS: FloatingDockItemId[] = [
   'video-editor',
   'brainstorm',
   'video-analyzer',
+  'carousels',
   'content-studio',
   'pipeline',
+  'calendar',
+  'pulse',
   'dm-inbox',
   'dna',
 ];
@@ -235,7 +238,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
       {/* Labeled Desktop Navigation Rail (compact icon rail on md or when collapsed, labeled on lg+) */}
       <div
         data-testid="workspace-floating-dock-primary"
-        className={`youtumax-float-pill pointer-events-auto relative z-20 flex flex-col gap-1 p-1.5 rounded-2xl bg-[#111419]/85 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)] transition-[width] duration-150 ${
+        className={`youtumax-float-pill pointer-events-auto relative z-20 flex flex-col gap-1 p-1.5 max-h-[calc(100dvh-28px)] overflow-y-auto rounded-2xl bg-[#111419]/85 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)] transition-[width] duration-150 ${
           collapsed ? 'w-[52px] items-center' : 'w-[52px] lg:w-[154px]'
         }`}
       >

@@ -84,6 +84,15 @@ import { ScriptStudioDesktopCanvas } from './ScriptStudioDesktopCanvas';
 import { ScriptStudioDesktopInspector } from './ScriptStudioDesktopInspector';
 import { ViralHookAdaptationBar } from './ViralHookAdaptationBar';
 import { applyViralHookToScript } from '../utils/reelToScriptExpressModel';
+import { ScriptReviewShareModal } from './ScriptReviewShareModal';
+import { ClientReviewModeView } from './ClientReviewModeView';
+import {
+  buildClientReviewSnapshot,
+  loadClientReviewFeedback,
+  mergeClientReviewStates,
+  type ScriptReviewShareConfig,
+  type ScriptReviewState,
+} from '../utils/clientReviewModel';
 import { MobileSheet } from './layout/MobileSheet';
 import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { VisualKitSummary } from './visual-studio/types';
@@ -446,6 +455,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [voiceBrainstormText, setVoiceBrainstormText] = useState('');
   const [voiceBrainstormError, setVoiceBrainstormError] = useState<string | null>(null);
   const [dismissedStarterScriptIds, setDismissedStarterScriptIds] = useState<Record<string, boolean>>({});
+  const [clientReviewModalOpen, setClientReviewModalOpen] = useState(false);
+  const [clientReviewPreviewConfig, setClientReviewPreviewConfig] =
+    useState<ScriptReviewShareConfig | null>(null);
   const newScriptMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -2968,26 +2980,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           role="menuitem"
           data-testid="studio-copy-share-link-btn"
           onClick={() => {
-            try {
-              const shareUrl = new URL(window.location.href);
-              shareUrl.searchParams.set('tab', 'studio');
-              shareUrl.searchParams.set('script', activeScript.id);
-              void navigator.clipboard.writeText(shareUrl.toString());
-              setCopiedShareLink(true);
-              window.setTimeout(() => setCopiedShareLink(false), 1800);
-            } catch {
-              // ignore clipboard restrictions
-            }
             closeMenu();
+            setClientReviewModalOpen(true);
           }}
           className={itemCls}
         >
-          {copiedShareLink ? (
-            <Check className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
-          ) : (
-            <Link2 className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-          )}
-          <span>{copiedShareLink ? 'Share Link Copied' : 'Copy Share Link'}</span>
+          <Link2 className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          <span>Client Review Link &amp; Feedback</span>
         </button>
 
         <div className="px-1 py-1">
@@ -3433,8 +3432,45 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     })}
                   </div>
 
-                  {/* Consolidated Secondary Tools: ✦ AI + ··· More */}
+                  {/* Consolidated Secondary Tools: Client Review + ✦ AI + ··· More */}
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Shareable Client Review Link & Script Feedback Mode */}
+                    <button
+                      type="button"
+                      data-testid="studio-client-review-btn"
+                      title="Shareable client review link & script feedback"
+                      onClick={() => {
+                        setAiEnhanceMenuOpen(false);
+                        setMoreMenuOpen(false);
+                        setNewScriptMenuOpen(false);
+                        setClientReviewModalOpen(true);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[32px] px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                        activeScript.reviewFeedback?.status === 'approved'
+                          ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40 hover:bg-emerald-500/15'
+                          : activeScript.reviewFeedback?.status === 'changes_requested'
+                            ? 'text-[#F8C27A] bg-[#E89D3C]/15 border-[#E89D3C]/50 hover:bg-[#E89D3C]/20'
+                            : 'text-[#CBD5E1] hover:text-white bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-[#E89D3C]/45'
+                      }`}
+                    >
+                      <Link2 className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span className="hidden sm:inline">
+                        {activeScript.reviewFeedback?.status === 'approved'
+                          ? 'Approved'
+                          : 'Review'}
+                      </span>
+                      {(() => {
+                        const openNotes = (activeScript.reviewFeedback?.comments || []).filter(
+                          (c) => !c.resolved
+                        ).length;
+                        return openNotes > 0 ? (
+                          <span className="font-mono text-[10px] text-[#E89D3C] tabular-nums">
+                            {openNotes}
+                          </span>
+                        ) : null;
+                      })()}
+                    </button>
+
                     {/* ✦ AI Menu */}
                     <div ref={aiEnhanceMenuRef} className="relative">
                       <button
@@ -4694,6 +4730,67 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           onDeleteItem={(id) => handleDeletePlaybookItem(id)}
           onTogglePinExemplar={handleTogglePinExemplarItem}
         />
+      )}
+
+      {/* Shareable Client Review Link & Script Feedback Modal */}
+      {clientReviewModalOpen && activeScript && (
+        <ScriptReviewShareModal
+          isOpen={clientReviewModalOpen}
+          script={activeScript}
+          onClose={() => setClientReviewModalOpen(false)}
+          onUpdateReviewState={(nextReviewState: ScriptReviewState) => {
+            onUpdateScript({
+              ...activeScript,
+              reviewFeedback: nextReviewState,
+              updatedAt: new Date().toISOString(),
+            });
+          }}
+          onOpenPreviewMode={(snapshotConfig: ScriptReviewShareConfig) => {
+            setClientReviewModalOpen(false);
+            setClientReviewPreviewConfig(snapshotConfig);
+          }}
+          onApplyFeedbackToBeat={(beatId: string, feedbackText: string) => {
+            const nextTimeline = (activeScript.timeline || []).map((beat) =>
+              beat.id === beatId
+                ? {
+                    ...beat,
+                    deliveryNote: beat.deliveryNote
+                      ? `${beat.deliveryNote} · Client note: ${feedbackText}`
+                      : `Client note: ${feedbackText}`,
+                  }
+                : beat
+            );
+            onUpdateScript({
+              ...activeScript,
+              timeline: nextTimeline,
+              updatedAt: new Date().toISOString(),
+            });
+          }}
+        />
+      )}
+
+      {/* Fullscreen In-App Client Review Mode Preview */}
+      {clientReviewPreviewConfig && activeScript && (
+        <OverlayPortal>
+          <div className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} overflow-y-auto bg-[#070B0E]`}>
+            <ClientReviewModeView
+              snapshot={buildClientReviewSnapshot(activeScript, clientReviewPreviewConfig)}
+              initialReviewState={mergeClientReviewStates(
+                activeScript.reviewFeedback,
+                loadClientReviewFeedback(activeScript.id)
+              )}
+              isInAppPreview
+              onExitPreview={() => setClientReviewPreviewConfig(null)}
+              onFeedbackChange={(nextReviewState: ScriptReviewState) => {
+                onUpdateScript({
+                  ...activeScript,
+                  reviewFeedback: nextReviewState,
+                  updatedAt: new Date().toISOString(),
+                });
+              }}
+            />
+          </div>
+        </OverlayPortal>
       )}
 
       {/* Subtle Dismissible AI Playbook Learning Toast */}

@@ -72,23 +72,35 @@ import type { RoughCutExportProgress } from '../services/videoEditor/webCodecsMp
 import { createLocalDemoVideoClipFile } from '../utils/demoVideoClipGenerator';
 import {
   DEFAULT_AUTO_PUNCH_IN,
+  ZOOM_CUT_MODES,
   computeSegmentPunchInMap,
   getPunchInScaleAtSourceTime,
   type AutoPunchInConfig,
   type PunchInScalePct,
 } from '../services/videoEditor/punchInPlanner';
 import {
+  CAPTION_ANIMATION_STYLES,
   CAPTION_STYLE_PRESETS,
+  computeCaptionAnimationFrame,
   downloadSrtFile,
   exportSrt,
   findActiveCaptionCueAtTime,
   generateFallbackCaptionCuesFromSegments,
   remapCaptionCuesToEditedTimeline,
   resolveCreatorDnaCaptionTheme,
+  type CaptionAnimationStyle,
   type CaptionCue,
   type CaptionPlacement,
   type CaptionStylePreset,
 } from '../services/videoEditor/captionEngine';
+import {
+  SFX_CUE_PRESETS,
+  autoSuggestSfxCuesForTimeline,
+  createSfxCue,
+  playSfxCueAudition,
+  type RoughCutSfxCue,
+  type SfxCueKind,
+} from '../services/videoEditor/sfxLayerEngine';
 import {
   clearLocalRoughCutEdl,
   doesFileMatchEdlFingerprint,
@@ -297,8 +309,13 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   // Creator DNA Captions state
   const [captionsEnabled, setCaptionsEnabled] = useState(false);
   const [captionStylePreset, setCaptionStylePreset] = useState<CaptionStylePreset>('dna_clean');
+  const [captionAnimationStyle, setCaptionAnimationStyle] = useState<CaptionAnimationStyle>('pop');
   const [captionPlacement, setCaptionPlacement] = useState<CaptionPlacement>('lower_third');
   const [captionCues, setCaptionCues] = useState<CaptionCue[]>([]);
+
+  // Independent SFX Layering Track (persisted separately from Background Music!)
+  const [sfxCues, setSfxCues] = useState<RoughCutSfxCue[]>([]);
+  const lastFiredSfxCueRef = useRef<{ id: string; playheadSec: number } | null>(null);
 
   // Sounds Library & Auto-Ducking Music Lane state
   const [musicTrack, setMusicTrack] = useState<RoughCutMusicLaneConfig | null>(null);
@@ -413,6 +430,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       setSafeZoneOverlay(resolved.safeZoneOverlay);
       setCaptionsEnabled(resolved.captions.enabled);
       setCaptionStylePreset(resolved.captions.stylePreset);
+      setCaptionAnimationStyle(resolved.captions.animationStyle ?? 'pop');
       setCaptionPlacement(resolved.captions.placement);
       setCaptionCues(resolved.captions.cues);
       if (resolved.brollOverlays) {
@@ -421,6 +439,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       if (resolved.musicLane) {
         setMusicTrack(resolved.musicLane);
       }
+      setSfxCues(resolved.sfxCues ?? []);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edlStorageId]);
@@ -527,6 +546,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       ...(clips.length > 0 ? { clips: clips.map(toClipFingerprint) } : {}),
       ...(brollOverlays.length > 0 ? { brollOverlays } : {}),
       ...(musicTrack ? { musicLane: musicTrack } : {}),
+      ...(sfxCues.length > 0 ? { sfxCues } : {}),
       silenceSettings: {
         silenceThresholdDb: silenceOptions.silenceThresholdDb,
         minSilenceSec: silenceOptions.minSilenceSec,
@@ -540,6 +560,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       captions: {
         enabled: captionsEnabled,
         stylePreset: captionStylePreset,
+        animationStyle: captionAnimationStyle,
         placement: captionPlacement,
         cues: captionCues,
       },
@@ -575,6 +596,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     aiSummary,
     autoPunchIn,
     brollOverlays,
+    captionAnimationStyle,
     captionCues,
     captionPlacement,
     captionStylePreset,
@@ -586,6 +608,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     normalizeTo14Lufs,
     safeZoneOverlay,
     segments,
+    sfxCues,
     silenceOptions.minSilenceSec,
     silenceOptions.paddingMs,
     silenceOptions.silenceThresholdDb,
@@ -602,6 +625,25 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     () => hasMultiClipSegments(segments) || clips.length > 1,
     [segments, clips.length]
   );
+
+  // Live SFX Layer Trigger during preview playback
+  useEffect(() => {
+    if (!isPlaying || sfxCues.length === 0) {
+      if (!isPlaying) lastFiredSfxCueRef.current = null;
+      return;
+    }
+    const playhead = isMultiClipTimeline ? editedPlayheadSec : currentTimeSec;
+    const matched = sfxCues.find(
+      (cue) => cue.enabled && Math.abs(playhead - cue.timeSec) <= 0.14
+    );
+    if (matched) {
+      const prev = lastFiredSfxCueRef.current;
+      if (!prev || prev.id !== matched.id || Math.abs(playhead - prev.playheadSec) > 0.5) {
+        lastFiredSfxCueRef.current = { id: matched.id, playheadSec: playhead };
+        playSfxCueAudition(matched.kind, matched.volumeDb);
+      }
+    }
+  }, [isPlaying, isMultiClipTimeline, editedPlayheadSec, currentTimeSec, sfxCues]);
 
   const speechWindows = useMemo(
     () => extractSpeechWindowsFromEditedSegments(segments, primaryClipId || '__primary__'),
@@ -1834,12 +1876,41 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     }
     setCaptionsEnabled(true);
     setCaptionStylePreset('high_contrast_pill');
+    setCaptionAnimationStyle('pop');
     setAutoPunchIn((prev) => ({
       ...prev,
       enabled: true,
       scalePct: prev.scalePct || 112,
+      mode: prev.mode || 'dynamic_beats',
     }));
+    if (sfxCues.length === 0) {
+      const suggested = autoSuggestSfxCuesForTimeline(
+        segments,
+        sequenceLayout.totalEditedSec || durationSec
+      );
+      if (suggested.length > 0) {
+        setSfxCues(suggested);
+      }
+    }
     setVoicePreset('broadcast');
+  };
+
+  const handleAutoPlaceSfxLayer = () => {
+    const suggested = autoSuggestSfxCuesForTimeline(
+      segments,
+      sequenceLayout.totalEditedSec || durationSec
+    );
+    setSfxCues(suggested);
+    if (suggested[0]) {
+      playSfxCueAudition(suggested[0].kind, suggested[0].volumeDb);
+    }
+  };
+
+  const handleAddSfxCueAtPlayhead = (kind: SfxCueKind) => {
+    const playhead = isMultiClipTimeline ? editedPlayheadSec : currentTimeSec;
+    const nextCue = createSfxCue(kind, playhead);
+    setSfxCues((prev) => [...prev, nextCue].sort((a, b) => a.timeSec - b.timeSec));
+    playSfxCueAudition(nextCue.kind, nextCue.volumeDb);
   };
 
   const handleUpdateCaptionCueText = (cueId: string, nextText: string) => {
@@ -1962,6 +2033,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 envelopePoints: musicDuckingEnvelope,
               }
             : null,
+        sfxCues,
       });
       const wavBlob = encodeStereoWavBlob(mastered.masteredBuffer);
       const wavUrl = URL.createObjectURL(wavBlob);
@@ -2043,9 +2115,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
         voicePreset,
         normalizeTo14Lufs,
         autoPunchIn,
+        sfxCues,
         captions: {
           enabled: captionsEnabled,
           stylePreset: captionStylePreset,
+          animationStyle: captionAnimationStyle,
           placement: captionPlacement,
           cues: captionCues,
           visualKit,
@@ -2304,6 +2378,44 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 }`}
               >
                 {pos.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Caption Motion / Animation Style */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+        <span className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#94A3B8]">
+          Caption Animation
+        </span>
+        <div
+          role="group"
+          aria-label="Caption animation style"
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1 max-w-full"
+        >
+          {CAPTION_ANIMATION_STYLES.map((animOpt) => {
+            const active = captionAnimationStyle === animOpt.id;
+            return (
+              <button
+                key={animOpt.id}
+                type="button"
+                title={animOpt.description}
+                aria-pressed={active}
+                data-testid={`caption-anim-${animOpt.id}`}
+                onClick={() => {
+                  setCaptionAnimationStyle(animOpt.id);
+                  if (!captionsEnabled && captionCues.length > 0) {
+                    setCaptionsEnabled(true);
+                  }
+                }}
+                className={`min-h-[38px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
+                }`}
+              >
+                {animOpt.label}
               </button>
             );
           })}
@@ -3254,61 +3366,88 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         </div>
                       )}
 
-                      {/* Live Creator DNA Kinetic Captions inside Safe Zone */}
-                      {captionsEnabled && activePreviewCue && (
-                        <div
-                          data-testid="rough-cut-live-caption"
-                          aria-live="off"
-                          className={`pointer-events-none absolute inset-x-2 sm:left-1.5 sm:right-[19%] flex justify-center px-1 ${
-                            captionPlacement === 'center'
-                              ? 'top-1/2 -translate-y-1/2'
-                              : 'bottom-[26%] sm:bottom-[28%]'
-                          }`}
-                          style={{ fontFamily: dnaTheme.fontFamily }}
-                        >
+                      {/* Live Creator DNA Kinetic Animated Captions inside Safe Zone */}
+                      {captionsEnabled && activePreviewCue && (() => {
+                        const previewPlayhead = isMultiClipTimeline
+                          ? editedPlayheadSec
+                          : currentTimeSec;
+                        const anim = computeCaptionAnimationFrame(
+                          activePreviewCue.cue,
+                          previewPlayhead,
+                          captionAnimationStyle
+                        );
+                        return (
                           <div
-                            className={`inline-flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-center leading-tight px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg max-w-full ${
-                              captionStylePreset === 'high_contrast_pill'
-                                ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-[11px] sm:text-base shadow-lg'
-                                : captionStylePreset === 'minimal_cinema'
-                                  ? 'bg-[#070B0E]/65 font-semibold text-[10px] sm:text-sm tracking-wide'
-                                  : 'font-extrabold text-[11px] sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
+                            data-testid="rough-cut-live-caption"
+                            data-caption-animation={captionAnimationStyle}
+                            aria-live="off"
+                            className={`pointer-events-none absolute inset-x-2 sm:left-1.5 sm:right-[19%] flex justify-center px-1 ${
+                              captionPlacement === 'center'
+                                ? 'top-1/2 -translate-y-1/2'
+                                : 'bottom-[26%] sm:bottom-[28%]'
                             }`}
+                            style={{ fontFamily: dnaTheme.fontFamily }}
                           >
-                            {activePreviewCue.cue.text
-                              .trim()
-                              .split(/\s+/)
-                              .map((word, wi) => {
-                                const isCurrent = wi === activePreviewCue.activeWordIndex;
-                                if (captionStylePreset === 'high_contrast_pill' && isCurrent) {
+                            <div
+                              className={`inline-flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-center leading-tight px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg max-w-full transition-transform duration-100 ${
+                                captionStylePreset === 'high_contrast_pill'
+                                  ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-[11px] sm:text-base shadow-lg'
+                                  : captionStylePreset === 'minimal_cinema'
+                                    ? 'bg-[#070B0E]/65 font-semibold text-[10px] sm:text-sm tracking-wide'
+                                    : 'font-extrabold text-[11px] sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
+                              }`}
+                              style={{
+                                opacity: anim.opacity,
+                                transform: `translateY(${anim.translateYPx}px) scale(${anim.blockScale})`,
+                              }}
+                            >
+                              {activePreviewCue.cue.text
+                                .trim()
+                                .split(/\s+/)
+                                .map((word, wi) => {
+                                  const isCurrent = wi === activePreviewCue.activeWordIndex;
+                                  if (captionStylePreset === 'high_contrast_pill' && isCurrent) {
+                                    return (
+                                      <span
+                                        key={wi}
+                                        className="inline-block whitespace-nowrap px-1.5 py-0.5 rounded text-[#070B0E] transition-transform duration-75"
+                                        style={{
+                                          backgroundColor: dnaTheme.accentHex,
+                                          transform: `scale(${anim.activeWordScale})`,
+                                        }}
+                                      >
+                                        {word}
+                                      </span>
+                                    );
+                                  }
                                   return (
                                     <span
                                       key={wi}
-                                      className="inline-block whitespace-nowrap px-1.5 py-0.5 rounded text-[#070B0E]"
-                                      style={{ backgroundColor: dnaTheme.accentHex }}
+                                      className="inline-block whitespace-nowrap transition-transform duration-75"
+                                      style={{
+                                        color:
+                                          (captionStylePreset === 'dna_clean' ||
+                                            captionAnimationStyle === 'karaoke_glow') &&
+                                          isCurrent
+                                            ? dnaTheme.accentHex
+                                            : '#FFFFFF',
+                                        transform: isCurrent
+                                          ? `scale(${anim.activeWordScale})`
+                                          : undefined,
+                                        textShadow:
+                                          isCurrent && anim.glowBlurPx > 0
+                                            ? `0 0 ${anim.glowBlurPx}px ${dnaTheme.accentHex}`
+                                            : undefined,
+                                      }}
                                     >
                                       {word}
                                     </span>
                                   );
-                                }
-                                return (
-                                  <span
-                                    key={wi}
-                                    className="whitespace-nowrap"
-                                    style={{
-                                      color:
-                                        captionStylePreset === 'dna_clean' && isCurrent
-                                          ? dnaTheme.accentHex
-                                          : '#FFFFFF',
-                                    }}
-                                  >
-                                    {word}
-                                  </span>
-                                );
-                              })}
+                                })}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -4097,6 +4236,41 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 })}
                             </div>
 
+                            {autoPunchIn.enabled && (
+                              <div
+                                role="group"
+                                aria-label="Zoom cut cadence mode"
+                                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1"
+                              >
+                                {ZOOM_CUT_MODES.map((modeOpt) => {
+                                  const active =
+                                    (autoPunchIn.mode ?? 'alternating_cuts') === modeOpt.id;
+                                  return (
+                                    <button
+                                      key={modeOpt.id}
+                                      type="button"
+                                      title={modeOpt.description}
+                                      data-testid={`zoom-cut-mode-${modeOpt.id}`}
+                                      aria-pressed={active}
+                                      onClick={() =>
+                                        setAutoPunchIn((prev) => ({
+                                          ...prev,
+                                          mode: modeOpt.id,
+                                        }))
+                                      }
+                                      className={`min-h-[38px] md:min-h-0 md:h-8 px-2.5 text-xs rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                                        active
+                                          ? 'bg-[#E89D3C]/20 border border-[#E89D3C]/50 text-[#F5B153] font-semibold'
+                                          : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                                      }`}
+                                    >
+                                      {modeOpt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+
                             <button
                               type="button"
                               data-testid="rough-cut-safe-zones-toggle"
@@ -4112,6 +4286,104 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               <span>IG Safe Zones</span>
                             </button>
                           </div>
+                        </div>
+
+                        {/* Independent SFX Layering Track (plays & mixes cleanly alongside Music) */}
+                        <div
+                          data-testid="rough-cut-sfx-layer-panel"
+                          className="pt-3 border-t border-white/[0.06] space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
+                              <AudioLines className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                              <span>SFX Layer Track</span>
+                              <span className="font-mono text-[11px] font-normal text-[#8CA0AB] tabular-nums">
+                                ({sfxCues.filter((c) => c.enabled).length} active)
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              data-testid="rough-cut-sfx-auto-place-btn"
+                              onClick={handleAutoPlaceSfxLayer}
+                              className="inline-flex items-center gap-1.5 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-[#E89D3C]/45 bg-[#E89D3C]/12 hover:bg-[#E89D3C]/20 text-[11px] font-semibold text-[#F5B153] cursor-pointer whitespace-nowrap"
+                            >
+                              <Wand2 className="w-3 h-3" aria-hidden="true" />
+                              <span>Auto-Place Cut SFX</span>
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {SFX_CUE_PRESETS.map((preset) => (
+                              <button
+                                key={preset.kind}
+                                type="button"
+                                title={`${preset.description} — click to drop at playhead`}
+                                data-testid={`sfx-add-${preset.kind}`}
+                                onClick={() => handleAddSfxCueAtPlayhead(preset.kind)}
+                                className="inline-flex items-center gap-1 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-white/[0.1] bg-[#0D1418] hover:border-[#E89D3C]/50 text-[11px] font-medium text-[#E2E8F0] hover:text-white cursor-pointer whitespace-nowrap"
+                              >
+                                <Plus className="w-3 h-3 text-[#E89D3C]" aria-hidden="true" />
+                                <span>{preset.shortLabel}</span>
+                              </button>
+                            ))}
+                          </div>
+
+                          {sfxCues.length > 0 ? (
+                            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                              {sfxCues.map((cue) => (
+                                <div
+                                  key={cue.id}
+                                  data-testid={`sfx-cue-row-${cue.kind}`}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0D1418] px-2.5 py-1.5 text-xs"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => playSfxCueAudition(cue.kind, cue.volumeDb)}
+                                    className="inline-flex items-center gap-2 min-w-0 text-left text-[#F1F5F6] hover:text-[#F5B153] cursor-pointer"
+                                  >
+                                    <Play className="w-3 h-3 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                                    <span className="font-mono text-[11px] text-[#7DE3ED] tabular-nums shrink-0">
+                                      {formatDetailedTime(cue.timeSec)}
+                                    </span>
+                                    <span className="truncate font-medium">{cue.label}</span>
+                                  </button>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSfxCues((prev) =>
+                                          prev.map((c) =>
+                                            c.id === cue.id ? { ...c, enabled: !c.enabled } : c
+                                          )
+                                        )
+                                      }
+                                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer ${
+                                        cue.enabled
+                                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                                          : 'bg-white/[0.05] text-[#64748B] border border-white/[0.08]'
+                                      }`}
+                                    >
+                                      {cue.enabled ? 'ON' : 'MUTED'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={`Remove ${cue.label}`}
+                                      onClick={() =>
+                                        setSfxCues((prev) => prev.filter((c) => c.id !== cue.id))
+                                      }
+                                      className="p-1 text-[#94A3B8] hover:text-rose-300 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-[#7D939E]">
+                              Add Whoosh, Riser, Pop, Hit, or Chime SFX cues independently from your background music track.
+                            </p>
+                          )}
                         </div>
                       </section>
 
