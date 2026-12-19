@@ -318,6 +318,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <InstagramDmInboxView
             userId={user?.uid || 'local-user'}
+            scripts={savedScripts}
             onOpenSettingsIntegrations={onOpenSettingsIntegrations}
             onNotify={onNotify}
             onSendConceptToBoard={onSendDmConceptToBoard}

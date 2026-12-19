@@ -16,8 +16,10 @@ import {
   Link2,
   Loader2,
   MessageSquare,
+  Pin,
   QrCode,
   RefreshCw,
+  Search,
   Send,
   Sparkles,
   Square,
@@ -25,9 +27,11 @@ import {
   Unlink,
   Wand2,
   X,
+  Zap,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import {
+  VAULT_HOOK_BANK,
   VAULT_HOOK_CATEGORIES,
   loadCustomVaultHooks,
   loadSavedVaultHookIds,
@@ -48,8 +52,19 @@ import {
   isValidInstagramDmUrl,
   normalizeInstagramBotHandle,
 } from '../utils/instagramPairingUtils';
+import {
+  buildReusableHooksAndIdeas,
+  computeDmInboxSummaryMetrics,
+  filterDmInboxItems,
+  loadPinnedDmHookIds,
+  makeCustomVaultHookRecord,
+  savePinnedDmHookIds,
+  type ReusableIdeaHookItem,
+} from '../utils/dmInboxHooksModel';
+import { DmHooksLibraryPanel } from './DmHooksLibraryPanel';
+import { DmGrowthAutomationPanel } from './DmGrowthAutomationPanel';
 import { OverlayPortal } from './OverlayPortal';
-import type { ProductionFormat } from '../types/script';
+import type { ProductionFormat, ScriptBlueprint } from '../types/script';
 import type { AiBoard } from '../types/aiBoard';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 
@@ -153,6 +168,7 @@ interface DmBotStatusResponse {
 
 export interface InstagramDmInboxViewProps {
   userId: string;
+  scripts?: ScriptBlueprint[];
   onSendConceptToBoard: (payload: {
     concept: DmTailoredConceptItem;
     sourceUrl: string | null;
@@ -172,6 +188,7 @@ export interface InstagramDmInboxViewProps {
 }
 
 type InboxFilterTab = 'all' | 'ready' | 'processing' | 'archived';
+type DmWorkspaceTab = 'inbox' | 'hooks' | 'automation';
 
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -247,6 +264,7 @@ function buildSafeQrModel(url: string) {
 
 export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
   userId,
+  scripts = [],
   onSendConceptToBoard,
   onOpenConceptInStudio,
   onOpenAutoCreatedBoard,
@@ -257,6 +275,13 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
   const [status, setStatus] = useState<DmBotStatusResponse | null>(null);
   const [items, setItems] = useState<DmInboxItem[]>([]);
   const [filter, setFilter] = useState<InboxFilterTab>('all');
+  const [workspaceTab, setWorkspaceTab] = useState<DmWorkspaceTab>('inbox');
+  const [dmSearchQuery, setDmSearchQuery] = useState('');
+  const [dmModeFilter, setDmModeFilter] = useState<'all' | DmCommandMode>('all');
+  const [pinnedHookIds, setPinnedHookIds] = useState<string[]>(() => loadPinnedDmHookIds(userId));
+  const [customHooksList, setCustomHooksList] = useState<VaultHookItem[]>([]);
+  const [savedVaultIdsList, setSavedVaultIdsList] = useState<string[]>([]);
+  const [copiedAdaptedHookKey, setCopiedAdaptedHookKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
@@ -298,9 +323,13 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     sourceItemIds: [],
   });
 
-  // Sync already-saved custom hook pattern IDs from localStorage on mount
+  // Sync already-saved custom hook pattern IDs, vault bookmarks & pinned hooks from localStorage on mount
   useEffect(() => {
     const customHooks = loadCustomVaultHooks(userId);
+    const savedIds = loadSavedVaultHookIds(userId);
+    setCustomHooksList(customHooks);
+    setSavedVaultIdsList(savedIds);
+    setPinnedHookIds(loadPinnedDmHookIds(userId));
     const map: Record<string, boolean> = {};
     for (const h of customHooks) {
       if (h.id.startsWith('custom-igdm-pattern-')) {
@@ -310,6 +339,74 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     }
     setSavedPatternIds(map);
   }, [userId]);
+
+  const handleCopyPlainText = useCallback(
+    async (text: string, message = 'Copied to clipboard.') => {
+      try {
+        if (navigator?.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        onNotify?.(message);
+      } catch {
+        onNotify?.(message);
+      }
+    },
+    [onNotify]
+  );
+
+  const handleTogglePinHook = useCallback(
+    (hookId: string) => {
+      setPinnedHookIds((prev) => {
+        const exists = prev.includes(hookId);
+        const next = exists ? prev.filter((id) => id !== hookId) : [hookId, ...prev];
+        savePinnedDmHookIds(userId, next);
+        return next;
+      });
+    },
+    [userId]
+  );
+
+  const handleSaveCustomHook = useCallback(
+    (params: { text: string; category: VaultHookCategory; psychologyTag?: string }) => {
+      const record = makeCustomVaultHookRecord(params);
+      const currentCustom = loadCustomVaultHooks(userId);
+      const currentSaved = loadSavedVaultHookIds(userId);
+      const updatedCustom = [record, ...currentCustom];
+      const updatedSaved = [record.id, ...currentSaved];
+      saveCustomVaultHooks(userId, updatedCustom);
+      saveSavedVaultHookIds(userId, updatedSaved);
+      setCustomHooksList(updatedCustom);
+      setSavedVaultIdsList(updatedSaved);
+      onNotify?.('Saved hook to your Vault & DM Quick Library.');
+    },
+    [userId, onNotify]
+  );
+
+  const handleSaveReusableHookToVault = useCallback(
+    (hook: ReusableIdeaHookItem) => {
+      const currentCustom = loadCustomVaultHooks(userId);
+      const currentSaved = loadSavedVaultHookIds(userId);
+      if (currentCustom.some((h) => h.template.toLowerCase() === hook.text.toLowerCase())) {
+        onNotify?.('Already saved in your Hook Bank.');
+        return;
+      }
+      const record = makeCustomVaultHookRecord({
+        text: hook.text,
+        category: VAULT_HOOK_CATEGORIES.includes(hook.category as VaultHookCategory)
+          ? (hook.category as VaultHookCategory)
+          : 'Curiosity Gap & Open Loop',
+        psychologyTag: hook.badgeText || hook.sourceLabel,
+      });
+      const updatedCustom = [record, ...currentCustom];
+      const updatedSaved = [record.id, ...currentSaved];
+      saveCustomVaultHooks(userId, updatedCustom);
+      saveSavedVaultHookIds(userId, updatedSaved);
+      setCustomHooksList(updatedCustom);
+      setSavedVaultIdsList(updatedSaved);
+      onNotify?.('Saved hook to your Vault Hook Bank.');
+    },
+    [userId, onNotify]
+  );
 
   const fetchStatusAndInbox = useCallback(
     async (activeFilter: InboxFilterTab = filter, isSilent = false) => {
@@ -875,10 +972,52 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     [pairingQrUrl]
   );
 
+  const savedVaultHookItems = useMemo(() => {
+    const savedSet = new Set(savedVaultIdsList);
+    return VAULT_HOOK_BANK.filter((h) => savedSet.has(h.id));
+  }, [savedVaultIdsList]);
+
+  const savedVaultTextsLower = useMemo(() => {
+    const set = new Set<string>();
+    for (const h of customHooksList) set.add(h.template.toLowerCase());
+    for (const h of savedVaultHookItems) set.add(h.template.toLowerCase());
+    return set;
+  }, [customHooksList, savedVaultHookItems]);
+
+  const reusableHooks = useMemo(
+    () =>
+      buildReusableHooksAndIdeas({
+        dmItems: items,
+        scripts,
+        savedVaultHooks: savedVaultHookItems,
+        customVaultHooks: customHooksList,
+      }),
+    [items, scripts, savedVaultHookItems, customHooksList]
+  );
+
+  const summaryMetrics = useMemo(
+    () =>
+      computeDmInboxSummaryMetrics({
+        dmItems: items,
+        reusableHooks,
+        pinnedIds: pinnedHookIds,
+      }),
+    [items, reusableHooks, pinnedHookIds]
+  );
+
+  const visibleDmItems = useMemo(
+    () =>
+      filterDmInboxItems(items, {
+        query: dmSearchQuery,
+        modeFilter: dmModeFilter,
+      }),
+    [items, dmSearchQuery, dmModeFilter]
+  );
+
   return (
-    <div className="space-y-6" data-testid="instagram-dm-inbox-view">
+    <div className="space-y-5 overflow-x-hidden" data-testid="instagram-dm-inbox-view">
       {/* Top Connection Bar */}
-      <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-5 sm:p-6">
+      <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-6">
         <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4 min-w-0">
           <div className="space-y-1.5 min-w-[260px] flex-1">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -973,7 +1112,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                 onClick={handleGeneratePairingCode}
                 disabled={generatingCode}
                 data-testid="ig-dm-generate-code-btn"
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-100 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className={`${activeCode ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-100 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50`}
               >
                 {generatingCode ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A662]" />
@@ -1270,9 +1409,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
         ) : !status?.paired ? (
           <div
             data-testid="ig-dm-pairing-onboarding-card"
-            className="mt-5 pt-5 border-t border-white/[0.08]"
+            className="mt-3.5 pt-3.5 sm:mt-5 sm:pt-5 border-t border-white/[0.08]"
           >
-            <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
               <div className="space-y-1 max-w-xl">
                 <h3 className="text-sm font-semibold text-zinc-100">
                   Connect Your Instagram Account
@@ -1304,110 +1443,342 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
         ) : null}
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="inline-flex items-center gap-1 bg-[#121417] border border-white/[0.08] rounded-xl p-1">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'ready', label: 'Ready' },
-                { id: 'processing', label: 'Processing' },
-                { id: 'archived', label: 'Archived' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                data-testid={`ig-dm-filter-${tab.id}`}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  filter === tab.id
-                    ? 'bg-[#D6A662] text-[#0B0C0E]'
-                    : 'text-zinc-400 hover:text-zinc-100'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+      {/* 4-Card Growth & Reusable Hooks KPI Strip */}
+      <div
+        data-testid="ig-dm-kpi-strip"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"
+      >
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('inbox')}
+          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#E89D3C]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+            <span>DM Reels Ready</span>
+            <Inbox className="w-3.5 h-3.5 text-[#D6A662]" aria-hidden="true" />
           </div>
+          <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-zinc-100">
+            {summaryMetrics.readyDmCount}
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            {summaryMetrics.processingDmCount > 0
+              ? `${summaryMetrics.processingDmCount} analyzing now`
+              : `${summaryMetrics.extractedPatternsCount} patterns extracted`}
+          </p>
+        </button>
 
-          {selectedItemIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSelectedItemIds([])}
-              className="text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
-            >
-              Clear selection ({selectedItemIds.length})
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('hooks')}
+          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#E89D3C]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+            <span>Reusable Hooks</span>
+            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+          </div>
+          <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F5B153]">
+            {summaryMetrics.reusableHooksCount}
+          </div>
+          <p className="text-[11px] text-zinc-500">Search &amp; reuse in 1 tap</p>
+        </button>
 
-        <div className="flex items-center gap-3 flex-wrap">
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={handleToggleExpandAll}
-              data-testid="ig-dm-expand-collapse-all"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
-            >
-              {allExpanded ? (
-                <>
-                  <ChevronUp className="w-3.5 h-3.5 text-[#F59E0B]" />
-                  Collapse All
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#F59E0B]" />
-                  Expand All
-                </>
-              )}
-            </button>
-          )}
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('hooks')}
+          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-emerald-400/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+            <span>Winning Ideas</span>
+            <Bookmark className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+          </div>
+          <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-emerald-300">
+            {summaryMetrics.winningHooksCount}
+          </div>
+          <p className="text-[11px] text-zinc-500">From proven Breakout posts</p>
+        </button>
 
-          {onOpenSettingsIntegrations && (
-            <button
-              type="button"
-              onClick={onOpenSettingsIntegrations}
-              className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
-            >
-              Webhook &amp; Simulator in Studio Settings &rarr;
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('automation')}
+          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#7DE3ED]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+            <span>Pinned &amp; Triggers</span>
+            <Zap className="w-3.5 h-3.5 text-[#7DE3ED]" aria-hidden="true" />
+          </div>
+          <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-zinc-100">
+            {summaryMetrics.pinnedCount}
+          </div>
+          <p className="text-[11px] text-zinc-500">4 DM triggers · 4 reply scripts</p>
+        </button>
       </div>
 
-      {/* Inbox Feed */}
-      {loading ? (
-        <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-12 flex flex-col items-center justify-center text-center gap-3">
-          <Loader2 className="w-6 h-6 animate-spin text-[#D6A662]" />
-          <p className="text-xs text-zinc-400">Loading your Instagram DM Inbox…</p>
-        </div>
-      ) : items.length === 0 ? (
-        <div
-          data-testid="ig-dm-empty-state"
-          className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-10 sm:p-12 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-3"
+      {/* Unified DM Workspace Switcher */}
+      <div
+        data-testid="ig-dm-workspace-tabs"
+        className="grid grid-cols-3 sm:flex sm:items-center gap-1.5"
+      >
+        <button
+          type="button"
+          data-testid="ig-dm-tab-inbox"
+          onClick={() => setWorkspaceTab('inbox')}
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-4 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            workspaceTab === 'inbox'
+              ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+              : 'bg-[#111419] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
+          }`}
         >
-          <div className="w-11 h-11 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#D6A662]">
-            <Inbox className="w-5 h-5" />
-          </div>
-          <h3 className="text-base font-semibold text-zinc-100">
-            No shared Instagram Reels in this view yet
-          </h3>
-          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-            Pair your Instagram with a one-time{' '}
-            <span className="font-mono text-zinc-200">4-digit code</span> and forward any public
-            Reel to <span className="text-zinc-200">@{botHandle}</span>, or test the full pipeline
-            right now using{' '}
-            <span className="text-zinc-200 font-medium">
-              Studio Settings &rarr; Developer Mode &rarr; Simulate Incoming Reel DM
-            </span>
-            .
-          </p>
-        </div>
+          <Inbox className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="sm:hidden">Reels</span>
+          <span className="hidden sm:inline">DM Reels</span>
+          <span className="px-1.5 py-0.2 rounded bg-white/[0.06] text-[10px] font-mono">
+            {summaryMetrics.totalDmItems}
+          </span>
+        </button>
+        <button
+          type="button"
+          data-testid="ig-dm-tab-hooks"
+          onClick={() => setWorkspaceTab('hooks')}
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-4 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            workspaceTab === 'hooks'
+              ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+              : 'bg-[#111419] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="sm:hidden">Hooks</span>
+          <span className="hidden sm:inline">Saved Hooks &amp; Ideas</span>
+          <span className="px-1.5 py-0.2 rounded bg-white/[0.06] text-[10px] font-mono">
+            {summaryMetrics.reusableHooksCount}
+          </span>
+        </button>
+        <button
+          type="button"
+          data-testid="ig-dm-tab-automation"
+          onClick={() => setWorkspaceTab('automation')}
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-4 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            workspaceTab === 'automation'
+              ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+              : 'bg-[#111419] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
+          }`}
+        >
+          <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="sm:hidden">Growth</span>
+          <span className="hidden sm:inline">Growth Commands</span>
+        </button>
+      </div>
+
+      {workspaceTab === 'hooks' ? (
+        <DmHooksLibraryPanel
+          hooks={reusableHooks}
+          pinnedIds={pinnedHookIds}
+          onTogglePin={handleTogglePinHook}
+          onCopyHook={(text, label) => void handleCopyPlainText(text, label)}
+          onSaveCustomHook={handleSaveCustomHook}
+          onSaveHookToVault={handleSaveReusableHookToVault}
+          onSendConceptToBoard={onSendConceptToBoard}
+          onOpenConceptInStudio={onOpenConceptInStudio}
+          savedVaultTextsLower={savedVaultTextsLower}
+        />
+      ) : workspaceTab === 'automation' ? (
+        <DmGrowthAutomationPanel
+          botHandle={botHandle}
+          botDmUrl={botDmUrl}
+          isPaired={Boolean(status?.paired)}
+          onCopyText={(text, msg) => void handleCopyPlainText(text, msg)}
+          onOpenSettingsIntegrations={onOpenSettingsIntegrations}
+        />
       ) : (
-        <div className="space-y-3">
-          {items.map((item) => {
+        <>
+          {/* Filter & Instant Search Bar */}
+          <div className="bg-[#111419]/80 border border-white/[0.08] rounded-2xl p-3.5 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div className="relative flex-1 min-w-0 lg:max-w-md">
+                <Search
+                  className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={dmSearchQuery}
+                  onChange={(e) => setDmSearchQuery(e.target.value)}
+                  placeholder="Search DM Reels, hooks, or notes..."
+                  data-testid="ig-dm-search-input"
+                  className="w-full min-h-[38px] pl-9 pr-8 rounded-xl bg-[#0B0C0E] border border-white/[0.1] focus:border-[#E89D3C] text-xs text-zinc-100 placeholder-zinc-500 outline-none"
+                />
+                {dmSearchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear DM search"
+                    onClick={() => setDmSearchQuery('')}
+                    className="inline-flex items-center justify-center w-6 h-6 rounded-md text-zinc-400 hover:text-white absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="inline-flex items-center gap-1 bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-1 overflow-x-auto scrollbar-none max-w-full">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'ready', label: 'Ready' },
+                      { id: 'processing', label: 'Processing' },
+                      { id: 'archived', label: 'Archived' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFilter(tab.id)}
+                      data-testid={`ig-dm-filter-${tab.id}`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        filter === tab.id
+                          ? 'bg-[#D6A662] text-[#0B0C0E]'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {selectedItemIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedItemIds([])}
+                    className="text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  >
+                    Clear selection ({selectedItemIds.length})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 flex-wrap max-w-full">
+                {(
+                  [
+                    { id: 'all', label: 'All Modes' },
+                    { id: 'default', label: 'Standard' },
+                    { id: 'hook', label: 'Hook' },
+                    { id: 'lighting', label: 'Lighting' },
+                    { id: 'board', label: 'Auto-Board' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    data-testid={`ig-dm-mode-filter-${m.id}`}
+                    onClick={() => setDmModeFilter(m.id)}
+                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      dmModeFilter === m.id
+                        ? 'bg-white/[0.1] border-[#D6A662]/45 text-[#F5B153]'
+                        : 'bg-[#0B0C0E] border-white/[0.07] text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3 flex-wrap">
+                {visibleDmItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleExpandAll}
+                    data-testid="ig-dm-expand-collapse-all"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                  >
+                    {allExpanded ? (
+                      <>
+                        <ChevronUp className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        Collapse All
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        Expand All
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {onOpenSettingsIntegrations && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettingsIntegrations}
+                    className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
+                  >
+                    Webhook &amp; Simulator &rarr;
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Inbox Feed */}
+          {loading ? (
+            <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-12 flex flex-col items-center justify-center text-center gap-3">
+              <Loader2 className="w-6 h-6 animate-spin text-[#D6A662]" />
+              <p className="text-xs text-zinc-400">Loading your Instagram DM Inbox…</p>
+            </div>
+          ) : visibleDmItems.length === 0 ? (
+            <div
+              data-testid="ig-dm-empty-state"
+              className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-8 sm:p-10 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-3.5"
+            >
+              <div className="w-11 h-11 rounded-2xl bg-[#E89D3C]/12 border border-[#E89D3C]/30 flex items-center justify-center text-[#D6A662]">
+                <Inbox className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-semibold text-zinc-100">
+                {dmSearchQuery || dmModeFilter !== 'all'
+                  ? 'No DM Reels match your search or mode filter'
+                  : 'Forward any public Reel to turn it into scripts & hooks'}
+              </h3>
+              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-lg">
+                {dmSearchQuery || dmModeFilter !== 'all'
+                  ? 'Clear your filters to view all incoming Instagram DM Reels.'
+                  : `Pair Instagram with a one-time 4-digit code and forward any Reel to @${botHandle}, or jump straight into your saved hooks and growth reply templates right now.`}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {dmSearchQuery || dmModeFilter !== 'all' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDmSearchQuery('');
+                      setDmModeFilter('all');
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceTab('hooks')}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      Browse Saved Hooks ({summaryMetrics.reusableHooksCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceTab('automation')}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-100 text-xs font-semibold cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-[#D6A662]" aria-hidden="true" />
+                      Growth Commands
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {visibleDmItems.map((item) => {
             const vb = item.blueprint_summary_json;
             const concepts = Array.isArray(item.tailored_concepts_json)
               ? item.tailored_concepts_json
@@ -1819,17 +2190,59 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       5 Brand-Adapted Hooks (Mode: Hook)
                     </div>
                     <div className="space-y-2">
-                      {adaptedHooks.map((hookLine, hIdx) => (
-                        <div
-                          key={hIdx}
-                          className="bg-[#121417] border border-white/[0.06] rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
-                        >
-                          <div className="text-xs text-zinc-100 leading-relaxed">
-                            <span className="font-mono text-[#D6A662] mr-2">0{hIdx + 1}</span>
-                            {hookLine}
+                      {adaptedHooks.map((hookLine, hIdx) => {
+                        const hookKey = `dm-adapted-${item.id}-${hIdx}`;
+                        const isPinned = pinnedHookIds.includes(hookKey);
+                        const isCopied = copiedAdaptedHookKey === hookKey;
+                        return (
+                          <div
+                            key={hIdx}
+                            className="bg-[#121417] border border-white/[0.06] rounded-lg px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          >
+                            <div className="text-xs text-zinc-100 leading-relaxed min-w-0">
+                              <span className="font-mono text-[#D6A662] mr-2">0{hIdx + 1}</span>
+                              {hookLine}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePinHook(hookKey)}
+                                aria-label={isPinned ? 'Unpin hook' : 'Pin hook'}
+                                className={`inline-flex items-center justify-center w-7 h-7 rounded-md border cursor-pointer ${
+                                  isPinned
+                                    ? 'bg-[#E89D3C]/20 border-[#E89D3C]/50 text-[#F5B153]'
+                                    : 'bg-white/[0.03] border-white/[0.08] text-zinc-400 hover:text-white'
+                                }`}
+                              >
+                                <Pin className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void handleCopyPlainText(hookLine, 'Copied adapted hook.');
+                                  setCopiedAdaptedHookKey(hookKey);
+                                  window.setTimeout(() => {
+                                    setCopiedAdaptedHookKey((prev) => (prev === hookKey ? null : prev));
+                                  }, 1600);
+                                }}
+                                className="inline-flex items-center gap-1 min-h-[28px] px-2.5 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-zinc-200 cursor-pointer"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -2049,7 +2462,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               </div>
             );
           })}
-        </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Part 3 — Portaled Cross-Reel Synthesis Modal (<OverlayPortal tier="MODAL_DIALOG">) */}
