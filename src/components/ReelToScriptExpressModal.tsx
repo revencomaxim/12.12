@@ -1,0 +1,582 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  Flame,
+  Loader2,
+  SlidersHorizontal,
+  Sparkles,
+  Video,
+  X,
+  Zap,
+} from 'lucide-react';
+import { OverlayPortal } from './OverlayPortal';
+import { LAYER_CLASS } from '../utils/layerScale';
+import { aiFetch } from '../utils/aiClientUtils';
+import type { GlobalReelItem } from '../types/reelsFeed';
+import type { BriefDurationSec, BriefReferenceReelInput } from '../types/scriptBrief';
+import { mapGlobalReelToBriefInput } from '../utils/scriptBriefModalUtils';
+import {
+  buildAdaptedViralHookCandidates,
+  buildExpressGenerateBriefPayload,
+  buildInstantPreviewScriptFromReel,
+  buildStarterViralReelsForNiche,
+  deriveDefaultSubjectTwist,
+  extractSourceReelViralHook,
+  type ExpressCreatorDnaInput,
+  type ExpressHookAngleId,
+  type ExpressShootStyleId,
+} from '../utils/reelToScriptExpressModel';
+
+export interface ReelToScriptExpressModalProps {
+  isOpen: boolean;
+  /** Live reel tapped from Discover, Saved Reels, or Tracked Channels (null = 60s Quick-Win Starter mode) */
+  sourceReel: GlobalReelItem | null;
+  profileId: string;
+  creatorDna: ExpressCreatorDnaInput;
+  /** Whether the user has an active authenticated or 30-min guest API session */
+  hasActiveApiSession: boolean;
+  onClose: () => void;
+  onScriptGenerated: (rawScript: unknown, sourceReel: GlobalReelItem | null) => void;
+  onCustomizeFullBrief: (reel: GlobalReelItem | null) => void;
+}
+
+const DURATION_OPTIONS: BriefDurationSec[] = [20, 35, 45, 60];
+
+const SHOOT_STYLE_OPTIONS: Array<{ id: ExpressShootStyleId; label: string }> = [
+  { id: 'talking_head', label: 'Talking Head' },
+  { id: 'voiceover_broll', label: 'Voiceover + B-Roll' },
+  { id: 'hybrid', label: 'Hybrid' },
+];
+
+const GENERATION_STEPS = [
+  'Extracting viral hook & retention arc',
+  'Adapting angle to your Creator DNA',
+  'Writing shoot-ready beats & 3 viral hooks',
+];
+
+export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> = ({
+  isOpen,
+  sourceReel,
+  profileId,
+  creatorDna,
+  hasActiveApiSession,
+  onClose,
+  onScriptGenerated,
+  onCustomizeFullBrief,
+}) => {
+  const starterPresets = useMemo(
+    () => buildStarterViralReelsForNiche(creatorDna.primaryNiche || creatorDna.brandName),
+    [creatorDna.primaryNiche, creatorDna.brandName]
+  );
+
+  const [selectedStarterId, setSelectedStarterId] = useState<string>(
+    () => starterPresets[0]?.id || 'starter-pattern-interrupt'
+  );
+
+  const activeReel: GlobalReelItem = useMemo(() => {
+    if (sourceReel) return sourceReel;
+    return starterPresets.find((p) => p.id === selectedStarterId)?.reel || starterPresets[0].reel;
+  }, [sourceReel, starterPresets, selectedStarterId]);
+
+  const referenceBriefInput: BriefReferenceReelInput = useMemo(
+    () => mapGlobalReelToBriefInput(activeReel),
+    [activeReel]
+  );
+
+  const sourceSummary = useMemo(
+    () => extractSourceReelViralHook(referenceBriefInput),
+    [referenceBriefInput]
+  );
+
+  const [subjectTwist, setSubjectTwist] = useState<string>('');
+  const [selectedAngleId, setSelectedAngleId] = useState<ExpressHookAngleId>('curiosity');
+  const [targetDurationSec, setTargetDurationSec] = useState<BriefDurationSec>(35);
+  const [shootStyle, setShootStyle] = useState<ExpressShootStyleId>('talking_head');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [genStepIndex, setGenStepIndex] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Sync clean smart defaults whenever modal opens or selected reel changes
+  useEffect(() => {
+    if (!isOpen) return;
+    setSubjectTwist(deriveDefaultSubjectTwist(referenceBriefInput, creatorDna));
+    setSelectedAngleId('curiosity');
+    setErrorMsg(null);
+    setIsGenerating(false);
+    setGenStepIndex(0);
+
+    const cat = String(activeReel.vault_category || '').toLowerCase();
+    if (cat.includes('voiceover') || cat.includes('b-roll')) {
+      setShootStyle('voiceover_broll');
+    } else if (cat.includes('hybrid')) {
+      setShootStyle('hybrid');
+    } else {
+      setShootStyle('talking_head');
+    }
+
+    const dur = activeReel.duration_sec;
+    if (typeof dur === 'number' && Number.isFinite(dur)) {
+      if (dur <= 25) setTargetDurationSec(20);
+      else if (dur <= 40) setTargetDurationSec(35);
+      else if (dur <= 52) setTargetDurationSec(45);
+      else setTargetDurationSec(60);
+    } else {
+      setTargetDurationSec(35);
+    }
+  }, [isOpen, activeReel.shortcode, creatorDna.primaryNiche]);
+
+  // Keyboard Escape close
+  useEffect(() => {
+    if (!isOpen || isGenerating) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isGenerating, onClose]);
+
+  const hookCandidates = useMemo(
+    () => buildAdaptedViralHookCandidates(referenceBriefInput, creatorDna, subjectTwist),
+    [referenceBriefInput, creatorDna, subjectTwist]
+  );
+
+  const selectedHook =
+    hookCandidates.find((h) => h.angleId === selectedAngleId) || hookCandidates[0];
+
+  const handleBuildInstantDraft = () => {
+    const previewScript = buildInstantPreviewScriptFromReel({
+      reel: referenceBriefInput,
+      creatorDna,
+      subjectTwist,
+      selectedHook,
+      allHooks: hookCandidates,
+      targetDurationSec,
+      shootStyle,
+    });
+    onScriptGenerated(previewScript, activeReel);
+    onClose();
+  };
+
+  const handleAutoGenerate = async () => {
+    if (isGenerating) return;
+    setErrorMsg(null);
+
+    // If visitor is in unauthenticated preview mode without an API session, build an instant shoot-ready starter script immediately
+    if (!hasActiveApiSession) {
+      handleBuildInstantDraft();
+      return;
+    }
+
+    setIsGenerating(true);
+    setGenStepIndex(0);
+    const t1 = window.setTimeout(() => setGenStepIndex(1), 1600);
+    const t2 = window.setTimeout(() => setGenStepIndex(2), 4200);
+
+    try {
+      const payload = buildExpressGenerateBriefPayload({
+        profileId,
+        reel: referenceBriefInput,
+        creatorDna,
+        subjectTwist,
+        selectedHook,
+        targetDurationSec,
+        shootStyle,
+      });
+
+      const resp = await aiFetch('/api/scripts/generate-from-brief', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        script?: Record<string, unknown>;
+        error?: string;
+      };
+
+      if (!resp.ok || !data.script) {
+        if (resp.status === 401) {
+          handleBuildInstantDraft();
+          return;
+        }
+        throw new Error(data.error || 'Could not generate script right now. Please try again.');
+      }
+
+      // Ensure the generated script preserves our 3 swappable viral hooks if the AI didn't return textHooks
+      const enrichedScript: Record<string, unknown> = {
+        ...data.script,
+        textHooks:
+          Array.isArray(data.script.textHooks) && data.script.textHooks.length > 0
+            ? data.script.textHooks
+            : hookCandidates.map((h) => ({
+                id: h.id,
+                style: h.style,
+                label: h.angleLabel,
+                text: h.spokenHook,
+              })),
+      };
+
+      onScriptGenerated(enrichedScript, activeReel);
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Script generation hit a snag. Try again or open an instant draft.'
+      );
+    } finally {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      setIsGenerating(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <OverlayPortal tier="MODAL_DIALOG" overlayId="reel-to-script-express-modal" lockScroll>
+      <div
+        data-testid="reel-to-script-express-backdrop"
+        className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080C]/82 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4`}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !isGenerating) onClose();
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="express-reel-script-title"
+          data-testid="reel-to-script-express-modal"
+          className="w-full sm:max-w-[640px] max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#111419] border border-white/[0.12] shadow-[0_28px_80px_rgba(0,0,0,0.85)] overflow-hidden"
+        >
+          {/* Sticky Header */}
+          <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/[0.08] bg-[#0D1015] shrink-0">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#E89D3C]">
+                <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{sourceReel ? '1-Click Reel → Script' : '60-Second First Script Win'}</span>
+              </div>
+              <h2
+                id="express-reel-script-title"
+                className="text-[16px] sm:text-[18px] font-semibold text-[#F8FAFC] tracking-tight mt-0.5 leading-snug"
+              >
+                Turn this viral structure into your shoot-ready script
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              data-testid="express-modal-close-btn"
+              disabled={isGenerating}
+              onClick={onClose}
+              aria-label="Close Reel to Script Express"
+              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-xl text-[#8D99A6] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Scrollable Body */}
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-4">
+            {/* Starter Reel Picker (shown only when launched from First Video 60s Quick-Win without a specific reel) */}
+            {!sourceReel && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
+                  1. Pick a proven viral structure for your niche
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {starterPresets.map((preset) => {
+                    const active = preset.id === selectedStarterId;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-testid={`express-starter-preset-${preset.id}`}
+                        onClick={() => setSelectedStarterId(preset.id)}
+                        className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer min-h-[44px] ${
+                          active
+                            ? 'bg-[#E89D3C]/12 border-[#E89D3C]/65 text-[#F8FAFC]'
+                            : 'bg-[#0B0D10] border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2]'
+                        }`}
+                      >
+                        <div className="text-[10px] font-mono text-[#F5B153] truncate">
+                          {preset.badge}
+                        </div>
+                        <div className="text-[12px] font-semibold mt-0.5 line-clamp-2 leading-snug">
+                          {preset.reel.title}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Source Reel Viral Hook Summary Card */}
+            <div
+              data-testid="express-source-reel-card"
+              className="rounded-xl border border-white/[0.09] bg-[#0B0D10] p-3.5 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-semibold text-[#F8FAFC]">
+                    @{sourceSummary.creatorHandle}
+                  </span>
+                  <span className="text-[11px] text-[#94A3B8] font-mono">
+                    {sourceSummary.viewsLabel}
+                  </span>
+                  {sourceSummary.outlierLabel && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#F5B153]">
+                      <Flame className="w-3 h-3" aria-hidden="true" />
+                      {sourceSummary.outlierLabel}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10.5px] font-mono text-[#8D99A6]">
+                  {sourceSummary.detectedFormat}
+                </span>
+              </div>
+
+              <div className="text-[12.5px] text-[#E2E8F0] leading-snug">
+                <span className="text-[#8D99A6] font-medium">Original hook: </span>
+                &ldquo;{sourceSummary.originalHook}&rdquo;
+              </div>
+
+              <p className="text-[11.5px] text-[#94A3B8] leading-snug">
+                <span className="text-[#E89D3C] font-medium">Why it held viewers: </span>
+                {sourceSummary.whyItWorked}
+              </p>
+            </div>
+
+            {/* 3 Instant Viral Hook Adaptation Angles */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
+                  {sourceReel ? '1. Pick your opening viral hook angle' : '2. Pick your opening viral hook angle'}
+                </span>
+                <span className="text-[11px] text-[#8D99A6]">Swappable anytime in Studio</span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Viral hook angles">
+                {hookCandidates.map((candidate) => {
+                  const isSelected = candidate.angleId === selectedAngleId;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      data-testid={`express-hook-option-${candidate.angleId}`}
+                      onClick={() => setSelectedAngleId(candidate.angleId)}
+                      className={`w-full text-left rounded-xl border p-3 transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#E89D3C]/12 border-[#E89D3C]/70 ring-1 ring-[#E89D3C]/30'
+                          : 'bg-[#0B0D10] border-white/[0.08] hover:border-white/[0.2]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[11px] font-mono font-semibold uppercase tracking-[0.06em] ${
+                            isSelected ? 'text-[#F5B153]' : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          {candidate.angleLabel}
+                        </span>
+                        <span
+                          className={`w-4 h-4 rounded-full flex items-center justify-center border ${
+                            isSelected
+                              ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0D10]'
+                              : 'border-white/[0.22]'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </span>
+                      </div>
+                      <p className="text-[13px] font-medium text-[#F8FAFC] mt-1 leading-snug">
+                        &ldquo;{candidate.spokenHook}&rdquo;
+                      </p>
+                      <p className="text-[11px] text-[#8D99A6] mt-1 leading-snug">
+                        {candidate.whyItWorks}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Optional 1-Line Topic Twist (Pre-filled so 0 typing is required) */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="express-topic-twist"
+                className="block text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]"
+              >
+                Your topic twist <span className="text-[#64748B] normal-case">(auto-filled — edit if you want)</span>
+              </label>
+              <input
+                id="express-topic-twist"
+                data-testid="express-topic-twist-input"
+                type="text"
+                value={subjectTwist}
+                onChange={(e) => setSubjectTwist(e.target.value)}
+                placeholder="What specific tip or lesson are you filming?"
+                className="w-full min-h-[44px] rounded-xl bg-[#0B0D10] border border-white/[0.12] focus:border-[#E89D3C]/70 focus:outline-none px-3.5 text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
+              />
+            </div>
+
+            {/* Compact Format + Length Selectors */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
+                  <Video className="w-3 h-3" aria-hidden="true" />
+                  <span>Shoot Format</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SHOOT_STYLE_OPTIONS.map((opt) => {
+                    const active = shootStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setShootStyle(opt.id)}
+                        className={`min-h-[36px] px-2.5 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#E89D3C]/15 border-[#E89D3C]/65 text-[#F5B153]'
+                            : 'bg-[#0B0D10] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
+                  <Clock className="w-3 h-3" aria-hidden="true" />
+                  <span>Length</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {DURATION_OPTIONS.map((sec) => {
+                    const active = targetDurationSec === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => setTargetDurationSec(sec)}
+                        className={`flex-1 min-h-[36px] rounded-lg border font-mono text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#E89D3C]/15 border-[#E89D3C]/65 text-[#F5B153]'
+                            : 'bg-[#0B0D10] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]'
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Live AI Generation Progress */}
+            {isGenerating && (
+              <div
+                data-testid="express-generation-progress"
+                className="rounded-xl border border-[#E89D3C]/35 bg-[#E89D3C]/[0.07] p-3.5 space-y-2"
+              >
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#F5B153]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  <span>Auto-generating your ready-to-film script...</span>
+                </div>
+                <div className="space-y-1">
+                  {GENERATION_STEPS.map((step, idx) => (
+                    <div
+                      key={step}
+                      className={`flex items-center gap-2 text-[11.5px] ${
+                        idx <= genStepIndex ? 'text-[#F8FAFC]' : 'text-[#64748B]'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          idx < genStepIndex
+                            ? 'bg-emerald-400'
+                            : idx === genStepIndex
+                              ? 'bg-[#E89D3C]'
+                              : 'bg-white/20'
+                        }`}
+                      />
+                      <span>{step}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Clear Error Recovery with Instant Starter Draft Option */}
+            {errorMsg && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-500/35 bg-red-500/10 p-3 space-y-2"
+              >
+                <p className="text-xs text-red-200">{errorMsg}</p>
+                <button
+                  type="button"
+                  onClick={handleBuildInstantDraft}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5B153] hover:underline cursor-pointer"
+                >
+                  <span>Open editable starter draft in Studio instead</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Sticky Footer Actions */}
+          <div className="px-4 py-3.5 sm:px-5 border-t border-white/[0.08] bg-[#0D1015] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-testid="express-customize-brief-btn"
+              disabled={isGenerating}
+              onClick={() => {
+                onClose();
+                onCustomizeFullBrief(activeReel);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-white/[0.22] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-40"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#8D99A6]" aria-hidden="true" />
+              <span>Customize Full Brief</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="express-generate-script-btn"
+              disabled={isGenerating}
+              onClick={() => void handleAutoGenerate()}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-5 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>Building Script...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {hasActiveApiSession
+                      ? 'Auto-Generate Ready-to-Film Script'
+                      : 'Create Ready-to-Film Script Now'}
+                  </span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </OverlayPortal>
+  );
+};
+
+export default ReelToScriptExpressModal;

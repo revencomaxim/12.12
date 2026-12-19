@@ -22,6 +22,7 @@ export interface WorkspaceTopStripProps {
   onTriggerStepDraftScript: () => void;
   onResumeTarget: (target: WorkspaceResumeTarget) => void;
   onStartTour?: () => void;
+  onLaunchExpressReelToScript?: () => void;
 }
 
 /**
@@ -39,6 +40,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
   onTriggerStepDraftScript,
   onResumeTarget,
   onStartTour,
+  onLaunchExpressReelToScript,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const showChecklist = !isFirstVideoChecklistDone(checklist);
@@ -93,26 +95,33 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
       label: string;
       actionLabel: string;
       onClick: () => void;
-    } = !checklist.dnaMapped
+    } = onLaunchExpressReelToScript && !checklist.draftedScript
       ? {
-          number: 1,
-          label: 'Map Creator DNA',
-          actionLabel: '1. Map DNA',
-          onClick: () => handleTriggerAndCollapse(onTriggerStepDna),
+          number: 2,
+          label: '1-Click Reel to Script',
+          actionLabel: '60s Script',
+          onClick: () => handleTriggerAndCollapse(onLaunchExpressReelToScript),
         }
-      : !checklist.pinnedReel
+      : !checklist.dnaMapped
         ? {
-            number: 2,
-            label: 'Pin 1 Reel to Studio',
-            actionLabel: '2. Pin 1 Reel',
-            onClick: () => handleTriggerAndCollapse(onTriggerStepPinReel),
+            number: 1,
+            label: 'Map Creator DNA',
+            actionLabel: '1. Map DNA',
+            onClick: () => handleTriggerAndCollapse(onTriggerStepDna),
           }
-        : {
-            number: 3,
-            label: 'Draft First Script',
-            actionLabel: '3. Draft Script',
-            onClick: () => handleTriggerAndCollapse(onTriggerStepDraftScript),
-          };
+        : !checklist.pinnedReel
+          ? {
+              number: 2,
+              label: 'Pin 1 Reel to Studio',
+              actionLabel: '2. Pin 1 Reel',
+              onClick: () => handleTriggerAndCollapse(onTriggerStepPinReel),
+            }
+          : {
+              number: 3,
+              label: 'Draft First Script',
+              actionLabel: '3. Draft Script',
+              onClick: () => handleTriggerAndCollapse(onTriggerStepDraftScript),
+            };
 
     const expandedGuidePanel = (
       <div
@@ -274,6 +283,17 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {onLaunchExpressReelToScript && (
+                <button
+                  type="button"
+                  data-testid="desktop-first-video-express-btn"
+                  onClick={() => handleTriggerAndCollapse(onLaunchExpressReelToScript)}
+                  className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-[#E89D3C] hover:bg-[#F5AE52] text-[11px] font-semibold text-[#0B0D10] whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>60s Reel → Script</span>
+                </button>
+              )}
               {onStartTour && (
                 <button
                   type="button"

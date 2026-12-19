@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
   Bookmark,
   Check,
   Edit3,
@@ -24,8 +25,13 @@ import type {
   ScriptPlaybookRule,
   ScriptPlaybookStats,
 } from '../types/scriptPlaybook';
+import type { ScriptBlueprint } from '../types/script';
+import {
+  computePerformancePlaybookAnalytics,
+  formatCompactMetric,
+} from '../utils/performancePlaybookModel';
 
-export type PlaybookTab = 'rules' | 'exemplars';
+export type PlaybookTab = 'rules' | 'exemplars' | 'results';
 export type PlaybookRuleFilter = 'all' | 'voice' | 'structure' | 'results';
 
 export interface ScriptAiPlaybookModalProps {
@@ -36,6 +42,7 @@ export interface ScriptAiPlaybookModalProps {
   stats: ScriptPlaybookStats;
   loading: boolean;
   initialTab?: PlaybookTab;
+  scripts?: ScriptBlueprint[];
   onTogglePinRule: (rule: ScriptPlaybookRule) => Promise<void> | void;
   onEditRuleText: (ruleId: string, nextRuleText: string) => Promise<void> | void;
   onDeleteItem: (itemId: string, kind: 'rule' | 'exemplar') => Promise<void> | void;
@@ -110,12 +117,17 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
   stats,
   loading,
   initialTab = 'rules',
+  scripts = [],
   onTogglePinRule,
   onEditRuleText,
   onDeleteItem,
   onTogglePinExemplar,
 }) => {
   const [activeTab, setActiveTab] = useState<PlaybookTab>(initialTab);
+  const resultsAnalytics = useMemo(
+    () => computePerformancePlaybookAnalytics(scripts),
+    [scripts]
+  );
   const [ruleFilter, setRuleFilter] = useState<PlaybookRuleFilter>('all');
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [editingRuleText, setEditingRuleText] = useState<string>('');
@@ -363,6 +375,29 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   {stats.totalExemplars}
                 </span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'results'}
+                data-testid="playbook-tab-results"
+                onClick={() => setActiveTab('results')}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[30px] px-3 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  activeTab === 'results'
+                    ? 'bg-[#E89D3C] text-[#080C0F]'
+                    : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
+                }`}
+              >
+                <span>Results</span>
+                <span
+                  className={`text-[11px] px-1.5 py-0.2 rounded ${
+                    activeTab === 'results'
+                      ? 'bg-[#080C0F]/15 text-[#080C0F]'
+                      : 'bg-white/[0.06] text-[#9CB0BB]'
+                  }`}
+                >
+                  {resultsAnalytics.loggedCount}
+                </span>
+              </button>
             </div>
 
             <div className="flex items-center gap-3 text-[11px] text-[#7F94A0] font-mono">
@@ -586,6 +621,83 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     </div>
                   );
                 })
+              )
+            ) : activeTab === 'results' ? (
+              resultsAnalytics.loggedCount === 0 ? (
+                <div
+                  data-testid="playbook-results-empty"
+                  className="py-10 px-4 text-center rounded-xl border border-dashed border-white/[0.1] bg-[#0D161B]/60"
+                >
+                  <BarChart3 className="w-6 h-6 mx-auto text-[#E89D3C]/80 mb-2" />
+                  <p className="text-sm font-medium text-[#E9F0F3]">
+                    No post-publish results logged yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">
+                    Open <strong className="text-[#E9F0F3]">Plan → Results &amp; Hooks</strong> to
+                    log a 10-second check-in after posting. Your top-performing hook styles will
+                    appear here automatically while you write.
+                  </p>
+                </div>
+              ) : (
+                <div data-testid="playbook-results-panel" className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
+                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Avg Views</div>
+                      <div className="text-base font-semibold font-mono text-[#F4F8FA] mt-0.5">
+                        {resultsAnalytics.avgViews > 0
+                          ? formatCompactMetric(resultsAnalytics.avgViews)
+                          : '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
+                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Breakouts</div>
+                      <div className="text-base font-semibold font-mono text-emerald-300 mt-0.5">
+                        {resultsAnalytics.breakoutRatePct}% ({resultsAnalytics.breakoutCount})
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
+                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Followers</div>
+                      <div className="text-base font-semibold font-mono text-[#F5B153] mt-0.5">
+                        +{formatCompactMetric(resultsAnalytics.totalFollowers)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {resultsAnalytics.hookLeaderboard.length > 0 && (
+                    <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3.5 space-y-2">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#E89D3C]">
+                        Top-Performing Hook Styles
+                      </div>
+                      {resultsAnalytics.hookLeaderboard.slice(0, 4).map((entry) => (
+                        <div
+                          key={entry.pattern}
+                          className="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/[0.05] last:border-b-0"
+                        >
+                          <span className="font-medium text-[#EEF4F7] truncate">
+                            {entry.pattern}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#9CB0BB] shrink-0">
+                            {entry.avgViews > 0 ? `${formatCompactMetric(entry.avgViews)} avg · ` : ''}
+                            {entry.breakoutRatePct}% hit
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {resultsAnalytics.synthesizedTakeaways.length > 0 && (
+                    <div className="rounded-xl bg-[#151813] border border-[#E89D3C]/30 p-3.5 space-y-1.5">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#F5B153]">
+                        Active Playbook Signals
+                      </div>
+                      {resultsAnalytics.synthesizedTakeaways.map((item, idx) => (
+                        <p key={idx} className="text-xs text-[#E2E8F0] leading-relaxed">
+                          • {item}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )
             ) : exemplars.length === 0 ? (
               <div

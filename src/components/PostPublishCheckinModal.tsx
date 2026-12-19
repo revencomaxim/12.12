@@ -1,10 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Flame, Loader2, Sparkles, TrendingDown, TrendingUp, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bookmark,
+  Check,
+  Flame,
+  Loader2,
+  Share2,
+  Sparkles,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import type { PerformanceOutcome, ScriptBlueprint, ScriptPerformanceLog } from '../types/script';
 import { OverlayPortal } from './OverlayPortal';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { aiFetch } from '../utils/aiClientUtils';
 import { emitEcosystemEvent } from '../utils/ecosystemBus';
+import {
+  classifyScriptHookPattern,
+  extractPrimaryHookText,
+  getScriptFormatLabel,
+  QUICK_CHECKIN_LESSON_CHIPS,
+} from '../utils/performancePlaybookModel';
 
 export interface PostPublishCheckinModalProps {
   script: ScriptBlueprint | null;
@@ -23,25 +39,32 @@ const OUTCOME_OPTIONS: ReadonlyArray<{
   {
     id: 'banger',
     label: 'Breakout',
-    hint: 'Outperformed your usual views or saves',
+    hint: 'Beat your usual views or saves',
     icon: Flame,
     activeClass: 'bg-emerald-500/15 border-emerald-400 text-emerald-200',
   },
   {
     id: 'solid',
     label: 'Solid',
-    hint: 'Hit normal baseline performance',
+    hint: 'Hit normal baseline reach',
     icon: TrendingUp,
     activeClass: 'bg-amber-500/15 border-[#E89D3C] text-[#FDE3C2]',
   },
   {
     id: 'flop',
     label: 'Underperformed',
-    hint: 'Hook or pacing dropped off early',
+    hint: 'Hook or pacing dropped early',
     icon: TrendingDown,
     activeClass: 'bg-rose-500/15 border-rose-400 text-rose-200',
   },
 ];
+
+function parseOptionalMetric(raw: string): number | undefined {
+  const cleaned = raw.trim().replace(/[,_\s]+/g, '');
+  if (!cleaned) return undefined;
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined;
+}
 
 export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = ({
   script,
@@ -64,10 +87,26 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
       ? String(existing.followersGained)
       : ''
   );
+  const [savesInput, setSavesInput] = useState(
+    typeof existing?.saves === 'number' && existing.saves > 0 ? String(existing.saves) : ''
+  );
+  const [sharesInput, setSharesInput] = useState(
+    typeof existing?.shares === 'number' && existing.shares > 0 ? String(existing.shares) : ''
+  );
   const [lesson, setLesson] = useState(existing?.lesson || '');
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [learnedTakeaway, setLearnedTakeaway] = useState<string | null>(null);
+  const [savedLocallyOnly, setSavedLocallyOnly] = useState(false);
+
+  const hookContext = useMemo(() => {
+    if (!script) return null;
+    return {
+      hookText: extractPrimaryHookText(script),
+      hookPattern: classifyScriptHookPattern(script),
+      formatLabel: getScriptFormatLabel(script),
+    };
+  }, [script]);
 
   useEffect(() => {
     if (!script) return;
@@ -83,9 +122,12 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
         ? String(prev.followersGained)
         : ''
     );
+    setSavesInput(typeof prev?.saves === 'number' && prev.saves > 0 ? String(prev.saves) : '');
+    setSharesInput(typeof prev?.shares === 'number' && prev.shares > 0 ? String(prev.shares) : '');
     setLesson(prev?.lesson || '');
     setErrorMessage(null);
     setLearnedTakeaway(null);
+    setSavedLocallyOnly(false);
   }, [script?.id]);
 
   useEffect(() => {
@@ -102,24 +144,36 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
 
   if (!script) return null;
 
+  const quickChips = QUICK_CHECKIN_LESSON_CHIPS[outcome];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
     setIsSaving(true);
     setErrorMessage(null);
+    setSavedLocallyOnly(false);
 
-    const parsedViews = viewsInput.trim() ? Number(viewsInput.replace(/[,_\s]+/g, '')) : undefined;
-    const parsedFollowers = followersInput.trim()
-      ? Number(followersInput.replace(/[,_\s]+/g, ''))
-      : undefined;
+    const parsedViews = parseOptionalMetric(viewsInput);
+    const parsedFollowers = parseOptionalMetric(followersInput);
+    const parsedSaves = parseOptionalMetric(savesInput);
+    const parsedShares = parseOptionalMetric(sharesInput);
 
-    const firstBeat = script.timeline?.[0];
-    const hookText =
-      firstBeat?.spokenScript || firstBeat?.voiceover || firstBeat?.onScreenText || script.title;
+    const hookText = hookContext?.hookText || script.title;
     const scriptText = (script.timeline || [])
       .map((b) => b.spokenScript || b.voiceover || b.onScreenText || b.visualCue)
       .filter(Boolean)
       .join('\n');
+
+    const fallbackLog: ScriptPerformanceLog = {
+      outcome,
+      ...(parsedViews !== undefined ? { views: parsedViews } : {}),
+      ...(parsedFollowers !== undefined ? { followersGained: parsedFollowers } : {}),
+      ...(parsedSaves !== undefined ? { saves: parsedSaves } : {}),
+      ...(parsedShares !== undefined ? { shares: parsedShares } : {}),
+      lesson: lesson.trim(),
+      metricsSource: 'manual',
+      loggedAt: new Date().toISOString(),
+    };
 
     try {
       const res = await aiFetch('/api/scripts/performance-checkin', {
@@ -132,8 +186,10 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
           scriptText,
           profileId: profileId || 'profile-primary',
           outcome,
-          views: Number.isFinite(parsedViews) ? parsedViews : undefined,
-          followersGained: Number.isFinite(parsedFollowers) ? parsedFollowers : undefined,
+          views: parsedViews,
+          followersGained: parsedFollowers,
+          saves: parsedSaves,
+          shares: parsedShares,
           lesson: lesson.trim(),
         }),
       });
@@ -142,18 +198,30 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
         voiceDnaTakeaway?: string;
         error?: string;
       };
+
+      if (res.status === 401) {
+        const localTakeaway =
+          lesson.trim() ||
+          `Logged ${hookContext?.hookPattern || 'hook'} result locally. Sign in anytime to sync rules into cloud Voice DNA.`;
+        setSavedLocallyOnly(true);
+        setLearnedTakeaway(localTakeaway);
+        onSaved(script, fallbackLog, localTakeaway);
+        emitEcosystemEvent('scripts:updated', {
+          source: 'post-publish-checkin',
+          scriptId: script.id,
+        });
+        return;
+      }
+
       if (!res.ok) {
         throw new Error(data.error || 'Could not log results right now.');
       }
 
-      const savedLog: ScriptPerformanceLog = data.performanceLog || {
-        outcome,
-        ...(Number.isFinite(parsedViews) ? { views: Math.round(parsedViews!) } : {}),
-        ...(Number.isFinite(parsedFollowers)
-          ? { followersGained: Math.round(parsedFollowers!) }
-          : {}),
-        lesson: lesson.trim(),
-        loggedAt: new Date().toISOString(),
+      const savedLog: ScriptPerformanceLog = {
+        ...fallbackLog,
+        ...(data.performanceLog || {}),
+        ...(parsedSaves !== undefined ? { saves: parsedSaves } : {}),
+        ...(parsedShares !== undefined ? { shares: parsedShares } : {}),
       };
       const takeaway =
         data.voiceDnaTakeaway ||
@@ -184,8 +252,8 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#10141A] border border-white/[0.12] shadow-2xl overflow-hidden">
-          <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-white/[0.08]">
+        <div className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#10141A] border border-white/[0.12] shadow-2xl overflow-hidden">
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/[0.08] shrink-0">
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-[#E89D3C]">
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -199,13 +267,41 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] -mr-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] -mr-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
+          <form
+            onSubmit={(e) => void handleSubmit(e)}
+            className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4"
+          >
+            {/* Opening Hook + Format Context */}
+            {hookContext && (
+              <div
+                data-testid="checkin-hook-context"
+                className="rounded-xl bg-[#0B0E11] border border-white/[0.08] p-3 space-y-1.5"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono">
+                  <span className="px-2 py-0.5 rounded bg-[#E89D3C]/15 border border-[#E89D3C]/35 text-[#F5B153]">
+                    {hookContext.hookPattern}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.09] text-[#CBD5E1]">
+                    {hookContext.formatLabel}
+                  </span>
+                </div>
+                {hookContext.hookText && (
+                  <p className="text-xs text-[#CBD5E1] leading-snug line-clamp-2">
+                    <span className="text-[#64748B] font-mono uppercase text-[10px] mr-1.5">
+                      Beat 1:
+                    </span>
+                    &ldquo;{hookContext.hookText}&rdquo;
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* 1. One-tap Outcome */}
             <div className="space-y-2">
               <span className="block text-xs font-medium text-[#CBD5E1]">
@@ -230,7 +326,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                     >
                       <div className="inline-flex items-center gap-1.5 text-xs font-semibold">
                         <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{opt.label}</span>
+                        <span className="truncate">{opt.label}</span>
                       </div>
                       <span className="text-[10.5px] leading-snug opacity-80 line-clamp-2">
                         {opt.hint}
@@ -241,8 +337,8 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
               </div>
             </div>
 
-            {/* 2. Optional Quick Metrics */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* 2. Quick 2x2 Metrics Grid */}
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               <div className="space-y-1">
                 <label htmlFor="checkin-views" className="block text-xs font-medium text-[#CBD5E1]">
                   Views <span className="text-[#64748B]">(optional)</span>
@@ -255,7 +351,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   value={viewsInput}
                   onChange={(e) => setViewsInput(e.target.value)}
                   placeholder="e.g. 42000"
-                  className="w-full min-h-[44px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
+                  className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
                 />
               </div>
               <div className="space-y-1">
@@ -273,15 +369,53 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   value={followersInput}
                   onChange={(e) => setFollowersInput(e.target.value)}
                   placeholder="e.g. 180"
-                  className="w-full min-h-[44px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
+                  className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="checkin-saves"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#CBD5E1]"
+                >
+                  <Bookmark className="w-3 h-3 text-[#E89D3C]" aria-hidden="true" />
+                  <span>Saves</span>
+                </label>
+                <input
+                  id="checkin-saves"
+                  data-testid="checkin-saves-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={savesInput}
+                  onChange={(e) => setSavesInput(e.target.value)}
+                  placeholder="e.g. 920"
+                  className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="checkin-shares"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#CBD5E1]"
+                >
+                  <Share2 className="w-3 h-3 text-[#7DE3ED]" aria-hidden="true" />
+                  <span>Shares</span>
+                </label>
+                <input
+                  id="checkin-shares"
+                  data-testid="checkin-shares-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={sharesInput}
+                  onChange={(e) => setSharesInput(e.target.value)}
+                  placeholder="e.g. 240"
+                  className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
                 />
               </div>
             </div>
 
-            {/* 3. One-Line Lesson for Voice DNA */}
-            <div className="space-y-1">
+            {/* 3. One-Line Lesson + Outcome-Specific 1-Tap Quick Chips */}
+            <div className="space-y-2">
               <label htmlFor="checkin-lesson" className="block text-xs font-medium text-[#CBD5E1]">
-                What worked or fell flat? <span className="text-[#64748B]">(trains Voice DNA)</span>
+                What worked or fell flat? <span className="text-[#64748B]">(trains AI Playbook)</span>
               </label>
               <input
                 id="checkin-lesson"
@@ -290,8 +424,30 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                 value={lesson}
                 onChange={(e) => setLesson(e.target.value)}
                 placeholder="e.g. Direct 2-second contrarian hook doubled saves"
-                className="w-full min-h-[44px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm text-white placeholder-[#52606D] outline-none"
+                className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#E89D3C] px-3 text-sm text-white placeholder-[#52606D] outline-none"
               />
+              <div
+                data-testid="checkin-quick-lesson-chips"
+                className="flex flex-wrap gap-1.5 pt-0.5"
+              >
+                {quickChips.map((chip) => {
+                  const selected = lesson.trim() === chip;
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setLesson(chip)}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] leading-snug text-left transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#E89D3C]/20 border-[#E89D3C]/50 text-[#FDE3C2]'
+                          : 'bg-[#0B0E11] border-white/[0.08] text-[#94A3B8] hover:text-white hover:border-white/[0.2]'
+                      }`}
+                    >
+                      + {chip}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {errorMessage && (
@@ -306,11 +462,23 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
             {learnedTakeaway && (
               <div
                 data-testid="checkin-learned-banner"
-                className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 space-y-1"
+                className={`rounded-xl px-3.5 py-2.5 space-y-1 border ${
+                  savedLocallyOnly
+                    ? 'bg-amber-500/10 border-[#E89D3C]/35'
+                    : 'bg-emerald-500/10 border-emerald-500/30'
+                }`}
               >
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-300">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider ${
+                    savedLocallyOnly ? 'text-[#F5B153]' : 'text-emerald-300'
+                  }`}
+                >
                   <Check className="w-3.5 h-3.5" />
-                  <span>Voice DNA Updated</span>
+                  <span>
+                    {savedLocallyOnly
+                      ? 'Saved Locally · Sign In to Sync Cloud Voice DNA'
+                      : 'Voice DNA & Playbook Updated'}
+                  </span>
                 </div>
                 <p className="text-xs text-[#E2E8F0] leading-relaxed">{learnedTakeaway}</p>
               </div>
@@ -336,7 +504,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  <span>{isSaving ? 'Training Voice DNA...' : 'Save & Train Voice DNA'}</span>
+                  <span>{isSaving ? 'Training Playbook...' : 'Save Result & Train Playbook'}</span>
                 </button>
               )}
             </div>

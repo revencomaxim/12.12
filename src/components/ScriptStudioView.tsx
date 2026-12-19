@@ -80,6 +80,8 @@ import {
 } from '../utils/agentScriptPipelineUtils';
 import { ScriptStudioDesktopCanvas } from './ScriptStudioDesktopCanvas';
 import { ScriptStudioDesktopInspector } from './ScriptStudioDesktopInspector';
+import { ViralHookAdaptationBar } from './ViralHookAdaptationBar';
+import { applyViralHookToScript } from '../utils/reelToScriptExpressModel';
 import { MobileSheet } from './layout/MobileSheet';
 import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { VisualKitSummary } from './visual-studio/types';
@@ -3889,7 +3891,25 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       </div>
                     </section>
                   ) : (
-                    <ScriptStudioDesktopCanvas
+                    <div className="space-y-3 min-w-0">
+                      <ViralHookAdaptationBar
+                        script={activeScript}
+                        nicheSummary={activeScript.category || activeStyle?.name || ''}
+                        isGeneratingHooks={isGeneratingHooks}
+                        onApplyHookToBeatOne={(spokenHook, onScreenText) => {
+                          onUpdateScript(
+                            applyViralHookToScript(activeScript, {
+                              spokenHook,
+                              onScreenText,
+                            })
+                          );
+                        }}
+                        onRefreshHooksWithAi={() => void handleGenerateTextHooks()}
+                        onStartFilmingMode={
+                          onStartFilmingMode ? () => onStartFilmingMode(activeScript.id) : undefined
+                        }
+                      />
+                      <ScriptStudioDesktopCanvas
                       script={activeScript}
                       canvasMode={desktopCanvasMode}
                       activeFormat={activeFormat}
@@ -3934,7 +3954,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       onOpenVideoEditor={
                         onOpenVideoEditor ? () => onOpenVideoEditor(activeScript.id) : undefined
                       }
+                      onStartFilmingMode={
+                        onStartFilmingMode ? () => onStartFilmingMode(activeScript.id) : undefined
+                      }
                     />
+                    </div>
                   )}
                 </div>
 
@@ -4646,6 +4670,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           stats={playbookStats}
           loading={playbookLoading}
           initialTab={playbookInitialTab}
+          scripts={scripts}
           onTogglePinRule={handleTogglePinRule}
           onEditRuleText={handleEditRuleText}
           onDeleteItem={(id) => handleDeletePlaybookItem(id)}

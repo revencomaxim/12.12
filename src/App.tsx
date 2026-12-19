@@ -633,6 +633,16 @@ const InstagramDmInboxView = lazyWithRetry(() =>
 const PipelineBoardSection = lazyWithRetry(() =>
   import('./components/PipelineBoardSection').then((m) => ({ default: m.PipelineBoardSection }))
 );
+const WeeklyContentPlannerView = lazyWithRetry(() =>
+  import('./components/WeeklyContentPlannerView').then((m) => ({
+    default: m.WeeklyContentPlannerView,
+  }))
+);
+const PerformancePlaybookHubView = lazyWithRetry(() =>
+  import('./components/PerformancePlaybookHubView').then((m) => ({
+    default: m.PerformancePlaybookHubView,
+  }))
+);
 const StudioSettingsModal = lazyWithRetry(() =>
   import('./components/StudioSettingsModal').then((m) => ({ default: m.StudioSettingsModal }))
 );
@@ -641,6 +651,9 @@ const FilmingModeModal = lazyWithRetry(() =>
 );
 const ScriptBriefInterviewModal = lazyWithRetry(() =>
   import('./components/ScriptBriefInterviewModal').then((m) => ({ default: m.ScriptBriefInterviewModal }))
+);
+const ReelToScriptExpressModal = lazyWithRetry(() =>
+  import('./components/ReelToScriptExpressModal').then((m) => ({ default: m.ReelToScriptExpressModal }))
 );
 const AiSkillTrainerModal = lazyWithRetry(() =>
   import('./components/AiSkillTrainerModal').then((m) => ({ default: m.AiSkillTrainerModal }))
@@ -1229,6 +1242,9 @@ export default function App() {
   const [storyboardPickerScriptId, setStoryboardPickerScriptId] = useState<string>('');
   const [pipelineMode, setPipelineMode] = useState<'shoot-board' | 'timeline'>(
     () => initialWorkspaceLocation.pipelineMode || 'shoot-board'
+  );
+  const [planSubView, setPlanSubView] = useState<'weekly' | 'shoot-board' | 'results' | 'timeline'>(() =>
+    initialWorkspaceLocation.pipelineMode === 'timeline' ? 'timeline' : 'weekly'
   );
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
@@ -2749,6 +2765,10 @@ export default function App() {
     mode: ScriptBriefMode;
     referenceReel: BriefReferenceReelInput | null;
     sourceReelItem?: GlobalReelItem | null;
+  } | null>(null);
+  const [expressReelModalState, setExpressReelModalState] = useState<{
+    isOpen: boolean;
+    sourceReel: GlobalReelItem | null;
   } | null>(null);
 
   const [creatorProfiles, setCreatorProfiles] = useState<CreatorProfileCollection>(() =>
@@ -14137,18 +14157,31 @@ export default function App() {
     </>
   );
 
-  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> Interactive Creative Brief Modal
+  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> 1-Click Reel-to-Script Express Handoff
   const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
+    setExpressReelModalState({
+      isOpen: true,
+      sourceReel: reel,
+    });
+  };
+
+  const handleOpenFullBriefForReel = (reel: GlobalReelItem | null) => {
     setScriptBriefModalState({
       isOpen: true,
-      mode: 'adapt_reference',
-      referenceReel: mapGlobalReelToBriefInput(reel),
+      mode: reel ? 'adapt_reference' : 'from_scratch',
+      referenceReel: reel ? mapGlobalReelToBriefInput(reel) : null,
       sourceReelItem: reel,
     });
   };
 
-  const handleBriefModalScriptGenerated = (rawScript: unknown) => {
-    const sourceReel = scriptBriefModalState?.sourceReelItem ?? null;
+  const handleBriefModalScriptGenerated = (
+    rawScript: unknown,
+    sourceReelOverride?: GlobalReelItem | null
+  ) => {
+    const sourceReel =
+      sourceReelOverride !== undefined
+        ? sourceReelOverride
+        : (scriptBriefModalState?.sourceReelItem ?? null);
     const finalScript = normalizeGeneratedScriptForStudio(rawScript, {
       existingCount: savedScriptsRef.current.filter((s) => !s.archived).length,
       seriesTotal: productionSettingsRef.current.seriesTotal || 30,
@@ -14471,6 +14504,9 @@ export default function App() {
         }
       }}
       onStartTour={() => setProductTourOpen(true)}
+      onLaunchExpressReelToScript={() =>
+        setExpressReelModalState({ isOpen: true, sourceReel: null })
+      }
     />
   );
 
@@ -16382,40 +16418,96 @@ export default function App() {
             04 PIPELINE · SHOOT BOARD & TIMELINE / CALENDAR
             ============================================================ */}
         {activeSection === 'pipeline' && (
-          <div key={`pipeline-${pipelineMode}`} className="animate-view-enter">
-            {/* Unified Plan view switcher (Desktop & Mobile): Production Board | Content Calendar */}
-            <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <div key={`pipeline-${planSubView}-${pipelineMode}`} className="animate-view-enter">
+            {/* Unified Plan view switcher (Desktop & Mobile): Weekly Schedule | Production Board | Results & Hooks | Month & Pulse */}
+            <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               <button
                 type="button"
-                data-testid="pipeline-mode-board"
-                onClick={() =>
-                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' })
-                }
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  pipelineMode === 'shoot-board'
+                data-testid="pipeline-mode-weekly"
+                onClick={() => {
+                  setPlanSubView('weekly');
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+                }}
+                className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  planSubView === 'weekly'
                     ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                Production Board
+                <span className="sm:hidden">Weekly</span>
+                <span className="hidden sm:inline">Weekly Schedule</span>
+              </button>
+              <button
+                type="button"
+                data-testid="pipeline-mode-board"
+                onClick={() => {
+                  setPlanSubView('shoot-board');
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+                }}
+                className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  planSubView === 'shoot-board'
+                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
+                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                <span className="sm:hidden">Board</span>
+                <span className="hidden sm:inline">Production Board</span>
+              </button>
+              <button
+                type="button"
+                data-testid="pipeline-mode-results"
+                onClick={() => {
+                  setPlanSubView('results');
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+                }}
+                className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  planSubView === 'results'
+                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
+                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                <span className="sm:hidden">Results</span>
+                <span className="hidden sm:inline">Results &amp; Hooks</span>
               </button>
               <button
                 type="button"
                 data-testid="pipeline-mode-timeline"
-                onClick={() =>
-                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'timeline' })
-                }
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  pipelineMode === 'timeline'
+                onClick={() => {
+                  setPlanSubView('timeline');
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'timeline' });
+                }}
+                className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  planSubView === 'timeline'
                     ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                Content Calendar
+                <span className="sm:hidden">Month</span>
+                <span className="hidden sm:inline">Month &amp; Pulse</span>
               </button>
             </div>
 
-            {pipelineMode === 'shoot-board' ? (
+            {planSubView === 'weekly' ? (
+              <WeeklyContentPlannerView
+                calendarTasks={calendarTasks}
+                scripts={savedScripts}
+                weekStreak={consistencyStats.weekStreak}
+                onCreateCalendarTask={handleCreateCalendarTask}
+                onUpdateCalendarTask={handleUpdateCalendarTask}
+                onDeleteCalendarTask={handleDeleteCalendarTask}
+                onOpenScript={(scriptId) => {
+                  handleSelectScript(scriptId, true);
+                  navigateTab('studio', { studioScreen: 'editor' });
+                }}
+                onStartFilmingScript={(scriptId) => {
+                  handleSelectScript(scriptId);
+                  setFilmingScriptId(scriptId);
+                }}
+                onOpenQuickCreateScript={() =>
+                  setExpressReelModalState({ isOpen: true, sourceReel: null })
+                }
+              />
+            ) : planSubView === 'shoot-board' ? (
               <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
                 <PipelineBoardSection
                   scripts={savedScripts.filter((s) => !s.archived)}
@@ -16452,6 +16544,25 @@ export default function App() {
                   onAdvanceCarouselStage={handleAdvanceCarouselStage}
                 />
               </div>
+            ) : planSubView === 'results' ? (
+              <PerformancePlaybookHubView
+                scripts={savedScripts}
+                activeProfileId={activeCreatorProfileRecord?.id}
+                onSaveScriptPerformanceLog={(script, log) =>
+                  handleUpdateScript({
+                    ...script,
+                    performanceLog: log,
+                    updatedAt: new Date().toISOString(),
+                  })
+                }
+                onOpenScript={(scriptId) => {
+                  handleSelectScript(scriptId, true);
+                  navigateTab('studio', { studioScreen: 'editor' });
+                }}
+                onOpenQuickCreateScript={() =>
+                  setExpressReelModalState({ isOpen: true, sourceReel: null })
+                }
+              />
             ) : (
               <HomeDashboardView
                 notes={ideaNotes}
@@ -17036,6 +17147,76 @@ export default function App() {
             referenceReel={scriptBriefModalState?.referenceReel || null}
             onClose={() => setScriptBriefModalState(null)}
             onScriptGenerated={handleBriefModalScriptGenerated}
+          />
+        </Suspense>
+      )}
+
+      {Boolean(expressReelModalState?.isOpen) && (
+        <Suspense fallback={null}>
+          <ReelToScriptExpressModal
+            isOpen={Boolean(expressReelModalState?.isOpen)}
+            sourceReel={expressReelModalState?.sourceReel ?? null}
+            profileId={activeCreatorProfileRecord?.id || 'default'}
+            hasActiveApiSession={Boolean(googleUser || guestSession)}
+            creatorDna={{
+              brandName:
+                activeCreatorProfileRecord?.brandIdentity?.brandName ||
+                activeCreatorProfileRecord?.name ||
+                creatorNervousSystemCtx.brandName ||
+                '',
+              handle:
+                activeCreatorProfileRecord?.instagramHandle ||
+                creatorNervousSystemCtx.creatorHandle ||
+                creatorProfile?.instagramHandle ||
+                '',
+              primaryNiche:
+                activeCreatorProfileRecord?.niche ||
+                creatorNervousSystemCtx.niche ||
+                '',
+              secondaryNiches: activeCreatorProfileRecord?.secondaryNiches || [],
+              targetAudience:
+                activeCreatorProfileRecord?.brandIdentity?.targetAudience ||
+                creatorNervousSystemCtx.targetAudience ||
+                '',
+              coreOffers:
+                activeCreatorProfileRecord?.brandIdentity?.coreOffers ||
+                creatorNervousSystemCtx.offer ||
+                '',
+              toneOfVoice:
+                activeCreatorProfileRecord?.brandIdentity?.toneOfVoice ||
+                creatorNervousSystemCtx.voiceAndTone ||
+                '',
+              visualVibe:
+                activeCreatorProfileRecord?.brandIdentity?.visualVibe ||
+                activeCreatorProfileRecord?.brandIdentity?.positioning ||
+                '',
+              gearFormat:
+                creatorNervousSystemCtx.gearSummary ||
+                [
+                  activePersonalization?.gearFormat?.cameraBody,
+                  activePersonalization?.gearFormat?.primaryLens,
+                  activePersonalization?.gearFormat?.lightingStyle,
+                  activePersonalization?.gearFormat?.primaryFormat,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              contentOutputLanguage:
+                activePersonalization?.identityVoice?.contentOutputLanguage ||
+                creatorNervousSystemCtx.contentOutputLanguage ||
+                'English',
+              tabooWords:
+                activePersonalization?.identityVoice?.tabooWords ||
+                creatorNervousSystemCtx.tabooWords ||
+                [],
+              dislikedFormats: activeCreatorProfileRecord?.dislikedFormats || [],
+              dislikedStyles: activeCreatorProfileRecord?.dislikedStyles || [],
+              dislikedArchetypes: activeCreatorProfileRecord?.dislikedArchetypes || [],
+            }}
+            onClose={() => setExpressReelModalState(null)}
+            onScriptGenerated={(rawScript, usedReel) =>
+              handleBriefModalScriptGenerated(rawScript, usedReel)
+            }
+            onCustomizeFullBrief={(reel) => handleOpenFullBriefForReel(reel)}
           />
         </Suspense>
       )}

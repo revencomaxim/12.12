@@ -1,0 +1,1011 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  FileText,
+  Flame,
+  Plus,
+  Scissors,
+  Send,
+  Sparkles,
+  Trash2,
+  Video,
+  X,
+} from 'lucide-react';
+import type {
+  CalendarPlanCategory,
+  CalendarPlanItem,
+  IdeaNotePriority,
+  ScriptBlueprint,
+} from '../types/script';
+import { getScriptStage } from '../utils/workflowUtils';
+import {
+  buildAutoWeeklyPlanProposals,
+  computeWeeklyConsistencySummary,
+  formatLocalDateKey,
+  formatWeekRangeLabel,
+  getShiftedDateKeyInWeek,
+  getWeekDaysForOffset,
+  pickTodayFocusItem,
+  readWeeklyPostTarget,
+  writeWeeklyPostTarget,
+  type WeekDaySlot,
+} from '../utils/weeklyPlanModel';
+
+export interface WeeklyContentPlannerViewProps {
+  calendarTasks: CalendarPlanItem[];
+  scripts: ScriptBlueprint[];
+  weekStreak: number;
+  onCreateCalendarTask: (payload: {
+    dateKey: string;
+    title: string;
+    notes?: string;
+    category: CalendarPlanCategory;
+    priority: IdeaNotePriority;
+    linkedScriptId?: string;
+  }) => void;
+  onUpdateCalendarTask: (taskId: string, patch: Partial<CalendarPlanItem>) => void;
+  onDeleteCalendarTask: (taskId: string) => void;
+  onOpenScript: (scriptId: string) => void;
+  onStartFilmingScript: (scriptId: string) => void;
+  onOpenQuickCreateScript?: () => void;
+}
+
+const CATEGORY_META: Record<
+  CalendarPlanCategory,
+  {
+    label: string;
+    badgeClass: string;
+    dotClass: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  film: {
+    label: 'Film',
+    badgeClass: 'bg-[#E89D3C]/15 text-[#F5B153] border-[#E89D3C]/40',
+    dotClass: 'bg-[#E89D3C]',
+    icon: Video,
+  },
+  post: {
+    label: 'Post',
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+    dotClass: 'bg-emerald-400',
+    icon: Send,
+  },
+  edit: {
+    label: 'Edit',
+    badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/40',
+    dotClass: 'bg-violet-400',
+    icon: Scissors,
+  },
+  script: {
+    label: 'Script',
+    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+    dotClass: 'bg-sky-400',
+    icon: FileText,
+  },
+  task: {
+    label: 'Task',
+    badgeClass: 'bg-white/[0.08] text-[#CBD5E1] border-white/[0.14]',
+    dotClass: 'bg-[#94A3B8]',
+    icon: Clapperboard,
+  },
+};
+
+const TARGET_PRESETS = [3, 4, 5, 7];
+
+export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> = ({
+  calendarTasks,
+  scripts,
+  weekStreak,
+  onCreateCalendarTask,
+  onUpdateCalendarTask,
+  onDeleteCalendarTask,
+  onOpenScript,
+  onStartFilmingScript,
+  onOpenQuickCreateScript,
+}) => {
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [weeklyPostTarget, setWeeklyPostTarget] = useState<number>(() => readWeeklyPostTarget());
+  const [selectedMobileDayIndex, setSelectedMobileDayIndex] = useState<number>(() => {
+    const todayJs = new Date().getDay();
+    return todayJs === 0 ? 6 : todayJs - 1;
+  });
+
+  // Inline quick-add composer state
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerDateKey, setComposerDateKey] = useState<string>(() =>
+    formatLocalDateKey(new Date())
+  );
+  const [composerCategory, setComposerCategory] = useState<CalendarPlanCategory>('film');
+  const [composerTitle, setComposerTitle] = useState('');
+  const [composerNotes, setComposerNotes] = useState('');
+  const [composerLinkedScriptId, setComposerLinkedScriptId] = useState('');
+  const [autoPlanBanner, setAutoPlanBanner] = useState<string | null>(null);
+
+  const todayDateKey = useMemo(() => formatLocalDateKey(new Date()), []);
+  const weekDays = useMemo(() => getWeekDaysForOffset(new Date(), weekOffset), [weekOffset]);
+  const weekRangeLabel = useMemo(() => formatWeekRangeLabel(weekDays), [weekDays]);
+
+  const activeScripts = useMemo(
+    () => scripts.filter((s) => !s.archived),
+    [scripts]
+  );
+
+  const scriptById = useMemo(() => {
+    const map = new Map<string, ScriptBlueprint>();
+    for (const s of activeScripts) map.set(s.id, s);
+    return map;
+  }, [activeScripts]);
+
+  const tasksByDate = useMemo(() => {
+    const map = new Map<string, CalendarPlanItem[]>();
+    for (const day of weekDays) map.set(day.dateKey, []);
+    const categoryOrder: Record<CalendarPlanCategory, number> = {
+      film: 0,
+      edit: 1,
+      script: 2,
+      post: 3,
+      task: 4,
+    };
+    for (const task of calendarTasks) {
+      const bucket = map.get(task.dateKey);
+      if (bucket) bucket.push(task);
+    }
+    for (const bucket of map.values()) {
+      bucket.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        return (categoryOrder[a.category] ?? 9) - (categoryOrder[b.category] ?? 9);
+      });
+    }
+    return map;
+  }, [calendarTasks, weekDays]);
+
+  const consistency = useMemo(
+    () => computeWeeklyConsistencySummary(calendarTasks, weekDays, weeklyPostTarget),
+    [calendarTasks, weekDays, weeklyPostTarget]
+  );
+
+  const todayFocus = useMemo(
+    () => pickTodayFocusItem(calendarTasks, activeScripts, todayDateKey),
+    [calendarTasks, activeScripts, todayDateKey]
+  );
+
+  // Scripts not yet scheduled in this displayed week
+  const unscheduledScripts = useMemo(() => {
+    const weekKeys = new Set(weekDays.map((d) => d.dateKey));
+    const scheduledScriptIds = new Set(
+      calendarTasks
+        .filter((t) => weekKeys.has(t.dateKey) && t.linkedScriptId)
+        .map((t) => t.linkedScriptId)
+    );
+    return activeScripts
+      .filter((s) => getScriptStage(s) !== 'posted' && !scheduledScriptIds.has(s.id))
+      .slice(0, 6);
+  }, [activeScripts, calendarTasks, weekDays]);
+
+  const selectedMobileDay: WeekDaySlot =
+    weekDays[selectedMobileDayIndex] || weekDays.find((d) => d.isToday) || weekDays[0];
+
+  const handleChangeTarget = (nextTarget: number) => {
+    setWeeklyPostTarget(writeWeeklyPostTarget(nextTarget));
+  };
+
+  const openComposerForDay = (dateKey: string, defaultCategory: CalendarPlanCategory = 'film') => {
+    setComposerDateKey(dateKey);
+    setComposerCategory(defaultCategory);
+    setComposerTitle('');
+    setComposerNotes('');
+    setComposerLinkedScriptId('');
+    setComposerOpen(true);
+  };
+
+  const handleSubmitComposer = (e: React.FormEvent) => {
+    e.preventDefault();
+    const linked = composerLinkedScriptId ? scriptById.get(composerLinkedScriptId) : undefined;
+    const prefix = CATEGORY_META[composerCategory].label;
+    const resolvedTitle =
+      composerTitle.trim() ||
+      (linked ? `${prefix}: ${linked.title}` : `${prefix} Session`);
+    onCreateCalendarTask({
+      dateKey: composerDateKey,
+      title: resolvedTitle,
+      notes: composerNotes.trim() || undefined,
+      category: composerCategory,
+      priority: composerCategory === 'post' || composerCategory === 'film' ? 'important' : 'normal',
+      linkedScriptId: linked?.id,
+    });
+    setComposerOpen(false);
+    setComposerTitle('');
+    setComposerNotes('');
+    setComposerLinkedScriptId('');
+  };
+
+  const handleAutoPlanWeek = () => {
+    const proposals = buildAutoWeeklyPlanProposals(
+      activeScripts,
+      calendarTasks,
+      weekDays,
+      weeklyPostTarget
+    );
+    if (proposals.length === 0) {
+      setAutoPlanBanner(
+        `Your week already covers your ${weeklyPostTarget}-post goal. Adjust the target above to add more slots.`
+      );
+      window.setTimeout(() => setAutoPlanBanner(null), 4000);
+      return;
+    }
+    for (const p of proposals) {
+      onCreateCalendarTask(p);
+    }
+    setAutoPlanBanner(
+      `Added ${proposals.length} Film & Post blocks across ${weekRangeLabel} to hit your ${weeklyPostTarget}/wk target.`
+    );
+    window.setTimeout(() => setAutoPlanBanner(null), 4500);
+  };
+
+  const handleQuickScheduleScript = (
+    script: ScriptBlueprint,
+    category: 'film' | 'post',
+    targetDateKey: string
+  ) => {
+    const label = category === 'film' ? 'Film' : 'Post';
+    onCreateCalendarTask({
+      dateKey: targetDateKey,
+      title: `${label}: ${script.title}`,
+      notes:
+        category === 'film'
+          ? `Target ${script.targetLength || '~35s'} · Open Teleprompter when ready.`
+          : 'Publish short and reply to early comments.',
+      category,
+      priority: 'important',
+      linkedScriptId: script.id,
+    });
+  };
+
+  const handleTodayFocusAction = () => {
+    if (todayFocus.kind === 'task' && todayFocus.task) {
+      if (todayFocus.task.category === 'film' && todayFocus.script) {
+        onStartFilmingScript(todayFocus.script.id);
+      } else if (todayFocus.script) {
+        onOpenScript(todayFocus.script.id);
+      } else {
+        onUpdateCalendarTask(todayFocus.task.id, { completed: true });
+      }
+      return;
+    }
+    if (todayFocus.kind === 'unscheduled_script' && todayFocus.script) {
+      const stage = getScriptStage(todayFocus.script);
+      handleQuickScheduleScript(
+        todayFocus.script,
+        stage === 'edited' ? 'post' : 'film',
+        todayDateKey
+      );
+      return;
+    }
+    handleAutoPlanWeek();
+  };
+
+  const renderTaskCard = (task: CalendarPlanItem, compact: boolean) => {
+    const meta = CATEGORY_META[task.category] || CATEGORY_META.task;
+    const Icon = meta.icon;
+    const linkedScript = task.linkedScriptId ? scriptById.get(task.linkedScriptId) : undefined;
+    const prevDateKey = getShiftedDateKeyInWeek(task.dateKey, -1, weekDays);
+    const nextDateKey = getShiftedDateKeyInWeek(task.dateKey, 1, weekDays);
+
+    return (
+      <div
+        key={task.id}
+        data-testid={`weekly-task-card-${task.id}`}
+        className={`rounded-xl border transition-colors ${
+          compact ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'
+        } ${
+          task.completed
+            ? 'bg-[#0B0D10]/70 border-emerald-500/25 opacity-75'
+            : 'bg-[#0B0D10] border-white/[0.09] hover:border-white/[0.18]'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <button
+            type="button"
+            data-testid={`weekly-task-toggle-${task.id}`}
+            onClick={() => onUpdateCalendarTask(task.id, { completed: !task.completed })}
+            aria-label={task.completed ? `Mark ${task.title} incomplete` : `Mark ${task.title} complete`}
+            className={`mt-0.5 flex items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
+              compact ? 'w-5 h-5' : 'w-6 h-6'
+            } ${
+              task.completed
+                ? 'bg-emerald-500 border-emerald-400 text-[#0B0D10]'
+                : 'border-white/[0.22] hover:border-[#E89D3C] text-transparent'
+            }`}
+          >
+            <Check className="w-3.5 h-3.5 stroke-[3]" />
+          </button>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] ${meta.badgeClass}`}
+              >
+                <Icon className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                <span>{meta.label}</span>
+              </span>
+            </div>
+            <div
+              className={`font-medium leading-snug mt-1 ${
+                compact ? 'text-[12px]' : 'text-[13.5px]'
+              } ${task.completed ? 'line-through text-[#64748B]' : 'text-[#F8FAFC]'}`}
+            >
+              {task.title}
+            </div>
+            {!compact && task.notes && (
+              <p className="text-[11.5px] text-[#94A3B8] leading-snug mt-1">{task.notes}</p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onDeleteCalendarTask(task.id)}
+            aria-label={`Delete ${task.title}`}
+            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[#64748B] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Action Row: Script / Teleprompter Deep Links + Day Shift */}
+        <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/[0.06]">
+          <div className="flex items-center gap-1 min-w-0">
+            {linkedScript ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenScript(linkedScript.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.03] hover:border-[#E89D3C]/50 text-[#CBD5E1] hover:text-[#F8FAFC] font-medium transition-colors cursor-pointer ${
+                    compact ? 'px-2 h-6 text-[10.5px]' : 'px-2.5 min-h-[34px] text-[11.5px]'
+                  }`}
+                >
+                  <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Script</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartFilmingScript(linkedScript.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg bg-[#E89D3C]/16 hover:bg-[#E89D3C]/25 border border-[#E89D3C]/40 text-[#F5B153] font-semibold transition-colors cursor-pointer ${
+                    compact ? 'px-2 h-6 text-[10.5px]' : 'px-2.5 min-h-[34px] text-[11.5px]'
+                  }`}
+                >
+                  <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Film</span>
+                </button>
+              </>
+            ) : (
+              <span className="text-[10.5px] text-[#64748B] whitespace-nowrap">
+                {task.completed ? 'Done' : compact ? 'Move' : 'Check when done'}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              disabled={!prevDateKey}
+              onClick={() => prevDateKey && onUpdateCalendarTask(task.id, { dateKey: prevDateKey })}
+              aria-label="Move to previous day"
+              title="Move to previous day"
+              className={`inline-flex items-center justify-center rounded-md border border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.2] transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
+                compact ? 'w-6 h-6' : 'w-8 h-8'
+              }`}
+            >
+              <ArrowLeft className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              disabled={!nextDateKey}
+              onClick={() => nextDateKey && onUpdateCalendarTask(task.id, { dateKey: nextDateKey })}
+              aria-label="Move to next day"
+              title="Move to next day"
+              className={`inline-flex items-center justify-center rounded-md border border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.2] transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
+                compact ? 'w-6 h-6' : 'w-8 h-8'
+              }`}
+            >
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      data-testid="weekly-content-planner"
+      className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 space-y-4 min-w-0"
+    >
+      {/* 1. Weekly Consistency Header + Controls */}
+      <section
+        aria-label="Weekly posting consistency header"
+        className="rounded-2xl border border-white/[0.09] bg-[#111419] p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#E89D3C]">
+                <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Weekly Film &amp; Post Schedule</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 font-mono text-[10.5px] font-semibold text-[#F5B153]">
+                <Flame className="w-3 h-3" aria-hidden="true" />
+                <span>{weekStreak}w streak</span>
+              </span>
+            </div>
+            <h1 className="text-[18px] sm:text-[21px] font-semibold tracking-tight text-[#F8FAFC] leading-snug">
+              {consistency.statusHeadline}
+            </h1>
+            <p className="text-[12.5px] text-[#94A3B8] leading-snug">
+              {consistency.statusSubline}
+            </p>
+          </div>
+
+          {/* Week Switcher + Auto-Plan CTA */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center rounded-xl border border-white/[0.1] bg-[#0B0D10] p-0.5">
+              <button
+                type="button"
+                data-testid="weekly-prev-week-btn"
+                onClick={() => setWeekOffset((v) => v - 1)}
+                aria-label="Previous week"
+                className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.05] cursor-pointer transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span
+                data-testid="weekly-range-label"
+                className="px-2.5 font-mono text-[11.5px] font-semibold text-[#F8FAFC] whitespace-nowrap"
+              >
+                {weekRangeLabel}
+              </span>
+              <button
+                type="button"
+                data-testid="weekly-next-week-btn"
+                onClick={() => setWeekOffset((v) => v + 1)}
+                aria-label="Next week"
+                className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.05] cursor-pointer transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {weekOffset !== 0 && (
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className="min-h-[38px] px-3 rounded-xl border border-white/[0.1] bg-[#0B0D10] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] cursor-pointer"
+              >
+                This Week
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="weekly-auto-plan-btn"
+              onClick={handleAutoPlanWeek}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Auto-Plan Week</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="weekly-add-block-btn"
+              onClick={() => openComposerForDay(selectedMobileDay.dateKey, 'film')}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-white/[0.12] bg-[#0B0D10] hover:border-[#E89D3C]/50 text-xs font-medium text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+              <span>Add Block</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Weekly Target & Progress Meter */}
+        <div className="pt-3 border-t border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
+                <span className="text-[#F8FAFC] font-semibold">
+                  Posts: {consistency.postsCompleted}/{consistency.weeklyPostTarget} done
+                </span>
+                <span className="text-[#94A3B8]">
+                  Scheduled: {consistency.postsScheduled}/{consistency.weeklyPostTarget}
+                </span>
+                <span className="text-[#94A3B8]">
+                  Film blocks: {consistency.filmsCompleted}/{consistency.filmsScheduled}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] font-semibold text-[#F5B153] tabular-nums">
+                {consistency.consistencyPct}% on track
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-white/[0.07] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#E89D3C] to-emerald-400 transition-[width] duration-300"
+                style={{ width: `${consistency.consistencyPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] text-[#8D99A6] whitespace-nowrap">Weekly goal:</span>
+            <div className="inline-flex items-center rounded-lg bg-[#0B0D10] border border-white/[0.09] p-0.5">
+              {TARGET_PRESETS.map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  data-testid={`weekly-target-${num}`}
+                  onClick={() => handleChangeTarget(num)}
+                  className={`min-h-[30px] px-2 rounded-md font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                    weeklyPostTarget === num
+                      ? 'bg-[#E89D3C] text-[#0B0D10]'
+                      : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {num}/wk
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {autoPlanBanner && (
+          <div
+            role="status"
+            data-testid="weekly-auto-plan-banner"
+            className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-200"
+          >
+            <span>{autoPlanBanner}</span>
+            <button
+              type="button"
+              onClick={() => setAutoPlanBanner(null)}
+              aria-label="Dismiss schedule notice"
+              className="text-emerald-200/80 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Today's Mission Spotlight Card */}
+      <section
+        data-testid="weekly-today-mission-card"
+        aria-label="Today's Focus"
+        className="rounded-2xl border border-[#E89D3C]/35 bg-gradient-to-r from-[#16130E] via-[#111419] to-[#111419] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="min-w-0 space-y-1">
+          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#F5B153]">
+            Today’s Next Move
+          </div>
+          <div className="text-[15px] font-semibold text-[#F8FAFC] leading-snug">
+            {todayFocus.headline}
+          </div>
+          <p className="text-[12px] text-[#94A3B8] leading-snug">{todayFocus.subline}</p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {todayFocus.kind === 'empty' && onOpenQuickCreateScript && (
+            <button
+              type="button"
+              onClick={onOpenQuickCreateScript}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border border-white/[0.12] bg-[#0B0D10] hover:border-[#E89D3C]/45 text-xs font-medium text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <span>60s Reel → Script</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="weekly-today-mission-cta"
+            onClick={handleTodayFocusAction}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <span>{todayFocus.ctaLabel}</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
+      {/* 3. Inline Quick Add Block Composer */}
+      {composerOpen && (
+        <form
+          data-testid="weekly-add-block-form"
+          onSubmit={handleSubmitComposer}
+          className="rounded-2xl border border-[#E89D3C]/45 bg-[#111419] p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.07em] text-[#F5B153]">
+              Schedule a Film or Post Block
+            </span>
+            <button
+              type="button"
+              onClick={() => setComposerOpen(false)}
+              aria-label="Close block form"
+              className="p-1.5 rounded-lg text-[#8D99A6] hover:text-[#F8FAFC] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* Category Picker */}
+            <div className="space-y-1.5">
+              <span className="block text-[11px] text-[#94A3B8]">Action Type</span>
+              <div className="flex flex-wrap gap-1.5">
+                {(['film', 'post', 'script', 'edit'] as CalendarPlanCategory[]).map((cat) => {
+                  const active = composerCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setComposerCategory(cat)}
+                      className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#E89D3C]/16 border-[#E89D3C]/65 text-[#F5B153]'
+                          : 'bg-[#0B0D10] border-white/[0.1] text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {CATEGORY_META[cat].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Day Selector */}
+            <div className="space-y-1.5">
+              <label htmlFor="weekly-composer-day" className="block text-[11px] text-[#94A3B8]">
+                Day of Week
+              </label>
+              <select
+                id="weekly-composer-day"
+                value={composerDateKey}
+                onChange={(e) => setComposerDateKey(e.target.value)}
+                className="w-full min-h-[42px] rounded-xl bg-[#0B0D10] border border-white/[0.12] px-3 text-xs text-[#F8FAFC] focus:border-[#E89D3C]/70 focus:outline-none"
+              >
+                {weekDays.map((d) => (
+                  <option key={d.dateKey} value={d.dateKey}>
+                    {d.dayLong} · {d.monthShort} {d.dayNum}
+                    {d.isToday ? ' (Today)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Optional Linked Script */}
+            <div className="space-y-1.5">
+              <label htmlFor="weekly-composer-script" className="block text-[11px] text-[#94A3B8]">
+                Link Script (optional)
+              </label>
+              <select
+                id="weekly-composer-script"
+                value={composerLinkedScriptId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setComposerLinkedScriptId(id);
+                  const found = scriptById.get(id);
+                  if (found && !composerTitle.trim()) {
+                    setComposerTitle(`${CATEGORY_META[composerCategory].label}: ${found.title}`);
+                  }
+                }}
+                className="w-full min-h-[42px] rounded-xl bg-[#0B0D10] border border-white/[0.12] px-3 text-xs text-[#F8FAFC] focus:border-[#E89D3C]/70 focus:outline-none"
+              >
+                <option value="">No linked script</option>
+                {activeScripts.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              type="text"
+              data-testid="weekly-composer-title-input"
+              value={composerTitle}
+              onChange={(e) => setComposerTitle(e.target.value)}
+              placeholder="e.g., Film 3-Second Hook Reel (2 takes)"
+              className="w-full min-h-[44px] rounded-xl bg-[#0B0D10] border border-white/[0.12] px-3.5 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#E89D3C]/70 focus:outline-none"
+            />
+            <input
+              type="text"
+              value={composerNotes}
+              onChange={(e) => setComposerNotes(e.target.value)}
+              placeholder="Optional note (e.g., shoot near window at 10am)"
+              className="w-full min-h-[44px] rounded-xl bg-[#0B0D10] border border-white/[0.12] px-3.5 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#E89D3C]/70 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setComposerOpen(false)}
+              className="min-h-[40px] px-3.5 rounded-xl border border-white/[0.1] text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              data-testid="weekly-composer-submit-btn"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold cursor-pointer"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Save to Schedule</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* 4A. DESKTOP (lg+): 7-Column Mon-Sun Weekly Schedule Grid */}
+      <div
+        data-testid="weekly-desktop-grid"
+        className="hidden lg:grid lg:grid-cols-7 gap-2.5 min-w-0 py-1"
+      >
+        {weekDays.map((day, idx) => {
+          const dayTasks = tasksByDate.get(day.dateKey) || [];
+          return (
+            <div
+              key={`${weekOffset}-${day.dateKey}`}
+              className="weekly-day-col-enter flex flex-col min-w-0"
+              style={{ '--weekly-col-delay': `${idx * 45}ms` } as React.CSSProperties}
+            >
+              <div
+                data-testid={`weekly-day-col-${day.dateKey}`}
+                className={`weekly-day-col-card flex-1 rounded-2xl border flex flex-col min-h-[270px] min-w-0 overflow-hidden ${
+                  day.isToday
+                    ? 'weekly-day-col-card--today bg-[#14171D] border-[#E89D3C]/55 shadow-[0_0_24px_rgba(232,157,60,0.08)]'
+                    : 'bg-[#111419] border-white/[0.08]'
+                }`}
+              >
+                {/* Day Column Header */}
+                <div
+                  className={`px-3 py-2.5 border-b flex items-center justify-between gap-1 ${
+                    day.isToday
+                      ? 'border-[#E89D3C]/30 bg-[#E89D3C]/[0.08]'
+                      : 'border-white/[0.06] bg-[#0D1015]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`font-mono text-[11px] font-semibold uppercase ${
+                          day.isToday ? 'text-[#F5B153]' : 'text-[#94A3B8]'
+                        }`}
+                      >
+                        {day.dayShort}
+                      </span>
+                      {day.isToday && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#E89D3C] text-[#0B0D10] font-mono text-[9px] font-bold uppercase">
+                          Today
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[13px] font-semibold text-[#F8FAFC] tabular-nums">
+                      {day.monthShort} {day.dayNum}
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10.5px] text-[#64748B] tabular-nums">
+                    {dayTasks.length}
+                  </span>
+                </div>
+
+                {/* Tasks Stack */}
+                <div className="flex-1 p-2 space-y-2">
+                  {dayTasks.length === 0 ? (
+                    <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-2 py-4">
+                      <span className="text-[11px] text-[#52606D]">Open day</span>
+                    </div>
+                  ) : (
+                    dayTasks.map((task) => renderTaskCard(task, true))
+                  )}
+                </div>
+
+                {/* Quick Add Day Footer */}
+                <div className="p-2 pt-0">
+                  <button
+                    type="button"
+                    onClick={() => openComposerForDay(day.dateKey, 'film')}
+                    className="w-full inline-flex items-center justify-center gap-1 min-h-[30px] rounded-lg border border-dashed border-white/[0.1] hover:border-[#E89D3C]/50 text-[11px] text-[#8D99A6] hover:text-[#F5B153] transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 4B. MOBILE & TABLET (< lg): 7-Day Selector Strip + Full-Width Day Agenda */}
+      <div data-testid="weekly-mobile-agenda" className="lg:hidden space-y-3 min-w-0">
+        {/* 7-Day Compact Selector Grid (zero horizontal overflow even at 360px!) */}
+        <div className="grid grid-cols-7 gap-1 min-w-0">
+          {weekDays.map((day, idx) => {
+            const dayTasks = tasksByDate.get(day.dateKey) || [];
+            const isSelected = day.dateKey === selectedMobileDay.dateKey;
+            const hasFilm = dayTasks.some((t) => t.category === 'film');
+            const hasPost = dayTasks.some((t) => t.category === 'post');
+            const hasOther = dayTasks.some((t) => t.category !== 'film' && t.category !== 'post');
+            return (
+              <button
+                key={day.dateKey}
+                type="button"
+                data-testid={`weekly-mobile-day-btn-${idx}`}
+                onClick={() => setSelectedMobileDayIndex(idx)}
+                className={`min-h-[58px] rounded-xl border flex flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 transition-colors cursor-pointer min-w-0 ${
+                  isSelected
+                    ? 'bg-[#E89D3C]/18 border-[#E89D3C]/75 text-[#F8FAFC]'
+                    : day.isToday
+                      ? 'bg-[#14171D] border-[#E89D3C]/35 text-[#F5B153]'
+                      : 'bg-[#111419] border-white/[0.08] text-[#94A3B8]'
+                }`}
+              >
+                <span className="font-mono text-[9.5px] uppercase leading-none">
+                  {day.dayShort.slice(0, 3)}
+                </span>
+                <span className="text-[13px] font-semibold tabular-nums leading-tight">
+                  {day.dayNum}
+                </span>
+                <span className="flex items-center gap-0.5 h-1.5">
+                  {hasFilm && <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />}
+                  {hasPost && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                  {hasOther && <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Day Full-Width Agenda Card */}
+        <div className="rounded-2xl border border-white/[0.09] bg-[#111419] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-[15px] font-semibold text-[#F8FAFC]">
+                  {selectedMobileDay.dayLong}, {selectedMobileDay.monthShort} {selectedMobileDay.dayNum}
+                </h2>
+                {selectedMobileDay.isToday && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#E89D3C] text-[#0B0D10] font-mono text-[9.5px] font-bold uppercase">
+                    Today
+                  </span>
+                )}
+              </div>
+              <p className="text-[11.5px] text-[#8D99A6]">
+                {(tasksByDate.get(selectedMobileDay.dateKey) || []).length} scheduled{' '}
+                {(tasksByDate.get(selectedMobileDay.dateKey) || []).length === 1 ? 'block' : 'blocks'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openComposerForDay(selectedMobileDay.dateKey, 'film')}
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-xl bg-white/[0.05] border border-white/[0.1] hover:border-[#E89D3C]/50 text-xs font-medium text-[#F8FAFC] cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <span>Add</span>
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {(tasksByDate.get(selectedMobileDay.dateKey) || []).length === 0 ? (
+              <div className="rounded-xl border border-dashed border-white/[0.1] bg-[#0B0D10]/60 p-5 text-center space-y-2.5">
+                <p className="text-xs text-[#94A3B8]">
+                  Nothing scheduled for {selectedMobileDay.dayLong} yet.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openComposerForDay(selectedMobileDay.dateKey, 'film')}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#E89D3C]/16 border border-[#E89D3C]/45 text-xs font-semibold text-[#F5B153] cursor-pointer"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Schedule Film</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openComposerForDay(selectedMobileDay.dateKey, 'post')}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-emerald-500/14 border border-emerald-500/40 text-xs font-semibold text-emerald-300 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Schedule Post</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              (tasksByDate.get(selectedMobileDay.dateKey) || []).map((task) =>
+                renderTaskCard(task, false)
+              )
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Unscheduled Scripts Dock ("Scripts Ready to Schedule") */}
+      {unscheduledScripts.length > 0 && (
+        <section
+          data-testid="weekly-unscheduled-scripts-dock"
+          aria-label="Scripts ready to schedule"
+          className="rounded-2xl border border-white/[0.09] bg-[#111419] p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#94A3B8]">
+                Ready to Put on the Calendar ({unscheduledScripts.length})
+              </div>
+              <p className="text-xs text-[#8D99A6] mt-0.5">
+                Drop any drafted script straight onto {selectedMobileDay.dayShort} ({selectedMobileDay.monthShort}{' '}
+                {selectedMobileDay.dayNum}) in one tap.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {unscheduledScripts.map((script) => (
+              <div
+                key={script.id}
+                className="rounded-xl border border-white/[0.08] bg-[#0B0D10] p-3 flex flex-col justify-between gap-2.5"
+              >
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onOpenScript(script.id)}
+                    className="text-left text-[13px] font-semibold text-[#F8FAFC] hover:text-[#F5B153] line-clamp-2 cursor-pointer transition-colors"
+                  >
+                    {script.title}
+                  </button>
+                  <div className="text-[11px] font-mono text-[#8D99A6] mt-1">
+                    {script.targetLength || '~35s'} · {script.category || 'Script'}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid={`schedule-script-film-${script.id}`}
+                    onClick={() =>
+                      handleQuickScheduleScript(script, 'film', selectedMobileDay.dateKey)
+                    }
+                    className="flex-1 inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 rounded-lg bg-[#E89D3C]/15 hover:bg-[#E89D3C]/24 border border-[#E89D3C]/40 text-[11px] font-semibold text-[#F5B153] cursor-pointer transition-colors"
+                  >
+                    <Video className="w-3 h-3 shrink-0" />
+                    <span>Film {selectedMobileDay.dayShort}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`schedule-script-post-${script.id}`}
+                    onClick={() =>
+                      handleQuickScheduleScript(script, 'post', selectedMobileDay.dateKey)
+                    }
+                    className="flex-1 inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 rounded-lg bg-emerald-500/14 hover:bg-emerald-500/22 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 cursor-pointer transition-colors"
+                  >
+                    <Send className="w-3 h-3 shrink-0" />
+                    <span>Post {selectedMobileDay.dayShort}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
+export default WeeklyContentPlannerView;

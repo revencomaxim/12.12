@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlignLeft,
   Camera,
   Check,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Eye,
+  FlipHorizontal2,
   ListChecks,
   Loader2,
   Mic,
@@ -13,9 +17,12 @@ import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Square,
+  Star,
   Sun,
+  Timer,
   VideoOff,
   X,
 } from 'lucide-react';
@@ -34,7 +41,6 @@ import {
   extractBrollChecklist,
   getScriptStage,
   normalizeFilmingChecklistMap,
-  parseBeatDurationSeconds,
 } from '../utils/workflowUtils';
 import {
   detectFilmingVoiceCommand,
@@ -46,6 +52,24 @@ import {
   groupBlueprintScenesBySetup,
   normalizeVisualBlueprintResult,
 } from '../utils/visualBlueprintUtils';
+import {
+  COUNTDOWN_PRESETS,
+  WPM_PRESETS,
+  type BeatTakeMap,
+  type TeleprompterFontSize,
+  type TeleprompterPreferences,
+  computeBeatTargetSeconds,
+  computeScrollSpeedPxPerSec,
+  computeSessionReadinessSummary,
+  formatDurationClock,
+  incrementBeatTake,
+  markBeatNailed,
+  parseSpokenDeliveryTokens,
+  readBeatTakeMap,
+  readTeleprompterPreferences,
+  writeBeatTakeMap,
+  writeTeleprompterPreferences,
+} from '../utils/filmingTeleprompterModel';
 
 interface FilmingModeModalProps {
   script: ScriptBlueprint | null;
@@ -55,8 +79,6 @@ interface FilmingModeModalProps {
   onClose: () => void;
   onMarkShot: (script: ScriptBlueprint) => void;
 }
-
-type FontSizePreset = 'md' | 'lg' | 'xl';
 
 interface FrameCheckResult {
   score: number;
@@ -100,15 +122,21 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     initialOrderMode
   );
   const [beatIndex, setBeatIndex] = useState(0);
-  const [fontSize, setFontSize] = useState<FontSizePreset>('lg');
+  const [prefs, setPrefs] = useState<TeleprompterPreferences>(() => readTeleprompterPreferences());
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [cueExpandedMobile, setCueExpandedMobile] = useState(false);
+
   const [showShotList, setShowShotList] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const [autoPaceRunning, setAutoPaceRunning] = useState(false);
+  const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
   const [beatElapsedSec, setBeatElapsedSec] = useState(0);
   const [checkedMap, setCheckedMap] = useState<Record<string, FilmingShotStatus>>({});
+  const [takeMap, setTakeMap] = useState<BeatTakeMap>({});
   const [confirmingCompleteFilming, setConfirmingCompleteFilming] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [actionToast, setActionToast] = useState<string | null>(null);
 
   // Voice-Tracked Teleprompter state
   const [voiceSyncActive, setVoiceSyncActive] = useState(false);
@@ -128,6 +156,21 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const camStreamRef = useRef<MediaStream | null>(null);
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const updatePrefs = useCallback(
+    (patch: Partial<TeleprompterPreferences>) => {
+      setPrefs((prev) => writeTeleprompterPreferences({ ...prev, ...patch }));
+    },
+    []
+  );
+
+  const flashToast = useCallback((msg: string) => {
+    setActionToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setActionToast(null), 2200);
+  }, []);
 
   const normalizedBlueprint = useMemo(
     () => (visualBlueprint ? normalizeVisualBlueprintResult(visualBlueprint) : null),
@@ -174,14 +217,32 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
 
   const safeIndex = Math.min(beatIndex, Math.max(0, beats.length - 1));
   const currentBeat = beats[safeIndex] ?? null;
+  const nextBeat = beats[safeIndex + 1] ?? null;
   const currentBlueprintScene = isBlueprintMode
     ? orderedBlueprintScenes[safeIndex] ?? null
     : null;
-  const currentBeatDuration = currentBlueprintScene
-    ? Math.max(1, currentBlueprintScene.durationSec)
-    : currentBeat
-      ? parseBeatDurationSeconds(currentBeat.timeSegment)
-      : 6;
+
+  const currentSpokenText =
+    currentBeat?.spokenScript ||
+    currentBeat?.voiceover ||
+    currentBeat?.actionAndLighting ||
+    currentBeat?.visualCue ||
+    '';
+
+  const currentBeatDuration = useMemo(() => {
+    if (currentBlueprintScene) return Math.max(1, currentBlueprintScene.durationSec);
+    if (!currentBeat) return 6;
+    return computeBeatTargetSeconds(
+      currentBeat.spokenScript || currentBeat.voiceover || '',
+      currentBeat.timeSegment,
+      prefs.wpm
+    );
+  }, [currentBlueprintScene, currentBeat, prefs.wpm]);
+
+  const sessionReadiness = useMemo(
+    () => computeSessionReadinessSummary(beats, takeMap, prefs.wpm),
+    [beats, takeMap, prefs.wpm]
+  );
 
   const matchedWordCountRef = useRef(0);
   matchedWordCountRef.current = matchedWordCount;
@@ -202,11 +263,13 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     if (!activeSessionKey) return;
     setBeatIndex(0);
     setAutoPaceRunning(false);
+    setCountdownRemaining(null);
     setBeatElapsedSec(0);
     setMatchedWordCount(0);
     setFrameFeedback(null);
     setConfirmingCompleteFilming(false);
     setCheckedMap(loadCheckedIds(activeSessionKey));
+    setTakeMap(readBeatTakeMap(activeSessionKey));
     if (typeof window !== 'undefined') {
       setShowShotList(window.innerWidth >= 1024);
     }
@@ -316,9 +379,96 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     }
   }, [activeSessionKey, checkedMap]);
 
-  // Auto-pace teleprompter beat timer
   useEffect(() => {
-    if (!activeSessionKey || !autoPaceRunning || !currentBeat) return;
+    if (!activeSessionKey) return;
+    writeBeatTakeMap(activeSessionKey, takeMap);
+  }, [activeSessionKey, takeMap]);
+
+  // 3-2-1 Hands-Free Countdown timer
+  useEffect(() => {
+    if (countdownRemaining === null) return;
+    if (countdownRemaining <= 0) {
+      setCountdownRemaining(null);
+      setAutoPaceRunning(true);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setCountdownRemaining((prev) => (prev === null ? null : prev - 1));
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [countdownRemaining]);
+
+  const startTakeWithCountdown = useCallback(
+    (forceCountdown = false) => {
+      const secs = prefs.countdownSec;
+      if (secs > 0 || forceCountdown) {
+        setAutoPaceRunning(false);
+        setCountdownRemaining(secs > 0 ? secs : 3);
+      } else {
+        setCountdownRemaining(null);
+        setAutoPaceRunning(true);
+      }
+    },
+    [prefs.countdownSec]
+  );
+
+  const handleTogglePlayPause = useCallback(() => {
+    if (countdownRemaining !== null) {
+      setCountdownRemaining(null);
+      setAutoPaceRunning(false);
+      return;
+    }
+    if (autoPaceRunning) {
+      setAutoPaceRunning(false);
+      return;
+    }
+    if (prefs.readMode === 'beat-cards' && beatElapsedSec >= currentBeatDuration) {
+      setBeatElapsedSec(0);
+    }
+    startTakeWithCountdown(false);
+  }, [
+    autoPaceRunning,
+    beatElapsedSec,
+    countdownRemaining,
+    currentBeatDuration,
+    prefs.readMode,
+    startTakeWithCountdown,
+  ]);
+
+  const handleRetakeCurrentBeat = useCallback(() => {
+    if (!currentBeat) return;
+    const nextMap = incrementBeatTake(takeMap, currentBeat.id);
+    const takeNum = nextMap[currentBeat.id]?.takesCount ?? 2;
+    setTakeMap(nextMap);
+    setBeatElapsedSec(0);
+    setMatchedWordCount(0);
+    if (prefs.readMode === 'continuous-scroll' && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    flashToast(`Take #${takeNum} queued — eyes on lens`);
+    startTakeWithCountdown(true);
+  }, [currentBeat, flashToast, prefs.readMode, startTakeWithCountdown, takeMap]);
+
+  const handleNailBeatAndNext = useCallback(() => {
+    if (!currentBeat) return;
+    const nextMap = markBeatNailed(takeMap, currentBeat.id, true);
+    setTakeMap(nextMap);
+    setAutoPaceRunning(false);
+    setCountdownRemaining(null);
+    setBeatElapsedSec(0);
+    if (safeIndex < beats.length - 1) {
+      setBeatIndex((idx) => Math.min(beats.length - 1, idx + 1));
+      flashToast(`Beat ${safeIndex + 1} nailed ★`);
+    } else {
+      flashToast('All beats nailed ★ Ready to mark Shot');
+    }
+  }, [beats.length, currentBeat, flashToast, safeIndex, takeMap]);
+
+  // Auto-pace beat timer (Beat-by-Beat mode)
+  useEffect(() => {
+    if (!activeSessionKey || !autoPaceRunning || prefs.readMode !== 'beat-cards' || !currentBeat) {
+      return;
+    }
     const interval = window.setInterval(() => {
       setBeatElapsedSec((prev) => {
         const next = prev + 0.1;
@@ -334,7 +484,43 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
       });
     }, 100);
     return () => window.clearInterval(interval);
-  }, [activeSessionKey, autoPaceRunning, currentBeat, currentBeatDuration, safeIndex, beats.length]);
+  }, [
+    activeSessionKey,
+    autoPaceRunning,
+    prefs.readMode,
+    currentBeat,
+    currentBeatDuration,
+    safeIndex,
+    beats.length,
+  ]);
+
+  // Continuous Auto-Scroll Teleprompter requestAnimationFrame engine
+  useEffect(() => {
+    if (!activeSessionKey || !autoPaceRunning || prefs.readMode !== 'continuous-scroll') {
+      return;
+    }
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const pxPerSec = computeScrollSpeedPxPerSec(prefs.wpm, prefs.fontSize);
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      const dtSec = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      if (el.scrollTop >= maxScroll - 1) {
+        setAutoPaceRunning(false);
+        return;
+      }
+      el.scrollTop = Math.min(maxScroll, el.scrollTop + pxPerSec * dtSec);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeSessionKey, autoPaceRunning, prefs.readMode, prefs.wpm, prefs.fontSize]);
 
   const speakDirectorCallout = useCallback(async (text: string) => {
     if (!text.trim()) return;
@@ -437,7 +623,10 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     }
 
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false })
+      .getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } },
+        audio: false,
+      })
       .then((stream) => {
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
@@ -587,6 +776,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
   // Stop hardware cleanly on unmount
   useEffect(() => {
     return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (ttsAudioRef.current) {
         ttsAudioRef.current.pause();
         ttsAudioRef.current = null;
@@ -597,12 +787,17 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     };
   }, []);
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (Space = Start/Pause, R = Retake 3s, Arrows = Beat step, Esc = Close)
   useEffect(() => {
     if (!activeSessionKey) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (countdownRemaining !== null) {
+          setCountdownRemaining(null);
+          return;
+        }
         onClose();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
@@ -612,32 +807,44 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
         e.preventDefault();
         setBeatElapsedSec(0);
         setBeatIndex((prev) => Math.max(0, prev - 1));
-      } else if (e.key === ' ') {
-        const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag !== 'BUTTON' && tag !== 'INPUT') {
-          e.preventDefault();
-          setAutoPaceRunning((prev) => !prev);
-        }
+      } else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'INPUT') {
+        e.preventDefault();
+        handleTogglePlayPause();
+      } else if ((e.key === 'r' || e.key === 'R') && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        handleRetakeCurrentBeat();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSessionKey, beats.length, onClose]);
+  }, [
+    activeSessionKey,
+    beats.length,
+    countdownRemaining,
+    handleRetakeCurrentBeat,
+    handleTogglePlayPause,
+    onClose,
+  ]);
 
   if (!script && !normalizedBlueprint) return null;
 
-  const modalTitle = script ? script.title || 'Untitled Script' : normalizedBlueprint?.fileName || 'Visual Blueprint Shoot';
+  const modalTitle = script
+    ? script.title || 'Untitled Script'
+    : normalizedBlueprint?.fileName || 'Visual Blueprint Shoot';
   const checkedCount = checklist.filter((item) => checkedMap[item.id] === 'done').length;
   const retakeCount = checklist.filter((item) => checkedMap[item.id] === 'retake').length;
   const stage = script ? getScriptStage(script) : 'scripted';
   const alreadyShot = script ? stage === 'shot' || stage === 'edited' || stage === 'posted' : false;
+  const currentTakeRecord = currentBeat ? takeMap[currentBeat.id] : undefined;
+  const currentTakeNum = Math.max(1, currentTakeRecord?.takesCount ?? 1);
+  const currentBeatNailed = Boolean(currentTakeRecord?.nailed);
 
   const spokenSizeClass =
-    fontSize === 'xl'
-      ? 'text-3xl sm:text-5xl leading-[1.22]'
-      : fontSize === 'lg'
-        ? 'text-2xl sm:text-4xl leading-[1.28]'
-        : 'text-xl sm:text-2xl leading-[1.38]';
+    prefs.fontSize === 'xl'
+      ? 'text-[28px] sm:text-5xl leading-[1.24]'
+      : prefs.fontSize === 'lg'
+        ? 'text-[23px] sm:text-4xl leading-[1.3]'
+        : 'text-[19px] sm:text-2xl leading-[1.4]';
 
   const words = (currentBeat?.spokenScript || '').trim().split(/\s+/).filter(Boolean);
   const pacePercent =
@@ -645,157 +852,1169 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
       ? Math.min(100, Math.round((matchedWordCount / words.length) * 100))
       : Math.min(100, Math.round((beatElapsedSec / Math.max(1, currentBeatDuration)) * 100));
 
-  return (
-    <OverlayPortal tier="MODAL_DIALOG" overlayId="filming-mode-modal" onForceClose={onClose} lockScroll>
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Shoot-Day Filming Mode: ${modalTitle}`}
-      data-testid="filming-mode-modal"
-      className={`fixed inset-0 h-[100dvh] ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080A] text-[#F1F5F6] flex flex-col overflow-hidden`}
-    >
-      {/* Top Distraction-Free Control Bar */}
-      <header className="border-b border-[#1A2830] bg-[#090F13] px-3.5 sm:px-6 pt-safe-header pb-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0 max-w-full">
+  const renderStyledSpokenLine = (text: string) => {
+    const tokens = parseSpokenDeliveryTokens(text);
+    if (tokens.length === 0) {
+      return (
+        <span className="text-[#8D99A6]">
+          (Visual shot — follow camera framing and action cues below.)
+        </span>
+      );
+    }
+    return tokens.map((tok, i) => {
+      if (tok.kind === 'cue') {
+        return (
+          <span
+            key={i}
+            className="inline-flex items-center align-middle mx-1 px-2 py-0.5 rounded-md bg-[#E89D3C]/18 border border-[#E89D3C]/45 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.07em] text-[#F5B153]"
+          >
+            {tok.value}
+          </span>
+        );
+      }
+      if (tok.kind === 'emphasis') {
+        return (
+          <strong key={i} className="text-[#F5B153] font-bold underline decoration-[#E89D3C]/45 underline-offset-4">
+            {tok.value}
+          </strong>
+        );
+      }
+      return <React.Fragment key={i}>{tok.value}</React.Fragment>;
+    });
+  };
+
+  const handleCompleteFilmingClick = () => {
+    if (!script) return;
+    if (checklist.length > 0 && checkedCount < checklist.length) {
+      setConfirmingCompleteFilming(true);
+      return;
+    }
+    onMarkShot(script);
+    emitEcosystemEvent('scripts:updated', {
+      source: 'filming-mode',
+      scriptId: script.id,
+    });
+    emitEcosystemEvent('timeline:updated', {
+      source: 'filming-mode',
+      scriptId: script.id,
+    });
+    onClose();
+  };
+
+  const renderRightRailContent = () => (
+    <div className="space-y-4">
+      {/* Director's Eye Live Camera Check */}
+      {directorEyeOpen && (
+        <div
+          data-testid="director-eye-panel"
+          className="bg-[#0E1218] border border-[#E89D3C]/40 rounded-xl p-3.5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F5B153]">
+              <Eye className="w-3.5 h-3.5" />
+              Director&apos;s Eye Live Check
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowSafeZoneHud((prev) => !prev)}
+              className="text-[10.5px] font-mono text-[#8D99A6] hover:text-[#F8FAFC] cursor-pointer"
+            >
+              {showSafeZoneHud ? 'Hide Reels HUD' : 'Show Reels HUD'}
+            </button>
+          </div>
+
+          <div className="relative aspect-[9/16] max-h-[280px] mx-auto w-full max-w-[168px] rounded-xl overflow-hidden bg-black border border-white/[0.12]">
+            <video
+              ref={videoElRef}
+              autoPlay
+              muted
+              playsInline
+              className="w-full h-full object-cover scale-x-[-1]"
+            />
+            {!cameraReady && !cameraError && (
+              <div className="absolute inset-0 flex items-center justify-center text-[11px] font-mono text-[#8D99A6]">
+                Starting camera...
+              </div>
+            )}
+            {cameraError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center gap-1.5 bg-[#120D0E]">
+                <VideoOff className="w-5 h-5 text-red-400" />
+                <span className="text-[11px] text-red-300">{cameraError}</span>
+              </div>
+            )}
+
+            {/* Instagram Reels Safe Zone HUD Overlay */}
+            {showSafeZoneHud && cameraReady && (
+              <div className="pointer-events-none absolute inset-0">
+                <div className="absolute inset-x-0 top-0 h-[13%] border-b border-dashed border-[#E89D3C]/50 bg-black/20" />
+                <div className="absolute inset-x-0 bottom-0 h-[24%] border-t border-dashed border-[#E89D3C]/50 bg-black/25" />
+                <div className="absolute right-0 top-[26%] bottom-[24%] w-[16%] border-l border-dashed border-emerald-400/45" />
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Exit Filming Mode"
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer whitespace-nowrap shrink-0"
+            disabled={!cameraReady || isCheckingFrame}
+            onClick={() => void handleCheckMyFrame()}
+            data-testid="director-check-frame-btn"
+            className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] disabled:opacity-50 rounded-xl cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-            Exit
+            {isCheckingFrame ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Critiquing Framing &amp; Lighting...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5" />
+                Check My Frame &amp; Speak Feedback
+              </>
+            )}
           </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#2BB3C0] truncate">
-              <span className="truncate">
-                {isBlueprintMode ? 'BLUEPRINT FILMING MODE' : 'FILMING MODE'}
-                {script && seriesModeEnabled ? ` · DAY ${script.dayNumber}/${script.seriesTotal}` : ''} ·{' '}
-                {isBlueprintMode ? 'SHOT' : 'BEAT'} {safeIndex + 1}/{Math.max(1, beats.length)}
-              </span>
-              {wakeLockActive && (
+
+          {frameFeedback && (
+            <div className="p-2.5 bg-[#090B0E] border border-white/[0.08] rounded-lg text-xs space-y-1">
+              <div className="flex items-center justify-between font-mono text-[11px]">
+                <span className="text-emerald-400 font-semibold">{frameFeedback.verdict}</span>
+                <span className="text-[#F5B153]">{frameFeedback.score}/10</span>
+              </div>
+              <p className="text-[#E2EBEE] leading-snug">{frameFeedback.framingFix}</p>
+              <p className="text-[#8D99A6] leading-snug">{frameFeedback.lightingFix}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Framing & Lighting Cue */}
+      <div className="bg-[#0E1218] border border-white/[0.08] rounded-xl p-3.5 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F5B153]">
+          <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+          Framing &amp; Lighting Setup
+        </div>
+        <p className="text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed">
+          {script?.studioSetup?.framingAndLighting ||
+            normalizedBlueprint?.blueprintSummary?.colorAndMoodOverview ||
+            'Chest-up framing, key light 45° off-axis, warm practical lamp in background.'}
+        </p>
+      </div>
+
+      {/* Tap-to-Check B-Roll Shot Checklist */}
+      {showShotList && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#F5B153] truncate">
+                {isBlueprintMode
+                  ? `${blueprintOrderMode === 'setup-grouped' ? 'Setup Batches' : 'Scene Shot List'} (${checkedCount}/${checklist.length})`
+                  : `Shot Checklist (${checkedCount}/${checklist.length})`}
+              </h3>
+              {retakeCount > 0 && (
                 <span
-                  data-testid="filming-wake-lock-badge"
-                  title="Screen Wake Lock active — display will stay awake during filming"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0C211B] border border-[#34D399]/40 text-[10px] text-[#6EE7B7] shrink-0"
+                  data-testid="filming-retake-count-badge"
+                  className="px-1.5 py-0.5 rounded bg-[#E89D3C]/18 border border-[#E89D3C]/45 text-[10px] font-mono font-semibold text-[#F5B153] shrink-0"
                 >
-                  <Sun className="w-2.5 h-2.5" aria-hidden="true" />
-                  Awake
+                  {retakeCount} Retake
                 </span>
               )}
             </div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] truncate">
-              {modalTitle}
-            </h2>
-          </div>
-        </div>
-
-        <div className="w-full sm:w-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {/* Font Scale Control */}
-          <div
-            className="inline-flex items-center bg-[#0D1418] border border-[#24353F] rounded-md p-0.5"
-            role="group"
-            aria-label="Teleprompter text size"
-          >
-            {(['md', 'lg', 'xl'] as FontSizePreset[]).map((sz) => (
+            {(checkedCount > 0 || retakeCount > 0) && (
               <button
-                key={sz}
                 type="button"
-                onClick={() => setFontSize(sz)}
-                aria-pressed={fontSize === sz}
-                className={`px-1.5 sm:px-2 py-1 text-[11px] font-mono uppercase rounded cursor-pointer ${
-                  fontSize === sz
-                    ? 'bg-[#2BB3C0] text-[#070B0E] font-bold'
-                    : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
-                }`}
+                onClick={() => setCheckedMap({})}
+                className="text-[11px] text-[#8D99A6] hover:text-[#F8FAFC] cursor-pointer shrink-0"
               >
-                {sz === 'md' ? 'M' : sz === 'lg' ? 'L' : 'XL'}
+                Reset
               </button>
-            ))}
+            )}
           </div>
 
-          <button
-            type="button"
-            data-testid="filming-voice-track-btn"
-            aria-pressed={voiceSyncActive}
-            onClick={() => setVoiceSyncActive((prev) => !prev)}
-            className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
-              voiceSyncActive
-                ? 'bg-[#34D399] text-[#070B0E] border-[#34D399]'
-                : 'bg-[#111B21] text-[#D7E2E7] border-[#24353F] hover:border-[#34D399]'
-            }`}
-          >
-            {voiceSyncActive ? (
-              <Mic className="w-3.5 h-3.5 animate-pulse" aria-hidden="true" />
-            ) : (
-              <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>{voiceSyncActive ? 'Voice Track ON' : 'Voice Track'}</span>
-          </button>
+          {checklist.length === 0 ? (
+            <p className="text-xs text-[#8D99A6]">
+              Add B-roll details or visual cues in the editor to build your shot list.
+            </p>
+          ) : (
+            <ul className="space-y-2" data-testid="filming-shot-checklist">
+              {checklist.map((item: any, itemIdx: number) => {
+                const shotStatus: FilmingShotStatus = checkedMap[item.id] || 'todo';
+                const checked = shotStatus === 'done';
+                const needsRetake = shotStatus === 'retake';
+                return (
+                  <li
+                    key={item.id}
+                    className={`flex items-start gap-2 p-3 rounded-xl border transition-colors ${
+                      checked
+                        ? 'bg-emerald-500/[0.08] border-emerald-500/35 text-[#8D99A6]'
+                        : needsRetake
+                          ? 'bg-[#E89D3C]/[0.1] border-[#E89D3C]/55 text-[#F8FAFC]'
+                          : 'bg-[#0E1218] border-white/[0.08] hover:border-[#E89D3C]/45 text-[#E2EBEE]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckedMap((prev) => ({
+                          ...prev,
+                          [item.id]: prev[item.id] === 'done' ? 'todo' : 'done',
+                        }));
+                        if (isBlueprintMode) {
+                          setBeatIndex(itemIdx);
+                          setBeatElapsedSec(0);
+                        }
+                      }}
+                      aria-pressed={checked}
+                      className="flex-1 min-w-0 text-left flex items-start gap-2.5 cursor-pointer"
+                    >
+                      {checked ? (
+                        <CheckSquare
+                          className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Square
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            needsRetake ? 'text-[#E89D3C]' : 'text-[#64748B]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {item.thumb && (
+                        <img
+                          src={item.thumb}
+                          alt={item.beatLabel || 'Shot thumbnail'}
+                          className="w-14 aspect-video rounded object-cover border border-white/[0.12] shrink-0 mt-0.5"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        {item.beatLabel && (
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#8D99A6]">
+                            {item.beatLabel}
+                          </div>
+                        )}
+                        <div
+                          className={`text-xs leading-relaxed ${
+                            checked ? 'line-through text-[#64748B]' : 'text-[#F1F5F9]'
+                          }`}
+                        >
+                          {item.label}
+                        </div>
+                        {item.voLine && (
+                          <div className="mt-1 text-[11px] text-[#F5B153]">
+                            VO: “{item.voLine}”
+                          </div>
+                        )}
+                      </div>
+                    </button>
 
-          <button
-            type="button"
-            data-testid="filming-director-eye-btn"
-            aria-pressed={directorEyeOpen}
-            onClick={() => setDirectorEyeOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
-              directorEyeOpen
-                ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0]'
-                : 'bg-[#111B21] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
-            }`}
-          >
-            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Director Eye</span>
-          </button>
+                    <button
+                      type="button"
+                      data-testid={`filming-shot-retake-btn-${item.id}`}
+                      aria-pressed={needsRetake}
+                      title={needsRetake ? 'Clear Retake flag' : 'Flag this shot for a Retake'}
+                      onClick={() => {
+                        setCheckedMap((prev) => ({
+                          ...prev,
+                          [item.id]: prev[item.id] === 'retake' ? 'todo' : 'retake',
+                        }));
+                      }}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border transition-colors cursor-pointer shrink-0 ${
+                        needsRetake
+                          ? 'bg-[#E89D3C] text-[#0B0D10] border-[#E89D3C]'
+                          : 'bg-[#090B0E] text-[#8D99A6] border-white/[0.1] hover:border-[#E89D3C] hover:text-[#F5B153]'
+                      }`}
+                    >
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                      <span>{needsRetake ? 'Retake!' : 'Retake'}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
 
-          <button
-            type="button"
-            onClick={() => {
-              setBeatElapsedSec(0);
-              setAutoPaceRunning((prev) => !prev);
-            }}
-            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
-              autoPaceRunning
-                ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0]'
-                : 'bg-[#111B21] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
-            }`}
-          >
-            {autoPaceRunning ? (
-              <>
-                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                Pause
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                Pace
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            data-testid="filming-shots-counter-btn"
-            onClick={() => setShowShotList((prev) => !prev)}
-            aria-expanded={showShotList}
-            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
-              showShotList
-                ? 'bg-[#10242A] text-[#7DE3ED] border-[#2BB3C0]/55'
-                : 'bg-[#111B21] text-[#D7E2E7] border-[#24353F]'
-            }`}
-          >
-            <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-            Shots {checkedCount}/{checklist.length}
-          </button>
-
-          {script ? (
+  return (
+    <OverlayPortal
+      tier="MODAL_DIALOG"
+      overlayId="filming-mode-modal"
+      onForceClose={onClose}
+      lockScroll
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Shoot-Day Filming Mode: ${modalTitle}`}
+        data-testid="filming-mode-modal"
+        className={`fixed inset-0 h-[100dvh] ${LAYER_CLASS.MODAL_DIALOG} bg-[#06080B] text-[#F8FAFC] flex flex-col overflow-hidden`}
+      >
+        {/* 1. Ultra-Slim Lens-Friendly Top Header (Single Compact Row on Mobile Portrait) */}
+        <header className="border-b border-white/[0.08] bg-[#0B0E13] px-3 sm:px-5 pt-safe-header pb-2.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
-              data-testid="filming-complete-mark-shot-btn"
+              onClick={onClose}
+              aria-label="Exit Filming Mode"
+              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium text-[#CBD5E1] bg-[#131820] hover:bg-[#1B222D] border border-white/[0.1] rounded-xl cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Exit</span>
+            </button>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#F5B153] truncate">
+                <span className="truncate font-semibold">
+                  {isBlueprintMode ? 'SHOT' : 'BEAT'} {safeIndex + 1}/{Math.max(1, beats.length)}
+                  {' · '}
+                  {formatDurationClock(sessionReadiness.estimatedTotalSeconds)}
+                  {script && seriesModeEnabled
+                    ? ` · DAY ${script.dayNumber}/${script.seriesTotal}`
+                    : ''}
+                </span>
+                {sessionReadiness.nailedBeats > 0 && (
+                  <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[9.5px] text-emerald-300 shrink-0">
+                    <Star className="w-2.5 h-2.5 fill-current" />
+                    {sessionReadiness.nailedBeats}/{sessionReadiness.totalBeats} nailed
+                  </span>
+                )}
+                {wakeLockActive && (
+                  <span
+                    data-testid="filming-wake-lock-badge"
+                    title="Screen Wake Lock active — display stays awake during filming"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/30 text-[9.5px] text-emerald-300 shrink-0"
+                  >
+                    <Sun className="w-2.5 h-2.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Awake</span>
+                  </span>
+                )}
+              </div>
+              <h2 className="text-[13.5px] sm:text-[15px] font-semibold text-[#F8FAFC] truncate leading-tight">
+                {modalTitle}
+              </h2>
+            </div>
+          </div>
+
+          {/* Right Compact Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Teleprompter Pro Controls Toggle */}
+            <button
+              type="button"
+              data-testid="filming-controls-toggle-btn"
+              aria-expanded={controlsOpen}
+              onClick={() => setControlsOpen((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                controlsOpen
+                  ? 'bg-[#E89D3C]/18 text-[#F5B153] border-[#E89D3C]/50'
+                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#E89D3C]/45'
+              }`}
+              title="Teleprompter speed, font size, eye-line, countdown & mirror"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline font-mono text-[11px]">{prefs.wpm} WPM</span>
+            </button>
+
+            {/* Voice Track (Desktop inline; also accessible in Controls drawer on mobile) */}
+            <button
+              type="button"
+              data-testid="filming-voice-track-btn"
+              aria-pressed={voiceSyncActive}
+              onClick={() => setVoiceSyncActive((prev) => !prev)}
+              className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                voiceSyncActive
+                  ? 'bg-emerald-500 text-[#070B0E] border-emerald-400'
+                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-emerald-400/50'
+              }`}
+            >
+              {voiceSyncActive ? (
+                <Mic className="w-3.5 h-3.5 animate-pulse" aria-hidden="true" />
+              ) : (
+                <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{voiceSyncActive ? 'Voice ON' : 'Voice'}</span>
+            </button>
+
+            {/* Director Eye Camera */}
+            <button
+              type="button"
+              data-testid="filming-director-eye-btn"
+              aria-pressed={directorEyeOpen}
+              onClick={() => setDirectorEyeOpen((prev) => !prev)}
+              title="Director Eye live framing check"
+              className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                directorEyeOpen
+                  ? 'bg-[#E89D3C] text-[#0B0D10] border-[#E89D3C] font-semibold'
+                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#E89D3C]/45'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">Camera</span>
+            </button>
+
+            {/* Shots Checklist Drawer Toggle */}
+            <button
+              type="button"
+              data-testid="filming-shots-counter-btn"
+              onClick={() => setShowShotList((prev) => !prev)}
+              aria-expanded={showShotList}
+              className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                showShotList
+                  ? 'bg-[#E89D3C]/16 text-[#F5B153] border-[#E89D3C]/45'
+                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1]'
+              }`}
+            >
+              <ListChecks className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[11px] tabular-nums">
+                {checkedCount}/{checklist.length}
+              </span>
+            </button>
+
+            {/* Complete Filming / Mark Shot */}
+            {script ? (
+              <button
+                type="button"
+                data-testid="filming-complete-mark-shot-btn"
+                onClick={handleCompleteFilmingClick}
+                className="inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3.5 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Done</span>
+                <span className="hidden sm:inline">
+                  {alreadyShot ? 'Shot ✓' : 'Complete Filming'}
+                </span>
+              </button>
+            ) : (
+              <div
+                role="group"
+                aria-label="Blueprint shoot sequence"
+                className="hidden sm:inline-flex items-center bg-[#090B0E] border border-white/[0.1] rounded-xl p-0.5"
+              >
+                <button
+                  type="button"
+                  data-testid="filming-blueprint-order-chronological"
+                  onClick={() => {
+                    setBlueprintOrderMode('chronological');
+                    setBeatIndex(0);
+                  }}
+                  className={`px-2 py-1 text-[11px] font-medium rounded-lg cursor-pointer whitespace-nowrap ${
+                    blueprintOrderMode === 'chronological'
+                      ? 'bg-[#E89D3C] text-[#0B0D10] font-bold'
+                      : 'text-[#8D99A6] hover:text-white'
+                  }`}
+                >
+                  Edit Order
+                </button>
+                <button
+                  type="button"
+                  data-testid="filming-blueprint-order-setup"
+                  onClick={() => {
+                    setBlueprintOrderMode('setup-grouped');
+                    setBeatIndex(0);
+                  }}
+                  className={`px-2 py-1 text-[11px] font-medium rounded-lg cursor-pointer whitespace-nowrap ${
+                    blueprintOrderMode === 'setup-grouped'
+                      ? 'bg-emerald-500 text-[#0B0D10] font-bold'
+                      : 'text-[#8D99A6] hover:text-white'
+                  }`}
+                >
+                  Group Setups
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* 2. Collapsible Pro Teleprompter Settings Drawer (WPM, Size, Eye-Line, Countdown, Mirror, Read Mode) */}
+        {controlsOpen && (
+          <div
+            data-testid="filming-controls-drawer"
+            className="border-b border-white/[0.08] bg-[#0E1218] px-3 sm:px-6 py-3 shrink-0"
+          >
+            <div className="max-w-5xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs">
+              {/* Read Mode: Beat Cards vs Continuous Scroll */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Mode</span>
+                <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
+                  <button
+                    type="button"
+                    data-testid="filming-mode-beat-cards"
+                    onClick={() => {
+                      setAutoPaceRunning(false);
+                      updatePrefs({ readMode: 'beat-cards' });
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      prefs.readMode === 'beat-cards'
+                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    Beat Cards
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="filming-mode-continuous-scroll"
+                    onClick={() => {
+                      setAutoPaceRunning(false);
+                      updatePrefs({ readMode: 'continuous-scroll' });
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      prefs.readMode === 'continuous-scroll'
+                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <AlignLeft className="w-3 h-3" />
+                    Auto-Scroll
+                  </button>
+                </div>
+              </div>
+
+              {/* WPM Speed */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Pace</span>
+                <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
+                  {WPM_PRESETS.map((wpm) => (
+                    <button
+                      key={wpm}
+                      type="button"
+                      data-testid={`filming-wpm-${wpm}`}
+                      onClick={() => updatePrefs({ wpm })}
+                      className={`px-2 py-1 rounded-md font-mono text-[11px] font-semibold cursor-pointer ${
+                        prefs.wpm === wpm
+                          ? 'bg-[#E89D3C] text-[#0B0D10]'
+                          : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {wpm}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Font Scale */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Text</span>
+                <div
+                  className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5"
+                  role="group"
+                  aria-label="Teleprompter text size"
+                >
+                  {(['md', 'lg', 'xl'] as TeleprompterFontSize[]).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      data-testid={`filming-size-${sz}`}
+                      onClick={() => updatePrefs({ fontSize: sz })}
+                      aria-pressed={prefs.fontSize === sz}
+                      className={`px-2 py-1 rounded-md font-mono text-[11px] uppercase font-semibold cursor-pointer ${
+                        prefs.fontSize === sz
+                          ? 'bg-[#E89D3C] text-[#0B0D10]'
+                          : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {sz === 'md' ? 'M' : sz === 'lg' ? 'L' : 'XL'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Eye-Line Anchor */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Eye-Line</span>
+                <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
+                  <button
+                    type="button"
+                    data-testid="filming-eyeline-lens-top"
+                    onClick={() => updatePrefs({ eyeLine: 'lens-top' })}
+                    className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      prefs.eyeLine === 'lens-top'
+                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    Near Lens
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="filming-eyeline-center"
+                    onClick={() => updatePrefs({ eyeLine: 'center' })}
+                    className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      prefs.eyeLine === 'center'
+                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    Center
+                  </button>
+                </div>
+              </div>
+
+              {/* Countdown */}
+              <div className="flex items-center gap-1.5">
+                <Timer className="w-3.5 h-3.5 text-[#8D99A6]" aria-hidden="true" />
+                <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
+                  {COUNTDOWN_PRESETS.map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      data-testid={`filming-countdown-${sec}`}
+                      onClick={() => updatePrefs({ countdownSec: sec })}
+                      className={`px-2 py-1 rounded-md font-mono text-[11px] font-semibold cursor-pointer ${
+                        prefs.countdownSec === sec
+                          ? 'bg-[#E89D3C] text-[#0B0D10]'
+                          : 'text-[#8D99A6] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {sec === 0 ? 'Off' : `${sec}s`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Mirror Glass Toggle */}
+              <button
+                type="button"
+                data-testid="filming-mirror-toggle-btn"
+                aria-pressed={prefs.mirrorHorizontal}
+                onClick={() => updatePrefs({ mirrorHorizontal: !prefs.mirrorHorizontal })}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                  prefs.mirrorHorizontal
+                    ? 'bg-[#E89D3C]/20 border-[#E89D3C]/60 text-[#F5B153]'
+                    : 'bg-[#07090C] border-white/[0.1] text-[#8D99A6] hover:text-[#F8FAFC]'
+                }`}
+              >
+                <FlipHorizontal2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Mirror {prefs.mirrorHorizontal ? 'ON' : 'Off'}</span>
+              </button>
+
+              {/* Mobile Voice Track Toggle inside Controls */}
+              <button
+                type="button"
+                onClick={() => setVoiceSyncActive((prev) => !prev)}
+                className={`md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                  voiceSyncActive
+                    ? 'bg-emerald-500 text-[#070B0E] border-emerald-400'
+                    : 'bg-[#07090C] border-white/[0.1] text-[#CBD5E1]'
+                }`}
+              >
+                {voiceSyncActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+                <span>{voiceSyncActive ? 'Voice Track ON' : 'Voice Track'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Confirm Unchecked Shots Bar */}
+        {script &&
+          confirmingCompleteFilming &&
+          checklist.length > 0 &&
+          checkedCount < checklist.length && (
+            <div
+              data-testid="filming-complete-confirm-bar"
+              className="bg-[#1C140A] border-b border-[#E89D3C]/50 px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0"
+            >
+              <span className="text-xs text-[#F5D0A9]">
+                <strong className="text-[#F5B153]">
+                  {checklist.length - checkedCount} of {checklist.length} shots
+                </strong>{' '}
+                are still unchecked ({checkedCount}/{checklist.length}). Mark all completed and move
+                script to <strong>Shot</strong>?
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="filming-confirm-check-all-btn"
+                  onClick={() => {
+                    const allChecked: Record<string, FilmingShotStatus> = {};
+                    checklist.forEach((item) => {
+                      allChecked[item.id] = 'done';
+                    });
+                    setCheckedMap(allChecked);
+                    try {
+                      window.localStorage.setItem(
+                        `${CHECKLIST_STORAGE_PREFIX}${script.id}`,
+                        JSON.stringify(allChecked)
+                      );
+                    } catch {
+                      // ignore storage errors
+                    }
+                    setConfirmingCompleteFilming(false);
+                    onMarkShot(script);
+                    emitEcosystemEvent('scripts:updated', {
+                      source: 'filming-mode',
+                      scriptId: script.id,
+                    });
+                    emitEcosystemEvent('timeline:updated', {
+                      source: 'filming-mode',
+                      scriptId: script.id,
+                    });
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#0B0D10] bg-emerald-400 hover:bg-emerald-300 rounded-lg cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  Check All &amp; Mark Shot
+                </button>
+                <button
+                  type="button"
+                  data-testid="filming-cancel-complete-btn"
+                  onClick={() => setConfirmingCompleteFilming(false)}
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] bg-[#131820] hover:bg-[#1B222D] border border-white/[0.1] rounded-lg cursor-pointer"
+                >
+                  Keep Filming
+                </button>
+              </div>
+            </div>
+          )}
+
+        {/* 3. Main Workspace Stage: Lens-First Teleprompter + Desktop Right Rail */}
+        <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+          {/* 3-2-1 Hands-Free Action Countdown Overlay */}
+          {countdownRemaining !== null && countdownRemaining > 0 && (
+            <button
+              type="button"
+              data-testid="filming-countdown-overlay"
               onClick={() => {
-                if (checklist.length > 0 && checkedCount < checklist.length) {
-                  setConfirmingCompleteFilming(true);
-                  return;
+                setCountdownRemaining(null);
+                setAutoPaceRunning(true);
+              }}
+              aria-label="Skip countdown and start immediately"
+              className="absolute inset-0 z-30 bg-[#06080B]/92 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 cursor-pointer"
+            >
+              <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#F5B153]">
+                Eyes on Lens · Beat {safeIndex + 1} · Take #{currentTakeNum}
+              </span>
+              <div
+                key={countdownRemaining}
+                className="animate-filming-countdown font-display text-[112px] sm:text-[148px] font-bold leading-none text-[#E89D3C] drop-shadow-[0_0_40px_rgba(232,157,60,0.45)] tabular-nums"
+              >
+                {countdownRemaining}
+              </div>
+              <span className="text-xs text-[#8D99A6]">Tap anywhere to start right now</span>
+            </button>
+          )}
+
+          {/* Teleprompter Center Stage */}
+          <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            {/* Subtle Lens Eye-Line Focus Indicator at Top */}
+            {prefs.eyeLine === 'lens-top' && (
+              <div
+                data-testid="filming-lens-guide"
+                className="shrink-0 flex items-center justify-center gap-2 py-1.5 bg-gradient-to-b from-[#E89D3C]/[0.08] to-transparent border-b border-[#E89D3C]/15"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5B153]/90">
+                  Lens Eye-Line Zone
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />
+              </div>
+            )}
+
+            {/* Quick Action Feedback Pill (anchored near bottom so lens zone & beat strip stay unobstructed) */}
+            {actionToast && (
+              <div
+                role="status"
+                data-testid="filming-action-toast"
+                className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-[#131820]/95 border border-[#E89D3C]/45 text-[11px] font-mono font-semibold text-[#F5B153] shadow-lg whitespace-nowrap"
+              >
+                {actionToast}
+              </div>
+            )}
+
+            {prefs.readMode === 'continuous-scroll' ? (
+              /* MODE B: Continuous Auto-Scroll Full-Script Teleprompter */
+              <div className="relative flex-1 min-h-0 flex flex-col">
+                {/* Fixed Amber Reading Focus Band in Upper Third */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-[14%] h-24 sm:h-28 border-y border-[#E89D3C]/30 bg-[#E89D3C]/[0.045] z-10"
+                />
+                <div
+                  ref={scrollContainerRef}
+                  data-testid="filming-continuous-scroll-stage"
+                  className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-10 lg:px-16 pt-[15vh] pb-[45vh] scroll-auto ${
+                    prefs.mirrorHorizontal ? 'scale-x-[-1]' : ''
+                  }`}
+                >
+                  <div className="max-w-3xl mx-auto space-y-8">
+                    {beats.map((b, idx) => (
+                      <div key={b.id} className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#F5B153]/80">
+                          <span>
+                            {String(idx + 1).padStart(2, '0')} · {b.section}
+                          </span>
+                          <span className="text-[#64748B]">{b.timeSegment}</span>
+                        </div>
+                        <p className={`font-sans font-semibold text-[#F8FAFC] ${spokenSizeClass}`}>
+                          {renderStyledSpokenLine(
+                            b.spokenScript || b.voiceover || b.actionAndLighting || b.visualCue || ''
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* MODE A: Beat-by-Beat Zero-Dead-Time Lens Stage */
+              <div
+                className={`flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-6 flex flex-col ${
+                  prefs.eyeLine === 'center' ? 'justify-between' : 'justify-start'
+                }`}
+              >
+                {/* Compact Horizontal Beat Progress Strip */}
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-2 shrink-0">
+                  {beats.map((b, idx) => {
+                    const rec = takeMap[b.id];
+                    const isCurrent = idx === safeIndex;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          setBeatIndex(idx);
+                          setBeatElapsedSec(0);
+                          setAutoPaceRunning(false);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono tabular-nums rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          isCurrent
+                            ? 'bg-[#E89D3C] text-[#0B0D10] border-[#E89D3C] font-bold'
+                            : rec?.nailed
+                              ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/35 hover:border-emerald-400'
+                              : 'bg-[#0E1218] text-[#8D99A6] border-white/[0.08] hover:border-[#E89D3C]/45 hover:text-[#F8FAFC]'
+                        }`}
+                      >
+                        {rec?.nailed && !isCurrent && (
+                          <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {idx + 1}. {b.section}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {voiceSyncActive && (voiceStatusMsg || lastVoiceCmd) && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/35 rounded-lg text-[11px] font-mono text-emerald-300 shrink-0">
+                    <span>
+                      {lastVoiceCmd ? `${lastVoiceCmd} · ` : ''}
+                      {voiceStatusMsg || 'Say "next beat", "take two", or "check my frame"'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMatchedWordCount(0)}
+                      className="inline-flex items-center gap-1 text-emerald-300 hover:text-white cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Reset Line
+                    </button>
+                  </div>
+                )}
+
+                {/* Active Beat Spoken Teleprompter Card */}
+                {currentBeat ? (
+                  <div
+                    key={currentBeat.id}
+                    className={`animate-filming-beat w-full max-w-3xl mx-auto space-y-4 ${
+                      prefs.eyeLine === 'center' ? 'my-auto py-4' : 'pt-2 sm:pt-4 pb-6'
+                    }`}
+                  >
+                    {/* Beat Metadata + Take Counter Badge (Single compact row near lens) */}
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                      <div className="flex items-center gap-1.5 min-w-0 text-[#8D99A6]">
+                        <span className="text-[#F5B153] font-semibold uppercase truncate">
+                          {currentBeat.section}
+                        </span>
+                        <span aria-hidden="true" className="shrink-0">·</span>
+                        <span className="whitespace-nowrap shrink-0">
+                          ~{currentBeatDuration}s
+                          <span className="hidden sm:inline"> @ {prefs.wpm} WPM</span>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          data-testid="filming-take-counter-badge"
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold whitespace-nowrap ${
+                            currentBeatNailed
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-[#131820] border-white/[0.1] text-[#CBD5E1]'
+                          }`}
+                        >
+                          {currentBeatNailed && <Star className="w-3 h-3 fill-current" />}
+                          <span>
+                            Take #{currentTakeNum}
+                            {currentBeatNailed ? ' · Nailed' : ''}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {currentBeat.onScreenText && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E89D3C]/12 border border-[#E89D3C]/30 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F5B153]">
+                        <span>TEXT:</span>
+                        <span>{currentBeat.onScreenText}</span>
+                      </div>
+                    )}
+
+                    {/* Primary High-Contrast Teleprompter Spoken Line */}
+                    <p
+                      data-testid="filming-spoken-line"
+                      className={`font-sans font-semibold text-[#F8FAFC] tracking-[-0.01em] ${spokenSizeClass} ${
+                        prefs.mirrorHorizontal ? 'scale-x-[-1]' : ''
+                      }`}
+                    >
+                      {words.length > 0 && voiceSyncActive
+                        ? words.map((word, idx) => (
+                            <React.Fragment key={idx}>
+                              <span
+                                className={
+                                  idx < matchedWordCount
+                                    ? 'text-emerald-400 opacity-50 transition-colors'
+                                    : idx === matchedWordCount
+                                      ? 'text-[#F5B153] underline decoration-2 underline-offset-4'
+                                      : 'text-[#F8FAFC]'
+                                }
+                              >
+                                {word}
+                              </span>
+                              {idx < words.length - 1 ? ' ' : ''}
+                            </React.Fragment>
+                          ))
+                        : renderStyledSpokenLine(currentSpokenText)}
+                    </p>
+
+                    {/* Live Beat Pace Bar */}
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-[#E89D3C] to-emerald-400 transition-all duration-150"
+                          style={{ width: `${pacePercent}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Up Next Peek (eliminates awkward pauses between beats!) */}
+                    {nextBeat && (
+                      <div
+                        data-testid="filming-up-next-peek"
+                        className="rounded-xl border border-white/[0.06] bg-[#0B0E13]/80 px-3.5 py-2.5 flex items-start gap-2.5"
+                      >
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] shrink-0 pt-0.5">
+                          Up Next
+                        </span>
+                        <p className="text-xs sm:text-[13px] text-[#94A3B8] line-clamp-2 leading-snug">
+                          {nextBeat.spokenScript ||
+                            nextBeat.voiceover ||
+                            nextBeat.visualCue ||
+                            nextBeat.section}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Reference Frame (Blueprint Mode) */}
+                    {currentBlueprintScene &&
+                      (currentBlueprintScene.customImageDataUrl ||
+                        currentBlueprintScene.thumbnailDataUrl) && (
+                        <div className="flex flex-col sm:flex-row items-start gap-3 rounded-xl border border-white/[0.08] bg-[#0B0E13] p-3">
+                          <img
+                            src={
+                              currentBlueprintScene.customImageDataUrl ||
+                              currentBlueprintScene.thumbnailDataUrl
+                            }
+                            alt={`Reference frame for Scene ${currentBlueprintScene.sceneNumber}`}
+                            className="w-36 aspect-video rounded-lg object-cover border border-white/[0.1] shrink-0"
+                          />
+                          <div className="space-y-1 text-xs">
+                            <div className="font-mono text-[#F5B153] font-semibold">
+                              Reference Frame · Scene #{currentBlueprintScene.sceneNumber}
+                            </div>
+                            <div className="text-[#E2EBEE]">
+                              {currentBlueprintScene.actionAndSubject}
+                            </div>
+                            <div className="text-[#8D99A6]">
+                              {currentBlueprintScene.lightingAndFraming}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                    {/* Compact Collapsible Camera & Visual Cue (always visible on sm+, toggleable on narrow portrait phone) */}
+                    {(currentBeat.visualCue ||
+                      currentBeat.cameraAndFraming ||
+                      currentBeat.actionAndLighting ||
+                      currentBeat.audioOrCutCue) && (
+                      <div className="rounded-xl bg-[#0B0E13] border border-white/[0.08] overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setCueExpandedMobile((v) => !v)}
+                          className="w-full sm:cursor-default px-3.5 py-2.5 flex items-center justify-between gap-2 text-left"
+                        >
+                          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-[#F5B153]">
+                            <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                              {isBlueprintMode
+                                ? 'Camera Specs & Cut Trigger'
+                                : 'Camera & Delivery Cue'}
+                            </span>
+                          </span>
+                          <span className="sm:hidden text-[#8D99A6]">
+                            {cueExpandedMobile ? (
+                              <ChevronUp className="w-4 h-4" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4" />
+                            )}
+                          </span>
+                        </button>
+                        <div
+                          className={`${
+                            cueExpandedMobile ? 'block' : 'hidden sm:block'
+                          } px-3.5 pb-3 space-y-2 border-t border-white/[0.06] pt-2.5`}
+                        >
+                          {(currentBeat.cameraAndFraming || currentBeat.audioOrCutCue) && (
+                            <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                              {currentBeat.cameraAndFraming && (
+                                <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[#E4E4E7]">
+                                  Camera: {currentBeat.cameraAndFraming}
+                                </span>
+                              )}
+                              {currentBeat.audioOrCutCue && (
+                                <span className="px-2 py-0.5 rounded bg-[#E89D3C]/12 border border-[#E89D3C]/30 text-[#F5B153]">
+                                  Cut: {currentBeat.audioOrCutCue}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {(currentBeat.actionAndLighting || currentBeat.visualCue) && (
+                            <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+                              {currentBeat.actionAndLighting || currentBeat.visualCue}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#8D99A6] my-10 text-center">
+                    No timeline beats in this script yet.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Right Rail (lg+) */}
+          {(showShotList || directorEyeOpen) && (
+            <aside
+              aria-label="Director Eye and shoot-day shot list"
+              className="hidden lg:block w-[370px] xl:w-[410px] border-l border-white/[0.08] bg-[#0B0E13] p-5 overflow-y-auto shrink-0"
+            >
+              {renderRightRailContent()}
+            </aside>
+          )}
+
+          {/* Mobile & Tablet (< lg) Focused Overlay Sheet for Shots / Director Eye */}
+          {(showShotList || directorEyeOpen) && (
+            <div
+              data-testid="filming-mobile-rail-sheet"
+              className="lg:hidden absolute inset-0 z-20 bg-[#06080B]/95 backdrop-blur-md flex flex-col overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/[0.08] bg-[#0B0E13] shrink-0">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F5B153]">
+                  {directorEyeOpen && showShotList
+                    ? 'Director Eye & Shot Checklist'
+                    : directorEyeOpen
+                      ? 'Director Eye Camera'
+                      : `Shot Checklist (${checkedCount}/${checklist.length})`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowShotList(false);
+                    setDirectorEyeOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-lg bg-[#131820] border border-white/[0.12] text-xs font-semibold text-[#F8FAFC] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Back to Script</span>
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4">{renderRightRailContent()}</div>
+            </div>
+          )}
+        </div>
+
+        {/* 4. Zero-Dead-Time Pinned Thumb Action Dock */}
+        <footer className="shrink-0 border-t border-white/[0.08] bg-[#0B0E13] px-3 sm:px-5 py-2.5 pb-safe flex items-center justify-between gap-2">
+          {/* Prev Beat */}
+          <button
+            type="button"
+            disabled={safeIndex <= 0}
+            onClick={() => {
+              setBeatElapsedSec(0);
+              setAutoPaceRunning(false);
+              setBeatIndex((prev) => Math.max(0, prev - 1));
+            }}
+            aria-label="Previous Beat"
+            className="inline-flex items-center justify-center gap-1 min-h-[46px] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#CBD5E1] bg-[#131820] hover:bg-[#1B222D] border border-white/[0.1] rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Prev</span>
+          </button>
+
+          {/* Center Zero-Dead-Time Recording Controls: Play/Pause + 1-Tap Retake (3s) */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              data-testid="filming-play-pause-btn"
+              onClick={handleTogglePlayPause}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                autoPaceRunning
+                  ? 'bg-[#E89D3C]/20 text-[#F5B153] border-[#E89D3C]/60'
+                  : 'bg-[#131820] text-[#F8FAFC] border-white/[0.14] hover:border-[#E89D3C]/55'
+              }`}
+            >
+              {autoPaceRunning ? (
+                <>
+                  <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                  <span>
+                    {prefs.readMode === 'continuous-scroll'
+                      ? 'Scroll'
+                      : prefs.countdownSec > 0
+                        ? `Go (${prefs.countdownSec}s)`
+                        : 'Pace'}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="filming-retake-beat-btn"
+              onClick={handleRetakeCurrentBeat}
+              title="Reset this beat and launch instant 3-2-1 countdown (Shortcut: R)"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#F5B153] bg-[#E89D3C]/12 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/40 rounded-xl cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Retake</span>
+            </button>
+          </div>
+
+          {/* Right Primary Progression: Nail & Next -> or Finish & Mark Shot */}
+          {script && safeIndex >= beats.length - 1 ? (
+            <button
+              type="button"
+              data-testid="filming-footer-mark-shot-btn"
+              onClick={() => {
+                if (currentBeat) {
+                  setTakeMap((prev) => markBeatNailed(prev, currentBeat.id, true));
                 }
                 onMarkShot(script);
                 emitEcosystemEvent('scripts:updated', {
@@ -808,568 +2027,26 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 });
                 onClose();
               }}
-              className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap ml-auto sm:ml-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold text-[#0B0D10] bg-emerald-400 hover:bg-emerald-300 rounded-xl cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              {alreadyShot ? 'Filming Complete (Shot ✓)' : 'Complete Filming (Mark Script Shot)'}
+              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{alreadyShot ? 'Marked Shot ✓' : 'Finish → Shot'}</span>
             </button>
           ) : (
-            <div
-              role="group"
-              aria-label="Blueprint shoot sequence"
-              className="inline-flex items-center bg-[#0D1418] border border-[#24353F] rounded-md p-0.5 ml-auto sm:ml-0"
-            >
-              <button
-                type="button"
-                data-testid="filming-blueprint-order-chronological"
-                onClick={() => {
-                  setBlueprintOrderMode('chronological');
-                  setBeatIndex(0);
-                }}
-                className={`px-2 py-1 text-[11px] font-medium rounded cursor-pointer whitespace-nowrap ${
-                  blueprintOrderMode === 'chronological'
-                    ? 'bg-[#F28C28] text-[#070B0E] font-bold'
-                    : 'text-[#8CA0AB] hover:text-white'
-                }`}
-              >
-                Chronological Edit Order
-              </button>
-              <button
-                type="button"
-                data-testid="filming-blueprint-order-setup"
-                onClick={() => {
-                  setBlueprintOrderMode('setup-grouped');
-                  setBeatIndex(0);
-                }}
-                className={`px-2 py-1 text-[11px] font-medium rounded cursor-pointer whitespace-nowrap ${
-                  blueprintOrderMode === 'setup-grouped'
-                    ? 'bg-[#2BB3C0] text-[#070B0E] font-bold'
-                    : 'text-[#8CA0AB] hover:text-white'
-                }`}
-              >
-                Group by Camera Setup (Faster Solo Shoot)
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {script && confirmingCompleteFilming && checklist.length > 0 && checkedCount < checklist.length && (
-        <div
-          data-testid="filming-complete-confirm-bar"
-          className="bg-[#1C140A] border-b border-[#F28C28]/50 px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0"
-        >
-          <span className="text-xs text-[#F5D0A9]">
-            <strong className="text-[#F28C28]">
-              {checklist.length - checkedCount} of {checklist.length} shots
-            </strong>{' '}
-            are still unchecked ({checkedCount}/{checklist.length}). Mark all {checklist.length}{' '}
-            shots completed and advance script stage to <strong>Shot</strong>?
-          </span>
-          <div className="flex items-center gap-2">
             <button
               type="button"
-              data-testid="filming-confirm-check-all-btn"
-              onClick={() => {
-                const allChecked: Record<string, FilmingShotStatus> = {};
-                checklist.forEach((item) => {
-                  allChecked[item.id] = 'done';
-                });
-                setCheckedMap(allChecked);
-                try {
-                  window.localStorage.setItem(
-                    `${CHECKLIST_STORAGE_PREFIX}${script.id}`,
-                    JSON.stringify(allChecked)
-                  );
-                } catch {
-                  // ignore storage errors
-                }
-                setConfirmingCompleteFilming(false);
-                if (script) {
-                  onMarkShot(script);
-                  emitEcosystemEvent('scripts:updated', {
-                    source: 'filming-mode',
-                    scriptId: script.id,
-                  });
-                  emitEcosystemEvent('timeline:updated', {
-                    source: 'filming-mode',
-                    scriptId: script.id,
-                  });
-                }
-                onClose();
-              }}
-              className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#4ADE80] rounded-md cursor-pointer"
+              data-testid="filming-nail-next-btn"
+              disabled={safeIndex >= beats.length - 1}
+              onClick={handleNailBeatAndNext}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              Check All {checklist.length}/{checklist.length} &amp; Mark Shot
+              <span className="sm:hidden">Next</span>
+              <span className="hidden sm:inline">Nail &amp; Next</span>
+              <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              data-testid="filming-cancel-complete-btn"
-              onClick={() => setConfirmingCompleteFilming(false)}
-              className="px-2.5 py-1 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer"
-            >
-              Keep Filming
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Split: Teleprompter Center + Director Eye / B-Roll Checklist Rail */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
-        {/* Teleprompter Stage */}
-        <div className="flex-1 shrink-0 lg:shrink flex flex-col justify-between p-4 sm:p-8 lg:p-12 lg:min-h-0 lg:overflow-y-auto">
-          {/* Beat Step Selector Dots */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {beats.map((b, idx) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => {
-                  setBeatIndex(idx);
-                  setBeatElapsedSec(0);
-                }}
-                className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded border transition-colors cursor-pointer ${
-                  idx === safeIndex
-                    ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-bold'
-                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#1E2E37] hover:border-[#2BB3C0]'
-                }`}
-              >
-                {idx + 1}. {b.section}
-              </button>
-            ))}
-          </div>
-
-          {voiceSyncActive && (voiceStatusMsg || lastVoiceCmd) && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#0B1F19] border border-[#34D399]/40 rounded text-[11px] font-mono text-[#6EE7B7]">
-              <span>
-                {lastVoiceCmd ? `${lastVoiceCmd} · ` : ''}
-                {voiceStatusMsg || 'Voice commands: "next beat", "take two", "check my frame"'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMatchedWordCount(0)}
-                className="inline-flex items-center gap-1 text-[#34D399] hover:text-white cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset Line
-              </button>
-            </div>
           )}
-
-          {/* Active Beat Teleprompter Card */}
-          {currentBeat ? (
-            <div className="my-auto py-8 sm:py-10 max-w-3xl space-y-5">
-              {currentBlueprintScene &&
-                (currentBlueprintScene.customImageDataUrl || currentBlueprintScene.thumbnailDataUrl) && (
-                  <div className="flex flex-col sm:flex-row items-start gap-4 rounded-xl border border-[#1E2E37] bg-[#090F13] p-3">
-                    <img
-                      src={
-                        currentBlueprintScene.customImageDataUrl ||
-                        currentBlueprintScene.thumbnailDataUrl
-                      }
-                      alt={`Reference frame for Scene ${currentBlueprintScene.sceneNumber}`}
-                      className="w-40 aspect-video rounded-md object-cover border border-[#24353F] shrink-0"
-                    />
-                    <div className="space-y-1 text-xs">
-                      <div className="font-mono text-[#7DE3ED] font-semibold">
-                        Reference Frame · Scene #{currentBlueprintScene.sceneNumber}
-                      </div>
-                      <div className="text-[#E2EBEE]">{currentBlueprintScene.actionAndSubject}</div>
-                      <div className="text-[#9BB0BC]">
-                        {currentBlueprintScene.lightingAndFraming}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-              <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-[#8CA0AB]">
-                <span className="text-[#2BB3C0] font-semibold uppercase">{currentBeat.section}</span>
-                <span aria-hidden="true">·</span>
-                <span>{currentBeat.timeSegment}</span>
-                <span aria-hidden="true">·</span>
-                <span>~{currentBeatDuration}s pace</span>
-              </div>
-
-              {currentBeat.onScreenText && (
-                <div className="font-mono text-sm sm:text-base font-bold uppercase tracking-wider text-[#F28C28]">
-                  ON-SCREEN TEXT: {currentBeat.onScreenText}
-                </div>
-              )}
-
-              <p
-                data-testid="filming-spoken-line"
-                className={`font-sans font-semibold text-[#F8FAFC] ${spokenSizeClass}`}
-              >
-                {words.length > 0 && voiceSyncActive ? (
-                  words.map((word, idx) => (
-                    <React.Fragment key={idx}>
-                      <span
-                        className={
-                          idx < matchedWordCount
-                            ? 'text-[#34D399] opacity-55 transition-colors'
-                            : idx === matchedWordCount
-                              ? 'text-[#F28C28] underline decoration-2 underline-offset-4'
-                              : 'text-[#F8FAFC]'
-                        }
-                      >
-                        {word}
-                      </span>
-                      {idx < words.length - 1 ? ' ' : ''}
-                    </React.Fragment>
-                  ))
-                ) : (
-                  currentBeat.spokenScript ||
-                  currentBeat.voiceover ||
-                  currentBeat.actionAndLighting ||
-                  currentBeat.visualCue ||
-                  '(Visual shot — follow camera framing and action cues below.)'
-                )}
-              </p>
-
-              {/* Beat Pace Progress Bar */}
-              <div className="h-1.5 w-full bg-[#0D1418] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#2BB3C0] transition-all duration-150"
-                  style={{ width: `${pacePercent}%` }}
-                />
-              </div>
-
-              {(currentBeat.visualCue ||
-                currentBeat.cameraAndFraming ||
-                currentBeat.actionAndLighting ||
-                currentBeat.audioOrCutCue) && (
-                <div className="bg-[#0D1418] border border-[#1E2E37] rounded-lg p-4 space-y-2">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-                    {isBlueprintMode
-                      ? 'Camera Specs, Cut Trigger & Solo Creator Tip'
-                      : currentBeat.cameraAndFraming
-                        ? 'Camera Framing, Action & Cut Cue'
-                        : 'Camera / Visual Cue for This Beat'}
-                  </div>
-                  {(currentBeat.cameraAndFraming || currentBeat.audioOrCutCue) && (
-                    <div className="flex flex-wrap gap-2 text-[11px] font-mono">
-                      {currentBeat.cameraAndFraming && (
-                        <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[#E4E4E7]">
-                          Camera: {currentBeat.cameraAndFraming}
-                        </span>
-                      )}
-                      {currentBeat.audioOrCutCue && (
-                        <span className="px-2 py-0.5 rounded bg-[#D6A662]/10 border border-[#D6A662]/30 text-[#D6A662]">
-                          Audio / Cut: {currentBeat.audioOrCutCue}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {(currentBeat.actionAndLighting || currentBeat.visualCue) && (
-                    <p className="text-sm sm:text-base text-[#D7E2E7] leading-relaxed">
-                      {currentBeat.actionAndLighting || currentBeat.visualCue}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm text-[#8CA0AB] my-10">No timeline beats in this script yet.</p>
-          )}
-        </div>
-
-        {/* Shoot-Day Right Rail: Director's Eye Camera + B-Roll Checklist */}
-        {(showShotList || directorEyeOpen) && (
-          <aside
-            aria-label="Director Eye and shoot-day shot list"
-            className="w-full lg:w-[390px] xl:w-[430px] border-t lg:border-t-0 lg:border-l border-[#1A2830] bg-[#090F13] p-4 sm:p-5 space-y-5 lg:overflow-y-auto shrink-0"
-          >
-            {/* Director's Eye Live Camera Check */}
-            {directorEyeOpen && (
-              <div
-                data-testid="director-eye-panel"
-                className="bg-[#0D1418] border border-[#2BB3C0]/45 rounded-lg p-3.5 space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-                    <Eye className="w-3.5 h-3.5" />
-                    Director&apos;s Eye Live Check
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowSafeZoneHud((prev) => !prev)}
-                    className="text-[10px] font-mono text-[#8CA0AB] hover:text-white cursor-pointer"
-                  >
-                    {showSafeZoneHud ? 'Hide Reels HUD' : 'Show Reels HUD'}
-                  </button>
-                </div>
-
-                <div className="relative aspect-[9/16] max-h-[300px] mx-auto w-full max-w-[180px] rounded-lg overflow-hidden bg-black border border-[#24353F]">
-                  <video
-                    ref={videoElRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover scale-x-[-1]"
-                  />
-                  {!cameraReady && !cameraError && (
-                    <div className="absolute inset-0 flex items-center justify-center text-[11px] font-mono text-[#7D939E]">
-                      Starting camera...
-                    </div>
-                  )}
-                  {cameraError && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center gap-1.5 bg-[#120D0E]">
-                      <VideoOff className="w-5 h-5 text-[#F87171]" />
-                      <span className="text-[11px] text-[#FCA5A5]">{cameraError}</span>
-                    </div>
-                  )}
-
-                  {/* Instagram Reels Safe Zone HUD Overlay */}
-                  {showSafeZoneHud && cameraReady && (
-                    <div className="pointer-events-none absolute inset-0">
-                      <div className="absolute inset-x-0 top-0 h-[13%] border-b border-dashed border-[#F28C28]/45 bg-black/20" />
-                      <div className="absolute inset-x-0 bottom-0 h-[24%] border-t border-dashed border-[#F28C28]/45 bg-black/25" />
-                      <div className="absolute right-0 top-[26%] bottom-[24%] w-[16%] border-l border-dashed border-[#2BB3C0]/45" />
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!cameraReady || isCheckingFrame}
-                  onClick={() => void handleCheckMyFrame()}
-                  data-testid="director-check-frame-btn"
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] disabled:opacity-50 rounded-md cursor-pointer"
-                >
-                  {isCheckingFrame ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Critiquing Framing &amp; Lighting...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Check My Frame &amp; Speak Feedback
-                    </>
-                  )}
-                </button>
-
-                {frameFeedback && (
-                  <div className="p-2.5 bg-[#090F13] border border-[#1E2E37] rounded text-xs space-y-1">
-                    <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="text-[#34D399] font-semibold">{frameFeedback.verdict}</span>
-                      <span className="text-[#F28C28]">{frameFeedback.score}/10</span>
-                    </div>
-                    <p className="text-[#E2EBEE] leading-snug">{frameFeedback.framingFix}</p>
-                    <p className="text-[#9FB3BE] leading-snug">{frameFeedback.lightingFix}</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Framing & Lighting Cue */}
-            <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-4 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
-                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-                Framing &amp; Lighting Setup
-              </div>
-              <p className="text-xs sm:text-sm text-[#D7E2E7] leading-relaxed">
-                {script?.studioSetup?.framingAndLighting ||
-                  normalizedBlueprint?.blueprintSummary?.colorAndMoodOverview ||
-                  'Chest-up framing, key light 45° off-axis, warm practical lamp in background.'}
-              </p>
-            </div>
-
-            {/* Tap-to-Check B-Roll Shot Checklist */}
-            {showShotList && (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0] truncate">
-                      {isBlueprintMode
-                        ? `${blueprintOrderMode === 'setup-grouped' ? 'Setup Batches' : 'Scene Shot List'} (${checkedCount}/${checklist.length})`
-                        : `B-Roll & Shot Checklist (${checkedCount}/${checklist.length})`}
-                    </h3>
-                    {retakeCount > 0 && (
-                      <span
-                        data-testid="filming-retake-count-badge"
-                        className="px-1.5 py-0.5 rounded bg-[#2A1B0A] border border-[#F28C28]/50 text-[10px] font-mono font-semibold text-[#F7B267] shrink-0"
-                      >
-                        {retakeCount} Retake
-                      </span>
-                    )}
-                  </div>
-                  {(checkedCount > 0 || retakeCount > 0) && (
-                    <button
-                      type="button"
-                      onClick={() => setCheckedMap({})}
-                      className="text-[11px] text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer shrink-0"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-
-                {checklist.length === 0 ? (
-                  <p className="text-xs text-[#7D939E]">
-                    Add B-roll details or visual cues in the editor to build your shot list.
-                  </p>
-                ) : (
-                  <ul className="space-y-2" data-testid="filming-shot-checklist">
-                    {checklist.map((item: any, itemIdx: number) => {
-                      const shotStatus: FilmingShotStatus = checkedMap[item.id] || 'todo';
-                      const checked = shotStatus === 'done';
-                      const needsRetake = shotStatus === 'retake';
-                      return (
-                        <li
-                          key={item.id}
-                          className={`flex items-start gap-2 p-3 rounded-md border transition-colors ${
-                            checked
-                              ? 'bg-[#0A1A16] border-[#34D399]/40 text-[#8CA0AB]'
-                              : needsRetake
-                                ? 'bg-[#1F150A] border-[#F28C28]/60 text-[#F8FAFC]'
-                                : 'bg-[#0D1418] border-[#1E2E37] hover:border-[#2BB3C0] text-[#E2EBEE]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCheckedMap((prev) => ({
-                                ...prev,
-                                [item.id]: prev[item.id] === 'done' ? 'todo' : 'done',
-                              }));
-                              if (isBlueprintMode) {
-                                setBeatIndex(itemIdx);
-                                setBeatElapsedSec(0);
-                              }
-                            }}
-                            aria-pressed={checked}
-                            className="flex-1 min-w-0 text-left flex items-start gap-2.5 cursor-pointer"
-                          >
-                            {checked ? (
-                              <CheckSquare
-                                className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Square
-                                className={`w-4 h-4 shrink-0 mt-0.5 ${
-                                  needsRetake ? 'text-[#F28C28]' : 'text-[#6D828D]'
-                                }`}
-                                aria-hidden="true"
-                              />
-                            )}
-                            {item.thumb && (
-                              <img
-                                src={item.thumb}
-                                alt={item.beatLabel || 'Shot thumbnail'}
-                                className="w-14 aspect-video rounded object-cover border border-[#24353F] shrink-0 mt-0.5"
-                              />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              {item.beatLabel && (
-                                <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                                  {item.beatLabel}
-                                </div>
-                              )}
-                              <div
-                                className={`text-xs leading-relaxed ${
-                                  checked ? 'line-through text-[#6D828D]' : 'text-[#E2EBEE]'
-                                }`}
-                              >
-                                {item.label}
-                              </div>
-                              {item.voLine && (
-                                <div className="mt-1 text-[11px] text-[#7DE3ED]">
-                                  VO: “{item.voLine}”
-                                </div>
-                              )}
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            data-testid={`filming-shot-retake-btn-${item.id}`}
-                            aria-pressed={needsRetake}
-                            title={needsRetake ? 'Clear Retake flag' : 'Flag this shot for a Retake'}
-                            onClick={() => {
-                              setCheckedMap((prev) => ({
-                                ...prev,
-                                [item.id]: prev[item.id] === 'retake' ? 'todo' : 'retake',
-                              }));
-                            }}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-semibold border transition-colors cursor-pointer shrink-0 ${
-                              needsRetake
-                                ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28]'
-                                : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:border-[#F28C28] hover:text-[#F7B267]'
-                            }`}
-                          >
-                            <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                            <span>{needsRetake ? 'Retake!' : 'Retake'}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            )}
-          </aside>
-        )}
+        </footer>
       </div>
-
-      {/* Pinned Thumb-Friendly Bottom Beat Navigation */}
-      <footer className="shrink-0 border-t border-[#1A2830] bg-[#090F13] px-3 sm:px-6 py-3 pb-safe flex items-center justify-between gap-3">
-        <button
-          type="button"
-          disabled={safeIndex <= 0}
-          onClick={() => {
-            setBeatElapsedSec(0);
-            setBeatIndex((prev) => Math.max(0, prev - 1));
-          }}
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[48px] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#E2EBEE] bg-[#0D1418] hover:bg-[#142028] border border-[#24353F] rounded-lg cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap"
-        >
-          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-          Previous Beat
-        </button>
-
-        <span className="hidden md:inline text-xs font-mono text-[#6D828D]">
-          Arrow keys step · Say &ldquo;Next beat&rdquo;, &ldquo;Take two&rdquo;, or &ldquo;Check my frame&rdquo;
-        </span>
-
-        {script && safeIndex >= beats.length - 1 ? (
-          <button
-            type="button"
-            data-testid="filming-footer-mark-shot-btn"
-            onClick={() => {
-              onMarkShot(script);
-              emitEcosystemEvent('scripts:updated', {
-                source: 'filming-mode',
-                scriptId: script.id,
-              });
-              emitEcosystemEvent('timeline:updated', {
-                source: 'filming-mode',
-                scriptId: script.id,
-              });
-              onClose();
-            }}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[48px] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#4ADE80] rounded-lg cursor-pointer whitespace-nowrap"
-          >
-            <Check className="w-4 h-4" aria-hidden="true" />
-            {alreadyShot ? 'Done · Marked Shot ✓' : 'Done Filming → Move to Shot'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={safeIndex >= beats.length - 1}
-            onClick={() => {
-              setBeatElapsedSec(0);
-              setBeatIndex((prev) => Math.min(beats.length - 1, prev + 1));
-            }}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[48px] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap"
-          >
-            Next Beat
-            <ChevronRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
-      </footer>
-    </div>
     </OverlayPortal>
   );
 };
