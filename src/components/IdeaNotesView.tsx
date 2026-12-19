@@ -34,9 +34,21 @@ import {
   Hash,
   SlidersHorizontal,
   Sparkles,
+  BookmarkPlus,
 } from 'lucide-react';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { ObsidianSelect } from './ObsidianSelect';
+import { QuickNoteTemplatesBar } from './QuickNoteTemplatesBar';
+import {
+  applyNoteTemplateToDraft,
+  BUILT_IN_NOTE_TEMPLATES,
+  buildNoteProductionSprintTasks,
+  createCustomNoteTemplateFromNote,
+  loadCustomNoteTemplates,
+  saveCustomNoteTemplates,
+  type InstantiatedCalendarTaskPayload,
+  type QuickNoteTemplate,
+} from '../utils/notesCalendarTemplates';
 import {
   stripMarkdownMultilineDisplay,
   stripMarkdownPlainText,
@@ -145,6 +157,7 @@ interface IdeaNotesViewProps {
     dateKey: string,
     category?: CalendarPlanCategory
   ) => void;
+  onScheduleNoteSprint?: (tasks: InstantiatedCalendarTaskPayload[]) => void;
   onOpenCalendarDate?: (dateKey: string) => void;
   focusedNoteId?: string | null;
   onConsumeFocusedNoteId?: () => void;
@@ -191,11 +204,21 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   onOpenQuickNoteModal,
   onOpenPhotoCapture,
   onAttachNoteToCalendar,
+  onScheduleNoteSprint,
   onOpenCalendarDate,
   focusedNoteId = null,
   onConsumeFocusedNoteId,
 }) => {
   const todayKey = useMemo(() => toLocalDateKey(nowMs), [nowMs]);
+
+  // Reusable Quick Note templates (built-in + custom saved in localStorage)
+  const [customTemplates, setCustomTemplates] = useState<QuickNoteTemplate[]>(() =>
+    loadCustomNoteTemplates()
+  );
+  const [lastAppliedTemplateId, setLastAppliedTemplateId] = useState<string | null>(null);
+  const [savedTemplateFeedbackNoteId, setSavedTemplateFeedbackNoteId] = useState<string | null>(
+    null
+  );
 
   // Idea Notes Settings panel state
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -247,11 +270,55 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   const [lastAttachedFeedback, setLastAttachedFeedback] = useState<{
     noteId: string;
     dateKey: string;
+    isSprint?: boolean;
   } | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     note: IdeaNote;
     index: number;
   } | null>(null);
+
+  const handleApplyNoteTemplate = (tpl: QuickNoteTemplate) => {
+    const applied = applyNoteTemplateToDraft(tpl, {
+      title: draftTitle,
+      content: draftContent,
+      customTags: draftCustomTags,
+    });
+    setDraftTitle(applied.title);
+    setDraftContent(applied.content);
+    setDraftCategory(applied.category);
+    setDraftPriority(applied.priority);
+    setDraftReminder(applied.reminder);
+    setDraftCustomTags(applied.customTags);
+    setDraftError(null);
+    setLastAppliedTemplateId(tpl.id);
+    requestAnimationFrame(() => {
+      draftTextareaRef.current?.focus();
+    });
+  };
+
+  const handleSaveNoteAsTemplate = (note: IdeaNote) => {
+    const nextTpl = createCustomNoteTemplateFromNote(note, Date.now());
+    setCustomTemplates((prev) => {
+      const updated = [nextTpl, ...prev].slice(0, 20);
+      saveCustomNoteTemplates(updated);
+      return updated;
+    });
+    setSavedTemplateFeedbackNoteId(note.id);
+    window.setTimeout(() => {
+      setSavedTemplateFeedbackNoteId((curr) => (curr === note.id ? null : curr));
+    }, 3000);
+  };
+
+  const handleDeleteCustomTemplate = (templateId: string) => {
+    setCustomTemplates((prev) => {
+      const updated = prev.filter((item) => item.id !== templateId);
+      saveCustomNoteTemplates(updated);
+      return updated;
+    });
+    if (lastAppliedTemplateId === templateId) {
+      setLastAppliedTemplateId(null);
+    }
+  };
 
   const vaultCameraInputRef = useRef<HTMLInputElement | null>(null);
   const vaultLibraryInputRef = useRef<HTMLInputElement | null>(null);
@@ -679,13 +746,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   return (
     <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
       {/* Header Row */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1A2830] pb-6">
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-mono text-[#2BB3C0] tabular-nums">
-            Idea Vault &amp; Auto-Reminders · {counts.active} active · {counts.due} due now · {counts.implemented} built
+          <p className="text-xs font-mono text-[#E89D3C] tabular-nums">
+            Quick Notes &amp; Reusable Patterns · {counts.active} active · {counts.due} due now · {counts.implemented} built
           </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#F1F5F6] leading-[1.03] [text-wrap:balance]">
-            Capture sparks before they slip
+          <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#F8FAFC] leading-[1.03] [text-wrap:balance]">
+            Capture sparks &amp; reuse winning patterns
           </h1>
         </div>
 
@@ -915,16 +982,24 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
         </section>
       )}
 
-      {/* Zero-Friction Inline Quick-Dump Composer */}
+      {/* Zero-Friction Inline Quick-Dump Composer + Reusable Templates */}
       <section
         aria-label="Capture a new idea note"
-        className="bg-[#0D1418] border border-[#1E2E37] rounded-xl p-4 sm:p-6 space-y-4"
+        className="bg-[#111419] border border-white/[0.08] rounded-2xl p-4 sm:p-6 space-y-4"
       >
+        <QuickNoteTemplatesBar
+          builtInTemplates={BUILT_IN_NOTE_TEMPLATES}
+          customTemplates={customTemplates}
+          lastAppliedTemplateId={lastAppliedTemplateId}
+          onApplyTemplate={handleApplyNoteTemplate}
+          onDeleteCustomTemplate={handleDeleteCustomTemplate}
+        />
+
         <form onSubmit={handleQuickSave} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <label
               htmlFor="notes-inline-input"
-              className="text-sm font-semibold text-[#F1F5F6]"
+              className="text-sm font-semibold text-[#F8FAFC]"
             >
               Drop an idea right now
             </label>
@@ -2021,6 +2096,31 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         {!isDone && (
                           <button
                             type="button"
+                            data-testid={`note-save-template-${note.id}`}
+                            onClick={() => handleSaveNoteAsTemplate(note)}
+                            className={`inline-flex items-center gap-1.5 min-h-[38px] md:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                              savedTemplateFeedbackNoteId === note.id
+                                ? 'bg-[#E89D3C]/18 border-[#E89D3C] text-[#FDE3C2] font-semibold'
+                                : 'text-[#D7E2E7] bg-[#0A0D12] border-white/[0.1] hover:border-[#E89D3C]/55'
+                            }`}
+                          >
+                            {savedTemplateFeedbackNoteId === note.id ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                                <span>Saved as Template</span>
+                              </>
+                            ) : (
+                              <>
+                                <BookmarkPlus className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                                <span>Save as Template</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+
+                        {!isDone && (
+                          <button
+                            type="button"
                             aria-expanded={reminderOpen}
                             onClick={() => {
                               setCalendarMenuNoteId(null);
@@ -2166,21 +2266,54 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             onClick={() => {
                               if (!calendarPickDate) return;
                               onAttachNoteToCalendar(note, calendarPickDate, calendarPickCategory);
-                              setLastAttachedFeedback({ noteId: note.id, dateKey: calendarPickDate });
+                              setLastAttachedFeedback({
+                                noteId: note.id,
+                                dateKey: calendarPickDate,
+                                isSprint: false,
+                              });
                               setCalendarMenuNoteId(null);
                             }}
-                            className="px-3 py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#4AD1DF] rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                            className="min-h-[36px] md:min-h-0 px-3 py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F3AC4D] rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
                           >
                             Attach to Day
                           </button>
+                          {onScheduleNoteSprint && (
+                            <button
+                              type="button"
+                              data-testid={`note-calendar-sprint-${note.id}`}
+                              disabled={!calendarPickDate}
+                              onClick={() => {
+                                if (!calendarPickDate) return;
+                                const sprintTasks = buildNoteProductionSprintTasks(
+                                  note,
+                                  calendarPickDate
+                                );
+                                onScheduleNoteSprint(sprintTasks);
+                                setLastAttachedFeedback({
+                                  noteId: note.id,
+                                  dateKey: calendarPickDate,
+                                  isSprint: true,
+                                });
+                                setCalendarMenuNoteId(null);
+                              }}
+                              className="min-h-[36px] md:min-h-0 px-3 py-1.5 text-xs font-semibold text-[#FDE3C2] bg-[#E89D3C]/15 hover:bg-[#E89D3C]/25 border border-[#E89D3C]/45 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                            >
+                              3-Day Sprint (Script → Film → Post)
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
 
                     {lastAttachedFeedback?.noteId === note.id && (
-                      <div className="pt-2 border-t border-[#1A2830] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6EE7B7]">
+                      <div
+                        data-testid={`note-calendar-attached-feedback-${note.id}`}
+                        className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6EE7B7]"
+                      >
                         <span>
-                          Attached to calendar on{' '}
+                          {lastAttachedFeedback.isSprint
+                            ? 'Scheduled 3-Day Sprint starting '
+                            : 'Attached to calendar on '}
                           <strong className="font-mono">{lastAttachedFeedback.dateKey}</strong>.
                         </span>
                         {onOpenCalendarDate && (
@@ -2188,7 +2321,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             type="button"
                             data-testid={`note-view-on-calendar-${note.id}`}
                             onClick={() => onOpenCalendarDate(lastAttachedFeedback.dateKey)}
-                            className="inline-flex items-center gap-1 font-semibold text-[#2BB3C0] hover:text-[#7DE3ED] cursor-pointer"
+                            className="inline-flex items-center gap-1 font-semibold text-[#E89D3C] hover:text-[#F5B963] cursor-pointer"
                           >
                             <span>View on Calendar</span>
                             <ArrowRight className="w-3.5 h-3.5" />

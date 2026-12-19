@@ -18,6 +18,7 @@ export interface ResolvedBrandDnaEnvelope {
 }
 
 export interface BuildDnaEnvelopeOptions {
+  profileId?: string | null;
   fallbackCreatorProfile?: CreatorProfile | null;
   fallbackBrandDna?: Partial<BrandIdentityProfile> & {
     corePillars?: string[] | string;
@@ -35,12 +36,28 @@ const dnaEnvelopeCache = new Map<
   { envelope: ResolvedBrandDnaEnvelope; expiresAt: number }
 >();
 
-export function invalidateDnaEnvelopeCache(userId?: string): void {
-  if (userId) {
-    dnaEnvelopeCache.delete(userId);
+function buildDnaCacheKey(userId: string, profileId?: string | null): string {
+  const cleanUid = String(userId || '').trim();
+  const cleanPid = String(profileId || '').trim() || 'profile-primary';
+  return `${cleanUid}::${cleanPid}`;
+}
+
+export function invalidateDnaEnvelopeCache(userId?: string, profileId?: string | null): void {
+  const cleanUid = String(userId || '').trim();
+  if (!cleanUid) {
+    dnaEnvelopeCache.clear();
     return;
   }
-  dnaEnvelopeCache.clear();
+  if (profileId) {
+    dnaEnvelopeCache.delete(buildDnaCacheKey(cleanUid, profileId));
+    return;
+  }
+  const prefix = `${cleanUid}::`;
+  for (const key of dnaEnvelopeCache.keys()) {
+    if (key.startsWith(prefix)) {
+      dnaEnvelopeCache.delete(key);
+    }
+  }
 }
 
 function normalizeStringList(raw: unknown): string[] {
@@ -128,7 +145,7 @@ async function fetchSupabaseProfileDna(
 ): Promise<Record<string, unknown> | null> {
   if (!userId) return null;
 
-  // Try common profile / brand DNA tables gracefully without failing if unprovisioned
+  // Query common profile / brand DNA tables in parallel without failing if unprovisioned
   const candidates: Array<{ table: string; idCol: string }> = [
     { table: 'user_profiles', idCol: 'user_id' },
     { table: 'user_profiles', idCol: 'user_uid' },
@@ -137,26 +154,34 @@ async function fetchSupabaseProfileDna(
     { table: 'profiles', idCol: 'id' },
   ];
 
+  const results = await Promise.all(
+    candidates.map(async (candidate) => {
+      try {
+        const { data, error } = await supabase
+          .from(candidate.table)
+          .select('*')
+          .eq(candidate.idCol, userId)
+          .limit(1)
+          .maybeSingle();
+        if (!error && data && typeof data === 'object') {
+          return data as Record<string, unknown>;
+        }
+      } catch {
+        // Ignore missing table / column silently
+      }
+      return null;
+    })
+  );
+
   const merged: Record<string, unknown> = {};
   let foundAny = false;
-  for (const candidate of candidates) {
-    try {
-      const { data, error } = await supabase
-        .from(candidate.table)
-        .select('*')
-        .eq(candidate.idCol, userId)
-        .limit(1)
-        .maybeSingle();
-      if (!error && data && typeof data === 'object') {
-        foundAny = true;
-        for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
-          if (merged[k] === undefined || merged[k] === null || merged[k] === '') {
-            merged[k] = v;
-          }
-        }
+  for (const data of results) {
+    if (!data) continue;
+    foundAny = true;
+    for (const [k, v] of Object.entries(data)) {
+      if (merged[k] === undefined || merged[k] === null || merged[k] === '') {
+        merged[k] = v;
       }
-    } catch {
-      // Ignore missing table / column silently and try next candidate
     }
   }
 
@@ -166,19 +191,20 @@ async function fetchSupabaseProfileDna(
 /**
  * Shared server-side helper ("The Immune System"):
  * Loads the user's saved Profile & Brand DNA from Supabase (or PostgreSQL / request fallback),
- * caches briefly per userId, and returns the exact TIER 3 Anti-Drift Brand DNA Envelope.
+ * caches briefly per (userId, profileId), and returns the exact TIER 3 Anti-Drift Brand DNA Envelope.
  */
 export async function buildDnaEnvelope(
   userId: string | null | undefined,
   options?: BuildDnaEnvelopeOptions
 ): Promise<ResolvedBrandDnaEnvelope> {
   const cleanUserId = String(userId || '').trim();
+  const cacheKey = cleanUserId ? buildDnaCacheKey(cleanUserId, options?.profileId) : '';
   const hasExplicitOverride = Boolean(
     options?.fallbackBrandDna || options?.fallbackCreatorProfile
   );
 
-  if (cleanUserId && !hasExplicitOverride) {
-    const cached = dnaEnvelopeCache.get(cleanUserId);
+  if (cacheKey && !hasExplicitOverride) {
+    const cached = dnaEnvelopeCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.envelope;
     }
@@ -313,8 +339,8 @@ export async function buildDnaEnvelope(
     promptBlock: formatDnaEnvelopeBlock(baseEnvelope),
   };
 
-  if (cleanUserId && !hasExplicitOverride) {
-    dnaEnvelopeCache.set(cleanUserId, {
+  if (cacheKey && !hasExplicitOverride) {
+    dnaEnvelopeCache.set(cacheKey, {
       envelope,
       expiresAt: Date.now() + DNA_CACHE_TTL_MS,
     });

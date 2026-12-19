@@ -2269,7 +2269,7 @@ export function createReelsFeedRouter(routerOpts?: {
               : undefined;
 
         const [dnaEnvelope, targetLanguage] = await Promise.all([
-          buildDnaEnvelope(userId).catch(() => null),
+          buildDnaEnvelope(userId, { profileId }).catch(() => null),
           resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
         ]);
         const result = await bootstrapUserVideoRadar({

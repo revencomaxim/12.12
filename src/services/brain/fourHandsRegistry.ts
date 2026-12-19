@@ -141,7 +141,6 @@ export const ADVANCED_ONLY_FOUR_HANDS_TOOL_NAMES: readonly FourHandsToolName[] =
   'channels_manage',
   'studio_multiformat_draft',
   'board_manage',
-  'niche_and_onboarding_engine',
 ] as const;
 
 const ADVANCED_ONLY_FOUR_HANDS_TOOL_SET = new Set<string>(ADVANCED_ONLY_FOUR_HANDS_TOOL_NAMES);
@@ -153,7 +152,7 @@ export const CORE_LOOP_FOUR_HANDS_TOOL_NAMES: readonly FourHandsToolName[] =
 /**
  * Returns the exact Four-Hands FunctionDeclaration subset for the active workspace mode:
  * - Discovery mode: 5 read/pilot tools
- * - Core Loop mode (`advancedMode === false`): 12 Discover -> Vault -> Script -> Shoot tools
+ * - Core Loop mode (`advancedMode === false`): 13 Discover -> Vault -> Script -> Shoot + Onboarding tools
  * - Advanced Studios mode (`advancedMode === true`): all 16 tools
  */
 export function getFourHandsToolDeclarations(options?: {

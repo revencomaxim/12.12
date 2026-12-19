@@ -174,7 +174,7 @@ test('3. Four-Hands AI Agent tool declarations scope cleanly between Core Loop, 
 
   const coreTools = getFourHandsToolDeclarations({ advancedMode: false });
   assert.equal(coreTools.length, CORE_LOOP_FOUR_HANDS_TOOL_NAMES.length);
-  assert.equal(coreTools.length, 12);
+  assert.equal(coreTools.length, 13);
   const coreNames = new Set(coreTools.map((t) => String(t.name)));
   for (const advName of ADVANCED_ONLY_FOUR_HANDS_TOOL_NAMES) {
     assert.equal(coreNames.has(advName), false, `Core Loop should exclude ${advName}`);
@@ -183,6 +183,7 @@ test('3. Four-Hands AI Agent tool declarations scope cleanly between Core Loop, 
   assert.ok(coreNames.has('vault_manage'));
   assert.ok(coreNames.has('studio_workspace_manage'));
   assert.ok(coreNames.has('timeline_manage'));
+  assert.ok(coreNames.has('niche_and_onboarding_engine'));
 
   const discoveryTools = getFourHandsToolDeclarations({
     advancedMode: false,

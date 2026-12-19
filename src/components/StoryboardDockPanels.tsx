@@ -642,6 +642,8 @@ interface StoryboardViewDockPanelProps {
   onToggleFocusMode: () => void;
   onToggleNativeFullscreen: () => void;
   onExportPng: () => void;
+  onExportNle?: (format: 'fcpxml' | 'edl' | 'srt') => void;
+  onCopyShotList?: () => void;
 }
 
 export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = ({
@@ -656,6 +658,8 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
   onToggleFocusMode,
   onToggleNativeFullscreen,
   onExportPng,
+  onExportNle,
+  onCopyShotList,
 }) => {
   const isWhite = boardTheme === 'white';
 
@@ -675,7 +679,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           ) : (
             <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
           )}
-          <span>{isWhite ? 'Switch to Dark Board' : 'Switch to White Board'}</span>
+          <span>{isWhite ? 'Dark Board' : 'White Board'}</span>
         </button>
 
         <button
@@ -684,27 +688,55 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#F28C28]/60 rounded-md cursor-pointer whitespace-nowrap"
         >
           <Focus className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
-          <span>{focusMode ? 'Exit Fullscreen Focus (F)' : 'Enter Fullscreen Focus (F)'}</span>
+          <span>{focusMode ? 'Exit Focus (F)' : 'Focus Mode (F)'}</span>
         </button>
 
         <button
           type="button"
           onClick={onToggleNativeFullscreen}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded-md cursor-pointer whitespace-nowrap"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded-md cursor-pointer whitespace-nowrap"
         >
           {isNativeFullscreen ? (
             <Minimize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
           ) : (
             <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
           )}
-          <span>{isNativeFullscreen ? 'Exit Browser Fullscreen' : 'Browser Fullscreen'}</span>
+          <span>{isNativeFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
         </button>
+
+        {onCopyShotList && (
+          <button
+            type="button"
+            data-testid="dock-copy-shotlist-btn"
+            onClick={onCopyShotList}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer whitespace-nowrap"
+          >
+            <CheckSquare className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+            <span>Copy Sheet</span>
+          </button>
+        )}
+
+        {onExportNle && (
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-[#070B0E] border border-[#1E2E37]">
+            {(['srt', 'edl', 'fcpxml'] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                data-testid={`dock-export-${fmt}-btn`}
+                onClick={() => onExportNle(fmt)}
+                className="px-2.5 py-1.5 text-[11px] font-mono uppercase text-[#7DE3ED] hover:bg-[#13222B] rounded cursor-pointer whitespace-nowrap"
+              >
+                .{fmt}
+              </button>
+            ))}
+          </div>
+        )}
 
         <button
           type="button"
           disabled={isExportingPng}
           onClick={onExportPng}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-60 whitespace-nowrap ml-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-md cursor-pointer disabled:opacity-60 whitespace-nowrap sm:ml-auto"
         >
           {isExportingPng ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -713,7 +745,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           ) : (
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
           )}
-          <span>{exportSuccess ? 'Shoot Sheet Saved' : 'Export Shoot Sheet PNG'}</span>
+          <span>{exportSuccess ? 'Shoot Sheet Saved' : 'Export PNG'}</span>
         </button>
       </div>
 

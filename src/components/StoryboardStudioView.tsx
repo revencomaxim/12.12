@@ -72,6 +72,13 @@ import {
 } from './VideoTaxonomySelectorBar';
 import { MatchedSfxPackBar } from './MatchedSfxPackBar';
 import { AttachedVisualNotesStrip } from './AttachedVisualNotesStrip';
+import {
+  STORYBOARD_QUICK_TEMPLATES,
+  applyStoryboardTemplate,
+  buildStoryboardShotListText,
+  computeStoryboardReadiness,
+  type StoryboardTemplateId,
+} from '../utils/visualPrepTemplates';
 
 interface StoryboardStudioViewProps {
   boards: ProductionBoard[];
@@ -226,6 +233,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   const [exportSuccess, setExportSuccess] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [pendingDeleteBoard, setPendingDeleteBoard] = useState<ProductionBoard | null>(null);
+  const [pendingTemplateId, setPendingTemplateId] = useState<StoryboardTemplateId | null>(null);
 
   const enterFocusMode = () => {
     setFocusMode(true);
@@ -326,6 +334,11 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
     if (!activeBoard) return 0;
     return activeBoard.drawings.filter((d) => d.tool === 'arrow' && d.fromItemId && d.toItemId).length;
   }, [activeBoard]);
+
+  const boardReadiness = useMemo(
+    () => (activeBoard ? computeStoryboardReadiness(activeBoard) : undefined),
+    [activeBoard]
+  );
 
   const commitBoardUpdate = (patch: Partial<ProductionBoard>) => {
     if (!activeBoard) return;
@@ -480,6 +493,41 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
       triggerTextFileDownload(`${slug || 'storyboard'}.srt`, generateSrt(project), 'text/plain');
     }
     setAiOrganizeSummary(`Exported ${format.toUpperCase()} timeline markers`);
+  };
+
+  const commitTemplateApply = (templateId: StoryboardTemplateId) => {
+    if (!activeBoard) return;
+    const tplMeta = STORYBOARD_QUICK_TEMPLATES.find((t) => t.id === templateId);
+    const updated = applyStoryboardTemplate(activeBoard, templateId);
+    onSaveBoard(updated);
+    setSelectedCardId(null);
+    setCurrentSecond(0);
+    setStudioSubView('shots');
+    setAiOrganizeSummary(
+      `Applied "${tplMeta?.shortLabel || 'Template'}" (${updated.frames.length} beats synced)`
+    );
+  };
+
+  const handleApplyTemplate = (templateId: StoryboardTemplateId) => {
+    if (!activeBoard) return;
+    if (activeBoard.frames.length > 0) {
+      setPendingTemplateId(templateId);
+      return;
+    }
+    commitTemplateApply(templateId);
+  };
+
+  const handleCopyShotList = () => {
+    if (!activeBoard) return;
+    const text = buildStoryboardShotListText(activeBoard);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).then(
+        () => setAiOrganizeSummary('Copied shot list to clipboard'),
+        () => setStatusError('Clipboard permission blocked — copy from exported file instead.')
+      );
+    } else {
+      setAiOrganizeSummary('Shot list ready for export');
+    }
   };
 
   const handleExportPng = async () => {
@@ -671,6 +719,21 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     <span className="tabular-nums">Shots ({activeBoard.frames.length})</span>
                   </button>
                 </div>
+                {boardReadiness && (
+                  <span
+                    data-testid="header-readiness-badge"
+                    title={`Storyboard readiness: ${boardReadiness.statusLabel}`}
+                    className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded font-mono text-[10px] tabular-nums whitespace-nowrap shrink-0 border ${
+                      boardReadiness.score >= 85
+                        ? 'text-[#34D399] border-[#34D399]/35 bg-[#0D1F1A]'
+                        : boardReadiness.score >= 55
+                          ? 'text-[#E89D3C] border-[#E89D3C]/35 bg-[#1B160D]'
+                          : 'text-[#7DE3ED] border-[#2BB3C0]/35 bg-[#0D1920]'
+                    }`}
+                  >
+                    {boardReadiness.score}%
+                  </span>
+                )}
                 <span className="hidden 2xl:inline font-mono text-[11px] text-[#7D939E] tabular-nums whitespace-nowrap shrink-0">
                   {activeBoard.canvasItems.length} cards · {magneticLinksCount} links
                 </span>
@@ -1015,9 +1078,12 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
             frames={activeBoard.frames}
             lightingNodes={activeBoard.lightingNodes}
             totalDurationSeconds={activeBoard.totalDurationSeconds}
+            readiness={boardReadiness}
             onChangeFrames={(nextFrames) => commitBoardUpdate({ frames: nextFrames })}
             onPinFrameToCanvas={handlePinFrameToCanvas}
             onLoadAllBeatsToCanvas={handleLoadScriptBeatsToCanvas}
+            onApplyTemplate={handleApplyTemplate}
+            onCopyShotList={handleCopyShotList}
             onOpenSceneDirector={onOpenSceneDirector}
           />
         ) : (
@@ -1168,6 +1234,8 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     }}
                     onToggleNativeFullscreen={handleToggleNativeFullscreen}
                     onExportPng={() => void handleExportPng()}
+                    onExportNle={handleExportNle}
+                    onCopyShotList={handleCopyShotList}
                   />
                 }
               />
@@ -1210,6 +1278,26 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
             onDeleteBoard(pendingDeleteBoard.id);
           }
           setPendingDeleteBoard(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingTemplateId !== null}
+        title="Replace Existing Beat Sequence?"
+        description={(() => {
+          const tpl = STORYBOARD_QUICK_TEMPLATES.find((t) => t.id === pendingTemplateId);
+          return tpl
+            ? `Applying "${tpl.label}" will replace the current beats, timeline cues, and generated canvas beat cards on this board.`
+            : 'Applying this template will replace the current beats and timeline cues on this board.';
+        })()}
+        confirmLabel="Apply Template"
+        onCancel={() => setPendingTemplateId(null)}
+        onConfirm={() => {
+          const id = pendingTemplateId;
+          setPendingTemplateId(null);
+          if (id) {
+            commitTemplateApply(id);
+          }
         }}
       />
     </div>

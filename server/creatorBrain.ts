@@ -39,6 +39,15 @@ import {
   type VideoTaxonomySelection,
 } from './videoTaxonomy.ts';
 import { getRadarTasteProfile } from '../src/services/radar/radarTasteService.ts';
+import {
+  formatEpisodicMemoriesPromptBlock,
+  listActiveEpisodicMemories,
+  type EpisodicMemoryRow,
+} from '../src/services/brain/agentMemoryService.ts';
+import {
+  formatPerformanceRulesPromptBlock,
+  listVerifiedPerformanceRules,
+} from '../src/services/brain/performanceLearningService.ts';
 
 export type BrainTaskType =
   | 'script_studio'
@@ -105,6 +114,8 @@ export interface CreatorBrainContext {
   nichePatterns: NicheLearningItemRow[];
   workspaceSummary?: CreatorBrainWorkspaceSummary;
   radarTasteSummary?: RadarTastePromptSummary | null;
+  verifiedPerformanceRules?: EpisodicMemoryRow[];
+  episodicMemories?: EpisodicMemoryRow[];
   playbookStatus: 'active' | 'empty' | 'unavailable';
   taxonomySelection?: VideoTaxonomySelection;
   topicHint?: string;
@@ -139,10 +150,20 @@ export interface BuildBrainContextParams {
     userId: string,
     profileId: string
   ) => Promise<RadarTastePromptSummary | null>;
+  loadPerformanceRulesFn?: (
+    userId: string,
+    profileId: string
+  ) => Promise<EpisodicMemoryRow[]>;
+  loadEpisodicMemoriesFn?: (
+    userId: string,
+    profileId: string
+  ) => Promise<EpisodicMemoryRow[]>;
 }
 
 export interface CompileBrainPromptBlockOptions {
   skipWorkspaceContext?: boolean;
+  skipPerformanceRules?: boolean;
+  skipEpisodicMemories?: boolean;
 }
 
 const MIN_PATTERN_VIEWS_FLOOR = 25_000;
@@ -157,6 +178,8 @@ interface BrainCacheEntry {
   dbDnaRaw: Record<string, unknown> | null;
   dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null;
   radarTasteSummary: RadarTastePromptSummary | null;
+  verifiedPerformanceRules: EpisodicMemoryRow[];
+  episodicMemories: EpisodicMemoryRow[];
   expiresAt: number;
 }
 
@@ -884,6 +907,24 @@ export async function buildBrainContext(
         return null;
       }
     });
+  const loadPerfRulesFn =
+    params.loadPerformanceRulesFn ||
+    ((uid: string, pid: string) =>
+      listVerifiedPerformanceRules({
+        userId: uid,
+        profileId: pid,
+        limit: 5,
+        supabase: params.supabaseClient ?? undefined,
+      }));
+  const loadEpisodicFn =
+    params.loadEpisodicMemoriesFn ||
+    ((uid: string, pid: string) =>
+      listActiveEpisodicMemories({
+        userId: uid,
+        profileId: pid,
+        limit: 6,
+        supabase: params.supabaseClient ?? undefined,
+      }));
   const taxonomySelection = normalizeTaxonomySelection(params.taxonomySelection);
   const topicHint = cleanFullString(params.topicHint || params.goalHint || '');
 
@@ -905,6 +946,8 @@ export async function buildBrainContext(
       nichePatterns: cached.nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
       ...(cached.radarTasteSummary ? { radarTasteSummary: cached.radarTasteSummary } : {}),
+      verifiedPerformanceRules: cached.verifiedPerformanceRules,
+      episodicMemories: cached.episodicMemories,
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus: cached.playbookStatus,
@@ -918,18 +961,24 @@ export async function buildBrainContext(
   let dbDnaRaw: Record<string, unknown> | null = null;
   let dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null = null;
   let radarTasteSummary: RadarTastePromptSummary | null = null;
+  let verifiedPerformanceRules: EpisodicMemoryRow[] = [];
+  let episodicMemories: EpisodicMemoryRow[] = [];
 
   if (userId) {
-    const [dnaRes, wsRes, tasteRes] = await Promise.all([
+    const [dnaRes, wsRes, tasteRes, perfRes, episodicRes] = await Promise.all([
       loadDnaFn(userId, profileId).catch(() => null),
       params.workspaceSummary !== undefined
         ? Promise.resolve(null)
         : loadWorkspaceFn(userId, profileId).catch(() => null),
       loadTasteFn(userId, profileId).catch(() => null),
+      loadPerfRulesFn(userId, profileId).catch(() => [] as EpisodicMemoryRow[]),
+      loadEpisodicFn(userId, profileId).catch(() => [] as EpisodicMemoryRow[]),
     ]);
     dbDnaRaw = dnaRes;
     dbWorkspaceSummary = wsRes;
     radarTasteSummary = tasteRes;
+    verifiedPerformanceRules = Array.isArray(perfRes) ? perfRes : [];
+    episodicMemories = Array.isArray(episodicRes) ? episodicRes : [];
   }
 
   const dna = mergeDnaWithDbBaseline(dbDnaRaw, params.creatorDna);
@@ -972,6 +1021,8 @@ export async function buildBrainContext(
         dbDnaRaw,
         dbWorkspaceSummary,
         radarTasteSummary,
+        verifiedPerformanceRules,
+        episodicMemories,
         expiresAt: Date.now() + BRAIN_CACHE_TTL_MS,
       });
     }
@@ -986,6 +1037,8 @@ export async function buildBrainContext(
       nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
       ...(radarTasteSummary ? { radarTasteSummary } : {}),
+      verifiedPerformanceRules,
+      episodicMemories,
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus,
@@ -1002,6 +1055,8 @@ export async function buildBrainContext(
       nichePatterns: [],
       ...(workspaceSummary ? { workspaceSummary } : {}),
       ...(radarTasteSummary ? { radarTasteSummary } : {}),
+      verifiedPerformanceRules,
+      episodicMemories,
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus: 'unavailable',
@@ -1555,6 +1610,30 @@ export function compileBrainPromptBlock(
   const taxonomyBlock = getTaxonomyPromptBlock(context.taxonomySelection);
   const playbookSlice = formatPlaybookSliceForTask(context).join('\n');
 
+  const perfRulesList = Array.isArray(context.verifiedPerformanceRules)
+    ? context.verifiedPerformanceRules
+    : [];
+  const perfRulesBlock =
+    !options?.skipPerformanceRules && perfRulesList.length > 0
+      ? formatPerformanceRulesPromptBlock(perfRulesList, 5)
+      : '';
+
+  const perfRuleKeys = new Set(
+    perfRulesList.map((r) => r.id || r.fact_key).filter(Boolean)
+  );
+  const nonPerfEpisodicList = (
+    Array.isArray(context.episodicMemories) ? context.episodicMemories : []
+  ).filter(
+    (m) =>
+      m.category !== 'winning_pattern' &&
+      m.category !== 'flop_guardrail' &&
+      !perfRuleKeys.has(m.id || m.fact_key)
+  );
+  const episodicBlock =
+    !options?.skipEpisodicMemories && nonPerfEpisodicList.length > 0
+      ? formatEpisodicMemoriesPromptBlock(nonPerfEpisodicList)
+      : '';
+
   return [
     universalManners,
     dnaLines.join('\n'),
@@ -1563,6 +1642,8 @@ export function compileBrainPromptBlock(
     taskContract,
     taxonomyBlock,
     playbookSlice,
+    perfRulesBlock,
+    episodicBlock,
   ]
     .filter(Boolean)
     .join('\n\n');

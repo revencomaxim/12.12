@@ -33,6 +33,8 @@ import type { CarouselDeck } from '../utils/carouselUtils';
 import type { AiBoard } from '../types/aiBoard';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 import type { LibrarySubTab } from '../utils/mobileNavUtils';
+import type { VaultHookCategory } from '../data/vaultHookBank';
+import { filterScriptsByCategoryTag } from '../utils/vaultSubnavFilterUtils';
 
 export type VaultTabId = 'reels' | 'hooks' | 'blueprints' | 'dm-inbox' | 'pipeline' | 'docs';
 
@@ -130,6 +132,8 @@ interface SavedVaultHooksViewProps {
   onManualSyncSingleScript: (scriptId: string) => Promise<void>;
   docSyncingScriptIds: ReadonlySet<string>;
   docSyncErrorMap: Record<string, string>;
+  categoryFilter?: string;
+  onCategoryFilterChange?: (nextCategory: string) => void;
 }
 
 function mapInitialTab(sub?: LibrarySubTab): VaultTabId {
@@ -209,9 +213,13 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   onManualSyncSingleScript,
   docSyncingScriptIds,
   docSyncErrorMap,
+  categoryFilter = 'All',
+  onCategoryFilterChange,
 }) => {
   const [internalTab, setInternalTab] = useState<VaultTabId>(() => mapInitialTab(initialTab));
   const activeTab = controlledTab ?? internalTab;
+  const filteredDocsSavedScripts = filterScriptsByCategoryTag(savedScripts, categoryFilter);
+  const filteredDocsReferenceScripts = filterScriptsByCategoryTag(referenceScripts, categoryFilter);
 
   const tabs: Array<{
     id: VaultTabId;
@@ -285,6 +293,8 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
             contentOutputLanguage={contentOutputLanguage}
             tabooWords={tabooWords}
             quickPickSubjects={quickPickSubjects}
+            externalCategoryFilter={categoryFilter as VaultHookCategory | 'All'}
+            onCategoryFilterChange={onCategoryFilterChange}
             onSendToBoard={onSendHookToBoard}
             onOpenInProductionStudio={onOpenHookInStudio}
             onNotify={onNotify}
@@ -311,6 +321,8 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
           examplePackLoaded={examplePackLoaded}
           onLoadExamplePack={onLoadExamplePack}
           gearFormat={gearFormat}
+          externalCategoryFilter={categoryFilter}
+          onCategoryFilterChange={onCategoryFilterChange}
         />
       )}
 
@@ -352,8 +364,8 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
           authError={authError}
           onSignIn={onSignIn}
           onSignOut={onSignOut}
-          savedScripts={savedScripts}
-          referenceScripts={referenceScripts}
+          savedScripts={filteredDocsSavedScripts}
+          referenceScripts={filteredDocsReferenceScripts}
           selectedScriptId={docsSelectedScriptId}
           onSelectScriptId={onSelectDocsScriptId}
           exportHistory={exportHistory}

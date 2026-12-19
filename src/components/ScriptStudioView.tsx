@@ -4,6 +4,8 @@ import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import { ObsidianSelect } from './ObsidianSelect';
+import { DirectorPulseBar } from './DirectorPulseBar';
+import type { ProactiveNudgeChip } from '../utils/proactiveNudgesClient';
 import { ScriptBriefInterviewModal, type ScriptBriefInterviewModalProps } from './ScriptBriefInterviewModal';
 import { ScriptAiPlaybookModal, type PlaybookTab } from './ScriptAiPlaybookModal';
 import { VoiceDictationButton } from './VoiceDictationButton';
@@ -291,6 +293,9 @@ interface ScriptStudioViewProps {
   onConsumeExternalInspectorRequest?: () => void;
   onOpenVideoEditor?: (scriptId?: string | null) => void;
   onOpenPipelineTab?: () => void;
+  userId?: string;
+  nicheHint?: string;
+  onRunDirectorNudge?: (nudge: ProactiveNudgeChip) => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -358,6 +363,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onConsumeExternalInspectorRequest,
   onOpenVideoEditor,
   onOpenPipelineTab,
+  userId,
+  nicheHint,
+  onRunDirectorNudge,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -3085,6 +3093,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         onUpdateProductionSettings={onUpdateProductionSettings}
         onOpenSettings={onOpenSettings}
       />
+
+      {!isEditorFullscreen && onRunDirectorNudge && (
+        <DirectorPulseBar
+          userId={userId}
+          profileId={activeProfileId}
+          nicheHint={nicheHint}
+          surface="studio"
+          onRunNudge={onRunDirectorNudge}
+        />
+      )}
 
       {studioViewMode === 'pipeline' ? (
         <div className="space-y-3">

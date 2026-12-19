@@ -2,6 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { DynamicTimelineTabsPanel } from './DynamicTimelineTabsPanel';
 import { ObsidianSelect } from './ObsidianSelect';
+import { CalendarPatternPlaybookBar } from './CalendarPatternPlaybookBar';
+import { DirectorPulseBar } from './DirectorPulseBar';
+import type { ProactiveNudgeChip } from '../utils/proactiveNudgesClient';
+import {
+  loadCustomCalendarPatterns,
+  saveCustomCalendarPatterns,
+  type CalendarCadencePattern,
+  type InstantiatedCalendarTaskPayload,
+} from '../utils/notesCalendarTemplates';
 import {
   stripMarkdownMultilineDisplay,
   stripMarkdownPlainText,
@@ -196,6 +205,9 @@ interface HomeDashboardViewProps {
   focusedTimelineTab?: string | null;
   onConsumeFocusedTimelineTab?: () => void;
   onOpenReelByShortcode?: (shortcode: string) => void;
+  userId?: string;
+  activeProfileId?: string;
+  onRunDirectorNudge?: (nudge: ProactiveNudgeChip) => void;
 }
 
 type NotePriorityFilter = 'all' | 'important' | 'normal' | 'low';
@@ -255,6 +267,9 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
   focusedTimelineTab,
   onConsumeFocusedTimelineTab,
   onOpenReelByShortcode,
+  userId,
+  activeProfileId,
+  onRunDirectorNudge,
 }) => {
   const { locale, t, weekdays } = useLanguage();
   const priorityOptions = useMemo(
@@ -308,9 +323,34 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
   const [activeHqTab, setActiveHqTab] = useState<'calendar' | 'notes' | 'sprint'>('calendar');
   const [igPulseExpanded, setIgPulseExpanded] = useState<boolean>(false);
   const [upcomingExpanded, setUpcomingExpanded] = useState<boolean>(false);
+  const [customCalendarPatterns, setCustomCalendarPatterns] = useState<CalendarCadencePattern[]>(
+    () => loadCustomCalendarPatterns()
+  );
   const [pendingAttachInsight, setPendingAttachInsight] = useState<PulseOutlierInsight | null>(
     null
   );
+
+  const handleSaveCustomCalendarPattern = (pattern: CalendarCadencePattern) => {
+    setCustomCalendarPatterns((prev) => {
+      const updated = [pattern, ...prev].slice(0, 16);
+      saveCustomCalendarPatterns(updated);
+      return updated;
+    });
+  };
+
+  const handleDeleteCustomCalendarPattern = (patternId: string) => {
+    setCustomCalendarPatterns((prev) => {
+      const updated = prev.filter((p) => p.id !== patternId);
+      saveCustomCalendarPatterns(updated);
+      return updated;
+    });
+  };
+
+  const handleApplyCalendarTaskBatch = (payloads: InstantiatedCalendarTaskPayload[]) => {
+    for (const payload of payloads) {
+      onCreateCalendarTask(payload);
+    }
+  };
 
   const nextAction = useMemo(
     () =>
@@ -815,6 +855,21 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         </div>
       </header>
 
+      {onRunDirectorNudge && (
+        <DirectorPulseBar
+          userId={userId}
+          profileId={activeProfileId}
+          nicheHint={
+            creatorProfile?.radarProfile?.nicheLabel ||
+            creatorProfile?.aiContext?.nicheLabel ||
+            creatorProfile?.niche ||
+            null
+          }
+          surface="home"
+          onRunNudge={onRunDirectorNudge}
+        />
+      )}
+
       {/* 1. PRIMARY ANCHOR: Single Next Production Action Hero Card */}
       <section
         data-testid="hq-next-action-hero"
@@ -1252,6 +1307,21 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         {/* TAB 1: SCHEDULE & CALENDAR */}
         {activeHqTab === 'calendar' && (
           <div className="space-y-5 min-w-0 max-w-full">
+            <CalendarPatternPlaybookBar
+              selectedDateKey={selectedDateKey}
+              todayKey={todayKey}
+              viewYear={viewYear}
+              viewMonth={viewMonth}
+              calendarTasks={calendarTasks}
+              notes={notes}
+              scripts={scripts}
+              customPatterns={customCalendarPatterns}
+              onSaveCustomPattern={handleSaveCustomCalendarPattern}
+              onDeleteCustomPattern={handleDeleteCustomCalendarPattern}
+              onApplyTaskBatch={handleApplyCalendarTaskBatch}
+              onOpenNotesTab={onOpenNotesTab}
+            />
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
               <div className="lg:col-span-7 min-w-0">
           {/* 1. Interactive Visual Production Calendar */}

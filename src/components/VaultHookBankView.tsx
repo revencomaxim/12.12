@@ -75,6 +75,8 @@ export interface VaultHookBankViewProps {
     productionFormat: ProductionFormat;
   }) => void;
   onNotify?: (message: string) => void;
+  externalCategoryFilter?: VaultHookCategory | 'All';
+  onCategoryFilterChange?: (nextCategory: VaultHookCategory | 'All') => void;
 }
 
 const FORMAT_FILTER_OPTIONS: Array<{
@@ -127,9 +129,39 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
   onSendToBoard,
   onOpenInProductionStudio,
   onNotify,
+  externalCategoryFilter,
+  onCategoryFilterChange,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<VaultHookCategory | 'All'>('All');
+  const [selectedCategory, setSelectedCategoryState] = useState<VaultHookCategory | 'All'>(() => {
+    if (
+      externalCategoryFilter &&
+      (externalCategoryFilter === 'All' ||
+        (VAULT_HOOK_CATEGORIES as readonly string[]).includes(externalCategoryFilter))
+    ) {
+      return externalCategoryFilter;
+    }
+    return 'All';
+  });
+  const setSelectedCategory = useCallback(
+    (next: VaultHookCategory | 'All') => {
+      setSelectedCategoryState(next);
+      onCategoryFilterChange?.(next);
+    },
+    [onCategoryFilterChange]
+  );
+
+  useEffect(() => {
+    if (!externalCategoryFilter) return;
+    const isValid =
+      externalCategoryFilter === 'All' ||
+      (VAULT_HOOK_CATEGORIES as readonly string[]).includes(externalCategoryFilter);
+    const normalized: VaultHookCategory | 'All' = isValid ? externalCategoryFilter : 'All';
+    if (normalized !== selectedCategory) {
+      setSelectedCategoryState(normalized);
+    }
+  }, [externalCategoryFilter]);
+
   const [selectedFormat, setSelectedFormat] = useState<ProductionFormat | 'All'>('All');
   const [onlySavedOrCustom, setOnlySavedOrCustom] = useState(false);
   const [visibleCount, setVisibleCount] = useState(HOOK_BANK_PAGE_SIZE);

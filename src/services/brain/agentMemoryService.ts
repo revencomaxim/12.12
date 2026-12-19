@@ -1360,6 +1360,7 @@ export async function dismissEpisodicMemory(params: {
   if (error) return { ok: false, status: 500, error: error.message };
 
   invalidateEpisodicMemoryCache(userId, (existing as any).profile_id || params.profileId);
+  invalidateBrainCache(userId, (existing as any).profile_id || params.profileId);
   return { ok: true };
 }
 
@@ -1542,6 +1543,7 @@ ${params.userMessage.slice(0, 800)}`;
     }
 
     invalidateEpisodicMemoryCache(userId, profileId);
+    invalidateBrainCache(userId, profileId);
     return { ok: true, upsertedCount: upsertRows.length, facts: normalizedFacts };
   } catch {
     return { ok: false, upsertedCount: 0, facts: [] };

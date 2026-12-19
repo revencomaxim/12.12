@@ -10,6 +10,7 @@ import {
   normalizeEpisodicFactKey,
   type EpisodicMemoryRow,
 } from './agentMemoryService.ts';
+import { invalidateBrainCache } from '../../../server/creatorBrain.ts';
 
 export type VerifiedPerformanceOutcome = 'banger' | 'solid' | 'flop';
 export type PerformanceRuleKind = 'winning_pattern' | 'flop_guardrail';
@@ -375,6 +376,7 @@ ${input.scriptText ? `SCRIPT EXCERPT:\n${String(input.scriptText).trim().slice(0
 
   invalidateEpisodicMemoryCache(userId, profileId);
   invalidateProactiveNudgeCache(userId, profileId);
+  invalidateBrainCache(userId, profileId);
 
   return {
     ok: true,

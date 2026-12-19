@@ -23,10 +23,12 @@ import {
   Play,
   RefreshCw,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Upload,
   X,
 } from 'lucide-react';
+import { ChannelPulseBlueprintCard } from './ChannelPulseBlueprintCard';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { aiFetch } from '../utils/aiClientUtils';
@@ -75,6 +77,7 @@ export interface DesktopChannelPulseHubProps {
   onDropSuggestionToBoard: (suggestion: InstagramBoardSuggestion) => void;
   onDropAllSuggestionsToBoard: (suggestions: InstagramBoardSuggestion[]) => void;
   onOpenBoardTab: () => void;
+  onOpenProfileSettings?: () => void;
   onUpdatePostVerifiedViews?: (shortcode: string, exactViews: number | null) => void;
   onApplyBulkVerifiedViews?: (viewsMap: Record<string, number>) => void;
   onPlayReel: (reel: GlobalReelItem) => void;
@@ -149,6 +152,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
   onDropSuggestionToBoard,
   onDropAllSuggestionsToBoard,
   onOpenBoardTab,
+  onOpenProfileSettings,
   onUpdatePostVerifiedViews,
   onApplyBulkVerifiedViews,
   onPlayReel,
@@ -582,6 +586,23 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               )}
             </button>
           </form>
+
+          {onOpenProfileSettings && (
+            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-3 text-xs">
+              <span className="text-[#A1A1AA]">
+                Want scripts &amp; hooks tuned to your voice first?
+              </span>
+              <button
+                type="button"
+                data-testid="desktop-pulse-empty-dna-btn"
+                onClick={onOpenProfileSettings}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.10] bg-[#0B0D10] hover:border-cyan-400/50 text-[#E4E4E7] hover:text-cyan-200 font-medium cursor-pointer shrink-0 transition-colors"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Calibrate Creator DNA</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -607,7 +628,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
       className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6 text-[#F8FAFC]"
     >
       {/* 1. SINGLE UNIFIED DARK-ROOM CONTROL HEADER */}
-      <header className="rounded-2xl border border-white/[0.08] bg-[#111419] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <header className="rounded-2xl border border-white/[0.08] bg-[#111419] px-4 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
         {/* Left: Connected @handle (inline editable) + Last synced */}
         <div className="flex items-center gap-3 min-w-0">
           {isEditingHandle ? (
@@ -676,13 +697,13 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 </span>
                 <Edit3 className="w-3 h-3 text-[#71717A] group-hover:text-[#F59E0B] shrink-0 transition-colors" />
               </button>
-              <div className="hidden lg:flex items-center gap-2 text-xs text-[#71717A] tabular-nums whitespace-nowrap">
+              <div className="hidden xl:flex items-center gap-1.5 text-xs text-[#71717A] tabular-nums whitespace-nowrap">
                 <span>{formatLastSyncedLabel(snapshot.syncedAt, snapshot.dateKey)}</span>
                 {windowDateRange && (
-                  <>
+                  <span className="hidden 2xl:inline-flex items-center gap-1.5">
                     <span aria-hidden="true">·</span>
                     <span>{windowDateRange}</span>
-                  </>
+                  </span>
                 )}
               </div>
             </div>
@@ -746,6 +767,18 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             </span>
             <span>Auto 1x/day</span>
           </button>
+
+          {onOpenProfileSettings && (
+            <button
+              type="button"
+              data-testid="desktop-pulse-header-dna-btn"
+              onClick={onOpenProfileSettings}
+              className="h-9 px-3 rounded-xl border border-white/[0.08] bg-[#0B0D10] hover:border-cyan-400/50 text-xs font-medium text-[#CBD5E1] hover:text-cyan-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Creator DNA</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1221,6 +1254,28 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           )}
         </div>
       </section>
+
+      {/* 2.5 PUBLISH-READY NEXT-VIDEO BLUEPRINT BRIDGE */}
+      <ChannelPulseBlueprintCard
+        analytics={analytics}
+        handle={cleanHandle || snapshot.username}
+        analysis={analysis}
+        variant="desktop"
+        onReplicateWinner={
+          winnerReel
+            ? () =>
+                onReplicateReel(
+                  buildPulseReelGlobalItem(
+                    winnerReel,
+                    cleanHandle || snapshot.username,
+                    winnerRatio
+                  )
+                )
+            : undefined
+        }
+        onOpenCreatorDna={onOpenProfileSettings}
+        onOpenBoard={onOpenBoardTab}
+      />
 
       {/* 3. ACTIONABLE PATTERN INTELLIGENCE ("Performance Signals" + Collapsible AI Breakdown) */}
       <section aria-label="Performance signals" className="space-y-3">

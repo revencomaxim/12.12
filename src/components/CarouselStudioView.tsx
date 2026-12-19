@@ -13,6 +13,7 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Sparkles,
@@ -56,6 +57,8 @@ import type { CarouselNoteSeed } from '../utils/notesUtils';
 import { parseJsonResponse } from '../utils/scriptUtils';
 import { InstagramCaptionToolbar } from './InstagramCaptionToolbar';
 import { ObsidianSelect } from './ObsidianSelect';
+import { MobileSheet } from './layout/MobileSheet';
+import { CarouselDeckReadinessBar } from './CarouselDeckReadinessBar';
 import { extractPointsFromCarousel, type CaptionListStyle } from '../utils/captionUtils';
 import {
   BUILT_IN_CAROUSEL_STYLE_REFS,
@@ -298,6 +301,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
 
   // Slide preview & editor state
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [mobileStudioActionsOpen, setMobileStudioActionsOpen] = useState(false);
   const [plannerSlideDir, setPlannerSlideDir] = useState<'next' | 'prev'>('next');
   const [plannerTransitionTick, setPlannerTransitionTick] = useState(0);
   const [draggedPlannerIdx, setDraggedPlannerIdx] = useState<number | null>(null);
@@ -1019,16 +1023,16 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
         data-testid="carousel-studio-shell"
         className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#060A0D] md:bg-[#0B0D10]"
       >
-        {/* Mobile Compact Studio Header Bar (Strictly < 768px; Desktop uses floating glass pills) */}
-        <header className="md:hidden shrink-0 px-2 sm:px-4 py-1 border-b border-[#19252D] bg-[#090F13] flex items-center justify-between gap-1.5 sm:gap-2">
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
-            <span className="hidden sm:inline font-display text-base sm:text-lg font-bold tracking-tight text-[#F1F5F6] whitespace-nowrap">
+        {/* Mobile Compact Studio Header Bar (Strictly < 768px; Desktop uses floating glass chrome) */}
+        <header className="md:hidden shrink-0 px-3 py-2 border-b border-[#19252D] bg-[#090F13] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            <span className="hidden sm:inline font-display text-base font-bold tracking-tight text-[#F1F5F6] whitespace-nowrap">
               Carousel Studio
             </span>
 
             {/* Workspace Mode Switcher */}
             <div
-              className="inline-flex rounded border border-[#24353F] bg-[#070B0E] p-0.5 shrink-0"
+              className="inline-flex rounded-lg border border-white/[0.1] bg-[#070B0E] p-0.5 shrink-0"
               role="tablist"
               aria-label="Carousel Studio mode"
             >
@@ -1038,7 +1042,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 data-testid="carousel-mode-photo-btn"
                 aria-selected={true}
                 onClick={() => setWorkspaceMode('photo-designer')}
-                className="px-2 sm:px-2.5 py-1 text-[11px] font-semibold rounded bg-[#F28C28] text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-3 py-1 text-xs font-semibold rounded-md bg-[#E89D3C] text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="sm:hidden">Photo</span>
                 <span className="hidden sm:inline">Photo Designer</span>
@@ -1049,7 +1053,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 data-testid="carousel-mode-planner-btn"
                 aria-selected={false}
                 onClick={() => setWorkspaceMode('script-planner')}
-                className="px-2 sm:px-2.5 py-1 text-[11px] font-medium rounded text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-3 py-1 text-xs font-medium rounded-md text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="sm:hidden">Planner</span>
                 <span className="hidden sm:inline">Copy Planner</span>
@@ -1057,136 +1061,26 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 justify-end">
-            {decks.length > 1 && (
-              <div className="w-32 sm:w-48 min-w-0">
-                <ObsidianSelect
-                  size="sm"
-                  ariaLabel="Switch saved carousel deck"
-                  value={activeDeck?.id ?? ''}
-                  onChange={(nextId) => {
-                    onSelectDeck(nextId);
-                    setActiveSlideIndex(0);
-                  }}
-                  options={filterCarouselDecks(decks, 'all').map((d) => ({
-                    value: d.id,
-                    label: `${d.isFavorite ? '★ ' : ''}${d.title || 'Untitled Carousel'} (${d.slides.length})`,
-                  }))}
-                />
-              </div>
-            )}
-
-            {activeDeck && (
-              <button
-                type="button"
-                data-testid="carousel-favorite-toggle"
-                aria-pressed={Boolean(activeDeck.isFavorite)}
-                aria-label={
-                  activeDeck.isFavorite
-                    ? `Unfavorite carousel ${activeDeck.title}`
-                    : `Favorite carousel ${activeDeck.title}`
-                }
-                onClick={() => onSaveDeck(toggleDeckFavorite(activeDeck))}
-                className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 text-[11px] font-medium border rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeDeck.isFavorite
-                    ? 'bg-[#2A1F0B] text-[#FCD34D] border-[#F28C28]'
-                    : 'bg-[#111B21] text-[#8CA0AB] border-[#24353F] hover:border-[#F28C28] hover:text-[#F1F5F6]'
-                }`}
-                title={activeDeck.isFavorite ? 'Remove deck from favorites' : 'Star favorite carousel deck'}
-              >
-                <Star
-                  className={`w-3.5 h-3.5 ${
-                    activeDeck.isFavorite ? 'fill-[#F28C28] text-[#F28C28]' : ''
-                  }`}
-                />
-                <span className="hidden sm:inline">
-                  {activeDeck.isFavorite ? 'Favorited' : 'Favorite'}
-                </span>
-              </button>
-            )}
-
-            {activeDeck && onAddToPipeline && (() => {
-              const inPipeline = isCarouselInPipeline(activeDeck);
-              const stageLabel = getStageMeta(getCarouselStage(activeDeck)).shortLabel;
-              return (
-                <button
-                  type="button"
-                  data-testid="carousel-add-to-pipeline-btn"
-                  aria-pressed={inPipeline}
-                  title={
-                    inPipeline
-                      ? `In Shoot Board (${stageLabel})`
-                      : 'Add carousel deck to Shoot Board Pipeline'
-                  }
-                  onClick={() => onAddToPipeline(activeDeck)}
-                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    inPipeline
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/20'
-                      : 'text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400'
-                  }`}
-                >
-                  {inPipeline ? (
-                    <Check className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <Clapperboard className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
-                </button>
-              );
-            })()}
-
-            {activeDeck && onOpenVisualStudio && (
-              <button
-                type="button"
-                data-testid="carousel-design-visual-btn"
-                onClick={() =>
-                  onOpenVisualStudio({
-                    id: `seed-carousel-${activeDeck.id}-${Date.now()}`,
-                    source: 'carousel',
-                    title: activeDeck.title || 'Carousel Deck',
-                    aspectRatio: '4:5',
-                    slides: activeDeck.slides.map((s, idx) => ({
-                      title: `Slide ${idx + 1}`,
-                      tag: `${activeDeck.title || 'CAROUSEL'} · 0${idx + 1}`,
-                      headline: s.headline || activeDeck.title,
-                      subhead: s.bodyCopy || '',
-                    })),
-                  })
-                }
-                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-[#F5D29A] bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/50 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                title="Open slides in Visual Story & Post Studio"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
-                <span>Design Visual</span>
-              </button>
-            )}
-
-            {activeDeck && (
-              <button
-                type="button"
-                data-testid="carousel-director-polish-btn"
-                disabled={isPolishingDeck}
-                onClick={() => void handleRunCarouselDirectorPolish()}
-                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49C8D4] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-                title="Run 2nd-pass Director Quality Gate upgrade on cover hook and slide progression"
-              >
-                {isPolishingDeck ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-                <span>{isPolishingDeck ? 'Polishing...' : 'Director Polish'}</span>
-              </button>
-            )}
-
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleCreateBlankDeck}
               aria-label="New carousel deck"
-              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#192832] border border-[#24353F] hover:border-[#F28C28] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#192832] border border-white/[0.1] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-3.5 h-3.5 text-[#F28C28]" />
+              <Plus className="w-3.5 h-3.5 text-[#E89D3C]" />
               <span>New</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="carousel-mobile-actions-btn"
+              aria-label="Carousel actions"
+              onClick={() => setMobileStudioActionsOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#131B24] hover:bg-[#1B2632] border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <MoreHorizontal className="w-4 h-4 text-[#E89D3C]" />
+              <span>Actions</span>
             </button>
           </div>
         </header>
@@ -1270,6 +1164,152 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Mobile Actions Sheet for Photo Designer */}
+        <MobileSheet
+          open={mobileStudioActionsOpen}
+          onClose={() => setMobileStudioActionsOpen(false)}
+          overlayId="carousel-mobile-actions-sheet"
+          title="Carousel Actions"
+          subtitle={activeDeck?.title || 'Photo Designer'}
+          testId="carousel-mobile-actions-sheet"
+        >
+          <div className="space-y-2.5 pb-1">
+            {decks.length > 1 && (
+              <div className="space-y-1">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#7E90A0]">
+                  Switch Saved Deck
+                </span>
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Switch saved carousel deck"
+                  value={activeDeck?.id ?? ''}
+                  onChange={(nextId) => {
+                    onSelectDeck(nextId);
+                    setActiveSlideIndex(0);
+                    setMobileStudioActionsOpen(false);
+                  }}
+                  options={filterCarouselDecks(decks, 'all').map((d) => ({
+                    value: d.id,
+                    label: `${d.isFavorite ? '★ ' : ''}${d.title || 'Untitled Carousel'} (${d.slides.length})`,
+                  }))}
+                />
+              </div>
+            )}
+
+            {activeDeck && onOpenVisualStudio && (
+              <button
+                type="button"
+                data-testid="carousel-design-visual-btn"
+                onClick={() => {
+                  setMobileStudioActionsOpen(false);
+                  onOpenVisualStudio({
+                    id: `seed-carousel-${activeDeck.id}-${Date.now()}`,
+                    source: 'carousel',
+                    title: activeDeck.title || 'Carousel Deck',
+                    aspectRatio: '4:5',
+                    slides: activeDeck.slides.map((s, idx) => ({
+                      title: `Slide ${idx + 1}`,
+                      tag: `${activeDeck.title || 'CAROUSEL'} · 0${idx + 1}`,
+                      headline: s.headline || activeDeck.title,
+                      subhead: s.bodyCopy || '',
+                    })),
+                  });
+                }}
+                className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <span>Design in Visual Studio</span>
+                </span>
+                <span className="text-[11px] font-mono">4:5 Deck</span>
+              </button>
+            )}
+
+            {activeDeck && (
+              <button
+                type="button"
+                data-testid="carousel-director-polish-btn"
+                disabled={isPolishingDeck}
+                onClick={() => {
+                  setMobileStudioActionsOpen(false);
+                  void handleRunCarouselDirectorPolish();
+                }}
+                className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#131B24] border border-[#2BB3C0]/40 text-left flex items-center justify-between gap-3 text-sm font-semibold text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  {isPolishingDeck ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" aria-hidden="true" />
+                  ) : (
+                    <Wand2 className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
+                  )}
+                  <span>{isPolishingDeck ? 'Polishing...' : 'Director Polish'}</span>
+                </span>
+                <span className="text-[11px] font-mono text-[#7DD3FC]">Hook &amp; Flow</span>
+              </button>
+            )}
+
+            {activeDeck && onAddToPipeline && (() => {
+              const inPipeline = isCarouselInPipeline(activeDeck);
+              const stageLabel = getStageMeta(getCarouselStage(activeDeck)).shortLabel;
+              return (
+                <button
+                  type="button"
+                  data-testid="carousel-add-to-pipeline-btn"
+                  aria-pressed={inPipeline}
+                  onClick={() => {
+                    onAddToPipeline(activeDeck);
+                    setMobileStudioActionsOpen(false);
+                  }}
+                  className={`w-full min-h-[48px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-3 text-sm font-medium cursor-pointer ${
+                    inPipeline
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-[#131B24] text-[#E2E8F0] border-white/[0.1]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    {inPipeline ? (
+                      <Check className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Clapperboard className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                    )}
+                    <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
+                  </span>
+                  <span className="text-[11px] text-[#8A9AA8]">{stageLabel}</span>
+                </button>
+              );
+            })()}
+
+            {activeDeck && (
+              <button
+                type="button"
+                data-testid="carousel-favorite-toggle"
+                aria-pressed={Boolean(activeDeck.isFavorite)}
+                onClick={() => {
+                  onSaveDeck(toggleDeckFavorite(activeDeck));
+                  setMobileStudioActionsOpen(false);
+                }}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-3 text-sm font-medium cursor-pointer ${
+                  activeDeck.isFavorite
+                    ? 'bg-[#2A1F0B] text-[#FCD34D] border-[#E89D3C]/60'
+                    : 'bg-[#0C1016] text-[#CBD5E1] border-white/[0.1]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Star
+                    className={`w-4 h-4 ${
+                      activeDeck.isFavorite ? 'fill-[#E89D3C] text-[#E89D3C]' : 'text-[#8CA0AB]'
+                    }`}
+                  />
+                  <span>{activeDeck.isFavorite ? 'Favorited Deck' : 'Favorite Deck'}</span>
+                </span>
+                <span className="text-[11px] text-[#8A9AA8]">
+                  {activeDeck.isFavorite ? 'Saved' : 'Star'}
+                </span>
+              </button>
+            )}
+          </div>
+        </MobileSheet>
       </div>
     );
   }
@@ -2049,6 +2089,66 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {/* Single Primary Focal CTA */}
+                  <button
+                    type="button"
+                    data-testid="sync-planner-to-photo-btn"
+                    onClick={handlePushActiveDeckCopyToPhotoManager}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-bold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F3AE52] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    title="Transfer all slide headlines & body copy onto Photo Designer overlays"
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Open in Photo Designer</span>
+                  </button>
+
+                  {/* Secondary Studio Actions */}
+                  {onOpenVisualStudio && (
+                    <button
+                      type="button"
+                      data-testid="carousel-planner-design-visual-btn"
+                      onClick={() =>
+                        onOpenVisualStudio({
+                          id: `seed-carousel-${activeDeck.id}-${Date.now()}`,
+                          source: 'carousel',
+                          title: activeDeck.title || 'Carousel Deck',
+                          aspectRatio: '4:5',
+                          slides: activeDeck.slides.map((s, idx) => ({
+                            title: `Slide ${idx + 1}`,
+                            tag: `${activeDeck.title || 'CAROUSEL'} · 0${idx + 1}`,
+                            headline: s.headline || activeDeck.title,
+                            subhead: s.bodyCopy || '',
+                          })),
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#E2E8F0] bg-[#10161E] hover:bg-[#17202B] border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      title="Open slides in Visual Story Studio"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                      <span>Design Visual</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid="carousel-director-polish-btn"
+                    disabled={isPolishingDeck}
+                    onClick={() => void handleRunCarouselDirectorPolish()}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#E2E8F0] bg-[#10161E] hover:bg-[#17202B] border border-[#2BB3C0]/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    title="Run 2nd-pass Director Quality Gate upgrade on cover hook and slide progression"
+                  >
+                    {isPolishingDeck ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" aria-hidden="true" />
+                        <span>Polishing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                        <span>Director Polish</span>
+                      </>
+                    )}
+                  </button>
+
                   {onAddToPipeline && (() => {
                     const inPipeline = isCarouselInPipeline(activeDeck);
                     const stageLabel = getStageMeta(getCarouselStage(activeDeck)).shortLabel;
@@ -2063,98 +2163,81 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                             : 'Add carousel deck to Shoot Board Pipeline'
                         }
                         onClick={() => onAddToPipeline(activeDeck)}
-                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                           inPipeline
                             ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/20'
-                            : 'text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400'
+                            : 'bg-[#10161E] hover:bg-[#17202B] text-[#E2E8F0] border border-white/[0.12]'
                         }`}
                       >
                         {inPipeline ? (
                           <Check className="w-3.5 h-3.5 shrink-0" />
                         ) : (
-                          <Clapperboard className="w-3.5 h-3.5 shrink-0" />
+                          <Clapperboard className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
                         )}
                         <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
                       </button>
                     );
                   })()}
-                  <button
-                    type="button"
-                    data-testid="carousel-director-polish-btn"
-                    disabled={isPolishingDeck}
-                    onClick={() => void handleRunCarouselDirectorPolish()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49C8D4] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-                    title="Run 2nd-pass Director Quality Gate upgrade on cover hook and slide progression"
-                  >
-                    {isPolishingDeck ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                        Polishing...
-                      </>
-                    ) : (
-                      <>
-                        <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Director Polish
-                      </>
+
+                  {/* Quiet Utility Cluster */}
+                  <div className="inline-flex flex-wrap items-center gap-1.5">
+                    {onRepurposeToScript && (
+                      <button
+                        type="button"
+                        disabled={isRepurposingToScript}
+                        onClick={() => void onRepurposeToScript(activeDeck)}
+                        className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] bg-[#0A0E13] hover:bg-[#131B24] border border-white/[0.08] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      >
+                        {isRepurposingToScript ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                            <span>Converting...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Clapperboard className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
+                            <span>To Reel Script</span>
+                          </>
+                        )}
+                      </button>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="sync-planner-to-photo-btn"
-                    onClick={handlePushActiveDeckCopyToPhotoManager}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7DE3ED] bg-[#10242D] hover:bg-[#16323F] border border-[#2BB3C0]/60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                    title="Transfer all slide headlines & body copy onto AI Photo Manager slide overlays"
-                  >
-                    <Wand2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                    Open Text in Photo Manager
-                  </button>
-                  {onRepurposeToScript && (
                     <button
                       type="button"
-                      disabled={isRepurposingToScript}
-                      onClick={() => void onRepurposeToScript(activeDeck)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      onClick={() => void handleCopyDeckText()}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] bg-[#0A0E13] hover:bg-[#131B24] border border-white/[0.08] rounded-lg cursor-pointer whitespace-nowrap"
                     >
-                      {isRepurposingToScript ? (
+                      {copiedDeck ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                          Converting...
+                          <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                          <span>Copied</span>
                         </>
                       ) : (
                         <>
-                          <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
-                          Turn Into Reel Script
+                          <Copy className="w-3.5 h-3.5 text-[#94A3B8]" />
+                          <span>Copy</span>
                         </>
                       )}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyDeckText()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-lg cursor-pointer whitespace-nowrap"
-                  >
-                    {copiedDeck ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-[#34D399]" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        Copy Deck
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadDeckText}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Export .txt
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadDeckText}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] bg-[#0A0E13] hover:bg-[#131B24] border border-white/[0.08] rounded-lg cursor-pointer whitespace-nowrap"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#94A3B8]" />
+                      <span>.txt</span>
+                    </button>
+                  </div>
                 </div>
               </div>
+
+              <CarouselDeckReadinessBar
+                deck={activeDeck}
+                onJumpToSlide={(idx) => {
+                  setPlannerSlideDir(idx >= safeSlideIdx ? 'next' : 'prev');
+                  setPlannerTransitionTick((n) => n + 1);
+                  setActiveSlideIndex(idx);
+                }}
+              />
 
               {renderCarouselDirectorPolishPanel()}
 

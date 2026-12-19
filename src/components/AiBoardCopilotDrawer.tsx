@@ -119,6 +119,16 @@ import {
   type EcosystemDomainEvent,
 } from '../utils/ecosystemBus';
 import {
+  ensureProactiveNudgeBusSubscription,
+  fetchProactiveDirectorNudges,
+  filterVisibleDirectorNudges,
+  getCachedProactiveNudges,
+  getDismissedDirectorNudgeIds,
+  invalidateProactiveNudgeClientCache,
+  subscribeProactiveNudgeUpdates,
+  type ProactiveNudgeChip,
+} from '../utils/proactiveNudgesClient';
+import {
   mergeHybridWorkspaceSearchResults,
   parseAtMentionTrigger,
   shouldIsolateBoardContextForLinkedAssets,
@@ -201,18 +211,6 @@ import {
   type BrainPreferenceCardState,
 } from './BrainPreferenceConfirmCard';
 
-interface ProactiveNudgeChip {
-  id: string;
-  kind: string;
-  title: string;
-  subtitle: string;
-  prompt: string;
-  badge?: string;
-  scriptId?: string;
-  navigateTarget?: Record<string, unknown>;
-  priority: number;
-}
-
 export interface CopilotChainStep {
   batchId?: string;
   stepIndex: number;
@@ -244,12 +242,6 @@ interface EpisodicMemoryItem {
   expires_at?: string | null;
   updated_at?: string;
 }
-
-const PROACTIVE_NUDGE_CACHE_TTL_MS = 5 * 60 * 1000;
-const proactiveNudgeClientCache = new Map<
-  string,
-  { fetchedAt: number; nudges: ProactiveNudgeChip[] }
->();
 
 function isUuidLike(raw: string | null | undefined): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(raw || '').trim());
@@ -1065,34 +1057,20 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     };
   }, [memoryOpen, userId, activeProfileId]);
 
-  // Phase 3: Zero-Token Proactive Director Nudges (5-minute client cache, invalidated ONLY on ecosystemBus events)
+  // Phase 3: Zero-Token Proactive Director Nudges (shared 5-minute client cache, invalidated via ecosystemBus)
   useEffect(() => {
-    const cacheKey = `${userId}:${activeProfileId}`;
-    const invalidateEvents: EcosystemDomainEvent[] = [
-      'board:updated',
-      'timeline:updated',
-      'scripts:updated',
-      'vault:updated',
-      'channels:updated',
-      'radar:updated',
-    ];
-    const unsubs = invalidateEvents.map((ev) =>
-      subscribeEcosystemEvent(ev, () => {
-        proactiveNudgeClientCache.delete(cacheKey);
-        setNudgeCacheVersion((v) => v + 1);
-      })
-    );
-    return () => {
-      for (const unsub of unsubs) unsub();
-    };
+    ensureProactiveNudgeBusSubscription();
+    return subscribeProactiveNudgeUpdates(() => {
+      setNudgeCacheVersion((v) => v + 1);
+    });
   }, [userId, activeProfileId]);
 
   useEffect(() => {
     if (!isOpen || contextScope === 'discovery') return;
-    const cacheKey = `${userId}:${activeProfileId}`;
-    const cached = proactiveNudgeClientCache.get(cacheKey);
-    if (cached && Date.now() - cached.fetchedAt < PROACTIVE_NUDGE_CACHE_TTL_MS) {
-      setProactiveNudges(cached.nudges);
+    const dismissed = getDismissedDirectorNudgeIds(userId, activeProfileId);
+    const cached = getCachedProactiveNudges(userId, activeProfileId);
+    if (cached) {
+      setProactiveNudges(filterVisibleDirectorNudges(cached, dismissed, 3));
       return;
     }
     let cancelled = false;
@@ -1101,22 +1079,21 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       creatorProfile?.aiContext?.nicheLabel ||
       creatorProfile?.niche ||
       '';
-    const qs = new URLSearchParams({
+    void fetchProactiveDirectorNudges({
+      userId,
       profileId: activeProfileId,
-      ...(nicheParam ? { niche: nicheParam } : {}),
+      niche: nicheParam,
+    }).then((nudges) => {
+      if (!cancelled) {
+        setProactiveNudges(
+          filterVisibleDirectorNudges(
+            nudges,
+            getDismissedDirectorNudgeIds(userId, activeProfileId),
+            3
+          )
+        );
+      }
     });
-    void aiFetch(`/api/copilot/proactive-nudges?${qs.toString()}`, { method: 'GET' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.ok && Array.isArray(data.nudges)) {
-          proactiveNudgeClientCache.set(cacheKey, {
-            fetchedAt: Date.now(),
-            nudges: data.nudges,
-          });
-          setProactiveNudges(data.nudges);
-        }
-      })
-      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -1155,7 +1132,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             profileId: activeProfileId,
           });
         }
-        proactiveNudgeClientCache.delete(`${userId}:${activeProfileId}`);
+        invalidateProactiveNudgeClientCache(userId, activeProfileId);
         const conflicts = Array.isArray(data.skippedConflicts) ? data.skippedConflicts : [];
         const conflictNotice =
           conflicts.length > 0

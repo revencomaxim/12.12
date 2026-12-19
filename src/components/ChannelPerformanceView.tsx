@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Instagram, Sparkles, TrendingUp } from 'lucide-react';
+import { Instagram, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-react';
+import { ChannelPulseBlueprintCard } from './ChannelPulseBlueprintCard';
 import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
 import { DesktopChannelPulseHub } from './DesktopChannelPulseHub';
 import { OutlierWinnerBanner } from './OutlierWinnerBanner';
@@ -13,12 +14,19 @@ import {
   type CopilotNextMoveChip,
   type PulseOutlierInsight,
 } from '../utils/copilotAgentUtils';
-import type {
-  InstagramBoardSuggestion,
-  InstagramDailyPulseState,
-  InstagramPulseReminder,
-  PulseTimelineWindow,
+import {
+  filterPulsePostsByTimeline,
+  normalizePulseTimelineWindow,
+  type InstagramBoardSuggestion,
+  type InstagramDailyPulseState,
+  type InstagramPulseReminder,
+  type PulseTimelineWindow,
 } from '../utils/instagramPulseUtils';
+import {
+  buildPulseReelGlobalItem,
+  computePulseSignals,
+  dedupePulseReels,
+} from '../utils/pulseAnalytics';
 import type { ScriptBlueprint, VideoAnalysisResult } from '../types/script';
 import type {
   DissectReelPayload,
@@ -129,6 +137,14 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
     .replace(/^@/, '')
     .trim();
 
+  const mobileAnalytics = useMemo(() => {
+    const rawPosts = igPulseState.latestSnapshot?.recentPosts || [];
+    const deduped = dedupePulseReels(rawPosts);
+    const windowId = normalizePulseTimelineWindow(igPulseState.timelineWindow);
+    const filtered = filterPulsePostsByTimeline(deduped, windowId);
+    return computePulseSignals(filtered);
+  }, [igPulseState.latestSnapshot, igPulseState.timelineWindow]);
+
   return (
     <main data-testid="channel-performance-view">
       {/* DESKTOP (>= 768px): Redesigned Obsidian + Tungsten Amber Creator Analytics Hub */}
@@ -149,6 +165,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           onDropSuggestionToBoard={onDropIgPulseSuggestion}
           onDropAllSuggestionsToBoard={onDropAllIgPulseSuggestions}
           onOpenBoardTab={onOpenStrategyBoard}
+          onOpenProfileSettings={onOpenProfileSettings}
           onUpdatePostVerifiedViews={onUpdateIgPostVerifiedViews}
           onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
           onPlayReel={(reel) => setPlayingReel(reel)}
@@ -176,15 +193,48 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenProfileSettings}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] cursor-pointer self-start sm:self-auto"
-          >
-            <Instagram className="w-3.5 h-3.5 text-[#E89D3C]" />
-            <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={onOpenProfileSettings}
+              className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] cursor-pointer"
+            >
+              <Instagram className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-pulse-header-dna-btn"
+              onClick={onOpenProfileSettings}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-cyan-400/50 text-[12px] font-medium text-[#CBD5E1] cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Creator DNA</span>
+            </button>
+          </div>
         </header>
+
+        {/* Mobile Next-Video Publish Blueprint & Pulse Signals Parity */}
+        <ChannelPulseBlueprintCard
+          analytics={mobileAnalytics}
+          handle={cleanHandle || igPulseState.latestSnapshot?.username || ''}
+          analysis={igPulseState.latestAnalysis || null}
+          variant="mobile"
+          onReplicateWinner={
+            mobileAnalytics.winnerReel
+              ? () =>
+                  handleReplicateReel(
+                    buildPulseReelGlobalItem(
+                      mobileAnalytics.winnerReel!,
+                      cleanHandle || igPulseState.latestSnapshot?.username || '',
+                      mobileAnalytics.winnerOutlierRatio
+                    )
+                  )
+              : undefined
+          }
+          onOpenCreatorDna={onOpenProfileSettings}
+          onOpenBoard={onOpenStrategyBoard}
+        />
 
         {/* Personal Outlier Winner Banner (strictly own channel) */}
         {personalOutlierInsight ? (

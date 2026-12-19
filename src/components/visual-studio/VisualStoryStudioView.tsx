@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookmarkPlus,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   Eye,
@@ -68,6 +71,14 @@ import {
   VisualStudioInspector,
   type InspectorTab,
 } from './VisualStudioInspector';
+import { VisualStageCompositionBar } from './VisualStageCompositionBar';
+import {
+  applyVisualCompositionPreset,
+  getVisualCompositionPreset,
+  reorderVisualSlides,
+  resolveActiveSlideIndexAfterMove,
+  type VisualCompositionPresetId,
+} from '../../utils/visualCarouselPolishModel';
 import {
   buildProjectFromSeed,
   createDefaultProject,
@@ -85,6 +96,7 @@ export interface VisualStoryStudioViewProps {
   onConsumeIncomingSeed?: () => void;
   incomingProject?: VisualProjectState | null;
   onConsumeIncomingProject?: () => void;
+  onOpenCarouselStudio?: () => void;
 }
 
 const MAX_UNDO_HISTORY = 35;
@@ -99,6 +111,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   onConsumeIncomingSeed,
   incomingProject = null,
   onConsumeIncomingProject,
+  onOpenCarouselStudio,
 }) => {
   const [project, setProject] = useState<VisualProjectState>(() => {
     if (incomingProject && Array.isArray(incomingProject.slides) && incomingProject.slides.length > 0) {
@@ -117,6 +130,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   const [historyFuture, setHistoryFuture] = useState<VisualProjectState[]>([]);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('taste');
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+  const [activePresetId, setActivePresetId] = useState<VisualCompositionPresetId | null>(null);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
   const [snapGuides, setSnapGuides] = useState<SnapGuidesState | null>(null);
@@ -654,6 +668,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   };
 
   const handleApplyTastePack = (packId: TastePackId) => {
+    setActivePresetId(null);
     const pack = getTastePackById(packId, visualKit);
     updateActiveSlide((slide) => ({
       ...slide,
@@ -684,6 +699,13 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
         return t;
       }),
     }));
+  };
+
+  const handleApplyCompositionPreset = (presetId: VisualCompositionPresetId) => {
+    const preset = getVisualCompositionPreset(presetId);
+    updateActiveSlide((slide) => applyVisualCompositionPreset(slide, presetId, visualKit));
+    setActivePresetId(presetId);
+    showToast('ok', `Applied "${preset?.label ?? 'Framing'}" preset.`);
   };
 
   const handleAddGraphic = (kind: GraphicOverlayKind) => {
@@ -1096,6 +1118,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
 
   // Multi-slide deck operations
   const handleAddSlide = () => {
+    setActivePresetId(null);
     commitProject((prev) => {
       const nextIdx = prev.slides.length;
       const newSlide = createInitialSlide(nextIdx, activeSlide.tastePackId, visualKit);
@@ -1109,6 +1132,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   };
 
   const handleDuplicateSlide = () => {
+    setActivePresetId(null);
     commitProject((prev) => {
       const clone: VisualSlide = {
         ...JSON.parse(JSON.stringify(activeSlide)),
@@ -1128,6 +1152,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
 
   const handleDeleteSlide = (idx: number) => {
     if (project.slides.length <= 1) return;
+    setActivePresetId(null);
     commitProject((prev) => {
       const nextSlides = prev.slides.filter((_, i) => i !== idx);
       return {
@@ -1139,23 +1164,54 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
     });
   };
 
+  const handleMoveActiveSlide = (delta: -1 | 1) => {
+    if (project.slides.length <= 1) return;
+    commitProject((prev) => {
+      const targetIdx = prev.activeSlideIndex + delta;
+      if (targetIdx < 0 || targetIdx >= prev.slides.length) return prev;
+      const nextSlides = reorderVisualSlides(prev.slides, prev.activeSlideIndex, targetIdx);
+      const nextActive = resolveActiveSlideIndexAfterMove(
+        prev.activeSlideIndex,
+        prev.activeSlideIndex,
+        targetIdx
+      );
+      return {
+        ...prev,
+        slides: nextSlides,
+        activeSlideIndex: nextActive,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
   const exportDims = getExportDimensions(project.aspectRatio);
   const hasAnyPhoto = activeSlide.photos.some((p) => Boolean(p.src));
 
   return (
     <div
       data-testid="visual-story-studio-view"
-      className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 pb-24 md:pb-10 space-y-3.5 overflow-x-clip"
+      className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 md:pt-16 pb-24 md:pb-10 space-y-3.5 overflow-x-clip"
     >
       {/* Top Studio Control Header */}
       <header className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-2 pr-1">
-            <span className="w-2 h-2 rounded-full bg-[#E89D3C]" />
-            <h1 className="text-sm font-bold tracking-tight text-[#F5F7FA]">
+            {onOpenCarouselStudio && (
+              <button
+                type="button"
+                data-testid="vs-open-carousels-btn"
+                onClick={onOpenCarouselStudio}
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0A0E13] hover:bg-[#151E28] border border-white/[0.08] text-[11px] font-medium text-[#94A3B8] hover:text-[#F5F7FA] transition-colors cursor-pointer whitespace-nowrap"
+                title="Back to Carousel Studio"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>Carousels</span>
+              </button>
+            )}
+            <h1 className="text-sm font-bold tracking-tight text-[#F5F7FA] whitespace-nowrap">
               Visual Studio
             </h1>
-            <span className="hidden sm:inline text-[11px] font-mono text-[#7E90A0]">
+            <span className="hidden md:inline text-[11px] font-mono tabular-nums text-[#7E90A0]">
               {exportDims.width}×{exportDims.height}
             </span>
           </div>
@@ -1174,7 +1230,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 onClick={() =>
                   commitProject((prev) => ({ ...prev, aspectRatio: ratio }))
                 }
-                className={`min-h-[44px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   project.aspectRatio === ratio
                     ? 'bg-[#1D2734] text-[#F5F7FA] border border-[#E89D3C]/50'
                     : 'text-[#899AA9] hover:text-[#E2E8F0] border border-transparent'
@@ -1193,7 +1249,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Undo (Cmd/Ctrl+Z)"
               disabled={historyPast.length === 0}
               onClick={handleUndo}
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
             >
               <Undo2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
@@ -1203,7 +1259,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Redo (Cmd/Ctrl+Shift+Z)"
               disabled={historyFuture.length === 0}
               onClick={handleRedo}
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
             >
               <Redo2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
@@ -1216,21 +1272,22 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               onPointerUp={() => setCompareOriginal(false)}
               onPointerLeave={() => setCompareOriginal(false)}
               onPointerCancel={() => setCompareOriginal(false)}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2.5 md:px-2 py-1.5 rounded-lg border text-xs md:text-[11px] font-medium cursor-pointer select-none ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-0 px-2.5 md:px-2 py-1.5 rounded-lg border text-xs md:text-[11px] font-medium cursor-pointer select-none whitespace-nowrap ${
                 compareOriginal
                   ? 'bg-[#E89D3C] text-[#0B0E11] border-[#E89D3C]'
                   : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
               }`}
             >
               <Eye className="w-4 h-4 md:w-3.5 md:h-3.5" />
-              <span>Hold Original</span>
+              <span className="hidden sm:inline">Hold Original</span>
+              <span className="sm:hidden">Original</span>
             </button>
             <button
               type="button"
               aria-label="Toggle Safe Zones"
               data-testid="vs-safe-zones-toggle"
               onClick={() => setShowSafeZones((v) => !v)}
-              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                 showSafeZones
                   ? 'bg-red-500/15 border-red-400/50 text-red-200'
                   : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
@@ -1251,6 +1308,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                   visualKit
                 );
                 updateActiveSlide(() => fresh);
+                setActivePresetId(null);
                 setAiDirection(null);
               }}
               className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#9EB0C0] hover:text-white cursor-pointer"
@@ -1260,7 +1318,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           </div>
         </div>
 
-        {/* Right Actions: AI Art Director + Export / Save (Desktop full bar, Mobile compact Export + Actions sheet) */}
+        {/* Right Actions: Quiet Secondary Tools + Single Primary Amber Export CTA */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -1268,10 +1326,10 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-ai-art-director-btn"
             disabled={isRunningAiDirector}
             onClick={() => void handleRunAiArtDirector()}
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#2BB3C0]/45 text-xs font-semibold text-[#A5F3FC] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D131B] hover:bg-[#16202C] border border-[#2BB3C0]/40 text-xs font-semibold text-[#D6F5F8] cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isRunningAiDirector ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" />
             ) : (
               <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" />
             )}
@@ -1284,12 +1342,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-save-image-notes-btn"
             disabled={isSavingNote}
             onClick={() => void handleSaveToImageNotes()}
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D131B] hover:bg-[#16202C] border border-white/[0.09] text-xs font-medium text-[#CBD5E1] cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isSavingNote ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" />
             ) : (
-              <BookmarkPlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
+              <BookmarkPlus className="w-3.5 h-3.5 text-[#94A3B8]" />
             )}
             <span>Save to Notes</span>
           </button>
@@ -1300,12 +1358,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-pin-strategy-board-btn"
             disabled={isPinningBoard}
             onClick={() => void handlePinToStrategyBoard()}
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D131B] hover:bg-[#16202C] border border-white/[0.09] text-xs font-medium text-[#CBD5E1] cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isPinningBoard ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
             ) : (
-              <Pin className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <Pin className="w-3.5 h-3.5 text-[#94A3B8]" />
             )}
             <span>Pin to Board</span>
           </button>
@@ -1316,14 +1374,15 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-export-png-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('png')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F3AE52] text-[#0B0E11] text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-0 px-3.5 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F3AE52] text-[#0B0E11] text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isExporting ? (
               <Loader2 className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
             ) : (
               <Download className="w-4 h-4 md:w-3.5 md:h-3.5" />
             )}
-            <span>Export</span>
+            <span className="md:hidden">Export</span>
+            <span className="hidden md:inline">Export PNG</span>
           </button>
 
           <button
@@ -1332,7 +1391,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-export-jpg-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('jpeg')}
-            className="hidden md:inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-[#161F2A] hover:bg-[#202C3B] border border-white/[0.10] text-[11px] font-mono text-[#CBD5E1] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-[#0A0E13] hover:bg-[#161F2A] border border-white/[0.08] text-[11px] font-mono text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer disabled:opacity-50"
           >
             JPG
           </button>
@@ -1342,7 +1401,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             aria-label="Export and Actions"
             data-testid="vs-mobile-actions-btn"
             onClick={() => setMobileActionsSheetOpen(true)}
-            className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#131B24] border border-white/[0.12] text-xs font-semibold text-[#E2E8F0] cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-lg bg-[#131B24] border border-white/[0.12] text-xs font-semibold text-[#E2E8F0] cursor-pointer whitespace-nowrap"
           >
             <MoreHorizontal className="w-4 h-4 text-[#E89D3C]" />
             <span>Actions</span>
@@ -1450,6 +1509,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         {/* Center Canvas Stage */}
         <div className="w-full flex-1 min-w-0 flex flex-col gap-3">
+          <VisualStageCompositionBar
+            slide={activeSlide}
+            aspectRatio={project.aspectRatio}
+            activePresetId={activePresetId}
+            onApplyPreset={handleApplyCompositionPreset}
+          />
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDropFile}
@@ -1515,46 +1580,66 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             </div>
           </div>
 
-          {/* Multi-Slide Deck Strip */}
+          {/* Multi-Slide Storyboard Deck Strip */}
           <section
             data-testid="vs-slide-deck-strip"
-            className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3 py-2.5 flex items-center gap-2 overflow-x-auto"
+            className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2"
           >
             <div className="flex items-center gap-1.5 pr-2 border-r border-white/[0.08] shrink-0">
               <LayoutGrid className="w-3.5 h-3.5 text-[#E89D3C]" />
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#90A2B2]">
+              <span className="text-[11px] font-mono tabular-nums uppercase tracking-wider text-[#90A2B2]">
                 Deck ({project.slides.length})
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto pb-0.5 sm:pb-0">
               {project.slides.map((slide, idx) => {
                 const isActive = idx === project.activeSlideIndex;
+                const headlineText =
+                  slide.texts.find((t) => t.role === 'headline' && t.text.trim())?.text.trim() ||
+                  slide.title ||
+                  `Slide ${idx + 1}`;
+                const loadedPhotos = slide.photos.filter((p) => Boolean(p.src)).length;
                 return (
                   <div
                     key={slide.id}
-                    className={`group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs shrink-0 transition-colors ${
+                    className={`group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border shrink-0 transition-colors max-w-[196px] ${
                       isActive
-                        ? 'bg-[#1B2532] border-[#E89D3C] text-[#F8FAFC]'
-                        : 'bg-[#0C1016] border-white/[0.08] text-[#94A4B4] hover:text-[#E2E8F0]'
+                        ? 'bg-[#1B2532] border-[#E89D3C]/80 text-[#F8FAFC]'
+                        : 'bg-[#0C1016] border-white/[0.08] text-[#94A4B4] hover:text-[#E2E8F0] hover:border-white/[0.16]'
                     }`}
                   >
                     <button
                       type="button"
                       data-testid={`vs-slide-chip-${idx}`}
-                      onClick={() =>
-                        setProject((prev) => ({ ...prev, activeSlideIndex: idx }))
-                      }
-                      className="font-medium cursor-pointer"
+                      onClick={() => {
+                        setActivePresetId(null);
+                        setProject((prev) => ({ ...prev, activeSlideIndex: idx }));
+                      }}
+                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
                     >
-                      Slide {idx + 1}
+                      <span
+                        className={`text-[10px] font-mono tabular-nums font-bold shrink-0 ${
+                          isActive ? 'text-[#E89D3C]' : 'text-[#64748B]'
+                        }`}
+                      >
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="text-xs font-medium truncate max-w-[110px]">
+                        {headlineText}
+                      </span>
+                      {loadedPhotos > 0 && (
+                        <span className="text-[10px] font-mono tabular-nums text-[#2BB3C0] shrink-0">
+                          {loadedPhotos}p
+                        </span>
+                      )}
                     </button>
                     {project.slides.length > 1 && (
                       <button
                         type="button"
                         aria-label={`Delete slide ${idx + 1}`}
                         onClick={() => handleDeleteSlide(idx)}
-                        className="opacity-60 hover:opacity-100 hover:text-red-300 cursor-pointer"
+                        className="opacity-55 hover:opacity-100 hover:text-red-300 cursor-pointer shrink-0 p-0.5"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -1564,12 +1649,38 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               })}
             </div>
 
-            <div className="ml-auto flex items-center gap-1.5 shrink-0 pl-2">
+            <div className="ml-auto flex items-center gap-1.5 shrink-0 pl-1">
+              {project.slides.length > 1 && (
+                <div className="inline-flex items-center rounded-lg bg-[#0C1016] border border-white/[0.08] p-0.5">
+                  <button
+                    type="button"
+                    aria-label="Move active slide left"
+                    title="Move active slide left"
+                    data-testid="vs-move-slide-left-btn"
+                    disabled={project.activeSlideIndex <= 0}
+                    onClick={() => handleMoveActiveSlide(-1)}
+                    className="p-1 rounded text-[#B6C5D3] hover:text-white disabled:opacity-30 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move active slide right"
+                    title="Move active slide right"
+                    data-testid="vs-move-slide-right-btn"
+                    disabled={project.activeSlideIndex >= project.slides.length - 1}
+                    onClick={() => handleMoveActiveSlide(1)}
+                    className="p-1 rounded text-[#B6C5D3] hover:text-white disabled:opacity-30 cursor-pointer"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 title="Duplicate active slide"
                 onClick={handleDuplicateSlide}
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] text-[11px] text-[#B6C5D3] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] text-[11px] text-[#B6C5D3] cursor-pointer whitespace-nowrap"
               >
                 <Copy className="w-3 h-3" />
                 <span className="hidden sm:inline">Duplicate</span>
@@ -1578,7 +1689,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 type="button"
                 data-testid="vs-add-slide-btn"
                 onClick={handleAddSlide}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/45 text-xs font-semibold text-[#F5D29A] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/45 text-xs font-semibold text-[#F5D29A] cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Slide</span>
@@ -1596,9 +1707,10 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           activeLayerId={activeLayerId}
           onSelectLayer={setActiveLayerId}
           onApplyTastePack={handleApplyTastePack}
-          onChangeLayoutMode={(mode: VisualLayoutMode) =>
-            updateActiveSlide((slide) => ({ ...slide, layoutMode: mode }))
-          }
+          onChangeLayoutMode={(mode: VisualLayoutMode) => {
+            setActivePresetId(null);
+            updateActiveSlide((slide) => ({ ...slide, layoutMode: mode }));
+          }}
           onUploadPhotoSlot={handleUploadPhotoSlot}
           onClearPhotoSlot={(slotIndex) =>
             updateActiveSlide((slide) => ({
@@ -1757,6 +1869,25 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
         testId="vs-mobile-actions-sheet"
       >
         <div className="space-y-2 pb-2">
+          {onOpenCarouselStudio && (
+            <button
+              type="button"
+              aria-label="Open Carousel Studio"
+              data-testid="vs-sheet-open-carousels-btn"
+              onClick={() => {
+                setMobileActionsSheetOpen(false);
+                onOpenCarouselStudio();
+              }}
+              className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#0C1016] border border-white/[0.1] text-left flex items-center justify-between gap-3 text-sm font-medium text-[#E2E8F0] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <ArrowLeft className="w-4 h-4 text-[#E89D3C]" />
+                <span>Open Carousel Studio</span>
+              </span>
+              <span className="text-[11px] text-[#8A9AA8]">Copy &amp; Slides</span>
+            </button>
+          )}
+
           <button
             type="button"
             aria-label="AI Art Director"

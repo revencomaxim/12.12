@@ -53,6 +53,12 @@ import { SceneDirectorDockPanels } from './SceneDirectorDockPanels';
 import { OnSetChecklistModal } from './OnSetChecklistModal';
 import { LocationScannerModal } from './LocationScannerModal';
 import { ObsidianSelect } from './ObsidianSelect';
+import {
+  buildSceneShotListText,
+  buildStarterScenePlanForLocation,
+  computeSceneReadiness,
+  duplicateSceneShot,
+} from '../utils/visualPrepTemplates';
 
 interface SceneDirectorViewProps {
   locations: SceneLocation[];
@@ -237,6 +243,8 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
     [activePlan]
   );
 
+  const sceneReadiness = useMemo(() => computeSceneReadiness(activePlan), [activePlan]);
+
   const flashToast = (msg: string) => {
     setStatusToast(msg);
     window.setTimeout(() => {
@@ -407,6 +415,63 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
     }
   };
 
+  const handleQuickStarterPlan = () => {
+    const starter = buildStarterScenePlanForLocation(activeLocation, vibe, targetDuration);
+    onSavePlan(starter);
+    onSelectPlanId(starter.id);
+    if (starter.shots[0]) {
+      setSelectedShotId(starter.shots[0].id);
+      setSelectedZoneId(starter.shots[0].zoneId);
+    }
+    setActiveDockGroup('shots');
+    flashToast(`Created ${starter.shots.length}-shot starter plan pinned to ${activeLocation.name}.`);
+  };
+
+  const handleDuplicateShot = (shotId: string) => {
+    if (!activePlan) return;
+    const prevIds = new Set(activePlan.shots.map((s) => s.id));
+    const nextShots = duplicateSceneShot(activePlan.shots, shotId);
+    const updated: ScenePlan = {
+      ...activePlan,
+      shots: nextShots,
+      updatedAt: new Date().toISOString(),
+    };
+    onSavePlan(updated);
+    const inserted = nextShots.find((s) => !prevIds.has(s.id));
+    if (inserted) {
+      setSelectedShotId(inserted.id);
+      setSelectedZoneId(inserted.zoneId);
+      flashToast(`Duplicated as Shot [${inserted.shotCode}] (${inserted.title}).`);
+    }
+  };
+
+  const handleStepShot = (delta: -1 | 1) => {
+    if (!activePlan || activePlan.shots.length === 0) return;
+    const currentIdx = Math.max(
+      0,
+      activePlan.shots.findIndex((s) => s.id === (selectedShot?.id || selectedShotId))
+    );
+    const nextIdx = (currentIdx + delta + activePlan.shots.length) % activePlan.shots.length;
+    const target = activePlan.shots[nextIdx];
+    if (target) {
+      setSelectedShotId(target.id);
+      setSelectedZoneId(target.zoneId);
+    }
+  };
+
+  const handleCopySceneShotList = () => {
+    if (!activePlan) return;
+    const text = buildSceneShotListText(activePlan, activeLocation);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).then(
+        () => flashToast('Copied scene shot list to clipboard.'),
+        () => setStatusError('Clipboard permission blocked.')
+      );
+    } else {
+      flashToast('Shot list prepared.');
+    }
+  };
+
   const handleGenerateConceptStill = async (
     shot: SceneShot,
     options?: { forceRefresh?: boolean }
@@ -510,10 +575,29 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             </h1>
           )}
 
-          <span className="font-mono text-[10px] text-[#7DE3ED] tabular-nums whitespace-nowrap shrink-0">
-            {filmedCount}/{activePlan?.shots.length || 0}
-            <span className="hidden sm:inline"> filmed</span>
-          </span>
+          <div className="inline-flex items-center gap-1.5 shrink-0" data-testid="scene-readiness-indicator">
+            {sceneReadiness.totalShots > 0 && (
+              <div className="hidden sm:block w-12 h-1.5 rounded-full bg-[#15222B] overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    sceneReadiness.percentFilmed >= 100
+                      ? 'bg-[#34D399]'
+                      : sceneReadiness.percentFilmed > 0
+                        ? 'bg-[#E89D3C]'
+                        : 'bg-[#2BB3C0]'
+                  }`}
+                  style={{ width: `${sceneReadiness.percentFilmed}%` }}
+                />
+              </div>
+            )}
+            <span className="font-mono text-[10px] text-[#7DE3ED] tabular-nums whitespace-nowrap shrink-0">
+              {filmedCount}/{activePlan?.shots.length || 0}
+              <span className="hidden sm:inline"> filmed</span>
+              {sceneReadiness.totalShots > 0 && (
+                <span className="hidden md:inline text-[#E89D3C]"> · {sceneReadiness.percentFilmed}%</span>
+              )}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -735,6 +819,11 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             onOpenChecklistModal={() => setShowChecklistModal(true)}
             onSendToStoryboard={onSendToStoryboard}
             onSendToScript={onSendToScript}
+            sceneReadiness={sceneReadiness}
+            onCreateQuickStarterPlan={handleQuickStarterPlan}
+            onDuplicateShot={handleDuplicateShot}
+            onStepShot={handleStepShot}
+            onCopyShotList={handleCopySceneShotList}
           />
         )}
       </StudioBottomDock>

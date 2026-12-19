@@ -39,6 +39,8 @@ interface ReferenceVaultViewProps {
   examplePackLoaded?: boolean;
   onLoadExamplePack?: () => void;
   gearFormat?: CreatorPersonalization['gearFormat'];
+  externalCategoryFilter?: string;
+  onCategoryFilterChange?: (nextCategory: string) => void;
 }
 
 export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
@@ -58,17 +60,33 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
   examplePackLoaded = false,
   onLoadExamplePack,
   gearFormat,
+  externalCategoryFilter,
+  onCategoryFilterChange,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(referenceScripts[0]?.id ?? '');
   const [inspectedStyleId, setInspectedStyleId] = useState<string>(activeStyleId);
-  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [categoryFilter, setCategoryFilterState] = useState<string>(externalCategoryFilter || 'All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedCaption, setCopiedCaption] = useState(false);
+
+  const setCategoryFilter = React.useCallback(
+    (next: string) => {
+      setCategoryFilterState(next);
+      onCategoryFilterChange?.(next);
+    },
+    [onCategoryFilterChange]
+  );
+
+  React.useEffect(() => {
+    if (externalCategoryFilter !== undefined && externalCategoryFilter !== categoryFilter) {
+      setCategoryFilterState(externalCategoryFilter);
+    }
+  }, [externalCategoryFilter]);
 
   React.useEffect(() => {
     setSelectedId(referenceScripts[0]?.id ?? '');
     setInspectedStyleId(activeStyleId);
-    setCategoryFilter('All');
+    setCategoryFilterState(externalCategoryFilter || 'All');
     setSearchQuery('');
   }, [activeProfileId]);
 

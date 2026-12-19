@@ -17,6 +17,12 @@ import {
   Keyboard,
 } from 'lucide-react';
 import { ObsidianSelect } from './components/ObsidianSelect';
+import { VaultSubnavBar } from './components/VaultSubnavBar';
+import { VAULT_HOOK_CATEGORIES } from './data/vaultHookBank';
+import {
+  getVaultSubnavCategoryOptions,
+  resolveVaultCategoryOnModeChange,
+} from './utils/vaultSubnavFilterUtils';
 import { MobileSheet } from './components/layout/MobileSheet';
 import { ActiveReminderClock } from './components/ActiveReminderClock';
 import { isAdminUser } from './utils/adminAccess';
@@ -120,6 +126,7 @@ import {
   type AgentActionReceiptItem,
   type MobileOpenSheetId,
 } from './utils/ecosystemBus';
+import type { ProactiveNudgeChip } from './utils/proactiveNudgesClient';
 import {
   buildProfileStorageKey,
   buildUserStorageKey,
@@ -1236,6 +1243,7 @@ export default function App() {
   const [vaultBlueprintsMode, setVaultBlueprintsMode] = useState<
     'blueprints' | 'hooks' | 'analyzer' | 'dm-inbox' | 'docs'
   >('blueprints');
+  const [vaultCategoryFilter, setVaultCategoryFilter] = useState<string>('All');
   const [studioScriptsMode, setStudioScriptsMode] = useState<
     'scripts' | 'brainstorm' | 'storyboard'
   >(() => initialWorkspaceLocation.studioScriptsMode || 'scripts');
@@ -1377,6 +1385,9 @@ export default function App() {
 
       if (opts?.pipelineMode) {
         setPipelineMode(opts.pipelineMode);
+        if (opts.pipelineMode === 'timeline') {
+          setPlanSubView('timeline');
+        }
       }
 
       if (opts?.vaultBlueprintsMode) {
@@ -10638,6 +10649,22 @@ export default function App() {
     });
   };
 
+  const handleRunDirectorNudge = (nudge: ProactiveNudgeChip) => {
+    if (nudge.navigateTarget && nudge.navigateTarget.targetView) {
+      dispatchAgentUiCommand({
+        command: 'navigate',
+        ...(nudge.navigateTarget as any),
+      });
+      return;
+    }
+    handleTriggerNextMoveChip({
+      id: nudge.id,
+      label: String(nudge.title || nudge.label || 'Director Move'),
+      actionKind: 'copilot-prompt',
+      prompt: nudge.prompt,
+    });
+  };
+
   const handleDissectGlobalReelIntoScript = ({
     reel,
     transcript,
@@ -12104,6 +12131,8 @@ export default function App() {
 
   const handleOpenCalendarDate = (dateKey: string) => {
     setHomeFocusedDateKey(dateKey);
+    setPipelineMode('timeline');
+    setPlanSubView('timeline');
     navigateTab('home');
   };
 
@@ -14510,12 +14539,32 @@ export default function App() {
     />
   );
 
+  const vaultCategoryOptions = getVaultSubnavCategoryOptions({
+    mode: vaultBlueprintsMode,
+    referenceScripts: effectiveVaultScripts,
+    savedScripts,
+    hookCategories: VAULT_HOOK_CATEGORIES,
+  });
+
+  const handleSelectVaultBlueprintsMode = (nextMode: 'blueprints' | 'hooks' | 'docs') => {
+    const nextOptions = getVaultSubnavCategoryOptions({
+      mode: nextMode,
+      referenceScripts: effectiveVaultScripts,
+      savedScripts,
+      hookCategories: VAULT_HOOK_CATEGORIES,
+    });
+    setVaultCategoryFilter((prev) => resolveVaultCategoryOnModeChange(prev, nextOptions));
+    setVaultBlueprintsMode(nextMode);
+  };
+
   const renderSavedVaultView = (
     controlledTab: 'reels' | 'hooks' | 'blueprints' | 'dm-inbox' | 'docs'
   ) => (
     <SavedVaultHooksView
       controlledTab={controlledTab}
       hideInternalTabs
+      categoryFilter={vaultCategoryFilter}
+      onCategoryFilterChange={setVaultCategoryFilter}
       isAiDrawerOpen={mrCopilotOpen}
       user={googleUser}
       accessToken={accessToken}
@@ -15344,47 +15393,34 @@ export default function App() {
             ============================================================ */}
         {activeSection === 'vault' && activeSubTabs.vault === 'blueprints' && (
           <div
-            key={`vault-blueprints-${vaultBlueprintsMode}`}
+            key="vault-blueprints"
             data-tour="reference-vault"
-            className={`animate-view-enter ${
+            className={
               vaultBlueprintsMode === 'analyzer' && analyzerMode === 'video'
                 ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
                 : ''
-            }`}
+            }
           >
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
-              {(
-                [
-                  { id: 'blueprints', label: `Reference Blueprints (${effectiveVaultScripts.length})` },
-                  { id: 'hooks', label: 'Hook Bank (210+)' },
-                  { id: 'docs', label: 'Google Docs' },
-                ] as const
-              ).map((item) => {
-                const active = vaultBlueprintsMode === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`vault-submode-${item.id}`}
-                    onClick={() => setVaultBlueprintsMode(item.id)}
-                    className={`min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
-                        : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+            <VaultSubnavBar
+              activeMode={vaultBlueprintsMode}
+              tabs={[
+                { id: 'blueprints', label: `Reference Blueprints (${effectiveVaultScripts.length})` },
+                { id: 'hooks', label: 'Hook Bank (210+)' },
+                { id: 'docs', label: 'Google Docs' },
+              ]}
+              onSelectMode={handleSelectVaultBlueprintsMode}
+              categoryFilter={vaultCategoryFilter}
+              categoryOptions={vaultCategoryOptions}
+              onChangeCategoryFilter={setVaultCategoryFilter}
+            />
 
             {vaultBlueprintsMode === 'analyzer' ? (
               <div
+                key="vault-blueprints-content-analyzer"
                 className={
                   analyzerMode === 'video'
-                    ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
-                    : ''
+                    ? 'flex-1 min-h-0 flex flex-col overflow-hidden animate-view-enter'
+                    : 'animate-view-enter'
                 }
               >
                 <VideoAnalyzerView
@@ -15456,7 +15492,12 @@ export default function App() {
                 />
               </div>
             ) : (
-              renderSavedVaultView(vaultBlueprintsMode)
+              <div
+                key={`vault-blueprints-content-${vaultBlueprintsMode}`}
+                className="animate-view-enter"
+              >
+                {renderSavedVaultView(vaultBlueprintsMode)}
+              </div>
             )}
           </div>
         )}
@@ -15602,9 +15643,15 @@ export default function App() {
                 setQuickNoteOpen(true);
               }}
               onAttachNoteToCalendar={handleAttachNoteToCalendar}
+              onScheduleNoteSprint={(sprintTasks) => {
+                for (const task of sprintTasks) {
+                  handleCreateCalendarTask(task);
+                }
+              }}
               onOpenCalendarDate={(dateKey) => {
                 handleOpenCalendarDate(dateKey);
                 setPipelineMode('timeline');
+                setPlanSubView('timeline');
                 handleSelectWorkspaceSection('pipeline');
               }}
               focusedNoteId={focusedNoteId}
@@ -16197,6 +16244,14 @@ export default function App() {
                 onOpenPipelineTab={() =>
                   navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' })
                 }
+                userId={syncedUid || googleUser?.uid || 'guest'}
+                nicheHint={
+                  creatorProfile?.radarProfile?.nicheLabel ||
+                  creatorProfile?.aiContext?.nicheLabel ||
+                  creatorProfile?.niche ||
+                  ''
+                }
+                onRunDirectorNudge={handleRunDirectorNudge}
                 externalInspectorRequest={pendingInspectorTabRequest}
                 onConsumeExternalInspectorRequest={() => setPendingInspectorTabRequest(null)}
                 onOpenImageNoteForScript={(scriptId, scriptTitle) => {
@@ -16259,6 +16314,7 @@ export default function App() {
               onConsumeIncomingSeed={() => setPendingVisualStudioSeed(null)}
               incomingProject={pendingAgentVisualProject}
               onConsumeIncomingProject={() => setPendingAgentVisualProject(null)}
+              onOpenCarouselStudio={() => navigateWorkspace('studio', 'carousels')}
             />
           </div>
         )}
@@ -16634,6 +16690,9 @@ export default function App() {
                 focusedTimelineTab={focusedTimelineTab}
                 onConsumeFocusedTimelineTab={() => setFocusedTimelineTab(null)}
                 onOpenReelByShortcode={() => navigateTab('videoradar')}
+                userId={syncedUid || googleUser?.uid || 'guest'}
+                activeProfileId={activeCreatorProfileRecord?.id || 'default'}
+                onRunDirectorNudge={handleRunDirectorNudge}
               />
             )}
           </div>
@@ -16683,6 +16742,11 @@ export default function App() {
                 setProductTourOpen(true);
               }}
               onOpenDmInbox={() => navigateTab('library', { libraryTab: 'dm-inbox' })}
+              onOpenChannelPulse={() => {
+                handleSelectWorkspaceSubTab('discover', 'tracked');
+                setDiscoverTrackedMode('my-channel');
+              }}
+              onOpenScriptStudio={() => navigateTab('studio')}
               profileCollection={creatorProfiles}
               activeProfileRecord={activeCreatorProfileRecord}
               onSaveProfileRecord={handleSaveActiveProfileRecord}

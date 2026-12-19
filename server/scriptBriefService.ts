@@ -2495,7 +2495,9 @@ export function buildScriptGenerationPrompt(
   const resolvedTone = normalizeDeliveryToneKey(deliveryTone);
   const resolvedFootage = normalizeFootageRealityKey(footageReality);
   const cleanMustInclude = cleanText(mustIncludeLine, 400);
-  const compiledBrainBlock = compileBrainPromptBlock(brainCtx);
+  const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
+    skipPerformanceRules: true,
+  });
 
   const resolvedBlueprintStructure: BlueprintPromptStructure | null =
     blueprintStructure ||
@@ -3164,7 +3166,9 @@ export async function generateScriptFromBrief(
     (
       deps.listVerifiedPerformanceRulesFn
         ? deps.listVerifiedPerformanceRulesFn({ userId, profileId, limit: 5 })
-        : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
+        : Array.isArray(brainCtx.verifiedPerformanceRules)
+          ? Promise.resolve(brainCtx.verifiedPerformanceRules)
+          : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
     ).catch(() => [] as EpisodicMemoryRow[]),
   ]);
 
@@ -3618,7 +3622,9 @@ export async function generateIdeaLockedBriefSparks(
     (
       deps.listVerifiedPerformanceRulesFn
         ? deps.listVerifiedPerformanceRulesFn({ userId, profileId, limit: 5 })
-        : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
+        : Array.isArray(brainCtx.verifiedPerformanceRules)
+          ? Promise.resolve(brainCtx.verifiedPerformanceRules)
+          : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
     ).catch(() => [] as EpisodicMemoryRow[]),
   ]);
   const sparksPerfBlock = formatPerformanceRulesPromptBlock(sparksPerfRules, 5);
@@ -3860,7 +3866,9 @@ export async function generateDynamicSlotSuggestions(
     (
       deps.listVerifiedPerformanceRulesFn
         ? deps.listVerifiedPerformanceRulesFn({ userId, profileId, limit: 5 })
-        : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
+        : Array.isArray(brainCtx.verifiedPerformanceRules)
+          ? Promise.resolve(brainCtx.verifiedPerformanceRules)
+          : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
     ).catch(() => [] as EpisodicMemoryRow[]),
   ]);
 

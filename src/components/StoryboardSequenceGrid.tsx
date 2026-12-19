@@ -2,12 +2,17 @@ import React, { useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Clapperboard,
   Compass,
+  Copy,
   Eye,
   Film,
   Layers,
+  LayoutTemplate,
+  ListChecks,
   Plus,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -18,6 +23,13 @@ import type {
   StoryboardFrame,
 } from '../types/script';
 import { formatSecondsCompact } from '../utils/storyboardUtils';
+import {
+  STORYBOARD_QUICK_TEMPLATES,
+  duplicateStoryboardFrame,
+  reflowStoryboardBeatTimings,
+  type StoryboardReadinessSummary,
+  type StoryboardTemplateId,
+} from '../utils/visualPrepTemplates';
 import { StoryboardFrameVisual } from './StoryboardFrameVisual';
 import { ObsidianSelect } from './ObsidianSelect';
 
@@ -25,9 +37,12 @@ interface StoryboardSequenceGridProps {
   frames: StoryboardFrame[];
   lightingNodes: LightingFixtureNode[];
   totalDurationSeconds: number;
+  readiness?: StoryboardReadinessSummary;
   onChangeFrames: (nextFrames: StoryboardFrame[]) => void;
   onPinFrameToCanvas: (frame: StoryboardFrame) => void;
   onLoadAllBeatsToCanvas: () => void;
+  onApplyTemplate?: (templateId: StoryboardTemplateId) => void;
+  onCopyShotList?: () => void;
   onOpenSceneDirector?: () => void;
 }
 
@@ -51,12 +66,22 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
   frames,
   lightingNodes,
   totalDurationSeconds,
+  readiness,
   onChangeFrames,
   onPinFrameToCanvas,
   onLoadAllBeatsToCanvas,
+  onApplyTemplate,
+  onCopyShotList,
   onOpenSceneDirector,
 }) => {
   const [showSafeZones, setShowSafeZones] = useState(true);
+  const [showTemplateBar, setShowTemplateBar] = useState(false);
+  const [copiedList, setCopiedList] = useState(false);
+
+  const computedTotalDuration = frames.reduce(
+    (max, f) => Math.max(max, Number(f.endSec) || 0),
+    0
+  ) || totalDurationSeconds;
 
   const updateFrame = (frameId: string, patch: Partial<StoryboardFrame>) => {
     onChangeFrames(
@@ -101,6 +126,15 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
     onChangeFrames([...frames, nextBeat]);
   };
 
+  const handleDuplicateBeat = (frameId: string) => {
+    onChangeFrames(duplicateStoryboardFrame(frames, frameId));
+  };
+
+  const handleReflowTimings = () => {
+    if (frames.length === 0) return;
+    onChangeFrames(reflowStoryboardBeatTimings(frames));
+  };
+
   const handleMoveBeat = (idx: number, delta: -1 | 1) => {
     const targetIdx = idx + delta;
     if (targetIdx < 0 || targetIdx >= frames.length) return;
@@ -125,84 +159,227 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
     onChangeFrames(filtered);
   };
 
+  const handleTriggerCopyList = () => {
+    if (!onCopyShotList) return;
+    onCopyShotList();
+    setCopiedList(true);
+    window.setTimeout(() => setCopiedList(false), 2000);
+  };
+
+  const readinessPercent = readiness?.score ?? 0;
+  const readinessLabel = readiness?.statusLabel ?? 'Draft';
+
   return (
     <div
       data-testid="storyboard-sequence-grid"
       className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#070B0E]"
     >
-      {/* Sequence Action Bar */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2.5 bg-[#0A1116] border-b border-[#1A2830]">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[#2BB3C0] whitespace-nowrap">
-            <Film className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="tabular-nums">{frames.length} beats</span>
-            <span className="text-[#2D404B]">·</span>
-            <span className="tabular-nums text-[#8CA0AB]">{totalDurationSeconds}s total</span>
-          </div>
+      {/* Sequence Action & Shoot Readiness Bar */}
+      <div className="shrink-0 flex flex-col gap-2 px-3 sm:px-6 py-2.5 bg-[#0A1116] border-b border-[#1A2830]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[#2BB3C0] whitespace-nowrap">
+              <Film className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="tabular-nums">{frames.length} beats</span>
+              <span className="text-[#2D404B]">·</span>
+              <span className="tabular-nums text-[#8CA0AB]">{computedTotalDuration}s total</span>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setShowSafeZones((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
-              showSafeZones
-                ? 'bg-[#10242A] text-[#2BB3C0] border-[#2BB3C0]/50'
-                : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#E2EBEE]'
-            }`}
-          >
-            <Eye className="w-3 h-3" aria-hidden="true" />
-            9:16 Safe Zones
-          </button>
-        </div>
+            {readiness && (
+              <div
+                data-testid="storyboard-readiness-meter"
+                className="inline-flex items-center gap-2 px-2 py-1 rounded bg-[#070B0E] border border-[#1E2E37]"
+              >
+                <div className="w-14 h-1.5 rounded-full bg-[#17232B] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      readinessPercent >= 85
+                        ? 'bg-[#34D399]'
+                        : readinessPercent >= 55
+                          ? 'bg-[#E89D3C]'
+                          : 'bg-[#2BB3C0]'
+                    }`}
+                    style={{ width: `${readinessPercent}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[10px] text-[#E2EBEE] tabular-nums whitespace-nowrap">
+                  {readinessPercent}% · {readinessLabel}
+                </span>
+              </div>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {onOpenSceneDirector && (
             <button
               type="button"
-              onClick={onOpenSceneDirector}
+              onClick={() => setShowSafeZones((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
+                showSafeZones
+                  ? 'bg-[#10242A] text-[#2BB3C0] border-[#2BB3C0]/50'
+                  : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#E2EBEE]'
+              }`}
+            >
+              <Eye className="w-3 h-3" aria-hidden="true" />
+              9:16 Safe Zones
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            {onApplyTemplate && (
+              <button
+                type="button"
+                data-testid="shots-toggle-templates-btn"
+                onClick={() => setShowTemplateBar((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap transition-colors ${
+                  showTemplateBar
+                    ? 'bg-[#E89D3C]/15 text-[#E89D3C] border-[#E89D3C]/60'
+                    : 'text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border-[#24353F] hover:border-[#E89D3C]/60'
+                }`}
+              >
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                Templates
+              </button>
+            )}
+
+            {frames.length > 1 && (
+              <button
+                type="button"
+                data-testid="shots-reflow-timings-btn"
+                onClick={handleReflowTimings}
+                title="Snap all beat timings sequentially with zero gaps"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
+              >
+                <ListChecks className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                <span className="hidden sm:inline">Auto-Time</span>
+              </button>
+            )}
+
+            {onCopyShotList && frames.length > 0 && (
+              <button
+                type="button"
+                data-testid="shots-copy-list-btn"
+                onClick={handleTriggerCopyList}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
+              >
+                {copiedList ? (
+                  <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">{copiedList ? 'Copied' : 'Copy List'}</span>
+              </button>
+            )}
+
+            {onOpenSceneDirector && (
+              <button
+                type="button"
+                onClick={onOpenSceneDirector}
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
+              >
+                <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                3D Map
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="shots-add-beat-btn"
+              onClick={handleAddBeat}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
             >
-              <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-              3D Scene Map
+              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              Add Beat
             </button>
-          )}
 
-          <button
-            type="button"
-            data-testid="shots-add-beat-btn"
-            onClick={handleAddBeat}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            Add Beat
-          </button>
-
-          <button
-            type="button"
-            data-testid="shots-load-to-canvas-btn"
-            disabled={frames.length === 0}
-            onClick={onLoadAllBeatsToCanvas}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer disabled:opacity-45 whitespace-nowrap"
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            Sync Beats to Canvas
-          </button>
+            <button
+              type="button"
+              data-testid="shots-load-to-canvas-btn"
+              disabled={frames.length === 0}
+              onClick={onLoadAllBeatsToCanvas}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F5AE52] rounded cursor-pointer disabled:opacity-45 whitespace-nowrap"
+            >
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              Sync Canvas
+            </button>
+          </div>
         </div>
+
+        {/* One-Tap Starter Templates Strip */}
+        {showTemplateBar && onApplyTemplate && (
+          <div
+            data-testid="storyboard-templates-strip"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-[#16232B]"
+          >
+            {STORYBOARD_QUICK_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                data-testid={`apply-storyboard-template-${tpl.id}`}
+                onClick={() => {
+                  onApplyTemplate(tpl.id);
+                  setShowTemplateBar(false);
+                }}
+                className="text-left p-2.5 rounded-lg bg-[#070B0E] border border-[#1E2E37] hover:border-[#E89D3C]/70 hover:bg-[#10181F] transition-colors cursor-pointer space-y-1 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#F1F5F6] truncate">
+                    {tpl.label}
+                  </span>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: tpl.accentHex }}
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="font-mono text-[10px] text-[#E89D3C]">{tpl.durationLabel}</div>
+                <p className="text-[11px] text-[#8CA0AB] line-clamp-2">{tpl.bestFor}</p>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Scrollable 9:16 Shot Sequence Grid */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6">
         {frames.length === 0 ? (
-          <div className="max-w-md mx-auto my-12 p-6 bg-[#0B1217] border border-[#1E2E37] rounded-lg text-center space-y-3">
-            <Clapperboard className="w-8 h-8 text-[#F28C28] mx-auto" aria-hidden="true" />
-            <p className="text-sm font-semibold text-[#F1F5F6]">No beats on this board yet</p>
-            <button
-              type="button"
-              onClick={handleAddBeat}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              Add First Beat
-            </button>
+          <div className="max-w-2xl mx-auto my-6 sm:my-10 p-5 sm:p-6 bg-[#0B1217] border border-[#1E2E37] rounded-xl space-y-4">
+            <div className="text-center space-y-1.5">
+              <Clapperboard className="w-8 h-8 text-[#E89D3C] mx-auto" aria-hidden="true" />
+              <p className="text-base font-semibold text-[#F1F5F6]">
+                Start from a battle-tested beat blueprint
+              </p>
+              <p className="text-xs text-[#8CA0AB]">
+                Populate 9:16 framing, camera moves, on-screen hooks, and synced timeline cues in one tap.
+              </p>
+            </div>
+            {onApplyTemplate && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {STORYBOARD_QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    data-testid={`empty-apply-template-${tpl.id}`}
+                    onClick={() => onApplyTemplate(tpl.id)}
+                    className="text-left p-3.5 rounded-lg bg-[#070B0E] border border-[#24353F] hover:border-[#E89D3C] hover:bg-[#111921] transition-colors cursor-pointer space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#F1F5F6]">{tpl.label}</span>
+                      <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                    </div>
+                    <div className="font-mono text-[10px] text-[#2BB3C0]">{tpl.durationLabel}</div>
+                    <p className="text-[11px] text-[#8CA0AB]">{tpl.bestFor}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={handleAddBeat}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#E2EBEE] bg-[#0D1418] hover:bg-[#142029] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Add Blank Beat Instead
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-2 min-[1800px]:grid-cols-3 gap-4 max-w-[1720px] mx-auto">
@@ -210,7 +387,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
               <article
                 key={frame.id}
                 data-testid={`shot-sequence-card-${idx}`}
-                className="flex flex-col sm:flex-row gap-3.5 p-3.5 bg-[#0B1217] border border-[#1E2E37] hover:border-[#2BB3C0]/55 rounded-lg transition-colors min-w-0"
+                className="flex flex-col sm:flex-row gap-3.5 p-3.5 bg-[#0B1217] border border-[#1E2E37] hover:border-[#2BB3C0]/55 rounded-lg transition-colors min-w-0 overflow-hidden"
               >
                 {/* Live 9:16 Framing Preview */}
                 <div className="w-[132px] sm:w-[144px] mx-auto sm:mx-0 shrink-0 flex flex-col gap-2">
@@ -246,13 +423,13 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       />
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                       <button
                         type="button"
                         aria-label={`Move beat ${idx + 1} up`}
                         disabled={idx === 0}
                         onClick={() => handleMoveBeat(idx, -1)}
-                        className="p-1 text-[#7D939E] hover:text-[#F1F5F6] disabled:opacity-30 cursor-pointer"
+                        className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#F1F5F6] hover:bg-[#132028] disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -261,24 +438,34 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         aria-label={`Move beat ${idx + 1} down`}
                         disabled={idx === frames.length - 1}
                         onClick={() => handleMoveBeat(idx, 1)}
-                        className="p-1 text-[#7D939E] hover:text-[#F1F5F6] disabled:opacity-30 cursor-pointer"
+                        className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#F1F5F6] hover:bg-[#132028] disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
+                        data-testid={`shot-duplicate-btn-${idx}`}
+                        aria-label={`Duplicate beat ${idx + 1}`}
+                        title="Duplicate beat & auto-reflow timing"
+                        onClick={() => handleDuplicateBeat(frame.id)}
+                        className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#2BB3C0] hover:bg-[#132028] cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
                         aria-label={`Delete beat ${idx + 1}`}
                         onClick={() => handleDeleteBeat(frame.id)}
-                        className="p-1 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
+                        className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#F87171] hover:bg-[#1F1215] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Timing + Shot Size + Camera Move (2x2 on md-xl / 961px; proportional 4-col on xl+ / 1440px so Push-In & timing never clip) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-[minmax(82px,0.85fr)_minmax(82px,0.85fr)_minmax(96px,0.95fr)_minmax(118px,1.25fr)] gap-1.5 md:gap-2.5">
-                    <div className="min-w-0 xl:min-w-[82px]">
+                  {/* Timing + Shot Size + Camera Move (clean 2x2 on mobile/tablet/1440px desktop; 4-col on 2xl+) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 2xl:grid-cols-4 gap-2">
+                    <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         Start (s)
                       </label>
@@ -294,7 +481,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
-                    <div className="min-w-0 xl:min-w-[82px]">
+                    <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         End (s)
                       </label>
@@ -310,7 +497,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
-                    <div className="min-w-0 xl:min-w-[96px]">
+                    <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         Shot
                       </label>
@@ -325,7 +512,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         className="font-mono"
                       />
                     </div>
-                    <div className="min-w-0 xl:min-w-[118px]">
+                    <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         Move
                       </label>

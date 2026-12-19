@@ -1,0 +1,85 @@
+import React, { useMemo } from 'react';
+import { LayoutGrid } from 'lucide-react';
+import type { VisualAspectRatio, VisualSlide } from './types';
+import {
+  VISUAL_COMPOSITION_PRESETS,
+  summarizeVisualSlideState,
+  type VisualCompositionPresetId,
+} from '../../utils/visualCarouselPolishModel';
+
+interface VisualStageCompositionBarProps {
+  slide: VisualSlide;
+  aspectRatio: VisualAspectRatio;
+  activePresetId: VisualCompositionPresetId | null;
+  onApplyPreset: (presetId: VisualCompositionPresetId) => void;
+}
+
+export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps> = ({
+  slide,
+  aspectRatio,
+  activePresetId,
+  onApplyPreset,
+}) => {
+  const summary = useMemo(
+    () => summarizeVisualSlideState(slide, aspectRatio),
+    [slide, aspectRatio]
+  );
+
+  return (
+    <div
+      data-testid="vs-stage-composition-bar"
+      className="w-full rounded-xl bg-[#0D1219] border border-white/[0.08] px-3.5 py-2.5 space-y-2.5"
+    >
+      {/* Clean unboxed studio frame metadata (zero pill enclosures) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono tabular-nums min-w-0">
+          <span className="text-[#E2E8F0] font-medium">{summary.resolutionLabel}</span>
+          <span aria-hidden="true" className="text-[#475569]">
+            ·
+          </span>
+          <span>{summary.photoStatusLabel}</span>
+          <span aria-hidden="true" className="text-[#475569]">
+            ·
+          </span>
+          <span>{summary.scrimStatusLabel}</span>
+        </div>
+        <span className="hidden sm:inline text-[11px] text-[#64748B]">
+          1-tap framing presets keep your photo &amp; text intact
+        </span>
+      </div>
+
+      {/* 1-Tap Composition Presets */}
+      <div
+        role="group"
+        aria-label="Quick framing presets"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+      >
+        {VISUAL_COMPOSITION_PRESETS.map((preset) => {
+          const isActive = activePresetId === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`vs-preset-${preset.id}`}
+              aria-pressed={isActive}
+              title={preset.hint}
+              onClick={() => onApplyPreset(preset.id)}
+              className={`min-h-[40px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 ${
+                isActive
+                  ? 'bg-[#1D2734] border-[#E89D3C]/65 text-[#F8FAFC]'
+                  : 'bg-[#090D12] border-white/[0.07] hover:border-white/[0.18] text-[#B8C7D6] hover:text-[#F8FAFC]'
+              }`}
+            >
+              <LayoutGrid
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isActive ? 'text-[#E89D3C]' : 'text-[#64748B]'
+                }`}
+              />
+              <span className="text-xs font-medium truncate">{preset.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

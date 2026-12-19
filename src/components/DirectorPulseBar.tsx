@@ -1,0 +1,191 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
+import {
+  dismissDirectorNudge,
+  ensureProactiveNudgeBusSubscription,
+  fetchProactiveDirectorNudges,
+  filterVisibleDirectorNudges,
+  getCachedProactiveNudges,
+  getDismissedDirectorNudgeIds,
+  subscribeProactiveNudgeUpdates,
+  type ProactiveNudgeChip,
+} from '../utils/proactiveNudgesClient';
+
+interface DirectorPulseBarProps {
+  userId?: string | null;
+  profileId?: string | null;
+  nicheHint?: string | null;
+  surface: 'home' | 'studio';
+  onRunNudge: (nudge: ProactiveNudgeChip) => void;
+}
+
+function formatNudgeCategoryLabel(kind: string): string {
+  switch (kind) {
+    case 'competitor_breakout':
+      return 'Competitor Outlier';
+    case 'log_posted_results':
+      return 'Results Check-In';
+    case 'starter_war_room':
+      return 'Starter Setup';
+    case 'stalled_drafts':
+      return 'Pipeline Unblock';
+    case 'taste_radar_match':
+      return 'Taste Match';
+    default:
+      return 'Next Move';
+  }
+}
+
+export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
+  userId,
+  profileId,
+  nicheHint,
+  surface,
+  onRunNudge,
+}) => {
+  const [rawNudges, setRawNudges] = useState<ProactiveNudgeChip[]>(
+    () => getCachedProactiveNudges(userId, profileId) ?? []
+  );
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() =>
+    getDismissedDirectorNudgeIds(userId, profileId)
+  );
+  const [storeVersion, setStoreVersion] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    ensureProactiveNudgeBusSubscription();
+    return subscribeProactiveNudgeUpdates(() => {
+      setDismissedIds(getDismissedDirectorNudgeIds(userId, profileId));
+      setStoreVersion((v) => v + 1);
+    });
+  }, [userId, profileId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setDismissedIds(getDismissedDirectorNudgeIds(userId, profileId));
+    void fetchProactiveDirectorNudges({
+      userId,
+      profileId,
+      niche: nicheHint,
+    }).then((items) => {
+      if (!cancelled) {
+        setRawNudges(items);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, profileId, nicheHint, storeVersion]);
+
+  const visibleNudges = useMemo(
+    () => filterVisibleDirectorNudges(rawNudges, dismissedIds, 3),
+    [rawNudges, dismissedIds]
+  );
+
+  useEffect(() => {
+    if (activeIndex >= visibleNudges.length && visibleNudges.length > 0) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, visibleNudges.length]);
+
+  if (visibleNudges.length === 0) {
+    return null;
+  }
+
+  const current = visibleNudges[activeIndex] ?? visibleNudges[0];
+  const headline = String(current.title || current.label || '').trim();
+  const detail = String(current.subtitle || current.detail || '').trim();
+  const actionLabel = current.navigateTarget?.targetView ? 'Open Results' : 'Run Move';
+  const categoryLabel = formatNudgeCategoryLabel(current.kind);
+
+  return (
+    <section
+      aria-label="Director Pulse"
+      data-testid={`director-pulse-bar-${surface}`}
+      className="rounded-xl border border-[#243944] bg-[#0B1318] px-3.5 py-2.5 sm:px-4 transition-colors"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 min-w-0">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+          <Sparkles
+            className="w-4 h-4 text-[#D6A662] shrink-0 mt-0.5 sm:mt-0"
+            aria-hidden="true"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono text-[#8CA0AB]">
+              <span className="text-[#D6A662] font-medium">Director Pulse</span>
+              <span aria-hidden="true">·</span>
+              <span>{categoryLabel}</span>
+              {visibleNudges.length > 1 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">
+                    {activeIndex + 1}/{visibleNudges.length}
+                  </span>
+                </>
+              )}
+            </div>
+            <p className="text-xs sm:text-[13px] font-semibold text-[#F1F5F6] line-clamp-2 sm:truncate mt-0.5 leading-snug">
+              {headline}
+            </p>
+            {detail && (
+              <p className="text-[11px] text-[#8CA0AB] line-clamp-2 sm:truncate leading-snug mt-0.5 sm:mt-0">
+                {detail}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-1.5 shrink-0">
+          {visibleNudges.length > 1 && (
+            <div className="flex items-center gap-1 mr-0.5">
+              <button
+                type="button"
+                aria-label="Previous suggestion"
+                data-testid={`director-pulse-prev-${surface}`}
+                onClick={() =>
+                  setActiveIndex((prev) =>
+                    prev <= 0 ? visibleNudges.length - 1 : prev - 1
+                  )
+                }
+                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-[#1E2E37] bg-[#0D161C] hover:border-[#2BB3C0]/50 text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next suggestion"
+                data-testid={`director-pulse-next-${surface}`}
+                onClick={() =>
+                  setActiveIndex((prev) => (prev + 1) % visibleNudges.length)
+                }
+                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-[#1E2E37] bg-[#0D161C] hover:border-[#2BB3C0]/50 text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            data-testid={`director-pulse-action-${surface}`}
+            onClick={() => onRunNudge(current)}
+            className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D6A662] hover:bg-[#E2B676] text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>{actionLabel}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            aria-label={`Dismiss ${headline || 'suggestion'}`}
+            data-testid={`director-pulse-dismiss-${surface}`}
+            onClick={() => dismissDirectorNudge(userId, profileId, current.id)}
+            className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-[#1E2E37] bg-[#0D161C] hover:border-[#F28C28]/50 text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+};

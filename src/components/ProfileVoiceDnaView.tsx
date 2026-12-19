@@ -38,6 +38,11 @@ import {
 import { aiFetch } from '../utils/aiClientUtils';
 import { VoiceDnaSettingsTab } from './VoiceDnaSettingsTab';
 import { CreatorVisualKitPreview } from './CreatorVisualKitPreview';
+import { CreatorDnaQuickStartStrip } from './CreatorDnaQuickStartStrip';
+import {
+  applyCreatorDnaPreset,
+  type CreatorDnaPresetId,
+} from '../utils/creatorDnaPulseModel';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { CreatorProfile } from '../utils/onboardingUtils';
 import type { VoiceDnaProfile } from '../utils/voiceDnaUtils';
@@ -165,6 +170,8 @@ interface ProfileVoiceDnaViewProps {
   onOpenFullSettings: () => void;
   onStartTour: () => void;
   onOpenDmInbox: () => void;
+  onOpenChannelPulse?: () => void;
+  onOpenScriptStudio?: () => void;
   profileCollection?: CreatorProfileCollection;
   activeProfileRecord?: CreatorProfileRecord | null;
   onSaveProfileRecord?: (record: CreatorProfileRecord) => Promise<void>;
@@ -207,6 +214,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onOpenFullSettings,
   onStartTour,
   onOpenDmInbox,
+  onOpenChannelPulse,
+  onOpenScriptStudio,
   profileCollection,
   activeProfileRecord,
   onSaveProfileRecord,
@@ -749,7 +758,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       <header className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0 flex-1">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-amber-400 whitespace-nowrap">
+            <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.14em] text-amber-400">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>CREATOR DNA · PERSONALIZATION ENGINE</span>
             </div>
@@ -905,6 +914,18 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             )}
           </div>
         </div>
+
+        {/* DNA Readiness Meter, Missing-Field Jumps & 1-Tap Quick-Start Presets */}
+        <CreatorDnaQuickStartStrip
+          record={draft}
+          activeSubTab={activeSubTab}
+          onSelectSubTab={(tab) => setActiveSubTab(tab)}
+          onApplyPreset={(presetId: CreatorDnaPresetId, mode) => {
+            updateDraft((prev) => applyCreatorDnaPreset(prev, presetId, mode));
+          }}
+          onOpenChannelPulse={onOpenChannelPulse}
+          onOpenScriptStudio={onOpenScriptStudio}
+        />
 
         {/* Portaled Accessible Create Profile Modal */}
         {newProfileModalOpen && (

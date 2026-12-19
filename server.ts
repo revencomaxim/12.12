@@ -9237,11 +9237,12 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
           getRequestCreatorContext()?.userUid ||
           ''
       ).trim();
+      const urlBrainIdentity = resolveBrainRequestIdentity(req);
       const analyzerDnaEnvelope = await buildDnaEnvelope(analyzerActorUid, {
+        profileId: urlBrainIdentity.profileId,
         fallbackCreatorProfile: getRequestCreatorContext()?.profile ?? null,
       }).catch(() => null);
 
-      const urlBrainIdentity = resolveBrainRequestIdentity(req);
       const urlBrainContext = await buildBrainContext({
         userId: urlBrainIdentity.userId,
         profileId: urlBrainIdentity.profileId,
@@ -14459,53 +14460,59 @@ ${normalizedSourceHooks
         }
       }
 
-      const [copilotBrainCtx, activeEpisodicMemories] = !isDiscoveryMode
-        ? await Promise.all([
-            buildBrainContext({
-              userId: copilotIdentity.userId,
-              profileId: copilotIdentity.profileId,
-              taskType: 'global_agent',
-              creatorDna: buildBrainDnaInputFromRequest(req, {
-                ...((bodyCreatorProfile as unknown as Record<string, unknown>) || {}),
-                ...(brandDnaProfile && typeof brandDnaProfile === 'object'
-                  ? (brandDnaProfile as Record<string, unknown>)
+      const copilotBrainCtx = !isDiscoveryMode
+        ? await buildBrainContext({
+            userId: copilotIdentity.userId,
+            profileId: copilotIdentity.profileId,
+            taskType: 'global_agent',
+            creatorDna: buildBrainDnaInputFromRequest(req, {
+              ...((bodyCreatorProfile as unknown as Record<string, unknown>) || {}),
+              ...(brandDnaProfile && typeof brandDnaProfile === 'object'
+                ? (brandDnaProfile as Record<string, unknown>)
+                : {}),
+              ...(copilotPersonalization ? { personalization: copilotPersonalization } : {}),
+              ...(cleanCopilotGear ? { gearFormat: cleanCopilotGear } : {}),
+              ...(copilotUpdatedPreferences?.creatorMemory
+                ? { creatorMemory: copilotUpdatedPreferences.creatorMemory }
+                : creatorMemory
+                  ? { creatorMemory }
                   : {}),
-                ...(copilotPersonalization ? { personalization: copilotPersonalization } : {}),
-                ...(cleanCopilotGear ? { gearFormat: cleanCopilotGear } : {}),
-                ...(copilotUpdatedPreferences?.creatorMemory
-                  ? { creatorMemory: copilotUpdatedPreferences.creatorMemory }
-                  : creatorMemory
-                    ? { creatorMemory }
-                    : {}),
-                ...(copilotUpdatedPreferences
-                  ? {
-                      tabooWords: copilotUpdatedPreferences.tabooWords,
-                      dislikedFormats: copilotUpdatedPreferences.dislikedFormats,
-                      dislikedStyles: copilotUpdatedPreferences.dislikedStyles,
-                      dislikedArchetypes: copilotUpdatedPreferences.dislikedArchetypes,
-                    }
-                  : {}),
-                ...(typeof brandVoice === 'string' && brandVoice.trim()
-                  ? { toneOfVoice: brandVoice.trim() }
-                  : {}),
-              }),
-              formatHint: detectedTargetScriptFormat,
-              goalHint: cleanMessage.slice(0, 120),
+              ...(copilotUpdatedPreferences
+                ? {
+                    tabooWords: copilotUpdatedPreferences.tabooWords,
+                    dislikedFormats: copilotUpdatedPreferences.dislikedFormats,
+                    dislikedStyles: copilotUpdatedPreferences.dislikedStyles,
+                    dislikedArchetypes: copilotUpdatedPreferences.dislikedArchetypes,
+                  }
+                : {}),
+              ...(typeof brandVoice === 'string' && brandVoice.trim()
+                ? { toneOfVoice: brandVoice.trim() }
+                : {}),
             }),
-            copilotIdentity.userId
-              ? listActiveEpisodicMemories({
-                  userId: copilotIdentity.userId,
-                  profileId: copilotIdentity.profileId,
-                }).catch(() => [])
-              : Promise.resolve([]),
-          ])
-        : [null, []];
+            formatHint: detectedTargetScriptFormat,
+            goalHint: cleanMessage.slice(0, 120),
+          })
+        : null;
+      const copilotPerfRuleKeys = new Set(
+        (copilotBrainCtx?.verifiedPerformanceRules || [])
+          .map((r) => r.id || r.fact_key)
+          .filter(Boolean)
+      );
+      const activeEpisodicMemories = (copilotBrainCtx?.episodicMemories || []).filter(
+        (m) =>
+          m.category !== 'winning_pattern' &&
+          m.category !== 'flop_guardrail' &&
+          !copilotPerfRuleKeys.has(m.id || m.fact_key)
+      );
       const episodicMemoriesPromptBlock =
         !isDiscoveryMode && activeEpisodicMemories.length > 0
           ? formatEpisodicMemoriesPromptBlock(activeEpisodicMemories)
           : '';
       const copilotBrainBlock = copilotBrainCtx
-        ? compileBrainPromptBlock(copilotBrainCtx, { skipWorkspaceContext: true })
+        ? compileBrainPromptBlock(copilotBrainCtx, {
+            skipWorkspaceContext: true,
+            skipEpisodicMemories: true,
+          })
         : '';
       const baseCreatorContextBlock =
         resolvedCreatorCtx?.contextBlock ||
