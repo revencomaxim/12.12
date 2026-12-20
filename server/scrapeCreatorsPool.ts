@@ -1,3 +1,4 @@
+import { recordScrapeCreatorsCallInActiveContext } from './costTelemetry.ts';
 import {
   deleteDopplerSecret,
   isAllowedScrapeCreatorsVarName,
@@ -2073,6 +2074,7 @@ export class ScrapeCreatorsKeyPool {
           headers,
           signal: attemptController.signal,
         });
+        recordScrapeCreatorsCallInActiveContext(1);
       } catch (networkErr) {
         if (attemptTimer) clearTimeout(attemptTimer);
         if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);

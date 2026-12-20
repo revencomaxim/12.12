@@ -27,6 +27,7 @@ import {
 import { MobileSheet } from '../layout/MobileSheet';
 import { ensureDisplayFontsLoaded } from '../../utils/fontLoader';
 import { emitEcosystemEvent, subscribeEcosystemEvent } from '../../utils/ecosystemBus';
+import { syncCreditsFromResponse } from '../../utils/billingEvents';
 import {
   createImageNote,
   fetchImageNoteBlobUrl,
@@ -1009,6 +1010,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           creatorNiche,
         }),
       });
+      await syncCreditsFromResponse(res);
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         direction?: AiArtDirectorResult;
@@ -1331,6 +1333,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" />
             )}
             <span>AI Art Director</span>
+            <span className="font-mono text-[10px] text-[#7DD3FC]/80 tabular-nums">1 cr</span>
           </button>
 
           <button
@@ -1904,7 +1907,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               )}
               <span>AI Art Director</span>
             </span>
-            <span className="text-[11px] font-mono text-[#7DD3FC]">1-Tap Polish</span>
+            <span className="text-[11px] font-mono text-[#7DD3FC] tabular-nums">1 cr · 1-Tap Polish</span>
           </button>
 
           <button

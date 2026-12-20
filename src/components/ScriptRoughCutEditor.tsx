@@ -3179,6 +3179,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             ? aiStepLabel || 'Assembling Takes...'
                             : 'Assemble Takes & B-Roll'}
                         </span>
+                        {!isAssemblingMultiClip && (
+                          <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+                            2 cr
+                          </span>
+                        )}
                       </button>
                     )}
                   </div>
@@ -3584,6 +3589,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               )}
                               <span>{aiAlignLabel}</span>
+                              {!isAligningAi && (
+                                <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+                                  2 cr
+                                </span>
+                              )}
                             </button>
 
                             <button

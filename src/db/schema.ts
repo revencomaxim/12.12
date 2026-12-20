@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uuid,
 } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
@@ -258,6 +260,66 @@ export const instagramWebhookLogs = pgTable(
     payloadFormat: text('payload_format').default('unknown').notNull(),
   },
   (table) => [index('instagram_webhook_logs_received_idx').on(table.receivedAt)]
+);
+
+export const userCreditWallets = pgTable(
+  'user_credit_wallets',
+  {
+    userId: text('user_id').primaryKey(),
+    planTier: text('plan_tier').default('free').notNull(),
+    billingInterval: text('billing_interval').default('none').notNull(),
+    subscriptionStatus: text('subscription_status').default('none').notNull(),
+    stripeCustomerId: text('stripe_customer_id'),
+    stripeSubscriptionId: text('stripe_subscription_id'),
+    monthlyCredits: integer('monthly_credits').default(0).notNull(),
+    monthlyCreditCap: integer('monthly_credit_cap').default(0).notNull(),
+    topupCredits: integer('topup_credits').default(15).notNull(),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+    nextCreditResetAt: timestamp('next_credit_reset_at', { withTimezone: true }),
+    isUnlimitedOwner: boolean('is_unlimited_owner').default(false).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('user_credit_wallets_stripe_customer_idx').on(table.stripeCustomerId),
+    index('user_credit_wallets_stripe_subscription_idx').on(table.stripeSubscriptionId),
+  ]
+);
+
+export const creditLedgerEvents = pgTable(
+  'credit_ledger_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: text('user_id').notNull(),
+    actionKey: text('action_key').notNull(),
+    status: text('status').notNull(),
+    creditsDelta: integer('credits_delta').notNull(),
+    monthlyDelta: integer('monthly_delta').default(0).notNull(),
+    topupDelta: integer('topup_delta').default(0).notNull(),
+    idempotencyKey: text('idempotency_key').unique(),
+    modelId: text('model_id'),
+    inputTokens: integer('input_tokens').default(0).notNull(),
+    outputTokens: integer('output_tokens').default(0).notNull(),
+    cachedTokens: integer('cached_tokens').default(0).notNull(),
+    scrapecreatorsCalls: integer('scrapecreators_calls').default(0).notNull(),
+    estimatedUsdCost: doublePrecision('estimated_usd_cost').default(0).notNull(),
+    metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('credit_ledger_events_user_created_idx').on(table.userId, table.createdAt),
+    index('credit_ledger_events_action_status_idx').on(table.actionKey, table.status),
+  ]
+);
+
+export const stripeWebhookEvents = pgTable(
+  'stripe_webhook_events',
+  {
+    eventId: text('event_id').primaryKey(),
+    eventType: text('event_type').notNull(),
+    status: text('status').default('processed').notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('stripe_webhook_events_processed_idx').on(table.processedAt)]
 );
 
 

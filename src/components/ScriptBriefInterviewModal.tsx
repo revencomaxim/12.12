@@ -4821,6 +4821,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       ) : (
                         <>
                           <span>Develop Full Script</span>
+                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+                            5 cr
+                          </span>
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </>
                       )}

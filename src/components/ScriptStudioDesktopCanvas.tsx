@@ -167,6 +167,9 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             <Wand2 className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#F28C28]" aria-hidden="true" />
           )}
           <span>{isThisRewriting ? 'Rewriting...' : 'Quick Rewrite'}</span>
+          {!isThisRewriting && (
+            <span className="font-mono text-[10px] text-[#7D939E] tabular-nums">1 cr</span>
+          )}
         </button>
 
         {isMenuOpen && (
@@ -230,6 +233,9 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <Sparkles className="w-3 h-3" aria-hidden="true" />
             )}
             <span>{isRewriting ? 'Rewriting...' : 'Apply'}</span>
+            {!isRewriting && (
+              <span className="font-mono text-[10px] opacity-75 tabular-nums">1 cr</span>
+            )}
           </button>
           <button
             type="button"

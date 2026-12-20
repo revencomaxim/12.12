@@ -514,6 +514,8 @@ export interface VideoRadarV2FeedParams {
   manualTrigger?: boolean;
   /** When true, skips writing delivered reels to `user_seen_videos` during fetch; client reports truly viewed shortcodes via POST /api/reels/mark-seen */
   deferSeenTracking?: boolean;
+  /** When false (Free-tier anti-bleed), strictly serves warm cached global_reels ONLY — never fires cold-wave or background ScrapeCreators scouts. Defaults to true. */
+  allowLiveScout?: boolean;
   /** When true, reads strictly from the warm Supabase pool (skips synchronous cold-wave scraping) for silent background pre-batching */
   backgroundPrefetch?: boolean;
   sessionSeed?: string;
@@ -1836,7 +1838,9 @@ async function executeServeVideoRadarV2Feed(
     isAuthenticatedUser &&
     Boolean(params.manualTrigger || params.forceFresh) &&
     unseenCandidates.length === 0;
+  const liveScoutAllowed = params.allowLiveScout !== false;
   const needsColdWave =
+    liveScoutAllowed &&
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     (params.freshPull ||
@@ -2156,6 +2160,7 @@ async function executeServeVideoRadarV2Feed(
     (ranked.remainingCreatorMatchCount < V2_CHANNEL_LOW_THRESHOLD ||
       ranked.remainingOpenDiscoveryCount < V2_CHANNEL_LOW_THRESHOLD);
   const shouldTriggerBackground =
+    liveScoutAllowed &&
     isAuthenticatedUser &&
     !manualScoutExhausted &&
     !keysExhausted &&

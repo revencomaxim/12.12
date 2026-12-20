@@ -27,6 +27,8 @@ import { MobileSheet } from './components/layout/MobileSheet';
 import { ActiveReminderClock } from './components/ActiveReminderClock';
 import { isAdminUser } from './utils/adminAccess';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
+import { BillingWalletProvider } from './contexts/BillingWalletContext';
+import { UpgradeOrTopUpSheet } from './components/UpgradeOrTopUpSheet';
 import type { FloatingDockItemId } from './components/layout/floatingDockUtils';
 import {
   WorkspaceTopStrip,
@@ -15275,6 +15277,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+    <BillingWalletProvider userId={googleUser?.uid ?? null}>
     <OverlayProvider
       activeRouteKey={`${activeSection}:${activeSubTabs[activeSection]}:${aiBoardSection}:${studioViewMode}:${studioMobileScreen}:${carouselWorkspaceMode}:${analyzerMode}`}
     >
@@ -15285,6 +15288,7 @@ export default function App() {
         activeSubTabs={activeSubTabs}
         onSelectSection={handleSelectWorkspaceSection}
         onSelectSubTab={handleSelectWorkspaceSubTab}
+        onOpenPlanUsage={() => navigateWorkspace('dna', 'usage')}
         onSelectDockItem={handleSelectFloatingDockItem}
         onSelectHubTool={handleSelectHubTool}
         onBrandLogoClick={handleBrandLogoClick}
@@ -17768,8 +17772,14 @@ export default function App() {
           onComplete={handleCompleteDnaBridge}
         />
       )}
+
+      <UpgradeOrTopUpSheet
+        isSignedIn={Boolean(googleUser)}
+        onSignIn={() => handleGoogleSignIn(false)}
+      />
       </>
     </OverlayProvider>
+    </BillingWalletProvider>
     </MotionConfig>
   );
 }

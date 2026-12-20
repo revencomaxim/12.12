@@ -1763,7 +1763,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         Ready to Dissect This Reel
                       </p>
                       <p className="mt-1 text-[13px] text-[#8D99A6] max-w-sm">
-                        Generate and cache the structured hook formula, contrast mechanism, beat sheet, and reusable takeaway.
+                        Generate and cache the structured hook formula, contrast mechanism, beat sheet, and reusable takeaway. Cached analyses reopen for 0 cr.
                       </p>
                       <button
                         type="button"
@@ -1774,6 +1774,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       >
                         <Wand2 className="h-3.5 w-3.5" />
                         <span>Analyze Video</span>
+                        <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
+                          2 cr
+                        </span>
                       </button>
                     </div>
                   )}
@@ -1810,7 +1813,12 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         disabled={isAnalyzingVideo}
                         className="mt-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-3.5 py-1.5 text-[12px] font-semibold text-[#0B0E11] cursor-pointer disabled:opacity-50"
                       >
-                        {isAnalyzingVideo ? 'Analyzing…' : 'Generate Visual Beat Sheet'}
+                        <span>{isAnalyzingVideo ? 'Analyzing…' : 'Generate Visual Beat Sheet'}</span>
+                        {!isAnalyzingVideo && (
+                          <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
+                            2 cr
+                          </span>
+                        )}
                       </button>
                     </div>
                   )}

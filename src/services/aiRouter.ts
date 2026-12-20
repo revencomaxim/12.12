@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { GoogleGenAI, ThinkingLevel, type FunctionDeclaration } from '@google/genai';
 import { GeminiKeyPool, parseGeminiApiKeyPool } from '../utils/aiCostOptimization.ts';
+import { recordGeminiCostInActiveContext } from '../../server/costTelemetry.ts';
 import { getDopplerSecret } from '../../server/loadDoppler.ts';
 import { registerAiCacheRoutingProfileResolver } from '../db/aiCacheRepo.ts';
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../utils/boundedMap.ts';
@@ -1569,6 +1570,14 @@ function recordAiRouterUsage(params: {
     tier: params.tier,
     cachedHit: false,
     ...tokens,
+  });
+  recordGeminiCostInActiveContext({
+    modelId: params.model,
+    usage: {
+      inputTokens: tokens.promptTokens,
+      cachedTokens: tokens.cachedContentTokens,
+      outputTokens: tokens.outputTokens,
+    },
   });
   if (bucket.recentEvents.length > MAX_RECENT_TELEMETRY_EVENTS) {
     bucket.recentEvents.length = MAX_RECENT_TELEMETRY_EVENTS;

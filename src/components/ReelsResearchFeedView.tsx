@@ -10,6 +10,7 @@ import {
   Globe,
   Link2,
   Loader2,
+  Lock,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -21,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { emitEcosystemEvent } from '../utils/ecosystemBus';
 import {
   extractVaultCategories,
@@ -425,6 +427,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [searchEmptyNeedsClick, setSearchEmptyNeedsClick] = useState<boolean>(false);
 
   // Active player modal, inline feed playback & sliding-window DOM virtualization
+  const billingWallet = useBillingWallet();
+  const isFreePlanTier = billingWallet.planTier === 'free' && !billingWallet.isUnlimitedOwner;
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(null);
   const [playingReelId, setPlayingReelId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(true);
@@ -7185,7 +7189,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     }}
                     className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#E89D3C]/70 bg-[#13181E] hover:bg-[#E89D3C] hover:text-[#0B0E11] px-3.5 py-1.5 font-body text-[12px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
                   >
-                    Pull Fresh Videos
+                    {isFreePlanTier && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                    <span>Pull Fresh Videos</span>
+                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
+                      {isFreePlanTier ? 'Starter+' : '3 cr'}
+                    </span>
                   </button>
                 </div>
               ) : hasMoreWindowed ||
@@ -7488,7 +7496,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </button>
               </div>
               <p className="mt-1.5 text-[12px] text-[#8D99A6]">
-                Paste any Instagram Reel link—including mobile <code className="text-[#F3F5F7]">/share/</code> links. Both HD MP4 and cover are cached to your Vault.
+                Paste any Instagram Reel link—including mobile <code className="text-[#F3F5F7]">/share/</code> links. Both HD MP4 and cover are cached to your Vault (already cached reels cost 0 cr).
               </p>
 
               <form className="mt-4 space-y-3" onSubmit={handleIngestUrl}>
@@ -7528,6 +7536,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       <>
                         <Link2 className="h-3.5 w-3.5" />
                         <span>Save &amp; Play</span>
+                        <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
+                          2 cr
+                        </span>
                       </>
                     )}
                   </button>

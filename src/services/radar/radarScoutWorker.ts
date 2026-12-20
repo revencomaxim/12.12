@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  recordZeroCreditTelemetry,
+  runWithCostAccumulator,
+} from '../../../server/costTelemetry.ts';
+import { getCreditStore } from '../../../server/creditsService.ts';
+import {
   AllScrapeCreatorsKeysExhaustedError,
   AllScrapeCreatorsKeysRateLimitedError,
   ScrapeCreatorsNotConfiguredError,
@@ -1825,16 +1830,41 @@ export function triggerBackgroundRadarScout(params: {
   setBoundedMapEntry(lastClusterScoutAt, clusterKey, now, SCOUT_MAP_MAX_ENTRIES);
 
   let runPromise!: Promise<RadarScoutResult>;
-  runPromise = executeHybridRadarScout({
-    plan: params.plan,
-    scope: params.scope,
-    formatFilter: params.formatFilter,
-    freshPull: false,
-    lowPool: Boolean(params.lowPool),
-    mode: 'background_refill',
-    tasteProfile: params.tasteProfile,
-    deps: params.deps,
-  })
+  runPromise = runWithCostAccumulator(() =>
+    executeHybridRadarScout({
+      plan: params.plan,
+      scope: params.scope,
+      formatFilter: params.formatFilter,
+      freshPull: false,
+      lowPool: Boolean(params.lowPool),
+      mode: 'background_refill',
+      tasteProfile: params.tasteProfile,
+      deps: params.deps,
+    })
+  )
+    .then(({ result, accumulator }) => {
+      if (accumulator.geminiCallCount > 0 || accumulator.scrapecreatorsCalls > 0) {
+        recordZeroCreditTelemetry(
+          {
+            userId: 'system',
+            actionKey: 'radar_background_refill',
+            modelId: accumulator.primaryModelId,
+            inputTokens: accumulator.inputTokens,
+            outputTokens: accumulator.outputTokens,
+            cachedTokens: accumulator.cachedTokens,
+            scrapecreatorsCalls: Math.max(accumulator.scrapecreatorsCalls, result.apiCallsMade || 0),
+            estimatedUsdCost: accumulator.estimatedUsdCost,
+            metadata: {
+              scope: params.scope,
+              nicheKey: params.plan.nicheKey,
+              savedReels: result.savedReels.length,
+            },
+          },
+          () => getCreditStore()
+        );
+      }
+      return result;
+    })
     .catch((err): RadarScoutResult => ({
       savedReels: [],
       creatorMatchSavedCount: 0,

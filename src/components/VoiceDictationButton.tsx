@@ -387,17 +387,17 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
         data-dictation-status={status}
         title={
           isListening
-            ? 'Listening — click to stop and transcribe'
+            ? 'Listening — click to stop and transcribe (1 cr)'
             : isTranscribing
               ? 'Transcribing recorded speech...'
-              : label
+              : `${label} (1 cr)`
         }
         aria-label={
           isListening
             ? 'Listening, stop recording and transcribe'
             : isTranscribing
               ? 'Transcribing audio'
-              : label
+              : `${label} (1 cr)`
         }
         className={`inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors cursor-pointer disabled:opacity-70 whitespace-nowrap ${sizeClass} ${toneClass}`}
       >

@@ -461,6 +461,27 @@ import {
   type AuthRequest,
 } from './src/middleware/auth.ts';
 import {
+  createAdminBillingTelemetryHandler,
+  createStripeBillingRouter,
+  createStripeWebhookHandler,
+} from './server/stripeBillingService.ts';
+import { createCreditMeterMiddleware } from './server/creditMeterMiddleware.ts';
+import {
+  accumulatorToCreditTelemetry,
+  runWithCostAccumulator,
+} from './server/costTelemetry.ts';
+import {
+  applyCreditResponseHeaders,
+  getCreditStore,
+  refundCredits,
+  reserveCredits,
+  resolveCreditActor,
+  sendBillingGuardError,
+  settleCredits,
+  type ReserveCreditsResult,
+} from './server/creditsService.ts';
+import { getBrainMaxToolSteps } from './server/planCatalog.ts';
+import {
   SsrfGuardError,
   safeFetchPublicUrl,
 } from './src/utils/ssrfGuard.ts';
@@ -1494,6 +1515,15 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
     return true; // cache-only read endpoint (never triggers Bright Data or Gemini)
   }
   if (
+    p === '/api/billing/webhook' ||
+    p === '/api/billing/status' ||
+    p === '/api/billing/checkout' ||
+    p === '/api/billing/portal' ||
+    p === '/api/admin/billing-telemetry'
+  ) {
+    return true; // /api/billing/webhook verifies Stripe-Signature raw bytes; other billing/telemetry routes strictly enforce requireAuth
+  }
+  if (
     p === '/api/instagram/brightdata/test' ||
     p === '/api/instagram/proxy/test' ||
     p === '/api/ai' ||
@@ -1574,6 +1604,13 @@ async function createServer() {
     return next();
   });
 
+  // Stripe webhook MUST receive raw bytes BEFORE express.json() so constructEvent() validates signatures cleanly.
+  app.post(
+    '/api/billing/webhook',
+    express.raw({ type: 'application/json' }),
+    createStripeWebhookHandler()
+  );
+
   app.use(
     express.json({
       limit: '24mb',
@@ -1606,6 +1643,9 @@ async function createServer() {
       return next();
     });
   });
+
+  // Atomic credit metering, free-UX fair-use rate limits & real USD cost telemetry for AI/ScrapeCreators routes
+  app.use('/api', createCreditMeterMiddleware());
 
   // Propagate BYOK key, Deep Reasoning toggle, Force Refresh flag, and Creator AI Context on AI routes
   app.use((req: AuthRequest, res, next) => {
@@ -2134,6 +2174,8 @@ async function createServer() {
   app.use('/api/admin/sfx', createAdminSfxRouter());
   app.use('/api/image-notes', createImageNotesRouter());
   app.use('/api/visual-studio', createVisualStudioRouter());
+  app.use('/api/billing', createStripeBillingRouter());
+  app.get('/api/admin/billing-telemetry', requireAuth, createAdminBillingTelemetryHandler());
 
   // Read-only active profile Learned Niche Playbook status & summary (strictly authenticated + user/profile scoped)
   app.get('/api/creator-brain/playbook', requireAuth, async (req: AuthRequest, res) => {
@@ -14445,6 +14487,20 @@ ${normalizedSourceHooks
       }
     });
 
+    const brainCreditStore = getCreditStore();
+    let brainCreditReservation: ReserveCreditsResult | null = null;
+    let brainCreditSettledOrRefunded = false;
+    let brainDeliveredAnswer = false;
+    const refundBrainTurnIfPending = async (reason: string) => {
+      if (!brainCreditReservation || brainCreditSettledOrRefunded) return;
+      brainCreditSettledOrRefunded = true;
+      await refundCredits({
+        ledgerId: brainCreditReservation.ledgerId,
+        reason,
+        store: brainCreditStore,
+      }).catch(() => {});
+    };
+
     try {
       const {
         message,
@@ -14609,6 +14665,31 @@ ${normalizedSourceHooks
         brainstormMode: Boolean(brainstormMode),
         hasApprovedBrief: Boolean(normalizedApprovedBrief),
       });
+
+      // Reserve `brain_turn` (3 cr) BEFORE flushing SSE/NDJSON headers so insufficient credits returns clean JSON 402!
+      const brainActor = resolveCreditActor(req as AuthRequest);
+
+      if (brainActor.userId) {
+        try {
+          brainCreditReservation = await reserveCredits({
+            userId: brainActor.userId,
+            email: brainActor.email,
+            actionKey: 'brain_turn',
+            metadata: { route: req.path, wantsStream },
+            store: brainCreditStore,
+          });
+          applyCreditResponseHeaders(res, brainCreditReservation);
+        } catch (creditErr) {
+          if (sendBillingGuardError(res, creditErr)) return;
+          throw creditErr;
+        }
+      }
+
+      const brainTierMaxSteps = brainCreditReservation
+        ? brainCreditReservation.wallet.isUnlimitedOwner
+          ? 8
+          : getBrainMaxToolSteps(brainCreditReservation.wallet.planTier)
+        : getBrainMaxToolSteps('free');
 
       if (wantsStream && !res.headersSent) {
         res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
@@ -15622,85 +15703,91 @@ MANDATORY RESPONSE RULES:
         isDiscoveryMode,
       });
 
-      const twoTierResult = await runTwoTierFourHandsAgentTurn({
-        task: copilotTask,
-        contents: composedCopilot.contents,
-        systemInstruction: composedCopilot.systemInstruction,
-        tools: activeToolDeclarations,
-        userPromptText: cleanMessage,
-        maxSteps: 6,
-        toolTimeoutMs: 12_000,
-        byokApiKey: routerCtx.byokApiKey,
-        deepReasoning: routerCtx.deepReasoning,
-        abortSignal: requestAbortController.signal,
-        decideHydrogenEscalation: ({ executedTools, deepReasoning: dr }) =>
-          shouldEscalateToHydrogenSynthesis({
+      const { result: twoTierResult, accumulator: brainCostAccumulator } =
+        await runWithCostAccumulator(() =>
+          runTwoTierFourHandsAgentTurn({
+            task: copilotTask,
+            contents: composedCopilot.contents,
+            systemInstruction: composedCopilot.systemInstruction,
+            tools: activeToolDeclarations,
             userPromptText: cleanMessage,
-            deepReasoning: dr,
-            executedTools,
-          }),
-        describeToolStep: (toolName, args) => describeFourHandsToolStep(toolName, args),
-        onStepEvent: (step) => {
-          writeStreamEvent({ type: 'step', step });
-        },
-        onTextDelta: (delta) => {
-          writeStreamEvent({ type: 'delta', text: delta });
-        },
-        executeTool: async (toolName, args) => {
-          if (!FOUR_HANDS_TOOL_NAME_SET.has(toolName) && toolName !== 'niche_learning_status') {
-            return {
-              ok: false,
-              label: `Unknown tool "${toolName}"`,
-              error: `Tool "${toolName}" is not registered in the 16-tool Four-Hands registry.`,
-            };
-          }
-          const execRes = await executeFourHandsToolCall(
-            toolName as FourHandsToolName,
-            args,
-            {
-              userId: verifiedUserId,
-              profileId: verifiedProfileId,
-              isAuthenticated: isAuthenticatedActor,
-              userPromptText: cleanMessage,
-              niche: effectiveCreatorNiche,
-              dnaEnvelopeBlock: copilotBrainBlock || undefined,
-              activeViewContext: safeActiveViewContext,
-              workspaceSnapshotData: mergedWorkspaceSnapshotData,
-              creatorMemoryStore: initialCreatorMemory,
-              confirmedActionIds: confirmedActionIdsSet,
-              onDomainEvent: (domainEvent) => {
-                writeStreamEvent({ type: 'event', event: domainEvent });
-              },
-              onUiCommand: (command) => {
-                writeStreamEvent({ type: 'ui_command', command });
-              },
-            }
-          );
-
-          if (execRes.receipt) collectedReceipts.push(execRes.receipt);
-          if (execRes.structuredMutation) collectedMutations.push(execRes.structuredMutation);
-          if (execRes.pendingConfirmation) collectedPendingConfirmations.push(execRes.pendingConfirmation);
-          if (execRes.preferenceProposal) collectedPreferenceProposals.push(execRes.preferenceProposal);
-          if (execRes.clientAction) collectedClientActions.push(execRes.clientAction);
-          if (execRes.ledgerMutations?.length) {
-            collectedLedgerMutations.push(...execRes.ledgerMutations);
-          }
-          if (execRes.webSources?.length) {
-            for (const src of execRes.webSources) {
-              if (!collectedCitations.some((c) => c.uri === src.uri)) {
-                collectedCitations.push(src);
+            maxSteps: brainTierMaxSteps,
+            toolTimeoutMs: 12_000,
+            byokApiKey: routerCtx.byokApiKey,
+            deepReasoning: routerCtx.deepReasoning,
+            abortSignal: requestAbortController.signal,
+            decideHydrogenEscalation: ({ executedTools, deepReasoning: dr }) =>
+              shouldEscalateToHydrogenSynthesis({
+                userPromptText: cleanMessage,
+                deepReasoning: dr,
+                executedTools,
+              }),
+            describeToolStep: (toolName, args) => describeFourHandsToolStep(toolName, args),
+            onStepEvent: (step) => {
+              writeStreamEvent({ type: 'step', step });
+            },
+            onTextDelta: (delta) => {
+              if (delta && delta.trim().length > 0) {
+                brainDeliveredAnswer = true;
               }
-            }
-          }
+              writeStreamEvent({ type: 'delta', text: delta });
+            },
+            executeTool: async (toolName, args) => {
+              if (!FOUR_HANDS_TOOL_NAME_SET.has(toolName) && toolName !== 'niche_learning_status') {
+                return {
+                  ok: false,
+                  label: `Unknown tool "${toolName}"`,
+                  error: `Tool "${toolName}" is not registered in the 16-tool Four-Hands registry.`,
+                };
+              }
+              const execRes = await executeFourHandsToolCall(
+                toolName as FourHandsToolName,
+                args,
+                {
+                  userId: verifiedUserId,
+                  profileId: verifiedProfileId,
+                  isAuthenticated: isAuthenticatedActor,
+                  userPromptText: cleanMessage,
+                  niche: effectiveCreatorNiche,
+                  dnaEnvelopeBlock: copilotBrainBlock || undefined,
+                  activeViewContext: safeActiveViewContext,
+                  workspaceSnapshotData: mergedWorkspaceSnapshotData,
+                  creatorMemoryStore: initialCreatorMemory,
+                  confirmedActionIds: confirmedActionIdsSet,
+                  onDomainEvent: (domainEvent) => {
+                    writeStreamEvent({ type: 'event', event: domainEvent });
+                  },
+                  onUiCommand: (command) => {
+                    writeStreamEvent({ type: 'ui_command', command });
+                  },
+                }
+              );
 
-          return {
-            ok: execRes.ok,
-            label: execRes.receipt?.label || describeFourHandsToolStep(toolName, args),
-            requiresConfirmation: Boolean(execRes.pendingConfirmation),
-            ...execRes.response,
-          };
-        },
-      });
+              if (execRes.receipt) collectedReceipts.push(execRes.receipt);
+              if (execRes.structuredMutation) collectedMutations.push(execRes.structuredMutation);
+              if (execRes.pendingConfirmation) collectedPendingConfirmations.push(execRes.pendingConfirmation);
+              if (execRes.preferenceProposal) collectedPreferenceProposals.push(execRes.preferenceProposal);
+              if (execRes.clientAction) collectedClientActions.push(execRes.clientAction);
+              if (execRes.ledgerMutations?.length) {
+                collectedLedgerMutations.push(...execRes.ledgerMutations);
+              }
+              if (execRes.webSources?.length) {
+                for (const src of execRes.webSources) {
+                  if (!collectedCitations.some((c) => c.uri === src.uri)) {
+                    collectedCitations.push(src);
+                  }
+                }
+              }
+
+              return {
+                ok: execRes.ok,
+                label: execRes.receipt?.label || describeFourHandsToolStep(toolName, args),
+                requiresConfirmation: Boolean(execRes.pendingConfirmation),
+                ...execRes.response,
+              };
+            },
+          })
+        );
 
       const syncedCreatorMemory =
         copilotUpdatedPreferences?.creatorMemory || initialCreatorMemory;
@@ -15915,6 +16002,23 @@ MANDATORY RESPONSE RULES:
         providerUsed: routerCtx.provider || getActiveServerAiProvider(),
       };
 
+      if (brainCreditReservation && !brainCreditSettledOrRefunded) {
+        brainCreditSettledOrRefunded = true;
+        brainDeliveredAnswer = true;
+        await settleCredits({
+          ledgerId: brainCreditReservation.ledgerId,
+          telemetry: accumulatorToCreditTelemetry(brainCostAccumulator, {
+            modelId: twoTierResult.synthesisModel,
+            metadata: {
+              phaseAModel: twoTierResult.phaseAModel,
+              escalatedToHydrogen: twoTierResult.escalatedToHydrogen,
+              maxToolStepsCap: brainTierMaxSteps,
+            },
+          }),
+          store: brainCreditStore,
+        }).catch(() => {});
+      }
+
       if (wantsStream) {
         if (!res.writableEnded) {
           writeStreamEvent({ type: 'final', payload: finalPayload });
@@ -15936,6 +16040,15 @@ MANDATORY RESPONSE RULES:
       }
       return;
     } catch (err) {
+      if (!brainDeliveredAnswer) {
+        const refundReason =
+          requestAbortController.signal.aborted
+            ? 'stream_aborted_before_answer'
+            : err instanceof Error
+              ? err.message.slice(0, 200)
+              : 'copilot_error_before_answer';
+        await refundBrainTurnIfPending(refundReason);
+      }
       if (requestAbortController.signal.aborted || (err instanceof Error && err.message === 'COPILOT_RUN_ABORTED')) {
         if (!res.writableEnded) {
           res.end();

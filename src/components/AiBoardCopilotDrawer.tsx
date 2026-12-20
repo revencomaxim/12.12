@@ -5531,26 +5531,34 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               </button>
             </div>
 
-            {isSending ? (
-              <button
-                type="button"
-                data-testid="copilot-composer-stop-btn"
-                onClick={handleStopGeneration}
-                aria-label="Stop AI Agent generation"
-                className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center border border-white/[0.14] bg-white/[0.08] text-zinc-100 hover:bg-white/[0.14] shrink-0 cursor-pointer transition-colors"
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                data-testid="copilot-credit-cost-hint"
+                className="font-mono text-[10px] text-[#6D7A88] tabular-nums select-none whitespace-nowrap"
               >
-                <Square className="w-3.5 h-3.5 fill-current" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!draft.trim() && !attachmentImageDataUrl}
-                aria-label="Send message to AI Agent"
-                className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center bg-[#E89D3C] text-[#0B0E11] hover:opacity-90 shrink-0 disabled:opacity-35 cursor-pointer transition-opacity"
-              >
-                <ArrowUp className="w-4 h-4" />
-              </button>
-            )}
+                3 cr / turn
+              </span>
+              {isSending ? (
+                <button
+                  type="button"
+                  data-testid="copilot-composer-stop-btn"
+                  onClick={handleStopGeneration}
+                  aria-label="Stop AI Agent generation"
+                  className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center border border-white/[0.14] bg-white/[0.08] text-zinc-100 hover:bg-white/[0.14] shrink-0 cursor-pointer transition-colors"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!draft.trim() && !attachmentImageDataUrl}
+                  aria-label="Send message to AI Agent"
+                  className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center bg-[#E89D3C] text-[#0B0E11] hover:opacity-90 shrink-0 disabled:opacity-35 cursor-pointer transition-opacity"
+                >
+                  <ArrowUp className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </form>

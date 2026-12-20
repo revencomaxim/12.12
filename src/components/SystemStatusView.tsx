@@ -18,6 +18,7 @@ import type {
   SystemHealthSnapshot,
 } from '../hooks/useSystemHealth';
 import { AdminAiLearningLab } from './AdminAiLearningLab';
+import { AdminBillingTelemetryCard } from './AdminBillingTelemetryCard';
 
 interface SystemStatusViewProps {
   health: SystemHealthSnapshot | null;
@@ -623,6 +624,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
           {health.r2PublicBaseUrl ? ` · CDN: ${health.r2PublicBaseUrl}` : ''}
         </div>
       )}
+
+      <AdminBillingTelemetryCard />
 
       <AdminAiLearningLab
         activeProfileId={activeProfileId}

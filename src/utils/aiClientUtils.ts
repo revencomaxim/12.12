@@ -20,6 +20,7 @@ import {
   type CreatorMemoryStore,
 } from './creatorMemoryUtils';
 import { recordWorkspaceAiRun } from './workspaceUsageMeter';
+import { syncCreditsFromResponse } from './billingEvents';
 
 export const REASONING_LEVEL_STORAGE_KEY = 'cutline_reasoning_level_v1';
 export const REASONING_LEVEL_HEADER = 'X-AI-Reasoning-Level';
@@ -450,7 +451,9 @@ export async function aiFetch(
           // Proceed without auth header
         }
       }
-      return nativeFetch(input, { ...init, headers });
+      const nonAiRes = await nativeFetch(input, { ...init, headers });
+      void syncCreditsFromResponse(nonAiRes);
+      return nonAiRes;
     }
     return nativeFetch(input, init);
   }
@@ -577,6 +580,7 @@ export async function aiFetch(
     }
 
     if (response.ok) {
+      void syncCreditsFromResponse(response);
       if (currentRateLimitNotice) {
         clearRateLimitNotice();
       }
@@ -615,6 +619,10 @@ export async function aiFetch(
         retrySeconds,
         errorMsg || USER_FRIENDLY_QUOTA_NOTICE
       );
+    }
+
+    if (response.status === 402 || response.status === 403) {
+      void syncCreditsFromResponse(response);
     }
 
     return response;

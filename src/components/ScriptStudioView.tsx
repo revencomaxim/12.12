@@ -2157,7 +2157,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
           >
             {isGeneratingQuick && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {isGeneratingQuick ? 'Generating...' : 'Generate Script'}
+            <span>{isGeneratingQuick ? 'Generating...' : 'Generate Script'}</span>
+            {!isGeneratingQuick && (
+              <span className="ml-0.5 rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+                5 cr
+              </span>
+            )}
           </button>
         </form>
       )}
@@ -2598,9 +2603,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           <Wand2 className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F1F5F6]">
-              {isPolishingScript ? 'Polishing Script...' : 'Director Polish'}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#F1F5F6]">
+                {isPolishingScript ? 'Polishing Script...' : 'Director Polish'}
+              </span>
+              <span className="font-mono text-[10px] text-[#7D939E] tabular-nums shrink-0">
+                1 cr
+              </span>
             </div>
             <div className="text-[11px] text-[#7D939E]">2nd-pass hook &amp; cadence quality gate</div>
           </div>
@@ -2617,9 +2627,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           <Activity className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F1F5F6]">
-              {isRunningRhythmPass ? 'Adding Rhythm...' : 'Add Rhythm & Liveness'}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#F1F5F6]">
+                {isRunningRhythmPass ? 'Adding Rhythm...' : 'Add Rhythm & Liveness'}
+              </span>
+              <span className="font-mono text-[10px] text-[#7D939E] tabular-nums shrink-0">
+                1 cr
+              </span>
             </div>
             <div className="text-[11px] text-[#7D939E]">Natural spoken cadence &amp; punch-in sync</div>
           </div>
@@ -5065,6 +5080,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <Sparkles className="w-4 h-4" aria-hidden="true" />
                   )}
                   <span>{isGeneratingQuick ? 'Drafting Script...' : 'Generate Script Draft'}</span>
+                  {!isGeneratingQuick && (
+                    <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+                      5 cr
+                    </span>
+                  )}
                 </button>
               </div>
             </div>

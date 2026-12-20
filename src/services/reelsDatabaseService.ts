@@ -10566,6 +10566,37 @@ function buildDeterministicReelAiBreakdown(input: {
  *   generates a structured 6-part creator breakdown via server-side Gemini (`gemini-4-hydrogen`),
  *   persists it to `global_reels.ai_breakdown` in Supabase, and returns it.
  */
+/**
+ * Read-only zero-credit DB cache lookup for `ai_breakdown`.
+ * Allows routes to return cached deep analysis at 0 credits before reserving any credits.
+ */
+export async function getCachedReelAiBreakdown(
+  rawShortcode: string,
+  deps?: ReelsServiceDependencies
+): Promise<{
+  breakdown: ReelAiBreakdown;
+  reel: GlobalReelRow;
+  cached: true;
+} | null> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) return null;
+  try {
+    const supabase = requireSupabase(deps);
+    const { data: existingRaw } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('shortcode', shortcode)
+      .maybeSingle();
+    const reel = (existingRaw as GlobalReelRow | null) ?? null;
+    if (!reel || !reel.ai_breakdown) return null;
+    const existingBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
+    if (!existingBreakdown) return null;
+    return { breakdown: existingBreakdown, reel, cached: true };
+  } catch {
+    return null;
+  }
+}
+
 export async function analyzeReelWithAi(
   rawShortcode: string,
   opts?: { force?: boolean; dnaEnvelopeBlock?: string },

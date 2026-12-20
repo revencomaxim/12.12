@@ -5,6 +5,20 @@ import {
   sanitizeAiErrorMessageForUi,
   stripMarkdownCodeFences,
 } from '../services/aiRouter.ts';
+import {
+  recordImageCostInActiveContext,
+  type ImageCostTier,
+} from '../../server/costTelemetry.ts';
+import {
+  getCreditStore,
+  getUserWallet,
+  isOwnerUnlimitedEmail,
+  resolveCreditActor,
+  resolveVisualImageActionAndGuard,
+  sendBillingGuardError,
+  withCredits,
+  type CreditStore,
+} from '../../server/creditsService.ts';
 
 export const VISUAL_STUDIO_ALLOWED_PACKS = [
   'night-cinema',
@@ -33,6 +47,13 @@ export interface VisualStudioRouterDependencies {
     config: Record<string, unknown>;
     signal?: AbortSignal;
   }) => Promise<{ text: string }>;
+  generateImageImpl?: (params: {
+    prompt: string;
+    model: string;
+    imageTier: ImageCostTier;
+    aspectRatio: string;
+  }) => Promise<{ imageDataUrl: string; modelUsed?: string }>;
+  creditStore?: CreditStore;
   timeoutMs?: number;
 }
 
@@ -234,53 +255,69 @@ export function createVisualStudioRouter(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      let rawText = '';
+      const store = deps.creditStore ?? getCreditStore();
+      const executeArtDirection = async () => {
+        let rawText = '';
 
-      if (deps.generateContentImpl) {
-        const result = await deps.generateContentImpl({
-          model: 'gemini-3.8-flash',
-          contents,
-          config,
-          signal: controller.signal,
-        });
-        rawText = result.text || '';
-      } else {
-        const routedPromise = executeRoutedGenerateContent({
-          task: 'general',
-          reasoningOverride: 'low',
-          singleModelProbe: {
-            model: 'gemini-3.8-flash',
-            thinkingLevel: 'low',
-          },
-          params: {
+        if (deps.generateContentImpl) {
+          const result = await deps.generateContentImpl({
             model: 'gemini-3.8-flash',
             contents,
-            config: {
-              ...config,
-              abortSignal: controller.signal,
+            config,
+            signal: controller.signal,
+          });
+          rawText = result.text || '';
+        } else {
+          const routedPromise = executeRoutedGenerateContent({
+            task: 'general',
+            reasoningOverride: 'low',
+            singleModelProbe: {
+              model: 'gemini-3.8-flash',
+              thinkingLevel: 'low',
             },
-          },
-        });
+            params: {
+              model: 'gemini-3.8-flash',
+              contents,
+              config: {
+                ...config,
+                abortSignal: controller.signal,
+              },
+            },
+          });
 
-        const timeoutPromise = new Promise<never>((_resolve, reject) => {
-          controller.signal.addEventListener(
-            'abort',
-            () => reject(new Error('AI_ART_DIRECTOR_TIMEOUT')),
-            { once: true }
-          );
-        });
+          const timeoutPromise = new Promise<never>((_resolve, reject) => {
+            controller.signal.addEventListener(
+              'abort',
+              () => reject(new Error('AI_ART_DIRECTOR_TIMEOUT')),
+              { once: true }
+            );
+          });
 
-        const routed = await Promise.race([routedPromise, timeoutPromise]);
-        rawText = String(routed?.response?.text || '');
-      }
+          const routed = await Promise.race([routedPromise, timeoutPromise]);
+          rawText = String(routed?.response?.text || '');
+        }
 
-      const direction = normalizeArtDirectorJson(rawText);
+        return normalizeArtDirectorJson(rawText);
+      };
+
+      const { result: direction } = await withCredits(
+        req,
+        'script_quick_rewrite',
+        async () => executeArtDirection(),
+        {
+          res,
+          store,
+          metadata: { route: 'POST /api/visual-studio/art-direct' },
+        }
+      );
+
       return res.json({
         ok: true,
         model: 'gemini-3.8-flash',
         direction,
       });
     } catch (err) {
+      if (sendBillingGuardError(res, err)) return;
       const msg = err instanceof Error ? err.message : String(err);
       if (msg === 'AI_ART_DIRECTOR_TIMEOUT' || controller.signal.aborted) {
         return res.status(504).json({
@@ -296,6 +333,123 @@ export function createVisualStudioRouter(
       });
     } finally {
       clearTimeout(timer);
+    }
+  });
+
+  /**
+   * POST /api/visual-studio/generate-image
+   * Server-authoritative 1K (5 cr) vs Pro 2K (15 cr) image generation endpoint.
+   * Free-tier non-owner users requesting Pro/2K receive HTTP 403 PLAN_UPGRADE_REQUIRED.
+   */
+  router.post('/generate-image', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 2000) : '';
+    if (!prompt) {
+      return res.status(400).json({
+        ok: false,
+        code: 'PROMPT_REQUIRED',
+        error: 'Provide a visual prompt to generate an image.',
+      });
+    }
+
+    const aspectRatio =
+      body.aspectRatio === '4:5' || body.aspectRatio === '1:1' || body.aspectRatio === '16:9'
+        ? body.aspectRatio
+        : '9:16';
+
+    try {
+      const store = deps.creditStore ?? getCreditStore();
+      const actor = resolveCreditActor(req);
+      const wallet = await getUserWallet({ userId: actor.userId, email: actor.email, store });
+
+      // Server-side tier detection (NEVER trust client-supplied credit cost) + Free-tier 2K block
+      const { actionKey, imageTier } = resolveVisualImageActionAndGuard({
+        planTier: wallet.planTier,
+        isUnlimitedOwner: wallet.isUnlimitedOwner || isOwnerUnlimitedEmail(actor.email),
+        model: body.model ?? body.imageModel,
+        resolution: body.resolution,
+        imageSize: body.imageSize,
+        tier: body.tier ?? body.imageTier,
+        quality: body.quality,
+      });
+
+      const resolvedModel =
+        imageTier === '2k' ? 'gemini-3-pro-image' : 'gemini-3.1-flash-image';
+
+      const { result } = await withCredits(
+        req,
+        actionKey,
+        async () => {
+          recordImageCostInActiveContext({
+            modelId: resolvedModel,
+            imageCount: 1,
+            imageTier,
+          });
+
+          if (deps.generateImageImpl) {
+            return deps.generateImageImpl({
+              prompt,
+              model: resolvedModel,
+              imageTier,
+              aspectRatio,
+            });
+          }
+
+          const routed = await executeRoutedGenerateContent({
+            task: 'general',
+            reasoningOverride: 'low',
+            singleModelProbe: {
+              model: resolvedModel as any,
+              thinkingLevel: 'low',
+            },
+            params: {
+              model: resolvedModel,
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              config: {
+                responseModalities: ['IMAGE'],
+              },
+            },
+          });
+
+          const parts = ((routed?.response as any)?.candidates?.[0]?.content?.parts || []) as Array<{
+            inlineData?: { mimeType?: string; data?: string };
+          }>;
+          const imgPart = parts.find((p) => p?.inlineData?.data);
+          if (!imgPart?.inlineData?.data) {
+            throw new Error('Image model did not return image bytes.');
+          }
+          return {
+            imageDataUrl: `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`,
+            modelUsed: resolvedModel,
+          };
+        },
+        {
+          res,
+          store,
+          metadata: {
+            route: 'POST /api/visual-studio/generate-image',
+            imageTier,
+            aspectRatio,
+          },
+        }
+      );
+
+      return res.json({
+        ok: true,
+        model: result.modelUsed || resolvedModel,
+        imageTier,
+        imageDataUrl: result.imageDataUrl,
+      });
+    } catch (err) {
+      if (sendBillingGuardError(res, err)) return;
+      return res.status(502).json({
+        ok: false,
+        code: 'VISUAL_IMAGE_FAILED',
+        error: sanitizeAiErrorMessageForUi(err),
+      });
     }
   });
 

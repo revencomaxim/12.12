@@ -9,6 +9,16 @@ import {
   type AuthRequest,
 } from '../middleware/auth.ts';
 import { buildBrainContext } from '../../server/creatorBrain.ts';
+import {
+  PlanUpgradeRequiredError,
+  getCreditStore,
+  getUserWallet,
+  isOwnerUnlimitedEmail,
+  resolveCreditActor,
+  sendBillingGuardError,
+  withCredits,
+  type CreditStore,
+} from '../../server/creditsService.ts';
 import { normalizeTargetLanguage } from '../../server/reelLanguageQualityFilter.ts';
 import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
 import { getUserProfile } from '../db/userProfilesRepo.ts';
@@ -19,6 +29,7 @@ import {
   analyzeReelWithAi,
   batchMoreNicheReels,
   bootstrapUserVideoRadar,
+  getCachedReelAiBreakdown,
   checkReelsServiceHealth,
   clearResolvedStreamCacheEntry,
   DEFAULT_DISCOVERY_MIN_VIEWS,
@@ -419,10 +430,55 @@ export function createReelsFeedRouter(routerOpts?: {
   getSupabaseClient?: () => SupabaseClient | null;
   resolveThumbSourceImpl?: typeof resolveReelThumbSource;
   fetchThumbUpstreamImpl?: (url: string, timeoutMs: number) => Promise<{ response: globalThis.Response }>;
+  creditStore?: CreditStore;
+  serveVideoRadarV2FeedImpl?: typeof serveVideoRadarV2Feed;
+  scoutNicheReelsImpl?: typeof scoutNicheReels;
+  analyzeReelWithAiImpl?: typeof analyzeReelWithAi;
+  getCachedReelAiBreakdownImpl?: typeof getCachedReelAiBreakdown;
+  triggerBackgroundRadarScoutImpl?: typeof triggerBackgroundRadarScout;
 }) {
   const router = express.Router();
   const resolveSupabase = () =>
     routerOpts?.getSupabaseClient ? routerOpts.getSupabaseClient() : getSupabaseAdminClient();
+  const resolveCreditStore = () => routerOpts?.creditStore ?? getCreditStore();
+  const serveFeedV2 = routerOpts?.serveVideoRadarV2FeedImpl ?? serveVideoRadarV2Feed;
+  const runScoutNiche = routerOpts?.scoutNicheReelsImpl ?? scoutNicheReels;
+  const runAnalyzeReel = routerOpts?.analyzeReelWithAiImpl ?? analyzeReelWithAi;
+  const checkCachedReelBreakdown =
+    routerOpts?.getCachedReelAiBreakdownImpl ?? getCachedReelAiBreakdown;
+  const runTriggerBackgroundScout =
+    routerOpts?.triggerBackgroundRadarScoutImpl ?? triggerBackgroundRadarScout;
+
+  const resolveRadarTierContext = async (req: AuthRequest) => {
+    const actor = resolveCreditActor(req);
+    if (!actor.userId) {
+      return { userId: '', email: null as string | null, planTier: 'free' as const, isUnlimitedOwner: false };
+    }
+    const wallet = await getUserWallet({
+      userId: actor.userId,
+      email: actor.email,
+      store: resolveCreditStore(),
+    });
+    const isUnlimitedOwner =
+      wallet.isUnlimitedOwner || isOwnerUnlimitedEmail(actor.email);
+    return {
+      userId: actor.userId,
+      email: actor.email,
+      planTier: wallet.planTier,
+      isUnlimitedOwner,
+    };
+  };
+
+  const assertPaidForManualRadarPull = (ctx: { planTier: string; isUnlimitedOwner: boolean }) => {
+    if (ctx.planTier === 'free' && !ctx.isUnlimitedOwner) {
+      throw new PlanUpgradeRequiredError({
+        code: 'PLAN_UPGRADE_REQUIRED',
+        feature: 'radar_manual_pull',
+        requiredPlan: 'starter',
+        message: 'Upgrade to Starter to pull live fresh niche waves.',
+      });
+    }
+  };
 
   /**
    * GET /api/reels/health
@@ -1043,16 +1099,29 @@ export function createReelsFeedRouter(routerOpts?: {
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
         const isForceFresh = body.forceFresh === true || body.force_fresh === true;
-        const isManualTrigger = body.manualTrigger === true || body.manual_trigger === true;
+        const isManualTrigger =
+          body.trigger === 'manual' ||
+          body.manualTrigger === true ||
+          body.manual_trigger === true;
+        const isExplicitManualLivePull = isManualTrigger || isFreshPull || isForceFresh;
+        const radarTierCtx = await resolveRadarTierContext(req);
+        const isFreeRestricted =
+          radarTierCtx.planTier === 'free' && !radarTierCtx.isUnlimitedOwner;
+
+        if (isExplicitManualLivePull && isFreeRestricted) {
+          assertPaidForManualRadarPull(radarTierCtx);
+        }
+
         const isBypassCooldown =
           body.bypassSearchCooldown === true ||
           body.bypass_search_cooldown === true ||
           isManualTrigger ||
           isForceFresh ||
           isFreshPull;
-        if (isFreshPull || isForceFresh) {
+        if (!isFreeRestricted && (isFreshPull || isForceFresh)) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (
+          !isFreeRestricted &&
           !hasAnyScrapeCreatorsKey() &&
           resolveDopplerToken(process.env as Record<string, string | undefined>)
         ) {
@@ -1068,45 +1137,62 @@ export function createReelsFeedRouter(routerOpts?: {
             ? 0
             : parseOptionalNumber(rawMinViewsParam, { min: 0, max: 10_000_000_000 }) ?? 0;
 
-        const result = await serveVideoRadarV2Feed(
-          {
-            userId,
-            profileId,
-            scope,
-            formatFilter: videoFormat,
-            creatorDna,
-            primaryNiche: primaryNiche || rawNicheLabel,
-            secondaryNiches,
-            targetAudience,
-            dnaKeywords,
-            minViews,
-            postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
-            keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
-            sortBy: parseSortBy(body.sort ?? body.sortBy),
-            page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
-            batchSize:
-              parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
-              V2_DEFAULT_BATCH_SIZE,
-            excludeIds,
-            excludeHandles,
-            freshPull: isFreshPull,
-            forceFresh: isForceFresh,
-            bypassSearchCooldown: isBypassCooldown,
-            manualTrigger: isManualTrigger,
-            deferSeenTracking:
-              body.deferSeenTracking === true || body.defer_seen_tracking === true,
-            backgroundPrefetch:
-              body.backgroundPrefetch === true || body.background_prefetch === true,
-            sessionSeed:
-              typeof body.sessionSeed === 'string'
-                ? body.sessionSeed.trim().slice(0, 80)
-                : typeof body.seed === 'string'
-                  ? body.seed.trim().slice(0, 80)
-                  : undefined,
-            targetLanguage,
-          },
-          routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
-        );
+        const executeFeedCall = () =>
+          serveFeedV2(
+            {
+              userId,
+              profileId,
+              scope,
+              formatFilter: videoFormat,
+              creatorDna,
+              primaryNiche: primaryNiche || rawNicheLabel,
+              secondaryNiches,
+              targetAudience,
+              dnaKeywords,
+              minViews,
+              postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
+              keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
+              sortBy: parseSortBy(body.sort ?? body.sortBy),
+              page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
+              batchSize:
+                parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
+                V2_DEFAULT_BATCH_SIZE,
+              excludeIds,
+              excludeHandles,
+              freshPull: isFreeRestricted ? false : isFreshPull,
+              forceFresh: isFreeRestricted ? false : isForceFresh,
+              bypassSearchCooldown: isFreeRestricted ? false : isBypassCooldown,
+              manualTrigger: isFreeRestricted ? false : isManualTrigger,
+              allowLiveScout: !isFreeRestricted,
+              deferSeenTracking:
+                body.deferSeenTracking === true || body.defer_seen_tracking === true,
+              backgroundPrefetch:
+                body.backgroundPrefetch === true || body.background_prefetch === true,
+              sessionSeed:
+                typeof body.sessionSeed === 'string'
+                  ? body.sessionSeed.trim().slice(0, 80)
+                  : typeof body.seed === 'string'
+                    ? body.seed.trim().slice(0, 80)
+                    : undefined,
+              targetLanguage,
+            },
+            routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+          );
+
+        const result =
+          isExplicitManualLivePull && radarTierCtx.userId
+            ? (
+                await withCredits(req, 'radar_manual_pull', async () => executeFeedCall(), {
+                  res,
+                  store: resolveCreditStore(),
+                  metadata: { route: 'POST /api/reels/feed', trigger: 'manual', scope },
+                })
+              ).result
+            : await (async () => {
+                res.setHeader('X-Credits-Deducted', '0');
+                res.setHeader('X-Plan-Tier', radarTierCtx.planTier);
+                return executeFeedCall();
+              })();
 
         const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, result.timings.mode);
         logVideoRadarFeedTiming(
@@ -1118,6 +1204,7 @@ export function createReelsFeedRouter(routerOpts?: {
         );
         return res.json({ ...result, timings });
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
         return res.status(status).json({
           error,
@@ -1725,16 +1812,26 @@ export function createReelsFeedRouter(routerOpts?: {
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
         const isForceFresh = body.forceFresh === true || body.force_fresh === true;
-        const isManualTrigger = body.manualTrigger === true || body.manual_trigger === true;
+        const isManualTrigger =
+          body.trigger === 'manual' ||
+          body.manualTrigger === true ||
+          body.manual_trigger === true;
+        const isExplicitManualPull = isManualTrigger || isFreshPull || isForceFresh;
+        const loadMoreTierCtx = await resolveRadarTierContext(req);
+        const isFreeRestrictedLoadMore =
+          loadMoreTierCtx.planTier === 'free' && !loadMoreTierCtx.isUnlimitedOwner;
+        if (isExplicitManualPull && isFreeRestrictedLoadMore) {
+          assertPaidForManualRadarPull(loadMoreTierCtx);
+        }
         const isBypassCooldown =
           body.bypassSearchCooldown === true ||
           body.bypass_search_cooldown === true ||
           isManualTrigger ||
           isForceFresh ||
           isFreshPull;
-        if (isFreshPull || isForceFresh) {
+        if (!isFreeRestrictedLoadMore && (isFreshPull || isForceFresh)) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
-        } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+        } else if (!isFreeRestrictedLoadMore && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
@@ -1749,45 +1846,58 @@ export function createReelsFeedRouter(routerOpts?: {
               .toLowerCase() === 'all'
               ? 0
               : parseOptionalNumber(rawLoadMoreMinViews, { min: 0, max: 10_000_000_000 }) ?? 0;
-          const v2Result = await serveVideoRadarV2Feed(
-            {
-              userId,
-              profileId,
-              scope,
-              formatFilter: videoFormat,
-              creatorDna,
-              primaryNiche: primaryNiche || nicheLabel,
-              secondaryNiches,
-              targetAudience,
-              dnaKeywords,
-              minViews: loadMoreMinViews,
-              postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
-              keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
-              sortBy: parseSortBy(body.sort ?? body.sortBy),
-              page: Math.max(1, Math.min(11, page)),
-              batchSize:
-                parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
-                V2_DEFAULT_BATCH_SIZE,
-              excludeIds,
-              excludeHandles,
-              freshPull: isFreshPull,
-              forceFresh: isForceFresh,
-              bypassSearchCooldown: isBypassCooldown,
-              manualTrigger: isManualTrigger,
-              deferSeenTracking:
-                body.deferSeenTracking === true || body.defer_seen_tracking === true,
-              backgroundPrefetch:
-                body.backgroundPrefetch === true || body.background_prefetch === true,
-              sessionSeed:
-                typeof body.sessionSeed === 'string'
-                  ? body.sessionSeed.trim().slice(0, 80)
-                  : typeof body.seed === 'string'
-                    ? body.seed.trim().slice(0, 80)
-                    : undefined,
-              targetLanguage,
-            },
-            routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
-          );
+          const executeLoadMoreV2 = () =>
+            serveFeedV2(
+              {
+                userId,
+                profileId,
+                scope,
+                formatFilter: videoFormat,
+                creatorDna,
+                primaryNiche: primaryNiche || nicheLabel,
+                secondaryNiches,
+                targetAudience,
+                dnaKeywords,
+                minViews: loadMoreMinViews,
+                postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
+                keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
+                sortBy: parseSortBy(body.sort ?? body.sortBy),
+                page: Math.max(1, Math.min(11, page)),
+                batchSize:
+                  parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
+                  V2_DEFAULT_BATCH_SIZE,
+                excludeIds,
+                excludeHandles,
+                freshPull: isFreeRestrictedLoadMore ? false : isFreshPull,
+                forceFresh: isFreeRestrictedLoadMore ? false : isForceFresh,
+                bypassSearchCooldown: isFreeRestrictedLoadMore ? false : isBypassCooldown,
+                manualTrigger: isFreeRestrictedLoadMore ? false : isManualTrigger,
+                allowLiveScout: !isFreeRestrictedLoadMore,
+                deferSeenTracking:
+                  body.deferSeenTracking === true || body.defer_seen_tracking === true,
+                backgroundPrefetch:
+                  body.backgroundPrefetch === true || body.background_prefetch === true,
+                sessionSeed:
+                  typeof body.sessionSeed === 'string'
+                    ? body.sessionSeed.trim().slice(0, 80)
+                    : typeof body.seed === 'string'
+                      ? body.seed.trim().slice(0, 80)
+                      : undefined,
+                targetLanguage,
+              },
+              routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+            );
+
+          const v2Result =
+            isExplicitManualPull && loadMoreTierCtx.userId
+              ? (
+                  await withCredits(req, 'radar_manual_pull', async () => executeLoadMoreV2(), {
+                    res,
+                    store: resolveCreditStore(),
+                    metadata: { route: 'POST /api/reels/load-more', trigger: 'manual', scope },
+                  })
+                ).result
+              : await executeLoadMoreV2();
           const timings = finalizeVideoRadarTimings(
             v2Result.timings,
             routeStartPerf,
@@ -1852,6 +1962,7 @@ export function createReelsFeedRouter(routerOpts?: {
         );
         return res.json({ ...result, timings });
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
         return res.status(status).json({
           error,
@@ -2010,6 +2121,9 @@ export function createReelsFeedRouter(routerOpts?: {
         const isBypassCooldown =
           body.bypassSearchCooldown !== false && body.bypass_search_cooldown !== false;
 
+        const batchMoreTierCtx = await resolveRadarTierContext(req);
+        assertPaidForManualRadarPull(batchMoreTierCtx);
+
         if (isFreshPull || isForceFresh) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
@@ -2017,40 +2131,51 @@ export function createReelsFeedRouter(routerOpts?: {
         }
 
         const scope = resolveScopeFromBody(body);
-        const v2Result = await serveVideoRadarV2Feed(
+        const { result: v2Result } = await withCredits(
+          req,
+          'radar_manual_pull',
+          async () =>
+            serveFeedV2(
+              {
+                userId,
+                profileId,
+                scope,
+                formatFilter: videoFormat,
+                creatorDna,
+                primaryNiche: primaryNiche || nicheLabel,
+                secondaryNiches,
+                targetAudience,
+                dnaKeywords,
+                minViews,
+                postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
+                keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
+                sortBy: parseSortBy(body.sort ?? body.sortBy),
+                page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
+                batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 12,
+                excludeIds,
+                excludeHandles,
+                freshPull: isFreshPull,
+                forceFresh: isForceFresh,
+                bypassSearchCooldown: isBypassCooldown,
+                manualTrigger: isManualTrigger,
+                allowLiveScout: true,
+                deferSeenTracking:
+                  body.deferSeenTracking === true || body.defer_seen_tracking === true,
+                sessionSeed:
+                  typeof body.sessionSeed === 'string'
+                    ? body.sessionSeed.trim().slice(0, 80)
+                    : typeof body.seed === 'string'
+                      ? body.seed.trim().slice(0, 80)
+                      : undefined,
+                targetLanguage,
+              },
+              routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+            ),
           {
-            userId,
-            profileId,
-            scope,
-            formatFilter: videoFormat,
-            creatorDna,
-            primaryNiche: primaryNiche || nicheLabel,
-            secondaryNiches,
-            targetAudience,
-            dnaKeywords,
-            minViews,
-            postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
-            keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
-            sortBy: parseSortBy(body.sort ?? body.sortBy),
-            page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
-            batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 12,
-            excludeIds,
-            excludeHandles,
-            freshPull: isFreshPull,
-            forceFresh: isForceFresh,
-            bypassSearchCooldown: isBypassCooldown,
-            manualTrigger: isManualTrigger,
-            deferSeenTracking:
-              body.deferSeenTracking === true || body.defer_seen_tracking === true,
-            sessionSeed:
-              typeof body.sessionSeed === 'string'
-                ? body.sessionSeed.trim().slice(0, 80)
-                : typeof body.seed === 'string'
-                  ? body.seed.trim().slice(0, 80)
-                  : undefined,
-            targetLanguage,
-          },
-          routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+            res,
+            store: resolveCreditStore(),
+            metadata: { route: 'POST /api/reels/batch-more', scope },
+          }
         );
         const timings = finalizeVideoRadarTimings(
           v2Result.timings,
@@ -2070,6 +2195,7 @@ export function createReelsFeedRouter(routerOpts?: {
           timings,
         });
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
         return res.status(status).json({
           error,
@@ -2181,19 +2307,22 @@ export function createReelsFeedRouter(routerOpts?: {
           });
         }
 
-        // Proactively warm the V2 shared niche cluster pool in the background on DNA analysis
+        // Proactively warm the V2 shared niche cluster pool in the background on DNA analysis (paid tiers only)
         try {
-          const plan = buildDnaRadarPlan({
-            primaryNiche: analyzed.niche_label,
-            secondaryNiches: analysisInput.niches,
-            dnaKeywords: analyzed.interest_tags,
-            targetAudience: analysisInput.targetAudience,
-          });
-          triggerBackgroundRadarScout({
-            plan,
-            scope: 'my_niche',
-            formatFilter: 'all',
-          });
+          const profileTierCtx = await resolveRadarTierContext(req);
+          if (profileTierCtx.planTier !== 'free' || profileTierCtx.isUnlimitedOwner) {
+            const plan = buildDnaRadarPlan({
+              primaryNiche: analyzed.niche_label,
+              secondaryNiches: analysisInput.niches,
+              dnaKeywords: analyzed.interest_tags,
+              targetAudience: analysisInput.targetAudience,
+            });
+            runTriggerBackgroundScout({
+              plan,
+              scope: 'my_niche',
+              formatFilter: 'all',
+            });
+          }
         } catch {
           // Non-fatal
         }
@@ -2420,12 +2549,25 @@ export function createReelsFeedRouter(routerOpts?: {
           userId
         );
 
-        const result = await scoutNicheReels({
-          nicheLabel,
-          force: false,
-          minViews,
-          targetLanguage,
-        });
+        const scoutTierCtx = await resolveRadarTierContext(req);
+        assertPaidForManualRadarPull(scoutTierCtx);
+
+        const { result } = await withCredits(
+          req,
+          'radar_manual_pull',
+          async () =>
+            runScoutNiche({
+              nicheLabel,
+              force: false,
+              minViews,
+              targetLanguage,
+            }),
+          {
+            res,
+            store: resolveCreditStore(),
+            metadata: { route: 'POST /api/reels/scout-niche', nicheLabel },
+          }
+        );
         const nextCooldown = await getNicheScoutCooldownStatus(result.nicheKey);
         return res.json({
           ...result,
@@ -2433,6 +2575,7 @@ export function createReelsFeedRouter(routerOpts?: {
           nextScoutAllowedAt: nextCooldown.nextScoutAllowedAt,
         });
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
       }
@@ -2696,19 +2839,30 @@ export function createReelsFeedRouter(routerOpts?: {
             : null;
         const forceLayer1 = body.forceLayer1 === true;
 
-        const result = await reanalyzeVaultReel({
-          userId,
-          profileId,
-          shortcode,
-          isGuest,
-          creatorDna,
-          forceLayer1,
-        });
+        const { result } = await withCredits(
+          req,
+          'reel_deep_analyze',
+          async () =>
+            reanalyzeVaultReel({
+              userId,
+              profileId,
+              shortcode,
+              isGuest,
+              creatorDna,
+              forceLayer1,
+            }),
+          {
+            res,
+            store: resolveCreditStore(),
+            metadata: { route: 'POST /api/reels/vault/:shortcode/reanalyze', shortcode },
+          }
+        );
         if (!result.ok && result.error === 'Reel not found in your Vault.') {
           return res.status(404).json({ error: result.error, code: 'VAULT_REEL_NOT_FOUND' });
         }
         return res.json(result);
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
       }
@@ -2759,13 +2913,37 @@ export function createReelsFeedRouter(routerOpts?: {
           typeof body.savedFrom === 'string' && body.savedFrom.trim()
             ? body.savedFrom.trim().slice(0, 40)
             : 'add_url';
-        const result = await ingestReelByUrl({
-          url: resolved.permalink,
-          shortcode: resolved.shortcode,
-          userId,
-          markVaultSaved,
-          savedFrom,
-        });
+
+        // Smart Cache Guard: if this shortcode already has a completed deep analysis in DB, ingest/link for 0 cr!
+        const cachedAnalysis = await checkCachedReelBreakdown(
+          resolved.shortcode,
+          routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+        );
+
+        const executeIngest = () =>
+          ingestReelByUrl({
+            url: resolved.permalink,
+            shortcode: resolved.shortcode,
+            userId,
+            markVaultSaved,
+            savedFrom,
+          });
+
+        const result = cachedAnalysis
+          ? await (async () => {
+              const tierCtx = await resolveRadarTierContext(req);
+              res.setHeader('X-Credits-Deducted', '0');
+              res.setHeader('X-Plan-Tier', tierCtx.planTier);
+              return executeIngest();
+            })()
+          : (
+              await withCredits(req, 'reel_deep_analyze', async () => executeIngest(), {
+                res,
+                store: resolveCreditStore(),
+                metadata: { route: 'POST /api/reels/ingest-url', shortcode: resolved.shortcode },
+              })
+            ).result;
+
         let analysisStatus: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' = 'idle';
         if (markVaultSaved && userId && result.reel?.shortcode) {
           const queued = enqueueVaultAutoAnalysis({
@@ -2783,6 +2961,7 @@ export function createReelsFeedRouter(routerOpts?: {
           reel: { ...result.reel, analysis_status: analysisStatus },
         });
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
       }
@@ -3578,14 +3757,40 @@ export function createReelsFeedRouter(routerOpts?: {
           await awaitInFlightVaultAnalysisForShortcode(shortcode, { timeoutMs: 12_000 }).catch(
             () => null
           );
+          // Smart Cache Guard: check DB cache FIRST -> return cached analysis for 0 credits!
+          const cachedResult = await checkCachedReelBreakdown(
+            shortcode,
+            routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+          );
+          if (cachedResult) {
+            const tierCtx = await resolveRadarTierContext(req);
+            res.setHeader('X-Credits-Deducted', '0');
+            res.setHeader('X-Plan-Tier', tierCtx.planTier);
+            return res.json(cachedResult);
+          }
         }
         const dnaEnvelope = await buildDnaEnvelope(userId).catch(() => null);
-        const result = await analyzeReelWithAi(shortcode, {
-          force,
-          dnaEnvelopeBlock: dnaEnvelope?.promptBlock,
-        });
+        const { result } = await withCredits(
+          req,
+          'reel_deep_analyze',
+          async () =>
+            runAnalyzeReel(
+              shortcode,
+              {
+                force,
+                dnaEnvelopeBlock: dnaEnvelope?.promptBlock,
+              },
+              routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+            ),
+          {
+            res,
+            store: resolveCreditStore(),
+            metadata: { route: 'POST /api/reels/:shortcode/analyze', shortcode, force },
+          }
+        );
         return res.json(result);
       } catch (err) {
+        if (sendBillingGuardError(res, err)) return;
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
       }
