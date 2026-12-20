@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
+import { GenerationStepProgress } from './GenerationStepProgress';
 import {
   BarChart3,
   Check,
@@ -588,17 +590,30 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   </p>
                 )}
 
+                <GenerationStepProgress
+                  flow="viral_hooks"
+                  active={isGeneratingHooks}
+                  variant="compact"
+                />
+
                 {script.textHooks && script.textHooks.length > 0 ? (
-                  <div className="space-y-1.5">
-                    {script.textHooks.map((hook) => {
+                  <div
+                    className={`space-y-1.5 transition-opacity duration-200 ${
+                      isGeneratingHooks ? 'opacity-45 pointer-events-none' : 'opacity-100'
+                    }`}
+                  >
+                    {script.textHooks.map((hook, idx) => {
                       const currentBeatHook = (script.timeline[0]?.onScreenText || '')
                         .trim()
                         .toLowerCase();
                       const isActive = currentBeatHook === hook.text.trim().toLowerCase();
                       const isCopied = copiedHookId === hook.id;
                       return (
-                        <div
+                        <motion.div
                           key={hook.id}
+                          initial={{ opacity: 0, y: 5 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.22, delay: idx * 0.04 }}
                           role="button"
                           tabIndex={0}
                           data-testid={`text-hook-card-${hook.id}`}
@@ -639,7 +654,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                           <div className="text-xs font-medium text-[#F1F5F6] leading-snug">
                             {hook.text}
                           </div>
-                        </div>
+                        </motion.div>
                       );
                     })}
                   </div>

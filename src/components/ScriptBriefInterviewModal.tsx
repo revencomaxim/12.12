@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -27,6 +28,7 @@ import {
 import { OverlayPortal } from './OverlayPortal';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { GenerationStepProgress } from './GenerationStepProgress';
 import type {
   BlueprintPromptStructure,
   BriefDnaSnapshot,
@@ -36,11 +38,14 @@ import type {
   BriefQuestionsResponse,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  BriefScriptConcept,
   BriefSparksResponse,
   CompileStructureResponse,
   DeliveryToneKey,
+  DifficultyLevelKey,
   EndingStyleKey,
   FootageRealityKey,
+  GenerateBriefConceptsResponse,
   HookSelectionMode,
   ReferenceAnalysisDepth,
   ScriptBriefMode,
@@ -79,6 +84,12 @@ import {
   toggleChipAnswerValue,
 } from '../utils/scriptBriefModalUtils';
 import { compileProvenBlueprintByIdContract } from '../utils/provenStructureContract';
+import {
+  DEFAULT_DIFFICULTY_LEVEL,
+  DIFFICULTY_LEVEL_OPTIONS,
+  getDifficultyLevelOption,
+  resolveDifficultyLevelKey,
+} from '../utils/scriptDifficultyModel';
 import {
   buildAvoidRecentAngles,
   recordShownSparkAngles,
@@ -124,6 +135,7 @@ export interface ScriptBriefInterviewModalProps {
     endingStyle?: EndingStyleKey;
     deliveryTone?: DeliveryToneKey;
     footageReality?: FootageRealityKey;
+    difficultyLevel?: DifficultyLevelKey;
     mustIncludeLine?: string;
   } | null;
   onClose: () => void;
@@ -266,6 +278,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [endingStyle, setEndingStyle] = useState<EndingStyleKey | undefined>(undefined);
   const [deliveryTone, setDeliveryTone] = useState<DeliveryToneKey | undefined>(undefined);
   const [footageReality, setFootageReality] = useState<FootageRealityKey | undefined>(undefined);
+  const [difficultyLevel, setDifficultyLevel] = useState<DifficultyLevelKey>(
+    () => resolveDifficultyLevelKey(initialBrief?.difficultyLevel)
+  );
   const [mustIncludeLine, setMustIncludeLine] = useState<string>('');
 
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
@@ -278,6 +293,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateStageIndex, setGenerateStageIndex] = useState<0 | 1>(0);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const [modalStage, setModalStage] = useState<'brief' | 'concepts'>('brief');
+  const [scriptConcepts, setScriptConcepts] = useState<BriefScriptConcept[]>([]);
+  const [selectedConceptId, setSelectedConceptId] = useState<string | null>(null);
+  const [conceptRefinementNote, setConceptRefinementNote] = useState<string>('');
+  const [isGeneratingConcepts, setIsGeneratingConcepts] = useState(false);
+  const [conceptsError, setConceptsError] = useState<string | null>(null);
   const [vaultWhyItFits, setVaultWhyItFits] = useState<string | null>(null);
   const [isVaultInstantHydrated, setIsVaultInstantHydrated] = useState(false);
   const [isVaultDnaStale, setIsVaultDnaStale] = useState(false);
@@ -312,9 +333,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const sparksAbortRef = useRef<AbortController | null>(null);
   const structureAbortRef = useRef<AbortController | null>(null);
   const slotSuggestionsAbortRef = useRef<AbortController | null>(null);
+  const conceptsAbortRef = useRef<AbortController | null>(null);
   const generateAbortRef = useRef<AbortController | null>(null);
   const generateAbortSourceRef = useRef<ScriptGenerationAbortSource | null>(null);
+  const isGeneratingConceptsRef = useRef(false);
   const isGeneratingRef = useRef(false);
+  const shownConceptTitlesRef = useRef<string[]>([]);
   const durationTouchedRef = useRef(false);
   const angleManuallySwappedRef = useRef(false);
   const sparksCacheRef = useRef<
@@ -907,6 +931,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   );
 
   const abortInFlightGenerationAsUserCancel = useCallback(() => {
+    if (conceptsAbortRef.current && !conceptsAbortRef.current.signal.aborted) {
+      conceptsAbortRef.current.abort('user-cancel');
+    }
     if (generateAbortRef.current && !generateAbortRef.current.signal.aborted) {
       generateAbortSourceRef.current = 'user-cancel';
       console.info('[ScriptBriefInterviewModal] abortSource=user-cancel');
@@ -930,7 +957,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       slotSuggestionsAbortRef.current?.abort();
       abortInFlightGenerationAsUserCancel();
       activeSessionKeyRef.current = '';
+      isGeneratingConceptsRef.current = false;
       isGeneratingRef.current = false;
+      shownConceptTitlesRef.current = [];
       angleManuallySwappedRef.current = false;
       sparksCacheRef.current.clear();
       slotSuggestionsCacheRef.current.clear();
@@ -940,6 +969,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       lastSparksKeyRef.current = '';
       shownTab2SparksRef.current.clear();
       latestStructureContractRef.current = null;
+      setModalStage('brief');
+      setScriptConcepts([]);
+      setSelectedConceptId(null);
+      setConceptRefinementNote('');
+      setIsGeneratingConcepts(false);
+      setConceptsError(null);
+      setDifficultyLevel(DEFAULT_DIFFICULTY_LEVEL);
       setIsLoadingQuestions(false);
       setIsRefreshingQuestions(false);
       setIsLoadingTab2Sparks(false);
@@ -1056,6 +1092,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setEndingStyle(hydrated.endingStyle);
       setDeliveryTone(hydrated.deliveryTone);
       setFootageReality(hydrated.footageReality);
+      setDifficultyLevel(resolveDifficultyLevelKey(initialState.difficultyLevel));
       setMustIncludeLine(initialState.mustIncludeLine || '');
       setReferenceBlueprint(hydrated.referenceBlueprint || initialState.referenceBlueprint);
       setHookSelectionMode(initialState.hookSelectionMode);
@@ -1159,6 +1196,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setEndingStyle(initialState.endingStyle);
     setDeliveryTone(initialState.deliveryTone);
     setFootageReality(initialState.footageReality);
+    setDifficultyLevel(resolveDifficultyLevelKey(initialState.difficultyLevel));
     setMustIncludeLine(initialState.mustIncludeLine || '');
     setReferenceBlueprint(initialState.referenceBlueprint);
     setActiveBlueprintId(initialState.blueprintId);
@@ -1506,8 +1544,63 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     }
   };
 
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const buildBriefRequestPayload = () => {
+    const cleanAnswers: Record<string, string> = {};
+    for (const [k, v] of Object.entries(answers)) {
+      const trimmed = String(v || '').trim();
+      if (trimmed) cleanAnswers[k] = trimmed;
+    }
+    if (!cleanAnswers.shoot_style && shootStyle.trim()) {
+      cleanAnswers.shoot_style = shootStyle.trim();
+    }
+    const trimmedAngleAnswer = activeAngleAnswer.trim();
+    if (trimmedAngleAnswer) {
+      cleanAnswers.personal_proof = trimmedAngleAnswer;
+    }
+
+    const cleanDynamicAnswers: Record<string, string> = {};
+    for (const [k, v] of Object.entries(dynamicAnswers)) {
+      const trimmed = String(v || '').trim();
+      if (trimmed) cleanDynamicAnswers[k] = trimmed;
+    }
+
+    const liveCreatorDna = resolveLiveCreatorDnaPayload();
+    const trimmedMustInclude = mustIncludeLine.trim();
+
+    return {
+      profileId: profileId || 'default',
+      mode,
+      referenceReel: mode === 'adapt_reference' ? referenceReel : null,
+      referenceBlueprint: mode === 'adapt_reference' ? referenceBlueprint : null,
+      ...(activeBlueprintId ? { blueprintId: activeBlueprintId } : {}),
+      ...(activeBlueprintStructure ? { blueprintStructure: activeBlueprintStructure } : {}),
+      ...(structureContract ? { structureContract } : {}),
+      ...(structureContract?.structureArchetype
+        ? { structureArchetype: structureContract.structureArchetype }
+        : {}),
+      ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
+      answers: cleanAnswers,
+      hookSelectionMode: effectiveHookMode,
+      selectedHookBankItem:
+        effectiveHookMode === 'hook_bank' ? selectedHookBankItem : null,
+      additionalQuestions: structureContract ? [] : dynamicQuestions.slice(0, 3),
+      dynamicQuestions: structureContract ? [] : dynamicQuestions.slice(0, 3),
+      dynamicAnswers: cleanDynamicAnswers,
+      targetDurationSec,
+      shootStyle: cleanAnswers.shoot_style || shootStyle,
+      storyAngleKey,
+      storyAngleLabel: activeAngleMeta.label,
+      storyAngleAnswer: trimmedAngleAnswer || undefined,
+      ...(endingStyle ? { endingStyle } : {}),
+      ...(deliveryTone ? { deliveryTone } : {}),
+      ...(footageReality ? { footageReality } : {}),
+      difficultyLevel,
+      ...(trimmedMustInclude ? { mustIncludeLine: trimmedMustInclude } : {}),
+    };
+  };
+
+  const handleFetchScriptConcepts = async (options?: { isRegenerate?: boolean }) => {
+    const isRegenerate = Boolean(options?.isRegenerate);
     const liveReadiness = evaluateBriefGenerationReadiness({
       answers,
       targetDurationSec,
@@ -1516,12 +1609,117 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       storyAngleAnswer: activeAngleAnswer,
       structureContract,
       dynamicAnswers,
-      isGenerating: isGeneratingRef.current,
+      isGenerating: isGeneratingRef.current || isGeneratingConceptsRef.current,
     });
-    if (!liveReadiness.canGenerateScript || isGeneratingRef.current) return;
+    if (!liveReadiness.canGenerateScript || isGeneratingConceptsRef.current || isGeneratingRef.current) {
+      return;
+    }
+
+    conceptsAbortRef.current?.abort();
+    const controller = new AbortController();
+    conceptsAbortRef.current = controller;
+    isGeneratingConceptsRef.current = true;
+    setModalStage('concepts');
+    setIsGeneratingConcepts(true);
+    setConceptsError(null);
+    setGenerateError(null);
+
+    const clientTimeoutId = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        controller.abort('client-timeout');
+      }
+    }, 75_000);
+
+    try {
+      const token = await getActiveAuthToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const payload = buildBriefRequestPayload();
+      const avoidTitles = isRegenerate ? shownConceptTitlesRef.current.slice(-12) : [];
+
+      const res = await aiFetch(
+        '/api/scripts/generate-concepts-from-brief',
+        {
+          method: 'POST',
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify({
+            ...payload,
+            ...(avoidTitles.length > 0 ? { avoidConceptTitles: avoidTitles } : {}),
+          }),
+        },
+        { disableAutoRetry: true }
+      );
+
+      const data = (await res.json().catch(() => ({}))) as Partial<GenerateBriefConceptsResponse>;
+      if (!res.ok || !Array.isArray(data?.concepts) || data.concepts.length === 0) {
+        throw new Error(
+          data?.error || 'Could not pitch script ideas from this brief right now. Please try again.'
+        );
+      }
+
+      const nextConcepts = data.concepts;
+      setScriptConcepts(nextConcepts);
+      setSelectedConceptId(nextConcepts[0]?.id ?? null);
+      setConceptRefinementNote('');
+
+      for (const item of nextConcepts) {
+        if (item.title && !shownConceptTitlesRef.current.includes(item.title)) {
+          shownConceptTitlesRef.current.push(item.title);
+        }
+      }
+    } catch (err) {
+      if (controller.signal.aborted && controller.signal.reason === 'user-cancel') {
+        return;
+      }
+      const message =
+        controller.signal.aborted && controller.signal.reason === 'client-timeout'
+          ? 'Generating script ideas took longer than expected. Click Try Again to retry.'
+          : err instanceof Error && err.message
+            ? err.message
+            : 'Could not pitch script ideas right now. Please try again.';
+      setConceptsError(message);
+    } finally {
+      window.clearTimeout(clientTimeoutId);
+      if (conceptsAbortRef.current === controller) {
+        conceptsAbortRef.current = null;
+      }
+      isGeneratingConceptsRef.current = false;
+      setIsGeneratingConcepts(false);
+    }
+  };
+
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleFetchScriptConcepts({ isRegenerate: false });
+  };
+
+  const handleDevelopSelectedConcept = async () => {
+    const liveReadiness = evaluateBriefGenerationReadiness({
+      answers,
+      targetDurationSec,
+      shootStyle,
+      storyAngleKey,
+      storyAngleAnswer: activeAngleAnswer,
+      structureContract,
+      dynamicAnswers,
+      isGenerating: isGeneratingRef.current || isGeneratingConceptsRef.current,
+    });
+    if (!liveReadiness.canGenerateScript || isGeneratingRef.current || isGeneratingConceptsRef.current) {
+      return;
+    }
+
+    const chosenConcept =
+      scriptConcepts.find((item) => item.id === selectedConceptId) || scriptConcepts[0] || null;
 
     isGeneratingRef.current = true;
     setGenerateError(null);
+    setConceptsError(null);
     setIsGenerating(true);
     setGenerateStageIndex(0);
 
@@ -1550,27 +1748,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const cleanAnswers: Record<string, string> = {};
-      for (const [k, v] of Object.entries(answers)) {
-        const trimmed = String(v || '').trim();
-        if (trimmed) cleanAnswers[k] = trimmed;
-      }
-      if (!cleanAnswers.shoot_style && shootStyle.trim()) {
-        cleanAnswers.shoot_style = shootStyle.trim();
-      }
-      const trimmedAngleAnswer = activeAngleAnswer.trim();
-      if (trimmedAngleAnswer) {
-        cleanAnswers.personal_proof = trimmedAngleAnswer;
-      }
-
-      const cleanDynamicAnswers: Record<string, string> = {};
-      for (const [k, v] of Object.entries(dynamicAnswers)) {
-        const trimmed = String(v || '').trim();
-        if (trimmed) cleanDynamicAnswers[k] = trimmed;
-      }
-
-      const liveCreatorDna = resolveLiveCreatorDnaPayload();
-      const trimmedMustInclude = mustIncludeLine.trim();
+      const payload = buildBriefRequestPayload();
+      const trimmedRefinement = conceptRefinementNote.trim();
 
       const res = await aiFetch(
         '/api/scripts/generate-from-brief',
@@ -1579,33 +1758,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           headers,
           signal: controller.signal,
           body: JSON.stringify({
-            profileId: profileId || 'default',
-            mode,
-            referenceReel: mode === 'adapt_reference' ? referenceReel : null,
-            referenceBlueprint: mode === 'adapt_reference' ? referenceBlueprint : null,
-            ...(activeBlueprintId ? { blueprintId: activeBlueprintId } : {}),
-            ...(activeBlueprintStructure ? { blueprintStructure: activeBlueprintStructure } : {}),
-            ...(structureContract ? { structureContract } : {}),
-            ...(structureContract?.structureArchetype
-              ? { structureArchetype: structureContract.structureArchetype }
-              : {}),
-            ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
-            answers: cleanAnswers,
-            hookSelectionMode: effectiveHookMode,
-            selectedHookBankItem:
-              effectiveHookMode === 'hook_bank' ? selectedHookBankItem : null,
-            additionalQuestions: structureContract ? [] : dynamicQuestions.slice(0, 3),
-            dynamicQuestions: structureContract ? [] : dynamicQuestions.slice(0, 3),
-            dynamicAnswers: cleanDynamicAnswers,
-            targetDurationSec,
-            shootStyle: cleanAnswers.shoot_style || shootStyle,
-            storyAngleKey,
-            storyAngleLabel: activeAngleMeta.label,
-            storyAngleAnswer: trimmedAngleAnswer || undefined,
-            ...(endingStyle ? { endingStyle } : {}),
-            ...(deliveryTone ? { deliveryTone } : {}),
-            ...(footageReality ? { footageReality } : {}),
-            ...(trimmedMustInclude ? { mustIncludeLine: trimmedMustInclude } : {}),
+            ...payload,
+            ...(chosenConcept ? { selectedConcept: chosenConcept } : {}),
+            ...(trimmedRefinement ? { conceptRefinementNote: trimmedRefinement } : {}),
           }),
         },
         { disableAutoRetry: true }
@@ -1870,11 +2025,6 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
   if (!isOpen) return null;
 
-  const generateProgressLabel =
-    generateStageIndex === 0
-      ? 'Mapping Creator DNA onto beat structure...'
-      : 'Writing spoken lines, visual grammar & cut cues...';
-
   const beatCount =
     referenceBlueprint?.beatSkeleton?.length || referenceBlueprint?.beatRhythm?.length || 0;
 
@@ -1894,32 +2044,41 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         tier="MODAL_DIALOG"
         overlayId="script-brief-interview-modal"
         onForceClose={() => {
-          if (!isGenerating && !hookBankOpen) onClose();
+          if (!isGenerating && !isGeneratingConcepts && !hookBankOpen) onClose();
         }}
         lockScroll
       >
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#06090C]/85 backdrop-blur-sm sm:p-6"
           onClick={() => {
-            if (!isGenerating && !hookBankOpen) onClose();
+            if (!isGenerating && !isGeneratingConcepts && !hookBankOpen) onClose();
           }}
         >
-          <div
+          <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="script-brief-modal-title"
             data-testid="script-brief-interview-modal"
+            initial={{ opacity: 0, y: 12, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-2xl h-[92dvh] sm:h-auto sm:max-h-[88vh] flex flex-col bg-[#0B1014] border border-[#1E2C35] rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden text-[#F1F5F6]"
           >
             {/* Slim Single-Row Header */}
             <header className="px-4 sm:px-5 py-3 border-b border-[#18242C] flex items-center justify-between gap-2.5 shrink-0 bg-[#090D11]">
-              <h2
-                id="script-brief-modal-title"
-                className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] truncate min-w-0"
-              >
-                {mode === 'adapt_reference' ? 'Adapt This Format' : 'Build Script Brief'}
-              </h2>
+              <div className="min-w-0">
+                <h2
+                  id="script-brief-modal-title"
+                  className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] truncate min-w-0"
+                >
+                  {modalStage === 'concepts'
+                    ? 'Pick Your Script Direction'
+                    : mode === 'adapt_reference'
+                      ? 'Adapt This Format'
+                      : 'Build Script Brief'}
+                </h2>
+              </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 {dnaSnapshot && (
@@ -1993,7 +2152,49 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               </div>
             )}
 
-            {/* 3-Tab Progress Bar */}
+            {/* 3-Tab Progress Bar (Brief Stage) or Stage 2 Sub-bar (Concepts Stage) */}
+            {modalStage === 'concepts' ? (
+              <div
+                data-testid="brief-concepts-stage-bar"
+                className="px-4 sm:px-5 py-2.5 border-b border-[#18242C] bg-[#0D1419] flex flex-wrap items-center justify-between gap-2.5 shrink-0"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs text-[#A8BAC4]">
+                    Compare these 3 directions from your brief, pick your favorite, then develop the full beat-by-beat script.
+                  </p>
+                  <span className="inline-block font-mono text-[11px] font-semibold text-[#F28C28]">
+                    {targetDurationSec}s · {shootStyle} · {getDifficultyLevelOption(difficultyLevel).label}
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Output complexity level"
+                  data-testid="brief-concepts-difficulty-switcher"
+                  className="inline-flex items-center rounded-lg border border-[#1E2E38] bg-[#080D11] p-0.5 shrink-0"
+                >
+                  {DIFFICULTY_LEVEL_OPTIONS.map((opt) => {
+                    const active = difficultyLevel === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        data-testid={`brief-concepts-difficulty-${opt.key}`}
+                        disabled={isGenerating || isGeneratingConcepts}
+                        aria-pressed={active}
+                        onClick={() => setDifficultyLevel(opt.key)}
+                        className={`px-2.5 py-1 min-h-[30px] rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                          active
+                            ? 'bg-[#1D160D] text-[#FEF3C7] border border-[#F28C28]/70'
+                            : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
             <nav
               aria-label="Brief steps"
               className="grid grid-cols-3 border-b border-[#18242C] bg-[#090D11] shrink-0"
@@ -2136,13 +2337,247 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 )}
               </button>
             </nav>
+            )}
 
-            {/* Scrollable Tab Body */}
+            {/* Stage 2: Interactive 3-Idea Concept Picker */}
+            {modalStage === 'concepts' ? (
+              <motion.div
+                key="brief-stage-concepts"
+                initial={{ opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                data-testid="brief-concepts-picker"
+                className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4"
+              >
+                {isGeneratingConcepts ? (
+                  <div className="space-y-3.5" data-testid="brief-concepts-loading">
+                    <GenerationStepProgress
+                      flow="brief_concepts"
+                      active={isGeneratingConcepts}
+                      variant="panel"
+                      badgeText={getDifficultyLevelOption(difficultyLevel).label}
+                    />
+                    <div className="space-y-2.5">
+                      {[0, 1, 2].map((skeletonIdx) => (
+                        <motion.div
+                          key={skeletonIdx}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 0.72, y: 0 }}
+                          transition={{ duration: 0.28, delay: skeletonIdx * 0.08 }}
+                          className="rounded-xl border border-[#1B2933] bg-[#0E151B] p-4 space-y-2.5 animate-pulse"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="h-3.5 w-32 rounded bg-[#18252E]" />
+                            <div className="h-4 w-4 rounded-full bg-[#18252E]" />
+                          </div>
+                          <div className="h-4 w-3/4 rounded bg-[#1A2933]" />
+                          <div className="h-3 w-full rounded bg-[#142029]" />
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                ) : conceptsError ? (
+                  <div
+                    role="alert"
+                    data-testid="brief-concepts-error"
+                    className="rounded-xl border border-[#EF4444]/40 bg-[#231013] p-4 space-y-3"
+                  >
+                    <div className="flex items-start gap-2.5 text-xs text-[#FCA5A5]">
+                      <AlertCircle className="w-4 h-4 text-[#F87171] shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <p className="font-semibold text-[#FECACA]">Could not generate script ideas</p>
+                        <p className="leading-relaxed">{conceptsError}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="brief-concepts-retry-btn"
+                        onClick={() => void handleFetchScriptConcepts({ isRegenerate: false })}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Try Again</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConceptsError(null);
+                          setModalStage('brief');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg border border-[#2C3F4D] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Back to Brief</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Live Multi-Step Progress When Developing Full Script From Selected Concept */}
+                    <GenerationStepProgress
+                      flow="full_script"
+                      active={isGenerating}
+                      variant="panel"
+                      subtitle={
+                        (
+                          scriptConcepts.find((c) => c.id === selectedConceptId) ||
+                          scriptConcepts[0]
+                        )?.title
+                      }
+                      badgeText={getDifficultyLevelOption(difficultyLevel).label}
+                    />
+
+                    <div
+                      className={`space-y-3 transition-opacity duration-200 ${
+                        isGenerating ? 'opacity-45 pointer-events-none' : 'opacity-100'
+                      }`}
+                    >
+                      {scriptConcepts.map((concept, idx) => {
+                        const isSelected = (selectedConceptId || scriptConcepts[0]?.id) === concept.id;
+                        return (
+                          <motion.button
+                            key={concept.id || idx}
+                            type="button"
+                            data-testid={`brief-concept-card-${idx}`}
+                            aria-pressed={isSelected}
+                            disabled={isGenerating}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{
+                              duration: 0.28,
+                              delay: idx * 0.06,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            onClick={() => setSelectedConceptId(concept.id)}
+                            className={`w-full text-left rounded-xl border p-4 transition-all cursor-pointer disabled:opacity-60 ${
+                              isSelected
+                                ? 'bg-[#15120C] border-[#F28C28] ring-1 ring-[#F28C28]/40 shadow-lg shadow-[#F28C28]/5'
+                                : 'bg-[#0E151B] border-[#1D2B34] hover:border-[#334A59] hover:bg-[#101920]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span
+                                  className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded ${
+                                    isSelected
+                                      ? 'bg-[#F28C28] text-[#070B0E]'
+                                      : 'bg-[#16222B] text-[#8FA5B2]'
+                                  }`}
+                                >
+                                  0{idx + 1}
+                                </span>
+                                <span
+                                  className={`text-[11px] font-semibold uppercase tracking-wider ${
+                                    isSelected ? 'text-[#F5B062]' : 'text-[#7DE3ED]'
+                                  }`}
+                                >
+                                  {concept.angleTag}
+                                </span>
+                              </div>
+                              <span
+                                className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                  isSelected
+                                    ? 'bg-[#F28C28] border-[#F28C28] text-[#070B0E]'
+                                    : 'border-[#324654] bg-[#0A1015]'
+                                }`}
+                              >
+                                {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />}
+                              </span>
+                            </div>
+
+                            <h3 className="mt-2.5 text-sm sm:text-[15px] font-bold text-[#F1F5F6] leading-snug">
+                              {concept.title}
+                            </h3>
+                            <p className="mt-1.5 text-xs text-[#C6D4DB] leading-relaxed">
+                              {concept.premise}
+                            </p>
+
+                            {/* Opening Hook Preview */}
+                            <div className="mt-3 rounded-lg bg-[#070B0E] border border-[#1B2832] px-3 py-2.5 space-y-1">
+                              <div className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+                                Opening Hook Preview
+                              </div>
+                              <p className="text-xs sm:text-[13px] font-medium text-[#F1F5F6] leading-snug">
+                                &ldquo;{concept.openingHook}&rdquo;
+                              </p>
+                              {concept.visualHookIdea && (
+                                <p className="text-[11px] text-[#8CA0AB] leading-snug pt-0.5">
+                                  <span className="text-[#7DE3ED] font-medium">Opening Visual: </span>
+                                  {concept.visualHookIdea}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Story Beat Flow */}
+                            {concept.beatOutline.length > 0 && (
+                              <div className="mt-3 space-y-1.5">
+                                <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
+                                  Script Beat Outline
+                                </div>
+                                <ol className="space-y-1">
+                                  {concept.beatOutline.map((beat, beatIdx) => (
+                                    <li
+                                      key={beatIdx}
+                                      className="flex items-start gap-2 text-xs text-[#C6D4DB] leading-snug"
+                                    >
+                                      <span className="font-mono text-[10px] text-[#7DE3ED] mt-0.5 shrink-0">
+                                        {beatIdx + 1}.
+                                      </span>
+                                      <span>{beat}</span>
+                                    </li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )}
+
+                            {/* Why It Fits Your DNA */}
+                            {concept.whyItWorks && (
+                              <p className="mt-3 pt-2.5 border-t border-[#18242D] text-[11px] text-[#92B0BC] leading-snug">
+                                <span className="text-[#7DE3ED] font-semibold">Why it fits: </span>
+                                {concept.whyItWorks}
+                              </p>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Optional Final Direction Tweak before writing the full script */}
+                    <div className="pt-1 space-y-1.5">
+                      <label
+                        htmlFor="brief-concept-refinement-input"
+                        className="block text-xs font-semibold text-[#D5DFE4]"
+                      >
+                        Optional tweak before writing the full script
+                      </label>
+                      <input
+                        id="brief-concept-refinement-input"
+                        data-testid="brief-concept-refinement-input"
+                        type="text"
+                        disabled={isGenerating}
+                        value={conceptRefinementNote}
+                        onChange={(e) => setConceptRefinementNote(e.target.value)}
+                        placeholder="e.g. 'Make the ending loop back to the hook' or 'Keep it extra raw and fast-paced'"
+                        className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                      />
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            ) : (
+            /* Scrollable Tab Body */
             <form
               id="script-brief-form"
               onSubmit={handleGenerate}
               className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-5"
             >
+              <GenerationStepProgress
+                flow="full_script"
+                active={isGenerating}
+                variant="panel"
+                badgeText={getDifficultyLevelOption(difficultyLevel).label}
+              />
               {/* Inline Error Notice for Sparks Fetch */}
               {questionsError && (
                 <div
@@ -2968,6 +3403,73 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                         />
                       )}
+                    </div>
+
+                    {/* Difficulty Level / Output Complexity */}
+                    <div
+                      data-testid="brief-difficulty-selector"
+                      className="pt-3.5 border-t border-[#152028] space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
+                          <Layers className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                          <span>Difficulty Level</span>
+                        </span>
+                        <span className="text-[11px] text-[#8CA0AB]">
+                          {getDifficultyLevelOption(difficultyLevel).tagline}
+                        </span>
+                      </div>
+
+                      <div
+                        role="group"
+                        aria-label="Difficulty level"
+                        className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                      >
+                        {DIFFICULTY_LEVEL_OPTIONS.map((opt) => {
+                          const selected = difficultyLevel === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              data-testid={`brief-difficulty-${opt.key}`}
+                              disabled={isGenerating || isGeneratingConcepts}
+                              aria-pressed={selected}
+                              onClick={() => {
+                                setGenerateError(null);
+                                setDifficultyLevel(opt.key);
+                              }}
+                              className={`text-left rounded-lg border p-2.5 min-h-[44px] transition-colors cursor-pointer disabled:opacity-50 space-y-1 ${
+                                selected
+                                  ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7]'
+                                  : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-xs font-semibold">
+                                  {opt.label}
+                                </span>
+                                {selected ? (
+                                  <Check
+                                    className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <span className="font-mono text-[10px] text-[#7D939E]">
+                                    {opt.shortLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <p
+                                className={`text-[11px] leading-snug ${
+                                  selected ? 'text-[#E7D7B8]' : 'text-[#8CA0AB]'
+                                }`}
+                              >
+                                {opt.summary}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </section>
                 </div>
@@ -4235,9 +4737,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 </div>
               )}
             </form>
+            )}
 
-            {/* Always-Visible Generation Error, Progress Strip, or Missing Required Fields Hint */}
-            {(generateError || isGenerating || (!canGenerateScript && generationReadiness.missingHint)) && (
+            {/* Always-Visible Generation Error or Missing Required Fields Hint */}
+            {(generateError || (modalStage === 'brief' && !isGenerating && !canGenerateScript && generationReadiness.missingHint)) && (
               <div className="px-4 sm:px-5 py-2 border-t border-[#18242C] bg-[#0A0F14] shrink-0">
                 {generateError ? (
                   <div
@@ -4250,14 +4753,6 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       aria-hidden="true"
                     />
                     <span>{generateError}</span>
-                  </div>
-                ) : isGenerating ? (
-                  <div className="inline-flex items-center gap-2 text-xs text-[#7DE3ED]">
-                    <Loader2
-                      className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{generateProgressLabel}</span>
                   </div>
                 ) : (
                   <div
@@ -4273,65 +4768,128 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
             {/* Slim Single-Row Sticky Footer */}
             <footer className="px-4 sm:px-5 py-3 border-t border-[#18242C] bg-[#090D11] flex items-center justify-between gap-2 shrink-0">
-              {activeTab === 'idea' || isGenerating ? (
-                <button
-                  type="button"
-                  data-testid="script-brief-cancel-btn"
-                  onClick={handleRequestClose}
-                  className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Cancel
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="script-brief-back-btn"
-                  onClick={handleTabStepBack}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Back</span>
-                </button>
-              )}
-
-              <div className="flex items-center gap-2 shrink-0">
-                {activeTab !== 'beat_details' && (
+              {modalStage === 'concepts' ? (
+                <>
                   <button
                     type="button"
-                    data-testid="script-brief-next-btn"
+                    data-testid="brief-concepts-back-btn"
                     disabled={isGenerating}
-                    onClick={handleTabStepNext}
-                    className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                    onClick={() => {
+                      conceptsAbortRef.current?.abort('user-cancel');
+                      setConceptsError(null);
+                      setGenerateError(null);
+                      setModalStage('brief');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
                   >
-                    <span>Next</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Edit Brief</span>
                   </button>
-                )}
 
-                <button
-                  type="submit"
-                  form="script-brief-form"
-                  data-testid="script-brief-generate-btn"
-                  disabled={!canGenerateScript}
-                  aria-disabled={!canGenerateScript}
-                  title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
-                  className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                      <span>Generating...</span>
-                    </>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="brief-concepts-regenerate-btn"
+                      disabled={isGeneratingConcepts || isGenerating}
+                      onClick={() => void handleFetchScriptConcepts({ isRegenerate: true })}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isGeneratingConcepts ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span className="hidden sm:inline">3 New Ideas</span>
+                      <span className="sm:hidden">Refresh</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="brief-develop-selected-concept-btn"
+                      disabled={
+                        isGeneratingConcepts ||
+                        isGenerating ||
+                        scriptConcepts.length === 0
+                      }
+                      onClick={() => void handleDevelopSelectedConcept()}
+                      className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                          <span>Writing Script...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Develop Full Script</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {activeTab === 'idea' || isGenerating || isGeneratingConcepts ? (
+                    <button
+                      type="button"
+                      data-testid="script-brief-cancel-btn"
+                      onClick={handleRequestClose}
+                      className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Cancel
+                    </button>
                   ) : (
-                    <>
-                      <span>Generate My Script</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </>
+                    <button
+                      type="button"
+                      data-testid="script-brief-back-btn"
+                      onClick={handleTabStepBack}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Back</span>
+                    </button>
                   )}
-                </button>
-              </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {activeTab !== 'beat_details' && (
+                      <button
+                        type="button"
+                        data-testid="script-brief-next-btn"
+                        disabled={isGenerating || isGeneratingConcepts}
+                        onClick={handleTabStepNext}
+                        className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                      >
+                        <span>Next</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+
+                    <button
+                      type="submit"
+                      form="script-brief-form"
+                      data-testid="script-brief-generate-btn"
+                      disabled={!canGenerateScript || isGeneratingConcepts}
+                      aria-disabled={!canGenerateScript || isGeneratingConcepts}
+                      title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
+                      className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      {isGeneratingConcepts ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                          <span>Pitching Ideas...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Generate 3 Script Ideas</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
             </footer>
-          </div>
+          </motion.div>
         </div>
       </OverlayPortal>
 

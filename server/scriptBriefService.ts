@@ -47,6 +47,16 @@ import type {
   TextHookStyle,
   TimelineBeat,
 } from '../src/types/script.ts';
+import {
+  formatSelectedConceptPromptBlock,
+  normalizeBriefScriptConcepts,
+  sanitizeAvoidConceptTitles,
+} from '../src/utils/scriptBriefConceptsModel.ts';
+import {
+  buildDifficultyPromptDirective,
+  normalizeDifficultyLevelKey,
+  resolveDifficultyLevelKey,
+} from '../src/utils/scriptDifficultyModel.ts';
 import type {
   BlueprintPromptStructure,
   BriefDnaSnapshot,
@@ -56,8 +66,10 @@ import type {
   BriefQuestionsResponse,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  BriefScriptConcept,
   BriefSparksResponse,
   DeliveryToneKey,
+  DifficultyLevelKey,
   EndingStyleKey,
   FootageRealityKey,
   HookSelectionMode,
@@ -373,8 +385,19 @@ export interface GenerateScriptFromBriefParams {
   endingStyle?: EndingStyleKey;
   deliveryTone?: DeliveryToneKey;
   footageReality?: FootageRealityKey;
+  difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  selectedConcept?: BriefScriptConcept | null;
+  conceptRefinementNote?: string;
   creatorDna?: Record<string, unknown> | null;
+}
+
+export interface GenerateBriefConceptsParams extends GenerateScriptFromBriefParams {
+  avoidConceptTitles?: string[];
+}
+
+export interface GenerateBriefConceptsResult {
+  concepts: BriefScriptConcept[];
 }
 
 export interface GenerateIdeaLockedBriefSparksParams {
@@ -2447,7 +2470,10 @@ export interface BuildScriptGenerationPromptParams {
   endingStyle?: EndingStyleKey;
   deliveryTone?: DeliveryToneKey;
   footageReality?: FootageRealityKey;
+  difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  selectedConcept?: BriefScriptConcept | null;
+  conceptRefinementNote?: string;
 }
 
 /**
@@ -2477,7 +2503,10 @@ export function buildScriptGenerationPrompt(
     endingStyle,
     deliveryTone,
     footageReality,
+    difficultyLevel,
     mustIncludeLine = '',
+    selectedConcept = null,
+    conceptRefinementNote = '',
   } = params;
 
   const [minWords, maxWords] = BRIEF_WORD_BUDGETS[targetDurationSec];
@@ -2494,6 +2523,7 @@ export function buildScriptGenerationPrompt(
   const resolvedEnding = normalizeEndingStyleKey(endingStyle);
   const resolvedTone = normalizeDeliveryToneKey(deliveryTone);
   const resolvedFootage = normalizeFootageRealityKey(footageReality);
+  const resolvedDifficulty = resolveDifficultyLevelKey(difficultyLevel);
   const cleanMustInclude = cleanText(mustIncludeLine, 400);
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
     skipPerformanceRules: true,
@@ -2658,6 +2688,7 @@ export function buildScriptGenerationPrompt(
   if (resolvedFootage) {
     polishDirectiveLines.push(`- ${FOOTAGE_REALITY_DIRECTIVES[resolvedFootage].directive}`);
   }
+  polishDirectiveLines.push(`- ${buildDifficultyPromptDirective(resolvedDifficulty, 'script')}`);
   if (cleanMustInclude) {
     polishDirectiveLines.push(
       `- MUST-INCLUDE DETAIL / LINE: Naturally weave this exact detail, line, gear, or moment into the spoken script or visual direction: "${cleanMustInclude}"`
@@ -2676,6 +2707,11 @@ export function buildScriptGenerationPrompt(
         ? `Match the reference beatSkeleton BEAT-FOR-BEAT (${normalizedBp.beatSkeleton.length} sequential beats in exact order), preserving each beat's durationRatio, wordRatio, emotional shift, open loops, pattern interrupts, visual grammar rhythm, and CTA architecture. Set each beat's "referenceBeatLabel" to the EXACT corresponding reference beat label from beatSkeleton.`
         : `Output 4 to 6 tightly paced sequential beats (each 3–10 seconds for <=60s or 8–18s for 90s; keep each beat concise <=24 spoken words when duration <=60s).`;
 
+  const selectedConceptBlock = formatSelectedConceptPromptBlock(
+    selectedConcept,
+    conceptRefinementNote
+  );
+
   return `You are a sharp Short-Form Scriptwriter drafting an original, shoot-ready ${targetDurationSec}-second script tailored strictly to this creator's DNA, Creative Brief answers, and Reference Video Blueprint.
 
 ${compiledBrainBlock}
@@ -2687,6 +2723,8 @@ CREATIVE BRIEF ANSWERS (NON-NEGOTIABLE SOURCE TRUTH — BUILD AROUND THESE EXACT
 - Shoot Style: ${shootStyle}
 - Target Duration: ${targetDurationSec} seconds
 ${extraDirection ? `- Extra Direction from Creator: ${extraDirection}` : ''}
+
+${selectedConceptBlock}
 
 ${hookResolution.promptInstruction}
 
@@ -2745,6 +2783,7 @@ function normalizeAndPackScriptFromAi(params: {
   endingStyle?: EndingStyleKey;
   deliveryTone?: DeliveryToneKey;
   footageReality?: FootageRealityKey;
+  difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
   structureArchetype?: string;
   appliedRuleIds?: string[];
@@ -2769,6 +2808,7 @@ function normalizeAndPackScriptFromAi(params: {
     endingStyle,
     deliveryTone,
     footageReality,
+    difficultyLevel,
     mustIncludeLine,
     structureArchetype,
     appliedRuleIds,
@@ -2978,6 +3018,7 @@ function normalizeAndPackScriptFromAi(params: {
     ...(endingStyle ? { endingStyle } : {}),
     ...(deliveryTone ? { deliveryTone } : {}),
     ...(footageReality ? { footageReality } : {}),
+    ...(difficultyLevel ? { difficultyLevel } : {}),
     ...(mustIncludeLine ? { mustIncludeLine } : {}),
     generatedAt: nowIso,
   };
@@ -3130,6 +3171,7 @@ export async function generateScriptFromBrief(
   const resolvedEndingStyle = normalizeEndingStyleKey(params.endingStyle);
   const resolvedDeliveryTone = normalizeDeliveryToneKey(params.deliveryTone);
   const resolvedFootageReality = normalizeFootageRealityKey(params.footageReality);
+  const resolvedDifficultyLevel = resolveDifficultyLevelKey(params.difficultyLevel);
   const resolvedMustIncludeLine = cleanText(params.mustIncludeLine || '', 400) || undefined;
 
   const activeStructureContract =
@@ -3194,7 +3236,10 @@ export async function generateScriptFromBrief(
     endingStyle: resolvedEndingStyle,
     deliveryTone: resolvedDeliveryTone,
     footageReality: resolvedFootageReality,
+    difficultyLevel: resolvedDifficultyLevel,
     mustIncludeLine: resolvedMustIncludeLine,
+    selectedConcept: params.selectedConcept || null,
+    conceptRefinementNote: cleanText(params.conceptRefinementNote || '', 320) || undefined,
   });
 
   const perfRulesBlock = formatPerformanceRulesPromptBlock(perfRules, 5);
@@ -3297,6 +3342,7 @@ export async function generateScriptFromBrief(
     endingStyle: resolvedEndingStyle,
     deliveryTone: resolvedDeliveryTone,
     footageReality: resolvedFootageReality,
+    difficultyLevel: resolvedDifficultyLevel,
     mustIncludeLine: resolvedMustIncludeLine,
     structureArchetype: resolvedArchetype,
     appliedRuleIds: learningCtx?.appliedRuleIds || [],
@@ -3374,6 +3420,7 @@ ${JSON.stringify({
       endingStyle: resolvedEndingStyle,
       deliveryTone: resolvedDeliveryTone,
       footageReality: resolvedFootageReality,
+      difficultyLevel: resolvedDifficultyLevel,
       mustIncludeLine: resolvedMustIncludeLine,
       structureArchetype: resolvedArchetype,
       appliedRuleIds: learningCtx?.appliedRuleIds || [],
@@ -3470,6 +3517,10 @@ ${JSON.stringify({
       ...(params.blueprintId ? { blueprintId: params.blueprintId } : {}),
       ...(params.blueprintStructure ? { blueprintStructure: params.blueprintStructure } : {}),
       ...(activeStructureContract ? { structureContract: activeStructureContract } : {}),
+      ...(params.selectedConcept ? { selectedConcept: params.selectedConcept } : {}),
+      ...(params.conceptRefinementNote
+        ? { conceptRefinementNote: cleanText(params.conceptRefinementNote, 320) }
+        : {}),
       structureArchetype: resolvedArchetype,
     },
   };
@@ -3478,6 +3529,374 @@ ${JSON.stringify({
     script: finalCandidate,
     validationPassed: true,
     retriedForValidation,
+  };
+}
+
+export function buildScriptConceptsPrompt(
+  params: BuildScriptGenerationPromptParams & { avoidConceptTitles?: string[] }
+): string {
+  const {
+    brainCtx,
+    mode,
+    referenceReel,
+    referenceBlueprint,
+    blueprintId,
+    blueprintStructure,
+    structureContract,
+    answers,
+    hookResolution,
+    dynamicQuestions = [],
+    dynamicAnswers = {},
+    targetDurationSec,
+    shootStyle,
+    extraDirection = '',
+    storyAngleKey,
+    storyAngleLabel,
+    storyAngleAnswer,
+    endingStyle,
+    deliveryTone,
+    footageReality,
+    difficultyLevel,
+    mustIncludeLine = '',
+    avoidConceptTitles = [],
+  } = params;
+
+  const subject = extractAnswerString(answers, 'subject');
+  const videoGoal = extractAnswerString(answers, 'video_goal');
+  const personalProof =
+    cleanText(storyAngleAnswer || '', 800) || extractAnswerString(answers, 'personal_proof');
+  const resolvedAngleKey = normalizeStoryAngleKey(storyAngleKey);
+  const resolvedAngleLabel =
+    cleanText(storyAngleLabel || '', 120) ||
+    (resolvedAngleKey ? STORY_ANGLE_SPECS[resolvedAngleKey].label : 'Personal Proof / Real Example');
+  const resolvedEnding = normalizeEndingStyleKey(endingStyle);
+  const resolvedTone = normalizeDeliveryToneKey(deliveryTone);
+  const resolvedFootage = normalizeFootageRealityKey(footageReality);
+  const resolvedDifficulty = resolveDifficultyLevelKey(difficultyLevel);
+  const cleanMustInclude = cleanText(mustIncludeLine, 400);
+  const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
+    skipPerformanceRules: true,
+    skipVoicePlaybookRules: true,
+  });
+
+  const normalizedBp =
+    mode === 'adapt_reference' && referenceBlueprint
+      ? normalizeReferenceVideoBlueprint(referenceBlueprint)
+      : null;
+
+  const resolvedBlueprintStructure: BlueprintPromptStructure | null =
+    blueprintStructure ||
+    (blueprintId
+      ? (() => {
+          const bp = getProvenScriptBlueprintById(blueprintId);
+          return bp ? toPromptBlueprintStructure(bp) : null;
+        })()
+      : null);
+
+  const slotLines: string[] = [];
+  if (structureContract && structureContract.requiredSlots.length > 0) {
+    for (const slot of structureContract.requiredSlots) {
+      const ans =
+        cleanText(dynamicAnswers[`slot_${slot.slotId}`] || dynamicAnswers[slot.slotId] || '', 400) ||
+        cleanText(
+          Array.isArray(answers[`slot_${slot.slotId}`])
+            ? (answers[`slot_${slot.slotId}`] as string[]).join(', ')
+            : (answers[`slot_${slot.slotId}`] as string) || '',
+          400
+        );
+      if (ans) slotLines.push(`- ${slot.label}: "${ans}"`);
+    }
+  } else if (dynamicQuestions.length > 0) {
+    for (const dq of dynamicQuestions.slice(0, MAX_DYNAMIC_QUESTIONS)) {
+      const ans = cleanText(dynamicAnswers[dq.id] || '', 400);
+      if (ans) slotLines.push(`- [${dq.targetBeatLabel}] ${dq.label}: "${ans}"`);
+    }
+  }
+
+  const refBlock = normalizedBp
+    ? [
+        `REFERENCE VIDEO STRUCTURE TO ADAPT (ADAPT MECHANICS/PACING ONLY — NEVER COPY TOPIC OR @HANDLE):`,
+        `- Why Reference Worked: ${normalizedBp.whyItWorked}`,
+        `- Hook Mechanic: ${normalizedBp.hook.mechanicType} (${normalizedBp.hook.whyItStopsScroll})`,
+        `- Beat Skeleton: ${normalizedBp.beatSkeleton.map((b) => `${b.index}. ${b.label} (${b.purpose})`).join(' -> ')}`,
+        `- Visual Grammar: ${normalizedBp.visualGrammar.framingAndBalance} | Cuts: ${normalizedBp.visualGrammar.cutRhythm}`,
+        referenceReel?.creatorHandle
+          ? `- FORBIDDEN LEAK TOKEN: Never write "@${referenceReel.creatorHandle.replace(/^@+/, '')}" or "${referenceReel.creatorHandle.replace(/^@+/, '')}" anywhere.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : resolvedBlueprintStructure
+      ? `PROVEN BLUEPRINT: ${resolvedBlueprintStructure.name} (${resolvedBlueprintStructure.retentionHookMechanic}) — Beats: ${resolvedBlueprintStructure.beats.map((b) => b.label).join(' -> ')}`
+      : '';
+
+  const avoidList = sanitizeAvoidConceptTitles(avoidConceptTitles);
+  const avoidBlock =
+    avoidList.length > 0
+      ? `PREVIOUS CONCEPTS ALREADY SHOWN (DO NOT REPEAT OR PARAPHRASE THESE — PITCH 3 GENUINELY DIFFERENT DIRECTIONS):\n${avoidList
+          .map((t, i) => `${i + 1}. ${t}`)
+          .join('\n')}`
+      : '';
+
+  const polishLines = [
+    resolvedEnding ? `- Ending / CTA Style: ${ENDING_STYLE_DIRECTIVES[resolvedEnding].directive}` : '',
+    resolvedTone ? `- Delivery Tone: ${DELIVERY_TONE_DIRECTIVES[resolvedTone].directive}` : '',
+    resolvedFootage ? `- Footage Reality: ${FOOTAGE_REALITY_DIRECTIVES[resolvedFootage].directive}` : '',
+    `- ${buildDifficultyPromptDirective(resolvedDifficulty, 'concepts')}`,
+    cleanMustInclude ? `- Must-Include Detail: "${cleanMustInclude}"` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return `You are a world-class Short-Form Creative Director pitching 3 GENUINELY DISTINCT video script concepts to a creator BEFORE writing the full word-for-word script.
+The creator filled out a detailed brief and wants to choose WHICH concept direction feels sharpest before committing to a full ${targetDurationSec}-second script.
+
+${compiledBrainBlock}
+
+CREATOR'S FULL BRIEF INPUTS (GROUND EVERY CONCEPT SPECIFICALLY IN THESE):
+- Core Subject / Idea: ${subject}
+- Video Goal: ${videoGoal || 'Position / Show Expertise'}
+- ${resolvedAngleLabel}: ${personalProof || '(use authentic, grounded creator workflow — never invent fake stats)'}
+- Shoot Style: ${shootStyle}
+- Target Duration: ${targetDurationSec}s
+${extraDirection ? `- Extra Direction: ${extraDirection}` : ''}
+${slotLines.length > 0 ? `\nCREATOR SLOT INPUTS:\n${slotLines.join('\n')}` : ''}
+
+${hookResolution.promptInstruction}
+
+${polishLines ? `POLISH & PRODUCTION CONSTRAINTS:\n${polishLines}` : ''}
+
+${refBlock}
+
+${avoidBlock}
+
+PITCH REQUIREMENTS (STRICT — ZERO GENERIC TEMPLATES):
+1. Return EXACTLY 3 distinct, shoot-worthy script concepts in the "concepts" array. Each concept MUST take a clearly different creative angle (e.g., Concept 1: sharp contrarian/tension reframe; Concept 2: visual show-don't-tell proof or breakdown; Concept 3: personal story / emotional turning point or unconventional perspective).
+2. Write strictly in "${brainCtx.dna.contentOutputLanguage}" matching "${brainCtx.dna.toneOfVoice || 'direct human clarity'}".
+3. NEVER write Mad-Libs boilerplate or concatenated niche lists (e.g., NEVER write "Most people in Niche A + Niche B + Niche C miss this...", NEVER write "Adapt '...' for ...", NEVER use "In today's fast-paced world", "Let's dive in", "Game-changer", "Secret sauce", or "[insert ...]").
+4. Make every concept concrete, specific to the creator's exact subject & brief answers, and immediately shootable with their gear ("${brainCtx.dna.gearFormat || 'smartphone + natural light'}").
+5. Do NOT write the full word-for-word script yet — pitch clear, compelling concepts so the creator can compare and pick their favorite:
+   - id: "concept-1", "concept-2", "concept-3"
+   - angleTag: 2–4 word crisp angle label (e.g., "Contrarian Reframe", "Visual Proof Test", "Story Turning Point")
+   - title: specific, punchy video concept title (6–12 words)
+   - premise: 1–2 concrete sentences explaining clearly what this version of the video is about and the twist/payoff
+   - openingHook: the exact scroll-stopping opening spoken line preview (1 sharp sentence, natural human speech)
+   - visualHookIdea: 1 crisp sentence describing the exact opening 3-second visual frame/action
+   - beatOutline: array of 3 to 4 concise sequential story beats (Hook -> Escalation/Proof -> Turn -> Payoff) showing how the narrative flows
+   - whyItWorks: 1 sharp sentence explaining why this specific angle fits the creator's voice & target audience
+${
+    brainCtx.dna.tabooWords.length > 0
+      ? `6. TABOO WORDS (STRICTLY FORBIDDEN ANYWHERE): ${brainCtx.dna.tabooWords.join(', ')}`
+      : ''
+  }`;
+}
+
+export async function generateScriptConceptsFromBrief(
+  params: GenerateBriefConceptsParams,
+  deps: ScriptBriefServiceDeps = {}
+): Promise<GenerateBriefConceptsResult> {
+  const userId = cleanText(params.userId, 128);
+  const profileId = cleanText(params.profileId, 120);
+  if (!userId) throw new Error('Verified userId is required.');
+  if (!profileId) throw new Error('profileId is required.');
+
+  const subject = extractAnswerString(params.answers, 'subject');
+  if (!subject) throw new Error('answers.subject is required.');
+
+  const targetDurationSec =
+    normalizeBriefDurationSec(params.targetDurationSec) ?? DEFAULT_BRIEF_DURATION_SEC;
+  const shootStyle =
+    cleanText(
+      params.shootStyle || extractAnswerString(params.answers, 'shoot_style'),
+      120
+    ) || 'Talking Head + B-Roll';
+  const extraDirection = cleanText(params.extraDirection || '', 600);
+  const videoGoal = extractAnswerString(params.answers, 'video_goal');
+
+  const creatorDnaInput =
+    params.creatorDna && typeof params.creatorDna === 'object' && !Array.isArray(params.creatorDna)
+      ? params.creatorDna
+      : null;
+
+  const brainCtx = deps.buildBrainContextFn
+    ? await deps.buildBrainContextFn({
+        userId,
+        profileId,
+        topicHint: subject,
+        goalHint: videoGoal || subject,
+        formatHint: shootStyle,
+        creatorDna: creatorDnaInput,
+      })
+    : await buildBrainContext({
+        userId,
+        profileId,
+        taskType: 'script_studio',
+        topicHint: subject,
+        goalHint: videoGoal || subject,
+        formatHint: shootStyle,
+        creatorDna: creatorDnaInput,
+      });
+
+  const callAi = deps.callStructuredAiFn || defaultCallStructuredAi;
+
+  const normalizedBlueprint =
+    params.mode === 'adapt_reference' && params.referenceBlueprint
+      ? normalizeReferenceVideoBlueprint(params.referenceBlueprint)
+      : null;
+
+  const hookResolution = resolveHookSelection({
+    mode: params.mode,
+    referenceBlueprint: normalizedBlueprint,
+    answers: params.answers,
+    hookSelectionMode: params.hookSelectionMode,
+    selectedHookBankItem: params.selectedHookBankItem,
+  });
+
+  const incomingExtraQuestions =
+    Array.isArray(params.additionalQuestions) && params.additionalQuestions.length > 0
+      ? params.additionalQuestions
+      : params.dynamicQuestions || [];
+
+  const sanitizedDynamicQuestions = sanitizeDynamicQuestions(
+    incomingExtraQuestions,
+    normalizedBlueprint,
+    brainCtx.dna.tabooWords
+  );
+
+  const cleanDynamicAnswers: Record<string, string> = {};
+  if (params.dynamicAnswers && typeof params.dynamicAnswers === 'object') {
+    for (const [k, v] of Object.entries(params.dynamicAnswers)) {
+      const ck = cleanText(k, 80);
+      const cv = cleanText(v, 800);
+      if (ck && cv) cleanDynamicAnswers[ck] = cv;
+    }
+  }
+
+  const resolvedStoryAngleKey = normalizeStoryAngleKey(params.storyAngleKey);
+  const resolvedStoryAngleLabel =
+    cleanText(params.storyAngleLabel || '', 120) ||
+    (resolvedStoryAngleKey ? STORY_ANGLE_SPECS[resolvedStoryAngleKey].label : undefined);
+  const resolvedStoryAngleAnswer =
+    cleanText(params.storyAngleAnswer || '', 800) ||
+    extractAnswerString(params.answers, 'personal_proof') ||
+    undefined;
+  const resolvedEndingStyle = normalizeEndingStyleKey(params.endingStyle);
+  const resolvedDeliveryTone = normalizeDeliveryToneKey(params.deliveryTone);
+  const resolvedFootageReality = normalizeFootageRealityKey(params.footageReality);
+  const resolvedDifficultyLevel = normalizeDifficultyLevelKey(params.difficultyLevel);
+  const resolvedMustIncludeLine = cleanText(params.mustIncludeLine || '', 400) || undefined;
+  const activeStructureContract =
+    params.structureContract ||
+    (params.blueprintId ? compileProvenBlueprintByIdContract(params.blueprintId) : null) ||
+    null;
+
+  const basePrompt = buildScriptConceptsPrompt({
+    brainCtx,
+    mode: params.mode,
+    referenceReel: params.referenceReel,
+    referenceBlueprint: normalizedBlueprint,
+    blueprintId: params.blueprintId,
+    blueprintStructure: params.blueprintStructure,
+    structureContract: activeStructureContract,
+    answers: params.answers,
+    hookResolution,
+    dynamicQuestions: sanitizedDynamicQuestions,
+    dynamicAnswers: cleanDynamicAnswers,
+    targetDurationSec,
+    shootStyle,
+    extraDirection,
+    storyAngleKey: resolvedStoryAngleKey,
+    storyAngleLabel: resolvedStoryAngleLabel,
+    storyAngleAnswer: resolvedStoryAngleAnswer,
+    endingStyle: resolvedEndingStyle,
+    deliveryTone: resolvedDeliveryTone,
+    footageReality: resolvedFootageReality,
+    difficultyLevel: resolvedDifficultyLevel,
+    mustIncludeLine: resolvedMustIncludeLine,
+    avoidConceptTitles: params.avoidConceptTitles,
+  });
+
+  const responseSchema: Record<string, unknown> = {
+    type: Type.OBJECT,
+    properties: {
+      concepts: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            angleTag: { type: Type.STRING },
+            title: { type: Type.STRING },
+            premise: { type: Type.STRING },
+            openingHook: { type: Type.STRING },
+            visualHookIdea: { type: Type.STRING },
+            beatOutline: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            whyItWorks: { type: Type.STRING },
+          },
+          required: [
+            'angleTag',
+            'title',
+            'premise',
+            'openingHook',
+            'beatOutline',
+            'whyItWorks',
+          ],
+        },
+      },
+    },
+    required: ['concepts'],
+  };
+
+  const normalizeOpts = {
+    referenceCreatorHandle: params.referenceReel?.creatorHandle || null,
+    tabooWords: brainCtx.dna.tabooWords,
+    minConcepts: 3,
+    maxConcepts: 4,
+  };
+
+  const rawAttempt1 = await callAi({
+    task: 'script-generate',
+    prompt: basePrompt,
+    responseSchema,
+    maxOutputTokens: 3072,
+    timeoutMs: 45_000,
+  });
+
+  let normalized = normalizeBriefScriptConcepts(rawAttempt1?.concepts, normalizeOpts);
+
+  if (normalized.concepts.length < 3) {
+    const correctivePrompt = `${basePrompt}
+
+CRITICAL RETRY — YOUR PREVIOUS OUTPUT RETURNED ONLY ${normalized.concepts.length} VALID CONCEPTS.
+ISSUES TO FIX: ${normalized.rejectedReasons.join(' | ') || 'Must return 3 distinct, concrete, non-generic concepts with clear titles, premises, hooks, and 3-beat outlines.'}
+Return EXACTLY 3 fresh, concrete, distinct concepts now.`;
+
+    const rawAttempt2 = await callAi({
+      task: 'script-generate',
+      prompt: correctivePrompt,
+      responseSchema,
+      reasoningOverride: 'minimal',
+      maxOutputTokens: 3072,
+      timeoutMs: 35_000,
+    });
+
+    normalized = normalizeBriefScriptConcepts(rawAttempt2?.concepts, normalizeOpts);
+  }
+
+  if (normalized.concepts.length < 3) {
+    const err = new Error(
+      'Could not generate 3 distinct script ideas from this brief. Please try again.'
+    ) as Error & { statusCode?: number; violations?: string[] };
+    err.statusCode = 502;
+    err.violations = normalized.rejectedReasons;
+    throw err;
+  }
+
+  return {
+    concepts: normalized.concepts.slice(0, 3),
   };
 }
 

@@ -359,9 +359,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         }}
         role="button"
         tabIndex={0}
-        className={`group ${VIDEO_RADAR_CARD_SHELL_CLASS} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] ${
-          enableMobileCardSnap ? 'snap-center snap-always md:snap-align-none' : ''
-        } ${animateEntrance ? 'ytm-radar-card-enter' : ''}`}
+        className={`group ${VIDEO_RADAR_CARD_SHELL_CLASS} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] [overflow-anchor:none] ${
+          animateEntrance ? 'ytm-radar-card-enter' : ''
+        }`}
       >
         {/* Uncropped Height-First Media Stage (Lazy Poster Idle / Inline Video on Tap) */}
         <div

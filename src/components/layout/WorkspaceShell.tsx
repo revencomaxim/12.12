@@ -1126,19 +1126,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           className={
             fullViewportContent
               ? 'flex-1 min-h-0 flex flex-col overflow-hidden overscroll-y-none relative'
-              : `flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none relative ${
+              : `flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none [overflow-anchor:none] relative ${
                   isVideoRadarVisible
-                    ? 'snap-y snap-mandatory md:snap-none max-md:scroll-pb-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px))] [-webkit-overflow-scrolling:touch]'
+                    ? 'max-md:scroll-pb-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px))] [-webkit-overflow-scrolling:touch]'
                     : ''
                 }`
           }
         >
-          {/* Stop 0 Top Snap Anchor (Mobile Discover -> VideoRadar only: keeps scrollTop = 0 resting stop cleanly unlocked) */}
+          {/* Stop 0 Top Anchor (Mobile Discover -> VideoRadar only: keeps scrollTop = 0 resting stop cleanly unlocked) */}
           {isVideoRadarVisible && !fullViewportContent && (
             <div
               aria-hidden="true"
               data-testid="videoradar-top-snap-anchor"
-              className="h-px -mb-px w-full shrink-0 pointer-events-none snap-start md:snap-align-none"
+              className="h-px -mb-px w-full shrink-0 pointer-events-none"
             />
           )}
 
@@ -1151,7 +1151,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               fullViewportContent
                 ? 'absolute top-0 inset-x-0'
                 : isVideoRadarVisible
-                  ? 'relative max-md:snap-start'
+                  ? 'relative'
                   : 'sticky top-0'
             } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/96 border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
           >

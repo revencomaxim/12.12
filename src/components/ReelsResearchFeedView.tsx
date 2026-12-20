@@ -4260,11 +4260,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }
       }
 
-      // Measure actual rendered card height + live grid row gap so virtual placeholders are pixel-accurate
+      // Measure actual rendered grid row pitch from connected DOM children so virtual spacers stay pixel-accurate
       let measuredRowHeight = DEFAULT_CARD_ROW_HEIGHT_PX;
-      const firstCard = cardRefsMap.current.values().next().value as HTMLElement | undefined;
-      if (firstCard && firstCard.offsetHeight > 240) {
-        measuredRowHeight = Math.round(firstCard.offsetHeight + rowGapPx);
+      const liveFirstCard =
+        (gridEl?.firstElementChild as HTMLElement | null) ||
+        Array.from(cardRefsMap.current.values()).find((node) => node.isConnected && node.offsetHeight > 240);
+      const colCountForPitch = resolveVideoRadarColumnCount(viewportWidth, isAiDrawerOpen);
+      const secondRowFirstCard =
+        gridEl && gridEl.children.length > colCountForPitch
+          ? (gridEl.children[colCountForPitch] as HTMLElement | null)
+          : null;
+      if (liveFirstCard && secondRowFirstCard) {
+        const pitch = Math.round(
+          secondRowFirstCard.getBoundingClientRect().top -
+            liveFirstCard.getBoundingClientRect().top
+        );
+        if (Number.isFinite(pitch) && pitch > 240 && pitch < 1600) {
+          measuredRowHeight = pitch;
+        } else if (liveFirstCard.offsetHeight > 240) {
+          measuredRowHeight = Math.round(liveFirstCard.offsetHeight + rowGapPx);
+        }
+      } else if (liveFirstCard && liveFirstCard.offsetHeight > 240) {
+        measuredRowHeight = Math.round(liveFirstCard.offsetHeight + rowGapPx);
       } else {
         measuredRowHeight = computeVideoRadarFallbackRowHeightPx({
           viewportWidth,
@@ -7017,18 +7034,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           </div>
         ) : (
           <>
-            <div ref={gridContainerRef} className="w-full">
-              {slidingWindow.topSpacerPx > 0 && (
-                <div
-                  aria-hidden="true"
-                  data-testid="videoradar-virtual-top-spacer"
-                  style={{ height: `${slidingWindow.topSpacerPx}px` }}
-                />
-              )}
+            <div ref={gridContainerRef} className="w-full [overflow-anchor:none]">
+              <div
+                aria-hidden="true"
+                data-testid="videoradar-virtual-top-spacer"
+                className="w-full pointer-events-none [overflow-anchor:none]"
+                style={{ height: `${slidingWindow.topSpacerPx}px` }}
+              />
               <section
                 aria-label="Outlier Reels Grid"
                 data-testid="videoradar-reels-grid"
-                className={getVideoRadarGridClass(isAiDrawerOpen)}
+                className={`${getVideoRadarGridClass(isAiDrawerOpen)} [overflow-anchor:none]`}
+                style={{ gridTemplateColumns: `repeat(${gridColumnCount}, minmax(0, 1fr))` }}
               >
                 {visibleReels.map((reel, localIdx) => {
                   const handleLower = (reel.creator_handle || '').toLowerCase();
@@ -7089,22 +7106,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   );
                 })}
               </section>
-              {slidingWindow.bottomSpacerPx > 0 && (
-                <div
-                  aria-hidden="true"
-                  data-testid="videoradar-virtual-bottom-spacer"
-                  style={{ height: `${slidingWindow.bottomSpacerPx}px` }}
-                />
-              )}
+              <div
+                aria-hidden="true"
+                data-testid="videoradar-virtual-bottom-spacer"
+                className="w-full pointer-events-none [overflow-anchor:none]"
+                style={{ height: `${slidingWindow.bottomSpacerPx}px` }}
+              />
             </div>
 
             {/* Endless Waterfall / Windowed + Two-Stage Infinite-Scroll Sentinel & Footer */}
             <footer
               ref={loadMoreSentinelRef}
               data-testid="videoradar-infinite-scroll-sentinel"
-              className={`min-h-12 pt-4 flex flex-wrap items-center justify-center gap-3 text-center ${
+              className={`min-h-12 pt-4 flex flex-wrap items-center justify-center gap-3 text-center [overflow-anchor:none] ${
                 enableMobileCardSnap
-                  ? 'snap-start md:snap-align-none pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-4'
+                  ? 'pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-4'
                   : 'pb-4'
               }`}
             >

@@ -277,4 +277,29 @@ describe('computeSlidingCardWindow & resolveVideoRadarColumnCount — bounded DO
       );
     }
   });
+
+  it('prevents scroll-anchoring and snap-mandatory bounce-back glitches in WorkspaceShell and ReelsResearchFeedView', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const shellSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/layout/WorkspaceShell.tsx'),
+      'utf8'
+    );
+    const radarSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ReelsResearchFeedView.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      shellSrc.includes('[overflow-anchor:none]'),
+      'WorkspaceShell scroll container must disable browser scroll anchoring'
+    );
+    assert.ok(
+      !shellSrc.includes('snap-mandatory'),
+      'WorkspaceShell must not apply snap-mandatory on virtualized VideoRadar'
+    );
+    assert.ok(
+      radarSrc.includes('[overflow-anchor:none]'),
+      'ReelsResearchFeedView virtualized grid & spacers must disable browser scroll anchoring'
+    );
+  });
 });

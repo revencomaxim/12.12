@@ -5,6 +5,8 @@ import {
   buildSafeScriptFilename,
   generateScriptDocxBlob,
   generateScriptPdfBlob,
+  scriptToJson,
+  scriptToMarkdownDocument,
   scriptToPlainText,
 } from './scriptExport.ts';
 
@@ -21,14 +23,31 @@ const SAMPLE_SCRIPT: ScriptBlueprint = {
     framingAndLighting: 'Chest-up framing, cool key light left, warm tungsten bulb back-left.',
     bRollNeeded: 'Split-screen 60fps gym lift vs 24fps at 1/50 shutter.',
   },
+  textHooks: [
+    {
+      id: 'h1',
+      style: 'controversial',
+      label: 'Contrarian Take',
+      text: 'Stop shooting gym B-roll in 60fps | unless you want it to look like daytime TV',
+    },
+  ],
+  creativeBrief: {
+    mode: 'from_scratch',
+    answers: {},
+    targetDurationSec: 45,
+    difficultyLevel: 'advanced',
+    generatedAt: '2026-11-25T00:00:00.000Z',
+  },
   timeline: [
     {
       id: 'b1',
       timeSegment: '0:00 – 0:04',
       section: 'Visual Hook',
-      visualCue: 'Split-screen 60fps vs 24fps',
+      visualCue: 'Split-screen 60fps | 24fps',
       onScreenText: 'STOP SHOOTING 60FPS',
       spokenScript: 'If your gym videos look like TV instead of cinema, your frame rate is the problem.',
+      deliveryNote: 'Deadpan, slight lean-in',
+      audioOrCutCue: 'Hard cut on "cinema" + sub-bass hit',
     },
     {
       id: 'b2',
@@ -45,7 +64,11 @@ const SAMPLE_SCRIPT: ScriptBlueprint = {
   updatedAt: '2026-11-25T00:00:00.000Z',
 };
 
-test('buildSafeScriptFilename produces clean slugified filenames for txt, pdf, and docx', () => {
+test('buildSafeScriptFilename produces clean slugified filenames for md, txt, pdf, docx, and json', () => {
+  assert.equal(
+    buildSafeScriptFilename(SAMPLE_SCRIPT, 'md'),
+    'day-31-why-60fps-ruins-cinematic-footage.md'
+  );
   assert.equal(
     buildSafeScriptFilename(SAMPLE_SCRIPT, 'txt'),
     'day-31-why-60fps-ruins-cinematic-footage.txt'
@@ -55,19 +78,55 @@ test('buildSafeScriptFilename produces clean slugified filenames for txt, pdf, a
     'day-31-why-60fps-ruins-cinematic-footage.pdf'
   );
   assert.equal(
+    buildSafeScriptFilename(SAMPLE_SCRIPT, 'json'),
+    'day-31-why-60fps-ruins-cinematic-footage.json'
+  );
+  assert.equal(
     buildSafeScriptFilename({ dayNumber: 5, title: '   !!!   ' }, 'docx'),
     'day-5-untitled-script.docx'
   );
 });
 
-test('scriptToPlainText formats all blueprint sections without markdown clutter', () => {
+test('scriptToPlainText formats all blueprint sections, hooks, difficulty, and cues cleanly', () => {
   const txt = scriptToPlainText(SAMPLE_SCRIPT);
+  assert.match(txt, /YOUTUMAX — PRODUCTION SCRIPT BLUEPRINT/);
   assert.match(txt, /DAY 31 OF 30: Why 60fps Ruins Cinematic Footage!/);
+  assert.match(txt, /Difficulty Level: Advanced/);
+  assert.match(txt, /OPENING HOOK OPTIONS/);
+  assert.match(txt, /1\. \[Contrarian Take\]/);
   assert.match(txt, /1\. STUDIO & VISUAL SETUP/);
   assert.match(txt, /2\. SECOND-BY-SECOND SCRIPT & VISUAL TIMELINE/);
   assert.match(txt, /\[0:00 – 0:04\] 1\. VISUAL HOOK/);
   assert.match(txt, /STOP SHOOTING 60FPS/);
+  assert.match(txt, /Delivery Note : Deadpan, slight lean-in/);
+  assert.match(txt, /Audio \/ Cut\s+: Hard cut on "cinema" \+ sub-bass hit/);
   assert.match(txt, /3\. SOCIAL CAPTION/);
+});
+
+test('scriptToMarkdownDocument produces valid Markdown with escaped tables, hooks, and teleprompter block', () => {
+  const md = scriptToMarkdownDocument(SAMPLE_SCRIPT);
+  assert.match(md, /^# Day 31: Why 60fps Ruins Cinematic Footage! \(Locking the 180-Degree Shutter Rule\)/);
+  assert.match(md, /- \*\*Difficulty Level:\*\* Advanced/);
+  assert.match(md, /## Opening Hook Options/);
+  assert.match(md, /## 1\. Studio & Visual Setup/);
+  assert.match(md, /## 2\. Second-by-Second Script & Visual Timeline/);
+  assert.match(md, /\| Time Segment \| Section \| Visual Cue \/ B-Roll \| On-Screen Text \| Spoken Script \|/);
+  // Pipe characters inside beat cues must be escaped to / so Markdown tables stay intact
+  assert.match(md, /Split-screen 60fps \/ 24fps/);
+  assert.match(md, /## 3\. Clean Teleprompter Read-Through/);
+  assert.match(md, /## Caption for Day 31/);
+});
+
+test('scriptToJson produces valid structured JSON containing timeline, hooks, and metadata', () => {
+  const raw = scriptToJson(SAMPLE_SCRIPT);
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.schemaVersion, '1.0');
+  assert.equal(parsed.dayNumber, 31);
+  assert.equal(parsed.difficultyLevel, 'advanced');
+  assert.equal(parsed.timeline.length, 2);
+  assert.equal(parsed.timeline[0].deliveryNote, 'Deadpan, slight lean-in');
+  assert.equal(parsed.textHooks.length, 1);
+  assert.ok(parsed.spokenWordCount > 15);
 });
 
 test('generateScriptPdfBlob outputs a valid non-empty PDF binary', async () => {

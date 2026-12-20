@@ -10,6 +10,7 @@ import type {
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
   DeliveryToneKey,
+  DifficultyLevelKey,
   EndingStyleKey,
   FootageRealityKey,
   HookSelectionMode,
@@ -606,6 +607,7 @@ export interface BriefInitialFormState {
   endingStyle?: EndingStyleKey;
   deliveryTone?: DeliveryToneKey;
   footageReality?: FootageRealityKey;
+  difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
 }
 
@@ -654,6 +656,7 @@ export function resolveInitialBriefState(params: {
     endingStyle?: EndingStyleKey;
     deliveryTone?: DeliveryToneKey;
     footageReality?: FootageRealityKey;
+    difficultyLevel?: DifficultyLevelKey;
     mustIncludeLine?: string;
   } | null;
 }): BriefInitialFormState {
@@ -768,6 +771,7 @@ export function resolveInitialBriefState(params: {
     endingStyle: params.initialBrief?.endingStyle,
     deliveryTone: params.initialBrief?.deliveryTone,
     footageReality: params.initialBrief?.footageReality,
+    difficultyLevel: params.initialBrief?.difficultyLevel,
     mustIncludeLine:
       typeof params.initialBrief?.mustIncludeLine === 'string'
         ? params.initialBrief.mustIncludeLine.trim()

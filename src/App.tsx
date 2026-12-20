@@ -2795,6 +2795,10 @@ export default function App() {
     mode: ScriptBriefMode;
     referenceReel: BriefReferenceReelInput | null;
     sourceReelItem?: GlobalReelItem | null;
+    initialBrief?: {
+      answers?: Record<string, string | string[]>;
+      mustIncludeLine?: string;
+    } | null;
   } | null>(null);
   const [expressReelModalState, setExpressReelModalState] = useState<{
     isOpen: boolean;
@@ -14402,21 +14406,25 @@ export default function App() {
     </>
   );
 
-  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> 1-Click Reel-to-Script Express Handoff
-  const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
-    setExpressReelModalState({
-      isOpen: true,
-      sourceReel: reel,
-    });
-  };
-
-  const handleOpenFullBriefForReel = (reel: GlobalReelItem | null) => {
+  // Direct Connective Tissue: VideoRadar / Vault / Tracked Channels -> Full Brief -> 3 Script Ideas Picker -> Full Script
+  const handleOpenFullBriefForReel = (
+    reel: GlobalReelItem | null,
+    initialBrief?: {
+      answers?: Record<string, string | string[]>;
+      mustIncludeLine?: string;
+    } | null
+  ) => {
     setScriptBriefModalState({
       isOpen: true,
       mode: reel ? 'adapt_reference' : 'from_scratch',
       referenceReel: reel ? mapGlobalReelToBriefInput(reel) : null,
       sourceReelItem: reel,
+      initialBrief: initialBrief ?? null,
     });
+  };
+
+  const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
+    handleOpenFullBriefForReel(reel);
   };
 
   const handleBriefModalScriptGenerated = (
@@ -14754,9 +14762,7 @@ export default function App() {
         }
       }}
       onStartTour={() => setProductTourOpen(true)}
-      onLaunchExpressReelToScript={() =>
-        setExpressReelModalState({ isOpen: true, sourceReel: null })
-      }
+      onLaunchExpressReelToScript={() => handleOpenFullBriefForReel(null)}
     />
   );
 
@@ -16792,9 +16798,7 @@ export default function App() {
                 onOpenVideoEditor={(scriptId) => handleOpenVideoEditor(scriptId ?? null)}
                 welcomeSevenDayBanner={onboardingSevenDayBanner}
                 onDismissWelcomeBanner={() => setOnboardingSevenDayBanner(null)}
-                onOpenQuickCreateScript={() =>
-                  setExpressReelModalState({ isOpen: true, sourceReel: null })
-                }
+                onOpenQuickCreateScript={() => handleOpenFullBriefForReel(null)}
                 onCommitProductionPack={({ script, calendarTasks: packTasks }) => {
                   const nextScripts = [
                     script,
@@ -16876,17 +16880,11 @@ export default function App() {
                   handleSelectScript(scriptId, true);
                   navigateTab('studio', { studioScreen: 'editor' });
                 }}
-                onOpenQuickCreateScript={() =>
-                  setExpressReelModalState({ isOpen: true, sourceReel: null })
-                }
+                onOpenQuickCreateScript={() => handleOpenFullBriefForReel(null)}
                 onDraftNextScriptFromWinner={({ hookPattern, topicHint, winningRule }) =>
-                  setExpressReelModalState({
-                    isOpen: true,
-                    sourceReel: null,
-                    initialTopicHint: topicHint,
-                    extraPerformanceHints: [
-                      `${hookPattern}: ${winningRule}`,
-                    ],
+                  handleOpenFullBriefForReel(null, {
+                    answers: topicHint ? { subject: topicHint } : undefined,
+                    mustIncludeLine: `${hookPattern}: ${winningRule}`,
                   })
                 }
               />
@@ -17480,6 +17478,7 @@ export default function App() {
               dislikedArchetypes: activeCreatorProfileRecord?.dislikedArchetypes || [],
             }}
             referenceReel={scriptBriefModalState?.referenceReel || null}
+            initialBrief={scriptBriefModalState?.initialBrief || null}
             onClose={() => setScriptBriefModalState(null)}
             onScriptGenerated={handleBriefModalScriptGenerated}
           />

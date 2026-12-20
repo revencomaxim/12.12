@@ -458,6 +458,7 @@ export async function aiFetch(
   const cleanPathname = urlPath.split('?')[0];
   const skipDebounce =
     cleanPathname.startsWith('/api/scripts/brief-questions') ||
+    cleanPathname.startsWith('/api/scripts/generate-concepts-from-brief') ||
     cleanPathname.startsWith('/api/scripts/generate-from-brief');
 
   const bodySignature = typeof init?.body === 'string' ? init.body : '';

@@ -1,7 +1,20 @@
 import type { ScriptBlueprint } from '../types/script.ts';
 import { countSpokenWords, estimateDurationSeconds } from './scriptUtils.ts';
 
-export type ScriptExportFormat = 'txt' | 'pdf' | 'docx';
+export type ScriptExportFormat = 'md' | 'txt' | 'pdf' | 'docx' | 'json';
+
+function escapeMarkdownCell(value: string | undefined | null): string {
+  return String(value || '')
+    .replace(/\|/g, '/')
+    .replace(/\r?\n+/g, ' ')
+    .trim();
+}
+
+function formatDifficultyLabel(script: ScriptBlueprint): string | null {
+  const raw = script.creativeBrief?.difficultyLevel;
+  if (!raw) return null;
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
 
 /**
  * Generates a clean, filesystem-safe filename for a script export.
@@ -26,19 +39,40 @@ export function scriptToPlainText(script: ScriptBlueprint): string {
   const words = countSpokenWords(script.timeline);
   const estSeconds = estimateDurationSeconds(words);
   const subtitlePart = script.subtitle ? ` (${script.subtitle})` : '';
+  const difficultyLabel = formatDifficultyLabel(script);
 
   const lines: string[] = [
-    `MR STUDIO — PRODUCTION SCRIPT BLUEPRINT`,
+    `YOUTUMAX — PRODUCTION SCRIPT BLUEPRINT`,
     `============================================================`,
     `DAY ${script.dayNumber} OF ${script.seriesTotal}: ${script.title}${subtitlePart}`,
     `Category: ${script.category || 'Creator Content'}`,
     `Target Length: ${script.targetLength || `~${estSeconds} seconds`}`,
     `Spoken Words: ${words} words (Est. ~${estSeconds}s)`,
+  ];
+
+  if (difficultyLabel) {
+    lines.push(`Difficulty Level: ${difficultyLabel}`);
+  }
+
+  lines.push(
     ``,
     `EPISODE GOAL`,
     `------------------------------------------------------------`,
     script.goal || '(No goal specified)',
-    ``,
+    ``
+  );
+
+  if (Array.isArray(script.textHooks) && script.textHooks.length > 0) {
+    lines.push(`OPENING HOOK OPTIONS`);
+    lines.push(`------------------------------------------------------------`);
+    script.textHooks.forEach((hook, idx) => {
+      const label = hook.label || hook.style || `Hook ${idx + 1}`;
+      lines.push(`${idx + 1}. [${label}] ${hook.text}`);
+    });
+    lines.push('');
+  }
+
+  lines.push(
     `1. STUDIO & VISUAL SETUP`,
     `------------------------------------------------------------`,
     `Framing & Lighting:`,
@@ -48,8 +82,8 @@ export function scriptToPlainText(script: ScriptBlueprint): string {
     script.studioSetup.bRollNeeded || '(Not specified)',
     ``,
     `2. SECOND-BY-SECOND SCRIPT & VISUAL TIMELINE`,
-    `------------------------------------------------------------`,
-  ];
+    `------------------------------------------------------------`
+  );
 
   script.timeline.forEach((beat, index) => {
     lines.push(`[${beat.timeSegment}] ${index + 1}. ${beat.section.toUpperCase()}`);
@@ -60,6 +94,12 @@ export function scriptToPlainText(script: ScriptBlueprint): string {
     if (beat.visualCue) {
       lines.push(`  Visual Cue    : ${beat.visualCue}`);
     }
+    if (beat.deliveryNote) {
+      lines.push(`  Delivery Note : ${beat.deliveryNote}`);
+    }
+    if (beat.audioOrCutCue) {
+      lines.push(`  Audio / Cut   : ${beat.audioOrCutCue}`);
+    }
     lines.push('');
   });
 
@@ -69,6 +109,117 @@ export function scriptToPlainText(script: ScriptBlueprint): string {
   lines.push('');
 
   return lines.join('\n');
+}
+
+/**
+ * Converts a ScriptBlueprint into a rich, portable Markdown document (.md)
+ * ready for Notion, Obsidian, GitHub, or team handoff.
+ */
+export function scriptToMarkdownDocument(script: ScriptBlueprint): string {
+  const words = countSpokenWords(script.timeline);
+  const estSeconds = estimateDurationSeconds(words);
+  const fullTitle = script.subtitle
+    ? `Day ${script.dayNumber}: ${script.title} (${script.subtitle})`
+    : `Day ${script.dayNumber}: ${script.title}`;
+  const difficultyLabel = formatDifficultyLabel(script);
+
+  const lines: string[] = [
+    `# ${fullTitle}`,
+    '',
+    `- **Category:** ${script.category || 'Creator Content'}`,
+    `- **Target Length:** ${script.targetLength || `~${estSeconds} seconds`} (~${words} spoken words, est. ~${estSeconds}s)`,
+  ];
+
+  if (difficultyLabel) {
+    lines.push(`- **Difficulty Level:** ${difficultyLabel}`);
+  }
+  lines.push(`- **Goal:** ${script.goal || '(No goal specified)'}`, '');
+
+  if (Array.isArray(script.textHooks) && script.textHooks.length > 0) {
+    lines.push('## Opening Hook Options', '');
+    script.textHooks.forEach((hook, idx) => {
+      const label = hook.label || hook.style || `Hook ${idx + 1}`;
+      lines.push(`${idx + 1}. **${label}:** "${escapeMarkdownCell(hook.text)}"`);
+    });
+    lines.push('');
+  }
+
+  lines.push(
+    '## 1. Studio & Visual Setup',
+    `- **Framing & Lighting:** ${script.studioSetup.framingAndLighting || '(Not specified)'}`,
+    `- **B-Roll Needed:** ${script.studioSetup.bRollNeeded || '(Not specified)'}`,
+    '',
+    '## 2. Second-by-Second Script & Visual Timeline',
+    '',
+    '| Time Segment | Section | Visual Cue / B-Roll | On-Screen Text | Spoken Script |',
+    '| --- | --- | --- | --- | --- |'
+  );
+
+  script.timeline.forEach((b) => {
+    const cues = [
+      escapeMarkdownCell(b.visualCue),
+      b.audioOrCutCue ? `SFX/Cut: ${escapeMarkdownCell(b.audioOrCutCue)}` : '',
+      b.deliveryNote ? `Delivery: ${escapeMarkdownCell(b.deliveryNote)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    lines.push(
+      `| ${escapeMarkdownCell(b.timeSegment)} | ${escapeMarkdownCell(b.section)} | ${cues || '—'} | ${escapeMarkdownCell(b.onScreenText) || '—'} | "${escapeMarkdownCell(b.spokenScript)}" |`
+    );
+  });
+
+  const spokenBlocks = script.timeline
+    .map((b) => (b.spokenScript || '').trim())
+    .filter(Boolean);
+
+  if (spokenBlocks.length > 0) {
+    lines.push('', '## 3. Clean Teleprompter Read-Through', '');
+    spokenBlocks.forEach((block) => {
+      lines.push(block, '');
+    });
+  }
+
+  lines.push(`## Caption for Day ${script.dayNumber}`, '', script.caption || '(No caption yet)', '');
+
+  return lines.join('\n');
+}
+
+/**
+ * Converts a ScriptBlueprint into a clean, structured JSON document (.json)
+ * for backups, archives, or external automation pipelines.
+ */
+export function scriptToJson(script: ScriptBlueprint): string {
+  const words = countSpokenWords(script.timeline);
+  const estSeconds = estimateDurationSeconds(words);
+  const payload = {
+    schemaVersion: '1.0',
+    exportedAt: new Date().toISOString(),
+    dayNumber: script.dayNumber,
+    seriesTotal: script.seriesTotal,
+    title: script.title,
+    subtitle: script.subtitle || null,
+    category: script.category || 'Creator Content',
+    difficultyLevel: script.creativeBrief?.difficultyLevel || null,
+    targetLength: script.targetLength || `~${estSeconds} seconds`,
+    estimatedDurationSeconds: estSeconds,
+    spokenWordCount: words,
+    goal: script.goal || '',
+    studioSetup: script.studioSetup,
+    textHooks: script.textHooks || [],
+    timeline: script.timeline.map((beat, idx) => ({
+      order: idx + 1,
+      timeSegment: beat.timeSegment,
+      section: beat.section,
+      spokenScript: beat.spokenScript,
+      onScreenText: beat.onScreenText,
+      visualCue: beat.visualCue,
+      deliveryNote: beat.deliveryNote || null,
+      audioOrCutCue: beat.audioOrCutCue || null,
+    })),
+    caption: script.caption || '',
+  };
+  return `${JSON.stringify(payload, null, 2)}\n`;
 }
 
 /**
@@ -100,7 +251,7 @@ export async function generateScriptPdfBlob(script: ScriptBlueprint): Promise<Bl
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(43, 179, 192);
-  doc.text(`MR STUDIO  ·  DAY ${script.dayNumber} OF ${script.seriesTotal}  ·  ${script.category.toUpperCase()}`, margin, 30);
+  doc.text(`YOUTUMAX  ·  DAY ${script.dayNumber} OF ${script.seriesTotal}  ·  ${script.category.toUpperCase()}`, margin, 30);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
@@ -553,10 +704,26 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+export function downloadScriptAsMarkdown(script: ScriptBlueprint): string {
+  const filename = buildSafeScriptFilename(script, 'md');
+  const content = scriptToMarkdownDocument(script);
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  triggerBlobDownload(blob, filename);
+  return filename;
+}
+
 export function downloadScriptAsText(script: ScriptBlueprint): string {
   const filename = buildSafeScriptFilename(script, 'txt');
   const content = scriptToPlainText(script);
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  triggerBlobDownload(blob, filename);
+  return filename;
+}
+
+export function downloadScriptAsJson(script: ScriptBlueprint): string {
+  const filename = buildSafeScriptFilename(script, 'json');
+  const content = scriptToJson(script);
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
   triggerBlobDownload(blob, filename);
   return filename;
 }

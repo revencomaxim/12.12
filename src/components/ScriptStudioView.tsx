@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
@@ -118,10 +119,14 @@ import {
   resolvePitchTargetDurationSeconds,
 } from '../utils/scriptGenerationGuard';
 import {
+  downloadScriptAsJson,
+  downloadScriptAsMarkdown,
   downloadScriptAsPdf,
   downloadScriptAsText,
   downloadScriptAsWord,
   ScriptExportFormat,
+  scriptToMarkdownDocument,
+  scriptToPlainText,
 } from '../utils/scriptExport';
 import {
   buildNleProjectFromScript,
@@ -449,7 +454,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [newScriptMenuOpen, setNewScriptMenuOpen] = useState(false);
   const [mobileNewScriptSheetOpen, setMobileNewScriptSheetOpen] = useState(false);
   const [mobileAiSheetOpen, setMobileAiSheetOpen] = useState(false);
+  const [mobileExportSheetOpen, setMobileExportSheetOpen] = useState(false);
   const [mobileMoreSheetOpen, setMobileMoreSheetOpen] = useState(false);
+  const [copiedPlainText, setCopiedPlainText] = useState(false);
   const [blueprintsModalOpen, setBlueprintsModalOpen] = useState(false);
   const [voiceBrainstormOpen, setVoiceBrainstormOpen] = useState(false);
   const [voiceBrainstormText, setVoiceBrainstormText] = useState('');
@@ -1848,9 +1855,24 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const handleCopyMarkdown = async () => {
     if (!activeScript) return;
     try {
-      await navigator.clipboard.writeText(scriptToMarkdown(activeScript));
+      await navigator.clipboard.writeText(scriptToMarkdownDocument(activeScript));
       setCopiedMarkdown(true);
-      setTimeout(() => setCopiedMarkdown(false), 1800);
+      setExportFeedback('Copied Markdown');
+      window.setTimeout(() => setCopiedMarkdown(false), 1800);
+      window.setTimeout(() => setExportFeedback(null), 2400);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyPlainText = async () => {
+    if (!activeScript) return;
+    try {
+      await navigator.clipboard.writeText(scriptToPlainText(activeScript));
+      setCopiedPlainText(true);
+      setExportFeedback('Copied Plain Text');
+      window.setTimeout(() => setCopiedPlainText(false), 1800);
+      window.setTimeout(() => setExportFeedback(null), 2400);
     } catch {
       // ignore clipboard errors
     }
@@ -1877,9 +1899,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
         .slice(0, 48) || 'script';
-      if (format === 'txt') {
+      if (format === 'md') {
+        downloadScriptAsMarkdown(activeScript);
+        setExportFeedback('Downloaded .md');
+      } else if (format === 'txt') {
         downloadScriptAsText(activeScript);
         setExportFeedback('Downloaded .txt');
+      } else if (format === 'json') {
+        downloadScriptAsJson(activeScript);
+        setExportFeedback('Downloaded .json');
       } else if (format === 'pdf') {
         await downloadScriptAsPdf(activeScript);
         setExportFeedback('Downloaded .pdf');
@@ -1900,6 +1928,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         }
       }
       setDesktopExportMenuOpen(false);
+      setMobileExportSheetOpen(false);
       window.setTimeout(() => setExportFeedback(null), 2600);
     } catch {
       setExportFeedback('Export failed');
@@ -2881,8 +2910,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <span>{copiedMarkdown ? 'Copied Markdown' : 'Copy Markdown'}</span>
         </button>
 
-        <div className="grid grid-cols-3 gap-1 px-1 pb-1">
-          {(['txt', 'pdf', 'docx'] as const).map((fmt) => (
+        <div className="grid grid-cols-5 gap-1 px-1 pb-1">
+          {(['md', 'txt', 'pdf', 'docx', 'json'] as const).map((fmt) => (
             <button
               key={fmt}
               type="button"
@@ -2891,7 +2920,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 closeMenu();
                 void handleDownloadExport(fmt);
               }}
-              className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+              className="min-h-[36px] px-1.5 py-1 text-center text-[11px] font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
             >
               .{fmt}
             </button>
@@ -3471,6 +3500,228 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       })()}
                     </button>
 
+                    {/* Export Multi-Format Menu */}
+                    <div ref={desktopExportMenuRef} className="relative">
+                      <button
+                        type="button"
+                        data-testid="studio-export-btn"
+                        aria-haspopup="menu"
+                        aria-expanded={desktopExportMenuOpen || mobileExportSheetOpen}
+                        title="Export script as Markdown, Plain Text, PDF, Word, JSON, or NLE"
+                        onClick={() => {
+                          setAiEnhanceMenuOpen(false);
+                          setMoreMenuOpen(false);
+                          setNewScriptMenuOpen(false);
+                          if (isMobileViewport) {
+                            setMobileExportSheetOpen(true);
+                          } else {
+                            setDesktopExportMenuOpen((prev) => !prev);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 text-xs font-semibold text-[#D7E2E7] hover:text-[#F8FAFC] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.12] hover:border-[#2BB3C0]/55 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {exportingFormat ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                        ) : exportFeedback ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="hidden sm:inline">
+                          {exportFeedback || 'Export'}
+                        </span>
+                      </button>
+
+                      <AnimatePresence>
+                        {desktopExportMenuOpen && (
+                          <motion.div
+                            role="menu"
+                            data-testid="studio-export-menu"
+                            aria-label="Export script formats"
+                            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                            className={`hidden md:block absolute right-0 mt-2 w-80 max-h-[78vh] overflow-y-auto bg-[#0D1418] border border-white/[0.14] rounded-xl shadow-2xl p-2 space-y-2 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
+                          >
+                            <div className="px-2 pt-1 pb-0.5 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono uppercase tracking-wider text-[#7A919D]">
+                                Download Script
+                              </span>
+                              <span className="text-[10px] font-mono text-[#5B707B]">
+                                {activeScript.timeline?.length || 0} beats
+                              </span>
+                            </div>
+
+                            <div className="space-y-1">
+                              {(
+                                [
+                                  {
+                                    fmt: 'md' as const,
+                                    label: 'Markdown',
+                                    ext: '.md',
+                                    desc: 'Notion, Obsidian & clean docs',
+                                    accent: 'text-[#7DE3ED] border-[#2BB3C0]/35 bg-[#2BB3C0]/10',
+                                  },
+                                  {
+                                    fmt: 'txt' as const,
+                                    label: 'Plain Text',
+                                    ext: '.txt',
+                                    desc: 'Clean notes & teleprompter copy',
+                                    accent: 'text-[#F5B153] border-[#E89D3C]/35 bg-[#E89D3C]/10',
+                                  },
+                                  {
+                                    fmt: 'pdf' as const,
+                                    label: 'Production PDF',
+                                    ext: '.pdf',
+                                    desc: 'Print-ready table & lighting notes',
+                                    accent: 'text-[#FCA5A5] border-[#F87171]/30 bg-[#F87171]/10',
+                                  },
+                                  {
+                                    fmt: 'docx' as const,
+                                    label: 'Word Document',
+                                    ext: '.docx',
+                                    desc: 'Editable doc for clients & teams',
+                                    accent: 'text-[#93C5FD] border-[#60A5FA]/30 bg-[#60A5FA]/10',
+                                  },
+                                  {
+                                    fmt: 'json' as const,
+                                    label: 'Structured JSON',
+                                    ext: '.json',
+                                    desc: 'Full data backup & automations',
+                                    accent: 'text-[#C4B5FD] border-[#A78BFA]/30 bg-[#A78BFA]/10',
+                                  },
+                                ]
+                              ).map((item) => {
+                                const isBusy = exportingFormat === item.fmt;
+                                return (
+                                  <button
+                                    key={item.fmt}
+                                    type="button"
+                                    role="menuitem"
+                                    data-testid={`export-format-${item.fmt}`}
+                                    disabled={Boolean(exportingFormat)}
+                                    onClick={() => void handleDownloadExport(item.fmt)}
+                                    className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-semibold text-[#F1F5F6]">
+                                        {item.label}
+                                      </div>
+                                      <div className="text-[11px] text-[#7D939E] truncate">
+                                        {item.desc}
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`inline-flex items-center justify-center min-w-[46px] px-2 py-0.5 rounded-md border font-mono text-[10.5px] font-semibold shrink-0 ${item.accent}`}
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                                      ) : (
+                                        item.ext
+                                      )}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="border-t border-white/[0.08] pt-2 space-y-1.5">
+                              <div className="px-2 text-[10px] font-mono uppercase tracking-wider text-[#7A919D]">
+                                Copy to Clipboard
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5 px-0.5">
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  data-testid="export-copy-md"
+                                  onClick={() => void handleCopyMarkdown()}
+                                  className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 rounded-lg border border-white/[0.1] bg-[#111B21] hover:border-[#2BB3C0]/55 text-xs font-medium text-[#E2EBEE] transition-colors cursor-pointer"
+                                >
+                                  {copiedMarkdown ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>{copiedMarkdown ? 'Copied!' : 'Markdown'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  data-testid="export-copy-txt"
+                                  onClick={() => void handleCopyPlainText()}
+                                  className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 rounded-lg border border-white/[0.1] bg-[#111B21] hover:border-[#E89D3C]/55 text-xs font-medium text-[#E2EBEE] transition-colors cursor-pointer"
+                                >
+                                  {copiedPlainText ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <FileText className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>{copiedPlainText ? 'Copied!' : 'Plain Text'}</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="border-t border-white/[0.08] pt-2 space-y-1.5">
+                              <div className="px-2 text-[10px] font-mono uppercase tracking-wider text-[#7A919D]">
+                                Editing Timeline &amp; Cloud
+                              </div>
+                              <div
+                                className={
+                                  supportsFcpxmlExport(editingSoftware)
+                                    ? 'grid grid-cols-3 gap-1 px-0.5'
+                                    : 'grid grid-cols-2 gap-1 px-0.5'
+                                }
+                              >
+                                {supportsFcpxmlExport(editingSoftware) && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => void handleDownloadExport('fcpxml')}
+                                    className="min-h-[32px] px-2 py-1 text-center text-[11px] font-mono font-medium text-[#D7E2E7] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+                                  >
+                                    .fcpxml
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => void handleDownloadExport('edl')}
+                                  className="min-h-[32px] px-2 py-1 text-center text-[11px] font-mono font-medium text-[#D7E2E7] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+                                >
+                                  .edl
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => void handleDownloadExport('srt')}
+                                  className="min-h-[32px] px-2 py-1 text-center text-[11px] font-mono font-medium text-[#D7E2E7] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+                                >
+                                  .srt
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setDesktopExportMenuOpen(false);
+                                  onOpenGoogleDocsExport(activeScript.id);
+                                }}
+                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#D7E2E7] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
+                                <span>
+                                  {activeScript.googleDocId
+                                    ? 'Manage Google Doc Link'
+                                    : 'Export to Google Docs'}
+                                </span>
+                              </button>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
                     {/* ✦ AI Menu */}
                     <div ref={aiEnhanceMenuRef} className="relative">
                       <button
@@ -3479,6 +3730,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         aria-haspopup="menu"
                         aria-expanded={aiEnhanceMenuOpen || mobileAiSheetOpen}
                         onClick={() => {
+                          setDesktopExportMenuOpen(false);
                           setMoreMenuOpen(false);
                           setNewScriptMenuOpen(false);
                           if (isMobileViewport) {
@@ -3525,6 +3777,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         aria-label="More script actions"
                         title="More actions"
                         onClick={() => {
+                          setDesktopExportMenuOpen(false);
                           setAiEnhanceMenuOpen(false);
                           setNewScriptMenuOpen(false);
                           if (isMobileViewport) {
@@ -4529,6 +4782,131 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         heightMode="tall"
       >
         {renderAiActionsContent(true)}
+      </MobileSheet>
+
+      {/* Mobile Export Script Bottom Sheet (< md) */}
+      <MobileSheet
+        open={mobileExportSheetOpen && Boolean(activeScript)}
+        onClose={() => setMobileExportSheetOpen(false)}
+        title="Export Script"
+        subtitle={activeScript?.title || 'Markdown, Plain Text, PDF, Word & JSON'}
+        overlayId="mobile-export-script-sheet"
+        testId="mobile-export-sheet"
+        heightMode="tall"
+      >
+        {activeScript && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#7A919D]">
+                Download Script
+              </div>
+              <div className="space-y-1.5">
+                {(
+                  [
+                    { fmt: 'md' as const, label: 'Markdown', ext: '.md', desc: 'Notion, Obsidian & clean docs' },
+                    { fmt: 'txt' as const, label: 'Plain Text', ext: '.txt', desc: 'Clean notes & teleprompter copy' },
+                    { fmt: 'pdf' as const, label: 'Production PDF', ext: '.pdf', desc: 'Print-ready table & lighting notes' },
+                    { fmt: 'docx' as const, label: 'Word Document', ext: '.docx', desc: 'Editable doc for clients & teams' },
+                    { fmt: 'json' as const, label: 'Structured JSON', ext: '.json', desc: 'Full data backup & automations' },
+                  ]
+                ).map((item) => (
+                  <button
+                    key={item.fmt}
+                    type="button"
+                    data-testid={`mobile-export-format-${item.fmt}`}
+                    disabled={Boolean(exportingFormat)}
+                    onClick={() => void handleDownloadExport(item.fmt)}
+                    className="w-full min-h-[52px] flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#0D1418] border border-white/[0.1] active:border-[#2BB3C0] text-left cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#F1F5F6]">{item.label}</div>
+                      <div className="text-xs text-[#8CA0AB]">{item.desc}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-md border border-[#2BB3C0]/35 bg-[#2BB3C0]/10 font-mono text-xs font-semibold text-[#7DE3ED] shrink-0">
+                      {exportingFormat === item.fmt ? '...' : item.ext}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#7A919D]">
+                Copy to Clipboard
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="mobile-export-copy-md"
+                  onClick={() => {
+                    void handleCopyMarkdown();
+                    setMobileExportSheetOpen(false);
+                  }}
+                  className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#111B21] text-sm font-semibold text-[#F1F5F6] cursor-pointer"
+                >
+                  <Copy className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
+                  <span>Markdown</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-export-copy-txt"
+                  onClick={() => {
+                    void handleCopyPlainText();
+                    setMobileExportSheetOpen(false);
+                  }}
+                  className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#111B21] text-sm font-semibold text-[#F1F5F6] cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#E89D3C]" aria-hidden="true" />
+                  <span>Plain Text</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#7A919D]">
+                Editing Timeline &amp; Cloud
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {supportsFcpxmlExport(editingSoftware) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadExport('fcpxml')}
+                    className="min-h-[44px] rounded-xl border border-white/[0.1] bg-[#0D1418] font-mono text-xs font-semibold text-[#E2EBEE] cursor-pointer"
+                  >
+                    .fcpxml
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadExport('edl')}
+                  className="min-h-[44px] rounded-xl border border-white/[0.1] bg-[#0D1418] font-mono text-xs font-semibold text-[#E2EBEE] cursor-pointer"
+                >
+                  .edl
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadExport('srt')}
+                  className="min-h-[44px] rounded-xl border border-white/[0.1] bg-[#0D1418] font-mono text-xs font-semibold text-[#E2EBEE] cursor-pointer"
+                >
+                  .srt
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileExportSheetOpen(false);
+                  onOpenGoogleDocsExport(activeScript.id);
+                }}
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#34D399]/35 bg-[#34D399]/10 text-sm font-semibold text-[#A7F3D0] cursor-pointer"
+              >
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {activeScript.googleDocId ? 'Manage Google Doc Link' : 'Export to Google Docs'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </MobileSheet>
 
       {/* Mobile ··· More Actions Bottom Sheet (< md) */}

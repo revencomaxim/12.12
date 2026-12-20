@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronDown, Flame, Loader2, RefreshCw, Sparkles, Video } from 'lucide-react';
 import type { ScriptBlueprint } from '../types/script';
 import {
   buildAdaptedViralHookCandidates,
   extractSourceReelViralHook,
 } from '../utils/reelToScriptExpressModel';
+import { GenerationStepProgress } from './GenerationStepProgress';
 
 export interface ViralHookAdaptationBarProps {
   script: ScriptBlueprint;
@@ -14,6 +16,8 @@ export interface ViralHookAdaptationBarProps {
   onRefreshHooksWithAi?: () => void;
   onStartFilmingMode?: () => void;
 }
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /**
  * Compact, collapsible Viral Hook Adaptation Lab rendered at the top of Script Studio.
@@ -28,9 +32,17 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
   onRefreshHooksWithAi,
   onStartFilmingMode,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const referenceReel = script.creativeBrief?.referenceReel || null;
   const [expanded, setExpanded] = useState<boolean>(() => Boolean(referenceReel));
   const [justAppliedId, setJustAppliedId] = useState<string | null>(null);
+
+  // Automatically expand the Hook Lab when fresh hooks are actively generating
+  useEffect(() => {
+    if (isGeneratingHooks) {
+      setExpanded(true);
+    }
+  }, [isGeneratingHooks]);
 
   const sourceSummary = useMemo(
     () => (referenceReel ? extractSourceReelViralHook(referenceReel) : null),
@@ -61,7 +73,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
     return [];
   }, [script.textHooks, script.title, script.category, referenceReel, nicheSummary]);
 
-  if (!referenceReel && hookOptions.length === 0) {
+  if (!referenceReel && hookOptions.length === 0 && !isGeneratingHooks) {
     return null;
   }
 
@@ -101,7 +113,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
             </span>
           )}
           <ChevronDown
-            className={`w-3.5 h-3.5 text-[#8D99A6] shrink-0 transition-transform ${
+            className={`w-3.5 h-3.5 text-[#8D99A6] shrink-0 transition-transform duration-200 ${
               expanded ? 'rotate-180 text-[#E89D3C]' : ''
             }`}
           />
@@ -117,11 +129,11 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
               className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg border border-white/[0.10] bg-[#0B0D10] hover:border-[#E89D3C]/45 text-[11px] font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isGeneratingHooks ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
+                <Loader2 className="w-3 h-3 animate-spin text-[#E89D3C]" />
               ) : (
                 <RefreshCw className="w-3 h-3 text-[#E89D3C]" />
               )}
-              <span>New Hooks</span>
+              <span>{isGeneratingHooks ? 'Generating…' : 'New Hooks'}</span>
             </button>
           )}
           {onStartFilmingMode && (
@@ -138,64 +150,93 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
         </div>
       </div>
 
-      {/* Collapsible Body: Source Hook Reference + 3 One-Tap Swappable Adapted Hooks */}
-      {expanded && (
-        <div className="p-3.5 space-y-3 border-t border-white/[0.06]">
-          {sourceSummary && (
-            <div className="rounded-lg bg-[#0B0D10] border border-white/[0.07] px-3 py-2 text-[12px] text-[#CBD5E1] leading-snug">
-              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mr-2">
-                Source Hook
-              </span>
-              &ldquo;{sourceSummary.originalHook}&rdquo;
-            </div>
-          )}
+      {/* Collapsible Body: Source Hook Reference + Live Step Progress + 3 One-Tap Swappable Adapted Hooks */}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            key="viral-hook-lab-body"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+            className="overflow-hidden border-t border-white/[0.06]"
+          >
+            <div className="p-3.5 space-y-3">
+              {sourceSummary && (
+                <div className="rounded-lg bg-[#0B0D10] border border-white/[0.07] px-3 py-2 text-[12px] text-[#CBD5E1] leading-snug">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mr-2">
+                    Source Hook
+                  </span>
+                  &ldquo;{sourceSummary.originalHook}&rdquo;
+                </div>
+              )}
 
-          {hookOptions.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-              {hookOptions.map((opt) => {
-                const isActive =
-                  currentBeatOneSpoken.toLowerCase() === opt.spokenHook.trim().toLowerCase();
-                const isJustApplied = justAppliedId === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`viral-hook-swap-btn-${opt.id}`}
-                    onClick={() => handleApply(opt)}
-                    className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[44px] ${
-                      isActive || isJustApplied
-                        ? 'bg-[#E89D3C]/12 border-[#E89D3C]/65'
-                        : 'bg-[#0B0D10] border-white/[0.08] hover:border-[#E89D3C]/45'
-                    }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#F5B153]">
-                        {opt.label}
-                      </div>
-                      <p className="text-[12px] text-[#F8FAFC] leading-snug line-clamp-3">
-                        &ldquo;{opt.spokenHook}&rdquo;
-                      </p>
-                    </div>
-                    <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between gap-1.5">
-                      {isActive || isJustApplied ? (
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-300">
-                          <Check className="w-3 h-3 shrink-0" />
-                          <span>Active in Beat 1</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#94A3B8]">
-                          <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" />
-                          <span>Use in Beat 1</span>
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+              {/* Animated Step Progress During Hook Generation */}
+              <GenerationStepProgress
+                flow="viral_hooks"
+                active={isGeneratingHooks}
+                variant="compact"
+              />
+
+              {hookOptions.length > 0 && (
+                <div
+                  className={`grid grid-cols-1 md:grid-cols-3 gap-2 transition-opacity duration-200 ${
+                    isGeneratingHooks ? 'opacity-45 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  {hookOptions.map((opt, idx) => {
+                    const isActive =
+                      currentBeatOneSpoken.toLowerCase() === opt.spokenHook.trim().toLowerCase();
+                    const isJustApplied = justAppliedId === opt.id;
+                    return (
+                      <motion.button
+                        key={`${opt.id}-${opt.spokenHook.slice(0, 18)}`}
+                        type="button"
+                        data-testid={`viral-hook-swap-btn-${opt.id}`}
+                        initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.24,
+                          delay: prefersReducedMotion ? 0 : idx * 0.05,
+                          ease: EASE_OUT_EXPO,
+                        }}
+                        onClick={() => handleApply(opt)}
+                        className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[44px] ${
+                          isActive || isJustApplied
+                            ? 'bg-[#E89D3C]/12 border-[#E89D3C]/65'
+                            : 'bg-[#0B0D10] border-white/[0.08] hover:border-[#E89D3C]/45'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#F5B153]">
+                            {opt.label}
+                          </div>
+                          <p className="text-[12px] text-[#F8FAFC] leading-snug line-clamp-3">
+                            &ldquo;{opt.spokenHook}&rdquo;
+                          </p>
+                        </div>
+                        <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between gap-1.5">
+                          {isActive || isJustApplied ? (
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-300">
+                              <Check className="w-3 h-3 shrink-0" />
+                              <span>Active in Beat 1</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#94A3B8]">
+                              <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                              <span>Use in Beat 1</span>
+                            </span>
+                          )}
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

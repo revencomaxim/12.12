@@ -42,6 +42,8 @@ export type FootageRealityKey =
   | 'screen_timeline'
   | 'image_notes';
 
+export type DifficultyLevelKey = 'beginner' | 'intermediate' | 'advanced';
+
 export interface BriefSparksRequest {
   profileId?: string;
   idea: string;
@@ -399,8 +401,29 @@ export interface ScriptCreativeBrief {
   endingStyle?: EndingStyleKey;
   deliveryTone?: DeliveryToneKey;
   footageReality?: FootageRealityKey;
+  difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  selectedConcept?: BriefScriptConcept | null;
+  conceptRefinementNote?: string;
   generatedAt: string;
+}
+
+export interface BriefScriptConcept {
+  id: string;
+  angleTag: string;
+  title: string;
+  premise: string;
+  openingHook: string;
+  beatOutline: string[];
+  whyItWorks: string;
+  visualHookIdea?: string;
+}
+
+export interface GenerateBriefConceptsResponse {
+  ok: boolean;
+  concepts: BriefScriptConcept[];
+  error?: string;
+  abortSource?: string;
 }
 
 export interface CompactHookBankCandidate {

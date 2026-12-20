@@ -1,5 +1,6 @@
 import type { ScriptBlueprint, TimelineBeat } from '../types/script';
 import type { ScriptCreativeBrief } from '../types/scriptBrief';
+import { getDifficultyLevelOption } from './scriptDifficultyModel';
 
 export type DesktopScriptCanvasMode = 'spoken' | 'two_column' | 'teleprompter';
 export type DesktopInspectorTab = 'brief' | 'shoot' | 'caption' | 'edit' | 'results';
@@ -138,6 +139,14 @@ export function buildCreativeBriefSummaryItems(
       key,
       label: humanizeBriefKey(key),
       value,
+    });
+  }
+  if (brief.difficultyLevel) {
+    const opt = getDifficultyLevelOption(brief.difficultyLevel);
+    items.push({
+      key: 'difficulty_level',
+      label: 'Difficulty Level',
+      value: `${opt.label} · ${opt.tagline}`,
     });
   }
   return items;

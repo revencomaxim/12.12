@@ -487,6 +487,7 @@ import {
   generateBriefQuestions,
   generateDynamicSlotSuggestions,
   generateIdeaLockedBriefSparks,
+  generateScriptConceptsFromBrief,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
   normalizeDeliveryToneKey,
@@ -494,6 +495,7 @@ import {
   normalizeFootageRealityKey,
   normalizeStoryAngleKey,
 } from './server/scriptBriefService.ts';
+import { normalizeDifficultyLevelKey } from './src/utils/scriptDifficultyModel.ts';
 import { compileStructureContract } from './server/structureCompilerService.ts';
 import { previewBlueprintInCreatorDna } from './server/blueprintPreviewService.ts';
 import { analyzeRoughCutAudio } from './server/roughCutAnalyzeService.ts';
@@ -504,6 +506,7 @@ import type {
   BriefDynamicQuestion,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  BriefScriptConcept,
   CompactHookBankCandidate,
   HookBankReferenceSummary,
   HookSelectionMode,
@@ -5010,6 +5013,215 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
     }
   });
 
+  // 3-brief-concepts. Generate 3 distinct script ideas/concepts from Full Brief before writing full script
+  app.post('/api/scripts/generate-concepts-from-brief', async (req: AuthRequest, res) => {
+    req.setTimeout(90_000);
+    res.setTimeout(90_000);
+    try {
+      const verifiedUserId = String(
+        req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+      ).trim();
+      if (!verifiedUserId) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+
+      const profileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      if (!profileId) {
+        return res.status(400).json({ ok: false, error: 'profileId is required.' });
+      }
+
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+      if (rawMode !== 'adapt_reference' && rawMode !== 'from_scratch') {
+        return res.status(400).json({
+          ok: false,
+          error: 'mode must be "adapt_reference" or "from_scratch".',
+        });
+      }
+
+      const answers =
+        body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers)
+          ? (body.answers as Record<string, string | string[]>)
+          : null;
+      const rawSubject = answers?.subject;
+      const subjectStr = Array.isArray(rawSubject)
+        ? rawSubject.map((s) => String(s || '').trim()).filter(Boolean).join(', ')
+        : typeof rawSubject === 'string'
+          ? rawSubject.trim()
+          : '';
+      if (!answers || !subjectStr) {
+        return res.status(400).json({
+          ok: false,
+          error: 'answers.subject is required to generate script ideas.',
+        });
+      }
+
+      const targetDurationSec = normalizeBriefDurationSec(body.targetDurationSec) ?? 35;
+      const referenceReel =
+        body.referenceReel &&
+        typeof body.referenceReel === 'object' &&
+        !Array.isArray(body.referenceReel)
+          ? (body.referenceReel as BriefReferenceReelInput)
+          : null;
+      const referenceBlueprint =
+        body.referenceBlueprint &&
+        typeof body.referenceBlueprint === 'object' &&
+        !Array.isArray(body.referenceBlueprint)
+          ? (body.referenceBlueprint as BriefReferenceBlueprint)
+          : null;
+      const shootStyle =
+        typeof body.shootStyle === 'string' ? body.shootStyle.trim().slice(0, 120) : undefined;
+      const extraDirection =
+        typeof body.extraDirection === 'string'
+          ? body.extraDirection.trim().slice(0, 600)
+          : undefined;
+      const rawHookMode = typeof body.hookSelectionMode === 'string' ? body.hookSelectionMode.trim() : '';
+      const hookSelectionMode: HookSelectionMode | undefined =
+        rawHookMode === 'hook_bank' ||
+        rawHookMode === 'custom' ||
+        rawHookMode === 'reference_default'
+          ? rawHookMode
+          : undefined;
+      const selectedHookBankItem =
+        body.selectedHookBankItem &&
+        typeof body.selectedHookBankItem === 'object' &&
+        !Array.isArray(body.selectedHookBankItem) &&
+        typeof (body.selectedHookBankItem as Record<string, unknown>).text === 'string'
+          ? (body.selectedHookBankItem as SelectedHookBankItem)
+          : null;
+      const rawAdditionalQuestions = Array.isArray(body.additionalQuestions)
+        ? (body.additionalQuestions.slice(0, 3) as BriefDynamicQuestion[])
+        : Array.isArray(body.dynamicQuestions)
+          ? (body.dynamicQuestions.slice(0, 3) as BriefDynamicQuestion[])
+          : undefined;
+      const dynamicAnswers: Record<string, string> | undefined =
+        body.dynamicAnswers &&
+        typeof body.dynamicAnswers === 'object' &&
+        !Array.isArray(body.dynamicAnswers)
+          ? Object.fromEntries(
+              Object.entries(body.dynamicAnswers as Record<string, unknown>)
+                .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
+                .map(([k, v]) => [k.trim().slice(0, 80), String(v).trim().slice(0, 800)])
+            )
+          : undefined;
+
+      const storyAngleKey = normalizeStoryAngleKey(body.storyAngleKey);
+      const storyAngleLabel =
+        typeof body.storyAngleLabel === 'string'
+          ? body.storyAngleLabel.trim().slice(0, 120)
+          : undefined;
+      const storyAngleAnswer =
+        typeof body.storyAngleAnswer === 'string'
+          ? body.storyAngleAnswer.trim().slice(0, 800)
+          : undefined;
+      const endingStyle = normalizeEndingStyleKey(body.endingStyle);
+      const deliveryTone = normalizeDeliveryToneKey(body.deliveryTone);
+      const footageReality = normalizeFootageRealityKey(body.footageReality);
+      const difficultyLevel = normalizeDifficultyLevelKey(body.difficultyLevel);
+      const mustIncludeLine =
+        typeof body.mustIncludeLine === 'string'
+          ? body.mustIncludeLine.trim().slice(0, 320)
+          : undefined;
+      const blueprintId =
+        typeof body.blueprintId === 'string' && body.blueprintId.trim()
+          ? body.blueprintId.trim().slice(0, 120)
+          : undefined;
+      const blueprintStructure =
+        body.blueprintStructure &&
+        typeof body.blueprintStructure === 'object' &&
+        !Array.isArray(body.blueprintStructure)
+          ? (body.blueprintStructure as BlueprintPromptStructure)
+          : null;
+      const structureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract)
+          ? (body.structureContract as StructureContract)
+          : null;
+      const avoidConceptTitles = Array.isArray(body.avoidConceptTitles)
+        ? body.avoidConceptTitles
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .slice(0, 12)
+        : undefined;
+
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const resolvedProfileId =
+        profileId && profileId !== 'default'
+          ? profileId
+          : brainIdentity.profileId || profileId;
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+
+      const outcome = await generateScriptConceptsFromBrief({
+        userId: verifiedUserId,
+        profileId: resolvedProfileId,
+        mode: rawMode as ScriptBriefMode,
+        referenceReel,
+        referenceBlueprint,
+        blueprintId,
+        blueprintStructure,
+        structureContract,
+        answers,
+        hookSelectionMode,
+        selectedHookBankItem,
+        additionalQuestions: rawAdditionalQuestions,
+        dynamicQuestions: rawAdditionalQuestions,
+        dynamicAnswers,
+        targetDurationSec,
+        shootStyle,
+        extraDirection,
+        storyAngleKey,
+        storyAngleLabel,
+        storyAngleAnswer,
+        endingStyle,
+        deliveryTone,
+        footageReality,
+        difficultyLevel,
+        mustIncludeLine,
+        avoidConceptTitles,
+        creatorDna,
+      });
+
+      return res.json({
+        ok: true,
+        concepts: outcome.concepts,
+      });
+    } catch (err) {
+      const errWithMeta = err as Error & {
+        statusCode?: number;
+        violations?: string[];
+        code?: string;
+        abortSource?: string;
+        __abortSource?: string;
+      };
+      const rawErrText = String(errWithMeta?.message || err || '');
+      const isTimeoutOrAbort =
+        errWithMeta?.statusCode === 504 ||
+        errWithMeta?.code === 'SERVER_VERTEX_TIMEOUT' ||
+        errWithMeta?.code === 'VERTEX_TIMEOUT' ||
+        errWithMeta?.abortSource === 'server-vertex-timeout' ||
+        errWithMeta?.__abortSource === 'server-vertex-timeout' ||
+        errWithMeta?.name === 'AbortError' ||
+        /this operation was aborted|timed out|deadline_exceeded|longer than expected/i.test(rawErrText);
+      if (isTimeoutOrAbort) {
+        return res.status(504).json({
+          ok: false,
+          error:
+            'Generating script ideas took longer than expected. Please click Generate Script Ideas to try again.',
+          code: 'SERVER_VERTEX_TIMEOUT',
+          abortSource: 'server-vertex-timeout',
+          retryable: true,
+        });
+      }
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
   // 3-brief-b. Generate validated DNA-adapted script from Interactive Creative Brief answers
   app.post('/api/scripts/generate-from-brief', async (req: AuthRequest, res) => {
     // Long-form 60s–90s multi-beat scripts on Vertex AI require a generous HTTP socket budget
@@ -5127,6 +5339,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       const endingStyle = normalizeEndingStyleKey(body.endingStyle);
       const deliveryTone = normalizeDeliveryToneKey(body.deliveryTone);
       const footageReality = normalizeFootageRealityKey(body.footageReality);
+      const difficultyLevel = normalizeDifficultyLevelKey(body.difficultyLevel);
       const mustIncludeLine =
         typeof body.mustIncludeLine === 'string'
           ? body.mustIncludeLine.trim().slice(0, 320)
@@ -5147,6 +5360,18 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         !Array.isArray(body.structureContract)
           ? (body.structureContract as StructureContract)
           : null;
+
+      const selectedConcept =
+        body.selectedConcept &&
+        typeof body.selectedConcept === 'object' &&
+        !Array.isArray(body.selectedConcept) &&
+        typeof (body.selectedConcept as Record<string, unknown>).title === 'string'
+          ? (body.selectedConcept as BriefScriptConcept)
+          : null;
+      const conceptRefinementNote =
+        typeof body.conceptRefinementNote === 'string'
+          ? body.conceptRefinementNote.trim().slice(0, 320)
+          : undefined;
 
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
@@ -5179,7 +5404,10 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         endingStyle,
         deliveryTone,
         footageReality,
+        difficultyLevel,
         mustIncludeLine,
+        selectedConcept,
+        conceptRefinementNote,
         creatorDna,
       });
 
