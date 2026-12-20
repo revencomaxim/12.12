@@ -24,6 +24,7 @@ export interface HeadersCreditSyncEventPayload {
   type: 'headers_sync';
   remainingCredits?: number;
   deductedCredits?: number;
+  refunded?: boolean;
   planTier?: BillingPlanTier;
 }
 
@@ -90,17 +91,21 @@ export async function syncCreditsFromResponse(res: Response): Promise<void> {
 
   const remainingCredits = parseNonNegIntHeader(res.headers.get('X-Credits-Remaining'));
   const deductedCredits = parseNonNegIntHeader(res.headers.get('X-Credits-Deducted'));
+  const refundedHeader = res.headers.get('X-Credits-Refunded');
+  const refunded = refundedHeader ? refundedHeader.trim().toLowerCase() === 'true' : undefined;
   const planTier = normalizePlanTier(res.headers.get('X-Plan-Tier'));
 
   if (
     remainingCredits !== undefined ||
     deductedCredits !== undefined ||
+    refunded === true ||
     planTier !== undefined
   ) {
     emitBillingEvent({
       type: 'headers_sync',
       ...(remainingCredits !== undefined ? { remainingCredits } : {}),
       ...(deductedCredits !== undefined ? { deductedCredits } : {}),
+      ...(refunded === true ? { refunded: true } : {}),
       ...(planTier !== undefined ? { planTier } : {}),
     });
   }

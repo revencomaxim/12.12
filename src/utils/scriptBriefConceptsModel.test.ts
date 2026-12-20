@@ -154,3 +154,26 @@ test('sanitizeAvoidConceptTitles deduplicates and caps previous concept titles',
   ]);
   assert.deepEqual(titles, ['Idea One', 'Idea Two', 'Idea Three']);
 });
+
+test('normalizeBriefScriptConcepts tolerates markdown fences, wrapped ideas payloads, snake_case fields, and string beat outlines', () => {
+  const fenced = '```json\n' + JSON.stringify({
+    data: {
+      ideas: [
+        {
+          angle_tag: 'Contrarian Proof',
+          concept_title: 'Why 24fps Looks Soft Without Shutter Control',
+          core_premise: 'Shows side-by-side 180-degree shutter footage versus auto shutter on a bright street.',
+          opening_hook: 'Your 4K camera looks like a phone because of one hidden setting.',
+          beat_outline: '1. Show jittery street clip\n2. Lock 1/50 shutter with ND filter\n3. Reveal final cinematic motion blur',
+          why_it_works: 'Visual side-by-side comparison hooks camera creators immediately.',
+        },
+      ],
+    },
+  }) + '\n```';
+
+  const result = normalizeBriefScriptConcepts(fenced);
+  assert.equal(result.concepts.length, 1);
+  assert.equal(result.concepts[0].title, 'Why 24fps Looks Soft Without Shutter Control');
+  assert.equal(result.concepts[0].angleTag, 'Contrarian Proof');
+  assert.equal(result.concepts[0].beatOutline.length, 3);
+});

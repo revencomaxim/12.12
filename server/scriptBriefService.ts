@@ -49,6 +49,7 @@ import type {
 } from '../src/types/script.ts';
 import {
   formatSelectedConceptPromptBlock,
+  extractRawConceptCandidates,
   normalizeBriefScriptConcepts,
   sanitizeAvoidConceptTitles,
 } from '../src/utils/scriptBriefConceptsModel.ts';
@@ -3861,42 +3862,115 @@ export async function generateScriptConceptsFromBrief(
     task: 'script-generate',
     prompt: basePrompt,
     responseSchema,
-    maxOutputTokens: 3072,
+    maxOutputTokens: 4096,
     timeoutMs: 45_000,
   });
 
-  let normalized = normalizeBriefScriptConcepts(rawAttempt1?.concepts, normalizeOpts);
+  const mergeUniqueConcepts = (
+    existing: BriefScriptConcept[],
+    incoming: BriefScriptConcept[]
+  ): BriefScriptConcept[] => {
+    const merged: BriefScriptConcept[] = [];
+    const seenTitles = new Set<string>();
+    const seenHooks = new Set<string>();
+    for (const item of [...existing, ...incoming]) {
+      const tk = item.title.trim().toLowerCase();
+      const hk = item.openingHook.trim().toLowerCase();
+      if (!tk || !hk || seenTitles.has(tk) || seenHooks.has(hk)) continue;
+      seenTitles.add(tk);
+      seenHooks.add(hk);
+      merged.push({
+        ...item,
+        id: `concept-${merged.length + 1}`,
+      });
+      if (merged.length >= 3) break;
+    }
+    return merged;
+  };
 
-  if (normalized.concepts.length < 3) {
+  let normalized = normalizeBriefScriptConcepts(
+    extractRawConceptCandidates(rawAttempt1),
+    normalizeOpts
+  );
+  let collectedConcepts = mergeUniqueConcepts([], normalized.concepts);
+  let latestRejectedReasons = [...normalized.rejectedReasons];
+
+  if (collectedConcepts.length < 3) {
+    const missingCount = 3 - collectedConcepts.length;
+    const alreadyAcceptedTitles = collectedConcepts.map((c) => `"${c.title}"`).join(', ');
     const correctivePrompt = `${basePrompt}
 
-CRITICAL RETRY — YOUR PREVIOUS OUTPUT RETURNED ONLY ${normalized.concepts.length} VALID CONCEPTS.
-ISSUES TO FIX: ${normalized.rejectedReasons.join(' | ') || 'Must return 3 distinct, concrete, non-generic concepts with clear titles, premises, hooks, and 3-beat outlines.'}
-Return EXACTLY 3 fresh, concrete, distinct concepts now.`;
+CRITICAL RETRY — YOUR PREVIOUS OUTPUT RETURNED ONLY ${collectedConcepts.length} VALID CONCEPT(S).
+${alreadyAcceptedTitles ? `ALREADY ACCEPTED (DO NOT REPEAT THESE ANGLES OR TITLES): ${alreadyAcceptedTitles}\n` : ''}ISSUES TO FIX: ${latestRejectedReasons.join(' | ') || 'Must return 3 distinct, concrete, non-generic concepts with clear titles, premises, hooks, and 3-beat outlines.'}
+Return ${collectedConcepts.length === 0 ? 'EXACTLY 3' : `at least ${missingCount} MORE (ideally 3)`} fresh, concrete, distinct concepts now as strict JSON { "concepts": [...] }.`;
 
     const rawAttempt2 = await callAi({
       task: 'script-generate',
       prompt: correctivePrompt,
       responseSchema,
       reasoningOverride: 'minimal',
-      maxOutputTokens: 3072,
+      maxOutputTokens: 4096,
       timeoutMs: 35_000,
     });
 
-    normalized = normalizeBriefScriptConcepts(rawAttempt2?.concepts, normalizeOpts);
+    const retryNormalized = normalizeBriefScriptConcepts(
+      extractRawConceptCandidates(rawAttempt2),
+      normalizeOpts
+    );
+    collectedConcepts = mergeUniqueConcepts(collectedConcepts, retryNormalized.concepts);
+    latestRejectedReasons = retryNormalized.rejectedReasons;
   }
 
-  if (normalized.concepts.length < 3) {
+  // Final lightweight repair pass ONLY if we still have < 3 valid concepts
+  if (collectedConcepts.length < 3) {
+    const missingCount = 3 - collectedConcepts.length;
+    const existingList = collectedConcepts
+      .map((c, idx) => `${idx + 1}. "${c.title}" (Hook: "${c.openingHook}")`)
+      .join('\n');
+    const repairPrompt = `${basePrompt}
+
+JSON REPAIR PASS:
+We need ${missingCount} more distinct, concrete, non-generic video concept(s) to reach 3 total.
+${existingList ? `DO NOT repeat or paraphrase these already accepted concepts:\n${existingList}\n` : ''}Every concept MUST have:
+- angleTag (short label)
+- title (concrete, >= 8 chars, no generic boilerplate)
+- premise (concrete, >= 25 chars)
+- openingHook (concrete spoken hook, >= 14 chars)
+- beatOutline (array of 3 concise beats)
+- whyItWorks (concrete rationale)
+Return strict JSON object: { "concepts": [ ... ] } with ${Math.max(missingCount, 3)} distinct concepts.`;
+
+    try {
+      const rawAttempt3 = await callAi({
+        task: 'script-generate',
+        prompt: repairPrompt,
+        responseSchema,
+        reasoningOverride: 'minimal',
+        maxOutputTokens: 3072,
+        timeoutMs: 25_000,
+      });
+      const repairNormalized = normalizeBriefScriptConcepts(
+        extractRawConceptCandidates(rawAttempt3),
+        normalizeOpts
+      );
+      collectedConcepts = mergeUniqueConcepts(collectedConcepts, repairNormalized.concepts);
+      latestRejectedReasons = repairNormalized.rejectedReasons;
+    } catch {
+      // Fall through to clean 502 below if repair pass also fails
+    }
+  }
+
+  if (collectedConcepts.length < 3) {
     const err = new Error(
       'Could not generate 3 distinct script ideas from this brief. Please try again.'
     ) as Error & { statusCode?: number; violations?: string[] };
     err.statusCode = 502;
-    err.violations = normalized.rejectedReasons;
+    err.violations = latestRejectedReasons;
     throw err;
   }
 
   return {
-    concepts: normalized.concepts.slice(0, 3),
+    concepts: collectedConcepts.slice(0, 3),
   };
 }
 

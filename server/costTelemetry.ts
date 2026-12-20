@@ -207,6 +207,26 @@ export async function runWithCostAccumulator<T>(
   return { result, accumulator: acc };
 }
 
+/**
+ * Same as `runWithCostAccumulator`, but guarantees callers receive the populated
+ * `accumulator` even when `fn` throws so refunded ledger rows still retain real
+ * incurred token / API USD cost telemetry.
+ */
+export async function runWithCostAccumulatorCapture<T>(
+  fn: (acc: ActiveCostAccumulator) => Promise<T>
+): Promise<
+  | { ok: true; result: T; accumulator: ActiveCostAccumulator }
+  | { ok: false; error: unknown; accumulator: ActiveCostAccumulator }
+> {
+  const acc = createEmptyCostAccumulator();
+  try {
+    const result = await costAccumulatorStorage.run(acc, () => fn(acc));
+    return { ok: true, result, accumulator: acc };
+  } catch (error) {
+    return { ok: false, error, accumulator: acc };
+  }
+}
+
 export function recordGeminiCostInActiveContext(params: {
   modelId: string;
   responseOrChunks?: unknown;

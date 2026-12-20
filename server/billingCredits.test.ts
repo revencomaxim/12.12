@@ -6,12 +6,17 @@ import Stripe from 'stripe';
 import {
   InMemoryCreditStore,
   InsufficientCreditsError,
+  MeteredExecutionError,
+  RefundAbuseLimitError,
   ResilientPostgresCreditStore,
+  computeAdminBillingTelemetry,
   getUserWallet,
   isPgPoolConnectionOrTenantError,
+  resetRefundAbuseGuardForTests,
   withCredits,
   type CreditStore,
 } from './creditsService.ts';
+import { recordGeminiCostInActiveContext } from './costTelemetry.ts';
 import {
   BRAIN_MAX_TOOL_STEPS_BY_TIER,
   PLAN_CATALOG,
@@ -120,7 +125,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
   const store = new InMemoryCreditStore();
   const userId = 'user_drain_test';
 
-  // Seed user with 4 monthly credits and 20 top-up credits
+  // Seed user with 4 monthly credits and 35 top-up credits
   await store.applySubscriptionState({
     userId,
     planTier: 'starter',
@@ -130,7 +135,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
     resetMonthlyCredits: true,
     nextCreditResetAt: new Date('2027-01-15T00:00:00Z'),
   });
-  // Top up +5 (on top of 15 free starter = 20 topup)
+  // Top up +5 (on top of 30 free starter = 35 topup)
   await store.grantTopupCredits({
     userId,
     credits: 5,
@@ -145,7 +150,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
 
   const before = await store.getOrCreateWallet({ userId });
   assert.equal(before.monthlyCredits, 4);
-  assert.equal(before.topupCredits, 20);
+  assert.equal(before.topupCredits, 35);
 
   // 1. Successful split drain: script_generate (5 cr) must take 4 from monthly and 1 from topup
   const { result, ledgerId } = await withCredits(
@@ -168,7 +173,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
   assert.deepEqual(result, { ok: true });
   const afterSuccess = await store.getOrCreateWallet({ userId });
   assert.equal(afterSuccess.monthlyCredits, 0);
-  assert.equal(afterSuccess.topupCredits, 19);
+  assert.equal(afterSuccess.topupCredits, 34);
 
   const ledgerRows = await store.listRecentLedgerEvents(userId, 10);
   const settledRow = ledgerRows.find((r) => r.id === ledgerId);
@@ -181,7 +186,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
   assert.equal(settledRow.inputTokens, 1200);
   assert.equal(settledRow.scrapecreatorsCalls, 1);
 
-  // 2. Failing split drain: give user 2 monthly + 19 topup, fail on visual_image_1k (5 cr) -> auto-refund exact -2 / -3!
+  // 2. Failing split drain: give user 2 monthly + 34 topup, fail on visual_image_1k (5 cr) -> auto-refund exact -2 / -3!
   await store.applySubscriptionState({
     userId,
     planTier: 'starter',
@@ -193,7 +198,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
   });
   const preFail = await store.getOrCreateWallet({ userId });
   assert.equal(preFail.monthlyCredits, 2);
-  assert.equal(preFail.topupCredits, 19);
+  assert.equal(preFail.topupCredits, 34);
 
   await assert.rejects(
     () =>
@@ -210,7 +215,7 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
 
   const postFail = await store.getOrCreateWallet({ userId });
   assert.equal(postFail.monthlyCredits, 2, 'Exact monthly_delta must be refunded');
-  assert.equal(postFail.topupCredits, 19, 'Exact topup_delta must be refunded');
+  assert.equal(postFail.topupCredits, 34, 'Exact topup_delta must be refunded');
 
   const postFailLedger = await store.listRecentLedgerEvents(userId, 5);
   assert.equal(postFailLedger[0].status, 'refunded');
@@ -222,9 +227,9 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
     () =>
       withCredits(
         { userId: 'low_balance_user' },
-        'visual_image_2k', // 15 cr ok? wait: new user has 15 topup, so drain 1 first
+        'visual_image_2k',
         async () => 'should not run',
-        { store, requiredCredits: 16 }
+        { store, requiredCredits: 31 }
       ),
     (err: unknown) => {
       assert.ok(err instanceof InsufficientCreditsError);
@@ -232,8 +237,8 @@ test('withCredits drains monthly_credits BEFORE topup_credits, settles telemetry
       assert.deepEqual(err.toResponseBody(), {
         code: 'INSUFFICIENT_CREDITS',
         actionKey: 'visual_image_2k',
-        requiredCredits: 16,
-        remainingCredits: 15,
+        requiredCredits: 31,
+        remainingCredits: 30,
         planTier: 'free',
         nextResetAt: null,
       });
@@ -267,7 +272,7 @@ test('Owner bypass never fails with 402 while still recording settled ledger tel
 
     const wallet = await getUserWallet({ userId, email: 'owner@youtumax.com', store });
     assert.equal(wallet.isUnlimitedOwner, true);
-    assert.equal(wallet.topupCredits, 15, 'Owner balance should not be drained');
+    assert.equal(wallet.topupCredits, 30, 'Owner balance should not be drained');
 
     const rows = await store.listRecentLedgerEvents(userId, 5);
     const settled = rows.find((r) => r.id === ledgerId);
@@ -317,12 +322,12 @@ test('Lazy monthly reset refills yearly subscriber monthly_credits when next_cre
     now: new Date('2026-02-10T10:00:00.000Z'),
   });
   assert.equal(midMonth.monthlyCredits, 10);
-  assert.equal(midMonth.topupCredits, 15);
+  assert.equal(midMonth.topupCredits, 30);
 
   // Cross Feb 15 -> lazy reset must refill to 450 and advance next reset to Mar 15
   const afterReset = await store.getOrCreateWallet({ userId, now: feb16 });
   assert.equal(afterReset.monthlyCredits, 450);
-  assert.equal(afterReset.topupCredits, 15);
+  assert.equal(afterReset.topupCredits, 30);
   assert.equal(afterReset.nextCreditResetAt, '2026-03-15T12:00:00.000Z');
 
   // If subscription becomes past_due, next_credit_reset_at is cleared and no refill occurs
@@ -347,7 +352,7 @@ test('Lazy monthly reset refills yearly subscriber monthly_credits when next_cre
     now: new Date('2026-03-20T12:00:00.000Z'),
   });
   assert.equal(afterPastDue.monthlyCredits, 50, 'past_due subscription must not receive lazy refill');
-  assert.equal(afterPastDue.topupCredits, 15);
+  assert.equal(afterPastDue.topupCredits, 30);
 });
 
 test('Stripe webhook verifies raw signature (400 on invalid), deduplicates replays (grants strictly ONCE), handles subscription lifecycle, and gates automatic_tax', async () => {
@@ -510,8 +515,8 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     const walletAfterTopup = await store.getOrCreateWallet({ userId: 'creator_1' });
     assert.equal(
       walletAfterTopup.topupCredits,
-      265,
-      '15 starter + 250 topup = 265 strictly once (replay must NOT double-grant)'
+      280,
+      '30 starter + 250 topup = 280 strictly once (replay must NOT double-grant)'
     );
 
     // 4. invoice.paid activates Pro subscription and sets monthly_credits = 450
@@ -555,7 +560,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     assert.equal(walletAfterSub.subscriptionStatus, 'active');
     assert.equal(walletAfterSub.monthlyCredits, 450);
     assert.equal(walletAfterSub.monthlyCreditCap, 450);
-    assert.equal(walletAfterSub.topupCredits, 265);
+    assert.equal(walletAfterSub.topupCredits, 280);
     assert.ok(walletAfterSub.nextCreditResetAt);
 
     // 5. customer.subscription.updated upgrades Pro -> Studio cleanly from fresh retrieve
@@ -603,7 +608,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     assert.equal(walletAfterUpgrade.planTier, 'studio');
     assert.equal(walletAfterUpgrade.billingInterval, 'yearly');
     assert.equal(walletAfterUpgrade.monthlyCreditCap, 1300);
-    assert.equal(walletAfterUpgrade.topupCredits, 265);
+    assert.equal(walletAfterUpgrade.topupCredits, 280);
 
     // 5b. invoice.payment_failed sets past_due, clears nextCreditResetAt, and preserves topup_credits
     const invoiceFailedEvent = {
@@ -641,7 +646,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     const walletAfterFail = await store.getOrCreateWallet({ userId: 'creator_1' });
     assert.equal(walletAfterFail.subscriptionStatus, 'past_due');
     assert.equal(walletAfterFail.nextCreditResetAt, null);
-    assert.equal(walletAfterFail.topupCredits, 265);
+    assert.equal(walletAfterFail.topupCredits, 280);
 
     // 5c. Portal works now that stripeCustomerId is linked
     const portalRes = await fetch(`${srv.baseUrl}/api/billing/portal`, {
@@ -690,7 +695,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     assert.equal(walletAfterDelete.monthlyCreditCap, 0);
     assert.equal(
       walletAfterDelete.topupCredits,
-      265,
+      280,
       'topup_credits MUST be preserved when subscription is deleted'
     );
 
@@ -706,8 +711,8 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     };
     assert.equal(statusJson.wallet.planTier, 'free');
     assert.equal(statusJson.wallet.monthlyCredits, 0);
-    assert.equal(statusJson.wallet.topupCredits, 265);
-    assert.equal(statusJson.wallet.totalCredits, 265);
+    assert.equal(statusJson.wallet.topupCredits, 280);
+    assert.equal(statusJson.wallet.totalCredits, 280);
     assert.equal(statusJson.catalog.currency, 'eur');
     assert.equal(statusJson.automaticTaxEnabled, false);
   } finally {
@@ -768,7 +773,7 @@ test('ResilientPostgresCreditStore falls back to Supabase RPC store on ENOTFOUND
 
   const wallet1 = await resilient.getOrCreateWallet({ userId: 'resilient_user_1' });
   assert.equal(wallet1.userId, 'resilient_user_1');
-  assert.equal(wallet1.topupCredits, 15);
+  assert.equal(wallet1.topupCredits, 30);
   assert.equal(primaryCalls, 1);
   assert.equal(fallbackActivations, 1);
 
@@ -778,7 +783,7 @@ test('ResilientPostgresCreditStore falls back to Supabase RPC store on ENOTFOUND
     actionKey: 'brain_turn',
     requiredCredits: 3,
   });
-  assert.equal(reserve.wallet.topupCredits, 12);
+  assert.equal(reserve.wallet.topupCredits, 27);
   assert.equal(primaryCalls, 1, 'Subsequent calls must stay on latched fallback store');
 
   // Case 2: ENOTFOUND also falls back cleanly
@@ -795,7 +800,7 @@ test('ResilientPostgresCreditStore falls back to Supabase RPC store on ENOTFOUND
   const resilient2 = new ResilientPostgresCreditStore(enotfoundPrimary, () => fallbackStore2);
   const wallet2 = await resilient2.getOrCreateWallet({ userId: 'resilient_user_2' });
   assert.equal(wallet2.userId, 'resilient_user_2');
-  assert.equal(wallet2.totalCredits, 15);
+  assert.equal(wallet2.totalCredits, 30);
 
   // Case 3: InsufficientCreditsError is NEVER swallowed or rerouted
   const insufficientPrimary = new Proxy({} as CreditStore, {
@@ -920,4 +925,101 @@ test('/api/billing/status, /api/billing/checkout, and /api/billing/portal never 
     setSupabaseTokenVerifierForTests(null);
     await srv.close();
   }
+});
+
+test('New free wallet starts at 30 cr; soft failure inside withCredits refunds credits while preserving USD cost telemetry; refund circuit breaker blocks 5th failure in 15m', async () => {
+  resetRefundAbuseGuardForTests();
+  const store = new InMemoryCreditStore();
+  const userId = 'free_refund_shield_user';
+
+  // 1. New free wallet starts with 30 lifetime starter credits
+  const initialWallet = await getUserWallet({ userId, store });
+  assert.equal(initialWallet.planTier, 'free');
+  assert.equal(initialWallet.monthlyCredits, 0);
+  assert.equal(initialWallet.topupCredits, 30);
+  assert.equal(initialWallet.totalCredits, 30);
+
+  // 2. Soft AI failure (< 3 ideas) throws MeteredExecutionError inside withCredits:
+  //    refunds exact credits, sets X-Credits-Remaining + X-Credits-Refunded: true,
+  //    and preserves incurred USD token cost on the refunded ledger row + admin telemetry!
+  const capturedHeaders = new Map<string, string>();
+  const mockRes = {
+    headersSent: false,
+    setHeader(k: string, v: string) {
+      capturedHeaders.set(k.toLowerCase(), String(v));
+    },
+  } as unknown as express.Response;
+
+  let executorRuns = 0;
+  const runFailingGeneration = () =>
+    withCredits(
+      { userId },
+      'script_quick_rewrite',
+      async () => {
+        executorRuns += 1;
+        recordGeminiCostInActiveContext({
+          modelId: 'gemini-3.8-flash',
+          usage: { inputTokens: 10_000, cachedTokens: 0, outputTokens: 2_000 },
+        });
+        throw new MeteredExecutionError({
+          message: 'Could not generate 3 distinct script ideas from this brief.',
+          httpStatus: 502,
+          code: 'INSUFFICIENT_CONCEPTS',
+        });
+      },
+      { store, res: mockRes, now: new Date('2026-12-20T12:00:00.000Z') }
+    );
+
+  // First 4 failures execute, auto-refund to 30 cr, and preserve cost telemetry
+  for (let i = 0; i < 4; i += 1) {
+    capturedHeaders.clear();
+    await assert.rejects(runFailingGeneration, MeteredExecutionError);
+    assert.equal(capturedHeaders.get('x-credits-remaining'), '30');
+    assert.equal(capturedHeaders.get('x-credits-deducted'), '0');
+    assert.equal(capturedHeaders.get('x-credits-refunded'), 'true');
+  }
+  assert.equal(executorRuns, 4);
+
+  const walletAfter4Fails = await getUserWallet({ userId, store });
+  assert.equal(walletAfter4Fails.topupCredits, 30, 'All 4 failed calls must refund back to 30 cr');
+
+  const recent = await store.listRecentLedgerEvents(userId, 10);
+  const refundedRows = recent.filter((r) => r.status === 'refunded');
+  assert.equal(refundedRows.length, 4);
+  assert.equal(refundedRows[0].modelId, 'gemini-3.8-flash');
+  assert.equal(refundedRows[0].inputTokens, 10_000);
+  assert.equal(refundedRows[0].outputTokens, 2_000);
+  assert.ok(refundedRows[0].estimatedUsdCost > 0, 'Refunded row must keep real estimated_usd_cost');
+
+  const telemetry = await computeAdminBillingTelemetry({
+    store,
+    now: new Date('2026-12-20T12:05:00.000Z'),
+  });
+  assert.ok(
+    telemetry.totalEstimatedApiCostUsd > 0,
+    'Admin margin telemetry must include real API spend from refunded rows'
+  );
+
+  // 3. 5th failure within 15 minutes is blocked BEFORE reserving credits or invoking AI (HTTP 429)
+  await assert.rejects(
+    () =>
+      withCredits(
+        { userId },
+        'script_quick_rewrite',
+        async () => {
+          executorRuns += 1;
+          return 'should never run';
+        },
+        { store, now: new Date('2026-12-20T12:05:00.000Z') }
+      ),
+    (err: unknown) => {
+      assert.ok(err instanceof RefundAbuseLimitError);
+      assert.equal(err.httpStatus, 429);
+      assert.equal(err.payload.code, 'TOO_MANY_FAILED_ATTEMPTS');
+      assert.ok(err.payload.retryAfterSec > 0);
+      return true;
+    }
+  );
+  assert.equal(executorRuns, 4, '5th call within 15m MUST fail fast BEFORE invoking Vertex AI');
+  resetRefundAbuseGuardForTests();
 });

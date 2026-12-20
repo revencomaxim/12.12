@@ -4,48 +4,61 @@ export interface GenerationStepDefinition {
   id: string;
   label: string;
   detail: string;
-  /** Elapsed milliseconds at which this step becomes active */
+  /** Calm copy displayed if generation runs > 22s on this step */
+  longWaitDetail?: string;
+  /** Elapsed milliseconds at which this step becomes active (mirrors asymptotic curve thresholds) */
   startsAtMs: number;
+  /** Progress percentage threshold (0..93) at which this step becomes active */
+  minProgressPct: number;
 }
 
 export interface GenerationFlowConfig {
   kind: GenerationFlowKind;
   headline: string;
   accent: 'amber' | 'teal';
+  /** Asymptotic time constant (ms) calibrated to real median latency (~14s for 3 ideas / full script) */
   estimatedTotalMs: number;
   steps: readonly GenerationStepDefinition[];
 }
+
+export const GENERATION_LONG_WAIT_THRESHOLD_MS = 22_000;
+export const GENERATION_MAX_INFLIGHT_PCT = 93;
 
 export const GENERATION_FLOWS: Record<GenerationFlowKind, GenerationFlowConfig> = {
   brief_concepts: {
     kind: 'brief_concepts',
     headline: 'Pitching 3 Distinct Script Ideas',
     accent: 'teal',
-    estimatedTotalMs: 9500,
+    estimatedTotalMs: 14_000,
     steps: [
       {
         id: 'dna_brief',
         label: 'Reading Creator DNA & Brief',
         detail: 'Aligning voice tone, target length, and chosen complexity level.',
         startsAtMs: 0,
+        minProgressPct: 0,
       },
       {
         id: 'viral_structure',
         label: 'Mapping Viral Structure & Hooks',
         detail: 'Analyzing pacing beats and 3-second scroll-stop openers.',
-        startsAtMs: 2100,
+        startsAtMs: 3000,
+        minProgressPct: 18,
       },
       {
         id: 'diverge_concepts',
         label: 'Diverging 3 Distinct Concepts',
         detail: 'Building contrasting angles so you can choose the strongest direction.',
-        startsAtMs: 4600,
+        startsAtMs: 10200,
+        minProgressPct: 48,
       },
       {
         id: 'polish_pitches',
         label: 'Filtering Clichés & Sharpening Hooks',
         detail: 'Trimming generic phrasing and finalizing beat outlines.',
-        startsAtMs: 7400,
+        longWaitDetail: 'Finalizing hooks & quality check...',
+        startsAtMs: 25500,
+        minProgressPct: 78,
       },
     ],
   },
@@ -53,31 +66,36 @@ export const GENERATION_FLOWS: Record<GenerationFlowKind, GenerationFlowConfig> 
     kind: 'full_script',
     headline: 'Writing Your Full Production Script',
     accent: 'amber',
-    estimatedTotalMs: 12000,
+    estimatedTotalMs: 14_000,
     steps: [
       {
         id: 'lock_direction',
         label: 'Locking Chosen Direction & Hook',
         detail: 'Anchoring your selected concept, story arc, and complexity tier.',
         startsAtMs: 0,
+        minProgressPct: 0,
       },
       {
         id: 'write_spoken',
         label: 'Drafting Beat-by-Beat Spoken Lines',
         detail: 'Writing natural camera-ready dialogue paced to your target runtime.',
-        startsAtMs: 2600,
+        startsAtMs: 3000,
+        minProgressPct: 18,
       },
       {
         id: 'visual_audio_cues',
         label: 'Layering Visual, B-Roll & Cut Cues',
         detail: 'Pairing every beat with framing notes, on-screen text, and cut rhythm.',
-        startsAtMs: 6000,
+        startsAtMs: 10200,
+        minProgressPct: 48,
       },
       {
         id: 'quality_gate',
         label: 'Running Director Quality Gate',
         detail: 'Checking spoken word budget, hook punch, and caption payoff.',
-        startsAtMs: 9200,
+        longWaitDetail: 'Finalizing hooks & quality check...',
+        startsAtMs: 25500,
+        minProgressPct: 78,
       },
     ],
   },
@@ -85,25 +103,29 @@ export const GENERATION_FLOWS: Record<GenerationFlowKind, GenerationFlowConfig> 
     kind: 'viral_hooks',
     headline: 'Crafting Fresh Viral Hooks',
     accent: 'amber',
-    estimatedTotalMs: 6500,
+    estimatedTotalMs: 10_000,
     steps: [
       {
         id: 'scan_script',
         label: 'Scanning Script Angle & DNA',
         detail: 'Reading Beat 1 context, topic tension, and creator tone.',
         startsAtMs: 0,
+        minProgressPct: 0,
       },
       {
         id: 'draft_styles',
         label: 'Drafting Scroll-Stop Hook Styles',
         detail: 'Writing Curiosity Gap, Contrarian, Story, and Proof variations.',
-        startsAtMs: 2000,
+        startsAtMs: 3600,
+        minProgressPct: 28,
       },
       {
         id: 'rank_punch',
         label: 'Sharpening 3-Second Retention',
         detail: 'Tightening word count for instant mobile legibility.',
-        startsAtMs: 4300,
+        longWaitDetail: 'Finalizing hooks & quality check...',
+        startsAtMs: 12000,
+        minProgressPct: 65,
       },
     ],
   },
@@ -134,20 +156,52 @@ export function computeGenerationStepIndex(
 }
 
 /**
- * Returns an asymptotic progress percentage (8% to 94%) while active,
- * smoothly climbing across the expected duration without ever stalling harshly at 100% prematurely.
+ * Derives the 0-based active step index cleanly from the asymptotic progress percentage
+ * (Step 1: 0-18%, Step 2: 18-48%, Step 3: 48-78%, Step 4: 78-93%).
+ */
+export function computeGenerationStepIndexFromProgress(
+  progressPct: number,
+  steps: readonly GenerationStepDefinition[],
+  elapsedMs = 0
+): number {
+  if (!steps.length) return 0;
+  const safePct = Math.max(0, Number.isFinite(progressPct) ? progressPct : 0);
+  // Once past the long-wait threshold (>22s), advance cleanly to the final step with calm copy
+  if (elapsedMs > GENERATION_LONG_WAIT_THRESHOLD_MS) {
+    return steps.length - 1;
+  }
+  let activeIndex = 0;
+  for (let i = 0; i < steps.length; i += 1) {
+    if (safePct >= steps[i].minProgressPct) {
+      activeIndex = i;
+    } else {
+      break;
+    }
+  }
+  return activeIndex;
+}
+
+/**
+ * Latency-calibrated asymptotic progress curve:
+ * `Math.min(93, Math.round(93 * (1 - Math.exp(-elapsedSec / tauSec))))`
+ * with default `tauSec = 14` (14,000ms) so:
+ * - t = 3s  -> ~18% (<= 25%, never front-loaded)
+ * - t = 18s -> ~67% (smoothly pacing real ~15-20s LLM latency)
+ * - never exceeds 93% while in flight; snaps to 100% ONLY when `completed === true`.
  */
 export function computeGenerationProgressPct(
   elapsedMs: number,
-  estimatedTotalMs: number
+  estimatedTotalMs = 14_000,
+  options?: { completed?: boolean }
 ): number {
-  const safeElapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
-  const safeTotal = Math.max(1000, Number.isFinite(estimatedTotalMs) ? estimatedTotalMs : 8000);
-  if (safeElapsed === 0) return 8;
-  const ratio = safeElapsed / safeTotal;
-  // Smooth ease-out curve that hits ~82% at estimatedTotalMs and asymptotically approaches 94%
-  const eased = 1 - Math.exp(-1.75 * ratio);
-  return Math.min(94, Math.max(8, Math.round(8 + eased * 86)));
+  if (options?.completed) return 100;
+  const safeElapsedMs = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
+  const tauSec = Math.max(1, (Number.isFinite(estimatedTotalMs) ? estimatedTotalMs : 14_000) / 1000);
+  const elapsedSec = safeElapsedMs / 1000;
+  return Math.min(
+    GENERATION_MAX_INFLIGHT_PCT,
+    Math.max(0, Math.round(GENERATION_MAX_INFLIGHT_PCT * (1 - Math.exp(-elapsedSec / tauSec))))
+  );
 }
 
 export function formatGenerationElapsed(elapsedMs: number): string {

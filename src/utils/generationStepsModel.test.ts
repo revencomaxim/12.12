@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeGenerationProgressPct,
   computeGenerationStepIndex,
+  computeGenerationStepIndexFromProgress,
   formatGenerationElapsed,
   GENERATION_FLOWS,
   getGenerationFlowConfig,
@@ -16,38 +17,57 @@ test('getGenerationFlowConfig returns valid multi-step flows for scripts and hoo
     assert.equal(config.kind, kind);
     assert.ok(config.steps.length >= 3, `Expected at least 3 steps for ${kind}`);
     assert.equal(config.steps[0].startsAtMs, 0);
+    assert.equal(config.steps[0].minProgressPct, 0);
     for (let i = 1; i < config.steps.length; i += 1) {
       assert.ok(
         config.steps[i].startsAtMs > config.steps[i - 1].startsAtMs,
         `Steps for ${kind} must have strictly increasing startsAtMs`
       );
+      assert.ok(
+        config.steps[i].minProgressPct > config.steps[i - 1].minProgressPct,
+        `Steps for ${kind} must have strictly increasing minProgressPct`
+      );
     }
   }
 });
 
-test('computeGenerationStepIndex advances accurately across step thresholds', () => {
-  const steps = GENERATION_FLOWS.full_script.steps;
+test('computeGenerationStepIndexFromProgress maps smooth asymptotic progress across Steps 1..4', () => {
+  const steps = GENERATION_FLOWS.brief_concepts.steps;
+  assert.equal(computeGenerationStepIndexFromProgress(0, steps), 0);
+  assert.equal(computeGenerationStepIndexFromProgress(17, steps), 0);
+  assert.equal(computeGenerationStepIndexFromProgress(18, steps), 1);
+  assert.equal(computeGenerationStepIndexFromProgress(47, steps), 1);
+  assert.equal(computeGenerationStepIndexFromProgress(48, steps), 2);
+  assert.equal(computeGenerationStepIndexFromProgress(77, steps), 2);
+  assert.equal(computeGenerationStepIndexFromProgress(78, steps), 3);
+  assert.equal(computeGenerationStepIndexFromProgress(93, steps), 3);
+  // Long wait (> 22s) smoothly settles on final step
+  assert.equal(computeGenerationStepIndexFromProgress(70, steps, 23_000), 3);
+
+  // Elapsed-ms helper stays aligned
   assert.equal(computeGenerationStepIndex(-500, steps), 0);
   assert.equal(computeGenerationStepIndex(0, steps), 0);
-  assert.equal(computeGenerationStepIndex(2599, steps), 0);
-  assert.equal(computeGenerationStepIndex(2600, steps), 1);
-  assert.equal(computeGenerationStepIndex(6000, steps), 2);
-  assert.equal(computeGenerationStepIndex(9200, steps), 3);
-  assert.equal(computeGenerationStepIndex(60000, steps), steps.length - 1);
+  assert.equal(computeGenerationStepIndex(3000, steps), 1);
+  assert.equal(computeGenerationStepIndex(10200, steps), 2);
+  assert.equal(computeGenerationStepIndex(25500, steps), 3);
 });
 
-test('computeGenerationProgressPct grows monotonically and caps below 100% while in flight', () => {
-  const total = 10000;
-  const p0 = computeGenerationProgressPct(0, total);
-  const p2 = computeGenerationProgressPct(2500, total);
-  const p5 = computeGenerationProgressPct(5000, total);
-  const p10 = computeGenerationProgressPct(10000, total);
-  const p60 = computeGenerationProgressPct(60000, total);
+test('computeGenerationProgressPct follows smooth latency-calibrated asymptotic curve (tau=14s, <=25% at 3s, 65-75% at 18s, cap 93%, 100% only on completion)', () => {
+  const tauMs = GENERATION_FLOWS.brief_concepts.estimatedTotalMs; // 14_000
+  const p0 = computeGenerationProgressPct(0, tauMs);
+  const p3 = computeGenerationProgressPct(3_000, tauMs);
+  const p10 = computeGenerationProgressPct(10_000, tauMs);
+  const p18 = computeGenerationProgressPct(18_000, tauMs);
+  const p60 = computeGenerationProgressPct(60_000, tauMs);
+  const p120 = computeGenerationProgressPct(120_000, tauMs);
+  const pDone = computeGenerationProgressPct(5_000, tauMs, { completed: true });
 
-  assert.equal(p0, 8);
-  assert.ok(p2 > p0 && p5 > p2 && p10 > p5, 'Progress must increase monotonically');
-  assert.ok(p10 >= 75 && p10 <= 90, `Expected ~80% at estimated total, got ${p10}`);
-  assert.ok(p60 <= 94, `Expected progress cap <= 94%, got ${p60}`);
+  assert.equal(p0, 0);
+  assert.ok(p3 > 0 && p3 <= 25, `At t=3s progress must be <= 25% (not front-loaded), got ${p3}%`);
+  assert.ok(p18 >= 65 && p18 <= 75, `At t=18s progress must be 65-75%, got ${p18}%`);
+  assert.ok(p3 > p0 && p10 > p3 && p18 > p10 && p60 >= p18, 'Progress must increase monotonically');
+  assert.ok(p60 <= 93 && p120 <= 93, `In-flight progress must never exceed 93%, got ${p120}%`);
+  assert.equal(pDone, 100, 'Progress must snap to 100% only when completed');
 });
 
 test('formatGenerationElapsed formats elapsed ms cleanly to 1 decimal second', () => {

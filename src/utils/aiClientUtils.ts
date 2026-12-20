@@ -621,9 +621,8 @@ export async function aiFetch(
       );
     }
 
-    if (response.status === 402 || response.status === 403) {
-      void syncCreditsFromResponse(response);
-    }
+    // Always sync X-Credits-Remaining / X-Credits-Refunded / 402 / 403 on ALL non-2xx responses too
+    void syncCreditsFromResponse(response);
 
     return response;
   } finally {

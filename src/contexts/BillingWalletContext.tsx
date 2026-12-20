@@ -57,8 +57,8 @@ const DEFAULT_WALLET_STATE: Omit<
   'refreshWallet' | 'openUpgradeModal' | 'closeUpgradeModal'
 > = {
   monthlyCredits: 0,
-  topupCredits: 15,
-  totalCredits: 15,
+  topupCredits: 30,
+  totalCredits: 30,
   monthlyCreditCap: 0,
   planTier: 'free',
   billingInterval: 'none',
@@ -189,14 +189,24 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
             event.remainingCredits !== undefined ? event.remainingCredits : prev.totalCredits;
           const deducted = event.deductedCredits ?? 0;
 
-          if (nextPlanTier !== prev.planTier || deducted > 0) {
+          if (
+            nextPlanTier !== prev.planTier ||
+            deducted > 0 ||
+            event.refunded === true ||
+            (event.remainingCredits !== undefined && event.remainingCredits !== prev.totalCredits)
+          ) {
             shouldBackgroundSync = true;
           }
 
           // Optimistically drain monthly first, then topup, for instant 0ms UI fidelity
           let nextMonthly = prev.monthlyCredits;
           let nextTopup = prev.topupCredits;
-          if (deducted > 0 && !prev.isUnlimitedOwner) {
+          if (event.refunded === true && event.remainingCredits !== undefined && !prev.isUnlimitedOwner) {
+            const deltaBack = event.remainingCredits - prev.totalCredits;
+            if (deltaBack > 0) {
+              nextTopup = Math.max(0, nextTopup + deltaBack);
+            }
+          } else if (deducted > 0 && !prev.isUnlimitedOwner) {
             const monthlyDrain = Math.min(nextMonthly, deducted);
             const topupDrain = deducted - monthlyDrain;
             nextMonthly = Math.max(0, nextMonthly - monthlyDrain);

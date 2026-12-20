@@ -309,3 +309,45 @@ test('AdminBillingTelemetryCard strictly refuses to render or fetch when isUnlim
   assert.match(cardSource, /if\s*\(\s*!wallet\.isUnlimitedOwner\s*\)\s*\{?\s*return\s+null/);
   assert.match(cardSource, /if\s*\(\s*!wallet\.isUnlimitedOwner\s*\)\s*return;/);
 });
+
+test('syncCreditsFromResponse syncs restored balance and refunded=true on 502 error responses', async () => {
+  const restore = installMinimalWindowBus();
+  const received: BillingClientEvent[] = [];
+  const unsub = subscribeBillingEvents((detail) => received.push(detail));
+
+  try {
+    const response = new Response(
+      JSON.stringify({
+        ok: false,
+        error: 'Could not generate 3 distinct script ideas.',
+        refunded: true,
+        refundNotice: 'No credits were charged.',
+      }),
+      {
+        status: 502,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Credits-Remaining': '30',
+          'X-Credits-Deducted': '0',
+          'X-Credits-Refunded': 'true',
+          'X-Plan-Tier': 'free',
+        },
+      }
+    );
+
+    await syncCreditsFromResponse(response);
+
+    assert.equal(received.length, 1);
+    assert.deepEqual(received[0], {
+      type: 'headers_sync',
+      remainingCredits: 30,
+      deductedCredits: 0,
+      refunded: true,
+      planTier: 'free',
+    });
+    assert.equal(response.bodyUsed, false);
+  } finally {
+    unsub();
+    restore();
+  }
+});

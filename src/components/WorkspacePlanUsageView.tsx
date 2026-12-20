@@ -124,10 +124,10 @@ const FALLBACK_EUR_PLANS: PublicPlanItem[] = [
   {
     tier: 'free',
     name: 'Free',
-    tagline: 'Try YouTuMax with 15 one-time starter credits — no card required.',
+    tagline: 'Try YouTuMax with 30 one-time starter credits — no card required.',
     currency: 'eur',
     monthlyCredits: 0,
-    starterLifetimeCredits: 15,
+    starterLifetimeCredits: 30,
     brainMaxToolSteps: 1,
     monthlyPriceCents: 0,
     yearlyPriceCents: 0,
@@ -137,7 +137,7 @@ const FALLBACK_EUR_PLANS: PublicPlanItem[] = [
     monthlyConfigured: true,
     yearlyConfigured: true,
     highlights: [
-      '15 one-time starter credits (never expire)',
+      '30 one-time starter credits (never expire)',
       'Brain V2 up to 1 tool step per turn',
       'Upgrade or buy credit packs anytime',
     ],

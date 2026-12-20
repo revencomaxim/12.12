@@ -319,17 +319,20 @@ export function createVisualStudioRouter(
     } catch (err) {
       if (sendBillingGuardError(res, err)) return;
       const msg = err instanceof Error ? err.message : String(err);
+      const refunded = res.getHeader('X-Credits-Refunded') === 'true';
       if (msg === 'AI_ART_DIRECTOR_TIMEOUT' || controller.signal.aborted) {
         return res.status(504).json({
           ok: false,
           code: 'AI_TIMEOUT',
           error: 'AI Art Director timed out. Please try again.',
+          ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
         });
       }
       return res.status(502).json({
         ok: false,
         code: 'AI_ART_DIRECTOR_FAILED',
         error: sanitizeAiErrorMessageForUi(err),
+        ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
       });
     } finally {
       clearTimeout(timer);
@@ -445,10 +448,12 @@ export function createVisualStudioRouter(
       });
     } catch (err) {
       if (sendBillingGuardError(res, err)) return;
+      const refunded = res.getHeader('X-Credits-Refunded') === 'true';
       return res.status(502).json({
         ok: false,
         code: 'VISUAL_IMAGE_FAILED',
         error: sanitizeAiErrorMessageForUi(err),
+        ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
       });
     }
   });

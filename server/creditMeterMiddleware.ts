@@ -10,6 +10,7 @@ import {
 } from './costTelemetry.ts';
 import {
   PlanUpgradeRequiredError,
+  applyCreditRefundResponseHeaders,
   applyCreditResponseHeaders,
   getCreditStore,
   getUserWallet,
@@ -24,6 +25,10 @@ import {
   type ReserveCreditsResult,
 } from './creditsService.ts';
 import type { CreditActionKey, PlanTier } from './planCatalog.ts';
+import {
+  assertWithinRefundAbuseLimit,
+  recordRefundedFailure,
+} from './refundAbuseGuard.ts';
 
 export type RouteCreditPolicy =
   | {
@@ -203,6 +208,97 @@ function normalizeRouteKey(req: AuthRequest): string {
   return `${method} ${cleanPath}`;
 }
 
+/**
+ * Cheap synchronous payload validation BEFORE reserving credits or calling Vertex AI
+ * so obviously malformed requests return HTTP 400 at $0 API cost.
+ */
+function validateMeteredRequestBeforeReservation(
+  routeKey: string,
+  body: Record<string, unknown>
+): string | null {
+  if (
+    routeKey === 'POST /api/scripts/generate-concepts-from-brief' ||
+    routeKey === 'POST /api/scripts/generate-from-brief'
+  ) {
+    const profileId = typeof body.profileId === 'string' ? body.profileId.trim() : '';
+    if (!profileId) return 'profileId is required.';
+    const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+    if (rawMode !== 'adapt_reference' && rawMode !== 'from_scratch') {
+      return 'mode must be "adapt_reference" or "from_scratch".';
+    }
+    const answers =
+      body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers)
+        ? (body.answers as Record<string, unknown>)
+        : null;
+    const rawSubject = answers?.subject;
+    const subjectStr = Array.isArray(rawSubject)
+      ? rawSubject.map((s) => String(s || '').trim()).filter(Boolean).join(', ')
+      : typeof rawSubject === 'string'
+        ? rawSubject.trim()
+        : '';
+    if (!answers || !subjectStr) {
+      return 'answers.subject is required.';
+    }
+    if (subjectStr.length > 4000) {
+      return 'answers.subject exceeds maximum length (4000 characters).';
+    }
+  }
+
+  return null;
+}
+
+const ALLOWED_ERROR_RESPONSE_KEYS = new Set([
+  'ok',
+  'error',
+  'message',
+  'code',
+  'violations',
+  'retryAfterSec',
+  'retryAfterSeconds',
+  'abortSource',
+  'actionKey',
+  'requiredCredits',
+  'remainingCredits',
+  'planTier',
+  'nextResetAt',
+  'feature',
+  'requiredPlan',
+]);
+
+/**
+ * Zero-Data-on-Refund sanitizer: guarantees refunded HTTP 4xx/5xx error bodies
+ * NEVER leak partial generated scripts, concepts, images, or ideas while always
+ * including `{ refunded: true, refundNotice: 'No credits were charged.' }`.
+ */
+function sanitizeRefundedErrorPayload(payload: unknown): Record<string, unknown> {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    const src = payload as Record<string, unknown>;
+    const clean: Record<string, unknown> = { ok: false };
+    for (const [k, v] of Object.entries(src)) {
+      if (ALLOWED_ERROR_RESPONSE_KEYS.has(k) && v !== undefined) {
+        clean[k] = v;
+      }
+    }
+    if (!clean.error) {
+      clean.error =
+        typeof clean.message === 'string' && clean.message
+          ? clean.message
+          : 'Generation failed. Please try again.';
+    }
+    clean.refunded = true;
+    clean.refundNotice = 'No credits were charged.';
+    return clean;
+  }
+
+  const msg = typeof payload === 'string' && payload.trim() ? payload.trim() : 'Generation failed. Please try again.';
+  return {
+    ok: false,
+    error: msg,
+    refunded: true,
+    refundNotice: 'No credits were charged.',
+  };
+}
+
 export function createCreditMeterMiddleware(options: { store?: CreditStore } = {}) {
   return async (req: MeteredAuthRequest, res: Response, next: NextFunction) => {
     const routeKey = normalizeRouteKey(req);
@@ -297,16 +393,28 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       return;
     }
 
-    // 2. Determine concrete actionKey & enforce Free-tier feature blocks BEFORE reserving
-    let actionKey: CreditActionKey;
-    let isVisualImageCharge = false;
-    let resolvedImageTier: '1k' | '2k' = '1k';
+    // 2. Cheap synchronous input validation BEFORE reserving credits or touching AI ($0 cost)
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
       string,
       unknown
     >;
+    const validationErr = validateMeteredRequestBeforeReservation(routeKey, body);
+    if (validationErr) {
+      return res.status(400).json({ ok: false, error: validationErr });
+    }
+
+    // 3. Anti-abuse refund circuit breaker + Free-tier feature blocks BEFORE reserving credits
+    let actionKey: CreditActionKey;
+    let isVisualImageCharge = false;
+    let resolvedImageTier: '1k' | '2k' = '1k';
+    const emailOwnerBypass = isOwnerUnlimitedEmail(email);
 
     try {
+      assertWithinRefundAbuseLimit({
+        userId,
+        isUnlimitedOwner: emailOwnerBypass,
+      });
+
       if (
         policy.mode === 'visual_image' ||
         (policy.mode === 'board_chat_dynamic' && body.toolMode === 'create-image')
@@ -314,7 +422,7 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         const wallet = await getUserWallet({ userId, email, store });
         const resolved = resolveVisualImageActionAndGuard({
           planTier: wallet.planTier,
-          isUnlimitedOwner: wallet.isUnlimitedOwner || isOwnerUnlimitedEmail(email),
+          isUnlimitedOwner: wallet.isUnlimitedOwner || emailOwnerBypass,
           model: body.model ?? body.imageModel,
           resolution: body.resolution,
           imageSize: body.imageSize,
@@ -329,7 +437,7 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       } else {
         if (policy.blockFreeTier) {
           const wallet = await getUserWallet({ userId, email, store });
-          const isOwner = wallet.isUnlimitedOwner || isOwnerUnlimitedEmail(email);
+          const isOwner = wallet.isUnlimitedOwner || emailOwnerBypass;
           if (wallet.planTier === 'free' && !isOwner) {
             throw new PlanUpgradeRequiredError({
               code: 'PLAN_UPGRADE_REQUIRED',
@@ -344,7 +452,7 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       return next(err);
     }
 
-    // 3. Atomic credit reservation BEFORE invoking downstream route handler
+    // 4. Atomic credit reservation BEFORE invoking downstream route handler
     let reservation: ReserveCreditsResult;
     try {
       reservation = await reserveCredits({
@@ -359,10 +467,16 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       return next(err);
     }
 
-    applyCreditResponseHeaders(res, reservation);
+    const isOwner = Boolean(
+      reservation.ownerBypass || reservation.wallet.isUnlimitedOwner || emailOwnerBypass
+    );
+    const restoredTotalCredits =
+      reservation.wallet.totalCredits + Math.abs(reservation.creditsDelta);
 
     let cacheHitRefundRequested = false;
     let finalized = false;
+    let finalizationPromise: Promise<void> | null = null;
+    let currentAcc = createEmptyCostAccumulator();
 
     req.creditContext = {
       ledgerId: reservation.ledgerId,
@@ -371,15 +485,131 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         cacheHitRefundRequested = true;
         if (!res.headersSent) {
           res.setHeader('X-Credits-Deducted', '0');
-          res.setHeader(
-            'X-Credits-Remaining',
-            String(reservation.wallet.totalCredits + Math.abs(reservation.creditsDelta))
-          );
+          res.setHeader('X-Credits-Remaining', String(restoredTotalCredits));
+          res.setHeader('X-Plan-Tier', reservation.wallet.planTier);
         }
       },
     };
 
+    /**
+     * Finalizes credit settlement or refund ONCE. When called right before headers
+     * flush on error (`statusCode >= 400`), guarantees:
+     * - exact `monthly_delta` & `topup_delta` refund is persisted BEFORE response completes
+     * - real incurred token / API USD telemetry is preserved on the refunded row
+     * - `X-Credits-Remaining` reflects the restored balance and `X-Credits-Refunded: true`
+     * - refund abuse circuit breaker records the failure
+     */
+    const finalizeBeforeFlush = (statusCode: number, isClientCloseWithoutResponse = false): Promise<void> => {
+      if (finalizationPromise) return finalizationPromise;
+      finalized = true;
+
+      finalizationPromise = (async () => {
+        const telemetry = accumulatorToCreditTelemetry(currentAcc);
+
+        if (cacheHitRefundRequested) {
+          if (!res.headersSent) {
+            res.setHeader('X-Credits-Deducted', '0');
+            res.setHeader('X-Credits-Remaining', String(restoredTotalCredits));
+            res.setHeader('X-Plan-Tier', reservation.wallet.planTier);
+          }
+          await refundCredits({
+            ledgerId: reservation.ledgerId,
+            reason: 'cache_hit_zero_credit',
+            telemetry,
+            store,
+          });
+          return;
+        }
+
+        // Anti-abort exploit: NEVER auto-refund solely because the client closed the socket
+        // without a genuine server/upstream/validation error response.
+        if (isClientCloseWithoutResponse) {
+          await settleCredits({
+            ledgerId: reservation.ledgerId,
+            telemetry,
+            store,
+          });
+          return;
+        }
+
+        const isErrorResponse = statusCode >= 400;
+        if (isErrorResponse) {
+          const refundOutcome = await refundCredits({
+            ledgerId: reservation.ledgerId,
+            reason: `http_${statusCode}`,
+            telemetry,
+            store,
+          });
+
+          // Record non-400 failures in the sliding-window refund abuse breaker
+          if (statusCode !== 400 && statusCode !== 401 && statusCode !== 402 && statusCode !== 403) {
+            recordRefundedFailure({
+              userId,
+              isUnlimitedOwner: isOwner,
+            });
+          }
+
+          const restoredBalance = refundOutcome.wallet?.totalCredits ?? restoredTotalCredits;
+          applyCreditRefundResponseHeaders(res, restoredBalance, reservation.wallet.planTier);
+          return;
+        }
+
+        // Genuine 2xx/3xx deliverable succeeded -> attach deducted headers & settle
+        applyCreditResponseHeaders(res, reservation);
+        await settleCredits({
+          ledgerId: reservation.ledgerId,
+          telemetry,
+          store,
+        });
+      })().catch((err) => {
+        console.error(`[credit-meter] Finalization error on ${routeKey}:`, err);
+      });
+
+      return finalizationPromise;
+    };
+
+    // Intercept res.json so headers + refund/settlement are guaranteed BEFORE bytes leave the server
+    const originalJson = res.json.bind(res);
+    const originalSend = res.send.bind(res);
+    let interceptingJson = false;
+
+    res.json = ((payload: unknown) => {
+      if (interceptingJson || res.headersSent) {
+        return originalJson(payload);
+      }
+      interceptingJson = true;
+      const statusCode = res.statusCode || 200;
+      const isError = statusCode >= 400;
+      const safePayload = isError ? sanitizeRefundedErrorPayload(payload) : payload;
+
+      void finalizeBeforeFlush(statusCode, false).finally(() => {
+        if (!res.headersSent) {
+          originalJson(safePayload);
+        }
+      });
+      return res;
+    }) as Response['json'];
+
+    res.send = ((payload?: unknown) => {
+      if (interceptingJson || res.headersSent) {
+        return originalSend(payload);
+      }
+      const statusCode = res.statusCode || 200;
+      if (statusCode >= 400) {
+        interceptingJson = true;
+        void finalizeBeforeFlush(statusCode, false).finally(() => {
+          if (!res.headersSent) {
+            originalSend(payload);
+          }
+        });
+        return res;
+      }
+      applyCreditResponseHeaders(res, reservation);
+      return originalSend(payload);
+    }) as Response['send'];
+
     const runPromise = runWithCostAccumulator(async (activeAcc) => {
+      currentAcc = activeAcc;
       if (isVisualImageCharge) {
         const batchCountRaw = Number(body.batchCount ?? 1);
         const imageCount = Number.isFinite(batchCountRaw)
@@ -400,32 +630,13 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         next();
       });
 
-      if (finalized) return;
-      finalized = true;
-
-      if (cacheHitRefundRequested) {
-        await refundCredits({
-          ledgerId: reservation.ledgerId,
-          reason: 'cache_hit_zero_credit',
-          store,
-        });
-        return;
-      }
-
-      const succeeded = res.writableEnded && res.statusCode >= 200 && res.statusCode < 400;
-      if (succeeded) {
-        const telemetry = accumulatorToCreditTelemetry(activeAcc);
-        await settleCredits({
-          ledgerId: reservation.ledgerId,
-          telemetry,
-          store,
-        });
-      } else {
-        await refundCredits({
-          ledgerId: reservation.ledgerId,
-          reason: res.writableEnded ? `http_${res.statusCode}` : 'client_aborted_before_response',
-          store,
-        });
+      if (!finalized) {
+        if (res.writableEnded) {
+          await finalizeBeforeFlush(res.statusCode || 200, false);
+        } else {
+          // Client closed socket before a response completed -> DO NOT auto-refund (anti-abort exploit)
+          await finalizeBeforeFlush(res.statusCode || 499, true);
+        }
       }
     });
 

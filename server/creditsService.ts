@@ -19,8 +19,16 @@ import {
   checkFreeUxFairUseRateLimit,
   recordZeroCreditTelemetry,
   runWithCostAccumulator,
+  runWithCostAccumulatorCapture,
   type ImageCostTier,
 } from './costTelemetry.ts';
+import {
+  RefundAbuseLimitError,
+  assertWithinRefundAbuseLimit,
+  isRefundAbuseLimitError,
+  recordRefundedFailure,
+  resetRefundAbuseGuardForTests,
+} from './refundAbuseGuard.ts';
 
 export interface CreditWalletSnapshot {
   userId: string;
@@ -133,6 +141,33 @@ export function isPlanUpgradeRequiredError(err: unknown): err is PlanUpgradeRequ
   return err instanceof PlanUpgradeRequiredError;
 }
 
+export class MeteredExecutionError extends Error {
+  public readonly httpStatus: number;
+  public readonly code: string;
+  public readonly publicMessage: string;
+  public readonly violations?: string[];
+
+  constructor(params: {
+    message: string;
+    httpStatus?: number;
+    code?: string;
+    violations?: string[];
+  }) {
+    super(params.message);
+    this.name = 'MeteredExecutionError';
+    this.httpStatus = params.httpStatus ?? 502;
+    this.code = params.code ?? 'GENERATION_FAILED';
+    this.publicMessage = params.message;
+    this.violations = params.violations;
+  }
+}
+
+export function isMeteredExecutionError(err: unknown): err is MeteredExecutionError {
+  return err instanceof MeteredExecutionError;
+}
+
+export { RefundAbuseLimitError, isRefundAbuseLimitError, resetRefundAbuseGuardForTests };
+
 export function sendBillingGuardError(res: Response, err: unknown): boolean {
   if (isInsufficientCreditsError(err)) {
     res.status(402).json(err.toResponseBody());
@@ -140,6 +175,22 @@ export function sendBillingGuardError(res: Response, err: unknown): boolean {
   }
   if (isPlanUpgradeRequiredError(err)) {
     res.status(403).json(err.toResponseBody());
+    return true;
+  }
+  if (isRefundAbuseLimitError(err)) {
+    res.setHeader('Retry-After', String(err.payload.retryAfterSec));
+    res.status(429).json(err.toResponseBody());
+    return true;
+  }
+  if (isMeteredExecutionError(err)) {
+    res.status(err.httpStatus).json({
+      ok: false,
+      code: err.code,
+      error: err.publicMessage,
+      ...(err.violations && err.violations.length > 0 ? { violations: err.violations } : {}),
+      refunded: true,
+      refundNotice: 'No credits were charged.',
+    });
     return true;
   }
   return false;
@@ -219,6 +270,7 @@ export interface CreditStore {
   refundCredits(params: {
     ledgerId: string;
     reason?: string;
+    telemetry?: CreditUsageTelemetry;
   }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }>;
   claimStripeWebhookEvent(params: {
     eventId: string;
@@ -706,6 +758,7 @@ export class InMemoryCreditStore implements CreditStore {
   async refundCredits(params: {
     ledgerId: string;
     reason?: string;
+    telemetry?: CreditUsageTelemetry;
   }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }> {
     const existing = this.ledgerById.get(params.ledgerId);
     if (!existing) {
@@ -738,11 +791,28 @@ export class InMemoryCreditStore implements CreditStore {
         this.wallets.set(latest.userId, updatedWallet);
       }
 
+      const t = params.telemetry || {};
       const updatedLedger: CreditLedgerEventRecord = {
         ...latest,
         status: 'refunded',
+        modelId: t.modelId !== undefined ? t.modelId : latest.modelId,
+        inputTokens:
+          t.inputTokens !== undefined ? Math.max(0, Math.floor(t.inputTokens)) : latest.inputTokens,
+        outputTokens:
+          t.outputTokens !== undefined ? Math.max(0, Math.floor(t.outputTokens)) : latest.outputTokens,
+        cachedTokens:
+          t.cachedTokens !== undefined ? Math.max(0, Math.floor(t.cachedTokens)) : latest.cachedTokens,
+        scrapecreatorsCalls:
+          t.scrapecreatorsCalls !== undefined
+            ? Math.max(0, Math.floor(t.scrapecreatorsCalls))
+            : latest.scrapecreatorsCalls,
+        estimatedUsdCost:
+          t.estimatedUsdCost !== undefined && Number.isFinite(t.estimatedUsdCost)
+            ? Math.max(0, t.estimatedUsdCost)
+            : latest.estimatedUsdCost,
         metadataJson: {
           ...latest.metadataJson,
+          ...(t.metadata || {}),
           refundReason: params.reason || 'executor_error',
         },
       };
@@ -1012,10 +1082,10 @@ class PostgresPoolCreditStore implements CreditStore {
     now: Date
   ): Promise<CreditWalletSnapshot> {
     await client.query(
-      `INSERT INTO public.user_credit_wallets (user_id, is_unlimited_owner, updated_at)
-       VALUES ($1, $2, $3)
+      `INSERT INTO public.user_credit_wallets (user_id, topup_credits, is_unlimited_owner, updated_at)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (user_id) DO NOTHING`,
-      [userId, ownerUnlimited, now]
+      [userId, FREE_STARTER_LIFETIME_CREDITS, ownerUnlimited, now]
     );
 
     const lockedRes = await client.query(
@@ -1295,6 +1365,7 @@ class PostgresPoolCreditStore implements CreditStore {
   async refundCredits(params: {
     ledgerId: string;
     reason?: string;
+    telemetry?: CreditUsageTelemetry;
   }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }> {
     return this.runInTx(async (client) => {
       const ledgerRes = await client.query(
@@ -1331,12 +1402,33 @@ class PostgresPoolCreditStore implements CreditStore {
         [ledger.userId, monthlyRefund, topupRefund]
       );
 
+      const t = params.telemetry || {};
       await client.query(
         `UPDATE public.credit_ledger_events
          SET status = 'refunded',
-             metadata_json = metadata_json || $2::jsonb
+             model_id = COALESCE($2, model_id),
+             input_tokens = COALESCE($3, input_tokens),
+             output_tokens = COALESCE($4, output_tokens),
+             cached_tokens = COALESCE($5, cached_tokens),
+             scrapecreators_calls = COALESCE($6, scrapecreators_calls),
+             estimated_usd_cost = COALESCE($7, estimated_usd_cost),
+             metadata_json = metadata_json || $8::jsonb
          WHERE id = $1`,
-        [params.ledgerId, JSON.stringify({ refundReason: params.reason || 'executor_error' })]
+        [
+          params.ledgerId,
+          t.modelId ?? null,
+          t.inputTokens !== undefined ? Math.max(0, Math.floor(t.inputTokens)) : null,
+          t.outputTokens !== undefined ? Math.max(0, Math.floor(t.outputTokens)) : null,
+          t.cachedTokens !== undefined ? Math.max(0, Math.floor(t.cachedTokens)) : null,
+          t.scrapecreatorsCalls !== undefined ? Math.max(0, Math.floor(t.scrapecreatorsCalls)) : null,
+          t.estimatedUsdCost !== undefined && Number.isFinite(t.estimatedUsdCost)
+            ? Math.max(0, t.estimatedUsdCost)
+            : null,
+          JSON.stringify({
+            ...(t.metadata || {}),
+            refundReason: params.reason || 'executor_error',
+          }),
+        ]
       );
 
       return {
@@ -1688,12 +1780,77 @@ export class SupabaseRpcCreditStore implements CreditStore {
   async refundCredits(params: {
     ledgerId: string;
     reason?: string;
+    telemetry?: CreditUsageTelemetry;
   }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }> {
     const client = this.getClient();
-    const { data, error } = await client.rpc('billing_refund_credits', {
-      p_ledger_id: params.ledgerId,
-      p_reason: params.reason || 'executor_error',
-    });
+    const t = params.telemetry;
+    const hasTelemetry = Boolean(
+      t &&
+        (t.modelId !== undefined ||
+          t.inputTokens !== undefined ||
+          t.outputTokens !== undefined ||
+          t.cachedTokens !== undefined ||
+          t.scrapecreatorsCalls !== undefined ||
+          t.estimatedUsdCost !== undefined ||
+          t.metadata !== undefined)
+    );
+
+    let { data, error } = await client.rpc(
+      'billing_refund_credits',
+      hasTelemetry
+        ? {
+            p_ledger_id: params.ledgerId,
+            p_reason: params.reason || 'executor_error',
+            p_model_id: t?.modelId ?? null,
+            p_input_tokens:
+              t?.inputTokens !== undefined ? Math.max(0, Math.floor(t.inputTokens)) : null,
+            p_output_tokens:
+              t?.outputTokens !== undefined ? Math.max(0, Math.floor(t.outputTokens)) : null,
+            p_cached_tokens:
+              t?.cachedTokens !== undefined ? Math.max(0, Math.floor(t.cachedTokens)) : null,
+            p_scrapecreators_calls:
+              t?.scrapecreatorsCalls !== undefined
+                ? Math.max(0, Math.floor(t.scrapecreatorsCalls))
+                : null,
+            p_estimated_usd_cost:
+              t?.estimatedUsdCost !== undefined && Number.isFinite(t.estimatedUsdCost)
+                ? Math.max(0, t.estimatedUsdCost)
+                : null,
+            p_metadata: t?.metadata ?? null,
+          }
+        : {
+            p_ledger_id: params.ledgerId,
+            p_reason: params.reason || 'executor_error',
+          }
+    );
+
+    // Backward-compatibility if Supabase DB has migration 0002 (2-arg RPC) before 0003 is applied
+    if (error && hasTelemetry && /Could not find the function|function public\.billing_refund_credits/i.test(error.message || '')) {
+      const legacy = await client.rpc('billing_refund_credits', {
+        p_ledger_id: params.ledgerId,
+        p_reason: params.reason || 'executor_error',
+      });
+      data = legacy.data;
+      error = legacy.error;
+      if (!error && t) {
+        await client
+          .from('credit_ledger_events')
+          .update({
+            ...(t.modelId !== undefined ? { model_id: t.modelId } : {}),
+            ...(t.inputTokens !== undefined ? { input_tokens: Math.max(0, Math.floor(t.inputTokens)) } : {}),
+            ...(t.outputTokens !== undefined ? { output_tokens: Math.max(0, Math.floor(t.outputTokens)) } : {}),
+            ...(t.cachedTokens !== undefined ? { cached_tokens: Math.max(0, Math.floor(t.cachedTokens)) } : {}),
+            ...(t.scrapecreatorsCalls !== undefined
+              ? { scrapecreators_calls: Math.max(0, Math.floor(t.scrapecreatorsCalls)) }
+              : {}),
+            ...(t.estimatedUsdCost !== undefined && Number.isFinite(t.estimatedUsdCost)
+              ? { estimated_usd_cost: Math.max(0, t.estimatedUsdCost) }
+              : {}),
+          })
+          .eq('id', params.ledgerId);
+      }
+    }
+
     if (error || !data) {
       throw new Error(`billing_refund_credits failed: ${error?.message || 'empty response'}`);
     }
@@ -2053,6 +2210,7 @@ export class ResilientPostgresCreditStore implements CreditStore {
   refundCredits(params: {
     ledgerId: string;
     reason?: string;
+    telemetry?: CreditUsageTelemetry;
   }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }> {
     return this.runWithFallback('refundCredits', (s) => s.refundCredits(params));
   }
@@ -2253,12 +2411,14 @@ export async function settleCredits(params: {
 export async function refundCredits(params: {
   ledgerId: string;
   reason?: string;
+  telemetry?: CreditUsageTelemetry;
   store?: CreditStore;
 }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }> {
   const store = params.store ?? getCreditStore();
   return store.refundCredits({
     ledgerId: params.ledgerId,
     reason: params.reason,
+    telemetry: params.telemetry,
   });
 }
 
@@ -2306,6 +2466,18 @@ export function applyCreditResponseHeaders(
   res.setHeader('X-Credits-Remaining', String(Math.max(0, reservation.wallet.totalCredits)));
   res.setHeader('X-Credits-Deducted', String(Math.abs(reservation.creditsDelta)));
   res.setHeader('X-Plan-Tier', reservation.wallet.planTier);
+}
+
+export function applyCreditRefundResponseHeaders(
+  res: Response | undefined,
+  restoredRemainingCredits: number,
+  planTier: PlanTier
+): void {
+  if (!res || res.headersSent) return;
+  res.setHeader('X-Credits-Remaining', String(Math.max(0, Math.floor(restoredRemainingCredits))));
+  res.setHeader('X-Credits-Deducted', '0');
+  res.setHeader('X-Credits-Refunded', 'true');
+  res.setHeader('X-Plan-Tier', planTier);
 }
 
 /**
@@ -2371,6 +2543,15 @@ export async function withCredits<T>(
   }
 
   const store = options.store ?? getCreditStore();
+  const emailOwnerBypass = isOwnerUnlimitedEmail(email);
+
+  // Fail fast BEFORE reserving credits or invoking AI if user tripped the refund abuse breaker
+  assertWithinRefundAbuseLimit({
+    userId,
+    isUnlimitedOwner: emailOwnerBypass,
+    nowMs: options.now ? options.now.getTime() : undefined,
+  });
+
   const reservation = await reserveCredits({
     userId,
     email,
@@ -2391,25 +2572,41 @@ export async function withCredits<T>(
     },
   };
 
-  try {
-    const { result, accumulator } = await runWithCostAccumulator(() => executor(ctx));
-    const mergedTelemetry = accumulatorToCreditTelemetry(accumulator, capturedTelemetry);
+  const outcome = await runWithCostAccumulatorCapture(() => executor(ctx));
+  const mergedTelemetry = accumulatorToCreditTelemetry(outcome.accumulator, capturedTelemetry);
+
+  if (outcome.ok) {
     applyCreditResponseHeaders(options.res, reservation);
     await settleCredits({
       ledgerId: reservation.ledgerId,
       telemetry: mergedTelemetry,
       store,
     });
-    return { result, ledgerId: reservation.ledgerId, reservation };
-  } catch (err) {
-    const reason = err instanceof Error ? err.message.slice(0, 240) : String(err).slice(0, 240);
-    await refundCredits({
-      ledgerId: reservation.ledgerId,
-      reason,
-      store,
-    });
-    throw err;
+    return { result: outcome.result, ledgerId: reservation.ledgerId, reservation };
   }
+
+  const err = outcome.error;
+  const reason = err instanceof Error ? err.message.slice(0, 240) : String(err).slice(0, 240);
+  const refundRes = await refundCredits({
+    ledgerId: reservation.ledgerId,
+    reason,
+    telemetry: mergedTelemetry,
+    store,
+  });
+
+  const isOwner = Boolean(reservation.ownerBypass || reservation.wallet.isUnlimitedOwner || emailOwnerBypass);
+  recordRefundedFailure({
+    userId,
+    isUnlimitedOwner: isOwner,
+    nowMs: options.now ? options.now.getTime() : undefined,
+  });
+
+  const restoredRemaining =
+    refundRes.wallet?.totalCredits ??
+    reservation.wallet.totalCredits + Math.abs(reservation.creditsDelta);
+  applyCreditRefundResponseHeaders(options.res, restoredRemaining, reservation.wallet.planTier);
+
+  throw err;
 }
 
 /**
@@ -2642,11 +2839,12 @@ export async function computeAdminBillingTelemetry(params: {
   let totalEstimatedApiCostUsd = 0;
 
   for (const ev of ledgerEvents) {
-    // Only settled executions contribute to API cost & credit burn (refunded/grant excluded from burn)
-    if (ev.status !== 'settled') continue;
+    // Settled AND refunded rows both reflect real incurred API spend (refunded burns 0 user credits
+    // but still counts toward totalEstimatedApiCostUsd so owner margin reporting flags abuse).
+    if (ev.status !== 'settled' && ev.status !== 'refunded') continue;
 
     const costUsd = Number.isFinite(ev.estimatedUsdCost) ? Math.max(0, ev.estimatedUsdCost) : 0;
-    const creditsBurned = ev.creditsDelta < 0 ? Math.abs(ev.creditsDelta) : 0;
+    const creditsBurned = ev.status === 'settled' && ev.creditsDelta < 0 ? Math.abs(ev.creditsDelta) : 0;
     totalEstimatedApiCostUsd += costUsd;
 
     const a = actionAgg.get(ev.actionKey) || {

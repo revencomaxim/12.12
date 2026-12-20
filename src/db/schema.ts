@@ -273,7 +273,7 @@ export const userCreditWallets = pgTable(
     stripeSubscriptionId: text('stripe_subscription_id'),
     monthlyCredits: integer('monthly_credits').default(0).notNull(),
     monthlyCreditCap: integer('monthly_credit_cap').default(0).notNull(),
-    topupCredits: integer('topup_credits').default(15).notNull(),
+    topupCredits: integer('topup_credits').default(30).notNull(),
     currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
     nextCreditResetAt: timestamp('next_credit_reset_at', { withTimezone: true }),
     isUnlimitedOwner: boolean('is_unlimited_owner').default(false).notNull(),

@@ -14,7 +14,7 @@ import {
   recordZeroCreditTelemetry,
 } from './costTelemetry.ts';
 import { createCreditMeterMiddleware } from './creditMeterMiddleware.ts';
-import { InMemoryCreditStore } from './creditsService.ts';
+import { InMemoryCreditStore, resetRefundAbuseGuardForTests } from './creditsService.ts';
 import { getBrainMaxToolSteps } from './planCatalog.ts';
 import { createAdminBillingTelemetryHandler } from './stripeBillingService.ts';
 import { setSupabaseTokenVerifierForTests } from '../src/lib/supabaseAdmin.ts';
@@ -162,7 +162,7 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
   const store = new InMemoryCreditStore();
   let aiInvocations = 0;
 
-  // Give starter user 4 monthly + 15 topup = 19 total credits
+  // Give starter user 4 monthly + 30 topup = 34 total credits
   await store.applySubscriptionState({
     userId: 'user_starter',
     planTier: 'starter',
@@ -177,7 +177,7 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
   await store.reserveCredits({
     userId: 'user_free',
     actionKey: 'seed_drain',
-    requiredCredits: 14,
+    requiredCredits: 29,
   });
 
   const app = express();
@@ -239,7 +239,7 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
     assert.equal(res200.status, 200);
     assert.equal(aiInvocations, 1);
     assert.equal(res200.headers.get('x-credits-deducted'), '5');
-    assert.equal(res200.headers.get('x-credits-remaining'), '14');
+    assert.equal(res200.headers.get('x-credits-remaining'), '29');
     assert.equal(res200.headers.get('x-plan-tier'), 'starter');
 
     // Allow async finish hook to settle ledger
@@ -247,7 +247,7 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
 
     const walletAfterGen = await store.getOrCreateWallet({ userId: 'user_starter' });
     assert.equal(walletAfterGen.monthlyCredits, 0);
-    assert.equal(walletAfterGen.topupCredits, 14);
+    assert.equal(walletAfterGen.topupCredits, 29);
 
     const ledger = await store.listRecentLedgerEvents('user_starter', 5);
     const settled = ledger.find((e) => e.actionKey === 'script_generate');
@@ -260,7 +260,7 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
     assert.equal(settled.outputTokens, 1000);
     assert.ok(settled.estimatedUsdCost > 0, 'real estimated_usd_cost must be recorded');
 
-    // 3. Upstream 500 automatically refunds exact bucket deltas
+    // 3. Upstream 500 automatically refunds exact bucket deltas & attaches X-Credits-Refunded: true BEFORE flush
     const res500 = await fetch(`${srv.baseUrl}/api/audio/transcribe`, {
       method: 'POST',
       headers: {
@@ -270,11 +270,16 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
       body: JSON.stringify({ audioBase64: 'abc' }),
     });
     assert.equal(res500.status, 500);
-    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(res500.headers.get('x-credits-remaining'), '29');
+    assert.equal(res500.headers.get('x-credits-deducted'), '0');
+    assert.equal(res500.headers.get('x-credits-refunded'), 'true');
+    const body500 = (await res500.json()) as { refunded?: boolean; refundNotice?: string };
+    assert.equal(body500.refunded, true);
+    assert.equal(body500.refundNotice, 'No credits were charged.');
 
     const walletAfterRefund = await store.getOrCreateWallet({ userId: 'user_starter' });
     assert.equal(walletAfterRefund.monthlyCredits, 0);
-    assert.equal(walletAfterRefund.topupCredits, 14, '1 credit drained on 500 must be refunded');
+    assert.equal(walletAfterRefund.topupCredits, 29, '1 credit drained on 500 must be refunded');
     const refundLedger = (await store.listRecentLedgerEvents('user_starter', 5)).find(
       (e) => e.actionKey === 'voice_transcribe'
     );
@@ -305,7 +310,7 @@ test('VideoRadar Free-tier anti-bleed blocks auto-scout & manual pulls (403), ca
   await store.reserveCredits({
     userId: 'user_free',
     actionKey: 'drain_all',
-    requiredCredits: 15,
+    requiredCredits: 30,
   });
 
   const capturedAllowLiveScout: boolean[] = [];
@@ -589,6 +594,90 @@ test('Zero-credit fair-use rate limit enforces 20/hr for Free tier and GET /api/
   } finally {
     setSupabaseTokenVerifierForTests(null);
     clearFairUseRateLimitForTests();
+    await srv.close();
+  }
+});
+
+test('Credit middleware strips partial generated content on refunded 502, preserves USD telemetry, and trips 429 circuit breaker on 5th failure in 15m', async () => {
+  resetRefundAbuseGuardForTests();
+  setupMockJwtVerifier();
+  const store = new InMemoryCreditStore();
+  let handlerCalls = 0;
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api', requireVerifiedUserOrGuest);
+  app.use('/api', createCreditMeterMiddleware({ store }));
+
+  app.post('/api/scripts/generate-concepts-from-brief', async (_req, res) => {
+    handlerCalls += 1;
+    recordGeminiCostInActiveContext({
+      modelId: 'gemini-4-hydrogen',
+      usage: { inputTokens: 4000, cachedTokens: 0, outputTokens: 1200 },
+    });
+    return res.status(502).json({
+      ok: false,
+      error: 'Could not generate 3 distinct script ideas from this brief.',
+      concepts: [{ title: 'Partial Leaked Concept That Must Be Stripped' }],
+    });
+  });
+
+  const srv = await startTestServer(app);
+  try {
+    const validBriefBody = JSON.stringify({
+      profileId: 'default',
+      mode: 'from_scratch',
+      answers: { subject: 'How I color grade Sony FX3 footage in 5 minutes' },
+    });
+
+    // Cheap 400 validation BEFORE reserving credits or hitting handler
+    const badRes = await fetch(`${srv.baseUrl}/api/scripts/generate-concepts-from-brief`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${FREE_JWT}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId: 'default', mode: 'from_scratch', answers: {} }),
+    });
+    assert.equal(badRes.status, 400);
+    assert.equal(handlerCalls, 0);
+
+    // 4 failed attempts refund to 30 cr, strip partial concepts, and log USD spend
+    for (let i = 0; i < 4; i += 1) {
+      const failRes = await fetch(`${srv.baseUrl}/api/scripts/generate-concepts-from-brief`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${FREE_JWT}`, 'Content-Type': 'application/json' },
+        body: validBriefBody,
+      });
+      assert.equal(failRes.status, 502);
+      assert.equal(failRes.headers.get('x-credits-remaining'), '30');
+      assert.equal(failRes.headers.get('x-credits-deducted'), '0');
+      assert.equal(failRes.headers.get('x-credits-refunded'), 'true');
+      const failJson = (await failRes.json()) as Record<string, unknown>;
+      assert.equal(failJson.refunded, true);
+      assert.equal(failJson.refundNotice, 'No credits were charged.');
+      assert.equal(failJson.concepts, undefined, 'Zero-Data-on-Refund must strip generated concepts');
+    }
+
+    assert.equal(handlerCalls, 4);
+    const walletAfter4 = await store.getOrCreateWallet({ userId: 'user_free' });
+    assert.equal(walletAfter4.topupCredits, 30);
+
+    const ledgerRows = await store.listRecentLedgerEvents('user_free', 5);
+    assert.equal(ledgerRows[0].status, 'refunded');
+    assert.ok(ledgerRows[0].estimatedUsdCost > 0);
+
+    // 5th attempt within 15m fails FAST with HTTP 429 BEFORE invoking route handler
+    const blockedRes = await fetch(`${srv.baseUrl}/api/scripts/generate-concepts-from-brief`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${FREE_JWT}`, 'Content-Type': 'application/json' },
+      body: validBriefBody,
+    });
+    assert.equal(blockedRes.status, 429);
+    assert.equal(handlerCalls, 4, 'Circuit breaker must stop 5th attempt before handler runs');
+    const blockedJson = (await blockedRes.json()) as { code: string; retryAfterSec: number };
+    assert.equal(blockedJson.code, 'TOO_MANY_FAILED_ATTEMPTS');
+    assert.ok(blockedJson.retryAfterSec > 0);
+  } finally {
+    resetRefundAbuseGuardForTests();
+    setSupabaseTokenVerifierForTests(null);
     await srv.close();
   }
 });

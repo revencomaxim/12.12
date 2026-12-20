@@ -299,6 +299,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [conceptRefinementNote, setConceptRefinementNote] = useState<string>('');
   const [isGeneratingConcepts, setIsGeneratingConcepts] = useState(false);
   const [conceptsError, setConceptsError] = useState<string | null>(null);
+  const [conceptsRefundNotice, setConceptsRefundNotice] = useState<string | null>(null);
   const [vaultWhyItFits, setVaultWhyItFits] = useState<string | null>(null);
   const [isVaultInstantHydrated, setIsVaultInstantHydrated] = useState(false);
   const [isVaultDnaStale, setIsVaultDnaStale] = useState(false);
@@ -1622,6 +1623,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setModalStage('concepts');
     setIsGeneratingConcepts(true);
     setConceptsError(null);
+    setConceptsRefundNotice(null);
     setGenerateError(null);
 
     const clientTimeoutId = window.setTimeout(() => {
@@ -1656,8 +1658,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         { disableAutoRetry: true }
       );
 
-      const data = (await res.json().catch(() => ({}))) as Partial<GenerateBriefConceptsResponse>;
+      const data = (await res.json().catch(() => ({}))) as Partial<GenerateBriefConceptsResponse> & {
+        refunded?: boolean;
+        refundNotice?: string;
+      };
+      const wasRefunded =
+        data?.refunded === true || res.headers.get('X-Credits-Refunded') === 'true';
       if (!res.ok || !Array.isArray(data?.concepts) || data.concepts.length === 0) {
+        if (wasRefunded) {
+          setConceptsRefundNotice(data?.refundNotice || 'No credits were charged.');
+        }
         throw new Error(
           data?.error || 'Could not pitch script ideas from this brief right now. Please try again.'
         );
@@ -2347,7 +2357,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 data-testid="brief-concepts-picker"
-                className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4"
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-5 pt-4 pb-6 space-y-4"
               >
                 {isGeneratingConcepts ? (
                   <div className="space-y-3.5" data-testid="brief-concepts-loading">
@@ -2384,8 +2394,18 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   >
                     <div className="flex items-start gap-2.5 text-xs text-[#FCA5A5]">
                       <AlertCircle className="w-4 h-4 text-[#F87171] shrink-0 mt-0.5" aria-hidden="true" />
-                      <div className="space-y-1">
-                        <p className="font-semibold text-[#FECACA]">Could not generate script ideas</p>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-[#FECACA]">Could not generate script ideas</p>
+                          {conceptsRefundNotice && (
+                            <span
+                              data-testid="brief-concepts-refund-pill"
+                              className="inline-flex items-center rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-200"
+                            >
+                              {conceptsRefundNotice}
+                            </span>
+                          )}
+                        </div>
                         <p className="leading-relaxed">{conceptsError}</p>
                       </div>
                     </div>
@@ -4792,7 +4812,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       data-testid="brief-concepts-regenerate-btn"
                       disabled={isGeneratingConcepts || isGenerating}
                       onClick={() => void handleFetchScriptConcepts({ isRegenerate: true })}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
                     >
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${isGeneratingConcepts ? 'animate-spin' : ''}`}
@@ -4800,6 +4820,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       />
                       <span className="hidden sm:inline">3 New Ideas</span>
                       <span className="sm:hidden">Refresh</span>
+                      {!isGeneratingConcepts && (
+                        <span className="rounded px-1 py-0.5 font-mono text-[10px] bg-white/[0.08] text-[#9AB0BC] tabular-nums">
+                          1 cr
+                        </span>
+                      )}
                     </button>
 
                     <button
@@ -4811,7 +4836,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         scriptConcepts.length === 0
                       }
                       onClick={() => void handleDevelopSelectedConcept()}
-                      className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
+                      className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
                     >
                       {isGenerating ? (
                         <>
@@ -4821,7 +4846,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       ) : (
                         <>
                           <span>Develop Full Script</span>
-                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
                             5 cr
                           </span>
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -4874,7 +4899,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       disabled={!canGenerateScript || isGeneratingConcepts}
                       aria-disabled={!canGenerateScript || isGeneratingConcepts}
                       title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
-                      className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
+                      className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
                     >
                       {isGeneratingConcepts ? (
                         <>
@@ -4884,6 +4909,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       ) : (
                         <>
                           <span>Generate 3 Script Ideas</span>
+                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
+                            1 cr
+                          </span>
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </>
                       )}

@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, Loader2, Sparkles } from 'lucide-react';
 import {
+  GENERATION_LONG_WAIT_THRESHOLD_MS,
   computeGenerationProgressPct,
-  computeGenerationStepIndex,
+  computeGenerationStepIndexFromProgress,
   formatGenerationElapsed,
   getGenerationFlowConfig,
   type GenerationFlowKind,
@@ -47,9 +48,15 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
   }, [active, flow]);
 
   const config = getGenerationFlowConfig(flow);
-  const activeStepIndex = computeGenerationStepIndex(elapsedMs, config.steps);
   const progressPct = computeGenerationProgressPct(elapsedMs, config.estimatedTotalMs);
+  const activeStepIndex = computeGenerationStepIndexFromProgress(
+    progressPct,
+    config.steps,
+    elapsedMs
+  );
   const activeStep = config.steps[activeStepIndex] || config.steps[0];
+  const isLongWait = elapsedMs > GENERATION_LONG_WAIT_THRESHOLD_MS;
+  const visualBarWidthPct = Math.max(progressPct, 3);
   const isTeal = config.accent === 'teal';
 
   if (variant === 'compact') {
@@ -94,9 +101,9 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
             <div className="h-1.5 w-full rounded-full bg-[#152028] overflow-hidden">
               <motion.div
                 className="h-full rounded-full bg-gradient-to-r from-[#E89D3C] via-[#F7B963] to-[#2BB3C0]"
-                initial={{ width: '8%' }}
-                animate={{ width: `${progressPct}%` }}
-                transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+                initial={{ width: '3%' }}
+                animate={{ width: `${visualBarWidthPct}%` }}
+                transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
               />
             </div>
 
@@ -149,7 +156,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.99 }}
           transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
-          className={`relative rounded-xl border p-4 space-y-3.5 overflow-hidden ${
+          className={`relative rounded-xl border p-3.5 space-y-2.5 overflow-hidden ${
             isTeal
               ? 'border-[#2BB3C0]/35 bg-[#0A1318]'
               : 'border-[#F28C28]/40 bg-[#110F0B]'
@@ -191,6 +198,8 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                 Step {activeStepIndex + 1} of {config.steps.length}
               </span>
               <span className="text-[#5F7480]">·</span>
+              <span className="text-[#94A8B4]">{progressPct}%</span>
+              <span className="text-[#5F7480]">·</span>
               <span className="text-[#8CA0AB]">{formatGenerationElapsed(elapsedMs)}</span>
             </div>
           </div>
@@ -203,17 +212,22 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                   ? 'bg-gradient-to-r from-[#2BB3C0] via-[#6EE7F0] to-[#34D399]'
                   : 'bg-gradient-to-r from-[#F28C28] via-[#F7B963] to-[#2BB3C0]'
               }`}
-              initial={{ width: '8%' }}
-              animate={{ width: `${progressPct}%` }}
-              transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+              initial={{ width: '3%' }}
+              animate={{ width: `${visualBarWidthPct}%` }}
+              transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
             />
           </div>
 
           {/* Ordered Multi-Step Checklist */}
-          <ol className="space-y-1.5">
+          <ol className="space-y-1">
             {config.steps.map((step, idx) => {
               const isDone = idx < activeStepIndex;
               const isCurrent = idx === activeStepIndex;
+              const isFinalStep = idx === config.steps.length - 1;
+              const activeDetailText =
+                isCurrent && isFinalStep && isLongWait
+                  ? step.longWaitDetail || 'Finalizing hooks & quality check...'
+                  : step.detail;
 
               return (
                 <motion.li
@@ -221,7 +235,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                   data-step-state={isDone ? 'done' : isCurrent ? 'active' : 'pending'}
                   layout={!prefersReducedMotion}
                   transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-                  className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 border transition-colors ${
+                  className={`flex items-start gap-2.5 rounded-lg px-2.5 py-1.5 border transition-colors ${
                     isCurrent
                       ? isTeal
                         ? 'bg-[#0F1E26] border-[#2BB3C0]/45'
@@ -273,7 +287,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                           transition={{ duration: 0.22 }}
                           className="text-[11px] text-[#9BB1BD] leading-relaxed mt-0.5 overflow-hidden"
                         >
-                          {step.detail}
+                          {activeDetailText}
                         </motion.p>
                       )}
                     </AnimatePresence>

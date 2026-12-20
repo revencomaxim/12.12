@@ -35,7 +35,7 @@ export type CreditActionKey =
   | 'visual_image_1k'
   | 'visual_image_2k';
 
-export const FREE_STARTER_LIFETIME_CREDITS = 15;
+export const FREE_STARTER_LIFETIME_CREDITS = 30;
 
 export const TOOL_CREDIT_WEIGHTS: Readonly<Record<CreditActionKey, number>> = Object.freeze({
   voice_transcribe: 1,
@@ -87,7 +87,7 @@ export const PLAN_CATALOG: Readonly<Record<PlanTier, SubscriptionPlanSpec>> = Ob
   free: {
     tier: 'free',
     name: 'Free',
-    tagline: 'Try YouTuMax with 15 one-time starter credits — no card required.',
+    tagline: 'Try YouTuMax with 30 one-time starter credits — no card required.',
     currency: 'eur',
     monthlyCredits: 0,
     starterLifetimeCredits: FREE_STARTER_LIFETIME_CREDITS,
@@ -100,7 +100,7 @@ export const PLAN_CATALOG: Readonly<Record<PlanTier, SubscriptionPlanSpec>> = Ob
     monthlyEnvKey: null,
     yearlyEnvKey: null,
     highlights: [
-      '15 one-time starter credits (never expire)',
+      '30 one-time starter credits (never expire)',
       'Brain V2 up to 1 tool step per turn',
       'Upgrade or buy credit packs anytime',
     ],

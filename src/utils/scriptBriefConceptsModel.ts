@@ -20,6 +20,134 @@ function cleanLine(value: unknown, maxLen: number): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+/**
+ * Extracts concept candidate arrays tolerantly from structured or raw AI responses:
+ * - Strips markdown code fences if passed a JSON string
+ * - Accepts direct arrays or common wrapper keys (`concepts`, `ideas`, `scriptConcepts`,
+ *   `script_ideas`, `directions`, `options`, `pitches`, or nested `data` / `result` wrappers)
+ */
+export function extractRawConceptCandidates(rawPayload: unknown): unknown[] {
+  let payload: unknown = rawPayload;
+  if (typeof payload === 'string') {
+    const stripped = payload
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    if (!stripped) return [];
+    try {
+      payload = JSON.parse(stripped);
+    } catch {
+      const firstBrace = stripped.search(/[\[{]/);
+      const lastBracket = Math.max(stripped.lastIndexOf(']'), stripped.lastIndexOf('}'));
+      if (firstBrace >= 0 && lastBracket > firstBrace) {
+        try {
+          payload = JSON.parse(stripped.slice(firstBrace, lastBracket + 1));
+        } catch {
+          return [];
+        }
+      } else {
+        return [];
+      }
+    }
+  }
+
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+
+  const rec = payload as Record<string, unknown>;
+  const directKeys = [
+    'concepts',
+    'Concepts',
+    'ideas',
+    'Ideas',
+    'scriptConcepts',
+    'script_concepts',
+    'scriptIdeas',
+    'script_ideas',
+    'directions',
+    'pitches',
+    'options',
+  ];
+  for (const key of directKeys) {
+    if (Array.isArray(rec[key])) {
+      return rec[key] as unknown[];
+    }
+  }
+
+  for (const wrapperKey of ['data', 'result', 'output', 'response']) {
+    const nested = rec[wrapperKey];
+    if (nested && typeof nested === 'object') {
+      const found = extractRawConceptCandidates(nested);
+      if (found.length > 0) return found;
+    }
+  }
+
+  // Last-resort case-insensitive scan for any top-level array of objects
+  for (const value of Object.values(rec)) {
+    if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'object') {
+      return value;
+    }
+  }
+
+  return [];
+}
+
+function readAliasedString(rec: Record<string, unknown>, keys: readonly string[], maxLen: number): string {
+  for (const key of keys) {
+    const val = rec[key];
+    if (typeof val === 'string' && val.trim()) {
+      return cleanLine(val, maxLen);
+    }
+  }
+  const lowerMap = new Map<string, unknown>();
+  for (const [k, v] of Object.entries(rec)) {
+    lowerMap.set(k.toLowerCase().replace(/[^a-z0-9]/g, ''), v);
+  }
+  for (const key of keys) {
+    const norm = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const val = lowerMap.get(norm);
+    if (typeof val === 'string' && val.trim()) {
+      return cleanLine(val, maxLen);
+    }
+  }
+  return '';
+}
+
+function readBeatOutlineArray(rec: Record<string, unknown>): string[] {
+  const rawBeats =
+    rec.beatOutline ??
+    rec.beat_outline ??
+    rec.beats ??
+    rec.storyBeats ??
+    rec.story_beats ??
+    rec.outline;
+
+  if (Array.isArray(rawBeats)) {
+    return rawBeats
+      .map((item) => {
+        if (typeof item === 'string') return cleanLine(item, 140);
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          const obj = item as Record<string, unknown>;
+          return cleanLine(obj.text ?? obj.beat ?? obj.summary ?? obj.line ?? obj.title, 140);
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .slice(0, 5);
+  }
+
+  if (typeof rawBeats === 'string' && rawBeats.trim()) {
+    return rawBeats
+      .split(/\r?\n|\s*(?:•|\|\s*|\b[1-5][.)]\s+)/)
+      .map((part) => cleanLine(part.replace(/^[-*]\s*/, ''), 140))
+      .filter((part) => part.length >= 4)
+      .slice(0, 5);
+  }
+
+  return [];
+}
+
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -61,7 +189,9 @@ export function normalizeBriefScriptConcepts(
     .filter((w) => w.length >= 2)
     .map((w) => new RegExp(`\\b${escapeRegExp(w)}\\b`, 'i'));
 
-  const list = Array.isArray(rawConcepts) ? rawConcepts : [];
+  const list = Array.isArray(rawConcepts)
+    ? rawConcepts
+    : extractRawConceptCandidates(rawConcepts);
   const accepted: BriefScriptConcept[] = [];
   const rejectedReasons: string[] = [];
   const seenTitles = new Set<string>();
@@ -74,22 +204,31 @@ export function normalizeBriefScriptConcepts(
       continue;
     }
     const rec = raw as Record<string, unknown>;
-    const title = cleanLine(rec.title, 110);
-    const angleTag = cleanLine(rec.angleTag ?? rec.angle ?? rec.formatTag, 48) || `Angle ${accepted.length + 1}`;
-    const premise = cleanLine(rec.premise ?? rec.summary ?? rec.about, 340);
-    const openingHook = cleanLine(rec.openingHook ?? rec.hook ?? rec.hookPreview, 200);
-    const whyItWorks = cleanLine(rec.whyItWorks ?? rec.whyItFits ?? rec.dnaReason, 240);
-    const visualHookIdea = cleanLine(rec.visualHookIdea ?? rec.openingVisual ?? rec.visualHook, 180);
-
-    const rawBeats = Array.isArray(rec.beatOutline)
-      ? rec.beatOutline
-      : Array.isArray(rec.beats)
-        ? rec.beats
-        : [];
-    const beatOutline = rawBeats
-      .map((item) => cleanLine(item, 140))
-      .filter(Boolean)
-      .slice(0, 5);
+    const title = readAliasedString(rec, ['title', 'conceptTitle', 'concept_title', 'headline', 'name'], 110);
+    const angleTag =
+      readAliasedString(rec, ['angleTag', 'angle_tag', 'angle', 'formatTag', 'format_tag', 'tag'], 48) ||
+      `Angle ${accepted.length + 1}`;
+    const premise = readAliasedString(
+      rec,
+      ['premise', 'corePremise', 'core_premise', 'summary', 'about', 'description', 'pitch'],
+      340
+    );
+    const openingHook = readAliasedString(
+      rec,
+      ['openingHook', 'opening_hook', 'hook', 'hookPreview', 'hook_preview', 'opener'],
+      200
+    );
+    const whyItWorks = readAliasedString(
+      rec,
+      ['whyItWorks', 'why_it_works', 'whyItFits', 'why_it_fits', 'dnaReason', 'rationale'],
+      240
+    );
+    const visualHookIdea = readAliasedString(
+      rec,
+      ['visualHookIdea', 'visual_hook_idea', 'openingVisual', 'opening_visual', 'visualHook', 'visual_hook'],
+      180
+    );
+    const beatOutline = readBeatOutlineArray(rec);
 
     if (!title || title.length < 6) {
       rejectedReasons.push(`Concept ${i + 1} is missing a concrete title.`);
