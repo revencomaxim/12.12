@@ -1113,10 +1113,11 @@ async function executeLayer1UniversalDissection(
       const completedAt = new Date(nowMs()).toISOString();
       const deepAnalysis = normalizeDeepAnalysisJson(rawAi, reel, {
         transcriptFallback: transcriptText,
-        analysisDepth:
-          inlineVideo || (rawAi && cleanStr(rawAi.transcript, 20))
-            ? 'full_multimodal'
-            : analysisDepth,
+        analysisDepth: inlineVideo
+          ? 'full_multimodal'
+          : transcriptText.length >= 20 || Boolean(rawAi && cleanStr(rawAi.transcript, 20))
+            ? 'transcript_only'
+            : 'metadata_only',
         nowIso: completedAt,
       });
 
@@ -1136,11 +1137,20 @@ async function executeLayer1UniversalDissection(
       }
       if (!reel.ai_breakdown) {
         updatePatch.ai_breakdown = {
+          analysisVersion: 2,
+          dnaAgnostic: true,
+          analysisDepth: deepAnalysis.analysisDepth || analysisDepth,
           hookMechanics: `${deepAnalysis.hookMechanic.type}: ${deepAnalysis.hookMechanic.whyItStopsScroll}`,
-          pacingAndRetentionBeats: deepAnalysis.beats.map(
-            (b) => `${b.label} (${b.startSec}-${b.endSec}s): ${b.summary}`
-          ),
-          visualLightingEditingStyle: `${deepAnalysis.productionSpecs.framing}; ${deepAnalysis.productionSpecs.lighting}; ${deepAnalysis.productionSpecs.pacing}`,
+          pacingAndRetentionBeats: deepAnalysis.beats.map((b) => ({
+            label: b.label,
+            startSec: b.startSec,
+            endSec: b.endSec,
+            purpose: b.retentionRole || b.summary,
+            ...(b.visualAction ? { hookOrTransitionCue: b.visualAction } : {}),
+          })),
+          visualLightingEditingStyle: inlineVideo
+            ? `${deepAnalysis.productionSpecs.framing}; ${deepAnalysis.productionSpecs.lighting}; ${deepAnalysis.productionSpecs.pacing}`
+            : `Inferred format/pacing: ${deepAnalysis.productionSpecs.pacing}. Visual framing and lighting were not directly inspected from video frames.`,
           storyStructure: deepAnalysis.viralFormula,
           whyItOutperformed: deepAnalysis.hookMechanic.whyItStopsScroll,
           reusableTakeaway: deepAnalysis.viralFormula,

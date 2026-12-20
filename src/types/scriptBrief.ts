@@ -6,6 +6,8 @@ import type {
 
 export type ScriptBriefMode = 'adapt_reference' | 'from_scratch';
 
+export type GenerateScriptRequestMode = ScriptBriefMode | 'express';
+
 export type BriefDurationSec = 20 | 35 | 45 | 60 | 90;
 
 export type BriefQuestionSelectionMode = 'text_with_chips' | 'single';
@@ -474,4 +476,31 @@ export interface RankHookBankResponse {
   notice?: string;
   warning?: string;
   fallbackReason?: string;
+}
+
+export interface ExpressAdaptRequest {
+  mode: 'express';
+  profileId?: string;
+  referenceReelId?: string;
+  shortcode?: string;
+  referenceReel?: BriefReferenceReelInput | null;
+  topic: string;
+  optionalProof?: string;
+  targetDurationSec?: number | null;
+  deliveryFormat?: string;
+  videoGoal?: string;
+  creatorDna?: Record<string, unknown> | null;
+}
+
+export interface GenerateScriptFromBriefResponse {
+  ok: boolean;
+  script?: unknown;
+  validationPassed?: boolean;
+  analysisDepth?: ReferenceAnalysisDepth;
+  effectiveDurationSec?: number;
+  error?: string;
+  refunded?: boolean;
+  refundNotice?: string;
+  abortSource?: string;
+  violations?: string[];
 }

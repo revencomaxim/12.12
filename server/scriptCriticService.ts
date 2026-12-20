@@ -1,5 +1,6 @@
 import { Type } from '@google/genai';
 import { safeStructuredCall } from '../src/services/aiRouter.ts';
+import { scanTextForTabooWords } from './aiPolicyGates.ts';
 import type {
   ScriptCriticBreakdown,
   ScriptCriticViolation,
@@ -7,7 +8,7 @@ import type {
   StructureContract,
 } from '../src/types/scriptBrief.ts';
 
-export const CRITIC_PASS_THRESHOLD_SCORE = 82;
+export const CRITIC_PASS_THRESHOLD_SCORE = 80;
 export const CRITIC_PASS_MIN_BEAT1_SCORE = 18;
 export const CRITIC_TIMEOUT_MS = 10_000;
 export const CRITIC_SURGICAL_REVISION_TIMEOUT_MS = 18_000;
@@ -21,6 +22,9 @@ export interface CriticScriptBeatInput {
   spokenScript?: string;
   spokenText?: string;
   visualCue?: string;
+  deliveryNote?: string;
+  audioOrCutCue?: string;
+  onScreenText?: string;
   referenceBeatLabel?: string;
 }
 
@@ -60,6 +64,130 @@ function clampInt(raw: unknown, min: number, max: number, fallback: number): num
 function cleanCriticText(raw: unknown, maxLen = 280): string {
   if (typeof raw !== 'string') return '';
   return raw.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+const REPEAT_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'about', 'what',
+  'when', 'where', 'which', 'while', 'will', 'must', 'only', 'just', 'then', 'than',
+  'have', 'has', 'had', 'are', 'was', 'were', 'you', 'they', 'their', 'there', 'here',
+]);
+
+export function findLeakedTabooWords(
+  spokenTexts: ReadonlyArray<string>,
+  tabooWords: ReadonlyArray<string> = []
+): string[] {
+  if (!tabooWords || tabooWords.length === 0) return [];
+  const leaked = new Set<string>();
+  const mutableTaboo = [...tabooWords];
+  for (const line of spokenTexts) {
+    for (const hit of scanTextForTabooWords(line, mutableTaboo)) {
+      leaked.add(String(hit).toLowerCase());
+    }
+  }
+  return Array.from(leaked);
+}
+
+export function detectAdjacentBeatPhraseRepetitions(
+  spokenTexts: ReadonlyArray<string>
+): string[] {
+  const normalizeWords = (text: string): string[] =>
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+  const repeated = new Set<string>();
+  for (let i = 0; i < spokenTexts.length - 1; i += 1) {
+    const aWords = normalizeWords(spokenTexts[i]);
+    const bWords = normalizeWords(spokenTexts[i + 1]);
+    if (aWords.length < 4 || bWords.length < 4) continue;
+    const bFourGrams = new Set<string>();
+    for (let k = 0; k <= bWords.length - 4; k += 1) {
+      bFourGrams.add(bWords.slice(k, k + 4).join(' '));
+    }
+    for (let k = 0; k <= aWords.length - 4; k += 1) {
+      const slice = aWords.slice(k, k + 4);
+      const nonStopCount = slice.filter((w) => w.length >= 3 && !REPEAT_STOPWORDS.has(w)).length;
+      if (nonStopCount < 2) continue;
+      const gram = slice.join(' ');
+      if (bFourGrams.has(gram)) {
+        repeated.add(gram);
+      }
+    }
+  }
+  return Array.from(repeated);
+}
+
+export function detectHardCriticalScriptViolations(params: {
+  script: CriticScriptInput;
+  structureContract?: StructureContract | null;
+  targetDurationSec: number;
+  tabooWords?: string[];
+  budgetCheck?: ReturnType<typeof computeRuntimeWordBudgetScore>;
+}): ScriptCriticViolation[] {
+  const timeline = Array.isArray(params.script?.timeline) ? params.script.timeline : [];
+  const spokenTexts = timeline.map((b) =>
+    cleanCriticText(b.spokenScript ?? b.spokenText ?? '', 1200)
+  );
+  const hard: ScriptCriticViolation[] = [];
+
+  if (
+    timeline.length === 0 ||
+    (params.structureContract?.beatPlan?.length &&
+      timeline.length < params.structureContract.beatPlan.length)
+  ) {
+    hard.push({
+      beatIndex: 0,
+      code: 'missing_beats',
+      issue: `Missing beats: generated ${timeline.length} vs expected ${params.structureContract?.beatPlan?.length || 1}.`,
+      concreteFix: 'Restore all missing beats in the exact contract order.',
+    });
+  }
+
+  for (let i = 0; i < spokenTexts.length; i += 1) {
+    const words = spokenTexts[i] ? spokenTexts[i].split(/\s+/).filter(Boolean).length : 0;
+    if (words < 2) {
+      hard.push({
+        beatIndex: i + 1,
+        code: 'empty_spoken_copy',
+        issue: `Beat ${i + 1} has empty or stub spoken copy.`,
+        concreteFix: `Write concise spoken dialogue for Beat ${i + 1} executing its assigned role.`,
+      });
+    }
+  }
+
+  if (params.tabooWords && params.tabooWords.length > 0) {
+    for (let i = 0; i < spokenTexts.length; i += 1) {
+      const hits = scanTextForTabooWords(spokenTexts[i], params.tabooWords);
+      if (hits.length > 0) {
+        hard.push({
+          beatIndex: i + 1,
+          code: 'taboo_word_leak',
+          issue: `Taboo word leaked in Beat ${i + 1}: ${hits.join(', ')}.`,
+          concreteFix: `Remove taboo phrase(s) (${hits.join(', ')}) and rewrite naturally in the creator's voice.`,
+        });
+      }
+    }
+  }
+
+  const budget =
+    params.budgetCheck ?? computeRuntimeWordBudgetScore(spokenTexts, params.targetDurationSec);
+  const severeMin = Math.round(budget.targetWords * 0.55);
+  const severeMax = Math.round(budget.targetWords * 1.45);
+  if (budget.actualWords === 0 || budget.actualWords < severeMin || budget.actualWords > severeMax) {
+    hard.push({
+      beatIndex: 0,
+      code: 'severe_word_budget_blowout',
+      issue: `Severe word-budget blowout: ${budget.actualWords} words vs ~${budget.targetWords} target (severe bounds ${severeMin}–${severeMax}).`,
+      concreteFix:
+        budget.actualWords < severeMin
+          ? `Expand body beats substantially toward ~${budget.targetWords} total spoken words.`
+          : `Trim redundant filler across beats back toward ~${budget.targetWords} total spoken words.`,
+    });
+  }
+
+  return hard;
 }
 
 /**
@@ -287,23 +415,44 @@ export async function gradeScriptAgainstContract(
           .filter((v): v is ScriptCriticViolation => Boolean(v))
       : [];
 
-    const violations = budgetCheck.violation
-      ? [...aiViolations, budgetCheck.violation]
-      : aiViolations;
+    const hardViolations = detectHardCriticalScriptViolations({
+      script,
+      structureContract,
+      targetDurationSec,
+      tabooWords,
+      budgetCheck,
+    });
 
-    const hasCriticalBeat1Fail =
-      beat1HookFidelity < CRITIC_PASS_MIN_BEAT1_SCORE ||
-      violations.some((v) => v.code === 'beat1_hook_mismatch' && beat1HookFidelity < 20);
+    const combinedViolations = budgetCheck.violation
+      ? [...aiViolations, budgetCheck.violation]
+      : [...aiViolations];
+    const seenHardKeys = new Set(combinedViolations.map((v) => `${v.code}:${v.beatIndex}`));
+    for (const hv of hardViolations) {
+      const k = `${hv.code}:${hv.beatIndex}`;
+      if (!seenHardKeys.has(k)) {
+        seenHardKeys.add(k);
+        combinedViolations.push(hv);
+      }
+    }
+
+    const hasAiHardViolation = combinedViolations.some(
+      (v) =>
+        v.code === 'taboo_word_leak' ||
+        v.code === 'missing_beats' ||
+        v.code === 'empty_spoken_copy' ||
+        v.code === 'severe_word_budget_blowout'
+    );
 
     const passed =
       score >= CRITIC_PASS_THRESHOLD_SCORE &&
-      !hasCriticalBeat1Fail;
+      hardViolations.length === 0 &&
+      !hasAiHardViolation;
 
     return {
       score,
       passed,
       breakdown,
-      violations,
+      violations: combinedViolations,
       failedOpen: false,
     };
   } catch {
@@ -345,8 +494,13 @@ export interface RunCriticGateParams<TScript extends CriticScriptInput> {
 }
 
 /**
- * Bounded Stage 2 -> max-1 Stage 3 surgical revision -> score-gate rollback.
- * Keeps revised ONLY if `revised.score > initial.score && revised.beat1HookFidelity >= initial.beat1HookFidelity`.
+ * Bounded Stage 2 -> max-1 Stage 3 surgical revision -> strict non-regression rollback.
+ * Triggers Stage 3 ONLY when `initialScore < 80` OR a hard critical violation exists.
+ * Keeps revised ONLY if:
+ * 1) `revisedScore > initialScore`, AND
+ * 2) `remainingViolations.length < initialViolations.length`, AND
+ * 3) `revisedBeat1 >= initialBeat1`, AND
+ * 4) zero new taboo words or adjacent-beat phrase repetitions were introduced.
  */
 export async function runCriticAndBoundedRevisionGate<TScript extends CriticScriptInput>(
   params: RunCriticGateParams<TScript>,
@@ -430,7 +584,7 @@ export async function runCriticAndBoundedRevisionGate<TScript extends CriticScri
   );
 
   const systemInstruction =
-    'You are performing ONE surgical script repair pass. Fix ONLY the specific beat violations flagged by the Critic while keeping passing beats, total duration (~2.4 words/sec), and creator voice untouched.';
+    'You are performing ONE surgical script repair pass. Fix ONLY the specific beat violations flagged by the Critic while keeping passing beats, total duration (~2.4 words/sec), and creator voice untouched. Whenever you modify ANY beat\'s spokenText, you MUST return synchronized deliveryNote, audioOrCutCue, and onScreenText matching the revised spokenText — NEVER leave quoted trigger words from deleted dialogue.';
 
   const prompt = [
     params.structureContract
@@ -442,6 +596,8 @@ export async function runCriticAndBoundedRevisionGate<TScript extends CriticScri
       (v, i) => `${i + 1}. [Beat ${v.beatIndex || 'All'} | ${v.code}] ${v.issue} -> FIX: ${v.concreteFix}`
     ),
     '',
+    'STAGE-DIRECTION SYNC RULE (MANDATORY): Whenever ANY beat\'s spokenText changes, rewrite its deliveryNote, audioOrCutCue, and onScreenText so every quoted cue word appears verbatim in the revised spokenText. Do NOT introduce taboo words or repeat phrases across adjacent beats.',
+    '',
     'CURRENT BEATS JSON:',
     JSON.stringify(
       params.stage1Script.timeline.map((b, i) => ({
@@ -449,11 +605,14 @@ export async function runCriticAndBoundedRevisionGate<TScript extends CriticScri
         label: b.section ?? b.label ?? `Beat ${i + 1}`,
         spokenText: b.spokenScript ?? b.spokenText ?? '',
         visualDirection: b.visualCue ?? '',
+        deliveryNote: b.deliveryNote ?? '',
+        audioOrCutCue: b.audioOrCutCue ?? '',
+        onScreenText: b.onScreenText ?? '',
       }))
     ),
     '',
     'Return ONLY JSON with "beats" array matching exact beat count and order:',
-    '{ "beats": [ { "index": 1, "label": "...", "spokenText": "...", "visualDirection": "..." } ] }',
+    '{ "beats": [ { "index": 1, "label": "...", "spokenText": "...", "visualDirection": "...", "deliveryNote": "...", "audioOrCutCue": "...", "onScreenText": "..." } ] }',
   ].join('\n');
 
   try {
@@ -495,10 +654,27 @@ export async function runCriticAndBoundedRevisionGate<TScript extends CriticScri
       deps
     );
 
-    // Strict score-gate rollback: keep revised ONLY when strictly better overall AND Beat 1 didn't regress
+    const initialSpokenTexts = (params.stage1Script.timeline || []).map((b) =>
+      cleanCriticText(b.spokenScript ?? b.spokenText ?? '', 1200)
+    );
+    const revisedSpokenTexts = (revisedCandidate.timeline || []).map((b) =>
+      cleanCriticText(b.spokenScript ?? b.spokenText ?? '', 1200)
+    );
+    const initialTabooSet = new Set(findLeakedTabooWords(initialSpokenTexts, params.tabooWords || []));
+    const revisedTabooList = findLeakedTabooWords(revisedSpokenTexts, params.tabooWords || []);
+    const introducedNewTaboo = revisedTabooList.some((w) => !initialTabooSet.has(w));
+
+    const initialRepeatSet = new Set(detectAdjacentBeatPhraseRepetitions(initialSpokenTexts));
+    const revisedRepeats = detectAdjacentBeatPhraseRepetitions(revisedSpokenTexts);
+    const introducedNewAdjacentRepeat = revisedRepeats.some((p) => !initialRepeatSet.has(p));
+
+    // Strict non-regression acceptance gate
     const shouldKeepRevised =
       revisedCritic.score > initialCritic.score &&
-      revisedCritic.breakdown.beat1HookFidelity >= initialCritic.breakdown.beat1HookFidelity;
+      revisedCritic.violations.length < initialCritic.violations.length &&
+      revisedCritic.breakdown.beat1HookFidelity >= initialCritic.breakdown.beat1HookFidelity &&
+      !introducedNewTaboo &&
+      !introducedNewAdjacentRepeat;
 
     if (!shouldKeepRevised) {
       return {

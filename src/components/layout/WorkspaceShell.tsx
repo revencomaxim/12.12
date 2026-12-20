@@ -715,7 +715,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
 
   const desktopHeaderBar = (
-    <header className="hidden md:flex relative items-center justify-between gap-2 lg:gap-3 h-16 w-full px-3 lg:px-5 pointer-events-none">
+    <header className="hidden md:flex relative items-center justify-between gap-2 lg:gap-3 xl:gap-4 h-16 w-full px-3 lg:px-5 pointer-events-none">
       {/* Zone 1: Left Brand Pill (compact icon on 768px tablet, wordmark on lg+) */}
       <div className="shrink-0 z-20 pointer-events-auto">
         <button
@@ -751,7 +751,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       </div>
 
       {/* Zone 2: Center Sub-Tab Bar or Current Section Indicator */}
-      <div className="flex-1 min-w-0 flex items-center justify-center pointer-events-none xl:absolute xl:left-1/2 xl:-translate-x-1/2 xl:max-w-[calc(100vw-720px)] xl:z-10">
+      <div className="flex-1 min-w-0 flex items-center justify-center px-1 pointer-events-none">
         <div className="pointer-events-auto min-w-0 max-w-full">
           {desktopSubTabs.length > 0 ? (
             <div
@@ -796,7 +796,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
       {/* Zone 3: Right Clear Action Cluster (Search, Guide, + New, Today's Plan, Ask AI, Account) */}
       <div className="shrink-0 z-20 pointer-events-auto">
-        <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 shrink-0">
           {onOpenQuickJump && (
             <ToolHintWrapper
               enabled={toolHintsEnabled}

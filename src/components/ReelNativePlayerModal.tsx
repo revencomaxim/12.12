@@ -16,8 +16,10 @@ import {
   ExternalLink,
   Film,
   Loader2,
+  MoreHorizontal,
   Play,
   RefreshCw,
+  Sparkles,
   ThumbsUp,
   UserPlus,
   Wand2,
@@ -43,12 +45,14 @@ import {
   getSafeInstagramPermalink,
   getSafeR2MediaUrl,
   getSafeStreamProxyUrl,
+  isStructuredBreakdownBeat,
   isTrendOnlyOutlier,
   normalizeReelAiBreakdown,
   type DissectReelPayload,
   type GlobalCreatorItem,
   type GlobalReelItem,
   type ReelAiBreakdown,
+  type ReelAiBreakdownBeatEntry,
   type ReelWorkspaceTransferPayload,
 } from '../types/reelsFeed';
 import {
@@ -110,12 +114,38 @@ function renderBracketTokenFormula(formula: string): React.ReactNode {
   });
 }
 
-function splitBeatTimecode(beat: string, index: number): { timecode: string; text: string } {
-  const match = beat.trim().match(/^(\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?)\s*[:–-]?\s*(.+)$/);
-  if (match) {
-    return { timecode: match[1].replace(/\s+/g, ''), text: match[2].trim() };
+function formatBeatSeconds(sec: number): string {
+  const safe = Math.max(0, Math.round(Number.isFinite(sec) ? sec : 0));
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${mins}:${rem < 10 ? `0${rem}` : rem}`;
+}
+
+function parseVisualBeatItem(
+  beat: ReelAiBreakdownBeatEntry,
+  index: number
+): { timecode: string; label: string; text: string; cue: string; wordCountEst?: number } {
+  if (isStructuredBreakdownBeat(beat)) {
+    const timecode = `${formatBeatSeconds(beat.startSec)}–${formatBeatSeconds(beat.endSec)}`;
+    return {
+      timecode,
+      label: beat.label || `Beat ${index + 1}`,
+      text: beat.purpose || '',
+      cue: beat.hookOrTransitionCue || '',
+      wordCountEst: beat.wordCountEst,
+    };
   }
-  return { timecode: `BEAT ${index + 1}`, text: beat.trim() };
+  const raw = typeof beat === 'string' ? beat.trim() : '';
+  const match = raw.match(/^(\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?)\s*[:–-]?\s*(.+)$/);
+  if (match) {
+    return {
+      timecode: match[1].replace(/\s+/g, ''),
+      label: '',
+      text: match[2].trim(),
+      cue: '',
+    };
+  }
+  return { timecode: `BEAT ${index + 1}`, label: '', text: raw, cue: '' };
 }
 
 function splitBullets(text: string): string[] {
@@ -164,7 +194,6 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   const [thumbFailed, setThumbFailed] = useState<boolean>(false);
   const [isSavingVault, setIsSavingVault] = useState(false);
   const [isRefreshingStats, setIsRefreshingStats] = useState(false);
-  const [isPreparingDissect, setIsPreparingDissect] = useState(false);
   const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
   const [isSendingToBoard, setIsSendingToBoard] = useState(false);
   const [isSendingToAnalyzer, setIsSendingToAnalyzer] = useState(false);
@@ -175,6 +204,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   const [hookSavedToBank, setHookSavedToBank] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [activeRightTab, setActiveRightTab] = useState<ModalRightTab>(initialTab);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
   // DOM refs for scroll lock, swipe-down minimize, video playback pause, and scroll restore
   const backdropRef = useRef<HTMLDivElement | null>(null);
@@ -182,6 +212,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   const mobileBodyRef = useRef<HTMLDivElement | null>(null);
   const desktopBodyRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const userRequestedPlayRef = useRef(false);
 
   const isMinimizingRef = useRef(false);
@@ -238,6 +269,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     setActionNotice(null);
     setHookSavedToBank(false);
     setCopiedPrompt(false);
+    setMoreMenuOpen(false);
     setActiveRightTab(isRestoredHost ? initialTab : 'breakdown');
     isMinimizingRef.current = false;
 
@@ -257,6 +289,22 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
       updateLiveWorkspaceState({ activeReelShortcode: null });
     };
   }, [reel, isRestoredHost, initialTab, initialCachedAnalysis]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const handleOutsideClick = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (moreMenuRef.current && target && !moreMenuRef.current.contains(target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
+  }, [moreMenuOpen]);
 
   // Restore saved scroll offset when reopening from the bottom floating restore pill
   useEffect(() => {
@@ -966,63 +1014,32 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     handleCloseCleanly,
   ]);
 
-  const handleDissectClick = useCallback(async () => {
-    if (!activeReel || !onDissectIntoScript || isPreparingDissect) return;
-    setIsPreparingDissect(true);
-    setActionNotice(null);
-    try {
-      let transcript = (activeReel.transcript || '').trim();
-      let workingReel = activeReel;
-
-      if (!transcript) {
-        const res = await aiFetch(
-          `/api/reels/${encodeURIComponent(activeReel.shortcode)}/transcript`,
-          { method: 'POST' }
-        );
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          transcript = typeof data.transcript === 'string' ? data.transcript.trim() : '';
-          if (data.reel) {
-            workingReel = data.reel as GlobalReelItem;
-            setActiveReel(workingReel);
-            onReelUpdated?.(workingReel);
-          }
-        }
-      }
-
-      onDissectIntoScript({
-        reel: workingReel,
-        videoUrl:
-          getSafeR2MediaUrl(workingReel.video_r2_url) ||
-          streamVideoSrc ||
-          `/api/reels/${encodeURIComponent(workingReel.shortcode)}/stream`,
-        transcript,
-        breakdown: normalizeReelAiBreakdown(workingReel.ai_breakdown) || savedBreakdown,
-      });
-      handleCloseCleanly();
-    } catch {
-      onDissectIntoScript({
-        reel: activeReel,
-        videoUrl:
-          getSafeR2MediaUrl(activeReel.video_r2_url) ||
-          streamVideoSrc ||
-          `/api/reels/${encodeURIComponent(activeReel.shortcode)}/stream`,
-        transcript: (activeReel.transcript || '').trim(),
-        breakdown: savedBreakdown,
-      });
-      handleCloseCleanly();
-    } finally {
-      setIsPreparingDissect(false);
+  const handleBreakdownCtaClick = useCallback(() => {
+    if (!activeReel || isAnalyzingVideo) return;
+    setActiveRightTab('breakdown');
+    if (savedBreakdown) {
+      const activeBody = getActiveScrollBody();
+      activeBody?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
-  }, [
-    activeReel,
-    onDissectIntoScript,
-    isPreparingDissect,
-    onReelUpdated,
-    streamVideoSrc,
-    savedBreakdown,
-    handleCloseCleanly,
-  ]);
+    void runVideoAnalysis(false);
+  }, [activeReel, isAnalyzingVideo, savedBreakdown, getActiveScrollBody, runVideoAnalysis]);
+
+  const handleDissectClick = useCallback(() => {
+    if (!activeReel || !onDissectIntoScript) return;
+    setActionNotice(null);
+    setMoreMenuOpen(false);
+    onDissectIntoScript({
+      reel: activeReel,
+      videoUrl:
+        getSafeR2MediaUrl(activeReel.video_r2_url) ||
+        streamVideoSrc ||
+        `/api/reels/${encodeURIComponent(activeReel.shortcode)}/stream`,
+      transcript: (activeReel.transcript || '').trim(),
+      breakdown: normalizeReelAiBreakdown(activeReel.ai_breakdown) || savedBreakdown,
+    });
+    handleCloseCleanly();
+  }, [activeReel, onDissectIntoScript, streamVideoSrc, savedBreakdown, handleCloseCleanly]);
 
   // Keyboard shortcuts when modal is open
   useEffect(() => {
@@ -1039,6 +1056,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
+          if (moreMenuOpen) {
+            setMoreMenuOpen(false);
+            return;
+          }
           handleCloseCleanly();
         }
         return;
@@ -1047,6 +1068,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        if (moreMenuOpen) {
+          setMoreMenuOpen(false);
+          return;
+        }
         handleCloseCleanly();
       } else if (e.key === 'ArrowLeft' && onNavigatePrev) {
         e.preventDefault();
@@ -1080,6 +1105,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeReel,
+    moreMenuOpen,
     handleCloseCleanly,
     onNavigatePrev,
     onNavigateNext,
@@ -1734,14 +1760,16 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       </div>
 
                       {/* Block 4: REUSABLE TAKEAWAY */}
-                      <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5 flex flex-col gap-1.5">
-                        <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                          REUSABLE TAKEAWAY
-                        </span>
-                        <p className="font-body text-[13px] leading-[19px] text-[#F3F5F7]">
-                          {savedBreakdown.reusableTakeaway}
-                        </p>
-                      </div>
+                      {savedBreakdown.reusableTakeaway ? (
+                        <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5 flex flex-col gap-1.5">
+                          <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
+                            REUSABLE TAKEAWAY
+                          </span>
+                          <p className="font-body text-[13px] leading-[19px] text-[#F3F5F7]">
+                            {savedBreakdown.reusableTakeaway}
+                          </p>
+                        </div>
+                      ) : null}
                     </>
                   ) : isAnalyzingVideo ? (
                     <div className="space-y-3" aria-busy="true" aria-label="Analyzing Reel">
@@ -1773,7 +1801,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
                       >
                         <Wand2 className="h-3.5 w-3.5" />
-                        <span>Analyze Video</span>
+                        <span>Deep Breakdown</span>
                         <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
                           2 cr
                         </span>
@@ -1787,7 +1815,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 <div className="flex flex-col gap-2.5" data-testid="reel-visual-beats-panel">
                   {savedBreakdown && savedBreakdown.pacingAndRetentionBeats.length > 0 ? (
                     savedBreakdown.pacingAndRetentionBeats.map((beat, idx) => {
-                      const parsed = splitBeatTimecode(beat, idx);
+                      const parsed = parseVisualBeatItem(beat, idx);
                       return (
                         <div
                           key={idx}
@@ -1796,9 +1824,30 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                           <span className="font-mono text-[11px] font-medium text-[#E89D3C] tabular-nums shrink-0 pt-0.5">
                             {parsed.timecode}
                           </span>
-                          <span className="font-body text-[13px] leading-[19px] text-[#F3F5F7] flex-1">
-                            {parsed.text}
-                          </span>
+                          <div className="min-w-0 flex-1 flex flex-col gap-1 break-words">
+                            {(parsed.label || parsed.wordCountEst) && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {parsed.label ? (
+                                  <span className="font-label text-[12px] font-semibold text-[#F3F5F7]">
+                                    {parsed.label}
+                                  </span>
+                                ) : null}
+                                {parsed.wordCountEst ? (
+                                  <span className="rounded px-1.5 py-0.5 bg-[#123138] border border-[#1D4D57] font-mono text-[10px] text-[#8D99A6] tabular-nums">
+                                    ~{parsed.wordCountEst}w
+                                  </span>
+                                ) : null}
+                              </div>
+                            )}
+                            <span className="font-body text-[13px] leading-[19px] text-[#F3F5F7] break-words">
+                              {parsed.text}
+                            </span>
+                            {parsed.cue ? (
+                              <span className="font-body text-[11px] leading-[16px] text-[#8D99A6] break-words">
+                                Cue: {parsed.cue}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       );
                     })
@@ -1859,7 +1908,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     </div>
                     <p className="font-body text-[13px] leading-[20px] text-[#F3F5F7] whitespace-pre-wrap">
                       {activeReel.transcript?.trim() ||
-                        'Transcript not extracted yet. Click "Extract Transcript" or "Dissect into New Script →" to extract automatically.'}
+                        'Transcript not extracted yet. Click "Extract Transcript" or "Adapt Script" to extract automatically.'}
                     </p>
                   </div>
 
@@ -1875,49 +1924,133 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               )}
             </div>
 
-            {/* Transfer Action Footer (reachable cleanly via scroll on mobile; pinned on desktop) */}
-            <footer className="px-4 sm:px-6 py-3.5 border-t border-[#222B35] bg-[#13181E] shrink-0 flex flex-wrap items-center justify-between gap-2">
-              {onSendToVideoAnalyzer ? (
+            {/* Clean 2-Button Primary Hierarchy + Compact Overflow Menu */}
+            <footer className="px-4 sm:px-6 py-3.5 border-t border-[#222B35] bg-[#13181E] shrink-0 flex items-center justify-between gap-2">
+              <div ref={moreMenuRef} className="relative shrink-0">
                 <button
                   type="button"
-                  onClick={() => void handleSendToVideoAnalyzerClick()}
-                  disabled={isSendingToAnalyzer}
-                  data-testid="send-to-video-analyzer-button"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7] font-body text-[12px] font-medium transition-colors duration-[120ms] disabled:opacity-50 cursor-pointer"
+                  data-testid="modal-more-actions-button"
+                  aria-label="More actions"
+                  aria-haspopup="menu"
+                  aria-expanded={moreMenuOpen}
+                  onClick={() => setMoreMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-[8px] border border-[#222B35] bg-[#0B0E11] hover:border-[#E89D3C]/60 text-[#CBD5E1] hover:text-[#F3F5F7] transition-colors cursor-pointer"
                 >
-                  {isSendingToAnalyzer && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Send to Video Analyzer</span>
+                  <MoreHorizontal className="w-4 h-4" />
                 </button>
-              ) : (
-                <span />
-              )}
 
-              <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
-                {onSendToBoardAgent && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSendToBoardAgentClick()}
-                    disabled={isSendingToBoard}
-                    data-testid="send-to-board-agent-button"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] text-[#F3F5F7] font-body text-[12px] font-medium transition-colors duration-[120ms] disabled:opacity-50 cursor-pointer"
+                {moreMenuOpen && (
+                  <div
+                    role="menu"
+                    data-testid="modal-more-actions-menu"
+                    className="absolute bottom-full left-0 mb-2 w-56 rounded-[10px] border border-[#222B35] bg-[#0E1318] shadow-2xl p-1.5 z-40 flex flex-col gap-0.5"
                   >
-                    {isSendingToBoard && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Send to AI Agent Board</span>
-                  </button>
+                    {onSendToBoardAgent && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          void handleSendToBoardAgentClick();
+                        }}
+                        disabled={isSendingToBoard}
+                        data-testid="send-to-board-agent-button"
+                        className="w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-left text-[12px] font-medium text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {isSendingToBoard && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                        <span>Send to AI Agent Board</span>
+                      </button>
+                    )}
+
+                    {onSendToVideoAnalyzer && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          void handleSendToVideoAnalyzerClick();
+                        }}
+                        disabled={isSendingToAnalyzer}
+                        data-testid="send-to-video-analyzer-button"
+                        className="w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-left text-[12px] font-medium text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {isSendingToAnalyzer && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                        <span>Send to Video Analyzer</span>
+                      </button>
+                    )}
+
+                    <a
+                      role="menuitem"
+                      href={safePermalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMoreMenuOpen(false)}
+                      className="w-full flex items-center justify-between gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors"
+                    >
+                      <span>Open on Instagram</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0 text-[#8D99A6]" />
+                    </a>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        void handleCopyPromptSummary();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-left text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <span>{copiedPrompt ? 'Copied Prompt' : 'Copy Prompt Summary'}</span>
+                      {copiedPrompt ? (
+                        <Check className="w-3.5 h-3.5 shrink-0 text-[#38B27A]" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 shrink-0 text-[#8D99A6]" />
+                      )}
+                    </button>
+                  </div>
                 )}
+              </div>
+
+              <div className="flex-1 sm:flex-none flex items-center justify-end gap-2 min-w-0">
+                <button
+                  type="button"
+                  data-testid="modal-breakdown-cta-button"
+                  disabled={isAnalyzingVideo}
+                  onClick={handleBreakdownCtaClick}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-[8px] border border-[#222B35] bg-[#0B0E11] hover:border-[#2BB3C0]/60 text-[#F3F5F7] font-body text-[12px] font-medium transition-colors duration-[120ms] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  {isAnalyzingVideo ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#E89D3C]" />
+                      <span>Analyzing…</span>
+                    </>
+                  ) : savedBreakdown ? (
+                    <>
+                      <span>View Breakdown</span>
+                      <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-[#123138] text-[#7DE3ED] tabular-nums">
+                        0 cr
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-3.5 h-3.5 shrink-0 text-[#E89D3C]" />
+                      <span>Deep Breakdown</span>
+                      <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white/[0.08] text-[#CBD5E1] tabular-nums">
+                        2 cr
+                      </span>
+                    </>
+                  )}
+                </button>
 
                 {onDissectIntoScript && (
                   <button
                     type="button"
-                    onClick={() => void handleDissectClick()}
-                    disabled={isPreparingDissect}
+                    onClick={handleDissectClick}
                     data-testid="dissect-into-script-button"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] font-body text-[12px] font-semibold hover:opacity-90 transition-opacity duration-[120ms] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#E89D3C] hover:bg-[#F5AC4D] text-[#0B0E11] font-body text-[12px] font-semibold transition-colors duration-[120ms] cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    {isPreparingDissect && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>
-                      {isPreparingDissect ? 'Preparing Script…' : 'Dissect into New Script →'}
-                    </span>
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>Adapt Script</span>
                   </button>
                 )}
               </div>

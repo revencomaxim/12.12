@@ -3769,7 +3769,6 @@ export function createReelsFeedRouter(routerOpts?: {
             return res.json(cachedResult);
           }
         }
-        const dnaEnvelope = await buildDnaEnvelope(userId).catch(() => null);
         const { result } = await withCredits(
           req,
           'reel_deep_analyze',
@@ -3778,7 +3777,6 @@ export function createReelsFeedRouter(routerOpts?: {
               shortcode,
               {
                 force,
-                dnaEnvelopeBlock: dnaEnvelope?.promptBlock,
               },
               routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
             ),

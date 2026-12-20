@@ -2576,6 +2576,29 @@ export async function withCredits<T>(
   const mergedTelemetry = accumulatorToCreditTelemetry(outcome.accumulator, capturedTelemetry);
 
   if (outcome.ok) {
+    const resRec =
+      outcome.result && typeof outcome.result === 'object' && !Array.isArray(outcome.result)
+        ? (outcome.result as Record<string, unknown>)
+        : null;
+    const isFallbackResult = Boolean(
+      resRec &&
+        (resRec.usedFallback === true ||
+          resRec.fallbackUsed === true ||
+          resRec._structuredFallback === true)
+    );
+    if (isFallbackResult) {
+      const refundRes = await refundCredits({
+        ledgerId: reservation.ledgerId,
+        reason: 'fallback_no_charge',
+        telemetry: mergedTelemetry,
+        store,
+      });
+      const restoredRemaining =
+        refundRes.wallet?.totalCredits ??
+        reservation.wallet.totalCredits + Math.abs(reservation.creditsDelta);
+      applyCreditRefundResponseHeaders(options.res, restoredRemaining, reservation.wallet.planTier);
+      return { result: outcome.result, ledgerId: reservation.ledgerId, reservation };
+    }
     applyCreditResponseHeaders(options.res, reservation);
     await settleCredits({
       ledgerId: reservation.ledgerId,

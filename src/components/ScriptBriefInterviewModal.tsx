@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Film,
   Info,
   Layers,
   Loader2,
@@ -26,6 +27,8 @@ import {
   getActiveVoiceDna,
 } from '../utils/aiClientUtils';
 import { OverlayPortal } from './OverlayPortal';
+import { MobileSheet } from './layout/MobileSheet';
+import { syncCreditsFromResponse } from '../utils/billingEvents';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { GenerationStepProgress } from './GenerationStepProgress';
@@ -61,22 +64,29 @@ import {
   BRIEF_SPARKS_CLIENT_TIMEOUT_MS,
   DELIVERY_TONE_OPTIONS,
   ENDING_STYLE_OPTIONS,
+  EXPRESS_GOAL_PRESETS,
   FOOTAGE_REALITY_OPTIONS,
   SCRIPT_GENERATE_CLIENT_TIMEOUT_MS,
   STORY_ANGLE_MAP,
   STORY_ANGLE_OPTIONS,
+  type AdaptModalViewMode,
   type BriefModalTabId,
   type ScriptGenerationAbortSource,
   buildBriefCreatorDnaPayload,
   buildDefaultBriefQuestions,
+  buildExpressAdaptRequestPayload,
+  buildExpressReferenceSummary,
+  buildExpressTopicPlaceholderChips,
   classifyScriptGenerationError,
   computeBriefTabStatus,
   deriveHookSelectionMode,
   evaluateBriefGenerationReadiness,
   isCustomBriefOptionValue,
   readSlotAnswerFromState,
+  resolveDefaultAdaptViewMode,
   resolveDefaultStoryAngleKey,
   resolveInitialBriefState,
+  shouldAutoFetchBriefQuestionsOnOpen,
   shouldShowLegacyReferenceBeatContext,
   sliceProgressiveOptions,
   snapBriefDurationSec,
@@ -213,6 +223,25 @@ function appendDictatedTranscript(existingValue: string, spokenText: string): st
   return `${cleanExisting} ${cleanSpoken}`;
 }
 
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    setIsMobile(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+  return isMobile;
+}
+
 export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps> = ({
   isOpen,
   mode,
@@ -224,6 +253,23 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   onClose,
   onScriptGenerated,
 }) => {
+  const isMobileViewport = useIsMobileViewport();
+  const [adaptViewMode, setAdaptViewMode] = useState<AdaptModalViewMode>(() =>
+    resolveDefaultAdaptViewMode({ mode, referenceReel, initialBrief })
+  );
+  const [expressTopic, setExpressTopic] = useState('');
+  const [expressProof, setExpressProof] = useState('');
+  const [expressDurationMode, setExpressDurationMode] = useState<'match_reel' | BriefDurationSec>(
+    'match_reel'
+  );
+  const [expressDeliveryFormat, setExpressDeliveryFormat] = useState('Talking Head + B-Roll');
+  const [expressVideoGoal, setExpressVideoGoal] = useState<string>('Grow Followers');
+  const [expressShowFormula, setExpressShowFormula] = useState(false);
+  const [expressShowSettings, setExpressShowSettings] = useState(false);
+  const [expressThumbFailed, setExpressThumbFailed] = useState(false);
+  const [generateRefundNotice, setGenerateRefundNotice] = useState<string | null>(null);
+  const advancedBriefHydratedRef = useRef(false);
+
   const [questions, setQuestions] = useState<BriefInterviewQuestion[]>(() =>
     buildDefaultBriefQuestions(mode, referenceReel)
   );
@@ -1007,6 +1053,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setSwapAngleMenuOpen(false);
       setIsGenerating(false);
       setGenerateError(null);
+      setGenerateRefundNotice(null);
       setQuestionsError(null);
       setHookBankOpen(false);
       setShowBlueprintInspector(false);
@@ -1016,6 +1063,15 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setExpandedWhyIds({});
       setShowCustomShootInput(false);
       setShowCustomGoalInput(false);
+      setExpressTopic('');
+      setExpressProof('');
+      setExpressDurationMode('match_reel');
+      setExpressDeliveryFormat('Talking Head + B-Roll');
+      setExpressVideoGoal('Grow Followers');
+      setExpressShowFormula(false);
+      setExpressShowSettings(false);
+      setExpressThumbFailed(false);
+      advancedBriefHydratedRef.current = false;
       return;
     }
 
@@ -1029,9 +1085,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     vaultPrehydratedSparksRef.current = null;
     lastSparksKeyRef.current = '';
     shownTab2SparksRef.current.clear();
+    advancedBriefHydratedRef.current = false;
 
     const { referenceReel: activeRefReel, initialBrief: activeInitBrief } =
       latestOpenParamsRef.current;
+
+    const defaultViewMode = resolveDefaultAdaptViewMode({
+      mode,
+      referenceReel: activeRefReel,
+      initialBrief: activeInitBrief,
+    });
 
     const initialState = resolveInitialBriefState({
       mode,
@@ -1116,6 +1179,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setQuestions(hydrated.questions);
       setQuestionsError(null);
       setGenerateError(null);
+      setGenerateRefundNotice(null);
       setIsGenerating(false);
       setGenerateStageIndex(0);
       setIsLoadingQuestions(false);
@@ -1147,22 +1211,27 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       };
     };
 
-    // ZERO-WAIT 0ms FAST PATH: Vault Reel already has ready Layer 1 + Layer 2 pre-analysis!
-    const instantVaultHydration =
-      mode === 'adapt_reference' && !activeInitBrief
-        ? buildInstantHydratedBriefFromVaultPrep({
-            referenceReel: activeRefReel,
-            currentDnaFingerprint,
-          })
-        : null;
-
-    if (instantVaultHydration && instantVaultHydration.canHydrateInstantly) {
-      applyVaultInstantHydration(instantVaultHydration);
-      return () => {
-        questionsAbortRef.current?.abort();
-        sparksAbortRef.current?.abort();
-      };
-    }
+    // Initialize Express Adapt defaults synchronously (0ms, zero API calls)
+    setAdaptViewMode(defaultViewMode);
+    setExpressTopic(String(initialState.answers.subject || '').trim());
+    setExpressProof(
+      String(initialState.storyAngleAnswer || initialState.answers.personal_proof || '').trim()
+    );
+    setExpressDurationMode(
+      activeInitBrief?.targetDurationSec
+        ? snapBriefDurationSec(activeInitBrief.targetDurationSec)
+        : 'match_reel'
+    );
+    setExpressDeliveryFormat(initialState.shootStyle || 'Talking Head + B-Roll');
+    setExpressVideoGoal(String(initialState.answers.video_goal || '').trim() || 'Grow Followers');
+    setExpressShowFormula(false);
+    setExpressShowSettings(false);
+    setExpressThumbFailed(false);
+    setGenerateRefundNotice(null);
+    setGenerateError(null);
+    setIsGenerating(false);
+    setGenerateStageIndex(0);
+    setModalStage('brief');
 
     const defaultAngle =
       initialState.storyAngleKey ||
@@ -1230,7 +1299,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setShowCustomShootInput(false);
     setShowCustomGoalInput(false);
     setHookBankOpen(false);
-    setDnaSnapshot(null);
+    setDnaSnapshot(buildLocalDnaSnapshot());
     const defaultQs = buildDefaultBriefQuestions(mode, activeRefReel);
     setQuestions(
       initialState.preloadedIdeaSparks && initialState.preloadedIdeaSparks.length > 0
@@ -1247,16 +1316,42 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         : defaultQs
     );
     setQuestionsError(null);
-    setGenerateError(null);
-    setIsGenerating(false);
-    setGenerateStageIndex(0);
+
+    // STRICT ZERO-SILENT-CREDITS GUARD: Opening Express Adapt fires ZERO network requests.
+    if (!shouldAutoFetchBriefQuestionsOnOpen({ viewMode: defaultViewMode, mode })) {
+      setIsLoadingQuestions(false);
+      setIsAwaitingVaultBackground(false);
+      return () => {
+        questionsAbortRef.current?.abort();
+        sparksAbortRef.current?.abort();
+      };
+    }
+
+    advancedBriefHydratedRef.current = true;
+
+    // ZERO-WAIT 0ms FAST PATH: Vault Reel already has ready Layer 1 + Layer 2 pre-analysis!
+    const instantVaultHydration =
+      mode === 'adapt_reference' && !activeInitBrief
+        ? buildInstantHydratedBriefFromVaultPrep({
+            referenceReel: activeRefReel,
+            currentDnaFingerprint,
+          })
+        : null;
+
+    if (instantVaultHydration && instantVaultHydration.canHydrateInstantly) {
+      applyVaultInstantHydration(instantVaultHydration);
+      return () => {
+        questionsAbortRef.current?.abort();
+        sparksAbortRef.current?.abort();
+      };
+    }
 
     const seedIdea =
       typeof initialState.answers.subject === 'string' && initialState.answers.subject.trim()
         ? initialState.answers.subject.trim().slice(0, 300)
         : undefined;
 
-    // IN-FLIGHT AWAITING PATH: if user clicked Adapt in Studio while Vault background analysis is running,
+    // IN-FLIGHT AWAITING PATH: if user opened Advanced Brief while Vault background analysis is running,
     // wait calmly on the existing background job (polling up to 14s) and hydrate the instant it finishes!
     const vaultStatus = normalizeVaultAnalysisStatus(activeRefReel?.analysisStatus);
     if (
@@ -1777,6 +1872,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       );
 
       lastHttpStatus = res.status;
+      void syncCreditsFromResponse(res);
 
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -1784,13 +1880,20 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         error?: string;
         abortSource?: string;
         violations?: string[];
+        refunded?: boolean;
+        refundNotice?: string;
       };
+      const wasRefunded =
+        data?.refunded === true || res.headers.get('X-Credits-Refunded') === 'true';
 
       if (typeof data?.abortSource === 'string') {
         lastServerAbortSource = data.abortSource;
       }
 
       if (!res.ok || !data?.script) {
+        if (wasRefunded) {
+          setGenerateRefundNotice(data?.refundNotice || 'No credits were charged.');
+        }
         const detail =
           Array.isArray(data?.violations) && data.violations.length > 0
             ? `${data.error || 'Generation failed validation.'} (${data.violations[0]})`
@@ -1817,6 +1920,206 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           `[ScriptBriefInterviewModal] Script generation failed (abortSource=${classified.abortSource})`,
           err
         );
+      }
+      setGenerateError(classified.userMessage);
+    } finally {
+      window.clearTimeout(clientTimeoutId);
+      if (generateAbortRef.current === controller) {
+        generateAbortRef.current = null;
+      }
+      generateAbortSourceRef.current = null;
+      isGeneratingRef.current = false;
+      setIsGenerating(false);
+    }
+  };
+
+  const expressRefSummary = useMemo(
+    () => buildExpressReferenceSummary(referenceReel),
+    [referenceReel]
+  );
+
+  const expressTopicChips = useMemo(
+    () => buildExpressTopicPlaceholderChips(resolveLiveCreatorDnaPayload()),
+    [resolveLiveCreatorDnaPayload, isOpen]
+  );
+
+  const expressDurationDisplay = useMemo(() => {
+    if (expressDurationMode === 'match_reel') {
+      return expressRefSummary.durationSource === 'default'
+        ? 'Match Reel (Auto)'
+        : `Match Reel (~${expressRefSummary.inheritedDurationSec}s)`;
+    }
+    return `${expressDurationMode}s`;
+  }, [expressDurationMode, expressRefSummary]);
+
+  const canSubmitExpressAdapt = expressTopic.trim().length >= 2 && !isGenerating;
+
+  const handleSwitchAdaptViewMode = useCallback(
+    (nextMode: AdaptModalViewMode) => {
+      if (nextMode === adaptViewMode || isGenerating || isGeneratingConcepts) return;
+      setGenerateError(null);
+      setGenerateRefundNotice(null);
+
+      if (nextMode === 'advanced') {
+        const cleanTopic = expressTopic.trim();
+        const cleanProof = expressProof.trim();
+        setAnswers((prev) => ({
+          ...prev,
+          ...(cleanTopic ? { subject: cleanTopic } : {}),
+          ...(cleanProof ? { personal_proof: cleanProof } : {}),
+          shoot_style: expressDeliveryFormat || prev.shoot_style || 'Talking Head + B-Roll',
+        }));
+        if (cleanProof) {
+          setAngleDrafts((prev) => ({
+            ...prev,
+            [storyAngleKey]: cleanProof,
+          }));
+        }
+        setShootStyle(expressDeliveryFormat || shootStyle || 'Talking Head + B-Roll');
+        if (expressDurationMode !== 'match_reel') {
+          setTargetDurationSec(expressDurationMode);
+        } else if (expressRefSummary.durationSource !== 'default') {
+          setTargetDurationSec(snapBriefDurationSec(expressRefSummary.inheritedDurationSec));
+        }
+        setModalStage('brief');
+        setAdaptViewMode('advanced');
+
+        if (!advancedBriefHydratedRef.current) {
+          advancedBriefHydratedRef.current = true;
+          void latestFetchQuestionsRef.current({
+            isRefresh: false,
+            refreshSparksOnly: false,
+            seedIdeaOverride: cleanTopic || undefined,
+          });
+        }
+        return;
+      }
+
+      // Switching Advanced -> Express: preserve typed idea/proof/format
+      const syncedTopic = String(answers.subject || '').trim();
+      const syncedProof = String(
+        angleDrafts[storyAngleKey] || answers.personal_proof || ''
+      ).trim();
+      if (syncedTopic) setExpressTopic(syncedTopic);
+      if (syncedProof) setExpressProof(syncedProof);
+      if (shootStyle.trim()) setExpressDeliveryFormat(shootStyle.trim());
+      setModalStage('brief');
+      setAdaptViewMode('express');
+    },
+    [
+      adaptViewMode,
+      isGenerating,
+      isGeneratingConcepts,
+      expressTopic,
+      expressProof,
+      expressDeliveryFormat,
+      expressDurationMode,
+      expressRefSummary,
+      storyAngleKey,
+      shootStyle,
+      answers,
+      angleDrafts,
+    ]
+  );
+
+  const handleExpressAdaptSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanTopic = expressTopic.trim();
+    if (cleanTopic.length < 2 || isGeneratingRef.current || isGeneratingConceptsRef.current) {
+      return;
+    }
+
+    isGeneratingRef.current = true;
+    setGenerateError(null);
+    setGenerateRefundNotice(null);
+    setIsGenerating(true);
+
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
+    generateAbortSourceRef.current = null;
+    const clientTimeoutId = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        generateAbortSourceRef.current = 'client-timeout';
+        controller.abort('client-timeout');
+      }
+    }, SCRIPT_GENERATE_CLIENT_TIMEOUT_MS);
+
+    let lastHttpStatus: number | null = null;
+    let lastServerAbortSource: string | null = null;
+
+    try {
+      const token = await getActiveAuthToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const payload = buildExpressAdaptRequestPayload({
+        profileId,
+        referenceReel,
+        topic: cleanTopic,
+        optionalProof: expressProof,
+        durationSelection: expressDurationMode,
+        inheritedDurationSec: expressRefSummary.inheritedDurationSec,
+        durationSource: expressRefSummary.durationSource,
+        deliveryFormat: expressDeliveryFormat,
+        videoGoal: expressVideoGoal,
+        creatorDna: resolveLiveCreatorDnaPayload(),
+      });
+
+      const res = await aiFetch(
+        '/api/scripts/generate-from-brief',
+        {
+          method: 'POST',
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify(payload),
+        },
+        { disableAutoRetry: true }
+      );
+
+      lastHttpStatus = res.status;
+      void syncCreditsFromResponse(res);
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        script?: unknown;
+        error?: string;
+        abortSource?: string;
+        violations?: string[];
+        refunded?: boolean;
+        refundNotice?: string;
+      };
+      const wasRefunded =
+        data?.refunded === true || res.headers.get('X-Credits-Refunded') === 'true';
+
+      if (typeof data?.abortSource === 'string') {
+        lastServerAbortSource = data.abortSource;
+      }
+
+      if (!res.ok || !data?.script) {
+        if (wasRefunded) {
+          setGenerateRefundNotice(data?.refundNotice || 'No credits were charged.');
+        }
+        const detail =
+          Array.isArray(data?.violations) && data.violations.length > 0
+            ? `${data.error || 'Generation failed validation.'} (${data.violations[0]})`
+            : data?.error || 'Could not adapt your script right now. Please try again.';
+        throw new Error(detail);
+      }
+
+      onScriptGenerated(data.script);
+      onClose();
+    } catch (err) {
+      const classified = classifyScriptGenerationError(err, {
+        abortSource: generateAbortSourceRef.current,
+        serverAbortSource: lastServerAbortSource,
+        httpStatus: lastHttpStatus,
+      });
+      if (classified.suppressBanner) {
+        return;
       }
       setGenerateError(classified.userMessage);
     } finally {
@@ -1927,7 +2230,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
   // Auto-select adaptive Story Angle default from Tab 1 Format + Goal unless user manually swapped
   useEffect(() => {
-    if (!isOpen || angleManuallySwappedRef.current) return;
+    if (!isOpen || adaptViewMode !== 'advanced' || angleManuallySwappedRef.current) return;
     const nextDefault = resolveDefaultStoryAngleKey(shootAnswer, goalAnswer);
     if (nextDefault !== storyAngleKey) {
       setStoryAngleKey(nextDefault);
@@ -1936,7 +2239,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         personal_proof: angleDrafts[nextDefault] || '',
       }));
     }
-  }, [isOpen, shootAnswer, goalAnswer, storyAngleKey, angleDrafts]);
+  }, [isOpen, adaptViewMode, shootAnswer, goalAnswer, storyAngleKey, angleDrafts]);
 
   // Auto-fetch idea-locked Tab 2 slot suggestions OR legacy Tab 2 sparks when entering Tab 2
   const subjectTextForSparks = String(answers.subject || '').trim();
@@ -1944,7 +2247,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     structureContract && Array.isArray(structureContract.requiredSlots) && structureContract.requiredSlots.length > 0
   );
   useEffect(() => {
-    if (!isOpen || activeTab !== 'hook_proof') return;
+    if (!isOpen || adaptViewMode !== 'advanced' || activeTab !== 'hook_proof') return;
     if (hasActiveStructureContract && structureContract) {
       if (!subjectTextForSparks) {
         setSlotSuggestions({});
@@ -1996,6 +2299,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     });
   }, [
     isOpen,
+    adaptViewMode,
     activeTab,
     hasActiveStructureContract,
     structureContract,
@@ -2048,307 +2352,684 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     else if (activeTab === 'hook_proof') setActiveTab('idea');
   };
 
-  return (
-    <>
-      <OverlayPortal
-        tier="MODAL_DIALOG"
-        overlayId="script-brief-interview-modal"
-        onForceClose={() => {
-          if (!isGenerating && !isGeneratingConcepts && !hookBankOpen) onClose();
-        }}
-        lockScroll
-      >
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#06090C]/85 backdrop-blur-sm sm:p-6"
-          onClick={() => {
-            if (!isGenerating && !isGeneratingConcepts && !hookBankOpen) onClose();
-          }}
-        >
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="script-brief-modal-title"
-            data-testid="script-brief-interview-modal"
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl h-[92dvh] sm:h-auto sm:max-h-[88vh] flex flex-col bg-[#0B1014] border border-[#1E2C35] rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden text-[#F1F5F6]"
+  const showAdaptModeSwitcher =
+    mode === 'adapt_reference' && Boolean(referenceReel) && modalStage === 'brief';
+
+  const modalTitle =
+    modalStage === 'concepts'
+      ? 'Pick Your Script Direction'
+      : showAdaptModeSwitcher && adaptViewMode === 'express'
+        ? 'Adapt Script'
+        : mode === 'adapt_reference'
+          ? 'Adapt This Format'
+          : 'Build Script Brief';
+
+  const handleSafeModalClose = () => {
+    if (!isGenerating && !isGeneratingConcepts && !hookBankOpen) {
+      handleRequestClose();
+    }
+  };
+
+  const expressDepthBadgeClass =
+    expressRefSummary.depthBadgeKind === 'full_multimodal'
+      ? 'bg-[#122D28] border-[#34D399]/40 text-[#6EE7B7]'
+      : expressRefSummary.depthBadgeKind === 'transcript_blueprint'
+        ? 'bg-[#0E1E24] border-[#2BB3C0]/40 text-[#7DE3ED]'
+        : expressRefSummary.depthBadgeKind === 'caption_only'
+          ? 'bg-[#1A1610] border-[#F28C28]/35 text-[#FDE68A]'
+          : 'bg-[#131C24] border-[#293B47] text-[#B8C7CF]';
+
+  const modalHeaderNode = (
+    <div className="space-y-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2.5 min-w-0">
+        <div className="min-w-0">
+          <h2
+            id="script-brief-modal-title"
+            className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] truncate min-w-0"
           >
-            {/* Slim Single-Row Header */}
-            <header className="px-4 sm:px-5 py-3 border-b border-[#18242C] flex items-center justify-between gap-2.5 shrink-0 bg-[#090D11]">
-              <div className="min-w-0">
-                <h2
-                  id="script-brief-modal-title"
-                  className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] truncate min-w-0"
-                >
-                  {modalStage === 'concepts'
-                    ? 'Pick Your Script Direction'
-                    : mode === 'adapt_reference'
-                      ? 'Adapt This Format'
-                      : 'Build Script Brief'}
-                </h2>
-              </div>
+            {modalTitle}
+          </h2>
+        </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {dnaSnapshot && (
-                  <button
-                    type="button"
-                    data-testid="brief-dna-snapshot-pill"
-                    aria-expanded={showDnaPopover}
-                    onClick={() => setShowDnaPopover((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      showDnaPopover
-                        ? 'bg-[#122B33] border-[#2BB3C0] text-[#E6FAFC]'
-                        : 'bg-[#0E1B21] border-[#2BB3C0]/35 text-[#7DE3ED] hover:border-[#2BB3C0]/70'
-                    }`}
-                  >
-                    <Sparkles className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                    <span>DNA Active</span>
-                    {showDnaPopover ? (
-                      <ChevronUp className="w-3 h-3" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="w-3 h-3" aria-hidden="true" />
-                    )}
-                  </button>
-                )}
+        <div className="flex items-center gap-2 shrink-0">
+          {dnaSnapshot && (
+            <button
+              type="button"
+              data-testid="brief-dna-snapshot-pill"
+              aria-expanded={showDnaPopover}
+              onClick={() => setShowDnaPopover((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                showDnaPopover
+                  ? 'bg-[#122B33] border-[#2BB3C0] text-[#E6FAFC]'
+                  : 'bg-[#0E1B21] border-[#2BB3C0]/35 text-[#7DE3ED] hover:border-[#2BB3C0]/70'
+              }`}
+            >
+              <Sparkles className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+              <span>DNA Active</span>
+              {showDnaPopover ? (
+                <ChevronUp className="w-3 h-3" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-3 h-3" aria-hidden="true" />
+              )}
+            </button>
+          )}
 
+          <button
+            type="button"
+            aria-label="Close"
+            data-testid="script-brief-close-btn"
+            onClick={handleRequestClose}
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 rounded-lg border border-[#1E2C35] bg-[#0F171D] text-[#8CA0AB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {showAdaptModeSwitcher && (
+        <div
+          role="tablist"
+          aria-label="Adapt workflow mode"
+          data-testid="adapt-mode-switcher"
+          className="grid grid-cols-2 p-1 rounded-xl border border-[#1E2C35] bg-[#070B0E] gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adaptViewMode === 'express'}
+            data-testid="adapt-mode-express-btn"
+            disabled={isGenerating || isGeneratingConcepts}
+            onClick={() => handleSwitchAdaptViewMode('express')}
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+              adaptViewMode === 'express'
+                ? 'bg-[#1D160D] border border-[#F28C28]/70 text-[#FEF3C7]'
+                : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <span>Express Adapt</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adaptViewMode === 'advanced'}
+            data-testid="adapt-mode-advanced-btn"
+            disabled={isGenerating || isGeneratingConcepts}
+            onClick={() => handleSwitchAdaptViewMode('advanced')}
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+              adaptViewMode === 'advanced'
+                ? 'bg-[#10242A] border border-[#2BB3C0]/70 text-[#E6FAFC]'
+                : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <span>Advanced Brief</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  const expressBodyNode = (
+    <form
+      id="express-adapt-form"
+      onSubmit={(e) => void handleExpressAdaptSubmit(e)}
+      data-testid="express-adapt-form"
+      className="space-y-4 overflow-x-hidden"
+    >
+      {/* Compact Reference Formula Header */}
+      <section
+        aria-label="Reference video formula"
+        data-testid="express-reference-header"
+        className="rounded-xl border border-[#1E2C35] bg-[#0D1419] p-3 space-y-2.5 overflow-hidden"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-11 h-14 rounded-lg bg-[#070B0E] border border-white/[0.08] overflow-hidden flex items-center justify-center shrink-0">
+            {expressRefSummary.thumbnailUrl && !expressThumbFailed ? (
+              <img
+                src={expressRefSummary.thumbnailUrl}
+                alt={referenceReel?.title || 'Reference video'}
+                onError={() => setExpressThumbFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Film className="w-4 h-4 text-[#8D99A6]" aria-hidden="true" />
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              {expressRefSummary.creatorHandle ? (
+                <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
+                  @{expressRefSummary.creatorHandle}
+                </span>
+              ) : (
+                <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
+                  Reference Video
+                </span>
+              )}
+              {refMetricsLabel && (
+                <span className="font-mono text-[11px] text-[#8CA0AB] tabular-nums">
+                  · {refMetricsLabel}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                data-testid="express-depth-badge"
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10.5px] font-semibold leading-tight ${expressDepthBadgeClass}`}
+              >
+                {expressRefSummary.depthBadgeLabel}
+              </span>
+              <span
+                data-testid="express-duration-badge"
+                className="inline-flex items-center gap-1 rounded-md border border-[#1E2E38] bg-[#080D11] px-2 py-0.5 font-mono text-[10.5px] text-[#D5DFE4] tabular-nums"
+              >
+                <Clock className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
+                <span>{expressRefSummary.durationBadgeLabel}</span>
+              </span>
+            </div>
+
+            {expressRefSummary.passiveStatusNote && (
+              <p
+                data-testid="express-passive-note"
+                className="text-[11px] text-[#94A8B4] leading-snug"
+              >
+                {expressRefSummary.passiveStatusNote}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Collapsible Preview Viral Formula Accordion */}
+        <div className="pt-2 border-t border-white/[0.06]">
+          <button
+            type="button"
+            data-testid="express-formula-accordion-toggle"
+            aria-expanded={expressShowFormula}
+            onClick={() => setExpressShowFormula((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-2 min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg bg-[#080D11] border border-[#1A2630] hover:border-[#2BB3C0]/50 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Layers className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Preview Viral Formula
+                {expressRefSummary.formulaBeats.length > 0
+                  ? ` (${expressRefSummary.formulaBeats.length} beats)`
+                  : ''}
+              </span>
+            </span>
+            {expressShowFormula ? (
+              <ChevronUp className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
+            )}
+          </button>
+
+          {expressShowFormula && (
+            <div
+              data-testid="express-formula-accordion-body"
+              className="mt-2 rounded-lg bg-[#070B0E] border border-[#18242C] p-3 space-y-2 text-xs"
+            >
+              {expressRefSummary.hookFormula && (
+                <p className="text-[11px] text-[#7DE3ED] leading-snug pb-2 border-b border-white/[0.06] break-words">
+                  <span className="font-semibold text-[#FDE68A]">Hook mechanic: </span>
+                  {expressRefSummary.hookFormula}
+                </p>
+              )}
+              {expressRefSummary.formulaBeats.length > 0 ? (
+                <div className="space-y-1.5">
+                  {expressRefSummary.formulaBeats.map((beat, idx) => (
+                    <div
+                      key={`${beat.timecode}-${idx}`}
+                      className="flex items-start justify-between gap-2.5 min-w-0"
+                    >
+                      <span className="font-mono text-[10.5px] text-[#F28C28] tabular-nums shrink-0 pt-0.5">
+                        {beat.timecode}
+                      </span>
+                      <div className="min-w-0 flex-1 break-words">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-[#F1F5F6] text-[11.5px]">
+                            {beat.label}
+                          </span>
+                          {beat.wordCountEst ? (
+                            <span className="rounded px-1 py-0.5 bg-[#123138] border border-[#1D4D57] font-mono text-[10px] text-[#8CC5CE] tabular-nums">
+                              ~{beat.wordCountEst}w
+                            </span>
+                          ) : null}
+                        </div>
+                        {beat.purpose && (
+                          <p className="text-[11px] text-[#9AB0BC] leading-snug mt-0.5 break-words">
+                            {beat.purpose}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#9AB0BC] leading-relaxed">
+                  Exact timestamped beats will be extracted automatically from the reference transcript when you tap Adapt Script — keeping the original pacing and hook structure while writing strictly in your voice.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Field 1 (Required): Topic */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="express-topic-input"
+            className="text-sm font-semibold text-[#F1F5F6]"
+          >
+            What is your video about?
+          </label>
+          <VoiceDictationButton
+            compact
+            subtle
+            label="Dictate"
+            disabled={isGenerating}
+            className="[&>button]:min-h-[44px] [&>button]:min-w-[44px] md:[&>button]:min-h-0 md:[&>button]:min-w-0"
+            onTranscript={(spoken) => {
+              setGenerateError(null);
+              setGenerateRefundNotice(null);
+              setExpressTopic((prev) => appendDictatedTranscript(prev, spoken));
+            }}
+          />
+        </div>
+
+        <textarea
+          id="express-topic-input"
+          data-testid="express-topic-input"
+          rows={2}
+          required
+          aria-required="true"
+          disabled={isGenerating}
+          value={expressTopic}
+          onChange={(e) => {
+            setGenerateError(null);
+            setGenerateRefundNotice(null);
+            setExpressTopic(e.target.value);
+          }}
+          placeholder="e.g. Why most creators lose viewers in the first 3 seconds (and the 1 fix I use)"
+          className="w-full px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+        />
+
+        {/* 3 lightweight static/DNA-derived placeholder chips */}
+        <div className="flex flex-wrap gap-1.5">
+          {expressTopicChips.map((chip, idx) => (
+            <button
+              key={chip}
+              type="button"
+              data-testid={`express-topic-chip-${idx}`}
+              disabled={isGenerating}
+              onClick={() => {
+                setGenerateError(null);
+                setGenerateRefundNotice(null);
+                setExpressTopic(chip);
+              }}
+              className="inline-flex items-center min-h-[44px] md:min-h-[30px] px-3 py-1.5 md:py-1 rounded-lg border border-[#1E2E38] bg-[#0E151B] hover:border-[#F28C28]/60 text-[11.5px] text-[#C6D4DB] hover:text-[#FEF3C7] text-left transition-colors cursor-pointer disabled:opacity-50 max-w-full"
+            >
+              <span className="truncate">{chip}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Field 2 (Optional): Real Proof / Story Detail */}
+      <section className="space-y-1.5">
+        <label
+          htmlFor="express-proof-input"
+          className="block text-sm font-semibold text-[#F1F5F6]"
+        >
+          Your real proof or story detail{' '}
+          <span className="text-xs font-normal text-[#7D939E]">(optional)</span>
+        </label>
+        <input
+          id="express-proof-input"
+          data-testid="express-proof-input"
+          type="text"
+          disabled={isGenerating}
+          value={expressProof}
+          onKeyDown={preventEnterSubmit}
+          onChange={(e) => {
+            setGenerateError(null);
+            setGenerateRefundNotice(null);
+            setExpressProof(e.target.value);
+          }}
+          placeholder="e.g. Added 25 lb to my bench training 3x45min/wk"
+          className="w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+        />
+      </section>
+
+      {/* Auto-Inherited Settings Strip (Collapsed by Default) */}
+      <section
+        data-testid="express-settings-strip"
+        className="rounded-xl border border-[#1B2831] bg-[#0D1419] px-3 py-2 space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 text-[11.5px] text-[#C6D4DB] truncate">
+            <span>{expressDurationDisplay}</span>
+            <span className="mx-1.5 text-[#5B707B]">·</span>
+            <span>{expressDeliveryFormat}</span>
+            <span className="mx-1.5 text-[#5B707B]">·</span>
+            <span>{expressVideoGoal}</span>
+          </div>
+          <button
+            type="button"
+            data-testid="express-settings-toggle"
+            aria-expanded={expressShowSettings}
+            disabled={isGenerating}
+            onClick={() => setExpressShowSettings((prev) => !prev)}
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-lg border border-[#22323C] bg-[#080D11] hover:border-[#F28C28]/60 text-[11.5px] font-semibold text-[#FDE68A] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {expressShowSettings ? 'Done' : 'Change'}
+          </button>
+        </div>
+
+        {expressShowSettings && (
+          <div
+            data-testid="express-settings-panel"
+            className="pt-2.5 border-t border-white/[0.06] space-y-3"
+          >
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-semibold text-[#9EB1BC]">Length</span>
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  aria-label="Close"
-                  data-testid="script-brief-close-btn"
-                  onClick={handleRequestClose}
-                  className="inline-flex items-center justify-center h-11 w-11 sm:h-8 sm:w-8 rounded-lg border border-[#1E2C35] bg-[#0F171D] text-[#8CA0AB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer shrink-0"
+                  data-testid="express-duration-match"
+                  aria-pressed={expressDurationMode === 'match_reel'}
+                  onClick={() => setExpressDurationMode('match_reel')}
+                  className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                    expressDurationMode === 'match_reel'
+                      ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                      : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
+                  }`}
                 >
-                  <X className="w-4 h-4" />
+                  {expressRefSummary.durationSource === 'default'
+                    ? 'Match Reel (Auto)'
+                    : `Match Reel (~${expressRefSummary.inheritedDurationSec}s)`}
                 </button>
+                {BRIEF_DURATION_OPTIONS.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    data-testid={`express-duration-${sec}s`}
+                    aria-pressed={expressDurationMode === sec}
+                    onClick={() => setExpressDurationMode(sec)}
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 rounded-lg border font-mono text-xs cursor-pointer transition-colors ${
+                      expressDurationMode === sec
+                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                        : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
               </div>
-            </header>
+            </div>
 
-            {/* Expandable DNA Snapshot Drawer (Full DNA Context On Demand) */}
-            {dnaSnapshot && showDnaPopover && (
-              <div
-                data-testid="brief-dna-popover"
-                className="px-4 sm:px-5 py-3 border-b border-[#18242C] bg-[#0D161C] text-xs space-y-2 shrink-0"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-semibold text-[#7DE3ED]">
-                    {dnaSnapshot.primaryNiche}
-                    {Array.isArray(dnaSnapshot.secondaryNiches) &&
-                    dnaSnapshot.secondaryNiches.length > 0
-                      ? ` · ${dnaSnapshot.secondaryNiches.join(', ')}`
-                      : ''}
-                  </div>
-                  <div className="font-mono text-[11px] text-[#8CA0AB]">
-                    {dnaSnapshot.language} · {dnaSnapshot.activeRulesCount} rules
-                    {typeof dnaSnapshot.tabooWordsCount === 'number' &&
-                    dnaSnapshot.tabooWordsCount > 0
-                      ? ` · ${dnaSnapshot.tabooWordsCount} taboo`
-                      : ''}
-                  </div>
-                </div>
-                {dnaSnapshot.voiceSummary && (
-                  <p className="text-[11px] text-[#C6D4DB] leading-snug">
-                    <span className="text-[#7D939E]">Voice: </span>
-                    {dnaSnapshot.voiceSummary}
-                  </p>
-                )}
-                {dnaSnapshot.gearSummary && (
-                  <p className="text-[11px] text-[#A8BAC4] leading-snug">
-                    <span className="text-[#7D939E]">Setup: </span>
-                    {dnaSnapshot.gearSummary}
-                  </p>
-                )}
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-semibold text-[#9EB1BC]">
+                Delivery Format
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {DEFAULT_DELIVERY_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={expressDeliveryFormat === preset}
+                    onClick={() => setExpressDeliveryFormat(preset)}
+                    className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                      expressDeliveryFormat === preset
+                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                        : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
               </div>
-            )}
+            </div>
 
-            {/* 3-Tab Progress Bar (Brief Stage) or Stage 2 Sub-bar (Concepts Stage) */}
-            {modalStage === 'concepts' ? (
-              <div
-                data-testid="brief-concepts-stage-bar"
-                className="px-4 sm:px-5 py-2.5 border-b border-[#18242C] bg-[#0D1419] flex flex-wrap items-center justify-between gap-2.5 shrink-0"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs text-[#A8BAC4]">
-                    Compare these 3 directions from your brief, pick your favorite, then develop the full beat-by-beat script.
-                  </p>
-                  <span className="inline-block font-mono text-[11px] font-semibold text-[#F28C28]">
-                    {targetDurationSec}s · {shootStyle} · {getDifficultyLevelOption(difficultyLevel).label}
-                  </span>
-                </div>
-                <div
-                  role="group"
-                  aria-label="Output complexity level"
-                  data-testid="brief-concepts-difficulty-switcher"
-                  className="inline-flex items-center rounded-lg border border-[#1E2E38] bg-[#080D11] p-0.5 shrink-0"
-                >
-                  {DIFFICULTY_LEVEL_OPTIONS.map((opt) => {
-                    const active = difficultyLevel === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        data-testid={`brief-concepts-difficulty-${opt.key}`}
-                        disabled={isGenerating || isGeneratingConcepts}
-                        aria-pressed={active}
-                        onClick={() => setDifficultyLevel(opt.key)}
-                        className={`px-2.5 py-1 min-h-[30px] rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                          active
-                            ? 'bg-[#1D160D] text-[#FEF3C7] border border-[#F28C28]/70'
-                            : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-semibold text-[#9EB1BC]">Goal</span>
+              <div className="flex flex-wrap gap-1.5">
+                {EXPRESS_GOAL_PRESETS.map((goal) => (
+                  <button
+                    key={goal}
+                    type="button"
+                    aria-pressed={expressVideoGoal === goal}
+                    onClick={() => setExpressVideoGoal(goal)}
+                    className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                      expressVideoGoal === goal
+                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                        : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
+                    }`}
+                  >
+                    {goal}
+                  </button>
+                ))}
               </div>
-            ) : (
-            <nav
-              aria-label="Brief steps"
-              className="grid grid-cols-3 border-b border-[#18242C] bg-[#090D11] shrink-0"
-            >
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Latency-Calibrated 4-Stage Progress Bar */}
+      <GenerationStepProgress flow="express_adapt" active={isGenerating} variant="panel" />
+    </form>
+  );
+
+  const dnaDrawerNode = dnaSnapshot && showDnaPopover ? (
+    <div
+      data-testid="brief-dna-popover"
+      className="px-4 sm:px-5 py-3 border-b border-[#18242C] bg-[#0D161C] text-xs space-y-2 shrink-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="font-semibold text-[#7DE3ED]">
+          {dnaSnapshot.primaryNiche}
+          {Array.isArray(dnaSnapshot.secondaryNiches) && dnaSnapshot.secondaryNiches.length > 0
+            ? ` · ${dnaSnapshot.secondaryNiches.join(', ')}`
+            : ''}
+        </div>
+        <div className="font-mono text-[11px] text-[#8CA0AB]">
+          {dnaSnapshot.language} · {dnaSnapshot.activeRulesCount} rules
+          {typeof dnaSnapshot.tabooWordsCount === 'number' && dnaSnapshot.tabooWordsCount > 0
+            ? ` · ${dnaSnapshot.tabooWordsCount} taboo`
+            : ''}
+        </div>
+      </div>
+      {dnaSnapshot.voiceSummary && (
+        <p className="text-[11px] text-[#C6D4DB] leading-snug">
+          <span className="text-[#7D939E]">Voice: </span>
+          {dnaSnapshot.voiceSummary}
+        </p>
+      )}
+      {dnaSnapshot.gearSummary && (
+        <p className="text-[11px] text-[#A8BAC4] leading-snug">
+          <span className="text-[#7D939E]">Setup: </span>
+          {dnaSnapshot.gearSummary}
+        </p>
+      )}
+    </div>
+  ) : null;
+
+  const advancedNavOrStageBar =
+    adaptViewMode === 'express' ? null : modalStage === 'concepts' ? (
+      <div
+        data-testid="brief-concepts-stage-bar"
+        className="px-4 sm:px-5 py-2.5 border-b border-[#18242C] bg-[#0D1419] flex flex-wrap items-center justify-between gap-2.5 shrink-0"
+      >
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-xs text-[#A8BAC4]">
+            Compare these 3 directions from your brief, pick your favorite, then develop the full beat-by-beat script.
+          </p>
+          <span className="inline-block font-mono text-[11px] font-semibold text-[#F28C28]">
+            {targetDurationSec}s · {shootStyle} · {getDifficultyLevelOption(difficultyLevel).label}
+          </span>
+        </div>
+        <div
+          role="group"
+          aria-label="Output complexity level"
+          data-testid="brief-concepts-difficulty-switcher"
+          className="inline-flex items-center rounded-lg border border-[#1E2E38] bg-[#080D11] p-0.5 shrink-0"
+        >
+          {DIFFICULTY_LEVEL_OPTIONS.map((opt) => {
+            const active = difficultyLevel === opt.key;
+            return (
               <button
+                key={opt.key}
                 type="button"
-                data-testid="brief-tab-idea"
-                onClick={() => setActiveTab('idea')}
-                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
-                  activeTab === 'idea'
-                    ? 'text-[#F1F5F6] bg-[#0E151B]'
-                    : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
+                data-testid={`brief-concepts-difficulty-${opt.key}`}
+                disabled={isGenerating || isGeneratingConcepts}
+                aria-pressed={active}
+                onClick={() => setDifficultyLevel(opt.key)}
+                className={`px-2.5 py-1 min-h-[44px] sm:min-h-[30px] rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                  active
+                    ? 'bg-[#1D160D] text-[#FEF3C7] border border-[#F28C28]/70'
+                    : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent'
                 }`}
               >
-                {tabStatus.ideaReady ? (
-                  <>
-                    <Check
-                      data-testid="brief-tab-idea-check"
-                      className="w-3.5 h-3.5 text-[#34D399] shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="text-[#34D399] truncate">
-                      <span className="sm:hidden">
-                        {hasActiveStructureContract ? '1. Premise' : '1. Idea'}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {hasActiveStructureContract ? '1. Idea & Premise' : '1. Idea & Setup'}
-                      </span>
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="font-mono text-[11px] text-[#F28C28] shrink-0">1.</span>
-                    <span className="truncate">
-                      <span className="sm:hidden">
-                        {hasActiveStructureContract ? 'Premise' : 'Idea & Setup'}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {hasActiveStructureContract ? 'Idea & Premise' : 'Idea & Setup'}
-                      </span>
-                    </span>
-                  </>
-                )}
-                {activeTab === 'idea' && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
-                  />
-                )}
+                {opt.label}
               </button>
+            );
+          })}
+        </div>
+      </div>
+    ) : (
+      <nav
+        aria-label="Brief steps"
+        className="grid grid-cols-3 border-b border-[#18242C] bg-[#090D11] shrink-0"
+      >
+        <button
+          type="button"
+          data-testid="brief-tab-idea"
+          onClick={() => setActiveTab('idea')}
+          className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+            activeTab === 'idea'
+              ? 'text-[#F1F5F6] bg-[#0E151B]'
+              : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
+          }`}
+        >
+          {tabStatus.ideaReady ? (
+            <>
+              <Check
+                data-testid="brief-tab-idea-check"
+                className="w-3.5 h-3.5 text-[#34D399] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[#34D399] truncate">
+                <span className="sm:hidden">1. Idea</span>
+                <span className="hidden sm:inline">1. Idea &amp; Setup</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-mono text-[11px] text-[#F28C28] shrink-0">1.</span>
+              <span className="truncate">
+                <span className="sm:hidden">Idea</span>
+                <span className="hidden sm:inline">Idea &amp; Setup</span>
+              </span>
+            </>
+          )}
+          {activeTab === 'idea' && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
+            />
+          )}
+        </button>
 
-              <button
-                type="button"
-                data-testid="brief-tab-hook_proof"
-                onClick={() => setActiveTab('hook_proof')}
-                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border-x border-[#141F26] min-w-0 ${
-                  activeTab === 'hook_proof'
-                    ? 'text-[#F1F5F6] bg-[#0E151B]'
-                    : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
-                }`}
-              >
-                {tabStatus.hookProofReady ? (
-                  <>
-                    <Check
-                      data-testid="brief-tab-hook_proof-check"
-                      className="w-3.5 h-3.5 text-[#34D399] shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="text-[#34D399] truncate">
-                      <span className="sm:hidden">
-                        {hasActiveStructureContract ? '2. Slots' : '2. Hook'}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {hasActiveStructureContract
-                          ? '2. Structure Slots'
-                          : '2. Hook & Story Engine'}
-                      </span>
-                    </span>
-                    <span className="font-mono text-[10px] text-[#34D399] shrink-0">
-                      ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="truncate">
-                      <span className="sm:hidden">
-                        {hasActiveStructureContract ? '2. Slots' : '2. Hook'}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {hasActiveStructureContract
-                          ? '2. Structure Slots'
-                          : '2. Hook & Story Engine'}
-                      </span>
-                    </span>
-                    <span className="font-mono text-[10px] text-[#7D939E] shrink-0">
-                      ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
-                    </span>
-                  </>
-                )}
-                {activeTab === 'hook_proof' && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
-                  />
-                )}
-              </button>
-
-              <button
-                type="button"
-                data-testid="brief-tab-beat_details"
-                onClick={() => setActiveTab('beat_details')}
-                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
-                  activeTab === 'beat_details'
-                    ? 'text-[#F1F5F6] bg-[#0E151B]'
-                    : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
-                }`}
-              >
-                <span className="truncate">
-                  <span className="sm:hidden">
-                    {hasActiveStructureContract ? '3. Beat Map' : '3. Polish'}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {hasActiveStructureContract ? '3. Polish & Beat Map' : '3. Polish & Footage'}
-                  </span>
+        <button
+          type="button"
+          data-testid="brief-tab-hook_proof"
+          onClick={() => setActiveTab('hook_proof')}
+          className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border-x border-[#141F26] min-w-0 ${
+            activeTab === 'hook_proof'
+              ? 'text-[#F1F5F6] bg-[#0E151B]'
+              : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
+          }`}
+        >
+          {tabStatus.hookProofReady ? (
+            <>
+              <Check
+                data-testid="brief-tab-hook_proof-check"
+                className="w-3.5 h-3.5 text-[#34D399] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[#34D399] truncate">
+                <span>2. Hook &amp; Proof</span>
+              </span>
+              <span className="font-mono text-[10px] text-[#34D399] shrink-0">
+                ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="truncate">2. Hook &amp; Proof</span>
+              {tabStatus.hookProofFilledCount > 0 ? (
+                <span className="font-mono text-[10px] text-[#7D939E] shrink-0">
+                  ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
                 </span>
-                {tabStatus.polishFilledCount + tabStatus.beatDetailsFilledCount > 0 ? (
-                  <span className="font-mono text-[10px] text-[#7DE3ED] shrink-0">
-                    ({tabStatus.polishFilledCount + tabStatus.beatDetailsFilledCount})
-                  </span>
-                ) : (
-                  <span className="hidden sm:inline text-[10px] text-[#5B707B] shrink-0">
-                    Optional
-                  </span>
-                )}
-                {activeTab === 'beat_details' && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
-                  />
-                )}
-              </button>
-            </nav>
-            )}
+              ) : (
+                <span className="hidden sm:inline text-[10px] text-[#5B707B] shrink-0">
+                  Optional
+                </span>
+              )}
+            </>
+          )}
+          {activeTab === 'hook_proof' && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
+            />
+          )}
+        </button>
 
+        <button
+          type="button"
+          data-testid="brief-tab-beat_details"
+          onClick={() => setActiveTab('beat_details')}
+          className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+            activeTab === 'beat_details'
+              ? 'text-[#F1F5F6] bg-[#0E151B]'
+              : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
+          }`}
+        >
+          <span className="truncate">
+            <span className="sm:hidden">3. Polish</span>
+            <span className="hidden sm:inline">3. Polish &amp; Beat Map</span>
+          </span>
+          {tabStatus.polishFilledCount + tabStatus.beatDetailsFilledCount > 0 ? (
+            <span className="font-mono text-[10px] text-[#7DE3ED] shrink-0">
+              ({tabStatus.polishFilledCount + tabStatus.beatDetailsFilledCount})
+            </span>
+          ) : (
+            <span className="hidden sm:inline text-[10px] text-[#5B707B] shrink-0">
+              Optional
+            </span>
+          )}
+          {activeTab === 'beat_details' && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
+            />
+          )}
+        </button>
+      </nav>
+    );
+
+  const innerContentNode =
+    adaptViewMode === 'express' ? (
+      <div className={isMobileViewport ? 'overflow-x-hidden' : 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4'}>
+        {expressBodyNode}
+      </div>
+    ) : (
+      <>
             {/* Stage 2: Interactive 3-Idea Concept Picker */}
             {modalStage === 'concepts' ? (
               <motion.div
@@ -2357,7 +3038,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 data-testid="brief-concepts-picker"
-                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-5 pt-4 pb-6 space-y-4"
+                className={
+                  isMobileViewport
+                    ? 'overflow-x-hidden space-y-3 pb-4'
+                    : 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-5 pt-4 pb-6 space-y-4'
+                }
               >
                 {isGeneratingConcepts ? (
                   <div className="space-y-3.5" data-testid="brief-concepts-loading">
@@ -2449,7 +3134,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     />
 
                     <div
-                      className={`space-y-3 transition-opacity duration-200 ${
+                      className={`space-y-2.5 sm:space-y-3 transition-opacity duration-200 ${
                         isGenerating ? 'opacity-45 pointer-events-none' : 'opacity-100'
                       }`}
                     >
@@ -2470,16 +3155,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               ease: [0.22, 1, 0.36, 1],
                             }}
                             onClick={() => setSelectedConceptId(concept.id)}
-                            className={`w-full text-left rounded-xl border p-4 transition-all cursor-pointer disabled:opacity-60 ${
+                            className={`w-full text-left rounded-xl border p-3 sm:p-4 transition-all cursor-pointer disabled:opacity-60 ${
                               isSelected
                                 ? 'bg-[#15120C] border-[#F28C28] ring-1 ring-[#F28C28]/40 shadow-lg shadow-[#F28C28]/5'
                                 : 'bg-[#0E151B] border-[#1D2B34] hover:border-[#334A59] hover:bg-[#101920]'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                                 <span
-                                  className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded ${
+                                  className={`font-mono text-[10.5px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded ${
                                     isSelected
                                       ? 'bg-[#F28C28] text-[#070B0E]'
                                       : 'bg-[#16222B] text-[#8FA5B2]'
@@ -2488,7 +3173,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   0{idx + 1}
                                 </span>
                                 <span
-                                  className={`text-[11px] font-semibold uppercase tracking-wider ${
+                                  className={`text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider ${
                                     isSelected ? 'text-[#F5B062]' : 'text-[#7DE3ED]'
                                   }`}
                                 >
@@ -2506,15 +3191,15 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               </span>
                             </div>
 
-                            <h3 className="mt-2.5 text-sm sm:text-[15px] font-bold text-[#F1F5F6] leading-snug">
+                            <h3 className="mt-2 sm:mt-2.5 text-sm sm:text-[15px] font-bold text-[#F1F5F6] leading-snug">
                               {concept.title}
                             </h3>
-                            <p className="mt-1.5 text-xs text-[#C6D4DB] leading-relaxed">
+                            <p className="mt-1 sm:mt-1.5 text-xs text-[#C6D4DB] leading-snug sm:leading-relaxed">
                               {concept.premise}
                             </p>
 
                             {/* Opening Hook Preview */}
-                            <div className="mt-3 rounded-lg bg-[#070B0E] border border-[#1B2832] px-3 py-2.5 space-y-1">
+                            <div className="mt-2 sm:mt-3 rounded-lg bg-[#070B0E] border border-[#1B2832] px-2.5 sm:px-3 py-2 sm:py-2.5 space-y-1">
                               <div className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
                                 Opening Hook Preview
                               </div>
@@ -2531,11 +3216,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                             {/* Story Beat Flow */}
                             {concept.beatOutline.length > 0 && (
-                              <div className="mt-3 space-y-1.5">
+                              <div className="mt-2 sm:mt-3 space-y-1 sm:space-y-1.5">
                                 <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
                                   Script Beat Outline
                                 </div>
-                                <ol className="space-y-1">
+                                <ol className="space-y-0.5 sm:space-y-1">
                                   {concept.beatOutline.map((beat, beatIdx) => (
                                     <li
                                       key={beatIdx}
@@ -2553,7 +3238,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                             {/* Why It Fits Your DNA */}
                             {concept.whyItWorks && (
-                              <p className="mt-3 pt-2.5 border-t border-[#18242D] text-[11px] text-[#92B0BC] leading-snug">
+                              <p className="mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-[#18242D] text-[11px] text-[#92B0BC] leading-snug">
                                 <span className="text-[#7DE3ED] font-semibold">Why it fits: </span>
                                 {concept.whyItWorks}
                               </p>
@@ -2590,7 +3275,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             <form
               id="script-brief-form"
               onSubmit={handleGenerate}
-              className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-5"
+              className={
+                isMobileViewport
+                  ? 'space-y-4 overflow-x-hidden pb-2'
+                  : 'flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-5'
+              }
             >
               <GenerationStepProgress
                 flow="full_script"
@@ -3508,7 +4197,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           <span className="font-semibold text-[#E89D3C]">
                             {structureContract.structureName}
                           </span>{' '}
-                          — fill the specific story ingredients this structure needs.
+                          — optional story ingredients (AI auto-fills any blank slots).
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {subjectTextForSparks && (
@@ -3640,14 +4329,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1B150C] border border-[#E89D3C]/35 text-[#FDE68A]">
                                     {powersLabel}
                                   </span>
-                                  <span
-                                    className={`text-[11px] font-medium ${
-                                      slot.required !== false
-                                        ? 'text-[#F28C28]'
-                                        : 'text-[#7D939E]'
-                                    }`}
-                                  >
-                                    · {slot.required !== false ? 'Required' : 'Optional'}
+                                  <span className="text-[11px] font-medium text-[#7D939E]">
+                                    · Optional
                                   </span>
                                 </div>
 
@@ -3779,7 +4462,6 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 id={slotInputId}
                                 data-testid={`brief-slot-textarea-${slot.slotId}`}
                                 rows={2}
-                                aria-required={slot.required !== false ? 'true' : undefined}
                                 disabled={isGenerating}
                                 value={slotVal}
                                 onChange={(e) => handleSlotAnswerChange(slot, e.target.value)}
@@ -3798,8 +4480,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           data-testid="brief-hook-proof-subheader"
                           className="text-xs text-[#C6D4DB]"
                         >
-                          <span className="font-semibold text-[#F28C28]">Required</span> — pick or
-                          write your opening hook and story engine before generating.
+                          <span className="font-semibold text-[#7DE3ED]">Optional</span> — pick or
+                          write your opening hook and story angle, or jump straight to 3 ideas.
                         </p>
                         {subjectTextForSparks && (
                           <span
@@ -3893,8 +4575,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 className="text-sm font-semibold text-[#F1F5F6] inline-flex items-center gap-1.5"
                               >
                                 <span>Opening Hook</span>
-                                <span className="text-[11px] font-medium text-[#F28C28]">
-                                  · Required
+                                <span className="text-[11px] font-medium text-[#7D939E]">
+                                  · Optional
                                 </span>
                               </label>
 
@@ -4056,7 +4738,6 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             <input
                               id="brief-input-hook_angle"
                               type="text"
-                              aria-required="true"
                               disabled={isGenerating}
                               value={currentHook}
                               onKeyDown={preventEnterSubmit}
@@ -4068,7 +4749,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         );
                       })()}
 
-                      {/* Adaptive + Swappable Story Engine Question (Required) */}
+                      {/* Adaptive + Swappable Story Engine Question (Optional) */}
                       {(() => {
                         const progressive = sliceProgressiveOptions(
                           ideaLockedAngleSuggestions,
@@ -4088,8 +4769,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F1F5F6]"
                               >
                                 <span>{activeAngleMeta.label}</span>
-                                <span className="text-[11px] font-medium text-[#F28C28]">
-                                  · Required
+                                <span className="text-[11px] font-medium text-[#7D939E]">
+                                  · Optional
                                 </span>
                               </label>
 
@@ -4260,7 +4941,6 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             <textarea
                               id="brief-input-personal_proof"
                               rows={2}
-                              aria-required="true"
                               disabled={isGenerating}
                               value={activeAngleAnswer}
                               onChange={(e) => handleAngleAnswerChange(e.target.value)}
@@ -4758,171 +5438,297 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               )}
             </form>
             )}
+      </>
+    );
 
-            {/* Always-Visible Generation Error or Missing Required Fields Hint */}
-            {(generateError || (modalStage === 'brief' && !isGenerating && !canGenerateScript && generationReadiness.missingHint)) && (
-              <div className="px-4 sm:px-5 py-2 border-t border-[#18242C] bg-[#0A0F14] shrink-0">
-                {generateError ? (
-                  <div
-                    role="alert"
-                    data-testid="script-brief-generate-error"
-                    className="rounded-lg border border-[#EF4444]/45 bg-[#231013] px-3 py-2 flex items-start gap-2 text-xs text-[#FCA5A5]"
-                  >
-                    <AlertCircle
-                      className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#F87171]"
-                      aria-hidden="true"
-                    />
-                    <span>{generateError}</span>
-                  </div>
-                ) : (
-                  <div
-                    data-testid="script-brief-missing-hint"
-                    className="flex items-center gap-1.5 text-[11px] text-[#9EB1BC]"
-                  >
-                    <Info className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
-                    <span>{generationReadiness.missingHint}</span>
-                  </div>
-                )}
-              </div>
-            )}
+  const isExpressSubmitReady = expressTopic.trim().length >= 2 && !isGenerating;
 
-            {/* Slim Single-Row Sticky Footer */}
-            <footer className="px-4 sm:px-5 py-3 border-t border-[#18242C] bg-[#090D11] flex items-center justify-between gap-2 shrink-0">
-              {modalStage === 'concepts' ? (
-                <>
-                  <button
-                    type="button"
-                    data-testid="brief-concepts-back-btn"
-                    disabled={isGenerating}
-                    onClick={() => {
-                      conceptsAbortRef.current?.abort('user-cancel');
-                      setConceptsError(null);
-                      setGenerateError(null);
-                      setModalStage('brief');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Edit Brief</span>
-                  </button>
+  const showErrorOrHintBanner =
+    Boolean(generateError) ||
+    (adaptViewMode === 'advanced' &&
+      modalStage === 'brief' &&
+      !isGenerating &&
+      !canGenerateScript &&
+      Boolean(generationReadiness.missingHint));
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      data-testid="brief-concepts-regenerate-btn"
-                      disabled={isGeneratingConcepts || isGenerating}
-                      onClick={() => void handleFetchScriptConcepts({ isRegenerate: true })}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
-                    >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${isGeneratingConcepts ? 'animate-spin' : ''}`}
-                        aria-hidden="true"
-                      />
-                      <span className="hidden sm:inline">3 New Ideas</span>
-                      <span className="sm:hidden">Refresh</span>
-                      {!isGeneratingConcepts && (
-                        <span className="rounded px-1 py-0.5 font-mono text-[10px] bg-white/[0.08] text-[#9AB0BC] tabular-nums">
-                          1 cr
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="brief-develop-selected-concept-btn"
-                      disabled={
-                        isGeneratingConcepts ||
-                        isGenerating ||
-                        scriptConcepts.length === 0
-                      }
-                      onClick={() => void handleDevelopSelectedConcept()}
-                      className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
-                    >
-                      {isGenerating ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                          <span>Writing Script...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Develop Full Script</span>
-                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
-                            5 cr
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {activeTab === 'idea' || isGenerating || isGeneratingConcepts ? (
-                    <button
-                      type="button"
-                      data-testid="script-brief-cancel-btn"
-                      onClick={handleRequestClose}
-                      className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      Cancel
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="script-brief-back-btn"
-                      onClick={handleTabStepBack}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Back</span>
-                    </button>
-                  )}
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {activeTab !== 'beat_details' && (
-                      <button
-                        type="button"
-                        data-testid="script-brief-next-btn"
-                        disabled={isGenerating || isGeneratingConcepts}
-                        onClick={handleTabStepNext}
-                        className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
-                      >
-                        <span>Next</span>
-                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-
-                    <button
-                      type="submit"
-                      form="script-brief-form"
-                      data-testid="script-brief-generate-btn"
-                      disabled={!canGenerateScript || isGeneratingConcepts}
-                      aria-disabled={!canGenerateScript || isGeneratingConcepts}
-                      title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
-                      className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
-                    >
-                      {isGeneratingConcepts ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                          <span>Pitching Ideas...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Generate 3 Script Ideas</span>
-                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
-                            1 cr
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </>
-              )}
-            </footer>
-          </motion.div>
+  const errorOrHintBannerNode = showErrorOrHintBanner ? (
+    generateError ? (
+      <div
+        role="alert"
+        data-testid="script-brief-generate-error"
+        className="rounded-lg border border-[#EF4444]/45 bg-[#231013] px-3 py-2 flex items-start gap-2 text-xs text-[#FCA5A5]"
+      >
+        <AlertCircle
+          className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#F87171]"
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+          <span className="break-words">{generateError}</span>
+          {generateRefundNotice && (
+            <span
+              data-testid="express-refund-notice-pill"
+              className="inline-flex items-center rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-200 shrink-0"
+            >
+              {generateRefundNotice}
+            </span>
+          )}
         </div>
-      </OverlayPortal>
+      </div>
+    ) : (
+      <div
+        data-testid="script-brief-missing-hint"
+        className="flex items-center gap-1.5 text-[11px] text-[#9EB1BC]"
+      >
+        <Info className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+        <span>{generationReadiness.missingHint}</span>
+      </div>
+    )
+  ) : null;
+
+  const modalFooterInnerNode =
+    adaptViewMode === 'express' ? (
+      <>
+        <button
+          type="button"
+          data-testid="script-brief-cancel-btn"
+          onClick={handleRequestClose}
+          className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          form="express-adapt-form"
+          data-testid="express-adapt-submit-btn"
+          disabled={!isExpressSubmitReady}
+          aria-disabled={!isExpressSubmitReady}
+          className="group flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-sm font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#E5D5C0] disabled:border disabled:border-[#4A3B2B] disabled:cursor-not-allowed whitespace-nowrap"
+        >
+          {isGenerating ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+              <span>Adapting Script...</span>
+            </>
+          ) : (
+            <>
+              <span>Adapt Script</span>
+              <span
+                data-testid="express-adapt-credit-badge"
+                className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold bg-black/20 text-[#070B0E] group-disabled:bg-white/[0.14] group-disabled:text-[#F5E6D3] tabular-nums"
+              >
+                5 cr
+              </span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </>
+          )}
+        </button>
+      </>
+    ) : modalStage === 'concepts' ? (
+      <>
+        <button
+          type="button"
+          data-testid="brief-concepts-back-btn"
+          disabled={isGenerating}
+          onClick={() => {
+            conceptsAbortRef.current?.abort('user-cancel');
+            setConceptsError(null);
+            setGenerateError(null);
+            setGenerateRefundNotice(null);
+            setModalStage('brief');
+          }}
+          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Edit Brief</span>
+        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="brief-concepts-regenerate-btn"
+            disabled={isGeneratingConcepts || isGenerating}
+            onClick={() => void handleFetchScriptConcepts({ isRegenerate: true })}
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isGeneratingConcepts ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">3 New Ideas</span>
+            <span className="sm:hidden">Refresh</span>
+            {!isGeneratingConcepts && (
+              <span className="rounded px-1 py-0.5 font-mono text-[10px] bg-white/[0.08] text-[#9AB0BC] tabular-nums">
+                1 cr
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="brief-develop-selected-concept-btn"
+            disabled={
+              isGeneratingConcepts ||
+              isGenerating ||
+              scriptConcepts.length === 0
+            }
+            onClick={() => void handleDevelopSelectedConcept()}
+            className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                <span>Writing Script...</span>
+              </>
+            ) : (
+              <>
+                <span>Develop Full Script</span>
+                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
+                  5 cr
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      </>
+    ) : (
+      <>
+        {activeTab === 'idea' || isGenerating || isGeneratingConcepts ? (
+          <button
+            type="button"
+            data-testid="script-brief-cancel-btn"
+            onClick={handleRequestClose}
+            className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-testid="script-brief-back-btn"
+            onClick={handleTabStepBack}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Back</span>
+          </button>
+        )}
+
+        <div className="flex items-center gap-2 shrink-0">
+          {activeTab !== 'beat_details' && (
+            <button
+              type="button"
+              data-testid="script-brief-next-btn"
+              disabled={isGenerating || isGeneratingConcepts}
+              onClick={handleTabStepNext}
+              className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            >
+              <span>Next</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="submit"
+            form="script-brief-form"
+            data-testid="script-brief-generate-btn"
+            disabled={!canGenerateScript || isGeneratingConcepts}
+            aria-disabled={!canGenerateScript || isGeneratingConcepts}
+            title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
+            className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            {isGeneratingConcepts ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                <span>Pitching Ideas...</span>
+              </>
+            ) : (
+              <>
+                <span>Generate 3 Script Ideas</span>
+                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
+                  1 cr
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      </>
+    );
+
+  return (
+    <>
+      {isMobileViewport ? (
+        <MobileSheet
+          open={isOpen}
+          onClose={handleSafeModalClose}
+          overlayId="script-brief-interview-modal"
+          heightMode="tall"
+          testId="script-brief-interview-modal"
+          ariaLabel={modalTitle}
+          headerContent={
+            <>
+              {modalHeaderNode}
+              {(dnaDrawerNode || advancedNavOrStageBar) && (
+                <div className="-mx-4 -mb-3 mt-2.5 border-t border-[#18242C] overflow-hidden">
+                  {dnaDrawerNode}
+                  {advancedNavOrStageBar}
+                </div>
+              )}
+            </>
+          }
+          footerContent={
+            <div className="space-y-2">
+              {errorOrHintBannerNode ? <div className="-mx-1">{errorOrHintBannerNode}</div> : null}
+              <div className="flex items-center justify-between gap-2">{modalFooterInnerNode}</div>
+            </div>
+          }
+        >
+          {innerContentNode}
+        </MobileSheet>
+      ) : (
+        <OverlayPortal
+          tier="MODAL_DIALOG"
+          overlayTier="modal"
+          overlayId="script-brief-interview-modal"
+          onForceClose={handleSafeModalClose}
+          lockScroll
+        >
+          <div
+            data-modal-portal="true"
+            className="fixed inset-0 z-[120] bg-[#040608]/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={handleSafeModalClose}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="script-brief-modal-title"
+              data-testid="script-brief-interview-modal"
+              initial={{ opacity: 0, scale: 0.97, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[680px] max-h-[88dvh] rounded-2xl border border-[#1E2C35] bg-[#0B1014] shadow-2xl flex flex-col overflow-hidden"
+            >
+              <header className="px-5 py-3.5 border-b border-[#18242C] bg-[#090D11] shrink-0">
+                {modalHeaderNode}
+              </header>
+              {dnaDrawerNode}
+              {advancedNavOrStageBar}
+              {innerContentNode}
+              {errorOrHintBannerNode && (
+                <div className="px-4 sm:px-5 py-2 border-t border-[#18242C] bg-[#0A0F14] shrink-0">
+                  {errorOrHintBannerNode}
+                </div>
+              )}
+              <footer className="px-4 sm:px-5 py-3 border-t border-[#18242C] bg-[#090D11] flex items-center justify-between gap-2 shrink-0">
+                {modalFooterInnerNode}
+              </footer>
+            </motion.div>
+          </div>
+        </OverlayPortal>
+      )}
 
       {/* In-Place Smart Hook Bank Picker Modal (analyzes live Q1–Q4 + Reference + DNA; preserves all answers) */}
       <BriefHookBankPickerModal

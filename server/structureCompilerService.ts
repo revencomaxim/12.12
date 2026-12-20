@@ -2,9 +2,17 @@ import crypto from 'node:crypto';
 import type {
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  StructureBeatPlanItem,
   StructureContract,
   StructureContractSourceType,
 } from '../src/types/scriptBrief.ts';
+import {
+  extractStructuredBreakdownBeats,
+  formatBreakdownBeatLine,
+  normalizeReelAiBreakdown,
+  type ReelAiBreakdown,
+  type ReelAiBreakdownBeat,
+} from '../src/types/reelsFeed.ts';
 import { getProvenScriptBlueprintById } from '../src/data/provenScriptBlueprints.ts';
 import {
   buildFallbackStructureContractFromSource,
@@ -12,11 +20,11 @@ import {
   normalizeStructureContract,
 } from '../src/utils/provenStructureContract.ts';
 import { buildBrainContext, type CreatorBrainContext } from './creatorBrain.ts';
-import { safeStructuredCall } from '../src/services/aiRouter.ts';
+import { FAST_STRUCTURED_LITE_MODEL, safeStructuredCall } from '../src/services/aiRouter.ts';
 
 const STRUCTURE_CACHE_MAX = 200;
 const STRUCTURE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const STRUCTURE_COMPILE_TIMEOUT_MS = 10_000;
+export const STRUCTURE_COMPILE_TIMEOUT_MS = 20_000;
 
 interface CachedStructureEntry {
   contract: StructureContract;
@@ -112,8 +120,10 @@ function computeCompileSourceKey(input: CompileStructureContractInput): string {
       reel?.shortcode || reel?.id || reel?.url || reel?.title || reel?.caption || '',
       140
     );
+    const normBd = normalizeReelAiBreakdown(reel?.aiBreakdown);
+    const bdVer = normBd?.analysisVersion ? `v${normBd.analysisVersion}` : 'v0';
     const hasDeep = reel?.deepAnalysis ? 'da1' : 'da0';
-    return `vault:${reelKey}:${bpHash}:${hasDeep}`;
+    return `vault:${reelKey}:${bpHash}:${hasDeep}:${bdVer}`;
   }
   const digest = crypto
     .createHash('sha1')
@@ -130,6 +140,7 @@ async function defaultCallCompilerAi(params: {
 }): Promise<Record<string, unknown>> {
   const result = await safeStructuredCall<Record<string, unknown>>({
     task: 'structure-compile',
+    modelOverride: FAST_STRUCTURED_LITE_MODEL,
     contents: params.prompt,
     systemInstruction: params.systemInstruction,
     reasoningOverride: 'low',
@@ -151,6 +162,116 @@ async function defaultCallCompilerAi(params: {
   return result.data;
 }
 
+/**
+ * Deterministic <5ms contract compiler for Vault reels that already carry
+ * an `analysisVersion: 2` DNA-agnostic breakdown with structured timestamped beats.
+ */
+function compileContractFromV2Breakdown(
+  reel: BriefReferenceReelInput,
+  breakdown: ReelAiBreakdown,
+  beats: ReelAiBreakdownBeat[],
+  fallback: StructureContract
+): StructureContract {
+  const sliced = beats.slice(0, 6);
+  const weightTotals = sliced.reduce((acc, b) => {
+    const w = b.wordCountEst && b.wordCountEst > 0 ? b.wordCountEst : Math.max(2, b.endSec - b.startSec);
+    return acc + w;
+  }, 0) || 1;
+
+  const beatPlan: StructureBeatPlanItem[] = sliced.map((b, idx) => {
+    const nextBeat = sliced[idx + 1];
+    const weight =
+      b.wordCountEst && b.wordCountEst > 0 ? b.wordCountEst : Math.max(2, b.endSec - b.startSec);
+    const label = cleanCompilerText(b.label, 72) || `Beat ${idx + 1}`;
+    return {
+      index: idx + 1,
+      label,
+      timeRange: `${Math.max(0, Math.round(b.startSec))}–${Math.max(Math.round(b.startSec) + 1, Math.round(b.endSec))}s`,
+      structuralJob:
+        cleanCompilerText(b.purpose, 240) ||
+        `Execute the structural job of "${label}".`,
+      transitionToNext:
+        cleanCompilerText(b.hookOrTransitionCue, 180) ||
+        (nextBeat
+          ? `Hand momentum smoothly into "${cleanCompilerText(nextBeat.label, 48)}".`
+          : 'Resolve cleanly on peak clarity or loop back to Beat 1.'),
+      targetWordShare: weight / weightTotals,
+      forbiddenDrift:
+        idx === 0 && nextBeat
+          ? `Do not absorb Beat 2's "${cleanCompilerText(nextBeat.label, 48)}" job or add intro greetings.`
+          : `Do not repeat Beat ${idx}'s job or wander off "${label}".`,
+    };
+  });
+
+  const beat1 = beatPlan[0];
+  const beat2 = beatPlan[1];
+  const midIndices =
+    beatPlan.length >= 3
+      ? Array.from({ length: beatPlan.length - 2 }, (_, i) => i + 2)
+      : [Math.min(beatPlan.length, 2)];
+  const lastIndex = beatPlan.length;
+
+  const hookMechanicClean =
+    cleanCompilerText(breakdown.hookMechanics, 160) ||
+    `Execute the opening "${beat1.label}" hook`;
+  const structureName = reel.creatorHandle
+    ? `Adapted @${reel.creatorHandle.replace(/^@+/, '')} Pattern`
+    : cleanCompilerText(reel.title, 80) || fallback.structureName;
+
+  const draft: StructureContract = {
+    contractId: fallback.contractId,
+    sourceType: 'vault_reel',
+    structureName,
+    structureArchetype: 'vault_adaptation',
+    premiseRule:
+      cleanCompilerText(breakdown.reusableTakeaway, 260) ||
+      cleanCompilerText(breakdown.storyStructure, 260) ||
+      fallback.premiseRule,
+    premisePromptQuestion: fallback.premisePromptQuestion,
+    premisePlaceholder: fallback.premisePlaceholder,
+    beat1HookRule: beat2
+      ? `Beat 1 (${beat1.label}) MUST deliver ONLY the immediate opening hook/callout — save "${beat2.label}" strictly for Beat 2.`
+      : `Beat 1 (${beat1.label}) MUST deliver: ${hookMechanicClean}`,
+    requiredSlots: [
+      {
+        slotId: 'adapted_hook_opening',
+        label: `Opening Hook (${beat1.label})`,
+        question: `What opening claim, friction, or callout powers Beat 1 ("${beat1.label}") for your topic?`,
+        placeholder: 'e.g., State your sharpest contrarian claim or problem callout in one punchy line.',
+        powersBeats: [1],
+        isHookSlot: true,
+        required: true,
+        structuralRule: beat2
+          ? `Covers ONLY Beat 1 ("${beat1.label}") — never bundle Beat 2 ("${beat2.label}") into Beat 1.`
+          : `Fulfills Beat 1 ("${beat1.label}") opening hook intent.`,
+      },
+      {
+        slotId: 'core_body_substance',
+        label: 'Core Evidence & Progression',
+        question: `What real example, step, or turning shift powers ${midIndices.length > 1 ? `Beats ${midIndices[0]}–${midIndices[midIndices.length - 1]}` : `Beat ${midIndices[0]}`}?`,
+        placeholder: 'e.g., Share the concrete example, process, or contrast that earns trust in the body.',
+        powersBeats: midIndices,
+        isHookSlot: false,
+        required: true,
+        structuralRule: 'Supplies concrete niche specifics for middle beats without repeating Beat 1.',
+      },
+      {
+        slotId: 'closing_payoff_cta',
+        label: `Payoff & Close (${beatPlan[lastIndex - 1].label})`,
+        question: 'What final verdict, takeaway, or low-friction CTA seals the ending?',
+        placeholder: 'e.g., Your 1-sentence takeaway or natural comment/save prompt.',
+        powersBeats: [lastIndex],
+        isHookSlot: false,
+        required: false,
+        structuralRule: `Delivers distinct closing resolution for Beat ${lastIndex}.`,
+      },
+    ],
+    beatPlan,
+  };
+
+  return normalizeStructureContract(draft, fallback);
+}
+
 function buildVaultEvidenceBlock(
   reel?: BriefReferenceReelInput | null,
   refBp?: BriefReferenceBlueprint | null
@@ -161,6 +282,19 @@ function buildVaultEvidenceBlock(
   if (reel?.durationSec) lines.push(`Duration: ${Math.round(reel.durationSec)}s`);
   if (reel?.transcript) lines.push(`Transcript: ${cleanCompilerText(reel.transcript, 2400)}`);
   else if (reel?.caption) lines.push(`Caption: ${cleanCompilerText(reel.caption, 1200)}`);
+
+  const normBd = normalizeReelAiBreakdown(reel?.aiBreakdown);
+  if (normBd && normBd.pacingAndRetentionBeats.length > 0) {
+    lines.push(
+      `Breakdown Beats:\n${normBd.pacingAndRetentionBeats
+        .slice(0, 6)
+        .map((b, idx) => `  ${idx + 1}. ${cleanCompilerText(formatBreakdownBeatLine(b, idx), 220)}`)
+        .join('\n')}`
+    );
+  }
+  if (normBd?.reusableTakeaway) {
+    lines.push(`Universal Formula: ${cleanCompilerText(normBd.reusableTakeaway, 240)}`);
+  }
 
   if (reel?.dnaAdaptPrep) {
     const prep = reel.dnaAdaptPrep;
@@ -239,6 +373,27 @@ export async function compileStructureContract(
     customStructureText: input.customStructureText,
   });
 
+  // Deterministic <5ms fast path when reference reel already has analysisVersion: 2 structured beats
+  if (input.sourceType === 'vault_reel' && input.referenceReel?.aiBreakdown) {
+    const normBd = normalizeReelAiBreakdown(input.referenceReel.aiBreakdown);
+    const structuredBeats = extractStructuredBreakdownBeats(normBd);
+    if (normBd && (normBd.analysisVersion ?? 0) >= 2 && structuredBeats.length >= 2) {
+      const fastCompiled = compileContractFromV2Breakdown(
+        input.referenceReel,
+        normBd,
+        structuredBeats,
+        fallback
+      );
+      setCachedStructure(cacheKey, fastCompiled);
+      return {
+        structureContract: fastCompiled,
+        cached: false,
+        usedFallback: false,
+        latencyMs: Date.now() - startedAt,
+      };
+    }
+  }
+
   // If custom structure text is very short and lacks AI override, deterministic compile is instant
   if (
     input.sourceType === 'custom_reference' &&
@@ -298,7 +453,7 @@ export async function compileStructureContract(
     '  "premiseRule": "Hard rule describing what KIND of idea fits this structure (locks Tab 1 sparks).",',
     '  "premisePromptQuestion": "Dynamic Tab 1 question tailored strictly to this structure.",',
     '  "premisePlaceholder": "Concrete creator-adapted Tab 1 example.",',
-    '  "beat1HookRule": "Exact structural job Beat 1 opening words MUST achieve.",',
+    '  "beat1HookRule": "Exact structural job Beat 1 opening words MUST achieve (Beat 1 ONLY — NEVER include Beat 2\'s job such as a Time-Boxed Promise or context setup).",',
     '  "requiredSlots": [',
     '    // STRICTLY 2 to 4 DEDUPLICATED slots covering beats 1..N without overlap.',
     '    // AT MOST ONE slot may set isHookSlot: true (the Beat 1 hook owner).',
@@ -315,7 +470,9 @@ export async function compileStructureContract(
     '    }',
     '  ],',
     '  "beatPlan": [',
-    '    // 3 to 6 ordered beats; targetWordShare MUST sum to ~1.0',
+    '    // 3 to 6 ordered beats; targetWordShare MUST sum to ~1.0.',
+    '    // ADJACENT-BEAT NON-COLLISION RULE: NEVER assign the same retention job to two adjacent beats.',
+    '    // If Beat 2 is "Time-Boxed Promise", Beat 1 MUST ONLY cover the opening callout/hook.',
     '    {',
     '      "index": 1,',
     '      "label": "Beat name",',

@@ -290,7 +290,7 @@ test('computeBriefTabStatus summarizes strict Tab 1 + Tab 2 readiness and option
   assert.equal(ready.beatDetailsFilledCount, 0);
 });
 
-test('evaluateBriefGenerationReadiness enforces every required Tab 1 & Tab 2 field while keeping Tab 3 optional', () => {
+test('evaluateBriefGenerationReadiness enforces required Tab 1 fields while keeping Tab 2 & Tab 3 optional', () => {
   const fullAnswers = {
     subject: '90-second cinematography lighting breakdown',
     video_goal: 'Spark Discussion',
@@ -299,7 +299,7 @@ test('evaluateBriefGenerationReadiness enforces every required Tab 1 & Tab 2 fie
     personal_proof: 'Side-by-side comparison from my Sony FX3 studio shoot.',
   };
 
-  // Ready when all 6 required fields (4 in Tab 1 + 2 in Tab 2) are filled, even with zero Tab 3 beat details
+  // Ready when all 4 Tab 1 fields + Tab 2 fields are filled
   const allReady = evaluateBriefGenerationReadiness({
     answers: fullAnswers,
     targetDurationSec: 90,
@@ -354,40 +354,40 @@ test('evaluateBriefGenerationReadiness enforces every required Tab 1 & Tab 2 fie
   assert.equal(noGoal.isIdeaStepComplete, false);
   assert.ok(noGoal.missingFields.includes('Video Goal'));
 
-  // Disabled when Opening Hook is missing (Tab 1 complete, Tab 2 1/2)
+  // Pass 2: Still READY when Opening Hook is blank (Tab 1 complete, Tab 2 1/2 optional)
   const noHook = evaluateBriefGenerationReadiness({
     answers: { ...fullAnswers, hook_angle: '' },
     targetDurationSec: 90,
     shootStyle: 'Voiceover + B-Roll',
   });
-  assert.equal(noHook.canGenerateScript, false);
+  assert.equal(noHook.canGenerateScript, true);
   assert.equal(noHook.isIdeaStepComplete, true);
   assert.equal(noHook.isHookAndProofStepComplete, false);
   assert.equal(noHook.hookProofFilledCount, 1);
-  assert.deepEqual(noHook.missingFields, ['Opening Hook']);
-  assert.equal(noHook.missingHint, 'Complete Opening Hook to generate');
+  assert.deepEqual(noHook.missingFields, []);
+  assert.equal(noHook.missingHint, '');
 
-  // Disabled when Visual Proof is missing (Tab 1 complete, Tab 2 1/2)
+  // Pass 2: Still READY when Visual Proof is blank (Tab 1 complete, Tab 2 1/2 optional)
   const noProof = evaluateBriefGenerationReadiness({
     answers: { ...fullAnswers, personal_proof: '  ' },
     targetDurationSec: 90,
     shootStyle: 'Voiceover + B-Roll',
   });
-  assert.equal(noProof.canGenerateScript, false);
+  assert.equal(noProof.canGenerateScript, true);
   assert.equal(noProof.isIdeaStepComplete, true);
   assert.equal(noProof.isHookAndProofStepComplete, false);
   assert.equal(noProof.hookProofFilledCount, 1);
-  assert.deepEqual(noProof.missingFields, ['Visual Proof']);
-  assert.equal(noProof.missingHint, 'Complete Visual Proof to generate');
+  assert.deepEqual(noProof.missingFields, []);
+  assert.equal(noProof.missingHint, '');
 
-  // Disabled when BOTH Opening Hook and Visual Proof are missing
+  // Pass 2: Still READY when BOTH Opening Hook and Visual Proof are blank
   const noHookOrProof = evaluateBriefGenerationReadiness({
     answers: { ...fullAnswers, hook_angle: '', personal_proof: '' },
     targetDurationSec: 90,
     shootStyle: 'Voiceover + B-Roll',
   });
-  assert.equal(noHookOrProof.canGenerateScript, false);
-  assert.equal(noHookOrProof.missingHint, 'Complete Opening Hook and Visual Proof to generate');
+  assert.equal(noHookOrProof.canGenerateScript, true);
+  assert.equal(noHookOrProof.missingHint, '');
 
   // Disabled while generation is in-flight even when all fields are filled
   const generating = evaluateBriefGenerationReadiness({
@@ -493,7 +493,7 @@ test('suggestDefaultEndingStyle offers soft goal/format defaults without forcing
   assert.equal(suggestDefaultEndingStyle('Position / Show Expertise', 'Talking Head + B-Roll'), 'dm_keyword');
 });
 
-test('evaluateBriefGenerationReadiness & computeBriefTabStatus enforce Tab 2 Story Angle required gating and keep Tab 3 Polish optional', () => {
+test('evaluateBriefGenerationReadiness & computeBriefTabStatus keep Tab 2 Story Angle and Tab 3 Polish optional', () => {
   assert.ok(BRIEF_SPARKS_CLIENT_TIMEOUT_MS >= 12_000 && BRIEF_SPARKS_CLIENT_TIMEOUT_MS <= 16_000);
 
   const missingAngle = evaluateBriefGenerationReadiness({
@@ -508,10 +508,11 @@ test('evaluateBriefGenerationReadiness & computeBriefTabStatus enforce Tab 2 Sto
     storyAngleKey: 'turning_point',
     storyAngleAnswer: '',
   });
-  assert.equal(missingAngle.canGenerateScript, false);
+  assert.equal(missingAngle.canGenerateScript, true);
+  assert.equal(missingAngle.isHookAndProofStepComplete, false);
   assert.equal(missingAngle.hookProofFilledCount, 1);
-  assert.ok(missingAngle.missingFields.includes('Turning Point'));
-  assert.ok(missingAngle.missingHint.includes('Turning Point'));
+  assert.deepEqual(missingAngle.missingFields, []);
+  assert.equal(missingAngle.missingHint, '');
 
   const readyWithoutTab3 = evaluateBriefGenerationReadiness({
     answers: {
@@ -646,10 +647,10 @@ test('shouldShowLegacyReferenceBeatContext enforces Zero-Duplicate-Questions Gua
   assert.equal(shouldShowLegacyReferenceBeatContext(null, []), false);
 });
 
-test('evaluateBriefGenerationReadiness & computeBriefTabStatus gate on StructureContract requiredSlots dynamically', () => {
+test('evaluateBriefGenerationReadiness & computeBriefTabStatus track StructureContract slots without blocking Tab 1 advance', () => {
   const triedContract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
 
-  // Hook filled in Tab 2, but missing ugly_middle_dip and honest_verdict required slots
+  // Pass 2: Hook filled in Tab 2, blank ugly_middle_dip and honest_verdict slots do NOT block Tab 1 advance
   const partialReadiness = evaluateBriefGenerationReadiness({
     answers: {
       subject: 'I only filmed with a 35mm manual lens for 14 days',
@@ -664,10 +665,11 @@ test('evaluateBriefGenerationReadiness & computeBriefTabStatus gate on Structure
       slot_experiment_commitment: 'I threw away my zoom lenses for 14 straight days.',
     },
   });
-  assert.equal(partialReadiness.canGenerateScript, false);
+  assert.equal(partialReadiness.canGenerateScript, true);
+  assert.equal(partialReadiness.isHookAndProofStepComplete, false);
   assert.equal(partialReadiness.hasOpeningHook, true);
   assert.equal(partialReadiness.hookProofFilledCount, 1);
-  assert.ok(partialReadiness.missingFields.some((f) => /dip|breakdown|middle/i.test(f)));
+  assert.deepEqual(partialReadiness.missingFields, []);
 
   const completeDynamicAnswers = {
     slot_experiment_commitment: 'I filmed every client reel with a $90 manual 35mm lens for 14 days.',

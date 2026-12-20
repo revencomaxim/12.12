@@ -34,9 +34,26 @@ export interface GlobalCreatorItem {
   updated_at?: string | null;
 }
 
+export const CURRENT_REEL_ANALYSIS_VERSION = 2;
+
+export interface ReelAiBreakdownBeat {
+  label: string;
+  startSec: number;
+  endSec: number;
+  purpose: string;
+  hookOrTransitionCue?: string;
+  wordCountEst?: number;
+}
+
+export type ReelAiBreakdownBeatEntry = string | ReelAiBreakdownBeat;
+
 export interface ReelAiBreakdown {
+  analysisVersion?: number;
+  dnaAgnostic?: boolean;
+  analysisDepth?: 'full_multimodal' | 'transcript_only' | 'metadata_only';
+  estimatedDurationSec?: number;
   hookMechanics: string;
-  pacingAndRetentionBeats: string[];
+  pacingAndRetentionBeats: ReelAiBreakdownBeatEntry[];
   visualLightingEditingStyle: string;
   storyStructure: string;
   whyItOutperformed: string;
@@ -196,6 +213,86 @@ export interface ReelWorkspaceTransferPayload {
   breakdown: ReelAiBreakdown | null;
 }
 
+export function estimateDurationSecFromTranscript(
+  transcript: string | null | undefined
+): number | null {
+  if (typeof transcript !== 'string') return null;
+  const cleaned = transcript.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  const spokenWordCount = cleaned.split(/\s+/).filter(Boolean).length;
+  if (spokenWordCount <= 0) return null;
+  return Math.max(15, Math.min(120, Math.round(spokenWordCount / 2.6)));
+}
+
+export function isStructuredBreakdownBeat(beat: unknown): beat is ReelAiBreakdownBeat {
+  if (!beat || typeof beat !== 'object' || Array.isArray(beat)) return false;
+  const rec = beat as Record<string, unknown>;
+  const label = typeof rec.label === 'string' ? rec.label.trim() : '';
+  const purpose = typeof rec.purpose === 'string' ? rec.purpose.trim() : '';
+  return Boolean(label || purpose);
+}
+
+export function formatClockSec(sec: number): string {
+  const safe = Math.max(0, Math.round(Number.isFinite(sec) ? sec : 0));
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${mins}:${rem < 10 ? `0${rem}` : rem}`;
+}
+
+export function formatBreakdownBeatLine(
+  beat: ReelAiBreakdownBeatEntry,
+  index = 0
+): string {
+  if (typeof beat === 'string') return beat.trim();
+  const label = (beat.label || `Beat ${index + 1}`).trim();
+  const purpose = (beat.purpose || '').trim();
+  const range = `${formatClockSec(beat.startSec)}–${formatClockSec(beat.endSec)}`;
+  const cue = beat.hookOrTransitionCue?.trim();
+  return `${range} ${label}${purpose ? `: ${purpose}` : ''}${cue ? ` (${cue})` : ''}`.trim();
+}
+
+export function extractStructuredBreakdownBeats(
+  breakdown: ReelAiBreakdown | null | undefined
+): ReelAiBreakdownBeat[] {
+  if (!breakdown || !Array.isArray(breakdown.pacingAndRetentionBeats)) return [];
+  return breakdown.pacingAndRetentionBeats.filter(isStructuredBreakdownBeat);
+}
+
+function normalizeBreakdownBeatEntry(raw: unknown, idx: number): ReelAiBreakdownBeatEntry | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed || null;
+  }
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const rec = raw as Record<string, unknown>;
+    const label = String(rec.label ?? rec.title ?? rec.name ?? `Beat ${idx + 1}`).trim();
+    const purpose = String(
+      rec.purpose ?? rec.retentionRole ?? rec.summary ?? rec.description ?? ''
+    ).trim();
+    if (!label && !purpose) return null;
+    const rawStart = Number(rec.startSec ?? rec.start_sec ?? idx * 8);
+    const startSec = Number.isFinite(rawStart) && rawStart >= 0 ? Math.round(rawStart) : idx * 8;
+    const rawEnd = Number(rec.endSec ?? rec.end_sec ?? startSec + 8);
+    const endSec =
+      Number.isFinite(rawEnd) && rawEnd > startSec ? Math.round(rawEnd) : startSec + 8;
+    const hookOrTransitionCue = String(
+      rec.hookOrTransitionCue ?? rec.hook_or_transition_cue ?? rec.cue ?? rec.visualAction ?? ''
+    ).trim();
+    const rawWordCount = Number(rec.wordCountEst ?? rec.word_count_est ?? rec.wordCount);
+    const wordCountEst =
+      Number.isFinite(rawWordCount) && rawWordCount > 0 ? Math.round(rawWordCount) : undefined;
+    return {
+      label: label || `Beat ${idx + 1}`,
+      startSec,
+      endSec,
+      purpose: purpose || label || `Execute Beat ${idx + 1}.`,
+      ...(hookOrTransitionCue ? { hookOrTransitionCue } : {}),
+      ...(wordCountEst !== undefined ? { wordCountEst } : {}),
+    };
+  }
+  return null;
+}
+
 export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
   if (!raw) return null;
   let obj: Record<string, unknown> | null = null;
@@ -231,12 +328,34 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
   }
   if (!obj) return null;
 
+  const rawVer = Number(obj.analysisVersion ?? obj.analysis_version ?? 0);
+  const analysisVersion =
+    Number.isFinite(rawVer) && rawVer >= 2 ? Math.floor(rawVer) : undefined;
+  const isV2 = analysisVersion !== undefined && analysisVersion >= 2;
+  const dnaAgnostic = isV2
+    ? true
+    : obj.dnaAgnostic === true || obj.dna_agnostic === true
+      ? true
+      : undefined;
+
+  const rawDepth = String(obj.analysisDepth ?? obj.analysis_depth ?? '').trim();
+  const analysisDepth =
+    rawDepth === 'full_multimodal' || rawDepth === 'transcript_only' || rawDepth === 'metadata_only'
+      ? rawDepth
+      : undefined;
+
+  const rawDur = Number(obj.estimatedDurationSec ?? obj.estimated_duration_sec ?? 0);
+  const estimatedDurationSec =
+    Number.isFinite(rawDur) && rawDur > 0 ? Math.round(rawDur) : undefined;
+
   const hookMechanics = String(
     obj.hookMechanics || obj.hook_mechanics || obj.hook || ''
   ).trim();
   const rawBeats = obj.pacingAndRetentionBeats ?? obj.pacing_and_retention_beats ?? obj.beats;
-  const pacingAndRetentionBeats = Array.isArray(rawBeats)
-    ? rawBeats.map((b) => String(b || '').trim()).filter(Boolean)
+  const pacingAndRetentionBeats: ReelAiBreakdownBeatEntry[] = Array.isArray(rawBeats)
+    ? rawBeats
+        .map((b, idx) => normalizeBreakdownBeatEntry(b, idx))
+        .filter((entry): entry is ReelAiBreakdownBeatEntry => entry !== null)
     : typeof rawBeats === 'string' && rawBeats.trim()
       ? rawBeats
           .split(/\n+/)
@@ -255,9 +374,10 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
   const whyItOutperformed = String(
     obj.whyItOutperformed || obj.why_it_outperformed || obj.whyItWorked || ''
   ).trim();
-  const reusableTakeaway = String(
-    obj.reusableTakeaway || obj.reusable_takeaway || obj.takeaway || ''
-  ).trim();
+  // Legacy Cache Guard: strip/omit legacy v1 polluted reusableTakeaway on read so no user ever sees another account's Brand DNA
+  const reusableTakeaway = isV2
+    ? String(obj.reusableTakeaway || obj.reusable_takeaway || obj.takeaway || '').trim()
+    : '';
 
   if (
     !hookMechanics &&
@@ -271,6 +391,10 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
   }
 
   return {
+    ...(analysisVersion !== undefined ? { analysisVersion } : {}),
+    ...(dnaAgnostic !== undefined ? { dnaAgnostic } : {}),
+    ...(analysisDepth !== undefined ? { analysisDepth } : {}),
+    ...(estimatedDurationSec !== undefined ? { estimatedDurationSec } : {}),
     hookMechanics,
     pacingAndRetentionBeats,
     visualLightingEditingStyle,

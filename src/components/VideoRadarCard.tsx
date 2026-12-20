@@ -28,7 +28,6 @@ import {
 } from '../types/reelsFeed';
 import { normalizeVaultAnalysisStatus } from '../utils/vaultAnalysisUtils';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
-import { getCompactAdaptLabel } from '../utils/videoRadarStateUtils';
 import {
   classifyReelVideoFormat,
   getVideoRadarFormatMeta,
@@ -995,13 +994,13 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </button>
           </div>
 
-          {/* 3-Button Card Footer: Save | Adapt in Studio | Details (>=44px tap targets on < md) */}
-          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5 min-w-0">
+          {/* 3-Button Card Footer: Save | Adapt Script | Details (>=44px tap targets on < md) */}
+          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5 md:gap-1 2xl:gap-1.5 min-w-0">
             <button
               type="button"
               data-testid={`reel-save-vault-btn-${reel.shortcode}`}
               onClick={(e) => onQuickVaultToggle(e, reel)}
-              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 md:gap-0.5 xl:gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-1.5 xl:px-2 2xl:px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 reel.vault_saved
                   ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
                   : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
@@ -1018,17 +1017,13 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             <button
               type="button"
               data-testid={`reel-adapt-studio-btn-${reel.shortcode}`}
-              title={adaptButtonLabel}
-              aria-label={adaptButtonLabel}
+              title={adaptButtonLabel || 'Adapt Script'}
+              aria-label={adaptButtonLabel || 'Adapt Script'}
               onClick={(e) => onAdaptInStudio(e, reel)}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 md:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] md:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-              <span className="md:hidden truncate">{adaptButtonLabel}</span>
-              <span className="hidden md:inline 2xl:hidden truncate">
-                {getCompactAdaptLabel(adaptButtonLabel)}
-              </span>
-              <span className="hidden 2xl:inline truncate">{adaptButtonLabel}</span>
+              <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || 'Adapt Script'}</span>
             </button>
 
             <button
@@ -1038,7 +1033,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 e.stopPropagation();
                 onOpenDetails(reel);
               }}
-              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-1.5 xl:px-2 2xl:px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Info className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-[#8D99A6] md:hidden 2xl:inline" />
               <span>Details</span>

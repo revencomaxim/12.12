@@ -87,8 +87,11 @@ import {
   type CreatorDnaRadarInput,
 } from '../../server/services/videoRadarQueryPlanner.ts';
 import {
+  CURRENT_REEL_ANALYSIS_VERSION,
+  estimateDurationSecFromTranscript,
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
+  type ReelAiBreakdownBeat,
   type VideoRadarFeedComposition,
   type VideoRadarFeedTimingMode,
   type VideoRadarFeedTimings,
@@ -144,6 +147,8 @@ import {
 } from '../utils/videoRadarNicheUtils.ts';
 
 export {
+  CURRENT_REEL_ANALYSIS_VERSION,
+  estimateDurationSecFromTranscript,
   normalizeNicheKey,
   unionDedupeTags,
   normalizeReelAiBreakdown,
@@ -151,6 +156,7 @@ export {
   buildForYouFeedCacheKey,
   normalizeRadarProfileScopeKey,
   type ReelAiBreakdown,
+  type ReelAiBreakdownBeat,
   type VideoRadarFeedTimingMode,
   type VideoRadarFeedTimings,
 };
@@ -429,6 +435,11 @@ export interface ReelsServiceDependencies {
     outlierScore: number | null;
     engagementRate: number;
   }) => Promise<ReelAiBreakdown>;
+  executeReelAnalysisAi?: (params: {
+    systemInstruction: string;
+    contents: string;
+    responseSchema: Record<string, unknown>;
+  }) => Promise<Record<string, unknown>>;
   skipBackgroundWorkers?: boolean;
   retryDelayMs?: number;
 }
@@ -10521,6 +10532,112 @@ export async function loadMoreReelsFromApi(
   }
 }
 
+export const GLOBAL_REEL_ANALYSIS_RESPONSE_SCHEMA: Record<string, unknown> = {
+  type: Type.OBJECT,
+  properties: {
+    hookMechanics: { type: Type.STRING },
+    pacingAndRetentionBeats: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label: { type: Type.STRING },
+          startSec: { type: Type.INTEGER },
+          endSec: { type: Type.INTEGER },
+          purpose: { type: Type.STRING },
+          hookOrTransitionCue: { type: Type.STRING },
+          wordCountEst: { type: Type.INTEGER },
+        },
+        required: [
+          'label',
+          'startSec',
+          'endSec',
+          'purpose',
+          'hookOrTransitionCue',
+          'wordCountEst',
+        ],
+      },
+    },
+    visualLightingEditingStyle: { type: Type.STRING },
+    storyStructure: { type: Type.STRING },
+    whyItOutperformed: { type: Type.STRING },
+    reusableTakeaway: { type: Type.STRING },
+  },
+  required: [
+    'hookMechanics',
+    'pacingAndRetentionBeats',
+    'visualLightingEditingStyle',
+    'storyStructure',
+    'whyItOutperformed',
+    'reusableTakeaway',
+  ],
+};
+
+export function buildGlobalReelAnalysisPrompt(input: {
+  creatorHandle: string;
+  title: string;
+  outlierScore: number | null;
+  views: number;
+  likes: number;
+  comments: number;
+  engagementRate: number;
+  transcript: string;
+  caption: string;
+  estimatedDurationSec: number | null;
+  hasVisualFrames?: boolean;
+}): {
+  systemInstruction: string;
+  contents: string;
+  analysisDepth: 'full_multimodal' | 'transcript_only' | 'metadata_only';
+} {
+  const hasVisualFrames = Boolean(input.hasVisualFrames);
+  const hasTranscript = input.transcript.trim().length >= 20;
+  const analysisDepth: 'full_multimodal' | 'transcript_only' | 'metadata_only' = hasVisualFrames
+    ? 'full_multimodal'
+    : hasTranscript
+      ? 'transcript_only'
+      : 'metadata_only';
+  const targetSec =
+    typeof input.estimatedDurationSec === 'number' && input.estimatedDurationSec > 0
+      ? Math.round(input.estimatedDurationSec)
+      : 45;
+
+  const systemInstruction = [
+    'You are an objective, niche-agnostic short-form video analyst.',
+    'Analyze ONLY the provided reference video signals and extract universal structural mechanics.',
+    'STRICT TENANT ISOLATION RULE: NEVER reference, inject, or tailor to any external user Brand DNA, creator niche, target audience, product, or offer. Keep reusableTakeaway strictly as a universal fill-in-the-blank structural formula.',
+    hasVisualFrames
+      ? 'Visual frames are attached; describe observed framing, lighting, and editing cues accurately.'
+      : 'ANTI-HALLUCINATION VISUAL RULE: NO video frames or video bytes were attached. NEVER invent specific camera framing, lighting setups, lenses, locations, or screencasts from hashtags or assumptions. For visualLightingEditingStyle, concisely describe inferred format/pacing from the transcript/caption and explicitly note that visual framing and lighting were not directly inspected.',
+  ].join(' ');
+
+  const contents = [
+    'Analyze this Instagram Reel and produce a universal, niche-agnostic 6-part structural breakdown explaining why it worked.',
+    '',
+    'Reel Context:',
+    `- Creator: @${input.creatorHandle}`,
+    `- Title / Hook: ${input.title}`,
+    `- Estimated Duration: ~${targetSec}s${input.estimatedDurationSec ? '' : ' (default estimate)'}`,
+    `- Analysis Depth: ${analysisDepth}`,
+    `- Outlier Score: ${input.outlierScore !== null ? `${input.outlierScore}x` : 'Niche Winner'}`,
+    `- Views: ${input.views.toLocaleString()} | Likes: ${input.likes.toLocaleString()} | Comments: ${input.comments.toLocaleString()} | Engagement Rate: ${input.engagementRate}%`,
+    `- Spoken Transcript: ${input.transcript || '(No spoken transcript detected — analyze caption hook & pacing only)'}`,
+    `- Full Caption: ${input.caption || '(No caption)'}`,
+    '',
+    'Output rules:',
+    '- hookMechanics: 2-3 sharp sentences describing the universal scroll-stop mechanic used in the opening.',
+    `- pacingAndRetentionBeats: Return an ordered array of 3 to 6 crisp timestamped beat objects spanning 0 to ${targetSec}s. Each object MUST have: { label, startSec, endSec, purpose, hookOrTransitionCue, wordCountEst }. Give every adjacent beat a strictly distinct retention job (do NOT duplicate Beat 2's job inside Beat 1).`,
+    hasVisualFrames
+      ? '- visualLightingEditingStyle: Concisely describe the directly observed framing, lighting, and editing rhythm.'
+      : '- visualLightingEditingStyle: State ONLY inferred format/pacing from the transcript/caption and explicitly note that visual framing and lighting were not directly inspected from video frames. Do NOT invent camera gear, lighting rigs, or screencasts from hashtags.',
+    '- storyStructure: Describe the overall narrative arc using universal structural labels.',
+    '- whyItOutperformed: 2-3 sharp sentences on the psychological/structural drivers behind the metrics.',
+    '- reusableTakeaway: A universal, niche-agnostic structural template (e.g., "[Open on sharp contradiction] -> [Expose hidden friction] -> [Deliver concise rule]") with zero user-specific niche, product, or audience assumptions.',
+  ].join('\n');
+
+  return { systemInstruction, contents, analysisDepth };
+}
+
 function buildDeterministicReelAiBreakdown(input: {
   title: string;
   creatorHandle: string;
@@ -10531,30 +10648,74 @@ function buildDeterministicReelAiBreakdown(input: {
   comments: number;
   outlierScore: number | null;
   engagementRate: number;
+  estimatedDurationSec?: number | null;
   nowIso: string;
 }): ReelAiBreakdown {
   const hookLine =
     cleanCaptionHookLine(input.transcript || input.caption || input.title, 110) ||
     input.title ||
-    'Immediate visual pattern interrupt in the first 2 seconds.';
+    'Immediate pattern interrupt in the first 2 seconds.';
   const outlierText =
     typeof input.outlierScore === 'number' && input.outlierScore > 0
       ? `${input.outlierScore.toFixed(1)}x outlier performance (${input.views.toLocaleString()} views)`
       : `${input.views.toLocaleString()} views (${input.engagementRate.toFixed(2)}% engagement)`;
+  const hasTranscript = input.transcript.trim().length >= 20;
+  const analysisDepth: 'transcript_only' | 'metadata_only' = hasTranscript
+    ? 'transcript_only'
+    : 'metadata_only';
+  const totalSec =
+    typeof input.estimatedDurationSec === 'number' && input.estimatedDurationSec > 0
+      ? Math.round(input.estimatedDurationSec)
+      : estimateDurationSecFromTranscript(input.transcript) ?? 45;
+  const b1End = Math.max(3, Math.round(totalSec * 0.16));
+  const b2End = Math.max(b1End + 4, Math.round(totalSec * 0.72));
+  const totalWords = hasTranscript
+    ? input.transcript.trim().split(/\s+/).filter(Boolean).length
+    : Math.round(totalSec * 2.4);
+  const w1 = Math.max(6, Math.round(totalWords * 0.16));
+  const w2 = Math.max(12, Math.round(totalWords * 0.56));
+  const w3 = Math.max(6, totalWords - w1 - w2);
 
   return {
-    hookMechanics: `Opens immediately on a high-curiosity claim ("${hookLine}") with zero throat-clearing, forcing viewers to stay for the visual proof.`,
+    analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+    dnaAgnostic: true,
+    analysisDepth,
+    estimatedDurationSec: totalSec,
+    hookMechanics: `Opens immediately on a high-curiosity claim ("${hookLine}") with zero throat-clearing, forcing viewers to stay for the explanation or payoff.`,
     pacingAndRetentionBeats: [
-      'Alternates dense explanation sentences with short 1–5 word punch beats every 2.5–3.5 seconds so viewer attention never plateaus.',
-      'Pairs each spoken claim with an immediate visual state change or B-roll cutaway to sustain watch-through.',
+      {
+        label: 'Opening Hook',
+        startSec: 0,
+        endSec: b1End,
+        purpose: 'Deliver the immediate pattern-interrupt claim or callout to stop the scroll.',
+        hookOrTransitionCue: 'Cut directly into context without greeting or preamble.',
+        wordCountEst: w1,
+      },
+      {
+        label: 'Core Escalation & Proof',
+        startSec: b1End,
+        endSec: b2End,
+        purpose:
+          'Develop the central contrast, stakes, or mechanism using crisp alternating sentence lengths.',
+        hookOrTransitionCue: 'Reset attention with a short punch line before the payoff.',
+        wordCountEst: w2,
+      },
+      {
+        label: 'Payoff & Close',
+        startSec: b2End,
+        endSec: totalSec,
+        purpose: 'Land the decisive takeaway, resolution, or viewer prompt cleanly.',
+        hookOrTransitionCue: 'End immediately on peak clarity or loop smoothly to Beat 1.',
+        wordCountEst: w3,
+      },
     ],
     visualLightingEditingStyle:
-      'High-contrast vertical framing with tight subject separation, clean on-screen caption anchors, and purposeful B-roll cutaways synchronized to spoken emphasis.',
+      'Inferred pacing from text signals only — visual framing, camera setup, and lighting were not directly inspected from video frames.',
     storyStructure:
-      '3-act short-form arc: (1) Pattern-interrupt problem/hook -> (2) Rapid visual proof & escalation -> (3) Crisp payoff takeaway.',
-    whyItOutperformed: `Achieved ${outlierText} by pairing an immediately relatable pain point for @${input.creatorHandle}'s audience with tangible proof in under 45 seconds.`,
+      '3-act short-form arc: (1) Pattern-interrupt opening -> (2) Core escalation & proof -> (3) Crisp payoff takeaway.',
+    whyItOutperformed: `Achieved ${outlierText} by pairing an immediately relatable friction point for @${input.creatorHandle}'s audience with a structured payoff inside ~${totalSec}s.`,
     reusableTakeaway:
-      'Lead with your sharpest visual result or contrarian claim in sentence one, then insert a short 2–4 word reset beat before revealing the step-by-step mechanism.',
+      '[Open with a sharp contradiction or friction callout] -> [Build concrete contrast/proof in short rhythm beats] -> [Close with one crisp takeaway or rule].',
     generatedAt: input.nowIso,
   };
 }
@@ -10562,9 +10723,9 @@ function buildDeterministicReelAiBreakdown(input: {
 /**
  * In-Popup AI Video Analysis (`POST /api/reels/:shortcode/analyze`, Outcome 5):
  * - If `reel.ai_breakdown` already exists in Supabase and `!opts?.force`, returns the stored breakdown immediately (0 AI tokens!).
- * - Otherwise gathers real Reel context (transcript via `/v2/instagram/media/transcript`, full caption, outlier metrics, cached R2 MP4 metadata),
- *   generates a structured 6-part creator breakdown via server-side Gemini (`gemini-4-hydrogen`),
- *   persists it to `global_reels.ai_breakdown` in Supabase, and returns it.
+ * - Otherwise gathers real Reel context (transcript via `/v2/instagram/media/transcript`, full caption, outlier metrics, transcript-derived runtime),
+ *   generates a 100% DNA-agnostic structured 6-part breakdown via server-side Gemini,
+ *   persists it to `global_reels.ai_breakdown` in Supabase (`analysisVersion: 2`), and returns it.
  */
 /**
  * Read-only zero-credit DB cache lookup for `ai_breakdown`.
@@ -10577,6 +10738,7 @@ export async function getCachedReelAiBreakdown(
   breakdown: ReelAiBreakdown;
   reel: GlobalReelRow;
   cached: true;
+  usedFallback?: false;
 } | null> {
   const shortcode = extractExactInstagramShortcode(rawShortcode);
   if (!shortcode) return null;
@@ -10591,7 +10753,7 @@ export async function getCachedReelAiBreakdown(
     if (!reel || !reel.ai_breakdown) return null;
     const existingBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
     if (!existingBreakdown) return null;
-    return { breakdown: existingBreakdown, reel, cached: true };
+    return { breakdown: existingBreakdown, reel, cached: true, usedFallback: false };
   } catch {
     return null;
   }
@@ -10605,6 +10767,7 @@ export async function analyzeReelWithAi(
   breakdown: ReelAiBreakdown;
   reel: GlobalReelRow;
   cached: boolean;
+  usedFallback?: boolean;
 }> {
   const shortcode = extractExactInstagramShortcode(rawShortcode);
   if (!shortcode) {
@@ -10635,6 +10798,7 @@ export async function analyzeReelWithAi(
         breakdown: existingBreakdown,
         reel,
         cached: true,
+        usedFallback: false,
       };
     }
   }
@@ -10678,6 +10842,12 @@ export async function analyzeReelWithAi(
     }
   }
 
+  const storedDurationSec =
+    typeof reel.duration_sec === 'number' && Number.isFinite(reel.duration_sec) && reel.duration_sec > 0
+      ? Math.round(reel.duration_sec)
+      : null;
+  const estimatedDurationSec = storedDurationSec ?? estimateDurationSecFromTranscript(transcriptText);
+
   const analysisInput = {
     shortcode,
     title: reel.title || deriveHumanReadableReelTitle(reel.caption, reel.posted_at, shortcode),
@@ -10690,7 +10860,15 @@ export async function analyzeReelWithAi(
     outlierScore: reel.outlier_score ?? null,
     engagementRate:
       reel.engagement_rate || computeEngagementRate(reel.views, reel.likes || 0, reel.comments || 0),
+    estimatedDurationSec,
   };
+
+  // Global analysis is STRICTLY DNA-agnostic: intentionally ignore opts?.dnaEnvelopeBlock
+  // so no user's Brand DNA / niche / audience / offer ever pollutes `global_reels.ai_breakdown`.
+  const promptPack = buildGlobalReelAnalysisPrompt({
+    ...analysisInput,
+    hasVisualFrames: false,
+  });
 
   const fallbackBreakdown = buildDeterministicReelAiBreakdown({
     ...analysisInput,
@@ -10698,10 +10876,47 @@ export async function analyzeReelWithAi(
   });
 
   let breakdown: ReelAiBreakdown = fallbackBreakdown;
+  let usedFallback = true;
 
   if (deps?.analyzeReelBreakdown) {
     const custom = await deps.analyzeReelBreakdown(analysisInput);
-    breakdown = normalizeReelAiBreakdown({ ...custom, generatedAt: custom.generatedAt || nowIso }) || fallbackBreakdown;
+    const normalizedCustom = normalizeReelAiBreakdown({
+      ...custom,
+      analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+      dnaAgnostic: true,
+      analysisDepth: custom.analysisDepth || promptPack.analysisDepth,
+      ...(estimatedDurationSec ? { estimatedDurationSec } : {}),
+      generatedAt: custom.generatedAt || nowIso,
+    });
+    if (normalizedCustom) {
+      breakdown = normalizedCustom;
+      usedFallback = false;
+    }
+  } else if (deps?.executeReelAnalysisAi) {
+    try {
+      const parsed = await deps.executeReelAnalysisAi({
+        systemInstruction: promptPack.systemInstruction,
+        contents: promptPack.contents,
+        responseSchema: GLOBAL_REEL_ANALYSIS_RESPONSE_SCHEMA,
+      });
+      const normalized = normalizeReelAiBreakdown({
+        ...parsed,
+        analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+        dnaAgnostic: true,
+        analysisDepth: promptPack.analysisDepth,
+        ...(estimatedDurationSec ? { estimatedDurationSec } : {}),
+        generatedAt: nowIso,
+      });
+      if (normalized) {
+        breakdown = normalized;
+        usedFallback = false;
+      }
+    } catch (err) {
+      console.warn(
+        `[ReelAiAnalyze] Custom AI breakdown fallback used for ${shortcode}:`,
+        err instanceof Error ? err.message : err
+      );
+    }
   } else {
     const readiness = inspectAiProviderReadiness(env as Record<string, string | undefined>);
     if (readiness.vertexAi.ready || readiness.aiStudio.ready) {
@@ -10709,29 +10924,11 @@ export async function analyzeReelWithAi(
         const routed = await executeRoutedGenerateContent({
           task: 'director-audit',
           params: {
-            contents: `Analyze this Instagram Reel and produce a tactical 6-part creator breakdown explaining why it worked and how to adapt its structure.\n\nReel Context:\n- Creator: @${analysisInput.creatorHandle}\n- Title / Hook: ${analysisInput.title}\n- Outlier Score: ${analysisInput.outlierScore !== null ? `${analysisInput.outlierScore}x` : 'Niche Winner'}\n- Views: ${analysisInput.views.toLocaleString()} | Likes: ${analysisInput.likes.toLocaleString()} | Comments: ${analysisInput.comments.toLocaleString()} | Engagement Rate: ${analysisInput.engagementRate}%\n- Spoken Transcript: ${analysisInput.transcript || '(No spoken transcript detected — analyze visual/caption hook & pacing)'}\n- Full Caption: ${analysisInput.caption || '(No caption)'}\n\nProvide concrete, specific observations for each field (2-3 sharp sentences per field). For reusableTakeaway and hook adaptation, keep only the winning pacing/structural mechanics and translate 100% of the angle directly into the creator's Brand DNA.`,
+            contents: promptPack.contents,
             config: {
-              ...(opts?.dnaEnvelopeBlock ? { systemInstruction: opts.dnaEnvelopeBlock } : {}),
+              systemInstruction: promptPack.systemInstruction,
               responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  hookMechanics: { type: Type.STRING },
-                  pacingAndRetentionBeats: { type: Type.STRING },
-                  visualLightingEditingStyle: { type: Type.STRING },
-                  storyStructure: { type: Type.STRING },
-                  whyItOutperformed: { type: Type.STRING },
-                  reusableTakeaway: { type: Type.STRING },
-                },
-                required: [
-                  'hookMechanics',
-                  'pacingAndRetentionBeats',
-                  'visualLightingEditingStyle',
-                  'storyStructure',
-                  'whyItOutperformed',
-                  'reusableTakeaway',
-                ],
-              },
+              responseSchema: GLOBAL_REEL_ANALYSIS_RESPONSE_SCHEMA,
             },
           },
         });
@@ -10740,10 +10937,15 @@ export async function analyzeReelWithAi(
         const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
         const normalized = normalizeReelAiBreakdown({
           ...parsed,
+          analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+          dnaAgnostic: true,
+          analysisDepth: promptPack.analysisDepth,
+          ...(estimatedDurationSec ? { estimatedDurationSec } : {}),
           generatedAt: nowIso,
         });
         if (normalized) {
           breakdown = normalized;
+          usedFallback = false;
         }
       } catch (err) {
         console.warn(
@@ -10761,6 +10963,7 @@ export async function analyzeReelWithAi(
         shortcode,
         ai_breakdown: breakdown as unknown as Record<string, unknown>,
         ...(transcriptText ? { transcript: transcriptText } : {}),
+        ...(estimatedDurationSec && !storedDurationSec ? { duration_sec: estimatedDurationSec } : {}),
         updated_at: nowIso,
       },
     ],
@@ -10771,6 +10974,7 @@ export async function analyzeReelWithAi(
     breakdown,
     reel: updatedReel || { ...reel, ai_breakdown: breakdown },
     cached: false,
+    usedFallback,
   };
 }
 

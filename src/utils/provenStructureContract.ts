@@ -48,12 +48,134 @@ function normalizeWordShares(items: StructureBeatPlanItem[]): StructureBeatPlanI
   }));
 }
 
+const CONTRACT_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'about', 'what',
+  'when', 'where', 'which', 'while', 'will', 'must', 'only', 'just', 'then', 'than',
+  'also', 'very', 'more', 'most', 'some', 'such', 'beat', 'beats', 'viewer', 'viewers',
+  'line', 'lines', 'opening', 'hook', 'deliver', 'state', 'show', 'make', 'keep', 'use',
+]);
+
+function extractContractTokens(raw: string): Set<string> {
+  const words = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !CONTRACT_STOPWORDS.has(w));
+  return new Set(words);
+}
+
+function tokenJaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let overlap = 0;
+  for (const tok of a) {
+    if (b.has(tok)) overlap += 1;
+  }
+  const union = a.size + b.size - overlap;
+  return union > 0 ? overlap / union : 0;
+}
+
+function mentionsDistinctBeatLabel(text: string, targetLabel: string, ownLabel: string): boolean {
+  const normPhrase = (s: string) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const normTarget = normPhrase(targetLabel);
+  if (!normTarget) return false;
+  const targetTokens = extractContractTokens(targetLabel);
+  const ownTokens = extractContractTokens(ownLabel);
+  const distinctTokens = Array.from(targetTokens).filter((t) => !ownTokens.has(t));
+  if (distinctTokens.length < 2) return false;
+  const normText = normPhrase(text);
+  if (normText.includes(normTarget)) return true;
+  const textTokens = extractContractTokens(text);
+  return distinctTokens.every((t) => textTokens.has(t));
+}
+
+/**
+ * Guarantees adjacent beats NEVER share the same retention job — specifically preventing
+ * Beat 1 (`beat1HookRule` / `beatPlan[0].structuralJob`) from absorbing Beat 2's job
+ * (e.g. "Time-Boxed Promise").
+ */
+export function deduplicateAdjacentBeatJobs(
+  beatPlan: StructureBeatPlanItem[],
+  beat1HookRule: string
+): { beatPlan: StructureBeatPlanItem[]; beat1HookRule: string } {
+  const nextBeats = beatPlan.map((b) => ({ ...b }));
+  let nextHookRule = cleanContractText(beat1HookRule, 280);
+
+  if (nextBeats.length >= 2) {
+    const b1 = nextBeats[0];
+    const b2 = nextBeats[1];
+    const b1JobTokens = extractContractTokens(b1.structuralJob);
+    const b2JobTokens = extractContractTokens(b2.structuralJob);
+    const hookRuleTokens = extractContractTokens(nextHookRule);
+
+    const hookRuleCollidesWithB2 =
+      mentionsDistinctBeatLabel(nextHookRule, b2.label, b1.label) ||
+      tokenJaccard(hookRuleTokens, b2JobTokens) >= 0.55;
+    if (hookRuleCollidesWithB2) {
+      nextHookRule = cleanContractText(
+        `Beat 1 (${b1.label}) MUST deliver ONLY the immediate opening hook/callout — save "${b2.label}" strictly for Beat 2.`,
+        280
+      );
+    }
+
+    const b1JobCollidesWithB2 =
+      mentionsDistinctBeatLabel(b1.structuralJob, b2.label, b1.label) ||
+      tokenJaccard(b1JobTokens, b2JobTokens) >= 0.55;
+    if (b1JobCollidesWithB2) {
+      nextBeats[0] = {
+        ...b1,
+        structuralJob: cleanContractText(
+          `Open immediately on the scroll-stop hook/callout for "${b1.label}" — leave the follow-up beat's job out of Beat 1.`,
+          240
+        ),
+        forbiddenDrift: cleanContractText(
+          `Do not absorb Beat 2's "${b2.label}" job or preview downstream beats.`,
+          180
+        ),
+      };
+    }
+  }
+
+  for (let i = 1; i < nextBeats.length; i += 1) {
+    const prev = nextBeats[i - 1];
+    const curr = nextBeats[i];
+    const prevNorm = prev.structuralJob.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const currNorm = curr.structuralJob.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const sim = tokenJaccard(
+      extractContractTokens(prev.structuralJob),
+      extractContractTokens(curr.structuralJob)
+    );
+    if ((prevNorm && prevNorm === currNorm) || sim >= 0.6) {
+      const roleHint =
+        i === nextBeats.length - 1
+          ? `Deliver the distinct payoff, verdict, or close for "${curr.label}" without repeating Beat ${i}.`
+          : i === 1
+            ? `Advance momentum with the specific escalation or promise for "${curr.label}" distinct from Beat 1's opening hook.`
+            : `Execute the concrete progression or proof for "${curr.label}" distinct from Beat ${i}'s job.`;
+      nextBeats[i] = {
+        ...curr,
+        structuralJob: cleanContractText(roleHint, 240),
+        forbiddenDrift: cleanContractText(
+          `Do not repeat Beat ${i} ("${prev.label}") or blend adjacent beat jobs.`,
+          180
+        ),
+      };
+    }
+  }
+
+  return { beatPlan: nextBeats, beat1HookRule: nextHookRule };
+}
+
 /**
  * Pure validator & normalizer guaranteeing every StructureContract obeys:
  * - 2-4 deduplicated requiredSlots
  * - At most ONE slot with `isHookSlot: true`
  * - At most 3 `required: true` slots
  * - Every `powersBeats` value valid within `[1, beatPlan.length]`
+ * - Adjacent beats never share duplicate retention jobs
  * - `beatPlan.targetWordShare` sums cleanly to 1.0
  */
 export function normalizeStructureContract(
@@ -94,7 +216,12 @@ export function normalizeStructureContract(
     };
   });
 
-  const beatPlan = normalizeWordShares(slicedBeatPlan);
+  const normalizedSharesPlan = normalizeWordShares(slicedBeatPlan);
+  const dedupedJobs = deduplicateAdjacentBeatJobs(
+    normalizedSharesPlan,
+    cleanContractText(raw.beat1HookRule, 280) || fallback.beat1HookRule
+  );
+  const beatPlan = dedupedJobs.beatPlan;
 
   const candidateSlots =
     Array.isArray(raw.requiredSlots) && raw.requiredSlots.length > 0
@@ -206,7 +333,7 @@ export function normalizeStructureContract(
       cleanContractText(raw.premisePromptQuestion, 200) || fallback.premisePromptQuestion,
     premisePlaceholder:
       cleanContractText(raw.premisePlaceholder, 220) || fallback.premisePlaceholder,
-    beat1HookRule: cleanContractText(raw.beat1HookRule, 280) || fallback.beat1HookRule,
+    beat1HookRule: dedupedJobs.beat1HookRule,
     requiredSlots: dedupedSlots,
     beatPlan,
   };
@@ -871,12 +998,14 @@ export function buildFallbackStructureContractFromSource(params: {
 
     const hookMech =
       cleanContractText(
-        referenceBlueprint?.hookMechanic ||
+        referenceBlueprint?.hook?.mechanicType ||
+          referenceBlueprint?.hookMechanic ||
           referenceReel?.deepAnalysis?.hookMechanic?.type ||
-          referenceReel?.dnaAdaptPrep?.recommendedBrief?.blueprintSummary ||
-          'Scroll-Stop Hook Mechanics',
+          'Scroll-Stop Hook Callout',
         120
-      ) || 'Reference Hook Mechanics';
+      ) || 'Opening Hook Callout';
+    const beat1Label = beatPlan[0]?.label || 'Opening Hook';
+    const beat2Label = beatPlan[1]?.label || '';
     const structureName = referenceReel?.creatorHandle
       ? `Adapted @${referenceReel.creatorHandle.replace(/^@+/, '')} Pattern`
       : cleanContractText(referenceReel?.title, 80) || 'Adapted Reel Structure';
@@ -894,7 +1023,9 @@ export function buildFallbackStructureContractFromSource(params: {
       premisePromptQuestion: 'What specific topic, story, or demonstration from your niche fits this reel’s pacing?',
       premisePlaceholder:
         'e.g., How I diagnosed why client Reels die at 0:04 using a simple audio cut audit.',
-      beat1HookRule: `Beat 1 MUST mirror the reference’s "${hookMech}" opening energy in <= 18 spoken words—never mention the reference creator.`,
+      beat1HookRule: beat2Label
+        ? `Beat 1 (${beat1Label}) MUST cover ONLY the opening "${hookMech}" hook/callout in <= 18 spoken words — save "${beat2Label}" strictly for Beat 2.`
+        : `Beat 1 (${beat1Label}) MUST mirror the reference’s "${hookMech}" opening energy in <= 18 spoken words—never mention the reference creator.`,
       requiredSlots: [
         {
           slotId: 'adapted_hook_tension',

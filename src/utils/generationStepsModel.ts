@@ -1,4 +1,8 @@
-export type GenerationFlowKind = 'brief_concepts' | 'full_script' | 'viral_hooks';
+export type GenerationFlowKind =
+  | 'brief_concepts'
+  | 'full_script'
+  | 'viral_hooks'
+  | 'express_adapt';
 
 export interface GenerationStepDefinition {
   id: string;
@@ -94,6 +98,43 @@ export const GENERATION_FLOWS: Record<GenerationFlowKind, GenerationFlowConfig> 
         label: 'Running Director Quality Gate',
         detail: 'Checking spoken word budget, hook punch, and caption payoff.',
         longWaitDetail: 'Finalizing hooks & quality check...',
+        startsAtMs: 25500,
+        minProgressPct: 78,
+      },
+    ],
+  },
+  express_adapt: {
+    kind: 'express_adapt',
+    headline: 'Adapting Script to Your Voice',
+    accent: 'amber',
+    estimatedTotalMs: 14_000,
+    steps: [
+      {
+        id: 'extract_blueprint',
+        label: 'Extracting blueprint',
+        detail: 'Pulling spoken structure, pacing beats, and opening hook formula.',
+        startsAtMs: 0,
+        minProgressPct: 0,
+      },
+      {
+        id: 'map_dna',
+        label: 'Mapping Creator DNA',
+        detail: 'Translating the winning structure into your niche, tone, and proof.',
+        startsAtMs: 3000,
+        minProgressPct: 18,
+      },
+      {
+        id: 'write_beats',
+        label: 'Writing beats & hooks',
+        detail: 'Drafting camera-ready dialogue, visual cues, and scroll-stop openers.',
+        startsAtMs: 10200,
+        minProgressPct: 48,
+      },
+      {
+        id: 'quality_pacing',
+        label: 'Quality & pacing check',
+        detail: 'Verifying hook punch, word-proportional beat timing, and caption payoff.',
+        longWaitDetail: 'Finalizing pacing & quality check...',
         startsAtMs: 25500,
         minProgressPct: 78,
       },

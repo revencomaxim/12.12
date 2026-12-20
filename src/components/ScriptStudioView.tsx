@@ -3445,12 +3445,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 </div>
 
                 {/* Row 2: Strictly ONE Horizontal Row — 3 Short Mode Tabs (Write | Shoot | Teleprompter) + 2 Compact Menus (✦ AI, ···) */}
-                <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-2 border-t border-white/[0.06] min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-white/[0.06] min-w-0">
                   <div
                     role="tablist"
                     aria-label="Script canvas view"
                     data-testid="studio-mode-tablist"
-                    className="flex flex-nowrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 min-w-0 flex-1 sm:flex-none"
+                    className="flex flex-nowrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 min-w-0 w-full sm:w-auto sm:flex-none overflow-hidden"
                   >
                     {SCRIPT_STUDIO_CANVAS_TABS.map((modeOption) => {
                       const isActive = desktopCanvasMode === modeOption.id;
@@ -3464,7 +3464,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           aria-selected={isActive}
                           data-testid={`desktop-view-tab-${modeOption.id}`}
                           onClick={() => setDesktopCanvasMode(modeOption.id)}
-                          className={`flex-1 sm:flex-none min-h-[40px] md:min-h-[32px] px-2 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                          className={`flex-1 sm:flex-none min-h-[44px] md:min-h-[32px] px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
                             isActive
                               ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
                               : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
@@ -3477,7 +3477,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
 
                   {/* Consolidated Secondary Tools: Client Review + ✦ AI + ··· More */}
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center justify-end gap-1.5 w-full sm:w-auto shrink-0">
                     {/* Shareable Client Review Link & Script Feedback Mode */}
                     <button
                       type="button"
@@ -3489,7 +3489,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         setNewScriptMenuOpen(false);
                         setClientReviewModalOpen(true);
                       }}
-                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[32px] px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
                         activeScript.reviewFeedback?.status === 'approved'
                           ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40 hover:bg-emerald-500/15'
                           : activeScript.reviewFeedback?.status === 'changes_requested'
@@ -3498,7 +3498,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       }`}
                     >
                       <Link2 className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                      <span className="hidden sm:inline">
+                      <span className="inline">
                         {activeScript.reviewFeedback?.status === 'approved'
                           ? 'Approved'
                           : 'Review'}
@@ -3542,7 +3542,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         ) : (
                           <Download className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
                         )}
-                        <span className="hidden sm:inline">
+                        <span className="inline">
                           {exportFeedback || 'Export'}
                         </span>
                       </button>

@@ -551,15 +551,32 @@ export function classifyReelVideoFormat(
     breakdownText = reel.ai_breakdown;
   } else if (reel.ai_breakdown && typeof reel.ai_breakdown === 'object') {
     const bd = reel.ai_breakdown as Record<string, unknown>;
+    const rawBeats = bd.pacingAndRetentionBeats;
+    const beatsText = Array.isArray(rawBeats)
+      ? rawBeats
+          .map((item) => {
+            if (typeof item === 'string') return item.trim();
+            if (item && typeof item === 'object' && !Array.isArray(item)) {
+              const beatObj = item as Record<string, unknown>;
+              return [beatObj.label, beatObj.purpose, beatObj.hookOrTransitionCue]
+                .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+                .join(' ');
+            }
+            return '';
+          })
+          .filter(Boolean)
+          .join(' ')
+      : typeof rawBeats === 'string'
+        ? rawBeats
+        : '';
+    const isV2 = Number(bd.analysisVersion ?? bd.analysis_version ?? 0) >= 2;
     breakdownText = [
       bd.hookMechanics,
-      Array.isArray(bd.pacingAndRetentionBeats)
-        ? bd.pacingAndRetentionBeats.join(' ')
-        : bd.pacingAndRetentionBeats,
+      beatsText,
       bd.visualLightingEditingStyle,
       bd.storyStructure,
       bd.whyItOutperformed,
-      bd.reusableTakeaway,
+      isV2 ? bd.reusableTakeaway : '',
     ]
       .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
       .join(' ');

@@ -10,13 +10,15 @@ import { setBoundedMapEntry, touchBoundedMapEntry } from '../utils/boundedMap.ts
 export const TIER_1_HEAVY_MODEL = 'gemini-4-hydrogen' as const;
 export const TIER_2_CREATIVE_MODEL = 'gemini-3.8-flash' as const;
 export const TIER_3_UTILITY_MODEL = 'gemini-3.5-flash-lite' as const;
+export const FAST_STRUCTURED_LITE_MODEL = 'gemini-3.1-flash-lite' as const;
 
 export type AiRoutingProfile = 'vertex_power' | 'lean';
 
 export type AiRouterModel =
   | typeof TIER_1_HEAVY_MODEL
   | typeof TIER_2_CREATIVE_MODEL
-  | typeof TIER_3_UTILITY_MODEL;
+  | typeof TIER_3_UTILITY_MODEL
+  | typeof FAST_STRUCTURED_LITE_MODEL;
 
 export type AiRouterTier = 'heavy' | 'creative' | 'utility';
 
@@ -296,6 +298,7 @@ export function resolveMaxOutputTokensForTask(
 export interface ResolveTaskRouteOptions {
   deepReasoning?: boolean;
   reasoningOverride?: AiThinkingLevelInput | string | null;
+  modelOverride?: AiRouterModel | null;
   routingProfile?: AiRoutingProfile;
   provider?: AiProviderMode;
   byokApiKey?: string | null;
@@ -341,7 +344,10 @@ export function resolveActiveAiRoutingProfile(options?: {
 registerAiCacheRoutingProfileResolver(() => resolveActiveAiRoutingProfile());
 
 export interface VertexModelCapability {
-  model: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL;
+  model:
+    | typeof TIER_1_HEAVY_MODEL
+    | typeof TIER_2_CREATIVE_MODEL
+    | typeof FAST_STRUCTURED_LITE_MODEL;
   allowedThinkingLevels: ReadonlyArray<'low' | 'medium' | 'high'>;
   defaultThinkingLevel: 'low' | 'medium' | 'high';
   supportsThinkingBudget: boolean;
@@ -351,14 +357,24 @@ export interface VertexModelCapability {
 
 /**
  * Single source of truth for Vertex AI model parameter capabilities.
- * Both `gemini-3.8-flash` and `gemini-4-hydrogen` support ONLY `LOW | MEDIUM | HIGH`
+ * `gemini-3.1-flash-lite`, `gemini-3.8-flash`, and `gemini-4-hydrogen` support ONLY `LOW | MEDIUM | HIGH`
  * thinking levels (NEVER `MINIMAL`, NEVER `thinkingBudget`). `gemini-4-*` also rejects
  * custom sampling params (`temperature`, `topP`, `topK`).
  */
 export const VERTEX_MODEL_CAPABILITIES: Record<
-  typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL,
+  | typeof TIER_1_HEAVY_MODEL
+  | typeof TIER_2_CREATIVE_MODEL
+  | typeof FAST_STRUCTURED_LITE_MODEL,
   VertexModelCapability
 > = {
+  [FAST_STRUCTURED_LITE_MODEL]: {
+    model: FAST_STRUCTURED_LITE_MODEL,
+    allowedThinkingLevels: ['low', 'medium', 'high'],
+    defaultThinkingLevel: 'low',
+    supportsThinkingBudget: false,
+    stripSamplingParams: false,
+    defaultLocation: 'global',
+  },
   [TIER_2_CREATIVE_MODEL]: {
     model: TIER_2_CREATIVE_MODEL,
     allowedThinkingLevels: ['low', 'medium', 'high'],
@@ -378,7 +394,10 @@ export const VERTEX_MODEL_CAPABILITIES: Record<
 };
 
 export interface SanitizedVertexRequestResult {
-  model: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL;
+  model:
+    | typeof TIER_1_HEAVY_MODEL
+    | typeof TIER_2_CREATIVE_MODEL
+    | typeof FAST_STRUCTURED_LITE_MODEL;
   thinkingLevel: 'low' | 'medium' | 'high';
   sdkThinkingLevel: ThinkingLevel;
   location: string;
@@ -387,8 +406,8 @@ export interface SanitizedVertexRequestResult {
 
 /**
  * Centralized Vertex AI request builder & sanitizer.
- * Guarantees that EVERY Vertex AI call uses only allowed Vertex models (`gemini-3.8-flash`
- * or `gemini-4-hydrogen`), clamps thinking levels to `LOW | MEDIUM | HIGH`, strips
+ * Guarantees that EVERY Vertex AI call uses only allowed Vertex models (`gemini-3.1-flash-lite`,
+ * `gemini-3.8-flash`, or `gemini-4-hydrogen`), clamps thinking levels to `LOW | MEDIUM | HIGH`, strips
  * `thinkingBudget` / `thinking_budget`, strips unsupported sampling params on `gemini-4-*`,
  * and defaults location to `'global'`.
  */
@@ -401,10 +420,15 @@ export function sanitizeVertexRequest(
   }
 ): SanitizedVertexRequestResult {
   // Never route Vertex AI calls to gemini-3.5-flash-lite or unknown model IDs
-  const model: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL =
-    rawModel === TIER_1_HEAVY_MODEL || String(rawModel).startsWith('gemini-4-')
-      ? TIER_1_HEAVY_MODEL
-      : TIER_2_CREATIVE_MODEL;
+  const model:
+    | typeof TIER_1_HEAVY_MODEL
+    | typeof TIER_2_CREATIVE_MODEL
+    | typeof FAST_STRUCTURED_LITE_MODEL =
+    rawModel === FAST_STRUCTURED_LITE_MODEL
+      ? FAST_STRUCTURED_LITE_MODEL
+      : rawModel === TIER_1_HEAVY_MODEL || String(rawModel).startsWith('gemini-4-')
+        ? TIER_1_HEAVY_MODEL
+        : TIER_2_CREATIVE_MODEL;
   const capability = VERTEX_MODEL_CAPABILITIES[model];
 
   const nextConfig: Record<string, unknown> = {
@@ -521,12 +545,33 @@ export function resolveTaskTierAndCascade(
     };
   }
 
-  // Dedicated low-latency interactive Flash paths ('hook-rank', 'structure-compile', 'slot-suggestions', 'script-critic'):
+  // Fast structured JSON compilation / brief questions path ('structure-compile' or explicit gemini-3.1-flash-lite override):
+  // Routes to gemini-3.1-flash-lite (low thinking) with gemini-3.8-flash -> gemini-4-hydrogen fallback.
+  if (
+    options.modelOverride === FAST_STRUCTURED_LITE_MODEL ||
+    task === 'structure-compile'
+  ) {
+    const cascade: CascadeStep[] = [
+      { model: FAST_STRUCTURED_LITE_MODEL, thinkingLevel: 'low' },
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+      { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+    ];
+    return {
+      task,
+      tier: 'creative',
+      routingProfile,
+      creativeFast: true,
+      primaryModel: FAST_STRUCTURED_LITE_MODEL,
+      primaryThinking: 'low',
+      cascade,
+    };
+  }
+
+  // Dedicated low-latency interactive Flash paths ('hook-rank', 'slot-suggestions', 'script-critic'):
   // Always stay on Vertex AI gemini-3.8-flash (low thinking) with gemini-4-hydrogen fallback
-  // even when vertex_power is active, keeping interactive compilation, slot suggestions & critic passes crisp.
+  // even when vertex_power is active, keeping interactive slot suggestions & critic passes crisp.
   if (
     task === 'hook-rank' ||
-    task === 'structure-compile' ||
     task === 'slot-suggestions' ||
     task === 'script-critic'
   ) {
@@ -1410,6 +1455,7 @@ export interface ExecuteRoutedGenerateContentOptions {
   byokApiKey?: string;
   deepReasoning?: boolean;
   reasoningOverride?: AiThinkingLevelInput;
+  modelOverride?: AiRouterModel;
   highDetailVideo?: boolean;
   cooldownTracker?: ModelCooldownTracker;
   backoffDelayMs?: number;
@@ -2251,6 +2297,7 @@ export async function executeRoutedGenerateContent<T = any>(
   const route = resolveTaskTierAndCascade(task, {
     deepReasoning,
     reasoningOverride: options.reasoningOverride,
+    modelOverride: options.modelOverride,
     routingProfile,
     provider: effectiveProvider,
     byokApiKey: byokKey,
@@ -2938,6 +2985,7 @@ export interface SafeStructuredCallOptions<T> {
   byokApiKey?: string;
   deepReasoning?: boolean;
   reasoningOverride?: AiThinkingLevelInput;
+  modelOverride?: AiRouterModel;
   highDetailVideo?: boolean;
   maxOutputTokens?: number;
   timeoutMs?: number;
@@ -3063,6 +3111,7 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
     routingProfile: options.routingProfile,
     deepReasoning: options.deepReasoning,
     reasoningOverride: options.reasoningOverride,
+    modelOverride: options.modelOverride,
   });
   const timeoutMs =
     typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
@@ -3133,6 +3182,7 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
         byokApiKey: effectiveByok,
         deepReasoning: options.deepReasoning,
         reasoningOverride: options.reasoningOverride,
+        modelOverride: options.modelOverride,
         highDetailVideo: options.highDetailVideo,
         cooldownTracker: options.cooldownTracker,
         backoffDelayMs: options.backoffDelayMs,

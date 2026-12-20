@@ -7074,7 +7074,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       isPlayingInline={playingReelId === reel.shortcode}
                       isMuted={isMuted}
                       enableMobileCardSnap={enableMobileCardSnap}
-                      adaptButtonLabel={activeTab === 'vault' ? 'Build in Studio' : 'Adapt in Studio'}
+                      adaptButtonLabel="Adapt Script"
                       thumbRetryVersion={thumbRetryVersion}
                       registerCardRef={registerCardRef}
                       onOpenDetails={openReelModal}

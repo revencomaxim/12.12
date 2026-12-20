@@ -1,4 +1,11 @@
-import type { GlobalReelItem } from '../types/reelsFeed.ts';
+import {
+  estimateDurationSecFromTranscript,
+  formatClockSec,
+  isStructuredBreakdownBeat,
+  normalizeReelAiBreakdown,
+  type GlobalReelItem,
+  type ReelAiBreakdownBeatEntry,
+} from '../types/reelsFeed.ts';
 import type { ScriptBlueprint, TextHookOption, TimelineBeat } from '../types/script.ts';
 import type {
   BlueprintDnaPreviewResponse,
@@ -686,10 +693,11 @@ export function resolveInitialBriefState(params: {
       ? params.initialBrief.referenceBlueprint
       : null;
 
+  const inheritedRefDuration = resolveExpressInheritedDurationSec(params.referenceReel);
   const targetDurationSec = params.initialBrief?.targetDurationSec
     ? snapBriefDurationSec(params.initialBrief.targetDurationSec)
-    : params.referenceReel?.durationSec
-      ? snapBriefDurationSec(params.referenceReel.durationSec)
+    : inheritedRefDuration.source !== 'default'
+      ? snapBriefDurationSec(inheritedRefDuration.durationSec)
       : 35;
 
   const selectedHookBankItem = params.initialBrief?.selectedHookBankItem ?? null;
@@ -903,12 +911,11 @@ export function readSlotAnswerFromState(
 }
 
 /**
- * Single source of truth for required-field gating on "Generate My Script ->".
- * - Tab 1 (1. Idea & Setup / Idea & Premise) REQUIRED: Idea, Target Length, Delivery Format, Video Goal.
- * - Tab 2:
- *     - When StructureContract active: REQUIRED slots inside `structureContract.requiredSlots`.
- *     - Otherwise (blank scratch): Opening Hook + Active Story Angle answer.
- * - Tab 3 (Polish & Beat Map / Polish & Footage) OPTIONAL: never blocks script generation.
+ * Single source of truth for required-field gating on "Generate 3 Script Ideas".
+ * - Tab 1 (1. Idea & Setup) REQUIRED: Idea, Target Length, Delivery Format, Video Goal.
+ * - Tab 2 (2. Hook & Proof / Structure Slots) OPTIONAL: never blocks users from pitching 3 ideas;
+ *   completion counts and badges still reflect filled progress accurately.
+ * - Tab 3 (3. Polish & Beat Map) OPTIONAL: never blocks script generation.
  */
 export function evaluateBriefGenerationReadiness(params: {
   answers: Record<string, string>;
@@ -934,19 +941,29 @@ export function evaluateBriefGenerationReadiness(params: {
 
   const isIdeaStepComplete = hasIdea && hasTargetLength && hasDeliveryFormat && hasVideoGoal;
 
+  const missingFields: string[] = [];
+  if (!hasIdea) missingFields.push('Idea');
+  if (!hasTargetLength) missingFields.push('Target Length');
+  if (!hasDeliveryFormat) missingFields.push('Delivery Format');
+  if (!hasVideoGoal) missingFields.push('Video Goal');
+
+  const missingHint =
+    missingFields.length > 0
+      ? `Complete ${formatMissingFieldsList(missingFields)} to generate`
+      : '';
+
+  const canGenerateScript = isIdeaStepComplete && !Boolean(params.isGenerating);
+
   const contractSlots = params.structureContract?.requiredSlots ?? [];
   if (contractSlots.length > 0) {
     const requiredOnly = contractSlots.filter((s) => s.required !== false);
     const activeRequired = requiredOnly.length > 0 ? requiredOnly : [contractSlots[0]];
-    const missingSlotLabels: string[] = [];
     let filledCount = 0;
 
     for (const slot of activeRequired) {
       const val = readSlotAnswerFromState(slot, params.answers, params.dynamicAnswers);
       if (val.length > 0) {
         filledCount += 1;
-      } else {
-        missingSlotLabels.push(slot.label);
       }
     }
 
@@ -954,21 +971,7 @@ export function evaluateBriefGenerationReadiness(params: {
     const hasOpeningHook = hookSlot
       ? readSlotAnswerFromState(hookSlot, params.answers, params.dynamicAnswers).length > 0
       : false;
-    const isHookAndProofStepComplete = missingSlotLabels.length === 0;
-    const canGenerateScript =
-      isIdeaStepComplete && isHookAndProofStepComplete && !Boolean(params.isGenerating);
-
-    const missingFields: string[] = [];
-    if (!hasIdea) missingFields.push('Idea');
-    if (!hasTargetLength) missingFields.push('Target Length');
-    if (!hasDeliveryFormat) missingFields.push('Delivery Format');
-    if (!hasVideoGoal) missingFields.push('Video Goal');
-    missingFields.push(...missingSlotLabels);
-
-    const missingHint =
-      missingFields.length > 0
-        ? `Complete ${formatMissingFieldsList(missingFields)} to generate`
-        : '';
+    const isHookAndProofStepComplete = filledCount === activeRequired.length;
 
     return {
       hasIdea,
@@ -995,25 +998,6 @@ export function evaluateBriefGenerationReadiness(params: {
 
   const hookProofFilledCount = (hasOpeningHook ? 1 : 0) + (hasVisualProof ? 1 : 0);
   const isHookAndProofStepComplete = hasOpeningHook && hasVisualProof;
-  const canGenerateScript =
-    isIdeaStepComplete && isHookAndProofStepComplete && !Boolean(params.isGenerating);
-
-  const angleMissingLabel = params.storyAngleKey
-    ? getStoryAngleMeta(params.storyAngleKey).missingFieldLabel
-    : 'Visual Proof';
-
-  const missingFields: string[] = [];
-  if (!hasIdea) missingFields.push('Idea');
-  if (!hasTargetLength) missingFields.push('Target Length');
-  if (!hasDeliveryFormat) missingFields.push('Delivery Format');
-  if (!hasVideoGoal) missingFields.push('Video Goal');
-  if (!hasOpeningHook) missingFields.push('Opening Hook');
-  if (!hasVisualProof) missingFields.push(angleMissingLabel);
-
-  const missingHint =
-    missingFields.length > 0
-      ? `Complete ${formatMissingFieldsList(missingFields)} to generate`
-      : '';
 
   return {
     hasIdea,
@@ -1136,9 +1120,13 @@ export function normalizeGeneratedScriptForStudio(
       ? rec.seriesTotal
       : Math.max(options.seriesTotal ?? 30, dayNumber));
 
-  const targetDurationSeconds = snapBriefDurationSec(
-    rec.targetDurationSeconds ?? rec.targetLengthSec ?? existing?.targetDurationSeconds ?? 35
-  );
+  const rawDurationCandidate =
+    rec.targetDurationSeconds ?? rec.targetLengthSec ?? existing?.targetDurationSeconds;
+  const parsedDurationNum = Number(rawDurationCandidate);
+  const targetDurationSeconds =
+    Number.isFinite(parsedDurationNum) && parsedDurationNum >= 15 && parsedDurationNum <= 180
+      ? Math.round(parsedDurationNum)
+      : snapBriefDurationSec(rawDurationCandidate ?? 35);
 
   const rawTimeline = Array.isArray(rec.timeline) && rec.timeline.length > 0
     ? rec.timeline
@@ -1356,6 +1344,305 @@ export function buildInitialBriefFromProvenBlueprint(params: {
     dynamicQuestions,
     dynamicAnswers: {},
     generatedAt: new Date().toISOString(),
+  };
+}
+
+export type AdaptModalViewMode = 'express' | 'advanced';
+
+export const EXPRESS_GOAL_PRESETS = [
+  'Grow Followers',
+  'Build Trust',
+  'Show Expertise',
+  'Spark Discussion',
+] as const;
+
+export type ExpressInheritedDurationSource =
+  | 'explicit_duration'
+  | 'transcript_estimate'
+  | 'breakdown_estimate'
+  | 'default';
+
+export type ExpressDepthBadgeKind =
+  | 'full_multimodal'
+  | 'transcript_blueprint'
+  | 'caption_only'
+  | 'auto_extract';
+
+export interface ExpressFormulaBeatPreview {
+  timecode: string;
+  label: string;
+  purpose: string;
+  wordCountEst?: number;
+}
+
+export interface ExpressReferenceSummary {
+  creatorHandle: string;
+  thumbnailUrl: string | null;
+  depthBadgeKind: ExpressDepthBadgeKind;
+  depthBadgeLabel: string;
+  passiveStatusNote: string | null;
+  inheritedDurationSec: number;
+  durationSource: ExpressInheritedDurationSource;
+  durationBadgeLabel: string;
+  formulaBeats: ExpressFormulaBeatPreview[];
+  hookFormula: string | null;
+  isCachedBreakdown: boolean;
+}
+
+function clampInheritedDurationSec(raw: number): number {
+  return Math.max(15, Math.min(120, Math.round(raw)));
+}
+
+export function resolveDefaultAdaptViewMode(params: {
+  mode: ScriptBriefMode;
+  referenceReel?: BriefReferenceReelInput | null;
+  initialBrief?: {
+    blueprintId?: string;
+    answers?: Record<string, string | string[]>;
+  } | null;
+}): AdaptModalViewMode {
+  if (
+    params.mode === 'adapt_reference' &&
+    Boolean(params.referenceReel) &&
+    !params.initialBrief?.blueprintId &&
+    !params.initialBrief?.answers?.hook_angle
+  ) {
+    return 'express';
+  }
+  return 'advanced';
+}
+
+export function shouldAutoFetchBriefQuestionsOnOpen(params: {
+  viewMode: AdaptModalViewMode;
+  mode: ScriptBriefMode;
+}): boolean {
+  if (params.viewMode === 'express') return false;
+  return true;
+}
+
+export function resolveExpressInheritedDurationSec(
+  referenceReel?: BriefReferenceReelInput | null
+): { durationSec: number; source: ExpressInheritedDurationSource } {
+  if (!referenceReel) {
+    return { durationSec: 35, source: 'default' };
+  }
+  if (
+    typeof referenceReel.durationSec === 'number' &&
+    Number.isFinite(referenceReel.durationSec) &&
+    referenceReel.durationSec > 0
+  ) {
+    return {
+      durationSec: clampInheritedDurationSec(referenceReel.durationSec),
+      source: 'explicit_duration',
+    };
+  }
+
+  const normBreakdown = normalizeReelAiBreakdown(referenceReel.aiBreakdown);
+  if (
+    normBreakdown?.estimatedDurationSec &&
+    Number.isFinite(normBreakdown.estimatedDurationSec) &&
+    normBreakdown.estimatedDurationSec > 0
+  ) {
+    return {
+      durationSec: clampInheritedDurationSec(normBreakdown.estimatedDurationSec),
+      source: 'breakdown_estimate',
+    };
+  }
+
+  const fromTranscript = estimateDurationSecFromTranscript(referenceReel.transcript);
+  if (fromTranscript !== null) {
+    return {
+      durationSec: clampInheritedDurationSec(fromTranscript),
+      source: 'transcript_estimate',
+    };
+  }
+
+  const deepRec = referenceReel.deepAnalysis as unknown as { durationSec?: unknown; beats?: Array<{ endSec?: unknown }> } | null | undefined;
+  const deepDur = typeof deepRec?.durationSec === 'number'
+    ? deepRec.durationSec
+    : Array.isArray(deepRec?.beats) && deepRec.beats.length > 0
+      ? Number(deepRec.beats[deepRec.beats.length - 1]?.endSec)
+      : NaN;
+  if (typeof deepDur === 'number' && Number.isFinite(deepDur) && deepDur > 0) {
+    return {
+      durationSec: clampInheritedDurationSec(deepDur),
+      source: 'explicit_duration',
+    };
+  }
+
+  return { durationSec: 35, source: 'default' };
+}
+
+function parseFormulaBeatEntry(
+  entry: ReelAiBreakdownBeatEntry,
+  index: number
+): ExpressFormulaBeatPreview | null {
+  if (isStructuredBreakdownBeat(entry)) {
+    return {
+      timecode: `${formatClockSec(entry.startSec)}–${formatClockSec(entry.endSec)}`,
+      label: entry.label?.trim() || `Beat ${index + 1}`,
+      purpose: entry.purpose?.trim() || '',
+      ...(entry.wordCountEst ? { wordCountEst: entry.wordCountEst } : {}),
+    };
+  }
+  const raw = typeof entry === 'string' ? entry.trim() : '';
+  if (!raw) return null;
+  const match = raw.match(/^(\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?)\s*[:–-]?\s*(.+)$/);
+  if (match) {
+    return {
+      timecode: match[1].replace(/\s+/g, ''),
+      label: `Beat ${index + 1}`,
+      purpose: match[2].trim(),
+    };
+  }
+  return {
+    timecode: `Beat ${index + 1}`,
+    label: `Beat ${index + 1}`,
+    purpose: raw,
+  };
+}
+
+export function buildExpressReferenceSummary(
+  referenceReel?: BriefReferenceReelInput | null
+): ExpressReferenceSummary {
+  const creatorHandle = String(referenceReel?.creatorHandle || '')
+    .replace(/^@+/, '')
+    .trim();
+  const shortcode = String(referenceReel?.shortcode || referenceReel?.id || '').trim();
+  const thumbnailUrl =
+    (typeof referenceReel?.thumbnailUrl === 'string' && referenceReel.thumbnailUrl.trim()) ||
+    (shortcode ? `/api/reels/${encodeURIComponent(shortcode)}/thumb` : null);
+
+  const normBd = normalizeReelAiBreakdown(referenceReel?.aiBreakdown);
+  const transcriptText = String(referenceReel?.transcript || '').trim();
+  const hasRealTranscript = transcriptText.length >= 20;
+  const isV2 = (normBd?.analysisVersion ?? 0) >= 2;
+
+  let depthBadgeKind: ExpressDepthBadgeKind;
+  let depthBadgeLabel: string;
+  let passiveStatusNote: string | null = null;
+
+  if (isV2 && normBd?.analysisDepth === 'full_multimodal') {
+    depthBadgeKind = 'full_multimodal';
+    depthBadgeLabel = 'Multimodal Blueprint';
+  } else if (
+    normBd &&
+    (normBd.analysisDepth === 'transcript_only' || hasRealTranscript)
+  ) {
+    depthBadgeKind = 'transcript_blueprint';
+    depthBadgeLabel = 'Transcript Blueprint';
+  } else if (normBd) {
+    depthBadgeKind = 'caption_only';
+    depthBadgeLabel = 'Caption Only';
+  } else {
+    depthBadgeKind = 'auto_extract';
+    depthBadgeLabel = 'Auto-Extract on Generate';
+    passiveStatusNote = 'Transcript & beat formula will be pulled automatically';
+  }
+
+  const { durationSec, source: durationSource } =
+    resolveExpressInheritedDurationSec(referenceReel);
+  const durationBadgeLabel =
+    durationSource === 'default'
+      ? 'Matches Reel · Auto'
+      : `Matches Reel · ~${durationSec}s`;
+
+  const formulaBeats: ExpressFormulaBeatPreview[] = [];
+  if (normBd && normBd.pacingAndRetentionBeats.length > 0) {
+    for (let i = 0; i < Math.min(6, normBd.pacingAndRetentionBeats.length); i += 1) {
+      const parsed = parseFormulaBeatEntry(normBd.pacingAndRetentionBeats[i], i);
+      if (parsed) formulaBeats.push(parsed);
+    }
+  } else if (
+    Array.isArray(referenceReel?.deepAnalysis?.beats) &&
+    referenceReel.deepAnalysis.beats.length > 0
+  ) {
+    for (let i = 0; i < Math.min(6, referenceReel.deepAnalysis.beats.length); i += 1) {
+      const b = referenceReel.deepAnalysis.beats[i];
+      formulaBeats.push({
+        timecode: `${formatClockSec(b.startSec)}–${formatClockSec(b.endSec)}`,
+        label: b.label?.trim() || `Beat ${i + 1}`,
+        purpose: String(b.retentionRole || b.summary || '').trim(),
+      });
+    }
+  }
+
+  return {
+    creatorHandle,
+    thumbnailUrl,
+    depthBadgeKind,
+    depthBadgeLabel,
+    passiveStatusNote,
+    inheritedDurationSec: durationSec,
+    durationSource,
+    durationBadgeLabel,
+    formulaBeats,
+    hookFormula: normBd?.hookMechanics?.trim() || null,
+    isCachedBreakdown: Boolean(normBd),
+  };
+}
+
+export function buildExpressTopicPlaceholderChips(
+  creatorDna?: Record<string, unknown> | null
+): string[] {
+  const niche =
+    creatorDna && typeof creatorDna.primaryNiche === 'string'
+      ? creatorDna.primaryNiche.trim()
+      : '';
+  if (niche) {
+    return [
+      `1 mistake beginners in ${niche} keep making`,
+      `My simple 3-step ${niche} breakdown`,
+      `The unpopular ${niche} truth I learned the hard way`,
+    ];
+  }
+  return [
+    '1 mistake beginners keep making in my niche',
+    'My simple 3-step workflow breakdown',
+    'The unpopular truth I learned the hard way',
+  ];
+}
+
+export function buildExpressAdaptRequestPayload(params: {
+  profileId?: string;
+  referenceReel?: BriefReferenceReelInput | null;
+  topic: string;
+  optionalProof?: string;
+  durationSelection: 'match_reel' | BriefDurationSec;
+  inheritedDurationSec: number;
+  durationSource: ExpressInheritedDurationSource;
+  deliveryFormat: string;
+  videoGoal: string;
+  creatorDna?: Record<string, unknown> | null;
+}): Record<string, unknown> {
+  const shortcode =
+    params.referenceReel?.shortcode || params.referenceReel?.id || undefined;
+  const cleanProof = String(params.optionalProof || '').trim();
+  const cleanDna =
+    params.creatorDna && typeof params.creatorDna === 'object' ? params.creatorDna : {};
+
+  let resolvedTargetDurationSec: number | undefined;
+  if (params.durationSelection === 'match_reel') {
+    if (params.durationSource !== 'default' && params.inheritedDurationSec > 0) {
+      resolvedTargetDurationSec = params.inheritedDurationSec;
+    }
+  } else {
+    resolvedTargetDurationSec = params.durationSelection;
+  }
+
+  return {
+    mode: 'express',
+    profileId: params.profileId || 'default',
+    ...(shortcode ? { referenceReelId: shortcode, shortcode } : {}),
+    ...(params.referenceReel ? { referenceReel: params.referenceReel } : {}),
+    topic: params.topic.trim(),
+    ...(cleanProof ? { optionalProof: cleanProof } : {}),
+    ...(resolvedTargetDurationSec !== undefined
+      ? { targetDurationSec: resolvedTargetDurationSec }
+      : {}),
+    deliveryFormat: params.deliveryFormat.trim() || 'Talking Head + B-Roll',
+    videoGoal: params.videoGoal.trim() || 'Grow Followers',
+    ...(Object.keys(cleanDna).length > 0 ? { creatorDna: cleanDna } : {}),
   };
 }
 

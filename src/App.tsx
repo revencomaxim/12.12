@@ -724,6 +724,7 @@ const LazyBootFallback = () => (
   </div>
 );
 import {
+  formatBreakdownBeatLine,
   formatCompactMetric,
   formatEngagementPercent,
   formatOutlierMultiplier,
@@ -10929,7 +10930,9 @@ export default function App() {
       `Source Reel: "${reel.title}" by @${reel.creator_handle} (${safePermalink})`,
       `Performance: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement`,
       cleanTranscript ? `Transcript:\n${cleanTranscript.slice(0, 1600)}` : '',
-      resolvedBreakdown ? `Reusable Takeaway:\n${resolvedBreakdown.reusableTakeaway}` : '',
+      resolvedBreakdown?.reusableTakeaway
+        ? `Reusable Takeaway:\n${resolvedBreakdown.reusableTakeaway}`
+        : '',
     ].filter(Boolean);
     setAnalyzerBrandNotes(notesParts.join('\n\n'));
 
@@ -10967,7 +10970,9 @@ export default function App() {
         retentionTriggers:
           resolvedBreakdown?.pacingAndRetentionBeats &&
           resolvedBreakdown.pacingAndRetentionBeats.length > 0
-            ? resolvedBreakdown.pacingAndRetentionBeats
+            ? resolvedBreakdown.pacingAndRetentionBeats.map((b, idx) =>
+                formatBreakdownBeatLine(b, idx)
+              )
             : [
                 'Immediate visual + spoken hook in first 2.5 seconds',
                 'Mid-video escalation / pattern reset every 3–5 seconds',
@@ -10977,7 +10982,9 @@ export default function App() {
       shotByShot: (
         resolvedBreakdown?.pacingAndRetentionBeats &&
         resolvedBreakdown.pacingAndRetentionBeats.length > 0
-          ? resolvedBreakdown.pacingAndRetentionBeats
+          ? resolvedBreakdown.pacingAndRetentionBeats.map((b, idx) =>
+              formatBreakdownBeatLine(b, idx)
+            )
           : [
               resolvedBreakdown?.hookMechanics || 'Opening hook & visual tension setup',
               resolvedBreakdown?.storyStructure || 'Core demonstration & escalating proof',
@@ -11075,7 +11082,9 @@ export default function App() {
             `PERFORMANCE: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement`,
             `PERMALINK: ${safePermalink}`,
             resolvedBreakdown ? `HOOK: ${resolvedBreakdown.hookMechanics}` : '',
-            resolvedBreakdown ? `TAKEAWAY: ${resolvedBreakdown.reusableTakeaway}` : '',
+            resolvedBreakdown?.reusableTakeaway
+              ? `TAKEAWAY: ${resolvedBreakdown.reusableTakeaway}`
+              : '',
             reel.caption ? `CAPTION:\n${reel.caption.trim().slice(0, 600)}` : '',
           ]
             .filter(Boolean)
@@ -11132,7 +11141,7 @@ export default function App() {
                     why_it_outperformed: resolvedBreakdown.whyItOutperformed,
                     beats: resolvedBreakdown.pacingAndRetentionBeats.slice(0, 4).map((b, idx) => ({
                       timecode: `BEAT ${idx + 1}`,
-                      cue: b,
+                      cue: formatBreakdownBeatLine(b, idx),
                     })),
                     contrast_mechanism: resolvedBreakdown.visualLightingEditingStyle,
                   },
@@ -11232,11 +11241,15 @@ export default function App() {
         ? [
             `AI VIDEO BREAKDOWN:`,
             `• Hook Mechanics: ${resolvedBreakdown.hookMechanics}`,
-            `• Pacing & Retention Beats:\n  - ${resolvedBreakdown.pacingAndRetentionBeats.join('\n  - ')}`,
+            `• Pacing & Retention Beats:\n  - ${resolvedBreakdown.pacingAndRetentionBeats
+              .map((b, idx) => formatBreakdownBeatLine(b, idx))
+              .join('\n  - ')}`,
             `• Visual / Lighting / Editing Style: ${resolvedBreakdown.visualLightingEditingStyle}`,
             `• Story Structure: ${resolvedBreakdown.storyStructure}`,
             `• Why It Outperformed: ${resolvedBreakdown.whyItOutperformed}`,
-            `• Reusable Takeaway: ${resolvedBreakdown.reusableTakeaway}`,
+            ...(resolvedBreakdown.reusableTakeaway
+              ? [`• Reusable Takeaway: ${resolvedBreakdown.reusableTakeaway}`]
+              : []),
           ].join('\n')
         : '',
       cleanTranscript ? `SPOKEN TRANSCRIPT:\n${cleanTranscript.slice(0, 1800)}` : '',

@@ -56,6 +56,7 @@ export interface RequestCreditContext {
   ledgerId: string;
   reservation: ReserveCreditsResult;
   markCacheHit: () => void;
+  markFallbackNoCharge: (reason?: string) => void;
 }
 
 export interface MeteredAuthRequest extends AuthRequest {
@@ -78,6 +79,8 @@ export const ROUTE_CREDIT_POLICY_TABLE: Readonly<Record<string, RouteCreditPolic
   // --------------------------------------------------------------------------
   'POST /api/brainstorm/sparks': { mode: 'zero_credit_fair_use', actionKey: 'ux_brainstorm_sparks' },
   'POST /api/brainstorm/questions': { mode: 'zero_credit_fair_use', actionKey: 'ux_brainstorm_questions' },
+  'POST /api/scripts/brief-questions': { mode: 'zero_credit_fair_use', actionKey: 'ux_brief_questions' },
+  'POST /api/scripts/compile-structure': { mode: 'zero_credit_fair_use', actionKey: 'ux_compile_structure' },
   'POST /api/scripts/brief-sparks': { mode: 'zero_credit_fair_use', actionKey: 'ux_brief_sparks' },
   'POST /api/scripts/slot-suggestions': { mode: 'zero_credit_fair_use', actionKey: 'ux_slot_suggestions' },
   'POST /api/scripts/learn-from-edits': { mode: 'zero_credit_fair_use', actionKey: 'ux_edit_diff_distillation' },
@@ -102,10 +105,8 @@ export const ROUTE_CREDIT_POLICY_TABLE: Readonly<Record<string, RouteCreditPolic
   'POST /api/scripts/text-hooks': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/scripts/gravity-cut-notes': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/scripts/rhythm-liveness': { mode: 'metered', actionKey: 'script_quick_rewrite' },
-  'POST /api/scripts/compile-structure': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/scripts/blueprint-dna-preview': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/scripts/rank-hook-bank': { mode: 'metered', actionKey: 'script_quick_rewrite' },
-  'POST /api/scripts/brief-questions': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/scripts/generate-concepts-from-brief': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/scripts/voice-fidelity-pass': { mode: 'metered', actionKey: 'script_quick_rewrite' },
   'POST /api/ai/ig-stories/regenerate-frame': { mode: 'metered', actionKey: 'script_quick_rewrite' },
@@ -220,11 +221,53 @@ function validateMeteredRequestBeforeReservation(
     routeKey === 'POST /api/scripts/generate-concepts-from-brief' ||
     routeKey === 'POST /api/scripts/generate-from-brief'
   ) {
+    const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+
+    if (routeKey === 'POST /api/scripts/generate-from-brief' && rawMode === 'express') {
+      const answersRec =
+        body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers)
+          ? (body.answers as Record<string, unknown>)
+          : null;
+      const rawTopic = body.topic ?? answersRec?.subject;
+      const topicStr = Array.isArray(rawTopic)
+        ? rawTopic.map((s) => String(s || '').trim()).filter(Boolean).join(', ')
+        : typeof rawTopic === 'string'
+          ? rawTopic.trim()
+          : '';
+      if (!topicStr) {
+        return 'topic is required to adapt a script.';
+      }
+      if (topicStr.length < 2) {
+        return 'topic must be at least 2 characters.';
+      }
+      if (topicStr.length > 1000) {
+        return 'topic exceeds maximum length (1000 characters).';
+      }
+      if (
+        typeof body.optionalProof === 'string' &&
+        body.optionalProof.trim().length > 1200
+      ) {
+        return 'optionalProof exceeds maximum length (1200 characters).';
+      }
+      if (
+        body.targetDurationSec !== undefined &&
+        body.targetDurationSec !== null &&
+        body.targetDurationSec !== ''
+      ) {
+        const dur = Number(body.targetDurationSec);
+        if (!Number.isFinite(dur) || dur < 15 || dur > 180) {
+          return 'targetDurationSec must be between 15 and 180 seconds.';
+        }
+      }
+      return null;
+    }
+
     const profileId = typeof body.profileId === 'string' ? body.profileId.trim() : '';
     if (!profileId) return 'profileId is required.';
-    const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
     if (rawMode !== 'adapt_reference' && rawMode !== 'from_scratch') {
-      return 'mode must be "adapt_reference" or "from_scratch".';
+      return routeKey === 'POST /api/scripts/generate-from-brief'
+        ? 'mode must be "adapt_reference", "from_scratch", or "express".'
+        : 'mode must be "adapt_reference" or "from_scratch".';
     }
     const answers =
       body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers)
@@ -299,6 +342,16 @@ function sanitizeRefundedErrorPayload(payload: unknown): Record<string, unknown>
   };
 }
 
+function isFallbackJsonPayload(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+  const rec = payload as Record<string, unknown>;
+  return (
+    rec.usedFallback === true ||
+    rec.fallbackUsed === true ||
+    rec._structuredFallback === true
+  );
+}
+
 export function createCreditMeterMiddleware(options: { store?: CreditStore } = {}) {
   return async (req: MeteredAuthRequest, res: Response, next: NextFunction) => {
     const routeKey = normalizeRouteKey(req);
@@ -347,24 +400,25 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       res.setHeader('X-Credits-Deducted', '0');
       res.setHeader('X-Plan-Tier', planTier);
 
-      const acc = createEmptyCostAccumulator();
+      let currentAcc = createEmptyCostAccumulator();
       let recorded = false;
-      const finalizeZeroCredit = () => {
+      const finalizeZeroCredit = (active?: typeof currentAcc) => {
         if (recorded) return;
+        const target = active ?? currentAcc;
         recorded = true;
-        if (acc.geminiCallCount > 0 || acc.scrapecreatorsCalls > 0 || acc.imageCount > 0) {
+        if (target.geminiCallCount > 0 || target.scrapecreatorsCalls > 0 || target.imageCount > 0) {
           recordZeroCreditTelemetry(
             {
               userId,
               actionKey: policy.actionKey,
-              modelId: acc.primaryModelId,
-              inputTokens: acc.inputTokens,
-              outputTokens: acc.outputTokens,
-              cachedTokens: acc.cachedTokens,
-              scrapecreatorsCalls: acc.scrapecreatorsCalls,
-              imageCount: acc.imageCount,
-              imageTier: acc.imageTier,
-              estimatedUsdCost: acc.estimatedUsdCost,
+              modelId: target.primaryModelId,
+              inputTokens: target.inputTokens,
+              outputTokens: target.outputTokens,
+              cachedTokens: target.cachedTokens,
+              scrapecreatorsCalls: target.scrapecreatorsCalls,
+              imageCount: target.imageCount,
+              imageTier: target.imageTier,
+              estimatedUsdCost: target.estimatedUsdCost,
               metadata: { route: routeKey },
               store,
             },
@@ -373,20 +427,15 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         }
       };
 
-      res.on('finish', finalizeZeroCredit);
-      res.on('close', finalizeZeroCredit);
-
       void runWithCostAccumulator(async (activeAcc) => {
-        Object.assign(activeAcc, acc);
+        currentAcc = activeAcc;
         return new Promise<void>((resolve) => {
-          res.once('finish', () => {
-            Object.assign(acc, activeAcc);
+          const onDone = () => {
+            finalizeZeroCredit(activeAcc);
             resolve();
-          });
-          res.once('close', () => {
-            Object.assign(acc, activeAcc);
-            resolve();
-          });
+          };
+          res.once('finish', onDone);
+          res.once('close', onDone);
           next();
         });
       }).catch(() => {});
@@ -474,6 +523,8 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       reservation.wallet.totalCredits + Math.abs(reservation.creditsDelta);
 
     let cacheHitRefundRequested = false;
+    let fallbackNoChargeRequested = false;
+    let fallbackNoChargeReason = 'fallback_no_charge';
     let finalized = false;
     let finalizationPromise: Promise<void> | null = null;
     let currentAcc = createEmptyCostAccumulator();
@@ -488,6 +539,10 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
           res.setHeader('X-Credits-Remaining', String(restoredTotalCredits));
           res.setHeader('X-Plan-Tier', reservation.wallet.planTier);
         }
+      },
+      markFallbackNoCharge: (reason?: string) => {
+        fallbackNoChargeRequested = true;
+        if (reason && reason.trim()) fallbackNoChargeReason = reason.trim().slice(0, 120);
       },
     };
 
@@ -518,6 +573,18 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
             telemetry,
             store,
           });
+          return;
+        }
+
+        if (fallbackNoChargeRequested && statusCode < 400) {
+          const refundOutcome = await refundCredits({
+            ledgerId: reservation.ledgerId,
+            reason: fallbackNoChargeReason,
+            telemetry,
+            store,
+          });
+          const restoredBalance = refundOutcome.wallet?.totalCredits ?? restoredTotalCredits;
+          applyCreditRefundResponseHeaders(res, restoredBalance, reservation.wallet.planTier);
           return;
         }
 
@@ -580,6 +647,9 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       interceptingJson = true;
       const statusCode = res.statusCode || 200;
       const isError = statusCode >= 400;
+      if (!isError && isFallbackJsonPayload(payload)) {
+        fallbackNoChargeRequested = true;
+      }
       const safePayload = isError ? sanitizeRefundedErrorPayload(payload) : payload;
 
       void finalizeBeforeFlush(statusCode, false).finally(() => {
