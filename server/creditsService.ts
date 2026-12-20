@@ -1573,7 +1573,7 @@ class PostgresPoolCreditStore implements CreditStore {
 // 3. Supabase Service-Role RPC CreditStore (`FOR UPDATE` in PostgreSQL Functions)
 // ============================================================================
 
-class SupabaseRpcCreditStore implements CreditStore {
+export class SupabaseRpcCreditStore implements CreditStore {
   private getClient() {
     const client = getSupabaseAuthAdminClient();
     if (!client) {
@@ -1879,19 +1879,274 @@ class SupabaseRpcCreditStore implements CreditStore {
 }
 
 // ============================================================================
-// 4. Store Resolution & High-Level Atomic Credit API
+// 4. Resilient PostgreSQL -> Supabase RPC Fallback Store
+// ============================================================================
+
+const PG_CONNECTION_OR_TENANT_ERROR_CODES = new Set([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'XX000',
+  '28P01',
+  '08001',
+  '08006',
+  '08P01',
+]);
+
+const PG_CONNECTION_OR_TENANT_ERROR_PATTERNS = [
+  /ENOTFOUND/i,
+  /Tenant or user not found/i,
+  /getaddrinfo/i,
+  /ECONNREFUSED/i,
+  /ETIMEDOUT/i,
+  /EAI_AGAIN/i,
+  /connection terminated unexpectedly/i,
+  /connection terminated due to connection timeout/i,
+  /no pg_hba\.conf entry/i,
+  /password authentication failed/i,
+  /remaining connection slots/i,
+  /pooler\.supabase\.com/i,
+];
+
+/**
+ * Detects pg Pool connection, DNS (`ENOTFOUND`), and Supavisor pooler tenant lookup
+ * (`Tenant or user not found`) failures that can be transparently served by the
+ * Supabase service-role RPC store (`0002_billing_credits_schema.sql`).
+ */
+export function isPgPoolConnectionOrTenantError(err: unknown): boolean {
+  if (!err || isInsufficientCreditsError(err) || isPlanUpgradeRequiredError(err)) {
+    return false;
+  }
+
+  const candidates: unknown[] = [err];
+  if (typeof err === 'object' && err !== null && 'cause' in err) {
+    candidates.push((err as { cause?: unknown }).cause);
+  }
+
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const code =
+      typeof candidate === 'object' && candidate !== null && 'code' in candidate
+        ? String((candidate as { code?: unknown }).code || '').trim()
+        : '';
+    if (code && PG_CONNECTION_OR_TENANT_ERROR_CODES.has(code)) {
+      return true;
+    }
+
+    const message =
+      candidate instanceof Error
+        ? candidate.message
+        : typeof candidate === 'object' && candidate !== null && 'message' in candidate
+          ? String((candidate as { message?: unknown }).message || '')
+          : String(candidate);
+    if (message && PG_CONNECTION_OR_TENANT_ERROR_PATTERNS.some((re) => re.test(message))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function summarizePgFallbackReason(err: unknown): string {
+  if (err instanceof Error) {
+    const code =
+      'code' in err && typeof (err as { code?: unknown }).code === 'string'
+        ? `[${(err as { code: string }).code}] `
+        : '';
+    return `${code}${err.message}`.slice(0, 220);
+  }
+  return String(err).slice(0, 220);
+}
+
+/**
+ * Wraps a primary `PostgresPoolCreditStore` and transparently fails over to a
+ * Supabase RPC `CreditStore` (`0002_billing_credits_schema.sql` SECURITY DEFINER RPCs)
+ * when `pg` Pool encounters a connection/DNS (`ENOTFOUND`) or pooler tenant lookup
+ * (`Tenant or user not found`) error.
+ */
+export class ResilientPostgresCreditStore implements CreditStore {
+  private readonly primary: CreditStore;
+  private readonly fallbackFactory: () => CreditStore | null;
+  private readonly onFallbackActivated?: (err: unknown, opName: string) => void;
+  private activeFallback: CreditStore | null = null;
+  private warnedFallback = false;
+
+  constructor(
+    primary: CreditStore,
+    fallbackFactory: () => CreditStore | null,
+    onFallbackActivated?: (err: unknown, opName: string) => void
+  ) {
+    this.primary = primary;
+    this.fallbackFactory = fallbackFactory;
+    this.onFallbackActivated = onFallbackActivated;
+  }
+
+  private async runWithFallback<T>(
+    opName: string,
+    op: (store: CreditStore) => Promise<T>
+  ): Promise<T> {
+    if (this.activeFallback) {
+      return op(this.activeFallback);
+    }
+
+    try {
+      return await op(this.primary);
+    } catch (err) {
+      if (!isPgPoolConnectionOrTenantError(err)) {
+        throw err;
+      }
+
+      const fallback = this.fallbackFactory();
+      if (!fallback) {
+        throw err;
+      }
+
+      this.activeFallback = fallback;
+      if (!this.warnedFallback) {
+        this.warnedFallback = true;
+        console.warn(
+          `[credits] PostgreSQL Pool connection/tenant error during ${opName} (${summarizePgFallbackReason(err)}). Automatically falling back to Supabase RPC credit store (0002_billing_credits_schema.sql SECURITY DEFINER RPCs).`
+        );
+      }
+      this.onFallbackActivated?.(err, opName);
+      return op(fallback);
+    }
+  }
+
+  getOrCreateWallet(params: {
+    userId: string;
+    ownerUnlimited?: boolean;
+    now?: Date;
+  }): Promise<CreditWalletSnapshot> {
+    return this.runWithFallback('getOrCreateWallet', (s) => s.getOrCreateWallet(params));
+  }
+
+  listRecentLedgerEvents(userId: string, limit?: number): Promise<CreditLedgerEventRecord[]> {
+    return this.runWithFallback('listRecentLedgerEvents', (s) =>
+      s.listRecentLedgerEvents(userId, limit)
+    );
+  }
+
+  reserveCredits(params: {
+    userId: string;
+    actionKey: string;
+    requiredCredits: number;
+    idempotencyKey?: string | null;
+    ownerUnlimited?: boolean;
+    metadata?: Record<string, unknown>;
+    now?: Date;
+  }): Promise<ReserveCreditsResult> {
+    return this.runWithFallback('reserveCredits', (s) => s.reserveCredits(params));
+  }
+
+  settleCredits(params: {
+    ledgerId: string;
+    telemetry?: CreditUsageTelemetry;
+  }): Promise<CreditLedgerEventRecord | null> {
+    return this.runWithFallback('settleCredits', (s) => s.settleCredits(params));
+  }
+
+  refundCredits(params: {
+    ledgerId: string;
+    reason?: string;
+  }): Promise<{ ok: boolean; alreadyRefunded: boolean; wallet: CreditWalletSnapshot | null }> {
+    return this.runWithFallback('refundCredits', (s) => s.refundCredits(params));
+  }
+
+  claimStripeWebhookEvent(params: {
+    eventId: string;
+    eventType: string;
+    status?: string;
+  }): Promise<boolean> {
+    return this.runWithFallback('claimStripeWebhookEvent', (s) =>
+      s.claimStripeWebhookEvent(params)
+    );
+  }
+
+  markStripeWebhookEventStatus(eventId: string, status: string): Promise<void> {
+    return this.runWithFallback('markStripeWebhookEventStatus', (s) =>
+      s.markStripeWebhookEventStatus(eventId, status)
+    );
+  }
+
+  releaseStripeWebhookEventClaim(eventId: string): Promise<void> {
+    return this.runWithFallback('releaseStripeWebhookEventClaim', (s) =>
+      s.releaseStripeWebhookEventClaim(eventId)
+    );
+  }
+
+  grantTopupCredits(params: GrantTopupCreditsInput): Promise<{
+    duplicate: boolean;
+    wallet: CreditWalletSnapshot;
+  }> {
+    return this.runWithFallback('grantTopupCredits', (s) => s.grantTopupCredits(params));
+  }
+
+  applySubscriptionState(params: ApplySubscriptionStateInput): Promise<CreditWalletSnapshot> {
+    return this.runWithFallback('applySubscriptionState', (s) => s.applySubscriptionState(params));
+  }
+
+  linkStripeCustomer(userId: string, stripeCustomerId: string): Promise<CreditWalletSnapshot> {
+    return this.runWithFallback('linkStripeCustomer', (s) =>
+      s.linkStripeCustomer(userId, stripeCustomerId)
+    );
+  }
+
+  findUserIdByStripeCustomerId(stripeCustomerId: string): Promise<string | null> {
+    return this.runWithFallback('findUserIdByStripeCustomerId', (s) =>
+      s.findUserIdByStripeCustomerId(stripeCustomerId)
+    );
+  }
+
+  findUserIdByStripeSubscriptionId(stripeSubscriptionId: string): Promise<string | null> {
+    return this.runWithFallback('findUserIdByStripeSubscriptionId', (s) =>
+      s.findUserIdByStripeSubscriptionId(stripeSubscriptionId)
+    );
+  }
+
+  recordZeroCreditLedgerEvent(params: ZeroCreditLedgerInput): Promise<CreditLedgerEventRecord> {
+    return this.runWithFallback('recordZeroCreditLedgerEvent', (s) =>
+      s.recordZeroCreditLedgerEvent(params)
+    );
+  }
+
+  listAllWallets(): Promise<CreditWalletSnapshot[]> {
+    return this.runWithFallback('listAllWallets', (s) => s.listAllWallets());
+  }
+
+  listLedgerEventsSince(sinceIso: string): Promise<CreditLedgerEventRecord[]> {
+    return this.runWithFallback('listLedgerEventsSince', (s) => s.listLedgerEventsSince(sinceIso));
+  }
+}
+
+// ============================================================================
+// 5. Store Resolution & High-Level Atomic Credit API
 // ============================================================================
 
 let customStoreForTests: CreditStore | null = null;
 let fallbackMemoryStore = new InMemoryCreditStore();
 let cachedDirectUrlPool: Pool | null = null;
 let cachedDirectUrlSig = '';
+let pgPoolFallbackToSupabaseRpc = false;
+
+export function resetCreditStoreFallbackForTests(): void {
+  pgPoolFallbackToSupabaseRpc = false;
+}
 
 export function setCreditStoreForTests(store: CreditStore | null): void {
   customStoreForTests = store;
+  pgPoolFallbackToSupabaseRpc = false;
   if (!store) {
     fallbackMemoryStore = new InMemoryCreditStore();
   }
+}
+
+function createSupabaseRpcFallbackIfConfigured(): CreditStore | null {
+  return getSupabaseAuthAdminClient() ? new SupabaseRpcCreditStore() : null;
 }
 
 export function getCreditStore(): CreditStore {
@@ -1899,8 +2154,18 @@ export function getCreditStore(): CreditStore {
     return customStoreForTests;
   }
 
+  if (pgPoolFallbackToSupabaseRpc && getSupabaseAuthAdminClient()) {
+    return new SupabaseRpcCreditStore();
+  }
+
   if (isCloudSqlConfigured()) {
-    return new PostgresPoolCreditStore(createPool());
+    return new ResilientPostgresCreditStore(
+      new PostgresPoolCreditStore(createPool()),
+      createSupabaseRpcFallbackIfConfigured,
+      () => {
+        pgPoolFallbackToSupabaseRpc = true;
+      }
+    );
   }
 
   const directDbUrl = (process.env.SUPABASE_DB_URL || process.env.DATABASE_URL || '').trim();
@@ -1914,7 +2179,13 @@ export function getCreditStore(): CreditStore {
         idleTimeoutMillis: 10_000,
       });
     }
-    return new PostgresPoolCreditStore(cachedDirectUrlPool);
+    return new ResilientPostgresCreditStore(
+      new PostgresPoolCreditStore(cachedDirectUrlPool),
+      createSupabaseRpcFallbackIfConfigured,
+      () => {
+        pgPoolFallbackToSupabaseRpc = true;
+      }
+    );
   }
 
   if (getSupabaseAuthAdminClient()) {

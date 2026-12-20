@@ -721,6 +721,9 @@ export function createStripeWebhookHandler(options: StripeBillingOptions = {}) {
  * - POST /api/billing/checkout
  * - POST /api/billing/portal
  */
+const GENERIC_BILLING_UNAVAILABLE_MESSAGE =
+  'Billing service temporarily unavailable. Please try again.';
+
 export function createStripeBillingRouter(options: StripeBillingOptions = {}): Router {
   const router = express.Router();
 
@@ -757,7 +760,7 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       });
     } catch (err) {
       console.error('[billing] Failed to fetch billing status:', err);
-      return res.status(500).json({ error: 'Failed to load billing status.' });
+      return res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
     }
   });
 
@@ -878,8 +881,7 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       });
     } catch (err) {
       console.error('[billing] Failed to create Checkout Session:', err);
-      const message = err instanceof Error ? err.message : 'Failed to create Checkout Session.';
-      return res.status(500).json({ error: message });
+      return res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
     }
   });
 
@@ -933,9 +935,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       return res.status(200).json({ url: portalSession.url });
     } catch (err) {
       console.error('[billing] Failed to create Billing Portal session:', err);
-      const message = err instanceof Error ? err.message : 'Failed to create Billing Portal session.';
-      return res.status(500).json({ error: message });
+      return res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
     }
+  });
+
+  // Defensive catch-all so no uncaught Postgres/pooler/tenant error leaks raw internals from /api/billing/*
+  router.use((err: unknown, _req: AuthRequest, res: Response, _next: express.NextFunction) => {
+    console.error('[billing] Unhandled billing route error:', err);
+    if (res.headersSent) return;
+    res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
   });
 
   return router;

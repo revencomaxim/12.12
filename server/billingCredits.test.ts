@@ -6,8 +6,11 @@ import Stripe from 'stripe';
 import {
   InMemoryCreditStore,
   InsufficientCreditsError,
+  ResilientPostgresCreditStore,
   getUserWallet,
+  isPgPoolConnectionOrTenantError,
   withCredits,
+  type CreditStore,
 } from './creditsService.ts';
 import {
   BRAIN_MAX_TOOL_STEPS_BY_TIER,
@@ -707,6 +710,212 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     assert.equal(statusJson.wallet.totalCredits, 265);
     assert.equal(statusJson.catalog.currency, 'eur');
     assert.equal(statusJson.automaticTaxEnabled, false);
+  } finally {
+    setSupabaseTokenVerifierForTests(null);
+    await srv.close();
+  }
+});
+
+test('ResilientPostgresCreditStore falls back to Supabase RPC store on ENOTFOUND / Tenant or user not found and preserves non-connection errors', async () => {
+  assert.equal(
+    isPgPoolConnectionOrTenantError(Object.assign(new Error('getaddrinfo ENOTFOUND db.proj.supabase.co'), { code: 'ENOTFOUND' })),
+    true
+  );
+  assert.equal(
+    isPgPoolConnectionOrTenantError(Object.assign(new Error('Tenant or user not found'), { code: 'XX000' })),
+    true
+  );
+  assert.equal(
+    isPgPoolConnectionOrTenantError(
+      new InsufficientCreditsError({
+        code: 'INSUFFICIENT_CREDITS',
+        actionKey: 'script_generate',
+        requiredCredits: 5,
+        remainingCredits: 0,
+        planTier: 'free',
+        nextResetAt: null,
+      })
+    ),
+    false
+  );
+
+  // Case 1: Tenant or user not found -> automatically falls back and latches
+  const fallbackStore = new InMemoryCreditStore();
+  let primaryCalls = 0;
+  let fallbackActivations = 0;
+
+  const failingPrimary = new Proxy({} as CreditStore, {
+    get(_target, prop) {
+      return async () => {
+        primaryCalls += 1;
+        if (prop === 'getOrCreateWallet') {
+          throw Object.assign(new Error('Tenant or user not found'), { code: 'XX000' });
+        }
+        throw Object.assign(new Error('getaddrinfo ENOTFOUND aws-0-eu-central-1.pooler.supabase.com'), {
+          code: 'ENOTFOUND',
+        });
+      };
+    },
+  });
+
+  const resilient = new ResilientPostgresCreditStore(
+    failingPrimary,
+    () => fallbackStore,
+    () => {
+      fallbackActivations += 1;
+    }
+  );
+
+  const wallet1 = await resilient.getOrCreateWallet({ userId: 'resilient_user_1' });
+  assert.equal(wallet1.userId, 'resilient_user_1');
+  assert.equal(wallet1.topupCredits, 15);
+  assert.equal(primaryCalls, 1);
+  assert.equal(fallbackActivations, 1);
+
+  // Second call goes straight to the latched fallback store without retrying the broken pool
+  const reserve = await resilient.reserveCredits({
+    userId: 'resilient_user_1',
+    actionKey: 'brain_turn',
+    requiredCredits: 3,
+  });
+  assert.equal(reserve.wallet.topupCredits, 12);
+  assert.equal(primaryCalls, 1, 'Subsequent calls must stay on latched fallback store');
+
+  // Case 2: ENOTFOUND also falls back cleanly
+  const fallbackStore2 = new InMemoryCreditStore();
+  const enotfoundPrimary = new Proxy({} as CreditStore, {
+    get() {
+      return async () => {
+        throw Object.assign(new Error('getaddrinfo ENOTFOUND db.invalid.supabase.co'), {
+          code: 'ENOTFOUND',
+        });
+      };
+    },
+  });
+  const resilient2 = new ResilientPostgresCreditStore(enotfoundPrimary, () => fallbackStore2);
+  const wallet2 = await resilient2.getOrCreateWallet({ userId: 'resilient_user_2' });
+  assert.equal(wallet2.userId, 'resilient_user_2');
+  assert.equal(wallet2.totalCredits, 15);
+
+  // Case 3: InsufficientCreditsError is NEVER swallowed or rerouted
+  const insufficientPrimary = new Proxy({} as CreditStore, {
+    get() {
+      return async () => {
+        throw new InsufficientCreditsError({
+          code: 'INSUFFICIENT_CREDITS',
+          actionKey: 'script_generate',
+          requiredCredits: 5,
+          remainingCredits: 1,
+          planTier: 'free',
+          nextResetAt: null,
+        });
+      };
+    },
+  });
+  const resilient3 = new ResilientPostgresCreditStore(insufficientPrimary, () => new InMemoryCreditStore());
+  await assert.rejects(
+    () =>
+      resilient3.reserveCredits({
+        userId: 'resilient_user_3',
+        actionKey: 'script_generate',
+        requiredCredits: 5,
+      }),
+    InsufficientCreditsError
+  );
+});
+
+test('/api/billing/status, /api/billing/checkout, and /api/billing/portal never leak raw Postgres/pooler/tenant errors', async () => {
+  const brokenStore = new Proxy({} as CreditStore, {
+    get() {
+      return async () => {
+        throw Object.assign(
+          new Error('FATAL: Tenant or user not found (aws-0-eu-central-1.pooler.supabase.com ENOTFOUND)'),
+          { code: 'XX000' }
+        );
+      };
+    },
+  });
+
+  const mockStripe: StripeClientLike = {
+    checkout: {
+      sessions: {
+        create: async () => ({ id: 'cs_never', url: 'https://checkout.stripe.com/never' }),
+      },
+    },
+    billingPortal: {
+      sessions: {
+        create: async () => ({ id: 'bps_never', url: 'https://billing.stripe.com/never' }),
+      },
+    },
+    subscriptions: {
+      retrieve: async () => {
+        throw new Error('unused');
+      },
+    },
+    webhooks: {
+      constructEvent: (payload, header, secret) =>
+        realStripeWebhooks.constructEvent(payload, header, secret),
+    },
+  };
+
+  setSupabaseTokenVerifierForTests(async (token) => {
+    if (token === 'hdr.broken_pool_jwt.sig') {
+      return {
+        uid: 'user_broken_pool',
+        id: 'user_broken_pool',
+        email: 'creator@youtumax.com',
+        email_verified: true,
+        is_anonymous: false,
+      };
+    }
+    return null;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use(
+    '/api/billing',
+    createStripeBillingRouter({
+      env: TEST_ENV,
+      store: brokenStore,
+      stripeClient: mockStripe,
+    })
+  );
+
+  const srv = await startTestServer(app);
+  try {
+    const authHeaders = {
+      Authorization: 'Bearer hdr.broken_pool_jwt.sig',
+      'Content-Type': 'application/json',
+    };
+
+    const statusRes = await fetch(`${srv.baseUrl}/api/billing/status`, {
+      headers: authHeaders,
+    });
+    assert.equal(statusRes.status, 500);
+    const statusBody = (await statusRes.json()) as { error: string };
+    assert.equal(statusBody.error, 'Billing service temporarily unavailable. Please try again.');
+    assert.ok(!/Tenant|ENOTFOUND|pooler|FATAL|postgres/i.test(statusBody.error));
+
+    const checkoutRes = await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ kind: 'subscription', lookupKey: 'starter_monthly' }),
+    });
+    assert.equal(checkoutRes.status, 500);
+    const checkoutBody = (await checkoutRes.json()) as { error: string };
+    assert.equal(checkoutBody.error, 'Billing service temporarily unavailable. Please try again.');
+    assert.ok(!/Tenant|ENOTFOUND|pooler|FATAL|postgres/i.test(checkoutBody.error));
+
+    const portalRes = await fetch(`${srv.baseUrl}/api/billing/portal`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({}),
+    });
+    assert.equal(portalRes.status, 500);
+    const portalBody = (await portalRes.json()) as { error: string };
+    assert.equal(portalBody.error, 'Billing service temporarily unavailable. Please try again.');
+    assert.ok(!/Tenant|ENOTFOUND|pooler|FATAL|postgres/i.test(portalBody.error));
   } finally {
     setSupabaseTokenVerifierForTests(null);
     await srv.close();
