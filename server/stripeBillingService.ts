@@ -21,6 +21,11 @@ import {
   resolveTopupSku,
   type SubscriptionStatus,
 } from './planCatalog.ts';
+import {
+  extractClientIpForAbuseGuard,
+  getUserStarterGrantThrottleState,
+  isUserEmailVerifiedForCredits,
+} from './signupAbuseGuard.ts';
 
 export interface StripeClientLike {
   checkout: {
@@ -738,15 +743,21 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
         return res.status(401).json({ error: 'Unauthorized: Sign in required.' });
       }
 
+      const clientIp = extractClientIpForAbuseGuard(req);
+      const now = options.now ? options.now() : new Date();
       const wallet = await getUserWallet({
         userId,
         email,
-        now: options.now ? options.now() : new Date(),
+        clientIp,
+        now,
         store,
+        env,
       });
       const recentLedger = await store.listRecentLedgerEvents(userId, 20);
       const catalog = getPublicBillingCatalog(env);
       const stripe = options.stripeClient ?? getStripeClient(env);
+      const throttleState = getUserStarterGrantThrottleState(userId, now.getTime());
+      const emailVerified = isUserEmailVerifiedForCredits(req.user);
 
       return res.status(200).json({
         wallet: formatPublicWallet({
@@ -757,6 +768,9 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
         catalog,
         stripeConfigured: Boolean(stripe),
         automaticTaxEnabled: isStripeAutomaticTaxEnabled(env),
+        starterGrantThrottled: throttleState.starterGrantThrottled,
+        starterGrantNotice: throttleState.starterGrantNotice,
+        emailVerified,
       });
     } catch (err) {
       console.error('[billing] Failed to fetch billing status:', err);

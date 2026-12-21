@@ -251,7 +251,15 @@ import {
   type CreatorProfile,
   type RecommendedFirstAction,
 } from './utils/onboardingUtils';
-import { buildPersonalizedSevenDayPlan } from './utils/onboardingSevenDayPlan';
+import {
+  FIRST_OUTPUT_READY_TOAST_MESSAGE,
+  dismissFirstWinActivationBanner,
+  isFirstWinActivationBannerDismissed,
+  resolvePostOnboardingDestination,
+  shouldShowFirstWinActivationBanner,
+} from './utils/onboardingActivation';
+import { subscribeBillingEvents } from './utils/billingEvents';
+import type { VideoRadarFormatFilter } from './utils/videoRadarFormats';
 import {
   loadCalibrationRecordFromStorage,
   mergeCalibrationProfiles,
@@ -1213,7 +1221,11 @@ export default function App() {
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<SelectedPlanPayload>;
       if (
-        (parsed.tier === 'creator' || parsed.tier === 'pro' || parsed.tier === 'studio') &&
+        (parsed.tier === 'free' ||
+          parsed.tier === 'starter' ||
+          parsed.tier === 'creator' ||
+          parsed.tier === 'pro' ||
+          parsed.tier === 'studio') &&
         (parsed.billingCycle === 'monthly' || parsed.billingCycle === 'yearly')
       ) {
         return { tier: parsed.tier, billingCycle: parsed.billingCycle };
@@ -1624,6 +1636,15 @@ export default function App() {
 
   // Fresh post-Creator DNA transition bridge (strictly in-memory, never triggered on refresh)
   const [dnaBridgeNiche, setDnaBridgeNiche] = useState<string | null>(null);
+  const [focusedRadarFormatFilter, setFocusedRadarFormatFilter] =
+    useState<VideoRadarFormatFilter | null>(null);
+  const [firstWinBannerDismissed, setFirstWinBannerDismissed] = useState<boolean>(() =>
+    isFirstWinActivationBannerDismissed()
+  );
+  const [emailVerificationGateMessage, setEmailVerificationGateMessage] = useState<string | null>(
+    null
+  );
+  const [resendVerificationCooldownSec, setResendVerificationCooldownSec] = useState<number>(0);
   const [onboardingSevenDayBanner, setOnboardingSevenDayBanner] = useState<{
     niche: string;
     taskCount: number;
@@ -1636,6 +1657,22 @@ export default function App() {
       dnaBridgeLaunchTourRef.current = false;
       setProductTourOpen(true);
     }
+  }, []);
+
+  useEffect(() => {
+    if (resendVerificationCooldownSec <= 0 || typeof window === 'undefined') return;
+    const timer = window.setInterval(() => {
+      setResendVerificationCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendVerificationCooldownSec]);
+
+  useEffect(() => {
+    return subscribeBillingEvents((event) => {
+      if (event.type === 'email_verification_required') {
+        setEmailVerificationGateMessage(event.message);
+      }
+    });
   }, []);
 
   // One-time dismissible "First Video" 3-step momentum checklist persisted in localStorage
@@ -6600,10 +6637,14 @@ export default function App() {
   };
 
   const handleResendVerification = async () => {
+    if (resendVerificationCooldownSec > 0) return;
     setVerificationStatusMessage(null);
     try {
       await resendVerificationEmail();
-      setVerificationStatusMessage('Verification email sent. Check your inbox and spam folder.');
+      setResendVerificationCooldownSec(60);
+      setVerificationStatusMessage(
+        'Verification email sent. Check your inbox and spam folder, then tap Refresh.'
+      );
     } catch (err) {
       setVerificationStatusMessage(
         err instanceof Error ? err.message : 'Could not resend verification email.'
@@ -6618,6 +6659,7 @@ export default function App() {
       const refreshed = await reloadCurrentUser();
       if (refreshed?.emailVerified) {
         setGoogleUser(refreshed);
+        setEmailVerificationGateMessage(null);
         setEmailVerifiedTick((n) => n + 1);
       } else {
         setVerificationStatusMessage(
@@ -6931,7 +6973,7 @@ export default function App() {
     );
     await Promise.allSettled(criticalSaves);
 
-    // 5. Auto-build the creator's personalized 7-day posting plan + Day 1 shoot-ready script
+    // 5. Route directly to VideoRadar pre-filtered to niche / preferred format (zero fake 7-day calendar scripts)
     setOnboardingForceOpen(false);
     setOnboardingAutoDetectMode(false);
     updateFirstVideoChecklist({ dnaMapped: true });
@@ -6944,50 +6986,18 @@ export default function App() {
       'your niche';
     dnaBridgeLaunchTourRef.current = Boolean(options.launchTour);
 
-    const sevenDayPlan = buildPersonalizedSevenDayPlan({
-      niche: resolvedBridgeNiche,
-      brandName: patchedActiveRecord?.brandIdentity?.brandName || undefined,
-      audience: patchedActiveRecord?.brandIdentity?.targetAudience || undefined,
-      voiceAndTone: patchedActiveRecord?.brandIdentity?.toneOfVoice || undefined,
-      language: patchedActiveRecord?.personalization?.identityVoice?.contentOutputLanguage || 'English',
+    const postOnboardingDest = resolvePostOnboardingDestination({
+      primaryNiche: resolvedBridgeNiche,
+      preferredFormat: options.confirmedDna?.preferredFormat,
+      detectedFormats: options.confirmedDna?.detectedFormats,
     });
 
-    const weekKeySet = new Set(sevenDayPlan.weekDays.map((d) => d.dateKey));
-    const hasExistingWeekTasks = calendarTasksRef.current.some((t) => weekKeySet.has(t.dateKey));
-
-    let starterScriptId: string | undefined = savedScriptsRef.current.find((s) => !s.archived)?.id;
-    if (!starterScriptId) {
-      const nextStarter = sevenDayPlan.starterScript;
-      const nextScripts = [nextStarter, ...savedScriptsRef.current];
-      savedScriptsRef.current = nextScripts;
-      setSavedScripts(nextScripts);
-      setActiveScriptId(nextStarter.id);
-      persistScriptDebounced(nextStarter);
-      starterScriptId = nextStarter.id;
+    setOnboardingSevenDayBanner(null);
+    if (postOnboardingDest.preferredFormat !== 'all') {
+      setFocusedRadarFormatFilter(postOnboardingDest.preferredFormat);
     }
-
-    let createdPlanTasksCount = 0;
-    if (!hasExistingWeekTasks) {
-      for (const draftTask of sevenDayPlan.tasks) {
-        handleCreateCalendarTask({
-          dateKey: draftTask.dateKey,
-          title: draftTask.title,
-          notes: draftTask.notes,
-          category: draftTask.category,
-          priority: draftTask.priority,
-          linkedScriptId: draftTask.linkToStarterScript ? starterScriptId : undefined,
-        });
-        createdPlanTasksCount += 1;
-      }
-    }
-
-    setOnboardingSevenDayBanner({
-      niche: sevenDayPlan.nicheLabel,
-      taskCount: createdPlanTasksCount || sevenDayPlan.tasks.length,
-      starterScriptId,
-    });
-    setPlanSubView('weekly');
-    navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+    setDnaBridgeNiche(resolvedBridgeNiche);
+    navigateTab('videoradar');
 
     // 6. Decoupled background VideoRadar warm-up + 30-video Niche Auto-Learner AFTER navigation —
     // skipped when POST /api/onboarding/confirm-profile already launched them with confirmed language & niches.
@@ -7261,6 +7271,11 @@ export default function App() {
     );
     resetWorkspaceToCleanStarter({ clearLocalStorage: true });
     try {
+      window.sessionStorage.removeItem('youtumax_guest_active');
+    } catch {
+      // ignore storage errors
+    }
+    try {
       await fetch('/api/auth/guest/logout', {
         method: 'POST',
         credentials: 'include',
@@ -7309,6 +7324,11 @@ export default function App() {
       const rememberedGuest = restoreRememberedCalibrationForIdentity({ isGuest: true });
       if (rememberedGuest) {
         setCreatorProfile(rememberedGuest);
+      }
+      try {
+        window.sessionStorage.setItem('youtumax_guest_active', '1');
+      } catch {
+        // ignore storage errors
       }
       setGuestSession({
         issuedAtMs: clientNow,
@@ -14165,12 +14185,24 @@ export default function App() {
     );
   }
 
+  const navigateFromAppToPublicPath = (path: string) => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.pushState({}, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } catch {
+      window.location.assign(path);
+    }
+  };
+
   if (landingPreviewActive && (googleUser || guestSession || isAutostartPreview)) {
     return (
       <Suspense fallback={<LazyBootFallback />}>
         <LandingPage
           isAuthenticated
           onEnterWorkspace={exitLandingPreviewToWorkspace}
+          onNavigatePath={navigateFromAppToPublicPath}
         />
       </Suspense>
     );
@@ -14204,6 +14236,7 @@ export default function App() {
           onResetPassword={handleResetPassword}
           onEnterGuestMode={handleEnterGuestMode}
           onAuthSuccess={exitLandingPreviewToWorkspace}
+          onNavigatePath={navigateFromAppToPublicPath}
         />
       </Suspense>
     );
@@ -14390,37 +14423,45 @@ export default function App() {
         </div>
       )}
 
-      {googleUser && !googleUser.emailVerified && (
+      {((googleUser && !googleUser.emailVerified) || Boolean(emailVerificationGateMessage)) && (
         <div
           role="status"
-          className="bg-[#0D1A20] border-b border-[#2BB3C0]/35 px-4 py-3 text-xs text-[#D7E2E7]"
+          data-testid="email-verification-credits-banner"
+          className="bg-[#16130D] border-b border-[#F59E0B]/35 px-4 py-2.5 text-xs text-[#F8FAFC]"
         >
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-start sm:items-center gap-2">
-              <MailCheck className="w-4 h-4 text-[#2BB3C0] shrink-0 mt-0.5 sm:mt-0" />
-              <span>
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <MailCheck className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <span className="leading-snug">
                 {verificationStatusMessage ||
-                  `Verify ${googleUser.email} to activate real-time cloud sync across your iPhone, iPad, and laptop.`}
+                  emailVerificationGateMessage ||
+                  `Verify your email${googleUser?.email ? ` (${googleUser.email})` : ''} to spend your 30 free credits.`}
               </span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                disabled={isRefreshingVerification}
-                onClick={handleRefreshVerification}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50"
+                data-testid="resend-verification-email-btn"
+                disabled={resendVerificationCooldownSec > 0}
+                onClick={handleResendVerification}
+                className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-2 font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-[#FBBF24] rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${isRefreshingVerification ? 'animate-spin' : ''}`}
-                />
-                Refresh Verification
+                {resendVerificationCooldownSec > 0
+                  ? `Resend in ${resendVerificationCooldownSec}s`
+                  : 'Resend Verification Email'}
               </button>
               <button
                 type="button"
-                onClick={handleResendVerification}
-                className="px-3 py-1.5 font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer"
+                data-testid="refresh-verification-status-btn"
+                disabled={isRefreshingVerification}
+                onClick={handleRefreshVerification}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-2 font-medium text-[#E2EBEE] bg-[#111419] border border-white/[0.14] hover:border-[#F59E0B]/60 rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
-                Resend Link
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isRefreshingVerification ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>Refresh</span>
               </button>
             </div>
           </div>
@@ -14537,11 +14578,16 @@ export default function App() {
       );
     }
 
+    const wasFirstGeneratedOutput = savedScriptsRef.current.length === 0;
     const nextList = [finalScript, ...savedScriptsRef.current];
     savedScriptsRef.current = nextList;
     setSavedScripts(nextList);
     handleSelectScript(finalScript.id, true);
     setDocsSelectedScriptId(finalScript.id);
+    if (!firstWinBannerDismissed) {
+      dismissFirstWinActivationBanner();
+      setFirstWinBannerDismissed(true);
+    }
     updateFirstVideoChecklist({
       pinnedReel: Boolean(sourceReel),
       draftedScript: true,
@@ -14555,7 +14601,7 @@ export default function App() {
       setAutoSelectShelfScriptId(finalScript.id);
       setPostAdaptStudioToast({
         id: finalScript.id,
-        message: routing.toastMessage,
+        message: wasFirstGeneratedOutput ? FIRST_OUTPUT_READY_TOAST_MESSAGE : routing.toastMessage,
         shelfId: routing.shelfId,
       });
       setStudioViewMode('editor');
@@ -15495,7 +15541,10 @@ export default function App() {
         onStartProductTour={() => setProductTourOpen(true)}
         videoRadarSlot={
           <>
-            {discoverTopStrip}
+            {!shouldShowFirstWinActivationBanner({
+              totalGeneratedScriptsCount: savedScripts.length,
+              dismissed: firstWinBannerDismissed,
+            }) && discoverTopStrip}
             <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-3">
               <Suspense fallback={<LazyViewFallback />}>
                 <ReelsResearchFeedView
@@ -15517,6 +15566,17 @@ export default function App() {
                   onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
                   initialSearchQuery={focusedRadarSearchQuery}
                   onConsumeInitialSearchQuery={() => setFocusedRadarSearchQuery(null)}
+                  initialFormatFilter={focusedRadarFormatFilter}
+                  onConsumeInitialFormatFilter={() => setFocusedRadarFormatFilter(null)}
+                  showFirstWinActivationBanner={shouldShowFirstWinActivationBanner({
+                    totalGeneratedScriptsCount: savedScripts.length,
+                    dismissed: firstWinBannerDismissed,
+                  })}
+                  onDismissFirstWinActivationBanner={() => {
+                    dismissFirstWinActivationBanner();
+                    setFirstWinBannerDismissed(true);
+                  }}
+                  onStartBlankInStudio={() => navigateTab('studio')}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                   onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}
@@ -16469,6 +16529,7 @@ export default function App() {
                 onSelectScript={(id) => handleSelectScript(id, true)}
                 onUpdateScript={handleUpdateScript}
                 onCreateBlankScript={handleCreateBlankScript}
+                onOpenVideoRadar={() => navigateTab('videoradar')}
                 onCreateProjectForFormat={handleCreateProjectForFormat}
                 postAdaptToast={postAdaptStudioToast}
                 onDismissPostAdaptToast={() => setPostAdaptStudioToast(null)}

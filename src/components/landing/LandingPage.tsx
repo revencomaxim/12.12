@@ -1,11 +1,33 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { VideoRadarShowcase } from './VideoRadarShowcase';
-import { CreatorDnaHelix } from './CreatorDnaHelix';
-import { LandingSevenDayPreview } from './LandingSevenDayPreview';
-import { AuthModal, type AuthModalPlan, type EmailRegisterOutcome } from './AuthModal';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import type { AuthModalPlan, EmailRegisterOutcome } from './AuthModal';
+import { HeroFormatPreview } from './HeroFormatPreview';
+import { ChatGptVsDnaDiff } from './ChatGptVsDnaDiff';
+import { CreditOutputCalculator } from './CreditOutputCalculator';
+import {
+  LANDING_FAQ_ITEMS,
+  PRODUCTION_SHELVES_SHOWCASE,
+} from '../../utils/landingProofData';
+import type { StudioShelfId } from '../../utils/scriptStudioUtils';
+import {
+  PUBLIC_ANTI_ANXIETY_GUARANTEES,
+  PUBLIC_CREDIT_RECEIPT,
+  PUBLIC_FREE_STARTER_CREDITS,
+  PUBLIC_PLANS,
+  PUBLIC_PLAN_ORDER,
+  PUBLIC_TOPUP_PACKS,
+  formatEurCents,
+  getPublicPlanDisplayPrice,
+  type PublicBillingCycle,
+  type PublicPlanTier,
+} from '../../utils/publicPricingCatalog';
+import { LEGAL_ENTITY } from '../../config/legalEntity';
 
-export type PricingTierKey = 'creator' | 'pro' | 'studio';
-export type BillingCycle = 'monthly' | 'yearly';
+const AuthModal = lazy(() =>
+  import('./AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+
+export type PricingTierKey = PublicPlanTier | 'creator';
+export type BillingCycle = PublicBillingCycle;
 
 export interface SelectedPlanPayload {
   tier: PricingTierKey;
@@ -35,123 +57,26 @@ export interface LandingPageProps {
   onEnterGuestMode?: () => Promise<void> | void;
   onAuthSuccess?: () => void;
   onEnterWorkspace?: () => void;
+  onNavigatePath?: (path: string) => void;
 }
 
-interface PlanDefinition {
-  key: PricingTierKey;
-  name: string;
-  tagline: string;
-  originalMonthlyPrice: string;
-  monthlyPrice: string;
-  yearlyPrice: string;
-  popular?: boolean;
-  limits: string[];
+function normalizePublicTier(tier: PricingTierKey): PublicPlanTier {
+  if (tier === 'creator') return 'starter';
+  if (tier === 'free' || tier === 'starter' || tier === 'pro' || tier === 'studio') {
+    return tier;
+  }
+  return 'free';
 }
-
-const PLANS: Record<PricingTierKey, PlanDefinition> = {
-  creator: {
-    key: 'creator',
-    name: 'Creator',
-    tagline: 'For solo creators posting weekly',
-    originalMonthlyPrice: '$14.29',
-    monthlyPrice: '$9.99',
-    yearlyPrice: '$7',
-    limits: [
-      '30 Video Analyses / mo',
-      '25 AI Scripts & Carousels / mo',
-      '150 AI Agent Messages / mo',
-      '15 Tracked Channels',
-      '1 Creator DNA Profile',
-    ],
-  },
-  pro: {
-    key: 'pro',
-    name: 'Pro',
-    tagline: 'For growing creators publishing consistently',
-    originalMonthlyPrice: '$28.59',
-    monthlyPrice: '$19.99',
-    yearlyPrice: '$16.99',
-    popular: true,
-    limits: [
-      '120 Video Analyses / mo',
-      '100 AI Scripts & Carousels / mo',
-      '600 AI Agent Messages / mo',
-      '50 Tracked Channels',
-      '3 Creator DNA Profiles',
-    ],
-  },
-  studio: {
-    key: 'studio',
-    name: 'Studio',
-    tagline: 'For daily creators & high-volume production',
-    originalMonthlyPrice: '$71.49',
-    monthlyPrice: '$49.99',
-    yearlyPrice: '$39.99',
-    limits: [
-      '400 Video Analyses / mo',
-      '350 AI Scripts & Carousels / mo',
-      '2,000 AI Agent Messages / mo',
-      '150 Tracked Channels',
-      '10 Creator DNA Profiles',
-    ],
-  },
-};
-
-const PLAN_ORDER: PricingTierKey[] = ['creator', 'pro', 'studio'];
-
-interface FaqEntry {
-  id: string;
-  question: string;
-  answer: string;
-}
-
-const FAQ_ITEMS: FaqEntry[] = [
-  {
-    id: 'creator-dna-vs-generic',
-    question: 'What is Creator DNA, and how is it different from generic AI?',
-    answer:
-      'Creator DNA maps your natural voice, pacing, perspective, and signature vibe. Instead of generating generic templates, YouTuMax adapts proven short-form formats directly to your creative identity so every script sounds unmistakably like you.',
-  },
-  {
-    id: 'full-feature-access',
-    question: 'Do I really get every Pro Studio tool on every plan?',
-    answer:
-      'Yes. Creator, Pro, and Studio include full access to VideoRadar, Creator DNA, Connected AI Agent, Script Studio & Carousels, Local Video Editor with auto-cut & captions, 7-Day Weekly Autopilot Planner, Strategy Board, Sounds Library, and Tracked Channels. We never gate core tools behind higher tiers.',
-  },
-  {
-    id: 'plan-differences',
-    question: 'What is the difference between Creator, Pro, and Studio?',
-    answer:
-      'Every plan unlocks the complete YouTuMax Pro Studio workspace and starts with a 7-day free trial. The only difference is your monthly usage allowance—such as video analyses, AI scripts, AI Agent messages, tracked channels, and Creator DNA profiles.',
-  },
-  {
-    id: 'cancellation-upgrades',
-    question: 'Can I upgrade, downgrade, or cancel anytime?',
-    answer:
-      'Yes. You can switch tiers, adjust billing cycles, or cancel your subscription directly from your account settings at any time with zero lock-in.',
-  },
-  {
-    id: 'who-it-is-for',
-    question: 'Who is YouTuMax built for?',
-    answer:
-      'YouTuMax is built for solo creators, filmmakers, educators, and personal brands who are tired of juggling scattered tools and want one calm workspace to turn inspiration into a 7-day posting plan, shoot-ready scripts, and polished cuts.',
-  },
-];
-
-const SCRIPT_BEATS = [
-  { step: '01 HOOK', time: '0:00 – 0:03', barWidth: 'w-4/5' },
-  { step: '02 STORY ARC', time: '0:03 – 0:38', barWidth: 'w-11/12' },
-  { step: '03 PAYOFF', time: '0:38 – 0:45', barWidth: 'w-3/5' },
-] as const;
 
 function buildPlanModalPayload(tier: PricingTierKey, cycle: BillingCycle): AuthModalPlan {
-  const plan = PLANS[tier];
-  const price = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+  const normalized = normalizePublicTier(tier);
+  const display = getPublicPlanDisplayPrice(normalized, cycle);
   return {
-    tier,
+    tier: normalized,
     billingCycle: cycle,
-    priceLabel: `${price}/mo`,
-    trialLabel: '7-day free trial included',
+    priceLabel:
+      normalized === 'free' ? '€0 forever' : `${display.primaryPrice}${display.periodSuffix}`,
+    trialLabel: `${PUBLIC_FREE_STARTER_CREDITS} free starter credits included`,
   };
 }
 
@@ -174,12 +99,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onEnterGuestMode,
   onAuthSuccess,
   onEnterWorkspace,
+  onNavigatePath,
 }) => {
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
+  const [mobilePlanTier, setMobilePlanTier] = useState<PublicPlanTier>('pro');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
-  const [activeScriptBeatIdx, setActiveScriptBeatIdx] = useState(0);
+  const [activeShelfId, setActiveShelfId] = useState<StudioShelfId>('shot_lists');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
   const [authModalState, setAuthModalState] = useState<{
     open: boolean;
     mode: 'signin' | 'signup';
@@ -192,54 +118,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       : null,
   }));
 
-  // Smooth scroll-reveal via IntersectionObserver (unobserve once visible, respect reduced motion)
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-
-    const elements = Array.from(root.querySelectorAll<HTMLElement>('.ytm-reveal'));
-    if (elements.length === 0) return;
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
-      elements.forEach((el) => el.classList.add('is-visible'));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '0px 0px -36px 0px' }
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
-  // Script Studio beat highlight loop
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const prefersReduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const timer = window.setInterval(() => {
-      setActiveScriptBeatIdx((prev) => (prev + 1) % SCRIPT_BEATS.length);
-    }, 2200);
-
-    return () => window.clearInterval(timer);
-  }, []);
+  const handlePublicLinkClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+      if (!onNavigatePath) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      onNavigatePath(path);
+    },
+    [onNavigatePath]
+  );
 
   // Keep modal open if an external redirect sign-in error or guest expiration notice arrives
   useEffect(() => {
@@ -268,13 +155,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     };
   }, [mobileMenuOpen]);
 
-  const handleCardMouseMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
-  }, []);
-
   const handleOpenLogin = useCallback(() => {
+    setMobileMenuOpen(false);
     if (isAuthenticated && onEnterWorkspace) {
       onEnterWorkspace();
       return;
@@ -289,6 +171,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const handleSelectPlan = useCallback(
     (tier: PricingTierKey) => {
+      setMobileMenuOpen(false);
       const payload: SelectedPlanPayload = {
         tier,
         billingCycle,
@@ -312,883 +195,721 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     [billingCycle, isAuthenticated, onClearAuthError, onEnterWorkspace]
   );
 
+  const handleCloseAuth = useCallback(() => {
+    onClearAuthError?.();
+    setAuthModalState((prev) => ({ ...prev, open: false }));
+  }, [onClearAuthError]);
+
+  const activeShelf =
+    PRODUCTION_SHELVES_SHOWCASE.find((item) => item.shelfId === activeShelfId) ??
+    PRODUCTION_SHELVES_SHOWCASE[0];
+
   return (
-    <div
-      ref={rootRef}
-      className="min-h-[100dvh] overflow-x-hidden bg-[#0B0D10] text-[#F8FAFC] font-sans antialiased selection:bg-amber-500/25 selection:text-white"
-    >
-      {/* =========================================================
-          1. TOP STICKY NAVIGATION
-          ========================================================= */}
-      <header
-        className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-[#0B0D10]/95 backdrop-blur-md"
-        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
-      >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:pl-[max(2rem,env(safe-area-inset-left,0px))] lg:pr-[max(2rem,env(safe-area-inset-right,0px))]">
-          {/* Logo Mark */}
+    <div className="min-h-screen bg-[#090B0E] text-zinc-100 antialiased selection:bg-[#F59E0B]/30 selection:text-white overflow-x-clip">
+      {/* [0] Minimal Sticky Header (~60px) */}
+      <header className="sticky top-0 z-40 h-[60px] border-b border-white/[0.08] bg-[#090B0E]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
+          {/* Zone 1: Brand */}
           <a
             href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              if (typeof window !== 'undefined') {
-                if (window.location.hash) {
-                  window.history.replaceState(
-                    null,
-                    '',
-                    `${window.location.pathname}${window.location.search}`
-                  );
-                }
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-            className="group flex min-h-[44px] shrink-0 items-center gap-2.5 focus:outline-none"
+            className="inline-flex min-h-[44px] items-center gap-2.5 text-white shrink-0"
+            aria-label="YouTuMax home"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.1] bg-[#111419] transition group-hover:border-amber-500/50 group-hover:shadow-[0_0_16px_-4px_rgba(245,158,11,0.5)]">
-              <svg
-                className="h-4 w-4 text-amber-500"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-                <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
-                <path d="M4 16v3a1 1 0 0 0 1 1h3" />
-                <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
-              </svg>
-            </div>
-            <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-[#F8FAFC]">
-              YouTuMax
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#F59E0B] text-[#090B0E] font-extrabold text-xs tracking-tight">
+              YM
             </span>
+            <span className="text-[15px] font-extrabold tracking-tight text-white">YouTuMax</span>
           </a>
 
-          {/* Primary Nav */}
-          <nav className="hidden items-center gap-7 text-sm text-[#A1A1AA] md:flex" aria-label="Primary">
-            <a href="#features" className="transition hover:text-[#F8FAFC]">
-              Features
+          {/* Zone 2: 3 Desktop Links */}
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
+            <a
+              href="#how-it-works"
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap"
+            >
+              How It Works
             </a>
-            <a href="#why-youtumax" className="transition hover:text-[#F8FAFC]">
-              Why YouTuMax
+            <a
+              href="#formats"
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap"
+            >
+              11 Formats
             </a>
-            <a href="#pricing" className="transition hover:text-[#F8FAFC]">
+            <a
+              href="#pricing"
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap"
+            >
               Pricing
-            </a>
-            <a href="#faq" className="transition hover:text-[#F8FAFC]">
-              FAQ
             </a>
           </nav>
 
-          {/* Actions */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {isAuthenticated && onEnterWorkspace ? (
-              <button
-                type="button"
-                onClick={onEnterWorkspace}
-                className="hidden cursor-pointer whitespace-nowrap px-2.5 py-1.5 text-sm font-medium text-amber-400 transition hover:text-amber-300 sm:inline-block"
-              >
-                Open Workspace
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenLogin}
-                className="hidden cursor-pointer whitespace-nowrap px-2.5 py-1.5 text-sm font-medium text-[#A1A1AA] transition hover:text-[#F8FAFC] sm:inline-block"
-              >
-                Log In
-              </button>
-            )}
+          {/* Zone 3: Actions */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              data-testid="landing-header-trial-cta"
-              onClick={() => handleSelectPlan('pro')}
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)] transition hover:bg-amber-400 active:scale-[0.98] sm:min-h-[38px]"
+              onClick={handleOpenLogin}
+              className="hidden sm:inline-flex min-h-[44px] items-center justify-center rounded-lg px-3.5 text-sm font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
             >
-              Start Free Trial
+              {isAuthenticated ? 'Open Studio' : 'Log In'}
             </button>
+
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label={mobileMenuOpen ? 'Close Menu' : 'Toggle Menu'}
-              aria-expanded={mobileMenuOpen}
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#111419] p-2 text-[#A1A1AA] transition hover:text-[#F8FAFC] md:hidden"
+              onClick={() => handleSelectPlan('free')}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#F59E0B] px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-[#090B0E] hover:bg-[#D97706] transition-colors whitespace-nowrap"
             >
-              <svg
-                className="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                {mobileMenuOpen ? (
-                  <path d="M6 6l12 12M18 6L6 18" />
-                ) : (
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                )}
-              </svg>
+              <span className="sm:hidden">Start Free</span>
+              <span className="hidden sm:inline">Start Free (30 cr)</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="inline-flex md:hidden h-11 w-11 items-center justify-center rounded-lg border border-white/[0.1] bg-[#11151B] text-zinc-200 hover:text-white"
+            >
+              {mobileMenuOpen ? (
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+                </svg>
+              )}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Safe-Area Mobile Drawer (outside header backdrop-blur so fixed positioning never clips) */}
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div
+          className="fixed inset-0 z-50 md:hidden bg-[#090B0E]/95 backdrop-blur-md flex flex-col"
           role="dialog"
           aria-modal="true"
-          aria-label="Mobile navigation menu"
-          className="fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[#0B0D10]/98 backdrop-blur-xl md:hidden"
+          aria-label="Mobile navigation"
         >
-          <div>
-            <div
-              className="flex items-center justify-between border-b border-white/[0.08] pb-3"
-              style={{
-                paddingTop: 'max(16px, env(safe-area-inset-top, 0px))',
-                paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
-                paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
-              }}
-            >
-              <a
-                href="#top"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMobileMenuOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="flex min-h-[44px] shrink-0 items-center gap-2.5 focus:outline-none"
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.1] bg-[#111419]">
-                  <svg
-                    className="h-4 w-4 text-amber-500"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-                    <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
-                    <path d="M4 16v3a1 1 0 0 0 1 1h3" />
-                    <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                    <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
-                  </svg>
-                </div>
-                <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-[#F8FAFC]">
-                  YouTuMax
-                </span>
-              </a>
-
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close Menu"
-                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#111419] p-2 text-[#F8FAFC] transition hover:border-amber-500/40"
-              >
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            </div>
-
-            <nav
-              aria-label="Mobile navigation"
-              className="flex flex-col space-y-1 py-4 text-base text-[#D4D4D8]"
-              style={{
-                paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
-                paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
-              }}
-            >
-              <a
-                href="#features"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-lg px-2 transition hover:bg-white/[0.04] hover:text-[#F8FAFC]"
-              >
-                Features
-              </a>
-              <a
-                href="#why-youtumax"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-lg px-2 transition hover:bg-white/[0.04] hover:text-[#F8FAFC]"
-              >
-                Why YouTuMax
-              </a>
-              <a
-                href="#pricing"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-lg px-2 transition hover:bg-white/[0.04] hover:text-[#F8FAFC]"
-              >
-                Pricing
-              </a>
-              <a
-                href="#faq"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-lg px-2 transition hover:bg-white/[0.04] hover:text-[#F8FAFC]"
-              >
-                FAQ
-              </a>
-            </nav>
-          </div>
-
-          <div
-            className="flex flex-col gap-3 border-t border-white/[0.08] pt-4"
-            style={{
-              paddingBottom: 'max(24px, env(safe-area-inset-bottom, 0px))',
-              paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
-              paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
-            }}
-          >
-            {isAuthenticated && onEnterWorkspace ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onEnterWorkspace();
-                }}
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/12 px-4 text-sm font-semibold text-amber-400"
-              >
-                Open Workspace
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleOpenLogin();
-                }}
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-white/[0.12] bg-[#111419] px-4 text-sm font-medium text-[#F8FAFC]"
-              >
-                Sign In
-              </button>
-            )}
+          <div className="flex h-[60px] items-center justify-between px-4 border-b border-white/[0.08]">
+            <span className="text-[15px] font-extrabold tracking-tight text-white">YouTuMax</span>
             <button
               type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                handleSelectPlan('pro');
-              }}
-              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-amber-500 px-4 text-sm font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)]"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/[0.1] bg-[#11151B] text-zinc-200"
             >
-              Start 7-Day Free Trial
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+              </svg>
             </button>
           </div>
+          <nav className="flex flex-col p-4 gap-2">
+            {[
+              { href: '#how-it-works', label: 'How It Works' },
+              { href: '#formats', label: '11 Formats' },
+              { href: '#pricing', label: 'Pricing' },
+              { href: '#faq', label: 'FAQ' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[48px] items-center rounded-lg border border-white/[0.08] bg-[#11151B] px-4 text-base font-semibold text-zinc-100"
+              >
+                {item.label}
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={handleOpenLogin}
+              className="mt-2 flex min-h-[48px] items-center justify-center rounded-lg border border-white/[0.12] bg-[#161B23] px-4 text-sm font-semibold text-zinc-100"
+            >
+              {isAuthenticated ? 'Open Studio' : 'Log In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectPlan('free')}
+              className="flex min-h-[48px] items-center justify-center rounded-lg bg-[#F59E0B] px-4 text-sm font-bold text-[#090B0E]"
+            >
+              Adapt 6 Reels Free (30 Credits)
+            </button>
+          </nav>
         </div>
       )}
 
-      <main>
-        {/* =========================================================
-            2. HIGH-CONVERTING HERO WITH DIRECT FREE TRIAL SIGN-UP CTA
-            ========================================================= */}
-        <section className="relative overflow-hidden pt-16 pb-20 sm:pt-24 sm:pb-28">
-          <div className="ytm-hero-tungsten pointer-events-none absolute inset-0 z-0" />
-          <div className="ytm-landing-grid pointer-events-none absolute inset-0 z-0" />
+      <main id="top">
+        {/* [1] Asymmetric 2-Column Hero */}
+        <section className="border-b border-white/[0.08] pt-3.5 pb-5 sm:pt-7 sm:pb-10 lg:pt-9 lg:pb-11">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.03fr_0.97fr] gap-5 lg:gap-8 items-start">
+              {/* Left Column: Angle A Headline & Primary CTA */}
+              <div className="lg:pt-3">
+                <p
+                  data-testid="hero-eyebrow"
+                  className="font-['Barlow_Condensed',sans-serif] text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B] whitespace-nowrap"
+                >
+                  SHORT-FORM PRODUCTION STUDIO · 11 FORMATS
+                </p>
 
-          <div className="ytm-reveal is-visible relative z-10 mx-auto max-w-6xl px-4 text-center sm:px-6 lg:px-8">
-            <p className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#E89D3C]">
-              Pro Creator Studio · 22 Integrated Tools · 7-Day Free Trial
-            </p>
+                <h1 className="mt-2 text-[28px] leading-[1.08] sm:text-4xl lg:text-[46px] lg:leading-[1.06] font-extrabold tracking-[-0.025em] text-white">
+                  Turn any viral Reel into your next shoot — without sounding like ChatGPT.
+                </h1>
 
-            <h1 className="mx-auto max-w-3xl text-balance text-4xl font-semibold leading-[1.06] tracking-[-0.035em] text-[#F8FAFC] sm:text-5xl lg:text-6xl">
-              Stop guessing what to film. Build your 7-day plan in 60 seconds.
-            </h1>
+                <p className="mt-2.5 sm:mt-3.5 text-[14px] sm:text-[15.5px] leading-snug sm:leading-relaxed text-zinc-400 max-w-[540px]">
+                  Spot outlier Reels in VideoRadar, adapt them in 1 line across all 11 video
+                  formats with your Creator DNA, and shoot from one matte studio — then cut locally
+                  for 0 credits.
+                </p>
 
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#A1A1AA] sm:text-lg">
-              Auto-fill your weekly posting calendar, turn any breakout Reel into a voice-locked script, cut finished videos with animated captions, SFX layers &amp; zoom cuts, and share client review links in one studio.
-            </p>
-
-            <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-              <button
-                type="button"
-                data-testid="landing-hero-trial-cta"
-                onClick={() => handleSelectPlan('pro')}
-                className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#E89D3C] px-7 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_28px_-6px_rgba(232,157,60,0.65)] transition hover:bg-[#f2aa4c] active:scale-[0.98] sm:w-auto"
-              >
-                Start 7-Day Free Trial
-              </button>
-              <a
-                href="#features"
-                className="inline-flex min-h-[46px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-[#111419]/90 px-6 py-3 text-sm font-medium text-[#F8FAFC] backdrop-blur-md transition hover:border-amber-500/40 hover:bg-[#171B22] sm:w-auto"
-              >
-                Explore All 22 Pro Tools
-              </a>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#94A3B8]">
-              <span>Personalized 7-day posting plan on signup</span>
-              <span aria-hidden="true">·</span>
-              <span>Desktop &amp; mobile ready</span>
-              <span aria-hidden="true">·</span>
-              <span>Cancel anytime</span>
-              {!isAuthenticated && onEnterGuestMode && (
-                <>
-                  <span aria-hidden="true">·</span>
+                <div className="mt-4 sm:mt-5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                   <button
                     type="button"
-                    data-testid="landing-hero-guest-preview-btn"
-                    onClick={() => void onEnterGuestMode()}
-                    className="cursor-pointer font-medium text-[#E89D3C] underline underline-offset-4 transition hover:text-amber-300"
+                    data-testid="hero-primary-cta"
+                    onClick={() => handleSelectPlan('free')}
+                    className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#F59E0B] px-5 py-3 text-sm sm:text-[15px] font-bold text-[#090B0E] hover:bg-[#D97706] transition-colors"
                   >
-                    Try 30-min live sandbox
+                    Adapt 6 Reels Free (30 Credits)
                   </button>
-                </>
-              )}
-            </div>
 
-            <LandingSevenDayPreview
-              isAuthenticated={isAuthenticated}
-              onLaunchPlan={() => handleSelectPlan('pro')}
-              onEnterGuestMode={onEnterGuestMode}
-            />
+                  <a
+                    href="#how-it-works"
+                    className="inline-flex min-h-[44px] items-center text-sm font-medium text-zinc-300 hover:text-white transition-colors"
+                  >
+                    See how 3-click Express Adapt works ↓
+                  </a>
+                </div>
+
+                <p className="mt-1.5 sm:mt-3 font-mono text-[11px] text-zinc-500">
+                  30 starter credits included · No credit card · Local Video Editor is 0 cr forever
+                </p>
+              </div>
+
+              {/* Right Column (Desktop) / Immediately Below CTA (Mobile): Live 4-Format Deliverable Preview */}
+              <div className="min-w-0">
+                <HeroFormatPreview />
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* =========================================================
-            3. ASYMMETRIC PLATFORM SUITE BENTO GRID (#features)
-            ========================================================= */}
-        <section id="features" className="scroll-mt-24 sm:scroll-mt-16 border-t border-white/[0.08] py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="ytm-reveal max-w-2xl">
-              <div className="font-mono text-[11px] font-medium tracking-[0.14em] text-amber-500">
-                PRO CREATOR SUITE
-              </div>
-              <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-[#F8FAFC] sm:text-4xl">
-                Every pro creator tool. One calm studio.
+        {/* [2] Enemy Contrast: ChatGPT vs YouTuMax Creator DNA */}
+        <section id="why-youtumax" className="border-b border-white/[0.08] py-5 sm:py-9">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="max-w-2xl mb-3 sm:mb-4">
+              <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                CREATOR DNA + CRITIC GATE
+              </p>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white">
+                Why creators drop ChatGPT after one draft.
               </h2>
-              <p className="mt-3 text-base text-[#A1A1AA]">
-                Every engine connects together—so planning your week, spotting winning angles, writing scripts, and cutting your final reel happens in minutes.
+              <p className="mt-1.5 text-xs sm:text-sm text-zinc-400">
+                Raw LLM prompts invent filler hooks and ignore how you actually film. YouTuMax
+                enforces your banned words, camera gear, and real proof before anything hits your
+                teleprompter or shot list.
               </p>
             </div>
 
-            <div className="mt-12 grid grid-cols-12 gap-6">
-              {/* CARD 1 (12 COLS): VIDEORADAR */}
-              <article
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card col-span-12 rounded-2xl p-6 sm:p-8"
+            <ChatGptVsDnaDiff />
+          </div>
+        </section>
+
+        {/* [3] 3-Click Multimodal Workflow */}
+        <section id="how-it-works" className="border-b border-white/[0.08] py-5 sm:py-9">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="max-w-2xl mb-3 sm:mb-4">
+              <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                3-CLICK WORKFLOW
+              </p>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white">
+                Viral outlier to shoot-ready plan in 3 clicks (~25s).
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
+              {/* Step 01 */}
+              <article className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3.5 sm:p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                      01 · VIDEORADAR
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-400">Cached 0 cr</span>
+                  </div>
+                  <h3 className="mt-1 text-base font-bold text-white">
+                    Spot Outliers in VideoRadar
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-[13px] leading-snug sm:leading-relaxed text-zinc-400">
+                    Filter winning Reels by format and outlier multiple. Inspect real framing and
+                    pacing before writing a single word.
+                  </p>
+                </div>
+
+                <div className="mt-2.5 sm:mt-4 rounded-lg border border-white/[0.07] bg-[#161B23] p-2.5 sm:p-3 font-mono text-[11px]">
+                  <div className="flex items-center justify-between text-zinc-300">
+                    <span>Cinematic B-Roll</span>
+                    <span className="text-[#34D399]">3.8x median</span>
+                  </div>
+                  <div className="mt-1.5 text-zinc-100 font-sans text-xs font-semibold">
+                    &ldquo;Low-key desk lighting on a €18 lamp&rdquo;
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10.5px] text-zinc-400">
+                    <span>412K views · 29s</span>
+                    <span className="text-[#F59E0B]">Deep Breakdown 2 cr</span>
+                  </div>
+                </div>
+              </article>
+
+              {/* Step 02 */}
+              <article className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3.5 sm:p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                      02 · EXPRESS ADAPT
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-400">5 cr · 3 cr offset</span>
+                  </div>
+                  <h3 className="mt-1 text-base font-bold text-white">
+                    Express Adapt in 1 Line (5 cr)
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-[13px] leading-snug sm:leading-relaxed text-zinc-400">
+                    Type one sentence about your own angle. Opening the modal costs 0 cr; generating
+                    automatically drops to 3 cr if you already ran a breakdown.
+                  </p>
+                </div>
+
+                <div className="mt-2.5 sm:mt-4 rounded-lg border border-white/[0.07] bg-[#161B23] p-2.5 sm:p-3 font-mono text-[11px]">
+                  <div className="text-[10.5px] text-zinc-400">Your 1-line premise</div>
+                  <div className="mt-1 rounded border border-white/[0.08] bg-[#0D1015] px-2.5 py-1.5 font-sans text-xs text-zinc-100">
+                    Why 90% of night reels look muddy on set
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10.5px]">
+                    <span className="text-zinc-400">Creator DNA: Locked</span>
+                    <span className="text-[#34D399]">Auto-Refund Shield</span>
+                  </div>
+                </div>
+              </article>
+
+              {/* Step 03 */}
+              <article className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3.5 sm:p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                      03 · PRODUCTION STUDIO
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-400">4 Shelves</span>
+                  </div>
+                  <h3 className="mt-1 text-base font-bold text-white">
+                    Shoot Inside Production Studio
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-[13px] leading-snug sm:leading-relaxed text-zinc-400">
+                    Your deliverable routes to the exact shelf for its format — with teleprompter,
+                    on-set checklists, VO booth, or batch-shoot role cards ready to film.
+                  </p>
+                </div>
+
+                <div className="mt-2.5 sm:mt-4 rounded-lg border border-white/[0.07] bg-[#161B23] p-2.5 sm:p-3 font-mono text-[11px]">
+                  <div className="flex items-center justify-between text-zinc-300">
+                    <span>Shot List | On-Set | Cue Sheet</span>
+                    <span className="text-[#34D399]">91/100</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10.5px] text-zinc-400">
+                    <span>3 shots queued · 28mm + lamp</span>
+                    <span className="text-[#F59E0B]">Open Editor (0 cr)</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* [4] All 11 Video Formats & 4 Production Shelves */}
+        <section id="formats" className="border-b border-white/[0.08] py-5 sm:py-9">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-4">
+              <div className="max-w-2xl">
+                <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  4 PRODUCTION SHELVES · ALL 11 FORMATS
+                </p>
+                <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white">
+                  Not every winning Reel is a talking head.
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-zinc-400">
+                  Production Studio adapts its canvas tabs, shot checklists, and audio cues
+                  automatically for every one of the 11 canonical short-form formats.
+                </p>
+              </div>
+
+              {/* 4-Shelf Interactive Selector */}
+              <div
+                role="tablist"
+                aria-label="Inspect 4 Production Studio shelves"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 shrink-0"
               >
-                <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-                  <div className="max-w-2xl">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                        <svg
-                          className="h-5 w-5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.75"
-                          aria-hidden="true"
-                        >
-                          <circle cx="12" cy="12" r="9" />
-                          <circle cx="12" cy="12" r="4" />
-                          <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
-                        </svg>
-                      </div>
-                      <span className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-emerald-400">
-                        REAL-TIME OUTLIER RADAR
+                {PRODUCTION_SHELVES_SHOWCASE.map((shelf) => {
+                  const active = shelf.shelfId === activeShelf.shelfId;
+                  return (
+                    <button
+                      key={shelf.shelfId}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`shelf-tab-${shelf.shelfId}`}
+                      onClick={() => setActiveShelfId(shelf.shelfId)}
+                      className={`min-h-[44px] rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        active
+                          ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090B0E]'
+                          : 'border-white/[0.08] bg-[#11151B] text-zinc-300 hover:border-white/20 hover:text-white'
+                      }`}
+                    >
+                      {shelf.label} ({shelf.formats.length})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Active Shelf Spotlight Card */}
+            <div
+              data-testid="active-shelf-panel"
+              className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3.5 sm:p-4 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-4 items-start"
+            >
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-white">
+                    {activeShelf.label} Shelf
+                  </h3>
+                  <span className="font-mono text-xs text-[#F59E0B]">
+                    {activeShelf.tabs.join(' | ')}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-zinc-300">
+                  {activeShelf.summary}
+                </p>
+                <p className="mt-2 font-mono text-[11.5px] text-[#34D399]">
+                  Signature: {activeShelf.signatureFeature}
+                </p>
+
+                <div className="mt-3 pt-2.5 border-t border-white/[0.07]">
+                  <div className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400 mb-1.5">
+                    FORMATS ROUTED TO THIS SHELF ({activeShelf.formats.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeShelf.formats.map((fmt) => (
+                      <span
+                        key={fmt.id}
+                        className="rounded-md border border-white/[0.1] bg-[#161B23] px-2 py-0.5 font-mono text-[11.5px] text-zinc-200"
+                      >
+                        {fmt.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-white/[0.08] bg-[#161B23] p-3 sm:p-3.5">
+                <div className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  {activeShelf.deliverablePreviewTitle}
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  {activeShelf.deliverableLines.map((line) => (
+                    <div
+                      key={line}
+                      className="rounded border border-white/[0.06] bg-[#0D1015] px-2.5 py-1.5 font-mono text-[11px] leading-snug text-zinc-200"
+                    >
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Compact 11-Format Roster across all 4 Shelves (Desktop & Tablet) */}
+            <div className="hidden sm:grid mt-3 grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {PRODUCTION_SHELVES_SHOWCASE.map((shelf) => {
+                const isSelected = shelf.shelfId === activeShelf.shelfId;
+                return (
+                  <button
+                    key={shelf.shelfId}
+                    type="button"
+                    onClick={() => setActiveShelfId(shelf.shelfId)}
+                    className={`min-h-[44px] text-left rounded-lg border p-2.5 transition-colors ${
+                      isSelected
+                        ? 'border-[#F59E0B]/45 bg-[#161B23]'
+                        : 'border-white/[0.07] bg-[#11151B] hover:border-white/[0.15]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{shelf.label}</span>
+                      <span className="font-mono text-[10.5px] text-zinc-400">
+                        {shelf.formats.length} {shelf.formats.length === 1 ? 'format' : 'formats'}
                       </span>
                     </div>
-
-                    <h3 className="mt-4 text-2xl font-semibold tracking-tight text-[#F8FAFC]">
-                      VideoRadar → 1-Click Script → Video Editor
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
-                      Spot breakout short-form outliers in real time, spin them into a voice-locked script in one click, and jump straight into the local Video Editor with animated captions, SFX layers, and zoom cuts.
+                    <p className="mt-1 font-mono text-[10.5px] leading-snug text-zinc-400">
+                      {shelf.formats.map((f) => f.label).join(' · ')}
                     </p>
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
-                  <p className="font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
-                    OUTLIER DETECTION · ONE-CLICK PIPELINE · LIVE SIGNAL
-                  </p>
+        {/* [5] Included Free Forever: Local Video Editor (0 cr) */}
+        <section className="border-b border-white/[0.08] py-5 sm:py-9">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-6 items-center">
+              <div>
+                <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#34D399]">
+                  INCLUDED FREE FOREVER · 0 CREDITS
+                </p>
+                <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white">
+                  Cut and export in the same tab — 0 credits, forever.
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                  Once you finish filming your script or shot list, drop clips straight into the
+                  built-in browser editor. Rendering stays local on your machine, so it never burns
+                  a single credit.
+                </p>
+
+                <ul className="mt-3 sm:mt-4 space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-zinc-300">
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-0.5 font-mono text-[#34D399]">✓</span>
+                    <span>WebCodecs local MP4 export — zero cloud queue and zero watermark.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-0.5 font-mono text-[#34D399]">✓</span>
+                    <span>Word-timed animated captions, zoom keyframes, and SFX layer tracks.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-0.5 font-mono text-[#34D399]">✓</span>
+                    <span>Unlimited on Free, Starter, Pro, and Studio — always 0 cr.</span>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Clean Matte Studio Timeline Visual */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#11151B] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#161B23] px-4 py-2.5 font-mono text-[11px]">
+                  <span className="text-zinc-200 font-semibold">
+                    night_reel_cut_v1.mp4 · 1080×1920 · 30fps
+                  </span>
+                  <span className="rounded border border-[#10B981]/35 bg-[#10B981]/10 px-2 py-0.5 text-[#34D399]">
+                    Local MP4 Export · 0 cr
+                  </span>
                 </div>
 
-                <VideoRadarShowcase />
-              </article>
-
-              {/* CARD 2 (7 COLS): CREATOR DNA */}
-              <article
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 sm:p-8 lg:col-span-7"
-              >
-                <div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                    <svg
-                      className="h-5 w-5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 2v20M5 7c3.5 2 10.5 2 14 0M5 17c3.5-2 10.5-2 14 0" />
-                      <circle cx="12" cy="12" r="2.5" />
-                    </svg>
+                <div className="p-4 space-y-2.5 font-mono text-[11px]">
+                  {/* Timecode Ruler */}
+                  <div className="flex items-center justify-between text-[10px] text-zinc-500 px-1">
+                    <span>00:00</span>
+                    <span>00:08</span>
+                    <span className="text-[#F59E0B]">00:14 ▲ Zoom 112%</span>
+                    <span>00:22</span>
+                    <span>00:28</span>
                   </div>
 
-                  <h3 className="mt-4 text-xl font-semibold tracking-tight text-[#F8FAFC]">
-                    Creator DNA
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Your creative fingerprint—the unique mix of your voice, pacing, worldview, and visual taste that makes people recognize your videos instantly.
-                  </p>
-
-                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
-                    YOUR VOICE · YOUR PACING · PERFORMANCE FEEDBACK LOOP
-                  </p>
-                </div>
-
-                <CreatorDnaHelix />
-              </article>
-
-              {/* CARD 3 (5 COLS): CONNECTED AI AGENT */}
-              <article
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 sm:p-8 lg:col-span-5"
-              >
-                <div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                    <svg
-                      className="h-5 w-5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-                      <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
-                    </svg>
-                  </div>
-
-                  <h3 className="mt-4 text-xl font-semibold tracking-tight text-[#F8FAFC]">
-                    Connected AI Agent
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Reference any winning Reel, saved note, or pillar—and brainstorm original angles tailored directly to your Creator DNA.
-                  </p>
-
-                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
-                    CONTEXT-AWARE · LIVE PERFORMANCE LEARNING
-                  </p>
-                </div>
-
-                <div
-                  className="mt-6 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-4"
-                  aria-hidden="true"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-amber-300">
-                      @Saved Reel
-                    </span>
-                    <span className="rounded-lg border border-white/[0.15] bg-white/[0.05] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#F8FAFC]">
-                      Creator DNA
-                    </span>
-                  </div>
-
-                  <svg className="mx-auto my-1 h-16 w-full" viewBox="0 0 260 64" fill="none">
-                    <path
-                      d="M55 4 C55 34, 130 22, 130 58"
-                      stroke="rgba(255,255,255,0.1)"
-                      strokeWidth="1.5"
-                    />
-                    <path
-                      d="M205 4 C205 34, 130 22, 130 58"
-                      stroke="rgba(255,255,255,0.1)"
-                      strokeWidth="1.5"
-                    />
-                    <path
-                      d="M55 4 C55 34, 130 22, 130 58"
-                      stroke="#F59E0B"
-                      strokeWidth="1.8"
-                      className="ytm-flow-dash"
-                    />
-                    <path
-                      d="M205 4 C205 34, 130 22, 130 58"
-                      stroke="#FBBF24"
-                      strokeWidth="1.8"
-                      className="ytm-flow-dash"
-                    />
-                  </svg>
-
-                  <div className="mx-auto w-fit rounded-lg border border-amber-500/45 bg-amber-500/12 px-3.5 py-1 font-mono text-[10px] font-semibold text-amber-300">
-                    AI AGENT CORE
-                  </div>
-
-                  <div className="mx-auto my-2 h-4 w-px bg-gradient-to-b from-amber-500/70 to-emerald-500/70" />
-
-                  <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2.5 text-center">
-                    <div className="font-mono text-[9.5px] font-semibold tracking-[0.08em] text-emerald-400">
-                      ORIGINAL ANGLE GENERATED
-                    </div>
-                    <div className="mt-0.5 text-xs font-medium text-[#F8FAFC]">
-                      Built for Your Voice
-                    </div>
-                  </div>
-                </div>
-              </article>
-
-              {/* CARD 4 (4 COLS): SCRIPT STUDIO & CAROUSELS */}
-              <article
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 md:col-span-6 lg:col-span-4"
-              >
-                <div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                    <svg
-                      className="h-5 w-5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 6h14M5 12h10M5 18h12" />
-                    </svg>
-                  </div>
-
-                  <h3 className="mt-4 text-lg font-semibold tracking-tight text-[#F8FAFC]">
-                    Script Studio &amp; Client Review Links
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Write beat-by-beat scripts, share distraction-free client review links for beat-level feedback &amp; sign-off, and send directly to Video Editor.
-                  </p>
-
-                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
-                    HOOK-TO-CTA · CLIENT FEEDBACK MODE
-                  </p>
-                </div>
-
-                <div
-                  className="mt-6 space-y-2 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-3.5"
-                  aria-hidden="true"
-                >
-                  {SCRIPT_BEATS.map((beat, idx) => {
-                    const isActive = idx === activeScriptBeatIdx;
-                    return (
-                      <div
-                        key={beat.step}
-                        className={`rounded-lg border px-3 py-2 transition-all duration-300 ${
-                          isActive
-                            ? 'border-amber-500/50 bg-amber-500/[0.08] shadow-[0_0_20px_-8px_rgba(245,158,11,0.4)]'
-                            : 'border-white/[0.07] bg-[#090A0D]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-mono text-[9.5px]">
-                          <span className="font-semibold text-amber-400">{beat.step}</span>
-                          <span className="text-[#71717A] tabular-nums">{beat.time}</span>
-                        </div>
-                        <div
-                          className={`mt-1.5 h-1.5 ${beat.barWidth} rounded-full ${
-                            isActive ? 'bg-white/25' : 'bg-white/15'
-                          }`}
-                        />
+                  {/* Video Track */}
+                  <div className="grid grid-cols-[64px_1fr] gap-2 items-center">
+                    <span className="text-[10.5px] text-zinc-400">V1 CUTS</span>
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <div className="col-span-4 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/12 px-2 py-2 text-zinc-100 truncate">
+                        Shot 01 · Desk
                       </div>
-                    );
-                  })}
-                </div>
-              </article>
-
-              {/* CARD 5 (4 COLS): VIDEO EDITOR, ANIMATED CAPTIONS & SFX */}
-              <article
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 md:col-span-6 lg:col-span-4"
-              >
-                <div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                    <svg
-                      className="h-5 w-5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 14v-4M8 17V7M12 20V4M16 15V9M20 13v-2" />
-                    </svg>
+                      <div className="col-span-4 rounded border border-white/[0.12] bg-[#161B23] px-2 py-2 text-zinc-200 truncate">
+                        Shot 02 · ND Ring
+                      </div>
+                      <div className="col-span-4 rounded border border-white/[0.12] bg-[#161B23] px-2 py-2 text-zinc-200 truncate">
+                        Shot 03 · Monitor
+                      </div>
+                    </div>
                   </div>
 
-                  <h3 className="mt-4 text-lg font-semibold tracking-tight text-[#F8FAFC]">
-                    Video Editor, SFX Layers &amp; Zoom Cuts
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Auto-cut dead air, style animated word-by-word captions, layer whooshes &amp; risers independently from music, and add dynamic zoom punch-ins locally.
-                  </p>
-
-                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
-                    ANIMATED CAPTIONS · SFX TRACK · ZOOM CUTS
-                  </p>
-                </div>
-
-                <div
-                  className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-4"
-                  aria-hidden="true"
-                >
-                  <div className="flex h-16 items-end gap-1.5">
-                    <span className="ytm-eq-bar h-7 w-1.5 rounded-full bg-amber-500/70 [animation-delay:0ms]" />
-                    <span className="ytm-eq-bar h-12 w-1.5 rounded-full bg-amber-400 [animation-delay:150ms]" />
-                    <span className="ytm-eq-bar h-9 w-1.5 rounded-full bg-amber-500/80 [animation-delay:300ms]" />
-                    <span className="ytm-eq-bar h-14 w-1.5 rounded-full bg-amber-300 [animation-delay:450ms]" />
-                    <span className="ytm-eq-bar h-10 w-1.5 rounded-full bg-amber-500 [animation-delay:600ms]" />
-                    <span className="ytm-eq-bar h-16 w-1.5 rounded-full bg-amber-400 [animation-delay:200ms]" />
-                    <span className="ytm-eq-bar h-8 w-1.5 rounded-full bg-amber-500/75 [animation-delay:500ms]" />
-                    <span className="ytm-eq-bar h-12 w-1.5 rounded-full bg-amber-400 [animation-delay:350ms]" />
+                  {/* Captions Track */}
+                  <div className="grid grid-cols-[64px_1fr] gap-2 items-center">
+                    <span className="text-[10.5px] text-zinc-400">T1 CAPS</span>
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <div className="col-span-5 rounded border border-white/[0.1] bg-[#0D1015] px-2 py-1.5 text-zinc-300 truncate">
+                        &ldquo;Kill the ceiling bulb&rdquo;
+                      </div>
+                      <div className="col-span-7 rounded border border-[#F59E0B]/30 bg-[#0D1015] px-2 py-1.5 text-[#FDE68A] truncate">
+                        &ldquo;Leave one 2700K desk lamp 45° off cheek&rdquo;
+                      </div>
+                    </div>
                   </div>
-                  <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-right">
-                    <div className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">-14 LUFS</div>
-                    <div className="font-mono text-[9px] tracking-[0.1em] text-[#A1A1AA]">
-                      MASTERED
+
+                  {/* SFX Track */}
+                  <div className="grid grid-cols-[64px_1fr] gap-2 items-center">
+                    <span className="text-[10.5px] text-zinc-400">A2 SFX</span>
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <div className="col-span-3 rounded border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1.5 text-[#34D399] truncate">
+                        Lamp Click
+                      </div>
+                      <div className="col-span-4 col-start-5 rounded border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1.5 text-[#34D399] truncate">
+                        Sub-Bass Hit
+                      </div>
+                      <div className="col-span-3 col-start-10 rounded border border-white/[0.08] bg-[#0D1015] px-2 py-1.5 text-zinc-400 truncate">
+                        Room Tone
+                      </div>
                     </div>
                   </div>
                 </div>
-              </article>
-
-              {/* CARD 6 (4 COLS): 7-DAY AUTOPILOT & PERFORMANCE LOOP */}
-              <article
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card col-span-12 flex flex-col justify-between rounded-2xl p-6 md:col-span-12 lg:col-span-4"
-              >
-                <div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                    <svg
-                      className="h-5 w-5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      aria-hidden="true"
-                    >
-                      <rect x="3" y="4" width="18" height="16" rx="2" />
-                      <path d="M3 10h18M9 10v10" />
-                    </svg>
-                  </div>
-
-                  <h3 className="mt-4 text-lg font-semibold tracking-tight text-[#F8FAFC]">
-                    7-Day Autopilot &amp; Performance Loop
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                    Auto-fill your weekly posting schedule, log live Reel metrics, and let winning hooks automatically guide your next batch of scripts.
-                  </p>
-
-                  <p className="mt-4 font-mono text-[10.5px] tracking-[0.12em] text-[#94A3B8]">
-                    WEEKLY AUTOPILOT · LIVE FEEDBACK LOOP
-                  </p>
-                </div>
-
-                <div
-                  className="mt-6 space-y-2 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-3.5"
-                  aria-hidden="true"
-                >
-                  <div className="ytm-vault-float flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111419] px-3 py-2 text-xs text-[#F8FAFC] [animation-delay:0ms]">
-                    <span>Quick Note Captured</span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  </div>
-                  <div className="ytm-vault-float flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 [animation-delay:700ms]">
-                    <span>Channel Benchmark</span>
-                    <span className="font-mono text-[9.5px] text-amber-400">SYNCED</span>
-                  </div>
-                  <div className="ytm-vault-float flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111419] px-3 py-2 text-xs text-[#F8FAFC] [animation-delay:1400ms]">
-                    <span>Saved Blueprint</span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  </div>
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* =========================================================
-            4. WHY YOUTUMAX (#why-youtumax)
-            ========================================================= */}
-        <section id="why-youtumax" className="scroll-mt-24 sm:scroll-mt-16 border-t border-white/[0.08] py-20 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="ytm-reveal max-w-2xl">
-              <div className="font-mono text-[11px] font-medium tracking-[0.14em] text-amber-500">
-                WHY YOUTUMAX
-              </div>
-              <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-[#F8FAFC] sm:text-4xl">
-                Built for clarity, not chaos.
-              </h2>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* Old Way */}
-              <div
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card rounded-2xl p-7"
-              >
-                <div className="font-mono text-[11px] font-medium tracking-[0.12em] text-[#71717A]">
-                  SCATTERED TOOLS + GENERIC AI
-                </div>
-                <h3 className="mt-2 text-xl font-semibold text-[#D4D4D8]">
-                  Disconnected &amp; Generic
-                </h3>
-                <ul className="mt-6 space-y-3.5 text-sm text-[#A1A1AA]">
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-[#71717A]">✕</span>
-                    <span>Five separate subscriptions and tabs just to plan one video.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-[#71717A]">✕</span>
-                    <span>Copycat AI scripts that strip away your natural voice.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-[#71717A]">✕</span>
-                    <span>Saved Reels, audio links, and notes lost across random folders.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-[#71717A]">✕</span>
-                    <span>Best features locked behind expensive enterprise tiers.</span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* YouTuMax Way */}
-              <div
-                onMouseMove={handleCardMouseMove}
-                className="ytm-reveal ytm-spotlight-card ytm-spotlight-card-featured rounded-2xl p-7"
-              >
-                <div className="font-mono text-[11px] font-medium tracking-[0.12em] text-amber-400">
-                  YOUTUMAX
-                </div>
-                <h3 className="mt-2 text-xl font-semibold text-[#F8FAFC]">
-                  Unified &amp; Unmistakably Yours
-                </h3>
-                <ul className="mt-6 space-y-3.5 text-sm text-[#F8FAFC]">
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-amber-400">✓</span>
-                    <span>One connected workspace linking live discovery, notes, audio, and scripts.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-amber-400">✓</span>
-                    <span>Voice-locked output shaped around your Creator DNA—never generic templates.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-amber-400">✓</span>
-                    <span>Pin any breakout Reel straight into your AI Agent in one click.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-xs text-amber-400">✓</span>
-                    <span>Zero feature gating—every Pro Studio tool, Video Editor &amp; 7-Day Planner included on every plan.</span>
-                  </li>
-                </ul>
               </div>
             </div>
           </div>
         </section>
 
-        {/* =========================================================
-            5. USAGE-BASED PRICING (#pricing)
-            ========================================================= */}
-        <section id="pricing" className="scroll-mt-24 sm:scroll-mt-16 border-t border-white/[0.08] py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="ytm-reveal mx-auto max-w-2xl text-center">
-              <div className="font-mono text-[11px] font-medium tracking-[0.14em] text-amber-500">
-                PRICING
+        {/* [6] Transparent EUR Pricing & Credit Calculator */}
+        <section id="pricing" className="border-b border-white/[0.08] py-5 sm:py-9">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-3.5 sm:mb-4">
+              <div>
+                <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  TRANSPARENT EUR PRICING
+                </p>
+                <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white">
+                  Pay only for the AI runs you trigger.
+                </h2>
               </div>
-              <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-[#F8FAFC] sm:text-4xl">
-                Every Pro Studio tool included. Choose your pace.
-              </h2>
-              <p className="mt-3 text-base text-[#A1A1AA]">
-                Start with a 7-day free trial. Every tier unlocks VideoRadar, Script Studio, Video Editor, and 7-Day Planner—only monthly volume scales.
-              </p>
 
-              {/* Monthly / Yearly Toggle */}
-              <div className="mt-8 inline-flex items-center rounded-full border border-white/[0.1] bg-[#111419] p-1 text-xs font-medium">
+              {/* Billing Cycle Toggle */}
+              <div
+                role="group"
+                aria-label="Billing interval"
+                className="inline-grid grid-cols-2 rounded-lg border border-white/[0.1] bg-[#11151B] p-1 self-start sm:self-auto"
+              >
                 <button
                   type="button"
+                  data-testid="billing-toggle-monthly"
+                  aria-pressed={billingCycle === 'monthly'}
                   onClick={() => setBillingCycle('monthly')}
-                  className={`cursor-pointer rounded-full px-5 py-2 transition ${
+                  className={`min-h-[44px] rounded-md px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     billingCycle === 'monthly'
-                      ? 'bg-[#1D222B] text-[#F8FAFC] shadow-sm'
-                      : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                      ? 'bg-[#161B23] text-white border border-white/[0.12]'
+                      : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   Monthly
                 </button>
                 <button
                   type="button"
+                  data-testid="billing-toggle-yearly"
+                  aria-pressed={billingCycle === 'yearly'}
                   onClick={() => setBillingCycle('yearly')}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 transition ${
+                  className={`min-h-[44px] rounded-md px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     billingCycle === 'yearly'
-                      ? 'bg-[#1D222B] text-[#F8FAFC] shadow-sm'
-                      : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                      ? 'bg-[#F59E0B] text-[#090B0E]'
+                      : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  <span>Yearly</span>
-                  <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-amber-400">
-                    BEST VALUE
-                  </span>
+                  Yearly (Save up to 20%)
                 </button>
               </div>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              {PLAN_ORDER.map((key) => {
-                const plan = PLANS[key];
-                const activePrice =
-                  billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+            {/* Interactive Credit-to-Output Calculator */}
+            <CreditOutputCalculator onSelectRecommendedPlan={handleSelectPlan} />
+
+            {/* Mobile-Only 4-Tier Plan Switcher (< sm) for fast one-screen EUR comparison */}
+            <div
+              role="tablist"
+              aria-label="Select EUR pricing tier"
+              className="grid grid-cols-4 gap-1.5 mb-2.5 sm:hidden"
+            >
+              {PUBLIC_PLAN_ORDER.map((tier) => {
+                const plan = PUBLIC_PLANS[tier];
+                const display = getPublicPlanDisplayPrice(tier, billingCycle);
+                const active = tier === mobilePlanTier;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-testid={`mobile-plan-tab-${tier}`}
+                    onClick={() => setMobilePlanTier(tier)}
+                    className={`min-h-[44px] rounded-lg border px-1.5 py-1.5 text-center transition-colors ${
+                      active
+                        ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-white'
+                        : 'border-white/[0.08] bg-[#11151B] text-zinc-400'
+                    }`}
+                  >
+                    <div className="text-[11px] font-bold leading-tight">{plan.name}</div>
+                    <div className="font-mono text-[10px] text-[#F59E0B] leading-tight mt-0.5">
+                      {display.primaryPrice}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 4-Tier EUR Grid (from publicPricingCatalog.ts) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {PUBLIC_PLAN_ORDER.map((tier) => {
+                const plan = PUBLIC_PLANS[tier];
+                const display = getPublicPlanDisplayPrice(tier, billingCycle);
+                const isFeatured = Boolean(plan.featured);
+                const visibleOnMobile = tier === mobilePlanTier;
 
                 return (
                   <div
-                    key={plan.key}
-                    onMouseMove={handleCardMouseMove}
-                    className={`ytm-reveal ytm-spotlight-card flex flex-col justify-between rounded-2xl p-7 ${
-                      plan.popular
-                        ? 'ytm-spotlight-card-featured border-t-2 border-t-amber-500'
-                        : ''
+                    key={tier}
+                    data-testid={`pricing-card-${tier}`}
+                    className={`${
+                      visibleOnMobile ? 'flex' : 'hidden sm:flex'
+                    } rounded-xl border p-3.5 flex-col justify-between ${
+                      isFeatured
+                        ? 'border-[#F59E0B]/55 bg-[#161B23]'
+                        : 'border-white/[0.08] bg-[#11151B]'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-lg font-semibold text-[#F8FAFC]">{plan.name}</h3>
-                        {plan.popular && (
-                          <span className="rounded-full border border-amber-500/45 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.1em] text-amber-400">
-                            MOST POPULAR
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-white">{plan.name}</h3>
+                            {plan.badge && (
+                              <span className="font-mono text-[10px] font-semibold text-[#F59E0B]">
+                                {plan.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 font-mono text-[10.5px] text-zinc-400 sm:hidden">
+                            {display.billingSubline}
+                          </p>
+                        </div>
+
+                        <div className="flex items-baseline gap-1 sm:hidden shrink-0">
+                          <span className="text-2xl font-extrabold tracking-tight text-white">
+                            {display.primaryPrice}
                           </span>
-                        )}
+                          <span className="text-[11px] font-medium text-zinc-400">
+                            {display.periodSuffix}
+                          </span>
+                        </div>
                       </div>
-                      <p className="mt-1 text-sm text-[#A1A1AA]">{plan.tagline}</p>
 
-                      <div className="mt-6 flex items-baseline gap-2.5">
-                        <span className="font-mono text-base text-[#71717A] line-through">
-                          {plan.originalMonthlyPrice}
+                      <div className="hidden sm:flex mt-2 items-baseline gap-1">
+                        <span className="text-3xl font-extrabold tracking-tight text-white">
+                          {display.primaryPrice}
                         </span>
-                        <span className="text-4xl font-semibold tracking-tight text-[#F8FAFC]">
-                          {activePrice}
+                        <span className="text-xs font-medium text-zinc-400">
+                          {display.periodSuffix}
                         </span>
-                        <span className="font-mono text-xs text-[#71717A]">/mo</span>
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-[#71717A]">
-                        {billingCycle === 'yearly' ? 'billed yearly' : 'billed monthly'}
-                      </div>
+                      <p className="hidden sm:block mt-0.5 font-mono text-[11px] text-zinc-400">
+                        {display.billingSubline}
+                      </p>
 
-                      <div className="mt-6 text-xs font-medium text-emerald-400">
-                        7-day free trial · All Pro Studio tools included
-                      </div>
+                      <p className="mt-1.5 text-[11.5px] leading-snug text-zinc-400">
+                        {plan.tagline}
+                      </p>
 
-                      <ul
-                        className={`mt-6 space-y-3 border-t border-white/[0.08] pt-6 text-sm ${
-                          plan.popular ? 'text-[#F8FAFC]' : 'text-[#D4D4D8]'
-                        }`}
-                      >
-                        {plan.limits.map((limit) => (
-                          <li key={limit} className="flex items-center gap-2.5">
-                            <span className={plan.popular ? 'text-amber-400' : 'text-amber-500'}>
-                              ✓
-                            </span>
-                            <span>{limit}</span>
+                      <ul className="mt-2.5 space-y-1 border-t border-white/[0.07] pt-2.5 text-[11.5px] text-zinc-300">
+                        {plan.highlights.map((item) => (
+                          <li key={item} className="flex items-start gap-1.5">
+                            <span className="font-mono text-[#34D399] shrink-0">✓</span>
+                            <span>{item}</span>
                           </li>
                         ))}
                       </ul>
@@ -1196,212 +917,285 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => handleSelectPlan(plan.key)}
-                      className={
-                        plan.popular
-                          ? 'mt-8 min-h-[44px] w-full cursor-pointer rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98]'
-                          : 'mt-8 min-h-[44px] w-full cursor-pointer rounded-lg border border-white/[0.14] bg-[#0B0D10] py-3 text-sm font-medium text-[#F8FAFC] transition hover:border-amber-500/50 hover:bg-[#161A22] active:scale-[0.98]'
-                      }
+                      onClick={() => handleSelectPlan(tier)}
+                      className={`mt-3 w-full min-h-[44px] rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                        isFeatured
+                          ? 'bg-[#F59E0B] text-[#090B0E] hover:bg-[#D97706]'
+                          : 'border border-white/[0.12] bg-[#0D1015] text-white hover:border-[#F59E0B]/50 hover:bg-[#161B23]'
+                      }`}
                     >
-                      Start 7-Day Free Trial
+                      {plan.ctaLabel}
                     </button>
                   </div>
                 );
               })}
             </div>
-          </div>
-        </section>
 
-        {/* =========================================================
-            6. FAQ ACCORDION (#faq)
-            ========================================================= */}
-        <section id="faq" className="scroll-mt-24 sm:scroll-mt-16 border-t border-white/[0.08] py-20 sm:py-24">
-          <div className="ytm-reveal mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <div className="font-mono text-[11px] font-medium tracking-[0.14em] text-amber-500">
-                FAQ
-              </div>
-              <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-[#F8FAFC]">
-                Common questions
-              </h2>
-            </div>
-
-            <div className="mt-10 divide-y divide-white/[0.08] border-y border-white/[0.08]">
-              {FAQ_ITEMS.map((item) => {
-                const isOpen = openFaqId === item.id;
-                return (
-                  <div
-                    key={item.id}
-                    className={`ytm-faq-item ${isOpen ? 'is-open' : ''}`}
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaqId(isOpen ? null : item.id)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left focus:outline-none"
+            {/* Top-Ups + Plain-English Credit Receipt */}
+            <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {/* Top-Up Packs */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3.5">
+                <div className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  NON-EXPIRING CREDIT TOP-UPS
+                </div>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Need extra shoots one month without upgrading? Top-up packs never expire and are
+                  spent only after your monthly pool.
+                </p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  {PUBLIC_TOPUP_PACKS.map((pack) => (
+                    <div
+                      key={pack.lookupKey}
+                      className="rounded-lg border border-white/[0.08] bg-[#161B23] p-2.5 flex items-center justify-between gap-2"
                     >
-                      <span className="text-sm font-medium text-[#F8FAFC] sm:text-base">
-                        {item.question}
+                      <div>
+                        <div className="font-mono text-xs sm:text-sm font-bold text-white">
+                          {pack.label}
+                        </div>
+                        <div className="text-[10.5px] text-zinc-400">Never expires</div>
+                      </div>
+                      <span className="font-mono text-sm sm:text-base font-bold text-[#F59E0B]">
+                        {formatEurCents(pack.unitAmountCents)}
                       </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Plain-English Credit Receipt */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3.5">
+                <div className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  PLAIN-ENGLISH CREDIT RECEIPT
+                </div>
+                <div className="mt-2 divide-y divide-white/[0.06]">
+                  {PUBLIC_CREDIT_RECEIPT.map((item) => (
+                    <div
+                      key={item.id}
+                      className="py-1.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-zinc-100">{item.label}</div>
+                        <div className="text-[11px] text-zinc-400 leading-snug">{item.note}</div>
+                      </div>
                       <span
-                        className={`shrink-0 font-mono text-base ${
-                          isOpen ? 'text-amber-500' : 'text-[#71717A]'
+                        className={`shrink-0 font-mono text-xs font-bold ${
+                          item.credits === 0 ? 'text-[#34D399]' : 'text-[#F59E0B]'
                         }`}
                       >
-                        {isOpen ? '−' : '+'}
+                        {item.creditsDisplay}
                       </span>
-                    </button>
-                    <div className="ytm-faq-body">
-                      <div className="overflow-hidden">
-                        <p className="pb-5 text-sm leading-relaxed text-[#A1A1AA]">
-                          {item.answer}
-                        </p>
-                      </div>
                     </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Anti-Anxiety Guarantees */}
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {PUBLIC_ANTI_ANXIETY_GUARANTEES.map((g) => (
+                <div
+                  key={g.id}
+                  className="rounded-xl border border-white/[0.08] bg-[#11151B] p-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-[#34D399]">✓</span>
+                    <h3 className="text-xs font-bold text-white">{g.title}</h3>
                   </div>
-                );
-              })}
+                  <p className="mt-1 text-[11.5px] leading-snug text-zinc-400">{g.summary}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* =========================================================
-            FINAL CTA BANNER
-            ========================================================= */}
-        <section className="border-t border-white/[0.08] py-16 sm:py-20">
-          <div className="ytm-reveal mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div
-              onMouseMove={handleCardMouseMove}
-              className="ytm-spotlight-card flex flex-col items-center justify-between gap-6 rounded-2xl px-6 py-10 text-center sm:flex-row sm:px-10 sm:text-left"
-            >
+        {/* [7] Lean Skeptic FAQ + Final CTA */}
+        <section id="faq" className="border-b border-white/[0.08] py-5 sm:py-9">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-5 items-start">
+              {/* 5 Skeptic FAQs */}
               <div>
-                <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[#F8FAFC]">
-                  Ready to build your 7-day posting plan?
+                <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  CREATOR FAQ
+                </p>
+                <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-white mb-3.5">
+                  Straight answers before you sign up.
                 </h2>
-                <p className="mt-1 text-sm text-[#A1A1AA]">
-                  Start your 7-day free trial and unlock the full Pro Creator Studio immediately.
+
+                <div className="space-y-2">
+                  {LANDING_FAQ_ITEMS.map((item) => {
+                    const isOpen = openFaqId === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`rounded-xl border bg-[#11151B] transition-colors ${
+                          isOpen ? 'border-white/[0.15]' : 'border-white/[0.08]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          data-testid={`faq-trigger-${item.id}`}
+                          onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                          className="w-full min-h-[48px] flex items-center justify-between gap-3 px-4 py-2.5 text-left text-sm font-semibold text-zinc-100 hover:text-white"
+                        >
+                          <span>{item.question}</span>
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 font-mono text-base text-[#F59E0B]"
+                          >
+                            {isOpen ? '−' : '+'}
+                          </span>
+                        </button>
+                        <div
+                          className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                            isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                          }`}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="px-4 pb-3 text-xs sm:text-[13px] leading-relaxed text-zinc-400">
+                              {item.answer}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Final CTA Card */}
+              <div className="rounded-xl border border-[#F59E0B]/35 bg-[#161B23] p-5 lg:mt-10">
+                <p className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  START FREE · NO CREDIT CARD
+                </p>
+                <h2 className="mt-1.5 text-2xl sm:text-[26px] leading-tight font-extrabold tracking-[-0.02em] text-white">
+                  Your next 6 viral adaptations are on us.
+                </h2>
+                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-zinc-300">
+                  Create a free studio account, lock in your Creator DNA, and run up to 6 full
+                  Express Adaptations across any of the 11 formats — with unlimited 0 cr Local
+                  Video Editor exports.
+                </p>
+
+                <button
+                  type="button"
+                  data-testid="final-cta-button"
+                  onClick={() => handleSelectPlan('free')}
+                  className="mt-4 w-full min-h-[48px] rounded-lg bg-[#F59E0B] px-5 py-3 text-sm sm:text-[15px] font-bold text-[#090B0E] hover:bg-[#D97706] transition-colors"
+                >
+                  Adapt 6 Reels Free (30 Credits)
+                </button>
+
+                <p className="mt-2.5 font-mono text-[11px] text-zinc-400">
+                  30 non-expiring starter credits · Stripe EUR billing · Automatic Refund Shield
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleSelectPlan('pro')}
-                className="min-h-[44px] shrink-0 cursor-pointer rounded-lg bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition hover:bg-amber-400 active:scale-[0.98]"
-              >
-                Start 7-Day Free Trial
-              </button>
             </div>
           </div>
         </section>
       </main>
 
-      {/* =========================================================
-          MINIMAL FOOTER
-          ========================================================= */}
-      <footer className="border-t border-white/[0.08] py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <svg
-              className="h-4 w-4 text-amber-500"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3" />
-              <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
-            </svg>
-            <span className="text-sm font-semibold text-[#F8FAFC]">YouTuMax</span>
+      {/* [8] Sprint L1 EU-Compliant Footer */}
+      <footer className="bg-[#090B0E] py-6">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-white/[0.08] pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded bg-[#F59E0B] text-[#090B0E] font-extrabold text-[11px]">
+                  YM
+                </span>
+                <span className="text-sm font-extrabold text-white">YouTuMax</span>
+              </div>
+              <p className="mt-1 text-xs text-zinc-500">
+                {LEGAL_ENTITY.brandName} · {LEGAL_ENTITY.country} ·{' '}
+                <a
+                  href={`mailto:${LEGAL_ENTITY.supportEmail}`}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center text-zinc-400 hover:text-white underline-offset-4 hover:underline"
+                >
+                  {LEGAL_ENTITY.supportEmail}
+                </a>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs font-medium text-zinc-400">
+              <a
+                href="#how-it-works"
+                className="inline-flex min-h-[44px] min-w-[44px] px-1 items-center hover:text-white transition-colors"
+              >
+                How It Works
+              </a>
+              <a
+                href="#formats"
+                className="inline-flex min-h-[44px] min-w-[44px] px-1 items-center hover:text-white transition-colors"
+              >
+                11 Formats
+              </a>
+              <a
+                href="#pricing"
+                className="inline-flex min-h-[44px] min-w-[44px] px-1 items-center justify-center hover:text-white transition-colors"
+              >
+                Pricing
+              </a>
+              <a
+                href="/impressum"
+                onClick={(e) => handlePublicLinkClick(e, '/impressum')}
+                className="inline-flex min-h-[44px] min-w-[44px] px-1 items-center hover:text-white transition-colors"
+              >
+                Impressum
+              </a>
+              <a
+                href="/privacy"
+                onClick={(e) => handlePublicLinkClick(e, '/privacy')}
+                className="inline-flex min-h-[44px] min-w-[44px] px-1 items-center hover:text-white transition-colors"
+              >
+                Privacy Policy
+              </a>
+              <a
+                href="/terms"
+                onClick={(e) => handlePublicLinkClick(e, '/terms')}
+                className="inline-flex min-h-[44px] min-w-[44px] px-1 items-center hover:text-white transition-colors"
+              >
+                Terms of Service
+              </a>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-[#A1A1AA]">
-            <a href="#features" className="transition hover:text-[#F8FAFC]">
-              Features
-            </a>
-            <a href="#why-youtumax" className="transition hover:text-[#F8FAFC]">
-              Why YouTuMax
-            </a>
-            <a href="#pricing" className="transition hover:text-[#F8FAFC]">
-              Pricing
-            </a>
-            <a href="#faq" className="transition hover:text-[#F8FAFC]">
-              FAQ
-            </a>
-            {isAuthenticated && onEnterWorkspace ? (
-              <button
-                type="button"
-                onClick={onEnterWorkspace}
-                className="cursor-pointer text-amber-400 transition hover:text-amber-300"
-              >
-                Open Workspace
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenLogin}
-                className="cursor-pointer transition hover:text-[#F8FAFC]"
-              >
-                Log In
-              </button>
-            )}
-          </div>
-
-          <div className="font-mono text-xs text-[#71717A]">© 2026 YouTuMax</div>
+          <p className="mt-3 text-[11px] text-zinc-500">
+            © {new Date().getFullYear()} {LEGAL_ENTITY.brandName}. All rights reserved. Transparent
+            EUR billing via Stripe.
+          </p>
         </div>
       </footer>
 
-      {/* =========================================================
-          7. IN-PAGE DARK-ROOM AUTH MODAL
-          ========================================================= */}
-      {!isAuthenticated && (
-        <AuthModal
-          open={authModalState.open}
-          mode={authModalState.mode}
-          selectedPlan={authModalState.selectedPlan}
-          isSigningIn={isSigningIn}
-          authError={authError}
-          inIframePopupBlocked={inIframePopupBlocked}
-          standaloneSignInUrl={standaloneSignInUrl}
-          guestNotice={guestNotice}
-          onModeChange={(nextMode) =>
-            setAuthModalState((prev) => ({ ...prev, mode: nextMode }))
-          }
-          onClose={() => {
-            onClearAuthError?.();
-            setAuthModalState((prev) => ({ ...prev, open: false }));
-          }}
-          onClearError={onClearAuthError}
-          onGoogleSignIn={async () => {
-            await onGoogleSignIn?.();
-          }}
-          onGoogleSignInRedirect={async () => {
-            await onGoogleSignInRedirect?.();
-          }}
-          onEmailSignIn={async (email, password) => {
-            await onEmailSignIn?.(email, password);
-          }}
-          onEmailRegister={async (name, email, password) => {
-            return await onEmailRegister?.(name, email, password);
-          }}
-          onResetPassword={async (email) => {
-            await onResetPassword?.(email);
-          }}
-          onEnterGuestMode={
-            onEnterGuestMode
-              ? async () => {
-                  setAuthModalState((prev) => ({ ...prev, open: false }));
-                  await onEnterGuestMode();
-                }
-              : undefined
-          }
-          onAuthSuccess={() => {
-            setAuthModalState((prev) => ({ ...prev, open: false }));
-            onAuthSuccess?.();
-          }}
-        />
+      {/* Lazy AuthModal */}
+      {authModalState.open && (
+        <Suspense fallback={null}>
+          <AuthModal
+            open={authModalState.open}
+            mode={authModalState.mode}
+            selectedPlan={authModalState.selectedPlan}
+            isSigningIn={isSigningIn}
+            authError={authError}
+            inIframePopupBlocked={inIframePopupBlocked}
+            standaloneSignInUrl={standaloneSignInUrl}
+            guestNotice={guestNotice}
+            onModeChange={(nextMode) =>
+              setAuthModalState((prev) => ({ ...prev, mode: nextMode }))
+            }
+            onClose={handleCloseAuth}
+            onClearError={onClearAuthError}
+            onGoogleSignIn={onGoogleSignIn ?? (async () => {})}
+            onGoogleSignInRedirect={onGoogleSignInRedirect ?? (async () => {})}
+            onEmailSignIn={onEmailSignIn ?? (async () => {})}
+            onEmailRegister={onEmailRegister ?? (async () => {})}
+            onResetPassword={onResetPassword ?? (async () => {})}
+            onEnterGuestMode={onEnterGuestMode}
+            onAuthSuccess={onAuthSuccess}
+          />
+        </Suspense>
       )}
     </div>
   );
 };
+
+export default LandingPage;

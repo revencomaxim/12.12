@@ -18,7 +18,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`gsi-material-button ${fullWidth ? 'w-full' : ''}`}
+      className={`gsi-material-button min-h-[48px] ${fullWidth ? 'w-full' : ''}`}
     >
       <div className="gsi-material-button-state" />
       <div className="gsi-material-button-content-wrapper">

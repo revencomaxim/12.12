@@ -13,6 +13,7 @@ import {
   PlanUpgradeRequiredError,
   applyCreditRefundResponseHeaders,
   applyCreditResponseHeaders,
+  assertEmailVerifiedForFreeCredits,
   getCreditStore,
   getUserWallet,
   hasRecentPaidBreakdownForReel,
@@ -455,16 +456,25 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       return res.status(400).json({ ok: false, error: validationErr });
     }
 
-    // 3. Anti-abuse refund circuit breaker + Free-tier feature blocks BEFORE reserving credits
+    // 3. Anti-abuse refund circuit breaker + Email-verification gate + Free-tier feature blocks BEFORE reserving credits
     let actionKey: CreditActionKey;
     let isVisualImageCharge = false;
     let resolvedImageTier: '1k' | '2k' = '1k';
     const emailOwnerBypass = isOwnerUnlimitedEmail(email);
+    const { authUser } = resolveCreditActor(req);
 
     try {
       assertWithinRefundAbuseLimit({
         userId,
         isUnlimitedOwner: emailOwnerBypass,
+      });
+
+      await assertEmailVerifiedForFreeCredits({
+        userId,
+        email,
+        authUser,
+        isUnlimitedOwner: emailOwnerBypass,
+        store,
       });
 
       if (

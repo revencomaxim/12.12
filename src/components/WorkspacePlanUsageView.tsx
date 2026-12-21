@@ -248,7 +248,7 @@ function formatResetDate(iso: string | null): string {
 function mapLegacyTierToPlanTier(tier: SelectedPlanPayload['tier'] | undefined): PlanTierKey {
   if (tier === 'pro') return 'pro';
   if (tier === 'studio') return 'studio';
-  if (tier === 'creator') return 'starter';
+  if (tier === 'starter' || tier === 'creator') return 'starter';
   return 'free';
 }
 

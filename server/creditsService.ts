@@ -29,6 +29,13 @@ import {
   recordRefundedFailure,
   resetRefundAbuseGuardForTests,
 } from './refundAbuseGuard.ts';
+import {
+  EmailVerificationRequiredError,
+  evaluateAndRecordFreeStarterGrantForIp,
+  isEmailVerificationRequiredError,
+  isUserEmailVerifiedForCredits,
+  type EmailVerificationCheckUser,
+} from './signupAbuseGuard.ts';
 
 export interface CreditWalletSnapshot {
   userId: string;
@@ -166,11 +173,21 @@ export function isMeteredExecutionError(err: unknown): err is MeteredExecutionEr
   return err instanceof MeteredExecutionError;
 }
 
-export { RefundAbuseLimitError, isRefundAbuseLimitError, resetRefundAbuseGuardForTests };
+export {
+  RefundAbuseLimitError,
+  isRefundAbuseLimitError,
+  resetRefundAbuseGuardForTests,
+  EmailVerificationRequiredError,
+  isEmailVerificationRequiredError,
+};
 
 export function sendBillingGuardError(res: Response, err: unknown): boolean {
   if (isInsufficientCreditsError(err)) {
     res.status(402).json(err.toResponseBody());
+    return true;
+  }
+  if (isEmailVerificationRequiredError(err)) {
+    res.status(403).json(err.toResponseBody());
     return true;
   }
   if (isPlanUpgradeRequiredError(err)) {
@@ -252,6 +269,7 @@ export interface CreditStore {
     userId: string;
     ownerUnlimited?: boolean;
     now?: Date;
+    resolveInitialStarterCredits?: () => number;
   }): Promise<CreditWalletSnapshot>;
   listRecentLedgerEvents(userId: string, limit?: number): Promise<CreditLedgerEventRecord[]>;
   reserveCredits(params: {
@@ -497,10 +515,14 @@ export class InMemoryCreditStore implements CreditStore {
   private ensureAndMaybeLazyResetLocked(
     userId: string,
     ownerUnlimited: boolean,
-    now: Date
+    now: Date,
+    resolveInitialStarterCredits?: () => number
   ): CreditWalletSnapshot {
     let wallet = this.wallets.get(userId);
     if (!wallet) {
+      const initialStarterCredits = resolveInitialStarterCredits
+        ? Math.max(0, Math.floor(resolveInitialStarterCredits()))
+        : FREE_STARTER_LIFETIME_CREDITS;
       wallet = {
         userId,
         planTier: 'free',
@@ -510,8 +532,8 @@ export class InMemoryCreditStore implements CreditStore {
         stripeSubscriptionId: null,
         monthlyCredits: 0,
         monthlyCreditCap: 0,
-        topupCredits: FREE_STARTER_LIFETIME_CREDITS,
-        totalCredits: FREE_STARTER_LIFETIME_CREDITS,
+        topupCredits: initialStarterCredits,
+        totalCredits: initialStarterCredits,
         currentPeriodEnd: null,
         nextCreditResetAt: null,
         isUnlimitedOwner: ownerUnlimited,
@@ -597,12 +619,14 @@ export class InMemoryCreditStore implements CreditStore {
     userId: string;
     ownerUnlimited?: boolean;
     now?: Date;
+    resolveInitialStarterCredits?: () => number;
   }): Promise<CreditWalletSnapshot> {
     return this.withUserLock(params.userId, () =>
       this.ensureAndMaybeLazyResetLocked(
         params.userId,
         Boolean(params.ownerUnlimited),
-        params.now ?? new Date()
+        params.now ?? new Date(),
+        params.resolveInitialStarterCredits
       )
     );
   }
@@ -1123,13 +1147,25 @@ class PostgresPoolCreditStore implements CreditStore {
     client: { query: Pool['query'] },
     userId: string,
     ownerUnlimited: boolean,
-    now: Date
+    now: Date,
+    resolveInitialStarterCredits?: () => number
   ): Promise<CreditWalletSnapshot> {
+    let initialStarterCredits = FREE_STARTER_LIFETIME_CREDITS;
+    if (resolveInitialStarterCredits) {
+      const existingCheck = await client.query(
+        `SELECT 1 FROM public.user_credit_wallets WHERE user_id = $1`,
+        [userId]
+      );
+      if (existingCheck.rows.length === 0) {
+        initialStarterCredits = Math.max(0, Math.floor(resolveInitialStarterCredits()));
+      }
+    }
+
     await client.query(
       `INSERT INTO public.user_credit_wallets (user_id, topup_credits, is_unlimited_owner, updated_at)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (user_id) DO NOTHING`,
-      [userId, FREE_STARTER_LIFETIME_CREDITS, ownerUnlimited, now]
+      [userId, initialStarterCredits, ownerUnlimited, now]
     );
 
     const lockedRes = await client.query(
@@ -1212,13 +1248,15 @@ class PostgresPoolCreditStore implements CreditStore {
     userId: string;
     ownerUnlimited?: boolean;
     now?: Date;
+    resolveInitialStarterCredits?: () => number;
   }): Promise<CreditWalletSnapshot> {
     return this.runInTx((client) =>
       this.lockAndMaybeLazyReset(
         client,
         params.userId,
         Boolean(params.ownerUnlimited),
-        params.now ?? new Date()
+        params.now ?? new Date(),
+        params.resolveInitialStarterCredits
       )
     );
   }
@@ -1746,12 +1784,37 @@ export class SupabaseRpcCreditStore implements CreditStore {
     userId: string;
     ownerUnlimited?: boolean;
     now?: Date;
+    resolveInitialStarterCredits?: () => number;
   }): Promise<CreditWalletSnapshot> {
     const client = this.getClient();
+    const nowIso = (params.now ?? new Date()).toISOString();
+
+    if (params.resolveInitialStarterCredits) {
+      const { data: existingRows } = await client
+        .from('user_credit_wallets')
+        .select('user_id')
+        .eq('user_id', params.userId)
+        .limit(1);
+      if (!existingRows || existingRows.length === 0) {
+        const initialStarterCredits = Math.max(0, Math.floor(params.resolveInitialStarterCredits()));
+        if (initialStarterCredits !== FREE_STARTER_LIFETIME_CREDITS) {
+          await client.from('user_credit_wallets').upsert(
+            {
+              user_id: params.userId,
+              topup_credits: initialStarterCredits,
+              is_unlimited_owner: Boolean(params.ownerUnlimited),
+              updated_at: nowIso,
+            },
+            { onConflict: 'user_id', ignoreDuplicates: true }
+          );
+        }
+      }
+    }
+
     const { data, error } = await client.rpc('billing_get_or_reset_wallet', {
       p_user_id: params.userId,
       p_owner_unlimited: Boolean(params.ownerUnlimited),
-      p_now: (params.now ?? new Date()).toISOString(),
+      p_now: nowIso,
     });
     if (error || !data) {
       throw new Error(`billing_get_or_reset_wallet failed: ${error?.message || 'empty response'}`);
@@ -2272,6 +2335,7 @@ export class ResilientPostgresCreditStore implements CreditStore {
     userId: string;
     ownerUnlimited?: boolean;
     now?: Date;
+    resolveInitialStarterCredits?: () => number;
   }): Promise<CreditWalletSnapshot> {
     return this.runWithFallback('getOrCreateWallet', (s) => s.getOrCreateWallet(params));
   }
@@ -2456,15 +2520,31 @@ export function getCreditStore(): CreditStore {
 export async function getUserWallet(params: {
   userId: string;
   email?: string | null;
+  clientIp?: string | null;
   now?: Date;
   store?: CreditStore;
+  env?: Record<string, string | undefined>;
 }): Promise<CreditWalletSnapshot> {
   const store = params.store ?? getCreditStore();
-  const ownerUnlimited = isOwnerUnlimitedEmail(params.email);
+  const ownerUnlimited = isOwnerUnlimitedEmail(params.email, params.env);
+  const resolveInitialStarterCredits =
+    params.clientIp && !ownerUnlimited
+      ? () =>
+          evaluateAndRecordFreeStarterGrantForIp({
+            ip: params.clientIp,
+            userId: params.userId,
+            isUnlimitedOwner: ownerUnlimited,
+            defaultStarterCredits: FREE_STARTER_LIFETIME_CREDITS,
+            nowMs: params.now ? params.now.getTime() : undefined,
+            env: params.env,
+          }).grantedStarterCredits
+      : undefined;
+
   return store.getOrCreateWallet({
     userId: params.userId,
     ownerUnlimited,
     now: params.now,
+    resolveInitialStarterCredits,
   });
 }
 
@@ -2539,19 +2619,103 @@ export interface WithCreditsOptions {
 
 export type CreditActorInput =
   | Pick<AuthRequest, 'user' | 'verifiedActor'>
-  | { userId: string; email?: string | null };
+  | {
+      userId: string;
+      email?: string | null;
+      emailVerified?: boolean;
+      email_verified?: boolean;
+      provider?: string | null;
+      app_metadata?: Record<string, unknown> | null;
+    };
 
-export function resolveCreditActor(reqOrActor: CreditActorInput): { userId: string; email: string | null } {
+export interface ResolvedCreditActor {
+  userId: string;
+  email: string | null;
+  authUser: EmailVerificationCheckUser | null;
+}
+
+export function resolveCreditActor(reqOrActor: CreditActorInput): ResolvedCreditActor {
   if ('userId' in reqOrActor && typeof reqOrActor.userId === 'string') {
+    const hasExplicitVerification =
+      reqOrActor.emailVerified !== undefined ||
+      reqOrActor.email_verified !== undefined ||
+      reqOrActor.provider !== undefined ||
+      reqOrActor.app_metadata !== undefined;
     return {
       userId: reqOrActor.userId.trim(),
       email: reqOrActor.email ?? null,
+      authUser: hasExplicitVerification
+        ? {
+            emailVerified: reqOrActor.emailVerified,
+            email_verified: reqOrActor.email_verified,
+            provider: reqOrActor.provider,
+            app_metadata: reqOrActor.app_metadata,
+          }
+        : null,
     };
   }
   const req = reqOrActor as Pick<AuthRequest, 'user' | 'verifiedActor'>;
   const userId = String(req.user?.uid || req.verifiedActor?.uid || req.verifiedActor?.id || '').trim();
   const email = req.user?.email || req.verifiedActor?.email || null;
-  return { userId, email };
+  return {
+    userId,
+    email,
+    authUser: req.user ?? null,
+  };
+}
+
+/**
+ * Enforces the Free-tier email-verification gate BEFORE reserving credits or invoking any AI provider.
+ * - Owners / admins bypass immediately.
+ * - Verified emails and trusted OAuth users (e.g. Google) pass immediately.
+ * - Paid subscription tiers (`starter` | `pro` | `studio`), Stripe customers, and users with a
+ *   purchased `stripe_topup_grant` pass immediately.
+ * - Unverified Free-tier email accounts throw `EmailVerificationRequiredError` (HTTP 403) at $0 cost.
+ */
+export async function assertEmailVerifiedForFreeCredits(params: {
+  userId: string;
+  email?: string | null;
+  authUser?: EmailVerificationCheckUser | null;
+  isUnlimitedOwner?: boolean;
+  wallet?: CreditWalletSnapshot | null;
+  store?: CreditStore;
+  now?: Date;
+}): Promise<void> {
+  if (params.isUnlimitedOwner || isOwnerUnlimitedEmail(params.email)) {
+    return;
+  }
+  if (isUserEmailVerifiedForCredits(params.authUser)) {
+    return;
+  }
+
+  const store = params.store ?? getCreditStore();
+  const wallet =
+    params.wallet ??
+    (await getUserWallet({
+      userId: params.userId,
+      email: params.email,
+      now: params.now,
+      store,
+    }));
+
+  if (wallet.isUnlimitedOwner || wallet.planTier !== 'free' || Boolean(wallet.stripeCustomerId)) {
+    return;
+  }
+
+  try {
+    const recentLedger = await store.listRecentLedgerEvents(params.userId, 50);
+    if (
+      recentLedger.some(
+        (ev) => ev.status === 'grant' && ev.actionKey === 'stripe_topup_grant' && ev.creditsDelta > 0
+      )
+    ) {
+      return;
+    }
+  } catch {
+    // Fail closed if ledger lookup fails for an unverified free user without paid indicators
+  }
+
+  throw new EmailVerificationRequiredError();
 }
 
 /**
@@ -2637,7 +2801,7 @@ export async function withCredits<T>(
   executor: (ctx: WithCreditsContext) => Promise<T>,
   options: WithCreditsOptions = {}
 ): Promise<{ result: T; ledgerId: string; reservation: ReserveCreditsResult }> {
-  const { userId, email } = resolveCreditActor(reqOrActor);
+  const { userId, email, authUser } = resolveCreditActor(reqOrActor);
   if (!userId) {
     throw new Error('withCredits requires an authenticated userId');
   }
@@ -2650,6 +2814,16 @@ export async function withCredits<T>(
     userId,
     isUnlimitedOwner: emailOwnerBypass,
     nowMs: options.now ? options.now.getTime() : undefined,
+  });
+
+  // Fail fast BEFORE reserving credits or invoking AI if unverified Free email user tries to spend starter credits
+  await assertEmailVerifiedForFreeCredits({
+    userId,
+    email,
+    authUser,
+    isUnlimitedOwner: emailOwnerBypass,
+    store,
+    now: options.now,
   });
 
   const reservation = await reserveCredits({

@@ -189,6 +189,11 @@ interface ReelsResearchFeedViewProps {
   onConsumeInitialReelShortcode?: () => void;
   initialSearchQuery?: string | null;
   onConsumeInitialSearchQuery?: () => void;
+  initialFormatFilter?: VideoRadarFormatFilter | null;
+  onConsumeInitialFormatFilter?: () => void;
+  showFirstWinActivationBanner?: boolean;
+  onDismissFirstWinActivationBanner?: () => void;
+  onStartBlankInStudio?: () => void;
   onDissectReelIntoScript?: (payload: DissectReelPayload) => void;
   onSendReelToVideoAnalyzer?: (payload: ReelWorkspaceTransferPayload) => void;
   onSendReelToBoardAgent?: (payload: ReelWorkspaceTransferPayload) => void;
@@ -274,6 +279,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   onConsumeInitialReelShortcode,
   initialSearchQuery = null,
   onConsumeInitialSearchQuery,
+  initialFormatFilter = null,
+  onConsumeInitialFormatFilter,
+  showFirstWinActivationBanner = false,
+  onDismissFirstWinActivationBanner,
+  onStartBlankInStudio,
   onDissectReelIntoScript,
   onSendReelToVideoAnalyzer,
   onSendReelToBoardAgent,
@@ -3967,6 +3977,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     submitUniversalSearch(q, 'auto', { live: true });
   }, [initialSearchQuery, onConsumeInitialSearchQuery, submitUniversalSearch]);
 
+  // Apply preferred format pre-filter from post-signup onboarding activation
+  useEffect(() => {
+    if (!initialFormatFilter) return;
+    onConsumeInitialFormatFilter?.();
+    if (initialFormatFilter !== 'all') {
+      setSelectedFormat(initialFormatFilter);
+    }
+  }, [initialFormatFilter, onConsumeInitialFormatFilter]);
+
   useEffect(() => {
     if (!initialReelShortcode) return;
     const code = initialReelShortcode.trim();
@@ -6025,6 +6044,49 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           >
             <X className="w-3.5 h-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* First-Win Activation Banner (shown ONLY for users with 0 generated scripts) */}
+      {showFirstWinActivationBanner && (
+        <div
+          role="region"
+          aria-label="First-win quick start"
+          data-testid="first-win-activation-banner"
+          className="mb-3 rounded-xl border border-[#F59E0B]/35 bg-[#16130D] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <span className="mt-0.5 sm:mt-0 inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/40 shrink-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+            </span>
+            <p className="text-xs sm:text-[13px] text-[#F8FAFC] leading-snug">
+              <strong className="font-semibold text-[#F59E0B]">Step 1 of 1</strong> — Pick any viral outlier below and click{' '}
+              <strong className="font-semibold text-white">Adapt Script</strong> (5 cr from your 30 free credits).
+            </p>
+          </div>
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+            {onStartBlankInStudio && (
+              <button
+                type="button"
+                data-testid="first-win-start-blank-studio-btn"
+                onClick={onStartBlankInStudio}
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 text-xs font-medium text-[#CBD5E1] hover:text-[#F59E0B] underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Or start blank in Studio →
+              </button>
+            )}
+            {onDismissFirstWinActivationBanner && (
+              <button
+                type="button"
+                data-testid="first-win-dismiss-btn"
+                onClick={onDismissFirstWinActivationBanner}
+                aria-label="Dismiss activation banner"
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       )}
 

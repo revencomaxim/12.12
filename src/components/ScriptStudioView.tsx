@@ -244,6 +244,7 @@ interface ScriptStudioViewProps {
   onSelectScript: (id: string) => void;
   onUpdateScript: (script: ScriptBlueprint) => void;
   onCreateBlankScript: () => void;
+  onOpenVideoRadar?: () => void;
   onDeleteScript: (id: string) => void;
   onQuickGenerateScript: (payload: {
     topic: string;
@@ -358,6 +359,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onSelectScript,
   onUpdateScript,
   onCreateBlankScript,
+  onOpenVideoRadar,
   onDeleteScript,
   onQuickGenerateScript,
   onOpenGoogleDocsExport,
@@ -3936,35 +3938,60 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             </div>
           )}
           {!activeScript ? (
-            <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-6 sm:p-10 text-center space-y-4">
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F6]">
-                Write your first video script
-              </h1>
-              <p className="text-sm text-[#A2B3BC] max-w-md mx-auto leading-relaxed">
-                Start with a step-by-step AI guide, or open a clean blank page to write freely.
-              </p>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 max-w-xs sm:max-w-none mx-auto">
+            <div
+              data-testid="studio-zero-project-empty-state"
+              className="mx-auto max-w-xl rounded-2xl border border-white/[0.08] bg-[#111419] p-6 sm:p-10 text-center space-y-5 shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
+            >
+              <div className="space-y-2">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#F59E0B]">
+                  Production Studio
+                </p>
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+                  Start from a proven viral outlier or build from scratch
+                </h1>
+                <p className="text-sm text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+                  Adapt any breakout Reel into a shoot-ready Script, Shot List, Storyboard, or Skit in 3 clicks — or pick a format to write from scratch.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
+                {onOpenVideoRadar ? (
+                  <button
+                    type="button"
+                    data-testid="studio-empty-find-viral-reel-btn"
+                    onClick={onOpenVideoRadar}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-[#FBBF24] rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <span>Find a Viral Reel to Adapt</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="empty-state-guided-script-btn"
+                    onClick={() =>
+                      setStudioBriefModalState({
+                        isOpen: true,
+                        mode: 'from_scratch',
+                        editingScript: null,
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-[#FBBF24] rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <span>Find a Viral Reel to Adapt</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  data-testid="empty-state-guided-script-btn"
-                  onClick={() =>
-                    setStudioBriefModalState({
-                      isOpen: true,
-                      mode: 'from_scratch',
-                      editingScript: null,
-                    })
-                  }
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer"
+                  data-testid="studio-empty-new-from-scratch-btn"
+                  onClick={() => {
+                    setMobileNewScriptSheetOpen(false);
+                    setNewProjectPickerOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] bg-[#181C23] hover:bg-[#1F252E] border border-white/[0.12] rounded-xl transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Write with AI Guide</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onCreateBlankScript}
-                  className="min-h-[44px] px-4 py-2 text-sm font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-lg cursor-pointer"
-                >
-                  Blank Script
+                  <span>New From Scratch</span>
                 </button>
               </div>
             </div>

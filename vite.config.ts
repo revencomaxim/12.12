@@ -38,49 +38,44 @@ export default defineConfig(() => {
       minify: true,
       rollupOptions: {
         output: {
-          manualChunks(id) {
-            if (id.includes('vite/preload-helper') || id.includes('preload-helper')) {
-              return 'vite-preload';
-            }
-            if (!id.includes('node_modules')) return undefined;
-            if (
-              id.includes('/node_modules/react/') ||
-              id.includes('/node_modules/react-dom/') ||
-              id.includes('/node_modules/scheduler/')
-            ) {
-              return 'react-vendor';
-            }
-            if (id.includes('/node_modules/three/')) {
-              return 'three-vendor';
-            }
-            if (
-              id.includes('/node_modules/jspdf/') ||
-              id.includes('/node_modules/jspdf-autotable/') ||
-              id.includes('/node_modules/html2canvas/') ||
-              id.includes('/node_modules/canvg/') ||
-              id.includes('/node_modules/fflate/')
-            ) {
-              return 'pdf-export';
-            }
-            if (
-              id.includes('/node_modules/docx/') ||
-              id.includes('/node_modules/jszip/')
-            ) {
-              return 'docx-export';
-            }
-            if (
-              id.includes('/node_modules/motion/') ||
-              id.includes('/node_modules/framer-motion/')
-            ) {
-              return 'motion-vendor';
-            }
-            if (id.includes('/node_modules/@supabase/')) {
-              return 'supabase-vendor';
-            }
-            if (id.includes('/node_modules/lucide-react/')) {
-              return 'lucide-icons';
-            }
-            return undefined;
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vite-preload',
+                test: /preload-helper/,
+                priority: 100,
+              },
+              {
+                name: 'react-vendor',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 90,
+              },
+              {
+                name: 'three-vendor',
+                test: /[\\/]node_modules[\\/]three[\\/]/,
+                priority: 80,
+              },
+              {
+                name: 'pdf-export',
+                test: /[\\/]node_modules[\\/](jspdf|jspdf-autotable|html2canvas|canvg|fflate)[\\/]/,
+                priority: 80,
+              },
+              {
+                name: 'docx-export',
+                test: /[\\/]node_modules[\\/](docx|jszip)[\\/]/,
+                priority: 80,
+              },
+              {
+                name: 'supabase-vendor',
+                test: /[\\/]node_modules[\\/]@supabase[\\/]/,
+                priority: 80,
+              },
+              {
+                name: 'motion-vendor',
+                test: /[\\/]node_modules[\\/](motion|framer-motion)[\\/]/,
+                priority: 70,
+              },
+            ],
           },
         },
       },

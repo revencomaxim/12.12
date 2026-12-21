@@ -43,6 +43,10 @@ export interface BillingWalletState {
   hasActiveSubscription: boolean;
   recentLedger: BillingLedgerEntry[];
   stripeConfigured: boolean;
+  starterGrantThrottled: boolean;
+  starterGrantNotice: string | null;
+  emailVerificationRequired: boolean;
+  emailVerificationMessage: string | null;
   loading: boolean;
   error: string | null;
   upgradeModalOpen: boolean;
@@ -50,11 +54,12 @@ export interface BillingWalletState {
   refreshWallet: () => Promise<void>;
   openUpgradeModal: (trigger?: UpgradeModalTrigger) => void;
   closeUpgradeModal: () => void;
+  clearEmailVerificationRequired: () => void;
 }
 
 const DEFAULT_WALLET_STATE: Omit<
   BillingWalletState,
-  'refreshWallet' | 'openUpgradeModal' | 'closeUpgradeModal'
+  'refreshWallet' | 'openUpgradeModal' | 'closeUpgradeModal' | 'clearEmailVerificationRequired'
 > = {
   monthlyCredits: 0,
   topupCredits: 30,
@@ -71,6 +76,10 @@ const DEFAULT_WALLET_STATE: Omit<
   hasActiveSubscription: false,
   recentLedger: [],
   stripeConfigured: true,
+  starterGrantThrottled: false,
+  starterGrantNotice: null,
+  emailVerificationRequired: false,
+  emailVerificationMessage: null,
   loading: false,
   error: null,
   upgradeModalOpen: false,
@@ -136,6 +145,9 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
         wallet?: Partial<BillingWalletState>;
         recentLedger?: BillingLedgerEntry[];
         stripeConfigured?: boolean;
+        starterGrantThrottled?: boolean;
+        starterGrantNotice?: string | null;
+        emailVerified?: boolean;
       };
       const w = data.wallet || {};
       const monthlyCredits = Math.max(0, Number(w.monthlyCredits ?? 0) || 0);
@@ -161,6 +173,13 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
         hasActiveSubscription: Boolean(w.hasActiveSubscription),
         recentLedger: Array.isArray(data.recentLedger) ? data.recentLedger : [],
         stripeConfigured: data.stripeConfigured !== false,
+        starterGrantThrottled: Boolean(data.starterGrantThrottled),
+        starterGrantNotice:
+          typeof data.starterGrantNotice === 'string' ? data.starterGrantNotice : null,
+        emailVerificationRequired:
+          data.emailVerified === true ? false : prev.emailVerificationRequired,
+        emailVerificationMessage:
+          data.emailVerified === true ? null : prev.emailVerificationMessage,
         loading: false,
         error: null,
       }));
@@ -232,6 +251,15 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
             void refreshWallet();
           }, 350);
         }
+        return;
+      }
+
+      if (event.type === 'email_verification_required') {
+        setState((prev) => ({
+          ...prev,
+          emailVerificationRequired: true,
+          emailVerificationMessage: event.message,
+        }));
         return;
       }
 
@@ -315,14 +343,23 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
     }));
   }, []);
 
+  const clearEmailVerificationRequired = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      emailVerificationRequired: false,
+      emailVerificationMessage: null,
+    }));
+  }, []);
+
   const value = useMemo<BillingWalletState>(
     () => ({
       ...state,
       refreshWallet,
       openUpgradeModal,
       closeUpgradeModal,
+      clearEmailVerificationRequired,
     }),
-    [state, refreshWallet, openUpgradeModal, closeUpgradeModal]
+    [state, refreshWallet, openUpgradeModal, closeUpgradeModal, clearEmailVerificationRequired]
   );
 
   return (
@@ -371,6 +408,7 @@ export function useBillingWallet(): BillingWalletState {
       refreshWallet: async () => {},
       openUpgradeModal: () => {},
       closeUpgradeModal: () => {},
+      clearEmailVerificationRequired: () => {},
     };
   }
   return ctx;

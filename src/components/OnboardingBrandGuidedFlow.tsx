@@ -34,10 +34,13 @@ import {
   type OnboardingQuickStartPreset,
 } from '../utils/onboardingQuickStartPresets';
 import {
-  buildSevenDayFullCalendarPreview,
   clearLandingPlanSeed,
   readLandingPlanSeed,
 } from '../utils/onboardingSevenDayPlan';
+import {
+  ONBOARDING_FORMAT_QUICK_PICKS,
+} from '../utils/onboardingActivation';
+import type { VideoRadarFormatId } from '../utils/videoRadarFormats';
 
 export type GuidedPlatform = 'instagram' | 'youtube' | 'tiktok' | 'website';
 
@@ -76,6 +79,7 @@ export interface GuidedConfirmedDnaPayload {
   tabooWords: string[];
   extraNotes: string;
   instagramHandle: string;
+  preferredFormat?: VideoRadarFormatId;
   detectedFormats: string[];
   topWinnerHighlights: GuidedWinnerHighlight[];
 }
@@ -233,6 +237,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
   );
   const [extraNotes, setExtraNotes] = useState<string>('');
   const [extraOfferAddon, setExtraOfferAddon] = useState<string>('');
+  const [preferredFormat, setPreferredFormat] = useState<VideoRadarFormatId | ''>('');
 
   const [isConfirming, setIsConfirming] = useState<boolean>(false);
 
@@ -421,8 +426,26 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         ? normalizeInstagramIdentity(handleOrUrl)
         : normalizeInstagramIdentity(draftProfile?.resolvedHandle || '');
 
+    const mergedDetectedFormats = Array.from(
+      new Set([
+        ...(preferredFormat ? [preferredFormat] : []),
+        ...(draftProfile?.detectedFormats || []),
+      ])
+    );
+
     const confirmedDna: GuidedConfirmedDnaPayload = quickPreset
-      ? buildQuickStartDnaPayload(quickPreset, contentOutputLanguage)
+      ? {
+          ...buildQuickStartDnaPayload(quickPreset, contentOutputLanguage),
+          ...(preferredFormat ? { preferredFormat } : {}),
+          ...(gearFormat.trim() ? { gearFormat: gearFormat.trim() } : {}),
+          ...(voiceAndTone.trim() ? { voiceAndTone: voiceAndTone.trim() } : {}),
+          detectedFormats: Array.from(
+            new Set([
+              ...(preferredFormat ? [preferredFormat] : []),
+              ...(buildQuickStartDnaPayload(quickPreset, contentOutputLanguage).detectedFormats || []),
+            ])
+          ),
+        }
       : {
           primaryNiche: resolvedPrimaryNiche,
           secondaryNiches: cleanedSecondary,
@@ -438,7 +461,8 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
           tabooWords: opts.useDraftAsIs ? [] : parseTabooInput(tabooWordsText),
           extraNotes: opts.useDraftAsIs ? '' : extraNotes.trim(),
           instagramHandle: igCandidate.handle || '',
-          detectedFormats: draftProfile?.detectedFormats || [],
+          ...(preferredFormat ? { preferredFormat } : {}),
+          detectedFormats: mergedDetectedFormats,
           topWinnerHighlights: draftProfile?.topWinnerHighlights || [],
         };
 
@@ -586,7 +610,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#10181E] border border-[#1E2C36] hover:border-[#2F4452] text-xs text-[#C5D4DD] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1 px-3 py-2 rounded-lg bg-[#10181E] border border-[#1E2C36] hover:border-[#2F4452] text-xs text-[#C5D4DD] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 Close
@@ -597,7 +621,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   type="button"
                   data-testid="onboarding-skip-btn"
                   onClick={() => void onSkip()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-[#7D919E] hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                   Skip for now
@@ -613,9 +637,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         {/* Progress Stepper */}
         <div className="flex items-center gap-2 mb-8 text-xs font-mono">
           {[
-            { num: 1, label: 'Pick Niche or Handle', active: step === 'connect', done: step !== 'connect' },
-            { num: 2, label: 'Review & Refine', active: step === 'review' || step === 'manual', done: false },
-            { num: 3, label: 'Launch 7-Day Plan', active: isConfirming, done: false },
+            { num: 1, label: 'Pick Niche & Format', active: step === 'connect', done: step !== 'connect' },
+            { num: 2, label: 'Open VideoRadar', active: step === 'review' || step === 'manual', done: false },
+            { num: 3, label: 'Adapt First Reel', active: isConfirming, done: false },
           ].map((item, idx) => (
             <React.Fragment key={item.num}>
               <div
@@ -640,7 +664,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         </div>
 
         {/* ============================================================
-            STEP 1 — TELL US WHERE YOU CREATE
+            STEP 1 — LOCK CREATOR DNA & JUMP STRAIGHT TO VIDEORADAR
             ============================================================ */}
         {step === 'connect' && (
           <div className="space-y-6" data-testid="onboarding-step-connect">
@@ -649,25 +673,25 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 60-Second Creator Setup
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                Build your personalized 7-day posting plan in seconds
+                Lock your Creator DNA &amp; adapt your first viral Reel in 60 seconds
               </h1>
               <p className="text-sm sm:text-base text-[#95AAB7] leading-relaxed">
-                Pick a niche below to auto-build your 7-day content schedule and Day 1 shoot-ready script immediately, or drop your handle so we learn your Voice DNA first.
+                Pick your niche and preferred format below to open VideoRadar pre-filtered for your lane, or drop your handle so we learn your voice first.
               </p>
             </div>
 
-            {/* Instant 1-Tap Niche Quick-Start (any niche creator, zero form friction) */}
+            {/* Instant 1-Tap Niche & Format Quick-Start (zero form friction) */}
             <div
               data-testid="onboarding-niche-quickstart-panel"
-              className="bg-[#0D1418] border border-[#1C2A32] rounded-2xl p-5 sm:p-6 space-y-4"
+              className="bg-[#0D1418] border border-[#1C2A32] rounded-2xl p-5 sm:p-6 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-white">
-                    Quick-Start by Niche
+                    1. Pick your niche
                   </h2>
                   <p className="text-xs text-[#8DA2AF]">
-                    Pick your lane to preview and launch your custom 7-day posting plan + Pro Studio.
+                    Calibrates your VideoRadar outliers and Express Adapt voice automatically.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -683,7 +707,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         : 'English'
                     }
                     onChange={(e) => setContentOutputLanguage(e.target.value)}
-                    className="bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
+                    className="min-h-[44px] bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-base sm:text-xs text-white outline-none"
                   >
                     {LANGUAGE_OPTIONS.map((lang) => (
                       <option key={lang} value={lang}>
@@ -720,75 +744,125 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 })}
               </div>
 
+              {/* Optional 1-Tap Preferred Format Quick-Pick */}
+              <div className="space-y-2.5 pt-3 border-t border-[#1C2A32]">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="text-xs font-semibold text-white">
+                    2. How do you mostly shoot? <span className="font-normal text-[#8DA2AF]">(optional)</span>
+                  </span>
+                  {preferredFormat && (
+                    <button
+                      type="button"
+                      onClick={() => setPreferredFormat('')}
+                      className="min-h-[44px] sm:min-h-0 px-2 text-[11px] text-[#8DA2AF] hover:text-white cursor-pointer"
+                    >
+                      Show all formats
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {ONBOARDING_FORMAT_QUICK_PICKS.map((fmt) => {
+                    const selected = preferredFormat === fmt.id;
+                    return (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        data-testid={`onboarding-format-pick-${fmt.id}`}
+                        aria-pressed={selected}
+                        disabled={isConfirming || isAnalyzing}
+                        onClick={() =>
+                          setPreferredFormat((prev) => (prev === fmt.id ? '' : fmt.id))
+                        }
+                        className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[#1D160B] border-[#F28C28] text-white'
+                            : 'bg-[#080D11] border-[#1F2E38] text-[#B8C7D1] hover:border-[#354B59] hover:text-white'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold leading-tight">{fmt.label}</div>
+                        <div className="mt-0.5 text-[11px] text-[#8DA2AF] leading-snug">
+                          {fmt.shortDesc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Optional 1-line camera / voice setup */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quickstart-camera-voice"
+                    className="block text-[11px] font-medium text-[#95AAB7]"
+                  >
+                    Camera / setup <span className="text-[#6B808E]">(optional)</span>
+                  </label>
+                  <input
+                    id="quickstart-camera-voice"
+                    type="text"
+                    value={gearFormat}
+                    onChange={(e) => setGearFormat(e.target.value)}
+                    placeholder="e.g. iPhone + clip-on mic, Sony FX3"
+                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quickstart-tone-note"
+                    className="block text-[11px] font-medium text-[#95AAB7]"
+                  >
+                    Voice / delivery vibe <span className="text-[#6B808E]">(optional)</span>
+                  </label>
+                  <input
+                    id="quickstart-tone-note"
+                    type="text"
+                    value={voiceAndTone}
+                    onChange={(e) => setVoiceAndTone(e.target.value)}
+                    placeholder="e.g. Direct, calm, zero fluff"
+                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
+                  />
+                </div>
+              </div>
+
               {(() => {
                 const chosenPreset = findOnboardingQuickStartPreset(selectedQuickPresetId);
                 if (!chosenPreset) return null;
-                const fullPreview = buildSevenDayFullCalendarPreview(chosenPreset.primaryNiche);
-                const postDays = fullPreview.days.filter((d) => d.kind === 'post');
+                const chosenFormatLabel = preferredFormat
+                  ? ONBOARDING_FORMAT_QUICK_PICKS.find((f) => f.id === preferredFormat)?.label
+                  : null;
                 return (
-                  <div className="space-y-3.5 pt-3 border-t border-[#1C2A32]">
-                    <div
-                      data-testid="onboarding-7day-preview"
-                      className="rounded-xl border border-[#24343E] bg-[#080D11] p-3.5 space-y-3"
+                  <div className="pt-3 border-t border-[#1C2A32] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <p className="text-xs text-[#95AAB7] leading-relaxed">
+                      Opens <strong className="text-white">VideoRadar</strong> tuned to{' '}
+                      <strong className="text-white">{chosenPreset.primaryNiche}</strong>
+                      {chosenFormatLabel ? (
+                        <>
+                          {' '}
+                          · <strong className="text-[#F59E0B]">{chosenFormatLabel}</strong>
+                        </>
+                      ) : null}{' '}
+                      ({contentOutputLanguage}) so you can adapt your first viral outlier immediately.
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="onboarding-quickstart-launch-btn"
+                      disabled={isConfirming}
+                      onClick={() => {
+                        clearLandingPlanSeed();
+                        void handleConfirmAndLaunch({ quickStartPreset: chosenPreset });
+                      }}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white">
-                          Auto-Generated 7-Day Posting Plan · {chosenPreset.primaryNiche}
-                        </span>
-                        <span className="text-[11px] font-medium text-[#E89D3C]">
-                          4 scheduled posts + Day 1 shoot-ready script
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                        {postDays.map((item) => (
-                          <div
-                            key={item.dayShort}
-                            className="rounded-lg border border-white/[0.07] bg-[#0D1418] p-2.5 space-y-1"
-                          >
-                            <div className="text-[11px] font-medium text-[#E89D3C]">
-                              {item.dayShort} · {item.pillar}
-                            </div>
-                            <div className="text-xs font-medium text-[#F8FAFC] leading-snug">
-                              {item.title}
-                            </div>
-                            <div className="text-[10.5px] text-[#8DA2AF]">{item.formatLabel}</div>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="rounded-lg border border-[#E89D3C]/20 bg-[#14110B] px-3 py-2 text-xs text-[#E2E8F0]">
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#E89D3C]">
-                          Day 1 Spoken Hook:
-                        </span>{' '}
-                        &ldquo;{fullPreview.dayOneConcept.spokenHook}&rdquo;
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                      <p className="text-xs text-[#95AAB7]">
-                        Creates your <strong className="text-white">{chosenPreset.primaryNiche}</strong> 7-day schedule, Day 1 script, and Creator DNA ({contentOutputLanguage}).
-                      </p>
-                      <button
-                        type="button"
-                        data-testid="onboarding-quickstart-launch-btn"
-                        disabled={isConfirming}
-                        onClick={() => {
-                          clearLandingPlanSeed();
-                          void handleConfirmAndLaunch({ quickStartPreset: chosenPreset });
-                        }}
-                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
-                      >
-                        {isConfirming ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Sparkles className="w-4 h-4" />
-                        )}
-                        <span>
-                          {isConfirming
-                            ? 'Building Your 7-Day Plan...'
-                            : 'Build My 7-Day Plan & Launch'}
-                        </span>
-                      </button>
-                    </div>
+                      {isConfirming ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <ArrowRight className="w-4 h-4" />
+                      )}
+                      <span>
+                        {isConfirming ? 'Opening VideoRadar...' : 'Open VideoRadar & Adapt First Reel'}
+                      </span>
+                    </button>
                   </div>
                 );
               })()}

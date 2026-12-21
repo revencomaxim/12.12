@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
+import { PublicAppRouter } from './PublicAppRouter.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { LanguageProvider } from './i18n/LanguageContext.tsx';
 import { attemptGuardedChunkReload } from './utils/chunkLoadRecovery.ts';
@@ -15,7 +15,7 @@ if (typeof window !== 'undefined') {
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <LanguageProvider>
-      <App />
+      <PublicAppRouter />
     </LanguageProvider>
   </ErrorBoundary>
 );

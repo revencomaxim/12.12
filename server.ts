@@ -483,6 +483,14 @@ import {
 } from './server/creditsService.ts';
 import { getBrainMaxToolSteps } from './server/planCatalog.ts';
 import {
+  DISPOSABLE_EMAIL_ERROR_MESSAGE,
+  checkSignupGuardRateLimit,
+  extractClientIpForAbuseGuard,
+  extractEmailDomain,
+  isDisposableEmail,
+  verifyTurnstileToken,
+} from './server/signupAbuseGuard.ts';
+import {
   SsrfGuardError,
   safeFetchPublicUrl,
 } from './src/utils/ssrfGuard.ts';
@@ -2153,6 +2161,62 @@ async function createServer() {
     return res.json({
       supabaseUrl: result.config.supabaseUrl,
       supabaseAnonKey: result.config.supabaseAnonKey,
+    });
+  });
+
+  // Public pre-signup guard: rejects throwaway/disposable emails and verifies optional Turnstile token
+  app.post('/api/auth/signup-guard', async (req, res) => {
+    const clientIp = extractClientIpForAbuseGuard(req);
+    const rateCheck = checkSignupGuardRateLimit({ ip: clientIp });
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
+      return res.status(429).json({
+        allowed: false,
+        code: 'RATE_LIMITED',
+        error: 'Too many signup checks from this network. Please wait a minute and try again.',
+      });
+    }
+
+    const body =
+      req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const turnstileToken =
+      typeof body.turnstileToken === 'string' ? body.turnstileToken.trim() : '';
+
+    if (!email || !extractEmailDomain(email)) {
+      return res.status(400).json({
+        allowed: false,
+        code: 'INVALID_EMAIL',
+        error: 'Please enter a valid email address.',
+      });
+    }
+
+    if (isDisposableEmail(email)) {
+      return res.status(403).json({
+        allowed: false,
+        code: 'DISPOSABLE_EMAIL_NOT_ALLOWED',
+        error: DISPOSABLE_EMAIL_ERROR_MESSAGE,
+      });
+    }
+
+    const turnstile = await verifyTurnstileToken({
+      token: turnstileToken,
+      remoteIp: clientIp,
+    });
+    if (!turnstile.verified) {
+      return res.status(403).json({
+        allowed: false,
+        code: 'TURNSTILE_VERIFICATION_FAILED',
+        error:
+          turnstile.error ||
+          'Please complete the human verification check before creating an account.',
+      });
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({
+      allowed: true,
+      turnstileBypassed: turnstile.bypassed,
     });
   });
 

@@ -28,10 +28,16 @@ export interface HeadersCreditSyncEventPayload {
   planTier?: BillingPlanTier;
 }
 
+export interface EmailVerificationRequiredEventPayload {
+  type: 'email_verification_required';
+  message: string;
+}
+
 export type BillingClientEvent =
   | HeadersCreditSyncEventPayload
   | InsufficientCreditsEventPayload
-  | PlanUpgradeRequiredEventPayload;
+  | PlanUpgradeRequiredEventPayload
+  | EmailVerificationRequiredEventPayload;
 
 export type UpgradeModalTrigger =
   | InsufficientCreditsEventPayload
@@ -132,6 +138,20 @@ export async function syncCreditsFromResponse(res: Response): Promise<void> {
   if (res.status === 403) {
     try {
       const parsed = (await res.clone().json()) as Record<string, unknown>;
+      if (
+        parsed &&
+        (parsed.code === 'EMAIL_VERIFICATION_REQUIRED' ||
+          parsed.error === 'EMAIL_VERIFICATION_REQUIRED')
+      ) {
+        emitBillingEvent({
+          type: 'email_verification_required',
+          message:
+            typeof parsed.message === 'string' && parsed.message.trim()
+              ? parsed.message.trim()
+              : 'Verify your email address to unlock your 30 free starter credits.',
+        });
+        return;
+      }
       if (parsed && parsed.code === 'PLAN_UPGRADE_REQUIRED') {
         const reqPlan =
           parsed.requiredPlan === 'pro' || parsed.requiredPlan === 'studio'

@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  PLAN_CATALOG,
+  TOPUP_PACK_CATALOG,
+  TOOL_CREDIT_WEIGHTS,
+} from '../../server/planCatalog.ts';
+import {
+  PUBLIC_ANTI_ANXIETY_GUARANTEES,
+  PUBLIC_CREDIT_RECEIPT,
+  PUBLIC_FREE_STARTER_CREDITS,
+  PUBLIC_PLANS,
+  PUBLIC_PLAN_ORDER,
+  PUBLIC_TOOL_CREDIT_COSTS,
+  PUBLIC_TOPUP_PACKS,
+  formatEurCents,
+  getPublicPlanDisplayPrice,
+} from './publicPricingCatalog.ts';
+import {
+  hasLocalSupabaseSessionHint,
+  resolveInitialPublicRoute,
+  resolveLegalPath,
+} from './publicRouteResolver.ts';
+
+const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
+
+test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, and Brain V2 step caps 1-to-1', () => {
+  assert.deepEqual(PUBLIC_PLAN_ORDER, ['free', 'starter', 'pro', 'studio']);
+  assert.equal(PUBLIC_FREE_STARTER_CREDITS, PLAN_CATALOG.free.starterLifetimeCredits);
+
+  for (const tier of PUBLIC_PLAN_ORDER) {
+    const pub = PUBLIC_PLANS[tier];
+    const srv = PLAN_CATALOG[tier];
+
+    assert.equal(pub.tier, srv.tier);
+    assert.equal(pub.name, srv.name);
+    assert.equal(pub.monthlyPriceCents, srv.monthlyPriceCents);
+    assert.equal(pub.yearlyPriceCents, srv.yearlyPriceCents);
+    assert.equal(pub.yearlyEffectiveMonthlyCents, srv.yearlyEffectiveMonthlyCents);
+    assert.equal(pub.monthlyCredits, srv.monthlyCredits);
+    assert.equal(pub.starterLifetimeCredits, srv.starterLifetimeCredits);
+    assert.equal(pub.brainMaxToolSteps, srv.brainMaxToolSteps);
+  }
+
+  // Exact formatted EUR strings
+  assert.equal(getPublicPlanDisplayPrice('free', 'monthly').primaryPrice, '€0');
+  assert.equal(getPublicPlanDisplayPrice('starter', 'monthly').primaryPrice, '€9.99');
+  assert.equal(getPublicPlanDisplayPrice('starter', 'yearly').primaryPrice, '€8.00');
+  assert.equal(getPublicPlanDisplayPrice('pro', 'monthly').primaryPrice, '€19.99');
+  assert.equal(getPublicPlanDisplayPrice('pro', 'yearly').primaryPrice, '€17.99');
+  assert.equal(getPublicPlanDisplayPrice('studio', 'monthly').primaryPrice, '€49.99');
+  assert.equal(getPublicPlanDisplayPrice('studio', 'yearly').primaryPrice, '€39.99');
+  assert.equal(formatEurCents(9600, { trimWholeEuros: true }), '€96');
+  assert.equal(formatEurCents(21588), '€215.88');
+  assert.equal(formatEurCents(47988), '€479.88');
+});
+
+test('top-up packs and tool credit weights match server/planCatalog.ts exactly', () => {
+  assert.equal(PUBLIC_TOPUP_PACKS.length, 2);
+  for (const pack of PUBLIC_TOPUP_PACKS) {
+    const srv = TOPUP_PACK_CATALOG[pack.lookupKey];
+    assert.ok(srv, `missing server pack for ${pack.lookupKey}`);
+    assert.equal(pack.credits, srv.credits);
+    assert.equal(pack.unitAmountCents, srv.unitAmountCents);
+  }
+
+  assert.equal(PUBLIC_TOOL_CREDIT_COSTS.deepVisualBreakdown, TOOL_CREDIT_WEIGHTS.reel_deep_analyze);
+  assert.equal(PUBLIC_TOOL_CREDIT_COSTS.expressAdapt, TOOL_CREDIT_WEIGHTS.script_generate);
+  assert.equal(
+    PUBLIC_TOOL_CREDIT_COSTS.expressAdaptWithBreakdownOffset,
+    TOOL_CREDIT_WEIGHTS.script_generate - TOOL_CREDIT_WEIGHTS.reel_deep_analyze
+  );
+  assert.equal(PUBLIC_TOOL_CREDIT_COSTS.storyboardFrame, TOOL_CREDIT_WEIGHTS.storyboard_frame);
+  assert.equal(PUBLIC_TOOL_CREDIT_COSTS.localVideoEditor, 0);
+  assert.ok(PUBLIC_CREDIT_RECEIPT.some((row) => row.credits === TOOL_CREDIT_WEIGHTS.storyboard_frame));
+  assert.equal(PUBLIC_ANTI_ANXIETY_GUARANTEES.length, 3);
+});
+
+test('public landing and auth copy contain zero USD prices, zero fake anchor prices, and zero 7-day trial promises', () => {
+  const filesToAudit = [
+    'src/utils/publicPricingCatalog.ts',
+    'src/utils/landingProofData.ts',
+    'src/components/landing/LandingPage.tsx',
+    'src/components/landing/HeroFormatPreview.tsx',
+    'src/components/landing/ChatGptVsDnaDiff.tsx',
+    'src/components/landing/CreditOutputCalculator.tsx',
+    'src/components/landing/AuthModal.tsx',
+  ];
+
+  const forbiddenPatterns: Array<[RegExp, string]> = [
+    [/\$\d/, 'USD price'],
+    [/7-day free trial/i, '7-day free trial promise'],
+    [/14\.29|28\.59|71\.49/, 'fake crossed-out anchor price'],
+    [/Zero feature gating/i, 'inaccurate zero feature gating claim'],
+    [/#E89D3C/i, 'competing second gold accent #E89D3C'],
+  ];
+
+  for (const relPath of filesToAudit) {
+    const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+    for (const [pattern, label] of forbiddenPatterns) {
+      assert.doesNotMatch(content, pattern, `${relPath} must not contain ${label}`);
+    }
+  }
+
+  const authModalSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src/components/landing/AuthModal.tsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(authModalSrc, /Continue as Guest/i);
+  assert.match(authModalSrc, /Start free with \$\{PUBLIC_FREE_STARTER_CREDITS\} credits/);
+  assert.match(authModalSrc, /\/terms/);
+  assert.match(authModalSrc, /\/privacy/);
+});
+
+test('index.html has valid SEO/OG/Twitter tags, canonical URL, favicon, and real 1200x630 OG PNG asset', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  assert.match(html, /<title>YouTuMax — Turn Viral Reels Into Shoot-Ready Scripts/);
+  assert.doesNotMatch(html, /Daily Instagram Pulse|AI Growth & Content Operating System/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/youtumax\.com\/"\s*\/?>/);
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg"\s*\/?>/);
+  assert.match(html, /property="og:image" content="https:\/\/youtumax\.com\/og-youtumax\.png"/);
+  assert.match(html, /property="og:image:width" content="1200"/);
+  assert.match(html, /property="og:image:height" content="630"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /name="twitter:image" content="https:\/\/youtumax\.com\/og-youtumax\.png"/);
+  assert.doesNotMatch(html, /r2\.dev/);
+
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'public/favicon.svg')), true);
+
+  const ogPath = path.join(ROOT_DIR, 'public/og-youtumax.png');
+  assert.equal(fs.existsSync(ogPath), true, 'public/og-youtumax.png must exist');
+  const buf = fs.readFileSync(ogPath);
+  // PNG magic header + IHDR width (bytes 16..19) and height (bytes 20..23)
+  assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  assert.equal(width, 1200);
+  assert.equal(height, 630);
+});
+
+test('resolveInitialPublicRoute decouples anonymous landing and legal routes while preserving authenticated/OAuth/Stripe handoff', () => {
+  assert.equal(resolveLegalPath('/impressum'), 'impressum');
+  assert.equal(resolveLegalPath('/privacy/'), 'privacy');
+  assert.equal(resolveLegalPath('/terms'), 'terms');
+  assert.equal(resolveLegalPath('/'), null);
+
+  // Anonymous visitor on / -> instant landing page (no App.tsx download)
+  assert.equal(
+    resolveInitialPublicRoute({
+      pathname: '/',
+      search: '',
+      hash: '',
+      hasSupabaseSession: false,
+      hasGuestHint: false,
+    }),
+    'landing'
+  );
+
+  // Legal pages ALWAYS render legal route immediately even if logged in
+  for (const legalPath of ['/impressum', '/privacy', '/terms'] as const) {
+    assert.equal(
+      resolveInitialPublicRoute({
+        pathname: legalPath,
+        search: '',
+        hash: '',
+        hasSupabaseSession: true,
+        hasGuestHint: false,
+      }),
+      legalPath.slice(1)
+    );
+  }
+
+  // Existing Supabase session -> boot straight into App.tsx
+  assert.equal(
+    resolveInitialPublicRoute({
+      pathname: '/',
+      search: '',
+      hash: '',
+      hasSupabaseSession: true,
+      hasGuestHint: false,
+    }),
+    'app'
+  );
+
+  // OAuth callbacks, Stripe billing return, client review link -> boot App.tsx
+  assert.equal(
+    resolveInitialPublicRoute({
+      pathname: '/',
+      search: '?code=oauth_pkce_code',
+      hash: '',
+      hasSupabaseSession: false,
+      hasGuestHint: false,
+    }),
+    'app'
+  );
+  assert.equal(
+    resolveInitialPublicRoute({
+      pathname: '/',
+      search: '',
+      hash: '#access_token=eyJ...&token_type=bearer',
+      hasSupabaseSession: false,
+      hasGuestHint: false,
+    }),
+    'app'
+  );
+  assert.equal(
+    resolveInitialPublicRoute({
+      pathname: '/',
+      search: '?billing=success',
+      hash: '',
+      hasSupabaseSession: false,
+      hasGuestHint: false,
+    }),
+    'app'
+  );
+  assert.equal(
+    resolveInitialPublicRoute({
+      pathname: '/',
+      search: '?review=abc123',
+      hash: '',
+      hasSupabaseSession: false,
+      hasGuestHint: false,
+    }),
+    'app'
+  );
+
+  // Supabase storage hint detection
+  const store = new Map<string, string>([
+    ['sb-projectref-auth-token', JSON.stringify({ access_token: 'jwt-123' })],
+  ]);
+  assert.equal(
+    hasLocalSupabaseSessionHint(Array.from(store.keys()), (k) => store.get(k) ?? null),
+    true
+  );
+  assert.equal(
+    hasLocalSupabaseSessionHint(['sb-projectref-auth-token'], () => '{}'),
+    false
+  );
+});
