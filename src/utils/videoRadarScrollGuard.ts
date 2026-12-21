@@ -1,8 +1,5 @@
 import type { GlobalReelItem } from '../types/reelsFeed';
-import {
-  mergeDeduplicatedReels,
-  mergeDeduplicatedReelsWithCreatorWindow,
-} from './videoRadarStateUtils';
+import { mergeDeduplicatedReelsWithCreatorWindow } from './videoRadarStateUtils';
 
 export const OBSERVER_LOAD_MORE_COOLDOWN_MS = 800;
 export const SCOUTING_RECHECK_DELAYS_MS = [3_500, 7_000] as const;
@@ -156,10 +153,19 @@ export function resolveAfterLoadMoreOutcome(params: {
   };
 }
 
+function normalizeCreatorHandleForSpacing(raw: string | null | undefined): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase();
+}
+
 /**
  * Merges incoming reels with shortcode deduplication and rolling creator-window diversity,
- * while ensuring that when the server intentionally relaxed `excludeHandles` (e.g. down to 5 or 0)
- * on a small pool or manual pull, valid unseen shortcodes are never silently dropped to 0 client-side.
+ * while guaranteeing that valid unseen shortcodes from `incoming` are NEVER silently dropped
+ * into stranded deck state when some reels in the batch collide with the creator window.
+ * Creator-diverse items are placed first; any remaining unique shortcodes are appended after,
+ * avoiding back-to-back identical creators whenever possible.
  */
 export function mergeIncomingBatchWithRelaxFallback<
   T extends Pick<GlobalReelItem, 'shortcode'> & Partial<Pick<GlobalReelItem, 'creator_handle'>>,
@@ -175,13 +181,34 @@ export function mergeIncomingBatchWithRelaxFallback<
     return { merged: [...existing], addedCount: 0 };
   }
   const windowed = mergeDeduplicatedReelsWithCreatorWindow(existing, incoming, creatorWindow) as T[];
-  const windowedAdded = windowed.length - existing.length;
-  if (windowedAdded > 0) {
-    return { merged: windowed, addedCount: windowedAdded };
+  const includedCodes = new Set(windowed.map((r) => r.shortcode).filter(Boolean));
+  const leftovers = incoming.filter((r) => r?.shortcode && !includedCodes.has(r.shortcode));
+  if (leftovers.length === 0) {
+    return { merged: windowed, addedCount: windowed.length - existing.length };
   }
-  const strictShortcodeOnly = mergeDeduplicatedReels(existing, incoming);
+
+  const merged = [...windowed];
+  const remaining = [...leftovers];
+  const seenAddedCodes = new Set(includedCodes);
+  while (remaining.length > 0) {
+    const lastCreator =
+      merged.length > 0
+        ? normalizeCreatorHandleForSpacing(merged[merged.length - 1]?.creator_handle)
+        : '';
+    let pickIdx = 0;
+    if (lastCreator) {
+      const altIdx = remaining.findIndex(
+        (item) => normalizeCreatorHandleForSpacing(item?.creator_handle) !== lastCreator
+      );
+      if (altIdx >= 0) pickIdx = altIdx;
+    }
+    const [nextItem] = remaining.splice(pickIdx, 1);
+    if (!nextItem?.shortcode || seenAddedCodes.has(nextItem.shortcode)) continue;
+    seenAddedCodes.add(nextItem.shortcode);
+    merged.push(nextItem);
+  }
   return {
-    merged: strictShortcodeOnly,
-    addedCount: strictShortcodeOnly.length - existing.length,
+    merged,
+    addedCount: merged.length - existing.length,
   };
 }

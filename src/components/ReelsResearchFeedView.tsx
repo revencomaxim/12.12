@@ -655,6 +655,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const scrollRestoreReverifyTimerRef = useRef<number | null>(null);
   const lastActiveScrollTopRef = useRef<number>(0);
   const [unseenDeckCount, setUnseenDeckCount] = useState<number>(0);
+  const [unshownUnseenDeckCount, setUnshownUnseenDeckCount] = useState<number>(0);
 
   useEffect(() => {
     setActiveTab(initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all');
@@ -1411,12 +1412,70 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const refreshUnseenDeckCount = useCallback(
     (overrides?: Partial<VideoRadarDeckFilters>) => {
-      const count = countMatchingUnseenInDeck(
-        activeDeckKeyRef.current,
-        getCurrentDeckFilters(overrides)
-      );
+      const filters = getCurrentDeckFilters(overrides);
+      const count = countMatchingUnseenInDeck(activeDeckKeyRef.current, filters);
+      const unshownCount = countMatchingUnseenInDeck(activeDeckKeyRef.current, filters, {
+        excludeShortcodes: reelsRef.current.map((r) => r.shortcode),
+      });
       setUnseenDeckCount(count);
+      setUnshownUnseenDeckCount(unshownCount);
       return count;
+    },
+    [getCurrentDeckFilters]
+  );
+
+  const appendUnshownFromDeck = useCallback(
+    (batchSize = 12): number => {
+      const filters = getCurrentDeckFilters();
+      const visibleCodes = reelsRef.current.map((r) => r.shortcode);
+      const unshown = shuffleUnseenDeck(activeDeckKeyRef.current, filters, batchSize, {
+        excludeShortcodes: visibleCodes,
+      });
+      if (unshown.batch.length === 0) {
+        setUnshownUnseenDeckCount(0);
+        return 0;
+      }
+      const existingCodes = new Set(visibleCodes);
+      const { merged, addedCount } = mergeIncomingBatchWithRelaxFallback(
+        reelsRef.current,
+        unshown.batch,
+        15
+      );
+      if (addedCount <= 0) {
+        setUnshownUnseenDeckCount(0);
+        return 0;
+      }
+      const brandNewCodes = merged
+        .filter((r) => !existingCodes.has(r.shortcode))
+        .map((r) => r.shortcode);
+      reelsRef.current = merged;
+      setReels(merged);
+      if (brandNewCodes.length > 0) {
+        setBatchEnterDelays(buildBatchEnterDelayMap(brandNewCodes));
+        setNewShortcodes((prev) => {
+          const next = { ...prev };
+          for (const code of brandNewCodes) next[code] = true;
+          return next;
+        });
+      }
+      setEmptyReason(null);
+      setFilterEmptyReason(null);
+      consecutiveEmptyLiveRef.current = 0;
+      consecutiveEmptyLoadMoreRef.current = 0;
+      const resumedGuard = createInitialAutoScrollGuardState();
+      autoScrollGuardRef.current = resumedGuard;
+      setAutoScrollGuard(resumedGuard);
+      saveDeckSnapshot(activeDeckKeyRef.current, {
+        loadedReels: merged,
+        mergeUnseen: true,
+        scrollTop: lastActiveScrollTopRef.current,
+        activeFilters: filters,
+      });
+      setUnseenDeckCount(
+        countMatchingUnseenInDeck(activeDeckKeyRef.current, filters)
+      );
+      setUnshownUnseenDeckCount(Math.max(0, unshown.remainingUnseenCount));
+      return addedCount;
     },
     [getCurrentDeckFilters]
   );
@@ -2046,16 +2105,22 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             hasMore: Boolean(result.hasMore) && !result.keysExhausted,
             nextPage: typeof result.nextPage === 'number' ? result.nextPage : undefined,
           });
+          const batchFilters = {
+            formatFilter: ctx.selectedFormat,
+            searchQuery: ctx.debouncedKeyword || '',
+            language: ctx.effectiveTargetLanguage,
+            sortBy: ctx.sortBy,
+            minViews: ctx.minViews,
+            postedWithinDays: ctx.postedWithinDays,
+            radarScope: ctx.radarScope,
+            tunedEnabled: ctx.tunedEnabled,
+          };
           setUnseenDeckCount(
-            countMatchingUnseenInDeck(activeDeckKeyRef.current, {
-              formatFilter: ctx.selectedFormat,
-              searchQuery: ctx.debouncedKeyword || '',
-              language: ctx.effectiveTargetLanguage,
-              sortBy: ctx.sortBy,
-              minViews: ctx.minViews,
-              postedWithinDays: ctx.postedWithinDays,
-              radarScope: ctx.radarScope,
-              tunedEnabled: ctx.tunedEnabled,
+            countMatchingUnseenInDeck(activeDeckKeyRef.current, batchFilters)
+          );
+          setUnshownUnseenDeckCount(
+            countMatchingUnseenInDeck(activeDeckKeyRef.current, batchFilters, {
+              excludeShortcodes: merged.map((r) => r.shortcode),
             })
           );
         }
@@ -2956,6 +3021,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     lastActiveScrollTopRef.current = 0;
     clearDeckSnapshot(activeDeckKeyRef.current);
     setUnseenDeckCount(0);
+    setUnshownUnseenDeckCount(0);
     scrollRadarToTop('auto');
     cancelAllDwellTimers();
     setPlayingReelId(null);
@@ -3262,6 +3328,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             activeFilters: currentFilters,
           });
           setUnseenDeckCount(shuffled.totalMatchingUnseen);
+          setUnshownUnseenDeckCount(Math.max(0, shuffled.remainingUnseenCount));
           return;
         }
       }
@@ -3394,7 +3461,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setAutoScrollGuard(next);
 
       if (!params.hasMore) {
-        setCanFetchMoreLive(false);
+        if (!params.manualTrigger && !params.caughtUpReason && !isFreePlanTier) {
+          const fallbackGuard: AutoScrollGuardState = {
+            ...next,
+            autoScrollPaused: true,
+            isScoutingMore: false,
+            showPullFreshButton: true,
+            caughtUpMessage: null,
+          };
+          autoScrollGuardRef.current = fallbackGuard;
+          setAutoScrollGuard(fallbackGuard);
+        } else {
+          setCanFetchMoreLive(false);
+        }
       }
 
       if (scheduleRecheckAfterMs !== null) {
@@ -3406,7 +3485,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }, scheduleRecheckAfterMs);
       }
     },
-    [clearScoutingPollTimer]
+    [clearScoutingPollTimer, isFreePlanTier]
   );
 
   const loadMore = useCallback(
@@ -3654,13 +3733,25 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               pageOverride: opts?.pageOverride,
             });
             if (result && feedRequestIdRef.current === expectedReqId) {
-              const netNewAdded = Math.max(0, reelsRef.current.length - beforeCount);
+              let netNewAdded = Math.max(0, reelsRef.current.length - beforeCount);
+              if (netNewAdded === 0 && !opts?.freshPull) {
+                netNewAdded = appendUnshownFromDeck(12);
+              }
               if (result.keysExhausted) {
                 clearScoutingPollTimer();
                 setCanFetchMoreLive(false);
-              } else {
+              } else if (netNewAdded > 0) {
                 applyFeedLoadMoreGuard({
                   netNewAddedCount: netNewAdded,
+                  scoutingInProgress: false,
+                  hasMore: true,
+                  manualTrigger: Boolean(opts?.manual || opts?.freshPull),
+                  caughtUpReason: null,
+                  expectedFeedReqId: expectedReqId,
+                });
+              } else {
+                applyFeedLoadMoreGuard({
+                  netNewAddedCount: 0,
                   scoutingInProgress: Boolean(result.scoutingInProgress),
                   hasMore: Boolean(result.hasMore),
                   manualTrigger: Boolean(opts?.manual || opts?.freshPull),
@@ -3693,7 +3784,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       activeTab !== 'vault' &&
       (forceManualLive ||
         (canFetchMoreLive && consecutiveEmptyLiveRef.current < 3));
-    if (!canFeedStageA && !canFeedStageB) return;
+    if (!canFeedStageA && !canFeedStageB) {
+      if (isFreshFirstDiscovery && !opts?.freshPull && appendUnshownFromDeck(12) > 0) {
+        return;
+      }
+      return;
+    }
 
     const loadMoreReqId = feedRequestIdRef.current;
     const loadMoreScope = radarScope;
@@ -3959,6 +4055,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         refreshUnseenDeckCount();
       }
 
+      if (actuallyAdded === 0 && activeTab === 'all' && selectedChannels.length === 0 && !opts?.freshPull) {
+        const drained = appendUnshownFromDeck(12);
+        if (drained > 0) {
+          actuallyAdded = drained;
+        }
+      }
+
       if (actuallyAdded === 0) {
         consecutiveEmptyLiveRef.current += 1;
       } else {
@@ -3969,7 +4072,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       applyFeedLoadMoreGuard({
         netNewAddedCount: actuallyAdded,
         scoutingInProgress: Boolean(data.scoutingInProgress),
-        hasMore: serverHasMore,
+        hasMore: actuallyAdded > 0 ? true : serverHasMore,
         manualTrigger: Boolean(opts?.manual || opts?.freshPull),
         caughtUpReason:
           (typeof data.filterEmptyReason === 'string' && data.filterEmptyReason) ||
@@ -3979,8 +4082,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       });
 
       const stillHasLive =
-        serverHasMore &&
-        (actuallyAdded > 0 || consecutiveEmptyLiveRef.current < 3);
+        actuallyAdded > 0 ||
+        (serverHasMore && consecutiveEmptyLiveRef.current < 3);
       setCanFetchMoreLive(stillHasLive);
     } catch (err) {
       if (
@@ -4043,6 +4146,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     clearScoutingPollTimer,
     isRadarLockedForFree,
     openStarterRadarUpgrade,
+    appendUnshownFromDeck,
   ]);
   loadMoreRef.current = loadMore;
 
@@ -6585,6 +6689,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
   }, [activeProfileId, activeTab, activeMode, fetchFeed, onToggleRadarTuned, showToast]);
 
+  const handleLoadMoreUnseen = useCallback(() => {
+    const added = appendUnshownFromDeck(12);
+    if (added > 0) {
+      setCanFetchMoreLive(true);
+      showToast(`Loaded ${added} more unseen ${added === 1 ? 'Reel' : 'Reels'} (0 credits)`);
+      return;
+    }
+    void fetchFeed({ force: false, allowLiveScout: false });
+  }, [appendUnshownFromDeck, fetchFeed, showToast]);
+
   const handleShuffleUnseen = useCallback(() => {
     const filters = getCurrentDeckFilters();
     const shuffled = shuffleUnseenDeck(activeDeckKeyRef.current, filters, 12);
@@ -6604,6 +6718,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         activeFilters: filters,
       });
       setUnseenDeckCount(shuffled.totalMatchingUnseen);
+      setUnshownUnseenDeckCount(Math.max(0, shuffled.remainingUnseenCount));
       scrollRadarToTop('auto');
       showToast(
         `Shuffled ${shuffled.batch.length} unseen Reels (${shuffled.remainingUnseenCount} more in deck)`
@@ -6612,12 +6727,30 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
 
     if (shuffled.batch.length > 0) {
+      // Never shrink an already-loaded feed (e.g. 7 -> 5): keep existing reels appended behind the shuffled unseen batch.
+      const { merged } = mergeIncomingBatchWithRelaxFallback(
+        shuffled.batch,
+        reelsRef.current,
+        15
+      );
       cancelAllDwellTimers();
       setPlayingReelId(null);
-      reelsRef.current = shuffled.batch;
-      setReels(shuffled.batch);
+      reelsRef.current = merged;
+      setReels(merged);
       setBatchEnterDelays(buildBatchEnterDelayMap(shuffled.batch.map((r) => r.shortcode)));
       lastActiveScrollTopRef.current = 0;
+      saveDeckSnapshot(activeDeckKeyRef.current, {
+        loadedReels: merged,
+        mergeUnseen: true,
+        scrollTop: 0,
+        activeFilters: filters,
+      });
+      setUnseenDeckCount(shuffled.totalMatchingUnseen);
+      setUnshownUnseenDeckCount(
+        countMatchingUnseenInDeck(activeDeckKeyRef.current, filters, {
+          excludeShortcodes: merged.map((r) => r.shortcode),
+        })
+      );
       scrollRadarToTop('auto');
     }
     // Top up from Supabase cache only (0 ScrapeCreators calls)
@@ -8286,9 +8419,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex flex-wrap items-center justify-center gap-3"
                 >
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
-                    Showing {filteredReels.length} videos · Ready for a fresh niche pull
+                    {unshownUnseenDeckCount > 0
+                      ? `Showing ${filteredReels.length} videos · ${unshownUnseenDeckCount} more ready`
+                      : `Showing ${filteredReels.length} videos · Ready for a fresh niche pull`}
                   </span>
-                  {unseenDeckCount > 0 && (
+                  {unshownUnseenDeckCount > 0 ? (
+                    <button
+                      type="button"
+                      data-testid="videoradar-footer-load-unseen-btn"
+                      onClick={handleLoadMoreUnseen}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+                    >
+                      <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span>Load More Unseen ({unshownUnseenDeckCount})</span>
+                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
+                        0 cr
+                      </span>
+                    </button>
+                  ) : unseenDeckCount > 0 ? (
                     <button
                       type="button"
                       data-testid="videoradar-footer-shuffle-unseen-btn"
@@ -8301,7 +8449,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         0 cr
                       </span>
                     </button>
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     data-testid="videoradar-pull-fresh-btn"
@@ -8354,11 +8502,26 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {autoScrollGuard.caughtUpMessage
                       ? `${autoScrollGuard.caughtUpMessage} · Showing ${filteredReels.length} videos`
-                      : `Reached end of results · Showing ${filteredReels.length} videos`}
+                      : unshownUnseenDeckCount > 0
+                        ? `Showing ${filteredReels.length} videos · ${unshownUnseenDeckCount} more ready`
+                        : `Showing ${filteredReels.length} videos · Ready for a fresh pull`}
                   </span>
                   {activeTab !== 'vault' && (
                     <>
-                      {unseenDeckCount > 0 && (
+                      {unshownUnseenDeckCount > 0 ? (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-load-unseen-btn"
+                          onClick={handleLoadMoreUnseen}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+                        >
+                          <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                          <span>Load More Unseen ({unshownUnseenDeckCount})</span>
+                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
+                            0 cr
+                          </span>
+                        </button>
+                      ) : unseenDeckCount > 0 ? (
                         <button
                           type="button"
                           data-testid="videoradar-footer-shuffle-unseen-btn"
@@ -8371,7 +8534,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             0 cr
                           </span>
                         </button>
-                      )}
+                      ) : null}
                       <button
                         type="button"
                         data-testid="videoradar-try-fresh-pull-btn"

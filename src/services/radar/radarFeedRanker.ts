@@ -2806,8 +2806,12 @@ async function executeServeVideoRadarV2Feed(
     : manualScoutExhausted
       ? false
       : !keysExhausted &&
+        !rateLimited &&
         (selectedReels.length > 0
-          ? remainingUnseenBuffer > 0 || scoutingInProgress || selectedReels.length >= batchSize
+          ? remainingUnseenBuffer > 0 ||
+            scoutingInProgress ||
+            selectedReels.length >= batchSize ||
+            !liveScoutAllowed
           : scoutingInProgress);
 
   return {
