@@ -152,6 +152,18 @@ export function normalizeCanonicalNiche(raw: unknown): CanonicalVerifiedNiche | 
   ) {
     return 'fitness';
   }
+  // Beauty / skincare / nails / makeup (checked before business_marketing so beauty brands aren't misrouted)
+  if (/(beauty|skincare|skin_care|makeup|nail|hair|lash|esthetic|cosmetic|glow_up)/.test(norm)) {
+    return 'beauty_skincare';
+  }
+  // Lifestyle / personal care / couple / relationships / social selling lifestyle (checked before B2B SaaS business_marketing!)
+  if (
+    /(lifestyle|personal_care|self_care|couple|relationship|marriage|parenting|mom|social_selling|network_marketing|direct_sales|daily_routine|morning_routine|wellness|entertainment|comedy|meme|prank|vlog|celebrity|tattoo)/.test(
+      norm
+    )
+  ) {
+    return 'entertainment_lifestyle';
+  }
   // Business / marketing / founder / agency / SaaS
   if (
     /(business|marketing|founder|startup|entrepreneur|agency|saas|ecommerce|sales|freelanc|consulting|copywrit|brand_strateg)/.test(
@@ -184,10 +196,6 @@ export function normalizeCanonicalNiche(raw: unknown): CanonicalVerifiedNiche | 
   if (/(fashion|style|menswear|streetwear|outfit|wardrobe|styling)/.test(norm)) {
     return 'fashion_style';
   }
-  // Beauty / skincare / nails / makeup
-  if (/(beauty|skincare|makeup|nail|hair|lash|esthetic|cosmetic)/.test(norm)) {
-    return 'beauty_skincare';
-  }
   // Interior / home renovation / real estate / architecture
   if (/(interior|home_decor|renovat|remodel|bathroom|kitchen|real_estate|architecture|design_architecture|property)/.test(norm)) {
     return 'interior_home';
@@ -203,10 +211,6 @@ export function normalizeCanonicalNiche(raw: unknown): CanonicalVerifiedNiche | 
   // Medical shock
   if (/(medical_shock|podiatr|pimple|toenail|earwax|gore|graphic)/.test(norm)) {
     return 'medical_shock';
-  }
-  // Entertainment / lifestyle / parenting / comedy / vlog
-  if (/(entertainment|lifestyle|parenting|mom|comedy|meme|prank|vlog|celebrity|tattoo)/.test(norm)) {
-    return 'entertainment_lifestyle';
   }
 
   return null;
@@ -326,6 +330,14 @@ export function getAllowedAdjacentCanonicalNiches(
         break;
       case 'beauty_skincare':
         allowed.add('fashion_style');
+        allowed.add('entertainment_lifestyle');
+        allowed.add('creator_growth');
+        break;
+      case 'entertainment_lifestyle':
+        allowed.add('beauty_skincare');
+        allowed.add('fashion_style');
+        allowed.add('cooking_food');
+        allowed.add('travel_vanlife');
         allowed.add('creator_growth');
         break;
       case 'interior_home':
@@ -433,7 +445,7 @@ const POSITIVE_NICHE_PATTERNS: Record<Exclude<CanonicalVerifiedNiche, 'medical_s
     /(?:\b(?:menswear|streetwear|outfit\s+(?:ideas?|check|inspo|styling)|wardrobe\s+essentials?|capsule\s+wardrobe|fashion\s+(?:tips?|styling|week)|tailoring|thrift\s+flip|sneakerhead|lookbook|grwm\s+outfit|style\s+guide|color\s+blocking\s+outfit)\b|menswear|streetwear|fashionstylist|outfitinspo)/i,
 
   beauty_skincare:
-    /(?:\b(?:skincare\s+routine|retinol|niacinamide|spf|sunscreen|cleanser|moisturizer|esthetician|makeup\s+tutorial|concealer|foundation\s+shade|lip\s+combo|nail\s*art|manicure|gel\s+polish|balayage|haircare\s+routine|lash\s+extensions?|brow\s+lamination)\b|skincare|makeupartist|nailart|esthetician)/i,
+    /(?:\b(?:skincare\s+routine|skin\s+care|retinol|niacinamide|spf|sunscreen|cleanser|moisturizer|esthetician|makeup\s+tutorial|concealer|foundation\s+shade|lip\s+combo|nail\s*art|manicure|gel\s+polish|balayage|haircare\s+routine|lash\s+extensions?|brow\s+lamination|clean\s+beauty|glow\s+up|self\s*care\s+routine|grwm)\b|skincare|makeupartist|nailart|esthetician|cleanbeauty)/i,
 
   interior_home:
     /(?:\b(?:interior\s+design|home\s+renovation|bathroom\s+remodel|kitchen\s+remodel|shower\s+niche|tile\s+work|home\s+makeover|floor\s+plan|architecture\s+tour|minimalist\s+apartment|decorating\s+tips?|furniture\s+restoration|diy\s+woodworking|curb\s+appeal|real\s+estate\s+tour)\b|interiordesign|homerenovation|architectural)/i,
@@ -445,7 +457,7 @@ const POSITIVE_NICHE_PATTERNS: Record<Exclude<CanonicalVerifiedNiche, 'medical_s
     /(?:\b(?:personal\s+finance|investing|index\s+funds?|s&p\s*500|roth\s+ira|401k|compound\s+interest|dividend\s+stocks?|stock\s+market|budgeting\s+tips?|credit\s+score|tax\s+strategy|wealth\s+building|financial\s+freedom|salary\s+negotiation|economics\s+explained|real\s+estate\s+investing|etf\s+portfolio)\b|personalfinance|investingtips|wealthbuilding|financeeducator)/i,
 
   entertainment_lifestyle:
-    /(?:\b(?:comedy\s+skit|standup\s+comedy|movie\s+review|pop\s+culture|daily\s+vlog|day\s+in\s+my\s+life|lifestyle\s+vlog|celebrity\s+news|gaming\s+clip|podcast\s+clip|street\s+trivia|music\s+reaction)\b)/i,
+    /(?:\b(?:comedy\s+skit|standup\s+comedy|movie\s+review|pop\s+culture|daily\s+vlog|day\s+in\s+my\s+life|lifestyle\s+vlog|morning\s+routine|evening\s+routine|self[\s-]*care|personal\s+care|wellness\s+routine|healthy\s+habits|slow\s+living|couple\s+(?:vlog|routine|habits|goals|life)|relationship\s+(?:tips|advice|habits|goals)|date\s+night|married\s+life|husband\s+and\s+wife|social\s+selling|network\s+marketing|work\s+from\s+home\s+(?:routine|life|mom)|celebrity\s+news|gaming\s+clip|podcast\s+clip|street\s+trivia|music\s+reaction)\b|lifestylevlog|selfcare|morningroutine|couplegoals|socialselling)/i,
 };
 
 const GENERIC_NON_TOPICAL_WORDS = new Set([

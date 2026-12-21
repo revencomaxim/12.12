@@ -54,10 +54,12 @@ import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
 import {
   ACTIVE_PLATFORM_OPTIONS,
   CONTENT_OUTPUT_LANGUAGE_PRESETS,
+  CREATOR_ON_CAMERA_PERSONA_OPTIONS,
   DEFAULT_CREATOR_PERSONALIZATION,
   EDITING_SOFTWARE_OPTIONS,
   GEAR_PRIMARY_FORMAT_OPTIONS,
   LIGHTING_STYLE_PRESETS,
+  normalizeCreatorOnCameraPersona,
   WEEKDAY_CODES,
   type ActivePlatformId,
   type CoachingStyle,
@@ -1167,7 +1169,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }))
                   }
                   placeholder="e.g. Your Brand or Channel Name"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
 
@@ -1182,7 +1184,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     updateDraft((p) => ({ ...p, instagramHandle: e.target.value }))
                   }
                   placeholder="e.g. @yourhandle"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
 
@@ -1201,7 +1203,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }))
                   }
                   placeholder="e.g. People learning your topic or solving a shared problem"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
 
@@ -1226,9 +1228,90 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }));
                   }}
                   placeholder="e.g. Your Primary Topic or Niche"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
+
+              {/* Optional On-Camera Persona Selector */}
+              <div
+                data-testid="creator-dna-persona-section"
+                className="md:col-span-2 rounded-2xl border border-white/[0.08] bg-[#07090D] p-3.5 sm:p-4 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                      On-Camera Persona
+                    </span>
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                      Optional
+                    </span>
+                  </div>
+                  {normalizeCreatorOnCameraPersona(draft.personalization.identityVoice.creatorPersona) !== 'any' && (
+                    <button
+                      type="button"
+                      data-testid="creator-dna-persona-clear-btn"
+                      onClick={() =>
+                        updateDraft((p) => ({
+                          ...p,
+                          personalization: {
+                            ...p.personalization,
+                            identityVoice: {
+                              ...p.personalization.identityVoice,
+                              creatorPersona: 'any',
+                            },
+                          },
+                        }))
+                      }
+                      className="min-h-[44px] sm:min-h-[28px] px-2.5 text-xs sm:text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="On-Camera Persona"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {CREATOR_ON_CAMERA_PERSONA_OPTIONS.map((opt) => {
+                    const activePersona = normalizeCreatorOnCameraPersona(
+                      draft.personalization.identityVoice.creatorPersona
+                    );
+                    const isSelected = activePersona === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        data-testid={`creator-dna-persona-pill-${opt.id}`}
+                        onClick={() =>
+                          updateDraft((p) => ({
+                            ...p,
+                            personalization: {
+                              ...p.personalization,
+                              identityVoice: {
+                                ...p.personalization.identityVoice,
+                                creatorPersona: opt.id,
+                              },
+                            },
+                          }))
+                        }
+                        className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-amber-500/15 border-amber-400/55 text-amber-200 font-semibold'
+                            : 'bg-[#0E131B] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.16]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[#64748B] leading-relaxed">
+                  Optional — guides VideoRadar toward relatable on-camera creators (~65% tuned, ~35% broad discovery). Change or clear anytime.
+                </p>
+              </div>
 
               {/* Secondary Niches (Up to 3) & 30-Video Learning Split — Desktop Only */}
               {(() => {

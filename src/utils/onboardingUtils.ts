@@ -9,7 +9,11 @@ import {
   sanitizeCreatorPositioning,
   type BrandIdentityProfile,
 } from './brandDnaUtils.ts';
-import type { DmPersonalizationSlice } from '../types/creatorPersonalization.ts';
+import {
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+  type DmPersonalizationSlice,
+} from '../types/creatorPersonalization.ts';
 import {
   normalizePersonalWinnersList,
   personalWinnerToViralSubmission,
@@ -171,6 +175,7 @@ export interface CreatorProfile {
   radarProfile?: CreatorRadarProfile | null;
   voiceDna?: VoiceDnaProfile | null;
   creatorMemory?: CreatorMemoryStore | null;
+  creatorPersona?: CreatorOnCameraPersona;
   onboardingCompletedAt: string | null;
   onboardingSkippedAt: string | null;
   tourCompletedAt: string | null;
@@ -2745,6 +2750,9 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     ...(resolvedRadarProfile ? { radarProfile: resolvedRadarProfile } : {}),
     ...(resolvedVoiceDna ? { voiceDna: resolvedVoiceDna } : {}),
     ...(resolvedCreatorMemory ? { creatorMemory: resolvedCreatorMemory } : {}),
+    ...(obj.creatorPersona !== undefined
+      ? { creatorPersona: normalizeCreatorOnCameraPersona(obj.creatorPersona) }
+      : {}),
     onboardingCompletedAt,
     onboardingSkippedAt,
     tourCompletedAt:

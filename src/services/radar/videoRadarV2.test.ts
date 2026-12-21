@@ -214,7 +214,7 @@ function createInMemoryRadarSupabase(initialReels: RadarScoutReelRow[]) {
           }
         } else if (table === 'user_radar_feedback') {
           for (const row of rows) {
-            const key = `${row.user_id}::${row.profile_id || 'default'}::${row.video_id}`;
+            const key = `${row.user_id}::${row.profile_id || 'default'}::${row.shortcode ?? row.video_id}`;
             feedbackRows.set(key, { ...row });
           }
         } else if (table === 'user_radar_taste') {

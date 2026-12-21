@@ -15,6 +15,11 @@ import {
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../../utils/boundedMap.ts';
 import { splitMultiPillarNiches } from '../../../server/videoRadarTriageService.ts';
 
+import {
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+} from '../../types/creatorPersonalization.ts';
+
 export type VideoRadarScope = 'my_niche' | 'adjacent_craft';
 
 export function normalizeVideoRadarScope(raw: unknown): VideoRadarScope {
@@ -37,11 +42,14 @@ export interface DnaRadarPlan {
   nicheClusters: string[];
   adjacentClusters: string[];
   archetypes: string[];
+  creatorPersona: CreatorOnCameraPersona;
   targetLanguageCode: string;
   targetLanguageLabel: string;
   marketRegions: string[];
   /** Natural spoken/caption-style multi-angle open-discovery queries (never literal meta-labels or bare 1-word tags) */
   openDiscoveryQueries: string[];
+  /** Subtle persona-aligned queries used ONLY in the 65% Tuned scouting track when creatorPersona !== 'any' */
+  tunedPersonaQueries?: string[];
   /** Queries designed to discover high-craft DNA-matched creators */
   creatorDiscoveryQueries: string[];
   /** Adjacent high-craft creative storytelling queries (zero meme/prank/comedy-repost) */
@@ -360,6 +368,114 @@ export const CANONICAL_NICHE_CLUSTERS: readonly CanonicalClusterSpec[] = [
     creatorQueries: ['sound designer', 'music producer', 'audio engineer'],
     adjacentIds: ['cinematic-storytelling', 'solo-filmmaking', 'mini-documentary', 'visual-essays'],
   },
+  {
+    id: 'lifestyle-personal-care',
+    label: 'Lifestyle, Self-Care & Daily Routines',
+    triggers: [
+      'lifestyle',
+      'personal care',
+      'self care',
+      'self-care',
+      'daily routine',
+      'morning routine',
+      'wellness',
+      'healthy habits',
+      'evening routine',
+      'slow living',
+      'day in my life',
+      'mindful living',
+    ],
+    discoveryQueries: [
+      'morning routine realistic',
+      'self care habits daily',
+      'daily wellness routine',
+      'personal care essentials',
+      'healthy lifestyle habits',
+      'realistic evening reset',
+    ],
+    creatorQueries: ['lifestyle creator', 'wellness routine creator', 'self care vlog'],
+    adjacentIds: ['beauty-skincare', 'couple-relationships', 'fitness-performance', 'culinary-craft'],
+  },
+  {
+    id: 'beauty-skincare',
+    label: 'Beauty, Skincare & Glow Routines',
+    triggers: [
+      'beauty',
+      'skincare',
+      'skin care',
+      'makeup',
+      'grwm',
+      'glow up',
+      'haircare',
+      'cosmetics',
+      'esthetician',
+      'dermatology',
+      'clean beauty',
+    ],
+    discoveryQueries: [
+      'skincare routine tips',
+      'clean beauty essentials',
+      'daily glow skincare',
+      'everyday makeup routine',
+      'haircare routine realistic',
+      'skincare habits morning',
+    ],
+    creatorQueries: ['skincare creator', 'beauty routine creator', 'esthetician tips'],
+    adjacentIds: ['lifestyle-personal-care', 'couple-relationships', 'creator-education'],
+  },
+  {
+    id: 'couple-relationships',
+    label: 'Couple, Relationships & Everyday Life Together',
+    triggers: [
+      'couple',
+      'couples',
+      'relationship',
+      'relationships',
+      'marriage',
+      'husband',
+      'wife',
+      'partner',
+      'date night',
+      'love life',
+      'healthy relationship',
+    ],
+    discoveryQueries: [
+      'healthy relationship habits',
+      'couple morning routine',
+      'date night ideas at home',
+      'relationship communication tips',
+      'married life realistic',
+      'couple daily vlog',
+    ],
+    creatorQueries: ['couple lifestyle creator', 'relationship advice creator', 'married couple vlog'],
+    adjacentIds: ['lifestyle-personal-care', 'culinary-craft', 'travel-outdoor'],
+  },
+  {
+    id: 'social-selling-network-marketing',
+    label: 'Social Selling, Flexible Income & Personal Brand',
+    triggers: [
+      'network marketing',
+      'social selling',
+      'direct sales',
+      'mlm',
+      'work from home',
+      'side income',
+      'female entrepreneur',
+      'mompreneur',
+      'remote income',
+      'personal brand lifestyle',
+    ],
+    discoveryQueries: [
+      'social selling tips',
+      'work from home routine',
+      'building personal brand authentic',
+      'lifestyle business day in life',
+      'content ideas social selling',
+      'flexible remote work lifestyle',
+    ],
+    creatorQueries: ['social selling mentor', 'work from home lifestyle', 'female entrepreneur vlog'],
+    adjacentIds: ['lifestyle-personal-care', 'creator-education', 'beauty-skincare'],
+  },
 ] as const;
 
 const CLUSTER_BY_ID = new Map<string, CanonicalClusterSpec>(
@@ -569,6 +685,7 @@ export function buildDnaRadarPlan(params: {
   secondaryNiches?: string[] | null;
   targetAudience?: string | null;
   dnaKeywords?: string[] | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
   targetLanguage?: string | null;
   formatFilter?: VideoRadarFormatFilter;
 }): DnaRadarPlan {
@@ -594,7 +711,13 @@ export function buildDnaRadarPlan(params: {
     ];
   }
 
-  const dnaSignals = extractFullCreatorDnaSignals(mergedInput);
+  const creatorPersona = normalizeCreatorOnCameraPersona(
+    (params as { creatorPersona?: unknown }).creatorPersona ?? mergedInput.creatorPersona
+  );
+  const dnaSignals: NormalizedCreatorDnaSignals = {
+    ...extractFullCreatorDnaSignals(mergedInput),
+    creatorPersona,
+  };
   const { code: targetLanguageCode, label: targetLanguageLabel } = normalizeLanguageCode(
     params.targetLanguage
   );
@@ -706,38 +829,97 @@ export function buildDnaRadarPlan(params: {
     }
   }
 
-  // Generate 2-3 word craft/practitioner queries for EVERY split niche pillar
-  const craftAngles = [
-    'tutorial',
-    'workflow breakdown',
-    'setup breakdown',
-    'behind the scenes',
-    'techniques',
-  ];
+  // Choose niche-family-aware natural angles (NEVER append "workflow breakdown"/"setup breakdown" to lifestyle/beauty/couple/social-selling)
+  const resolveNaturalAnglesForPillar = (pillarText: string): readonly string[] => {
+    const lower = `${pillarText} ${finalNicheClusters.join(' ')}`.toLowerCase();
+    if (/(couple|relationship|marriage|date\s*night|partner|husband|wife)/.test(lower)) {
+      return ['habits', 'realistic routine', 'advice', 'day in life', 'tips'];
+    }
+    if (/(beauty|skincare|skin\s*care|makeup|haircare|cosmetic|esthetic)/.test(lower)) {
+      return ['routine', 'essentials', 'tips', 'daily habits', 'mistakes to avoid'];
+    }
+    if (/(lifestyle|personal\s*care|self[\s-]*care|wellness|mindful|slow\s*living)/.test(lower)) {
+      return ['daily routine', 'realistic habits', 'essentials', 'tips', 'day in life'];
+    }
+    if (/(network\s*marketing|social\s*selling|direct\s*sales|work\s*from\s*home|side\s*income)/.test(lower)) {
+      return ['tips', 'daily routine', 'authentic storytelling', 'content ideas', 'habits'];
+    }
+    if (/(fitness|gym|workout|nutrition|pilates|yoga|running|strength|wellness)/.test(lower)) {
+      return ['routine', 'form tips', 'mistakes', 'daily habits', 'training'];
+    }
+    if (/(cooking|recipe|culinary|food|baking|coffee|barista)/.test(lower)) {
+      return ['recipe', 'technique', 'easy tips', 'mistakes', 'homemade'];
+    }
+    if (/(fashion|style|outfit|wardrobe|menswear|streetwear)/.test(lower)) {
+      return ['outfit ideas', 'styling tips', 'essentials', 'lookbook', 'wardrobe'];
+    }
+    return ['tutorial', 'workflow breakdown', 'setup breakdown', 'behind the scenes', 'techniques'];
+  };
+
+  const isLifestyleOrPeopleNiche = finalNicheClusters.some((c) =>
+    [
+      'lifestyle-personal-care',
+      'beauty-skincare',
+      'couple-relationships',
+      'social-selling-network-marketing',
+    ].includes(c)
+  );
+
   for (const pillar of nichePillars.slice(0, 4)) {
     const pillarAnchor = pillar.split(/\s+/).slice(0, 3).join(' ').trim();
     if (!pillarAnchor) continue;
-    for (const angle of craftAngles.slice(0, nichePillars.length > 1 ? 3 : 5)) {
+    const angles = resolveNaturalAnglesForPillar(pillarAnchor);
+    for (const angle of angles.slice(0, nichePillars.length > 1 ? 3 : 5)) {
       openSeedPool.push(ensureMultiWordCraftQuery(`${pillarAnchor} ${angle}`));
     }
   }
   for (const sec of dnaSignals.secondaryNiches.slice(0, 3)) {
-    openSeedPool.push(ensureMultiWordCraftQuery(`${sec} breakdown`));
-    openSeedPool.push(ensureMultiWordCraftQuery(`${sec} workflow`));
+    const secAngles = resolveNaturalAnglesForPillar(sec);
+    openSeedPool.push(ensureMultiWordCraftQuery(`${sec} ${secAngles[0] || 'tips'}`));
+    openSeedPool.push(ensureMultiWordCraftQuery(`${sec} ${secAngles[1] || 'routine'}`));
   }
   for (const pillar of dnaSignals.contentPillars.slice(0, 3)) {
-    openSeedPool.push(ensureMultiWordCraftQuery(`${pillar} explained`));
+    openSeedPool.push(
+      ensureMultiWordCraftQuery(`${pillar} ${isLifestyleOrPeopleNiche ? 'tips' : 'explained'}`)
+    );
   }
   for (const skill of dnaSignals.occupationsSkills.slice(0, 2)) {
-    openSeedPool.push(ensureMultiWordCraftQuery(`${skill} workflow`));
+    openSeedPool.push(
+      ensureMultiWordCraftQuery(`${skill} ${isLifestyleOrPeopleNiche ? 'routine' : 'workflow'}`)
+    );
   }
   for (const tag of dnaSignals.interestTags.slice(0, 3)) {
-    openSeedPool.push(ensureMultiWordCraftQuery(`${tag} breakdown`));
+    openSeedPool.push(
+      ensureMultiWordCraftQuery(`${tag} ${isLifestyleOrPeopleNiche ? 'tips' : 'breakdown'}`)
+    );
   }
 
   const openDiscoveryQueries = dedupeStrings(
     openSeedPool.filter((q) => q.length >= 4 && q.split(' ').length >= 2),
     16
+  );
+
+  // Subtle persona-aligned queries ONLY for the 65% Tuned scouting track when persona !== 'any'
+  const personaCueMap: Record<Exclude<CreatorOnCameraPersona, 'any'>, readonly string[]> = {
+    female: ['women', 'girl', 'grwm', 'day in my life'],
+    male: ['men', 'guys', 'routine'],
+    couple: ['couple', 'husband wife', 'relationship'],
+    faceless: ['faceless', 'aesthetic broll', 'minimal visual'],
+  };
+  const tunedPersonaSeedPool: string[] = [];
+  if (creatorPersona !== 'any') {
+    const cues = personaCueMap[creatorPersona];
+    for (let i = 0; i < Math.min(3, nichePillars.length); i += 1) {
+      const anchor = nichePillars[i].split(/\s+/).slice(0, 2).join(' ').trim();
+      if (!anchor) continue;
+      for (const cue of cues.slice(0, 2)) {
+        tunedPersonaSeedPool.push(ensureMultiWordCraftQuery(`${anchor} ${cue}`));
+      }
+    }
+  }
+  const tunedPersonaQueries = dedupeStrings(
+    tunedPersonaSeedPool.filter((q) => q.length >= 4 && q.split(' ').length >= 2),
+    8
   );
 
   // Build Track A Creator Discovery queries (multi-pillar practitioner queries)
@@ -790,6 +972,7 @@ export function buildDnaRadarPlan(params: {
     pillars: dnaSignals.contentPillars.map((s) => s.toLowerCase()).sort(),
     tags: dnaSignals.interestTags.map((s) => s.toLowerCase()).sort(),
     audience: dnaSignals.targetAudience.toLowerCase(),
+    persona: creatorPersona,
     lang: targetLanguageCode,
     clusters: finalNicheClusters,
   });
@@ -807,10 +990,12 @@ export function buildDnaRadarPlan(params: {
     nicheClusters: finalNicheClusters,
     adjacentClusters,
     archetypes,
+    creatorPersona,
     targetLanguageCode,
     targetLanguageLabel,
     marketRegions,
     openDiscoveryQueries,
+    ...(tunedPersonaQueries.length > 0 ? { tunedPersonaQueries } : {}),
     creatorDiscoveryQueries,
     adjacentCraftQueries,
     dnaSignals,
@@ -843,6 +1028,7 @@ export async function resolveAndCacheDnaRadarPlan(params: {
   secondaryNiches?: string[] | null;
   targetAudience?: string | null;
   dnaKeywords?: string[] | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
   targetLanguage?: string | null;
   formatFilter?: VideoRadarFormatFilter;
   supabase?: SupabaseClient | null;
@@ -856,6 +1042,7 @@ export async function resolveAndCacheDnaRadarPlan(params: {
     secondaryNiches: params.secondaryNiches,
     targetAudience: params.targetAudience,
     dnaKeywords: params.dnaKeywords,
+    creatorPersona: params.creatorPersona,
     targetLanguage: params.targetLanguage,
     formatFilter: params.formatFilter,
   });

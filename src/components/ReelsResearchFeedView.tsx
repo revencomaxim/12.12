@@ -116,7 +116,12 @@ import {
   updateLiveWorkspaceState,
 } from '../utils/ecosystemBus';
 import { computeRadarNicheSignature } from '../utils/videoRadarNicheUtils';
-import type { CreatorProfileRadarSnapshot } from '../types/creatorPersonalization';
+import {
+  CREATOR_ON_CAMERA_PERSONA_OPTIONS,
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+  type CreatorProfileRadarSnapshot,
+} from '../types/creatorPersonalization';
 import {
   VideoRadarPrefetchController,
   type LoadedFeedBatch,
@@ -185,6 +190,11 @@ interface ReelsResearchFeedViewProps {
   targetAudience?: string;
   nicheSignature?: string;
   contentOutputLanguage?: string;
+  creatorPersona?: CreatorOnCameraPersona;
+  gearFormat?: string;
+  activeCreatorDna?: Record<string, unknown> | null;
+  initialTunedEnabled?: boolean;
+  onToggleRadarTuned?: (enabled: boolean) => void;
   initialReelShortcode?: string | null;
   onConsumeInitialReelShortcode?: () => void;
   initialSearchQuery?: string | null;
@@ -275,6 +285,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   targetAudience = '',
   nicheSignature = '',
   contentOutputLanguage = 'English',
+  creatorPersona = 'any',
+  gearFormat = '',
+  activeCreatorDna = null,
+  initialTunedEnabled = true,
+  onToggleRadarTuned,
   initialReelShortcode = null,
   onConsumeInitialReelShortcode,
   initialSearchQuery = null,
@@ -294,6 +309,30 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   isActiveTab = true,
   freshResetNonce = 0,
 }) => {
+  const normalizedCreatorPersona = useMemo(
+    () => normalizeCreatorOnCameraPersona(creatorPersona),
+    [creatorPersona]
+  );
+  const [tunedEnabled, setTunedEnabled] = useState<boolean>(() => initialTunedEnabled !== false);
+  const tunedEnabledRef = useRef<boolean>(tunedEnabled);
+  tunedEnabledRef.current = tunedEnabled;
+  useEffect(() => {
+    const next = initialTunedEnabled !== false;
+    setTunedEnabled(next);
+    tunedEnabledRef.current = next;
+  }, [activeProfileId, initialTunedEnabled]);
+
+  const activeCreatorDnaKey = activeCreatorDna ? JSON.stringify(activeCreatorDna) : '';
+  const effectiveCreatorDnaPayload = useMemo(() => {
+    const parsed = activeCreatorDnaKey
+      ? (JSON.parse(activeCreatorDnaKey) as Record<string, unknown>)
+      : {};
+    if (gearFormat && !parsed.gearFormat) {
+      parsed.gearFormat = gearFormat;
+    }
+    parsed.creatorPersona = normalizedCreatorPersona;
+    return Object.keys(parsed).length > 0 ? parsed : undefined;
+  }, [activeCreatorDnaKey, gearFormat, normalizedCreatorPersona]);
   const effectiveTargetLanguage = useMemo(() => {
     const trimmed = String(contentOutputLanguage || '').trim();
     return trimmed || 'English';
@@ -337,6 +376,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       secondaryNiches: normalizedSecondaryNiches,
       targetAudience: normalizedTargetAudience,
       language: effectiveTargetLanguage,
+      creatorPersona: normalizedCreatorPersona,
     });
   }, [
     nicheSignature,
@@ -344,6 +384,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     normalizedSecondaryNiches,
     normalizedTargetAudience,
     effectiveTargetLanguage,
+    normalizedCreatorPersona,
   ]);
   const canonicalProfileHandle = (activeProfileHandle || '').replace(/^@+/, '').trim();
   const canonicalProfileKeywords = useMemo(() => {
@@ -784,6 +825,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [trainedShortcodes, setTrainedShortcodes] = useState<Record<string, boolean>>({});
   const [trainingShortcodes, setTrainingShortcodes] = useState<Record<string, boolean>>({});
   const [tasteSignalCount, setTasteSignalCount] = useState<number>(0);
+  const [tastePositiveSignalCount, setTastePositiveSignalCount] = useState<number>(0);
+  const [tasteDiagnostics, setTasteDiagnostics] = useState<{
+    tunedMode: 'tuned_65_35' | 'broad_100';
+    personaMatchedCount: number;
+    tasteGuidedCount: number;
+    explorationCount: number;
+  } | null>(null);
   const [tasteSummary, setTasteSummary] = useState<RadarTasteSummary>({
     topFormats: [],
     topAngles: [],
@@ -848,6 +896,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setTrainedShortcodes({});
       setTrainingShortcodes({});
       setTasteSignalCount(0);
+      setTastePositiveSignalCount(0);
+      setTasteDiagnostics(null);
       setTasteSummary({ topFormats: [], topAngles: [], topClusters: [] });
       setLikedVideoIdsMap({});
       setUpdatingTasteMap({});
@@ -909,6 +959,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (cancelled || activeProfileIdRef.current !== targetProfileId) return;
         if (typeof data.signalCount === 'number') {
           setTasteSignalCount(data.signalCount);
+        }
+        if (typeof data.positiveSignalCount === 'number') {
+          setTastePositiveSignalCount(data.positiveSignalCount);
+        } else if (Array.isArray(data.likedVideoIds)) {
+          setTastePositiveSignalCount(data.likedVideoIds.length);
         }
         const rawSummary = data.tasteSummary || data.summary;
         if (rawSummary && typeof rawSummary === 'object') {
@@ -1404,6 +1459,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         debouncedKeyword,
         selectedChannels.join(','),
         sessionSeed,
+        normalizedCreatorPersona,
+        tunedEnabled ? 'tuned' : 'broad',
       ].join('|'),
     [
       activeMode,
@@ -1419,6 +1476,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       debouncedKeyword,
       selectedChannels,
       sessionSeed,
+      normalizedCreatorPersona,
+      tunedEnabled,
     ]
   );
 
@@ -1428,10 +1487,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const buildScopeFilterKey = useCallback(
     (
       _scope: VideoRadarScope,
-      overrides?: { nicheLabel?: string; sort?: ReelsFeedSortOption; format?: VideoRadarFormatFilter }
+      overrides?: {
+        nicheLabel?: string;
+        sort?: ReelsFeedSortOption;
+        format?: VideoRadarFormatFilter;
+        tunedEnabled?: boolean;
+      }
     ) => {
       const effectiveSort = overrides?.sort ?? sortBy;
       const effectiveFmt = overrides?.format ?? selectedFormat;
+      const effectiveTuned = overrides?.tunedEnabled ?? tunedEnabledRef.current;
       const effectiveNiche =
         overrides?.nicheLabel !== undefined
           ? overrides.nicheLabel.trim()
@@ -1453,6 +1518,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         effectiveTargetLanguage,
         sessionSeed,
         effectiveNiche,
+        normalizedCreatorPersona,
+        effectiveTuned ? 'tuned' : 'broad',
       ].join('|');
     },
     [
@@ -1473,6 +1540,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       sessionSeed,
       activeNicheLabel,
       canonicalProfileNiche,
+      normalizedCreatorPersona,
     ]
   );
 
@@ -1495,6 +1563,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     sortBy,
     sessionSeed,
     effectiveTargetLanguage,
+    creatorPersona: normalizedCreatorPersona,
+    gearFormat,
+    creatorDna: effectiveCreatorDnaPayload,
+    tunedEnabled,
     userId,
     queueImpression,
     queueSeenVideoIds,
@@ -1518,6 +1590,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     sortBy,
     sessionSeed,
     effectiveTargetLanguage,
+    creatorPersona: normalizedCreatorPersona,
+    gearFormat,
+    creatorDna: effectiveCreatorDnaPayload,
+    tunedEnabled,
     userId,
     queueImpression,
     queueSeenVideoIds,
@@ -1568,6 +1644,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             targetAudience: ctx.normalizedTargetAudience || undefined,
             dnaKeywords:
               ctx.canonicalProfileKeywords.length > 0 ? ctx.canonicalProfileKeywords : undefined,
+            creatorPersona: ctx.creatorPersona,
+            gearFormat: ctx.gearFormat || undefined,
+            creatorDna: ctx.creatorDna,
+            tunedEnabled: ctx.tunedEnabled,
             page,
             batchSize: 12,
             sort: ctx.sortBy,
@@ -1721,12 +1801,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }
 
   const fetchFeed = useCallback(
-    async (opts?: { silent?: boolean; force?: boolean }) => {
+    async (opts?: { silent?: boolean; force?: boolean; tunedEnabledOverride?: boolean }) => {
+      const effectiveTuned =
+        typeof opts?.tunedEnabledOverride === 'boolean'
+          ? opts.tunedEnabledOverride
+          : tunedEnabledRef.current;
       const qs = buildFeedQueryParams(0, FEED_PAGE_SIZE);
       const targetScope = radarScope;
-      const targetFilterKey = buildScopeFilterKey(targetScope);
+      const targetFilterKey = buildScopeFilterKey(targetScope, { tunedEnabled: effectiveTuned });
       const isFreshFirstDiscovery = activeTab === 'all' && selectedChannels.length === 0;
-      const requestKey = `${isFreshFirstDiscovery ? 'v2-dna' : 'db'}:${qs.toString()}`;
+      const requestKey = `${isFreshFirstDiscovery ? 'v2-dna' : 'db'}:${normalizedCreatorPersona}:${effectiveTuned ? 'tuned' : 'broad'}:${qs.toString()}`;
 
       if (!opts?.force) {
         if (inFlightFeedRef.current?.key === requestKey) {
@@ -1801,6 +1885,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 targetAudience: normalizedTargetAudience || undefined,
                 dnaKeywords:
                   canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+                creatorPersona: normalizedCreatorPersona,
+                gearFormat: gearFormat || undefined,
+                creatorDna: effectiveCreatorDnaPayload,
+                tunedEnabled: effectiveTuned,
                 minViews: parseNumericMinViews(minViews),
                 postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
                 keyword: debouncedKeyword || undefined,
@@ -2090,6 +2178,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       targetAudience: normalizedTargetAudience || undefined,
                       dnaKeywords:
                         canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+                      creatorPersona: normalizedCreatorPersona,
+                      gearFormat: gearFormat || undefined,
+                      creatorDna: effectiveCreatorDnaPayload,
+                      tunedEnabled: effectiveTuned,
                       minViews: parseNumericMinViews(minViews),
                       postedWithinDays:
                         postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
@@ -2213,21 +2305,46 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           if (Array.isArray(data.trackedHandles)) {
             setTrackedHandles(data.trackedHandles as string[]);
           }
-          if (data.taste && typeof data.taste.signalCount === 'number') {
-            setTasteSignalCount(data.taste.signalCount);
-            if (data.taste.summary && typeof data.taste.summary === 'object') {
-              setTasteSummary({
-                topFormats: Array.isArray(data.taste.summary.topFormats)
-                  ? data.taste.summary.topFormats
-                  : [],
-                topAngles: Array.isArray(data.taste.summary.topAngles)
-                  ? data.taste.summary.topAngles
-                  : [],
-                topClusters: Array.isArray(data.taste.summary.topClusters)
-                  ? data.taste.summary.topClusters
-                  : [],
-              });
+          if (data.taste && typeof data.taste === 'object') {
+            if (typeof data.taste.signalCount === 'number') {
+              setTasteSignalCount(data.taste.signalCount);
             }
+            if (typeof data.taste.positiveSignalCount === 'number') {
+              setTastePositiveSignalCount(data.taste.positiveSignalCount);
+            } else if (Array.isArray(data.likedVideoIds)) {
+              setTastePositiveSignalCount(data.likedVideoIds.length);
+            }
+            const flatFormats = Array.isArray(data.taste.topFormats)
+              ? data.taste.topFormats
+              : Array.isArray(data.taste.summary?.topFormats)
+                ? data.taste.summary.topFormats
+                : [];
+            const flatAngles = Array.isArray(data.taste.topAngles)
+              ? data.taste.topAngles
+              : Array.isArray(data.taste.summary?.topAngles)
+                ? data.taste.summary.topAngles
+                : [];
+            const flatClusters = Array.isArray(data.taste.topClusters)
+              ? data.taste.topClusters
+              : Array.isArray(data.taste.summary?.topClusters)
+                ? data.taste.summary.topClusters
+                : [];
+            setTasteSummary({
+              topFormats: flatFormats,
+              topAngles: flatAngles,
+              topClusters: flatClusters,
+            });
+            setTasteDiagnostics({
+              tunedMode: data.taste.tunedMode === 'broad_100' ? 'broad_100' : 'tuned_65_35',
+              personaMatchedCount:
+                typeof data.taste.personaMatchedCount === 'number'
+                  ? data.taste.personaMatchedCount
+                  : 0,
+              tasteGuidedCount:
+                typeof data.taste.tasteGuidedCount === 'number' ? data.taste.tasteGuidedCount : 0,
+              explorationCount:
+                typeof data.taste.explorationCount === 'number' ? data.taste.explorationCount : 0,
+            });
           }
           if (Array.isArray(data.likedVideoIds)) {
             const nextLiked: Record<string, boolean> = {};
@@ -2277,6 +2394,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       debouncedKeyword,
       sortBy,
       effectiveTargetLanguage,
+      normalizedCreatorPersona,
+      gearFormat,
+      effectiveCreatorDnaPayload,
       sessionSeed,
       queueImpression,
       queueSeenVideoIds,
@@ -2848,6 +2968,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         .then((data) => {
           if (!data) return;
           if (typeof data.signalCount === 'number') setTasteSignalCount(data.signalCount);
+          if (typeof data.positiveSignalCount === 'number') {
+            setTastePositiveSignalCount(data.positiveSignalCount);
+          } else if (Array.isArray(data.likedVideoIds)) {
+            setTastePositiveSignalCount(data.likedVideoIds.length);
+          }
           const rawSummary = data.tasteSummary || data.summary;
           if (rawSummary && typeof rawSummary === 'object') {
             setTasteSummary({
@@ -3273,6 +3398,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           targetAudience: normalizedTargetAudience || undefined,
           dnaKeywords:
             canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+          creatorPersona: normalizedCreatorPersona,
+          gearFormat: gearFormat || undefined,
+          creatorDna: effectiveCreatorDnaPayload,
+          tunedEnabled: tunedEnabledRef.current,
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: requestPage,
           batchSize: 12,
@@ -5100,6 +5229,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         targetAudience: normalizedTargetAudience || undefined,
         dnaKeywords:
           canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+        creatorPersona: normalizedCreatorPersona,
+        gearFormat: gearFormat || undefined,
+        creatorDna: effectiveCreatorDnaPayload,
+        tunedEnabled: tunedEnabledRef.current,
         batchSize: 12,
         minViews: effectiveMinViews,
         postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
@@ -5763,6 +5896,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const wasLiked = Boolean(likedVideoIdsMap[canonicalKey]);
       const nextSignal = wasLiked ? 'remove' : 'more_like_this';
       const prevCount = tasteSignalCount;
+      const prevPositiveCount = tastePositiveSignalCount;
 
       setLikedVideoIdsMap((prev) => {
         const next = { ...prev };
@@ -5774,10 +5908,51 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         return next;
       });
       setTasteSignalCount((prev) => (wasLiked ? Math.max(0, prev - 1) : prev + 1));
+      setTastePositiveSignalCount((prev) => (wasLiked ? Math.max(0, prev - 1) : prev + 1));
       setUpdatingTasteMap((prev) => ({ ...prev, [canonicalKey]: true }));
 
       if (!wasLiked) {
         showToast('Noted — tuning your Radar for similar styles');
+        // Gently boost unseen queued items below the clicked card without shifting visible cards
+        setReels((prev) => {
+          const clickedIdx = prev.findIndex(
+            (item) => toCanonicalVideoIdKey(item.shortcode) === canonicalKey
+          );
+          if (clickedIdx < 0 || clickedIdx >= prev.length - 2) return prev;
+          const keepEnd = Math.min(prev.length, Math.max(clickedIdx + 2, 4));
+          const head = prev.slice(0, keepEnd);
+          const tail = prev.slice(keepEnd);
+          if (tail.length < 2) return prev;
+          const targetFormat = String(reel.video_format || '').toLowerCase();
+          const targetHandle = String(reel.creator_handle || '').toLowerCase();
+          const targetClusters = new Set(
+            (Array.isArray(reel.niche_clusters) ? reel.niche_clusters : [])
+              .map((c) => String(c || '').toLowerCase())
+              .filter(Boolean)
+          );
+          const scoreUnseen = (item: GlobalReelItem): number => {
+            let s = 0;
+            if (targetFormat && String(item.video_format || '').toLowerCase() === targetFormat) {
+              s += 2;
+            }
+            if (targetHandle && String(item.creator_handle || '').toLowerCase() === targetHandle) {
+              s += 2;
+            }
+            if (Array.isArray(item.niche_clusters)) {
+              for (const c of item.niche_clusters) {
+                if (targetClusters.has(String(c || '').toLowerCase())) {
+                  s += 1;
+                  break;
+                }
+              }
+            }
+            return s;
+          };
+          const sortedTail = [...tail].sort((a, b) => scoreUnseen(b) - scoreUnseen(a));
+          const merged = [...head, ...sortedTail];
+          reelsRef.current = merged;
+          return merged;
+        });
       }
 
       try {
@@ -5793,6 +5968,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               caption: reel.caption,
               creator_handle: reel.creator_handle,
               video_format: reel.video_format,
+              duration_sec: reel.duration_sec,
+              niche_clusters: reel.niche_clusters,
               niche_tags: reel.niche_tags,
               search_tags: reel.search_tags,
               trend_keywords: reel.trend_keywords,
@@ -5806,6 +5983,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (activeProfileIdRef.current !== targetProfileId) return;
         if (typeof data.signalCount === 'number') {
           setTasteSignalCount(data.signalCount);
+        }
+        if (typeof data.positiveSignalCount === 'number') {
+          setTastePositiveSignalCount(data.positiveSignalCount);
+        } else if (Array.isArray(data.likedVideoIds)) {
+          setTastePositiveSignalCount(data.likedVideoIds.length);
         }
         const rawSummary = data.tasteSummary || data.summary;
         if (rawSummary && typeof rawSummary === 'object') {
@@ -5835,6 +6017,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             return next;
           });
           setTasteSignalCount(prevCount);
+          setTastePositiveSignalCount(prevPositiveCount);
           showToast(
             err instanceof Error ? err.message : 'Could not update Radar taste feedback.'
           );
@@ -5847,7 +6030,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
       }
     },
-    [activeProfileId, likedVideoIdsMap, tasteSignalCount, showToast]
+    [activeProfileId, likedVideoIdsMap, tasteSignalCount, tastePositiveSignalCount, showToast]
   );
 
   // Stable card-level callbacks so React.memo on VideoRadarCard never re-renders cards when footer loading toggles
@@ -5882,6 +6065,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (activeProfileIdRef.current !== targetProfileId) return;
       setLikedVideoIdsMap({});
       setTasteSignalCount(0);
+      setTastePositiveSignalCount(0);
+      setTasteDiagnostics(null);
       setTasteSummary({ topFormats: [], topAngles: [], topClusters: [] });
       setShowTunedPopover(false);
       scopeCoordinatorRef.current.invalidateAll();
@@ -5896,6 +6081,26 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setIsResettingTaste(false);
     }
   }, [activeProfileId, activeTab, activeMode, fetchFeed, showToast]);
+
+  const handleToggleTunedMode = useCallback(() => {
+    const nextEnabled = !tunedEnabledRef.current;
+    tunedEnabledRef.current = nextEnabled;
+    setTunedEnabled(nextEnabled);
+    onToggleRadarTuned?.(nextEnabled);
+    scopeCoordinatorRef.current.invalidateAll();
+    lastCompletedFeedRef.current = null;
+    void resetRadarSessionQueueKey(activeQueueKeyRef.current, {
+      profileId: activeProfileId || 'default',
+    }).catch(() => undefined);
+    showToast(
+      nextEnabled
+        ? 'Tuned ON — 65% tailored to your Persona & likes + 35% broad discovery'
+        : 'Tuned OFF — showing 100% broad niche outliers'
+    );
+    if (activeTab === 'all' && activeMode === 'feed') {
+      void fetchFeed({ force: false, tunedEnabledOverride: nextEnabled });
+    }
+  }, [activeProfileId, activeTab, activeMode, fetchFeed, onToggleRadarTuned, showToast]);
 
   const handleSkipReel = useCallback(
     async (e: React.MouseEvent, reel: GlobalReelItem) => {
@@ -5941,6 +6146,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               caption: reel.caption,
               creator_handle: reel.creator_handle,
               video_format: reel.video_format,
+              duration_sec: reel.duration_sec,
+              niche_clusters: reel.niche_clusters,
               niche_tags: reel.niche_tags,
               search_tags: reel.search_tags,
               trend_keywords: reel.trend_keywords,
@@ -5951,6 +6158,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (res.ok && data.ok && activeProfileIdRef.current === targetProfileId) {
           if (typeof data.signalCount === 'number') {
             setTasteSignalCount(data.signalCount);
+          }
+          if (typeof data.positiveSignalCount === 'number') {
+            setTastePositiveSignalCount(data.positiveSignalCount);
           }
           const rawSummary = data.tasteSummary || data.summary;
           if (rawSummary && typeof rawSummary === 'object') {
@@ -6118,116 +6328,201 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {tasteSignalCount > 0 && (
-                  <div ref={tunedPopoverRef} className="relative z-30">
-                    <button
-                      type="button"
-                      data-testid="videoradar-tuned-pill"
-                      aria-expanded={showTunedPopover}
-                      onClick={() => setShowTunedPopover((prev) => !prev)}
-                      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        showTunedPopover
-                          ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#FDE3C2]'
-                          : 'bg-[#123138]/90 border-[#1D4D57] text-[#F3F5F7] hover:border-[#E89D3C]/70 hover:text-[#FDE3C2]'
-                      }`}
-                    >
-                      <span className="text-[#E89D3C]">✦</span>
-                      <span>Tuned ({tasteSignalCount})</span>
-                    </button>
-
-                    {showTunedPopover && (
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
+                {(normalizedCreatorPersona !== 'any' || tastePositiveSignalCount > 0) && (() => {
+                  const personaOption = CREATOR_ON_CAMERA_PERSONA_OPTIONS.find(
+                    (opt) => opt.id === normalizedCreatorPersona
+                  );
+                  const personaShortLabel =
+                    normalizedCreatorPersona !== 'any' ? personaOption?.shortLabel || normalizedCreatorPersona : null;
+                  const toggleSummaryParts: string[] = [];
+                  if (personaShortLabel) toggleSummaryParts.push(personaShortLabel);
+                  if (tastePositiveSignalCount > 0) toggleSummaryParts.push(`${tastePositiveSignalCount}`);
+                  return (
+                    <div ref={tunedPopoverRef} className="relative z-30 inline-flex items-center">
                       <div
-                        data-testid="videoradar-tuned-popover"
-                        className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-[300px] sm:w-[320px] max-w-[calc(100vw-2rem)] rounded-[12px] border border-[#222B35] bg-[#13181E] p-3.5 shadow-2xl z-40"
+                        className={`inline-flex items-center rounded-full border overflow-hidden transition-colors ${
+                          tunedEnabled
+                            ? 'bg-[#123138]/90 border-[#1D4D57]'
+                            : 'bg-[#141920] border-[#26303B]'
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
-                          <div className="min-w-0">
-                            <p className="font-body text-[12px] font-semibold text-[#F3F5F7]">
-                              Radar Taste Tuning
-                            </p>
-                            <p className="font-mono text-[10px] text-[#8D99A6]">
-                              {tasteSignalCount} signal{tasteSignalCount === 1 ? '' : 's'} active
+                        <button
+                          type="button"
+                          data-testid="videoradar-tuned-toggle"
+                          aria-pressed={tunedEnabled}
+                          onClick={handleToggleTunedMode}
+                          title={
+                            tunedEnabled
+                              ? 'Tuned ON (65% Persona & Likes / 35% Broad Discovery). Click to switch to 100% Broad.'
+                              : 'Tuned OFF (100% Broad Discovery). Click to re-enable 65/35 Tuned blend.'
+                          }
+                          className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-3 font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            tunedEnabled
+                              ? 'text-[#F3F5F7] hover:text-[#FDE3C2]'
+                              : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                          }`}
+                        >
+                          <span className={tunedEnabled ? 'text-[#E89D3C]' : 'text-[#64748B]'}>
+                            ✦
+                          </span>
+                          <span>
+                            {tunedEnabled
+                              ? toggleSummaryParts.length > 0
+                                ? `Tuned · ${toggleSummaryParts.join(' · ')}`
+                                : 'Tuned · 65/35'
+                              : 'Broad · 100%'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="videoradar-tuned-pill"
+                          aria-expanded={showTunedPopover}
+                          aria-label="Tuning details and reset"
+                          onClick={() => setShowTunedPopover((prev) => !prev)}
+                          className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[32px] border-l transition-colors cursor-pointer ${
+                            tunedEnabled
+                              ? 'border-[#1D4D57] text-[#9BBAC0] hover:text-[#FDE3C2]'
+                              : 'border-[#26303B] text-[#8D99A6] hover:text-[#F3F5F7]'
+                          } ${showTunedPopover ? 'bg-[#E89D3C]/20 text-[#FDE3C2]' : ''}`}
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {showTunedPopover && (
+                        <div
+                          data-testid="videoradar-tuned-popover"
+                          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[300px] sm:w-[328px] max-w-[calc(100vw-2rem)] rounded-[12px] border border-[#222B35] bg-[#13181E] p-3.5 shadow-2xl z-40"
+                        >
+                          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                            <div className="min-w-0">
+                              <p className="font-body text-[12px] font-semibold text-[#F3F5F7]">
+                                {tunedEnabled ? 'Tuned Feed (65/35)' : 'Broad Discovery (100%)'}
+                              </p>
+                              <p className="font-mono text-[10px] text-[#8D99A6]">
+                                {tunedEnabled
+                                  ? `${tastePositiveSignalCount} liked signal${tastePositiveSignalCount === 1 ? '' : 's'}${personaShortLabel ? ` · ${personaShortLabel} persona` : ''}`
+                                  : 'Personalization paused — pure niche outliers'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowTunedPopover(false)}
+                              aria-label="Close taste popover"
+                              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] -mr-2 -mt-1.5 sm:mr-0 sm:mt-0 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="py-2.5 space-y-2.5">
+                            {personaShortLabel && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6]">
+                                  On-Camera Persona
+                                </span>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E89D3C]/15 border border-[#E89D3C]/40 font-mono text-[10px] text-[#FDE3C2]">
+                                  {personaOption?.label || personaShortLabel}
+                                </span>
+                              </div>
+                            )}
+
+                            {tasteDiagnostics && tunedEnabled && (
+                              <div className="rounded-[8px] bg-[#0F1419] border border-white/[0.06] px-2.5 py-2 flex items-center justify-between gap-2 font-mono text-[10px] text-[#9BBAC0]">
+                                <span>
+                                  Tuned slots: {tasteDiagnostics.tasteGuidedCount}
+                                </span>
+                                <span>
+                                  Broad slots: {tasteDiagnostics.explorationCount}
+                                </span>
+                              </div>
+                            )}
+
+                            {tasteSummary.topFormats.length > 0 && (
+                              <div>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
+                                  Prioritized Formats
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {tasteSummary.topFormats.map((fmt) => {
+                                    const label = getVideoRadarFormatMeta(fmt)?.shortLabel || fmt;
+                                    return (
+                                      <span
+                                        key={fmt}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B232C] border border-[#2A3542] font-mono text-[10px] text-[#F3F5F7]"
+                                      >
+                                        {label}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
+                            {(tasteSummary.topAngles.length > 0 || tasteSummary.topClusters.length > 0) && (
+                              <div>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
+                                  Learned Angles & Themes
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {[...tasteSummary.topAngles, ...tasteSummary.topClusters]
+                                    .filter((v, idx, arr) => arr.indexOf(v) === idx)
+                                    .slice(0, 5)
+                                    .map((item) => (
+                                      <span
+                                        key={item}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#123138]/80 border border-[#1D4D57] font-mono text-[10px] text-[#CBE7EC]"
+                                      >
+                                        {item}
+                                      </span>
+                                    ))}
+                                </div>
+                              </div>
+                            )}
+
+                            <p className="font-body text-[11px] leading-relaxed text-[#8D99A6]">
+                              {tunedEnabled
+                                ? '65% tailored to your Persona & likes, blended with 35% broad outlier discovery so you never miss breakout formats.'
+                                : 'Currently viewing 100% broad niche outliers with zero persona or taste skew.'}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowTunedPopover(false)}
-                            aria-label="Close taste popover"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
 
-                        <div className="py-2.5 space-y-2.5">
-                          {tasteSummary.topFormats.length > 0 && (
-                            <div>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
-                                Prioritized Formats
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {tasteSummary.topFormats.map((fmt) => {
-                                  const label = getVideoRadarFormatMeta(fmt)?.shortLabel || fmt;
-                                  return (
-                                    <span
-                                      key={fmt}
-                                      className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B232C] border border-[#2A3542] font-mono text-[10px] text-[#F3F5F7]"
-                                    >
-                                      {label}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
+                          <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              data-testid="videoradar-tuned-popover-toggle"
+                              onClick={() => {
+                                handleToggleTunedMode();
+                                setShowTunedPopover(false);
+                              }}
+                              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-white/[0.12] bg-[#1A212B] hover:bg-[#232C39] text-[#F3F5F7] font-body text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              <span>{tunedEnabled ? 'Switch to 100% Broad' : 'Turn Tuned 65/35 ON'}</span>
+                            </button>
 
-                          {(tasteSummary.topAngles.length > 0 || tasteSummary.topClusters.length > 0) && (
-                            <div>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
-                                Learned Angles & Themes
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {[...tasteSummary.topAngles, ...tasteSummary.topClusters]
-                                  .filter((v, idx, arr) => arr.indexOf(v) === idx)
-                                  .slice(0, 5)
-                                  .map((item) => (
-                                    <span
-                                      key={item}
-                                      className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#123138]/80 border border-[#1D4D57] font-mono text-[10px] text-[#CBE7EC]"
-                                    >
-                                      {item}
-                                    </span>
-                                  ))}
-                              </div>
-                            </div>
-                          )}
-
-                          <p className="font-body text-[11px] leading-relaxed text-[#8D99A6]">
-                            Blended with broad exploration so your feed stays diverse.
-                          </p>
-                        </div>
-
-                        <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            data-testid="videoradar-reset-taste-btn"
-                            disabled={isResettingTaste}
-                            onClick={() => void handleResetTaste()}
-                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                          >
-                            {isResettingTaste ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <RotateCcw className="w-3 h-3" />
+                            {tasteSignalCount > 0 && (
+                              <button
+                                type="button"
+                                data-testid="videoradar-reset-taste-btn"
+                                disabled={isResettingTaste}
+                                onClick={() => void handleResetTaste()}
+                                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                              >
+                                {isResettingTaste ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="w-3 h-3" />
+                                )}
+                                <span>{isResettingTaste ? 'Resetting...' : 'Reset Taste'}</span>
+                              </button>
                             )}
-                            <span>{isResettingTaste ? 'Resetting...' : 'Reset Taste'}</span>
-                          </button>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div
                   data-testid="videoradar-scope-switcher"
@@ -6759,7 +7054,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           savedTopics={savedTopics}
           primaryNicheLabel={radarStatus?.nicheLabel || ''}
           displayedCreators={displayedCreators}
-          tasteSignalCount={tasteSignalCount}
+          tasteSignalCount={tastePositiveSignalCount}
           tasteSummary={tasteSummary}
           isResettingTaste={isResettingTaste}
           isBatchingMore={isBatchingMore}

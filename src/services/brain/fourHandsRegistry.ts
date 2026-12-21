@@ -3805,14 +3805,25 @@ export async function executeFourHandsToolCall(
     try {
       let existingFeedback: Record<string, unknown> | null = null;
       if (supabase) {
-        const { data: prevFb } = await supabase
+        const canonicalLookup = await supabase
           .from('user_radar_feedback')
           .select('*')
           .eq('user_id', userId)
           .eq('profile_id', profileId)
-          .eq('video_id', shortcode)
+          .eq('shortcode', shortcode)
           .maybeSingle();
-        existingFeedback = (prevFb as Record<string, unknown>) || null;
+        if (!canonicalLookup.error) {
+          existingFeedback = (canonicalLookup.data as Record<string, unknown>) || null;
+        } else {
+          const legacyLookup = await supabase
+            .from('user_radar_feedback')
+            .select('*')
+            .eq('user_id', userId)
+            .eq('profile_id', profileId)
+            .eq('video_id', shortcode)
+            .maybeSingle();
+          existingFeedback = (legacyLookup.data as Record<string, unknown>) || null;
+        }
       }
 
       await recordFeedbackFn({
@@ -3841,13 +3852,13 @@ export async function executeFourHandsToolCall(
         toolName,
         targetTable: 'user_radar_feedback',
         targetId: shortcode,
-        targetKeyJson: { profile_id: profileId, video_id: shortcode },
+        targetKeyJson: { profile_id: profileId, shortcode },
         operation: existingFeedback ? 'update' : 'insert',
         preImageJson: existingFeedback,
         postImageJson: {
           user_id: userId,
           profile_id: profileId,
-          video_id: shortcode,
+          shortcode,
           signal,
         },
       });

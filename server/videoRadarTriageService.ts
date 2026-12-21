@@ -46,6 +46,53 @@ export const ALLOWED_TRIAGE_LANGUAGES: readonly TriageDetectedLanguage[] = [
 
 const ALLOWED_TRIAGE_LANGUAGE_SET = new Set<string>(ALLOWED_TRIAGE_LANGUAGES);
 
+export type TriagePresenterPersona =
+  | 'female'
+  | 'male'
+  | 'couple'
+  | 'faceless'
+  | 'group'
+  | 'unknown';
+
+export const ALLOWED_TRIAGE_PRESENTER_PERSONAS: readonly TriagePresenterPersona[] = [
+  'female',
+  'male',
+  'couple',
+  'faceless',
+  'group',
+  'unknown',
+] as const;
+
+const ALLOWED_TRIAGE_PRESENTER_PERSONA_SET = new Set<string>(ALLOWED_TRIAGE_PRESENTER_PERSONAS);
+
+export function normalizeTriagePresenterPersona(raw: unknown): TriagePresenterPersona {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase();
+  if (ALLOWED_TRIAGE_PRESENTER_PERSONA_SET.has(s)) {
+    return s as TriagePresenterPersona;
+  }
+  if (s === 'woman' || s === 'girl' || s === 'mom') return 'female';
+  if (s === 'man' || s === 'guy' || s === 'dad') return 'male';
+  if (s === 'duo' || s === 'pair' || s === 'husband_wife' || s === 'couple_duo') return 'couple';
+  if (s === 'brand' || s === 'faceless_brand' || s === 'text_only') return 'faceless';
+  return 'unknown';
+}
+
+export function evaluatePersonaFit(
+  detectedPersona: TriagePresenterPersona | null | undefined,
+  targetPersona: string | null | undefined
+): 'match' | 'neutral' | 'mismatch' {
+  const target = String(targetPersona || 'any').trim().toLowerCase();
+  if (!target || target === 'any') return 'neutral';
+  const detected = normalizeTriagePresenterPersona(detectedPersona);
+  if (detected === 'unknown') return 'neutral';
+  if (detected === target) return 'match';
+  if (detected === 'group') return 'neutral';
+  if (detected === 'couple' && (target === 'female' || target === 'male')) return 'neutral';
+  return 'mismatch';
+}
+
 export interface TriageReelInput {
   shortcode: string;
   username?: string | null;
@@ -74,6 +121,7 @@ export interface RawTriageModelItem {
   detectedLanguage: TriageDetectedLanguage;
   isSpamOrBait: boolean;
   canonicalFormat: VideoRadarFormatId;
+  presenterPersona?: TriagePresenterPersona;
 }
 
 export interface TriageReelDecision extends RawTriageModelItem {
@@ -86,6 +134,7 @@ export interface ParsedTriageTags {
   relevanceScore: number | null;
   detectedLanguage: TriageDetectedLanguage | null;
   isSpamOrBait: boolean | null;
+  presenterPersona: TriagePresenterPersona | null;
   isTriaged: boolean;
 }
 
@@ -143,6 +192,8 @@ export interface CandidateCreatorVerificationDecision {
   relevanceScore: number;
   detectedLanguage: TriageDetectedLanguage;
   isSpamOrBait: boolean;
+  presenterPersona?: TriagePresenterPersona;
+  personaFit?: 'match' | 'neutral' | 'mismatch';
   rejectReason?: 'low_relevance' | 'spam_or_bait' | 'language_mismatch';
   source: 'ai_flash_lite' | 'deterministic_fallback';
 }
@@ -150,6 +201,7 @@ export interface CandidateCreatorVerificationDecision {
 const LANG_TAG_PREFIX = 'lang:';
 const REL_TAG_PREFIX = 'rel:';
 const SPAM_TAG_PREFIX = 'spam:';
+export const PRESENTER_TAG_PREFIX = 'presenter:';
 
 // ============================================================================
 // 1. MULTI-PILLAR SPLITTING & LANGUAGE NORMALIZATION
@@ -317,6 +369,19 @@ export function isSocialMediaMarketingNiche(pillars: string[]): boolean {
 // 2. PERSISTED TAG READ / WRITE HELPERS ($0 REPEAT COST)
 // ============================================================================
 
+export function extractPresenterPersonaFromTags(
+  tags?: string[] | null
+): TriagePresenterPersona | null {
+  if (!Array.isArray(tags) || tags.length === 0) return null;
+  for (const raw of tags) {
+    const t = String(raw || '').trim().toLowerCase();
+    if (t.startsWith(PRESENTER_TAG_PREFIX)) {
+      return normalizeTriagePresenterPersona(t.slice(PRESENTER_TAG_PREFIX.length));
+    }
+  }
+  return null;
+}
+
 export function extractTriageMetadataFromTags(
   tags?: string[] | null
 ): ParsedTriageTags {
@@ -325,12 +390,14 @@ export function extractTriageMetadataFromTags(
       relevanceScore: null,
       detectedLanguage: null,
       isSpamOrBait: null,
+      presenterPersona: null,
       isTriaged: false,
     };
   }
   let relevanceScore: number | null = null;
   let detectedLanguage: TriageDetectedLanguage | null = null;
   let isSpamOrBait: boolean | null = null;
+  let presenterPersona: TriagePresenterPersona | null = null;
 
   for (const raw of tags) {
     const t = String(raw || '').trim().toLowerCase();
@@ -346,6 +413,8 @@ export function extractTriageMetadataFromTags(
       isSpamOrBait = true;
     } else if (t === 'spam:false' || t === 'spam:0') {
       isSpamOrBait = false;
+    } else if (t.startsWith(PRESENTER_TAG_PREFIX)) {
+      presenterPersona = normalizeTriagePresenterPersona(t.slice(PRESENTER_TAG_PREFIX.length));
     }
   }
 
@@ -353,6 +422,7 @@ export function extractTriageMetadataFromTags(
     relevanceScore,
     detectedLanguage,
     isSpamOrBait,
+    presenterPersona,
     isTriaged: relevanceScore !== null && detectedLanguage !== null,
   };
 }
@@ -367,7 +437,7 @@ export function attachTriageTagsToSearchTags(
   existingTags: string[] | null | undefined,
   decision: Pick<
     RawTriageModelItem,
-    'relevanceScore' | 'detectedLanguage' | 'isSpamOrBait' | 'canonicalFormat'
+    'relevanceScore' | 'detectedLanguage' | 'isSpamOrBait' | 'canonicalFormat' | 'presenterPersona'
   >
 ): string[] {
   const cleaned = (Array.isArray(existingTags) ? existingTags : []).filter((tag) => {
@@ -376,7 +446,8 @@ export function attachTriageTagsToSearchTags(
       lower.length > 0 &&
       !lower.startsWith(LANG_TAG_PREFIX) &&
       !lower.startsWith(REL_TAG_PREFIX) &&
-      !lower.startsWith(SPAM_TAG_PREFIX)
+      !lower.startsWith(SPAM_TAG_PREFIX) &&
+      !lower.startsWith(PRESENTER_TAG_PREFIX)
     );
   });
 
@@ -386,6 +457,8 @@ export function attachTriageTagsToSearchTags(
   if (decision.isSpamOrBait) {
     cleaned.push('spam:true');
   }
+  const normalizedPresenter = normalizeTriagePresenterPersona(decision.presenterPersona);
+  cleaned.push(`${PRESENTER_TAG_PREFIX}${normalizedPresenter}`);
 
   return attachCachedFormatsToSearchTags(cleaned, {
     primaryFormat: decision.canonicalFormat,
@@ -1023,12 +1096,15 @@ export function evaluateDeterministicReelTriage(
     }
   }
 
+  const inferredPresenter = inferDeterministicPresenterPersona(reel, canonicalFormat);
+
   const decision: RawTriageModelItem = {
     shortcode: reel.shortcode,
     relevanceScore,
     detectedLanguage,
     isSpamOrBait: false,
     canonicalFormat,
+    presenterPersona: inferredPresenter,
   };
   const admission = evaluateTriageAdmission(decision, options.targetLanguage);
   return {
@@ -1036,6 +1112,38 @@ export function evaluateDeterministicReelTriage(
     ...admission,
     source: 'deterministic_fallback',
   };
+}
+
+function inferDeterministicPresenterPersona(
+  reel: TriageReelInput,
+  canonicalFormat: VideoRadarFormatId
+): TriagePresenterPersona {
+  const existing = extractPresenterPersonaFromTags(reel.search_tags);
+  if (existing && existing !== 'unknown') return existing;
+  const hay = [reel.username, reel.creatorFullName, reel.creatorBio, reel.title, reel.caption]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  if (
+    /\b(couple|couples|husband\s+and\s+wife|wife\s+and\s+husband|boyfriend|girlfriend|married\s+life|date\s+night\s+with\s+my|relationship\s+duo)\b/i.test(
+      hay
+    )
+  ) {
+    return 'couple';
+  }
+  if (
+    /\b(faceless|theme\s+page|official\s+brand|official\s+store|brand\s+account)\b/i.test(hay) ||
+    (canonicalFormat === 'voiceover_broll' && /\b(no\s+face|stock\s+footage|b-?roll\s+only)\b/i.test(hay))
+  ) {
+    return 'faceless';
+  }
+  if (/\b(she\/her|female\s+founder|mom\s+of|woman\s+creator|beauty\s+girl|girl\s+math|grwm|mama\s+life)\b/i.test(hay)) {
+    return 'female';
+  }
+  if (/\b(he\/him|dad\s+of|menswear|barber\s+life|guys\s+night)\b/i.test(hay)) {
+    return 'male';
+  }
+  return 'unknown';
 }
 
 // ============================================================================
@@ -1061,6 +1169,10 @@ const TRIAGE_RESPONSE_SCHEMA = {
             type: Type.STRING,
             enum: [...CANONICAL_VIDEO_RADAR_FORMAT_IDS],
           },
+          presenterPersona: {
+            type: Type.STRING,
+            enum: [...ALLOWED_TRIAGE_PRESENTER_PERSONAS],
+          },
         },
         required: [
           'shortcode',
@@ -1068,6 +1180,7 @@ const TRIAGE_RESPONSE_SCHEMA = {
           'detectedLanguage',
           'isSpamOrBait',
           'canonicalFormat',
+          'presenterPersona',
         ],
       },
     },
@@ -1090,8 +1203,8 @@ function buildFlashLiteTriagePrompt(payload: TriageModelCallerPayload): string {
     '',
     'SCORING RULES (be ruthless against spam, keyword collisions, and wrong-language accounts):',
     '1. relevanceScore (0-100):',
-    '   - 75-100: Genuine practitioner craft, tutorial, breakdown, showcase, or insight in at least one target pillar.',
-    '   - 40-64: Tangentially adjacent or vague lifestyle fluff with weak craft value.',
+    '   - 75-100: Genuine practitioner craft, tutorial, breakdown, routine, showcase, or insight in at least one target pillar.',
+    '   - 40-64: Tangentially adjacent or vague fluff with weak audience value.',
     '   - 0-25: Off-topic clickbait, homonym/keyword collisions (e.g. "Black Magic" occult/astrology/spells for filmmaking; random meme using a gear hashtag), local shop/showroom promos, or unrelated high-view viral reposts.',
     isSmm
       ? '   - Note: Target niche includes Social Media Marketing, so substantive IG/content growth breakdowns ARE relevant.'
@@ -1103,6 +1216,7 @@ function buildFlashLiteTriagePrompt(payload: TriageModelCallerPayload): string {
     '   - Allowed values ONLY: en, de, es, fr, ro, pt, hi, hinglish, id, ar, other.',
     '3. isSpamOrBait: true for spam, engagement bait, generic IG-SEO bait (unless SMM niche), local shop DM-for-price promos, occult/astrology spam, or meaningless repost memes.',
     `4. canonicalFormat: pick the single best match from: ${CANONICAL_VIDEO_RADAR_FORMAT_IDS.join(', ')}.`,
+    '5. presenterPersona: infer from username, creatorBio, caption, and transcript who presents on camera: "female", "male", "couple", "faceless", "group", or "unknown". Return "unknown" if genuinely unclear—never guess wildly.',
     '',
     'Return ONLY valid JSON matching the schema with one item per candidate shortcode.',
     '',
@@ -1127,7 +1241,7 @@ async function defaultFlashLiteModelCaller(
         responseMimeType: 'application/json',
         responseSchema: TRIAGE_RESPONSE_SCHEMA,
         temperature: 0.1,
-        maxOutputTokens: Math.min(4096, Math.max(1024, payload.candidates.length * 110)),
+        maxOutputTokens: Math.min(4096, Math.max(1024, payload.candidates.length * 125)),
       },
     },
   });
@@ -1169,12 +1283,14 @@ async function defaultFlashLiteModelCaller(
     const normFmt = normalizeVideoRadarFormat(rec.canonicalFormat);
     const canonicalFormat: VideoRadarFormatId =
       normFmt === 'all' ? 'talking_head' : normFmt;
+    const presenterPersona = normalizeTriagePresenterPersona(rec.presenterPersona);
     results.push({
       shortcode,
       relevanceScore,
       detectedLanguage,
       isSpamOrBait,
       canonicalFormat,
+      presenterPersona,
     });
   }
   return results;
@@ -1259,6 +1375,7 @@ export async function triageReelsBatch(
           detectedLanguage: mergedLang,
           isSpamOrBait: mergedSpam,
           canonicalFormat,
+          presenterPersona: cached.presenterPersona ?? det.presenterPersona ?? 'unknown',
           ...admission,
           source: 'cached_tags',
         };
@@ -1337,6 +1454,10 @@ export async function triageReelsBatch(
           detectedLanguage: effectiveLang,
           isSpamOrBait: effectiveSpam,
           canonicalFormat: ai.canonicalFormat,
+          presenterPersona:
+            ai.presenterPersona && ai.presenterPersona !== 'unknown'
+              ? normalizeTriagePresenterPersona(ai.presenterPersona)
+              : det.presenterPersona ?? 'unknown',
           ...admission,
           source: 'ai_flash_lite',
         };
@@ -1376,6 +1497,7 @@ export async function verifyCandidateCreatorsBatch(
   options: {
     targetNichePillars: string[];
     targetLanguage?: string | null;
+    creatorPersona?: string | null;
     modelCaller?: TriageModelCaller;
     deterministicOnly?: boolean;
   }
@@ -1419,16 +1541,21 @@ export async function verifyCandidateCreatorsBatch(
         relevanceScore: 0,
         detectedLanguage: 'other',
         isSpamOrBait: false,
+        presenterPersona: 'unknown',
+        personaFit: evaluatePersonaFit('unknown', options.creatorPersona),
         rejectReason: 'low_relevance',
         source: 'deterministic_fallback',
       };
     }
+    const presenterPersona = normalizeTriagePresenterPersona(decision.presenterPersona);
     return {
       handle: c.handle,
       admitted: decision.admitted,
       relevanceScore: decision.relevanceScore,
       detectedLanguage: decision.detectedLanguage,
       isSpamOrBait: decision.isSpamOrBait,
+      presenterPersona,
+      personaFit: evaluatePersonaFit(presenterPersona, options.creatorPersona),
       rejectReason: decision.rejectReason,
       source:
         decision.source === 'ai_flash_lite' ? 'ai_flash_lite' : 'deterministic_fallback',

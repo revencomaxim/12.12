@@ -2,8 +2,10 @@ import {
   DEFAULT_CREATOR_PERSONALIZATION,
   EDITING_SOFTWARE_OPTIONS,
   WEEKDAY_CODES,
+  normalizeCreatorOnCameraPersona,
   type ActivePlatformId,
   type CoachingStyle,
+  type CreatorOnCameraPersona,
   type CreatorPersonalization,
   type CreatorProfileCollection,
   type CreatorProfileRecord,
@@ -347,6 +349,10 @@ export function hydratePersonalization(
     ? (aiWs.defaultStartPage as DefaultStartPageId)
     : DEFAULT_CREATOR_PERSONALIZATION.aiWorkspace.defaultStartPage;
 
+  const creatorPersona: CreatorOnCameraPersona = normalizeCreatorOnCameraPersona(
+    idVoice.creatorPersona ?? obj.creatorPersona
+  );
+
   return {
     identityVoice: {
       tabooWords: sanitizeTabooWords(idVoice.tabooWords),
@@ -354,6 +360,7 @@ export function hydratePersonalization(
       contentOutputLanguage:
         clampStr(idVoice.contentOutputLanguage, 40) ||
         DEFAULT_CREATOR_PERSONALIZATION.identityVoice.contentOutputLanguage,
+      creatorPersona,
     },
     gearFormat: {
       cameraBody: seedCam,
@@ -406,6 +413,9 @@ export function hydratePersonalization(
           ? aiWs.autoReferencePulseWinners
           : true,
       defaultStartPage,
+      ...(typeof aiWs.radarTunedEnabled === 'boolean'
+        ? { radarTunedEnabled: aiWs.radarTunedEnabled }
+        : {}),
       ...(Array.isArray(aiWs.dislikedFormats)
         ? { dislikedFormats: sanitizeTabooWords(aiWs.dislikedFormats).slice(0, 20) }
         : {}),

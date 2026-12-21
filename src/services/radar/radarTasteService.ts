@@ -19,6 +19,7 @@ export interface ExtractedReelTasteFeatures {
   keywords: string[];
   durationBucket: RadarDurationBucket | null;
   creatorHandle: string;
+  presenterPersona?: string | null;
 }
 
 export interface RadarTasteSummary {
@@ -33,6 +34,8 @@ export interface RadarTasteVector {
   keywords: Record<string, number>;
   durations: Record<string, number>;
   creators: Record<string, number>;
+  personas?: Record<string, number>;
+  lastResetAt?: string | null;
   summary: RadarTasteSummary;
 }
 
@@ -40,6 +43,8 @@ export interface RadarTasteProfile {
   userId: string;
   profileId: string;
   signalCount: number;
+  positiveSignalCount: number;
+  negativeSignalCount: number;
   moreLikeThisCount: number;
   lessLikeThisCount: number;
   tasteVector: RadarTasteVector;
@@ -54,8 +59,10 @@ export interface RadarTasteFeedbackRow {
   user_id: string;
   profile_id: string;
   video_id: string;
+  shortcode?: string;
   signal: ActiveRadarFeedbackSignal;
   features?: Partial<ExtractedReelTasteFeatures> | Record<string, unknown> | null;
+  features_json?: Partial<ExtractedReelTasteFeatures> | Record<string, unknown> | null;
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -66,6 +73,8 @@ export interface RadarTasteFeedbackResult {
   signal: RadarFeedbackSignal;
   activeSignal: ActiveRadarFeedbackSignal | null;
   signalCount: number;
+  positiveSignalCount: number;
+  negativeSignalCount: number;
   tasteSummary: RadarTasteSummary;
   likedVideoIds: string[];
   profile: RadarTasteProfile;
@@ -85,6 +94,8 @@ export interface ReelTasteMetadataInput extends ClassifiableReelLike {
   duration_sec?: number | null;
   video_duration?: number | null;
   video_duration_sec?: number | null;
+  presenterPersona?: string | null;
+  presenter_persona?: string | null;
 }
 
 const HALF_LIFE_DAYS = 14;
@@ -96,7 +107,9 @@ const MAX_AXIS_FORMAT_KEYS = 15;
 const MAX_AXIS_CLUSTER_KEYS = 20;
 const MAX_AXIS_KEYWORD_KEYS = 20;
 const MAX_AXIS_CREATOR_KEYS = 20;
+const MAX_AXIS_PERSONA_KEYS = 6;
 const CREATOR_AXIS_HARD_CAP = 0.15;
+export const CREATOR_AXIS_POOL_A_BOOST_SHARE = 0.25;
 const MORE_LIKE_THIS_WEIGHT = 1.0;
 const LESS_LIKE_THIS_WEIGHT = -0.35;
 
@@ -161,8 +174,63 @@ function isMissingTasteTableError(err: unknown): boolean {
     code === '42P01' ||
     code === 'PGRST205' ||
     ((msg.includes('user_radar_feedback') || msg.includes('user_radar_taste')) &&
-      (msg.includes('does not exist') || msg.includes('schema cache')))
+      (msg.includes('does not exist') || msg.includes('schema cache')) &&
+      !msg.includes('column'))
   );
+}
+
+function isMissingTasteColumnError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; message?: unknown };
+  const code = String(rec.code || '').trim();
+  const msg = String(rec.message || '').toLowerCase();
+  if (code === '42703' || code === 'PGRST204') return true;
+  if (
+    msg.includes('column') &&
+    (msg.includes('does not exist') || msg.includes('could not find')) &&
+    (msg.includes('shortcode') ||
+      msg.includes('features_json') ||
+      msg.includes('taste_vector_json') ||
+      msg.includes('video_id') ||
+      msg.includes('taste_vector') ||
+      msg.includes('last_reset_at'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function normalizeDbFeedbackRow(
+  raw: Record<string, unknown>,
+  fallbackUserId: string,
+  fallbackProfileId: string
+): RadarTasteFeedbackRow | null {
+  const rawId = String(raw.shortcode ?? raw.video_id ?? '').trim();
+  if (!rawId) return null;
+  const rawSignal = raw.signal === 'less_like_this' ? 'less_like_this' : 'more_like_this';
+  const rawFeatures =
+    raw.features_json !== undefined
+      ? raw.features_json
+      : raw.features !== undefined
+        ? raw.features
+        : null;
+  return {
+    user_id: String(raw.user_id || fallbackUserId),
+    profile_id: normalizeTasteProfileId(raw.profile_id || fallbackProfileId),
+    video_id: rawId,
+    shortcode: rawId,
+    signal: rawSignal,
+    features:
+      rawFeatures && typeof rawFeatures === 'object'
+        ? (rawFeatures as Partial<ExtractedReelTasteFeatures> | Record<string, unknown>)
+        : null,
+    features_json:
+      rawFeatures && typeof rawFeatures === 'object'
+        ? (rawFeatures as Partial<ExtractedReelTasteFeatures> | Record<string, unknown>)
+        : null,
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : null,
+    updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : null,
+  };
 }
 
 function roundWeight(val: number): number {
@@ -177,13 +245,15 @@ export function createEmptyTasteSummary(): RadarTasteSummary {
   };
 }
 
-export function createEmptyTasteVector(): RadarTasteVector {
+export function createEmptyTasteVector(lastResetAt: string | null = null): RadarTasteVector {
   return {
     formats: {},
     clusters: {},
     keywords: {},
     durations: {},
     creators: {},
+    personas: {},
+    ...(lastResetAt ? { lastResetAt } : {}),
     summary: createEmptyTasteSummary(),
   };
 }
@@ -193,11 +263,13 @@ export function createEmptyTasteProfile(
   profileId = 'default',
   lastResetAt: string | null = null
 ): RadarTasteProfile {
-  const vector = createEmptyTasteVector();
+  const vector = createEmptyTasteVector(lastResetAt);
   return {
     userId,
     profileId: normalizeTasteProfileId(profileId),
     signalCount: 0,
+    positiveSignalCount: 0,
+    negativeSignalCount: 0,
     moreLikeThisCount: 0,
     lessLikeThisCount: 0,
     tasteVector: vector,
@@ -326,14 +398,17 @@ function extractNormalizedClusters(reel: ReelTasteMetadataInput): string[] {
     if (typeof raw !== 'string') continue;
     let cleaned = raw.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, ' ');
     if (!cleaned || cleaned.length < 2 || cleaned.length > 48) continue;
-    // Skip internal bookkeeping tags
+    // Skip internal bookkeeping & triage tags
     if (
       cleaned.startsWith('ch:') ||
       cleaned.startsWith('lang:') ||
       cleaned.startsWith('fmt:') ||
       cleaned.startsWith('fmt2:') ||
       cleaned.startsWith('q:') ||
-      cleaned.startsWith('src:')
+      cleaned.startsWith('src:') ||
+      cleaned.startsWith('presenter:') ||
+      cleaned.startsWith('rel:') ||
+      cleaned.startsWith('spam:')
     ) {
       continue;
     }
@@ -350,8 +425,27 @@ function extractNormalizedClusters(reel: ReelTasteMetadataInput): string[] {
   return out;
 }
 
+const VALID_TASTE_PERSONAS = new Set(['female', 'male', 'couple', 'faceless', 'group']);
+
+export function extractPresenterPersonaFromReel(reel: ReelTasteMetadataInput): string | null {
+  const direct = String(reel.presenterPersona ?? reel.presenter_persona ?? '')
+    .trim()
+    .toLowerCase();
+  if (VALID_TASTE_PERSONAS.has(direct)) return direct;
+  const tags = Array.isArray(reel.search_tags) ? reel.search_tags : [];
+  for (const tag of tags) {
+    if (typeof tag !== 'string') continue;
+    const lowered = tag.trim().toLowerCase();
+    if (lowered.startsWith('presenter:')) {
+      const val = lowered.slice('presenter:'.length).trim();
+      if (VALID_TASTE_PERSONAS.has(val)) return val;
+    }
+  }
+  return null;
+}
+
 /**
- * Deterministic 5-axis feature extractor (<1ms, zero LLM or transcript calls).
+ * Deterministic 6-axis feature extractor (<1ms, zero LLM or transcript calls).
  */
 export function extractReelTasteFeatures(
   reel: ReelTasteMetadataInput
@@ -363,6 +457,7 @@ export function extractReelTasteFeatures(
   const clusters = extractNormalizedClusters(reel);
   const keywords = extractMeaningfulKeywords(reel.title, reel.caption);
   const durationBucket = resolveDurationBucket(reel);
+  const presenterPersona = extractPresenterPersonaFromReel(reel);
 
   const rawHandle = normalizeInstagramHandle(reel.creator_handle ?? reel.creatorHandle ?? '');
   const creatorHandle = rawHandle && rawHandle !== 'unknown' ? rawHandle : '';
@@ -373,6 +468,7 @@ export function extractReelTasteFeatures(
     keywords,
     durationBucket,
     creatorHandle,
+    ...(presenterPersona ? { presenterPersona } : {}),
   };
 }
 
@@ -387,6 +483,7 @@ function coerceStoredFeatures(
       ? rec.clusters
           .filter((c): c is string => typeof c === 'string' && c.trim().length > 1)
           .map((c) => c.trim().toLowerCase())
+          .filter((c) => !c.startsWith('presenter:') && !c.startsWith('rel:') && !c.startsWith('spam:'))
           .slice(0, MAX_CLUSTERS_PER_REEL)
       : [];
     const keywords = Array.isArray(rec.keywords)
@@ -401,8 +498,12 @@ function coerceStoredFeatures(
     const creatorHandle = normalizeInstagramHandle(
       typeof rec.creatorHandle === 'string' ? rec.creatorHandle : ''
     );
+    const rawPersona = String(rec.presenterPersona ?? rec.presenter_persona ?? '')
+      .trim()
+      .toLowerCase();
+    const presenterPersona = VALID_TASTE_PERSONAS.has(rawPersona) ? rawPersona : null;
 
-    if (fmtRaw !== 'all' || clusters.length > 0 || keywords.length > 0 || creatorHandle) {
+    if (fmtRaw !== 'all' || clusters.length > 0 || keywords.length > 0 || creatorHandle || presenterPersona) {
       return {
         videoFormat:
           fmtRaw !== 'all'
@@ -414,6 +515,7 @@ function coerceStoredFeatures(
         keywords,
         durationBucket,
         creatorHandle: creatorHandle === 'unknown' ? '' : creatorHandle,
+        ...(presenterPersona ? { presenterPersona } : {}),
       };
     }
   }
@@ -482,12 +584,13 @@ export function buildTasteProfileFromFeedbackRows(params: {
   const keywordSums = new Map<string, number>();
   const durationSums = new Map<string, number>();
   const creatorSums = new Map<string, number>();
+  const personaSums = new Map<string, number>();
 
   const likedVideoIds: string[] = [];
   const dislikedVideoIds: string[] = [];
 
   for (const row of recentRows) {
-    const normVideoId = toCanonicalVideoIdKey(row.video_id);
+    const normVideoId = toCanonicalVideoIdKey(row.shortcode ?? row.video_id);
     if (!normVideoId) continue;
 
     const signalWeight =
@@ -503,7 +606,7 @@ export function buildTasteProfileFromFeedbackRows(params: {
     const decay = Math.pow(0.5, ageDays / HALF_LIFE_DAYS);
     const effWeight = signalWeight * decay;
 
-    const feats = coerceStoredFeatures(row.features);
+    const feats = coerceStoredFeatures(row.features_json ?? row.features);
 
     if (feats.videoFormat) {
       formatSums.set(feats.videoFormat, (formatSums.get(feats.videoFormat) || 0) + effWeight);
@@ -526,13 +629,20 @@ export function buildTasteProfileFromFeedbackRows(params: {
         (creatorSums.get(feats.creatorHandle) || 0) + effWeight
       );
     }
+    if (feats.presenterPersona) {
+      personaSums.set(
+        feats.presenterPersona,
+        (personaSums.get(feats.presenterPersona) || 0) + effWeight
+      );
+    }
   }
 
   const formats = saturateTopAxis(formatSums, 2.0, MAX_AXIS_FORMAT_KEYS, 1.0);
   const clusters = saturateTopAxis(clusterSums, 2.0, MAX_AXIS_CLUSTER_KEYS, 1.0);
   const keywords = saturateTopAxis(keywordSums, 2.2, MAX_AXIS_KEYWORD_KEYS, 1.0);
   const durations = saturateTopAxis(durationSums, 2.0, 3, 1.0);
-  // HARD ANTI-CREATOR-TUNNELING CAP: creator affinity capped to <= 0.15 magnitude
+  const personas = saturateTopAxis(personaSums, 2.0, MAX_AXIS_PERSONA_KEYS, 1.0);
+  // HARD ANTI-CREATOR-TUNNELING CAP: stored creator vector capped <= 0.15 magnitude
   const creators = saturateTopAxis(
     creatorSums,
     2.5,
@@ -552,6 +662,8 @@ export function buildTasteProfileFromFeedbackRows(params: {
     keywords,
     durations,
     creators,
+    personas,
+    ...(params.lastResetAt ? { lastResetAt: params.lastResetAt } : {}),
     summary,
   };
 
@@ -561,6 +673,8 @@ export function buildTasteProfileFromFeedbackRows(params: {
     userId,
     profileId,
     signalCount: likedVideoIds.length + dislikedVideoIds.length,
+    positiveSignalCount: likedVideoIds.length,
+    negativeSignalCount: dislikedVideoIds.length,
     moreLikeThisCount: likedVideoIds.length,
     lessLikeThisCount: dislikedVideoIds.length,
     tasteVector,
@@ -577,13 +691,15 @@ export function buildTasteProfileFromFeedbackRows(params: {
  *
  * Guarantees:
  * - Total boost is bounded in [-14, +28] points (typically <= 30–35% of total score vs base DNA).
- * - Creator handle share is strictly capped <= 15% of max positive taste boost, so liked formats,
- *   clusters, and angles lift OTHER creators with similar creative styles instead of tunneling on 1 account.
+ * - Creator handle share defaults to <= 15% of maxPositiveBoost (or up to 25% inside Pool A when
+ *   explicitly enabled via `options.creatorBoostShare`), so liked formats, clusters, and angles
+ *   lift OTHER creators with similar creative styles instead of tunneling on 1 account.
  */
 export function computeTasteAffinityScore(
   reel: ReelTasteMetadataInput,
   tasteProfile: RadarTasteProfile | null | undefined,
-  maxPositiveBoost = 28
+  maxPositiveBoost = 28,
+  options?: { creatorBoostShare?: number }
 ): {
   totalBoost: number;
   creatorComponent: number;
@@ -623,26 +739,35 @@ export function computeTasteAffinityScore(
     keywordHits > 0 ? Math.max(-1, Math.min(1, keywordSum / Math.min(3, keywordHits))) : 0;
 
   const durationAffinity = feats.durationBucket ? vec.durations[feats.durationBucket] || 0 : 0;
+  const personaAffinity =
+    feats.presenterPersona && vec.personas ? vec.personas[feats.presenterPersona] || 0 : 0;
 
   // Normalized style contribution (excludes creator handle; drives ~92% of potential boost)
   const rawStyleAffinity =
-    fmtAffinity * 0.4 +
-    clusterAffinity * 0.32 +
-    keywordAffinity * 0.22 +
-    durationAffinity * 0.06;
+    fmtAffinity * 0.38 +
+    clusterAffinity * 0.30 +
+    keywordAffinity * 0.20 +
+    durationAffinity * 0.06 +
+    personaAffinity * 0.06;
 
   const styleComponent = Math.max(
     -maxPositiveBoost * 0.5,
     Math.min(maxPositiveBoost * 0.92, rawStyleAffinity * maxPositiveBoost)
   );
 
-  // Strictly cap creator contribution at <= 15% of maxPositiveBoost (and vec.creators already <= 0.15)
+  // Bounded creator contribution (15% default, up to 25% in Tuned Pool A)
+  const creatorBoostShare =
+    typeof options?.creatorBoostShare === 'number' &&
+    Number.isFinite(options.creatorBoostShare) &&
+    options.creatorBoostShare > 0
+      ? Math.min(0.25, options.creatorBoostShare)
+      : CREATOR_AXIS_HARD_CAP;
   const rawCreatorWeight = feats.creatorHandle ? vec.creators[feats.creatorHandle] || 0 : 0;
   const clampedCreatorWeight = Math.max(
     -CREATOR_AXIS_HARD_CAP,
     Math.min(CREATOR_AXIS_HARD_CAP, rawCreatorWeight)
   );
-  const maxCreatorPoints = maxPositiveBoost * 0.15;
+  const maxCreatorPoints = maxPositiveBoost * creatorBoostShare;
   const creatorComponent = Math.max(
     -maxCreatorPoints,
     Math.min(maxCreatorPoints, (clampedCreatorWeight / CREATOR_AXIS_HARD_CAP) * maxCreatorPoints)
@@ -683,6 +808,8 @@ function hydrateTasteVector(raw: unknown): RadarTasteVector {
   const keywords = sanitizeAxis(rec.keywords, MAX_AXIS_KEYWORD_KEYS, 1);
   const durations = sanitizeAxis(rec.durations, 3, 1);
   const creators = sanitizeAxis(rec.creators, MAX_AXIS_CREATOR_KEYS, CREATOR_AXIS_HARD_CAP);
+  const personas = sanitizeAxis(rec.personas, MAX_AXIS_PERSONA_KEYS, 1);
+  const lastResetAt = typeof rec.lastResetAt === 'string' ? rec.lastResetAt : null;
 
   const rawSummary =
     rec.summary && typeof rec.summary === 'object' && !Array.isArray(rec.summary)
@@ -715,6 +842,8 @@ function hydrateTasteVector(raw: unknown): RadarTasteVector {
     keywords,
     durations,
     creators,
+    personas,
+    ...(lastResetAt ? { lastResetAt } : {}),
     summary,
   };
 }
@@ -763,17 +892,25 @@ async function resolveReelMetadataForFeedback(params: {
     ? { ...params.reelMetadata }
     : {};
 
-  // Fast path: if client metadata already has rich fields, avoid extra DB round-trip unless needed
+  // Fast path: only skip DB enrichment when client metadata already has text, format, clusters, and duration
+  const hasDuration =
+    (typeof baseMeta.duration_sec === 'number' && Number.isFinite(baseMeta.duration_sec) && baseMeta.duration_sec > 0) ||
+    (typeof baseMeta.duration === 'number' && Number.isFinite(baseMeta.duration) && baseMeta.duration > 0);
+  const hasClusters = Boolean(
+    baseMeta.niche_clusters?.length || baseMeta.niche_tags?.length || baseMeta.clusters?.length
+  );
   const hasRichMeta =
     Boolean(baseMeta.title || baseMeta.caption) &&
-    Boolean(baseMeta.video_format || baseMeta.niche_clusters?.length || baseMeta.niche_tags?.length);
+    Boolean(baseMeta.video_format || baseMeta.videoFormat) &&
+    hasClusters &&
+    hasDuration;
 
   if (params.supabase && !hasRichMeta && params.displayShortcode) {
     try {
       const { data } = await params.supabase
         .from('global_reels')
         .select(
-          'shortcode, creator_handle, title, caption, video_format, video_format_secondary, niche_clusters, niche_tags, search_tags, trend_keywords'
+          'shortcode, creator_handle, title, caption, video_format, video_format_secondary, niche_clusters, niche_tags, search_tags, trend_keywords, duration_sec'
         )
         .eq('shortcode', params.displayShortcode)
         .maybeSingle();
@@ -787,6 +924,10 @@ async function resolveReelMetadataForFeedback(params: {
           caption: baseMeta.caption || dbRow.caption,
           creator_handle: baseMeta.creator_handle || dbRow.creator_handle,
           video_format: baseMeta.video_format || dbRow.video_format,
+          duration_sec:
+            typeof baseMeta.duration_sec === 'number' && baseMeta.duration_sec > 0
+              ? baseMeta.duration_sec
+              : dbRow.duration_sec,
           niche_clusters:
             baseMeta.niche_clusters?.length ? baseMeta.niche_clusters : dbRow.niche_clusters,
           niche_tags: baseMeta.niche_tags?.length ? baseMeta.niche_tags : dbRow.niche_tags,
@@ -801,6 +942,161 @@ async function resolveReelMetadataForFeedback(params: {
   }
 
   return baseMeta;
+}
+
+async function fetchFeedbackRowsFromDb(
+  supabase: SupabaseClient,
+  userId: string,
+  profileId: string
+): Promise<{ rows: RadarTasteFeedbackRow[] | null; error: unknown }> {
+  const canonical = await supabase
+    .from('user_radar_feedback')
+    .select('user_id, profile_id, shortcode, signal, features_json, created_at, updated_at')
+    .eq('user_id', userId)
+    .eq('profile_id', profileId)
+    .order('updated_at', { ascending: false })
+    .limit(FEEDBACK_HISTORY_LIMIT);
+
+  if (!canonical.error && Array.isArray(canonical.data)) {
+    const normalized = canonical.data
+      .map((r) => normalizeDbFeedbackRow(r as Record<string, unknown>, userId, profileId))
+      .filter((r): r is RadarTasteFeedbackRow => r !== null);
+    return { rows: normalized, error: null };
+  }
+
+  if (canonical.error && isMissingTasteColumnError(canonical.error)) {
+    const legacy = await supabase
+      .from('user_radar_feedback')
+      .select('user_id, profile_id, video_id, signal, features, created_at, updated_at')
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
+      .order('updated_at', { ascending: false })
+      .limit(FEEDBACK_HISTORY_LIMIT);
+    if (!legacy.error && Array.isArray(legacy.data)) {
+      const normalized = legacy.data
+        .map((r) => normalizeDbFeedbackRow(r as Record<string, unknown>, userId, profileId))
+        .filter((r): r is RadarTasteFeedbackRow => r !== null);
+      return { rows: normalized, error: null };
+    }
+    return { rows: null, error: legacy.error };
+  }
+
+  return { rows: null, error: canonical.error };
+}
+
+async function fetchTasteRowFromDb(
+  supabase: SupabaseClient,
+  userId: string,
+  profileId: string
+): Promise<{
+  row: {
+    signal_count?: number;
+    taste_vector?: unknown;
+    last_reset_at?: string | null;
+    updated_at?: string | null;
+  } | null;
+  error: unknown;
+}> {
+  const canonical = await supabase
+    .from('user_radar_taste')
+    .select('user_id, profile_id, signal_count, taste_vector_json, updated_at')
+    .eq('user_id', userId)
+    .eq('profile_id', profileId)
+    .maybeSingle();
+
+  if (!canonical.error) {
+    if (!canonical.data || typeof canonical.data !== 'object') {
+      return { row: null, error: null };
+    }
+    const rec = canonical.data as Record<string, unknown>;
+    const rawVec = rec.taste_vector_json ?? rec.taste_vector;
+    const vecLastResetAt =
+      rawVec && typeof rawVec === 'object' && !Array.isArray(rawVec)
+        ? typeof (rawVec as Record<string, unknown>).lastResetAt === 'string'
+          ? ((rawVec as Record<string, unknown>).lastResetAt as string)
+          : null
+        : null;
+    return {
+      row: {
+        signal_count: typeof rec.signal_count === 'number' ? rec.signal_count : undefined,
+        taste_vector: rawVec,
+        last_reset_at:
+          typeof rec.last_reset_at === 'string' ? rec.last_reset_at : vecLastResetAt,
+        updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : null,
+      },
+      error: null,
+    };
+  }
+
+  if (isMissingTasteColumnError(canonical.error)) {
+    const legacy = await supabase
+      .from('user_radar_taste')
+      .select('user_id, profile_id, signal_count, taste_vector, last_reset_at, updated_at')
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
+      .maybeSingle();
+    if (!legacy.error) {
+      if (!legacy.data || typeof legacy.data !== 'object') return { row: null, error: null };
+      const rec = legacy.data as Record<string, unknown>;
+      return {
+        row: {
+          signal_count: typeof rec.signal_count === 'number' ? rec.signal_count : undefined,
+          taste_vector: rec.taste_vector ?? rec.taste_vector_json,
+          last_reset_at: typeof rec.last_reset_at === 'string' ? rec.last_reset_at : null,
+          updated_at: typeof rec.updated_at === 'string' ? rec.updated_at : null,
+        },
+        error: null,
+      };
+    }
+    return { row: null, error: legacy.error };
+  }
+
+  return { row: null, error: canonical.error };
+}
+
+async function upsertTasteRowInDb(
+  supabase: SupabaseClient,
+  params: {
+    userId: string;
+    profileId: string;
+    signalCount: number;
+    tasteVector: RadarTasteVector;
+    lastResetAt: string | null;
+    updatedAt: string;
+  }
+): Promise<{ error: unknown }> {
+  const vectorWithReset: RadarTasteVector = {
+    ...params.tasteVector,
+    ...(params.lastResetAt ? { lastResetAt: params.lastResetAt } : {}),
+  };
+
+  const canonical = await supabase.from('user_radar_taste').upsert(
+    {
+      user_id: params.userId,
+      profile_id: params.profileId,
+      signal_count: params.signalCount,
+      taste_vector_json: vectorWithReset,
+      updated_at: params.updatedAt,
+    },
+    { onConflict: 'user_id,profile_id' }
+  );
+
+  if (!canonical.error || !isMissingTasteColumnError(canonical.error)) {
+    return { error: canonical.error ?? null };
+  }
+
+  const legacy = await supabase.from('user_radar_taste').upsert(
+    {
+      user_id: params.userId,
+      profile_id: params.profileId,
+      signal_count: params.signalCount,
+      taste_vector: vectorWithReset,
+      last_reset_at: params.lastResetAt,
+      updated_at: params.updatedAt,
+    },
+    { onConflict: 'user_id,profile_id' }
+  );
+  return { error: legacy.error ?? null };
 }
 
 /**
@@ -823,32 +1119,23 @@ export async function recomputeTasteProfile(params: {
 
   if (params.supabase && isPersistentDbUserId(userId)) {
     try {
-      const [{ data: fbData, error: fbError }, { data: tasteData }] = await Promise.all([
-        params.supabase
-          .from('user_radar_feedback')
-          .select('user_id, profile_id, video_id, signal, features, created_at, updated_at')
-          .eq('user_id', userId)
-          .eq('profile_id', profileId)
-          .order('updated_at', { ascending: false })
-          .limit(FEEDBACK_HISTORY_LIMIT),
-        params.supabase
-          .from('user_radar_taste')
-          .select('last_reset_at')
-          .eq('user_id', userId)
-          .eq('profile_id', profileId)
-          .maybeSingle(),
+      const [fbRes, tasteRes] = await Promise.all([
+        fetchFeedbackRowsFromDb(params.supabase, userId, profileId),
+        fetchTasteRowFromDb(params.supabase, userId, profileId),
       ]);
 
-      if (!fbError && Array.isArray(fbData)) {
-        feedbackRows = fbData as RadarTasteFeedbackRow[];
+      if (!fbRes.error && Array.isArray(fbRes.rows)) {
+        feedbackRows = fbRes.rows;
         setMemoryFeedbackRows(scopeKey, feedbackRows);
-      } else if (fbError && !isMissingTasteTableError(fbError)) {
-        console.warn('[RadarTasteService] Failed reading user_radar_feedback:', fbError.message);
+      } else if (fbRes.error && !isMissingTasteTableError(fbRes.error)) {
+        console.warn(
+          '[RadarTasteService] Failed reading user_radar_feedback:',
+          (fbRes.error as { message?: string }).message || String(fbRes.error)
+        );
       }
 
-      if (tasteData && typeof tasteData === 'object' && 'last_reset_at' in tasteData) {
-        const dbReset = (tasteData as { last_reset_at?: string | null }).last_reset_at ?? null;
-        if (dbReset) lastResetAt = dbReset;
+      if (tasteRes.row?.last_reset_at) {
+        lastResetAt = tasteRes.row.last_reset_at;
       }
     } catch (err) {
       if (!isMissingTasteTableError(err)) {
@@ -870,17 +1157,14 @@ export async function recomputeTasteProfile(params: {
   if (params.supabase && isPersistentDbUserId(userId)) {
     try {
       const nowIso = new Date().toISOString();
-      const { error } = await params.supabase.from('user_radar_taste').upsert(
-        {
-          user_id: userId,
-          profile_id: profileId,
-          signal_count: profile.signalCount,
-          taste_vector: profile.tasteVector,
-          last_reset_at: profile.lastResetAt,
-          updated_at: nowIso,
-        },
-        { onConflict: 'user_id,profile_id' }
-      );
+      const { error } = await upsertTasteRowInDb(params.supabase, {
+        userId,
+        profileId,
+        signalCount: profile.signalCount,
+        tasteVector: profile.tasteVector,
+        lastResetAt: profile.lastResetAt,
+        updatedAt: nowIso,
+      });
       if (error) {
         if (isMissingTasteTableError(error)) {
           if (!warnedMissingTasteTable) {
@@ -890,7 +1174,10 @@ export async function recomputeTasteProfile(params: {
             );
           }
         } else {
-          console.warn('[RadarTasteService] user_radar_taste upsert warning:', error.message);
+          console.warn(
+            '[RadarTasteService] user_radar_taste upsert warning:',
+            (error as { message?: string }).message || String(error)
+          );
         }
       }
     } catch (err) {
@@ -909,7 +1196,7 @@ export async function recomputeTasteProfile(params: {
 
 /**
  * Records or removes explicit VideoRadar taste feedback (`more_like_this` | `less_like_this` | `remove`),
- * extracts deterministic 5-axis features (<10ms, zero AI/transcript calls), recomputes `user_radar_taste`,
+ * extracts deterministic 6-axis features (<10ms, zero AI/transcript calls), recomputes `user_radar_taste`,
  * and invalidates stale cached taste entries.
  */
 export async function recordRadarFeedback(params: {
@@ -939,14 +1226,24 @@ export async function recordRadarFeedback(params: {
 
     if (params.supabase && isPersistentDbUserId(userId)) {
       try {
-        const { error } = await params.supabase
+        const canonicalDel = await params.supabase
           .from('user_radar_feedback')
           .delete()
           .eq('user_id', userId)
           .eq('profile_id', profileId)
-          .eq('video_id', canonicalVideoId);
-        if (error && !isMissingTasteTableError(error)) {
-          console.warn('[RadarTasteService] feedback delete warning:', error.message);
+          .eq('shortcode', canonicalVideoId);
+        let delError = canonicalDel.error;
+        if (delError && isMissingTasteColumnError(delError)) {
+          const legacyDel = await params.supabase
+            .from('user_radar_feedback')
+            .delete()
+            .eq('user_id', userId)
+            .eq('profile_id', profileId)
+            .eq('video_id', canonicalVideoId);
+          delError = legacyDel.error;
+        }
+        if (delError && !isMissingTasteTableError(delError)) {
+          console.warn('[RadarTasteService] feedback delete warning:', delError.message);
         }
       } catch (err) {
         if (!isMissingTasteTableError(err)) {
@@ -971,8 +1268,10 @@ export async function recordRadarFeedback(params: {
       user_id: userId,
       profile_id: profileId,
       video_id: canonicalVideoId,
+      shortcode: canonicalVideoId,
       signal: activeSignal,
       features,
+      features_json: features,
       created_at: nowIso,
       updated_at: nowIso,
     };
@@ -981,11 +1280,36 @@ export async function recordRadarFeedback(params: {
 
     if (params.supabase && isPersistentDbUserId(userId)) {
       try {
-        const { error } = await params.supabase
-          .from('user_radar_feedback')
-          .upsert(feedbackRow, { onConflict: 'user_id,profile_id,video_id' });
-        if (error) {
-          if (isMissingTasteTableError(error)) {
+        const canonicalUpsert = await params.supabase.from('user_radar_feedback').upsert(
+          {
+            user_id: userId,
+            profile_id: profileId,
+            shortcode: canonicalVideoId,
+            signal: activeSignal,
+            features_json: features,
+            created_at: nowIso,
+            updated_at: nowIso,
+          },
+          { onConflict: 'user_id,profile_id,shortcode' }
+        );
+        let upsertErr = canonicalUpsert.error;
+        if (upsertErr && isMissingTasteColumnError(upsertErr)) {
+          const legacyUpsert = await params.supabase.from('user_radar_feedback').upsert(
+            {
+              user_id: userId,
+              profile_id: profileId,
+              video_id: canonicalVideoId,
+              signal: activeSignal,
+              features,
+              created_at: nowIso,
+              updated_at: nowIso,
+            },
+            { onConflict: 'user_id,profile_id,video_id' }
+          );
+          upsertErr = legacyUpsert.error;
+        }
+        if (upsertErr) {
+          if (isMissingTasteTableError(upsertErr)) {
             if (!warnedMissingTasteTable) {
               warnedMissingTasteTable = true;
               console.warn(
@@ -993,7 +1317,7 @@ export async function recordRadarFeedback(params: {
               );
             }
           } else {
-            console.warn('[RadarTasteService] user_radar_feedback upsert warning:', error.message);
+            console.warn('[RadarTasteService] user_radar_feedback upsert warning:', upsertErr.message);
           }
         }
       } catch (err) {
@@ -1019,6 +1343,8 @@ export async function recordRadarFeedback(params: {
     signal: params.signal,
     activeSignal,
     signalCount: profile.signalCount,
+    positiveSignalCount: profile.positiveSignalCount,
+    negativeSignalCount: profile.negativeSignalCount,
     tasteSummary: profile.summary,
     likedVideoIds: profile.likedVideoIds,
     profile,
@@ -1045,49 +1371,27 @@ export async function getRadarTasteProfile(params: {
 
   if (params.supabase && isPersistentDbUserId(userId)) {
     try {
-      const [{ data: tasteRow, error: tasteErr }, { data: fbRows, error: fbErr }] =
-        await Promise.all([
-          params.supabase
-            .from('user_radar_taste')
-            .select('user_id, profile_id, signal_count, taste_vector, last_reset_at, updated_at')
-            .eq('user_id', userId)
-            .eq('profile_id', profileId)
-            .maybeSingle(),
-          params.supabase
-            .from('user_radar_feedback')
-            .select('video_id, signal, features, created_at, updated_at')
-            .eq('user_id', userId)
-            .eq('profile_id', profileId)
-            .order('updated_at', { ascending: false })
-            .limit(FEEDBACK_HISTORY_LIMIT),
-        ]);
+      const [tasteRes, fbRes] = await Promise.all([
+        fetchTasteRowFromDb(params.supabase, userId, profileId),
+        fetchFeedbackRowsFromDb(params.supabase, userId, profileId),
+      ]);
 
-      if (!fbErr && Array.isArray(fbRows)) {
-        const typedRows = fbRows.map((r) => ({
-          ...(r as Omit<RadarTasteFeedbackRow, 'user_id' | 'profile_id'>),
-          user_id: userId,
-          profile_id: profileId,
-        })) as RadarTasteFeedbackRow[];
+      if (!fbRes.error && Array.isArray(fbRes.rows)) {
+        const typedRows = fbRes.rows;
         setMemoryFeedbackRows(scopeKey, typedRows);
 
-        const lastResetAt =
-          (tasteRow as { last_reset_at?: string | null } | null)?.last_reset_at ?? null;
+        const lastResetAt = tasteRes.row?.last_reset_at ?? null;
         if (lastResetAt !== null) {
           setBoundedMapEntry(memoryResetAtByScope, scopeKey, lastResetAt, MEMORY_FEEDBACK_MAX_SCOPES);
         }
 
-        if (tasteRow && typeof tasteRow === 'object') {
-          const rec = tasteRow as {
-            signal_count?: number;
-            taste_vector?: unknown;
-            last_reset_at?: string | null;
-            updated_at?: string | null;
-          };
+        if (tasteRes.row) {
+          const rec = tasteRes.row;
           const vector = hydrateTasteVector(rec.taste_vector);
           const likedVideoIds: string[] = [];
           const dislikedVideoIds: string[] = [];
           for (const row of typedRows) {
-            const normId = toCanonicalVideoIdKey(row.video_id);
+            const normId = toCanonicalVideoIdKey(row.shortcode ?? row.video_id);
             if (!normId) continue;
             if (row.signal === 'less_like_this') dislikedVideoIds.push(normId);
             else likedVideoIds.push(normId);
@@ -1102,13 +1406,15 @@ export async function getRadarTasteProfile(params: {
             userId,
             profileId,
             signalCount: resolvedCount,
+            positiveSignalCount: likedVideoIds.length,
+            negativeSignalCount: dislikedVideoIds.length,
             moreLikeThisCount: likedVideoIds.length,
             lessLikeThisCount: dislikedVideoIds.length,
             tasteVector: vector,
             summary: vector.summary,
             likedVideoIds,
             dislikedVideoIds,
-            lastResetAt: rec.last_reset_at ?? null,
+            lastResetAt: rec.last_reset_at ?? vector.lastResetAt ?? null,
             updatedAt: rec.updated_at ?? null,
           };
           updateTasteCache(scopeKey, profile);
@@ -1125,8 +1431,11 @@ export async function getRadarTasteProfile(params: {
           updateTasteCache(scopeKey, profile);
           return profile;
         }
-      } else if (tasteErr && !isMissingTasteTableError(tasteErr)) {
-        console.warn('[RadarTasteService] Failed reading user_radar_taste:', tasteErr.message);
+      } else if (tasteRes.error && !isMissingTasteTableError(tasteRes.error)) {
+        console.warn(
+          '[RadarTasteService] Failed reading user_radar_taste:',
+          (tasteRes.error as { message?: string }).message || String(tasteRes.error)
+        );
       }
     } catch (err) {
       if (!isMissingTasteTableError(err)) {
@@ -1153,7 +1462,7 @@ export async function getRadarTasteProfile(params: {
 /**
  * Instant 1-tap reset for `(userId, profileId)`:
  * - Deletes all `user_radar_feedback` rows for `(userId, profileId)`
- * - Resets `user_radar_taste` (`signal_count = 0`, `taste_vector = {}`, `last_reset_at = now()`)
+ * - Resets `user_radar_taste` (`signal_count = 0`, `taste_vector_json = { ..., lastResetAt: now() }`)
  * - Clears bounded cache & in-memory feedback rows for this profile
  * - NEVER touches `user_seen_videos` or other profiles
  */
@@ -1179,23 +1488,23 @@ export async function resetRadarTasteProfile(params: {
           .delete()
           .eq('user_id', userId)
           .eq('profile_id', profileId),
-        params.supabase.from('user_radar_taste').upsert(
-          {
-            user_id: userId,
-            profile_id: profileId,
-            signal_count: 0,
-            taste_vector: createEmptyTasteVector(),
-            last_reset_at: nowIso,
-            updated_at: nowIso,
-          },
-          { onConflict: 'user_id,profile_id' }
-        ),
+        upsertTasteRowInDb(params.supabase, {
+          userId,
+          profileId,
+          signalCount: 0,
+          tasteVector: createEmptyTasteVector(nowIso),
+          lastResetAt: nowIso,
+          updatedAt: nowIso,
+        }),
       ]);
       if (delErr && !isMissingTasteTableError(delErr)) {
         console.warn('[RadarTasteService] reset delete warning:', delErr.message);
       }
       if (upsertErr && !isMissingTasteTableError(upsertErr)) {
-        console.warn('[RadarTasteService] reset upsert warning:', upsertErr.message);
+        console.warn(
+          '[RadarTasteService] reset upsert warning:',
+          (upsertErr as { message?: string }).message || String(upsertErr)
+        );
       }
     } catch (err) {
       if (!isMissingTasteTableError(err)) {

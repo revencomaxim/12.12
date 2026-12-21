@@ -70,11 +70,12 @@ import {
   syncBrandIdentityToBrandProfile,
   type BrandIdentityProfile,
 } from './utils/brandDnaUtils';
-import type {
-  CreatorPersonalization,
-  CreatorProfileCollection,
-  CreatorProfileRecord,
-  DefaultStartPageId,
+import {
+  normalizeCreatorOnCameraPersona,
+  type CreatorPersonalization,
+  type CreatorProfileCollection,
+  type CreatorProfileRecord,
+  type DefaultStartPageId,
 } from './types/creatorPersonalization';
 import {
   ACTIVE_PROFILE_ID_STORAGE_KEY,
@@ -8177,12 +8178,14 @@ export default function App() {
       secondaryNiches: previousRecord?.secondaryNiches || [],
       targetAudience: previousRecord?.brandIdentity?.targetAudience || '',
       language: previousRecord?.personalization?.identityVoice?.contentOutputLanguage || 'English',
+      creatorPersona: previousRecord?.personalization?.identityVoice?.creatorPersona || 'any',
     });
     const nextSignature = computeRadarNicheSignature({
       primaryNiche: saved.niche || '',
       secondaryNiches: saved.secondaryNiches || [],
       targetAudience: saved.brandIdentity?.targetAudience || '',
       language: saved.personalization?.identityVoice?.contentOutputLanguage || 'English',
+      creatorPersona: saved.personalization?.identityVoice?.creatorPersona || 'any',
     });
     if (prevSignature !== nextSignature || nicheChanged) {
       void aiFetch('/api/radar/invalidate', {
@@ -14369,11 +14372,66 @@ export default function App() {
     '';
   const activeRadarLanguage =
     activePersonalization.identityVoice.contentOutputLanguage || 'English';
+  const activeRadarCreatorPersona = normalizeCreatorOnCameraPersona(
+    activePersonalization.identityVoice.creatorPersona ?? creatorProfile?.creatorPersona
+  );
+  const activeRadarGearFormat = [
+    activePersonalization.gearFormat.cameraBody,
+    activePersonalization.gearFormat.editingSoftware,
+    activePersonalization.gearFormat.primaryFormat,
+  ]
+    .map((v) => String(v || '').trim())
+    .filter(Boolean)
+    .join(', ');
+  const activeRadarTunedEnabled = activePersonalization.aiWorkspace.radarTunedEnabled !== false;
+  const activeRadarCreatorDna = {
+    primaryNiche: defaultNicheLabel || undefined,
+    secondaryNiches: activeRadarSecondaryNiches,
+    coreOffers: activeCreatorProfileRecord?.brandIdentity?.coreOffers
+      ? activeCreatorProfileRecord.brandIdentity.coreOffers
+          .split(/[,;/\n]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [],
+    toneOfVoice: activeCreatorProfileRecord?.brandIdentity?.toneOfVoice || undefined,
+    visualVibe: activeCreatorProfileRecord?.brandIdentity?.visualVibe || undefined,
+    gearFormat: activeRadarGearFormat || undefined,
+    creatorPersona: activeRadarCreatorPersona,
+    targetAudience: activeRadarTargetAudience || undefined,
+    interestTags: activeCreatorProfileRecord?.radarProfile?.interestTags || [],
+    contentPillars: activeRadarSecondaryNiches,
+  };
+  const handleToggleRadarTuned = (enabled: boolean) => {
+    const activeRec = activeCreatorProfileRecord;
+    if (!activeRec) return;
+    const updatedRecord: CreatorProfileRecord = {
+      ...activeRec,
+      personalization: {
+        ...activePersonalization,
+        aiWorkspace: {
+          ...activePersonalization.aiWorkspace,
+          radarTunedEnabled: enabled,
+        },
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    const nextCollection = updateProfileInCollection(
+      creatorProfilesRef.current,
+      updatedRecord.id,
+      () => updatedRecord
+    );
+    const saved =
+      nextCollection.profiles.find((p) => p.id === updatedRecord.id) || updatedRecord;
+    void applyCreatorProfileRecordToWorkspace(saved, nextCollection, {
+      syncCloud: true,
+    });
+  };
   const activeRadarNicheSignature = computeRadarNicheSignature({
     primaryNiche: defaultNicheLabel,
     secondaryNiches: activeRadarSecondaryNiches,
     targetAudience: activeRadarTargetAudience,
     language: activeRadarLanguage,
+    creatorPersona: activeRadarCreatorPersona,
   });
 
   const workspaceBanners = (
@@ -15562,6 +15620,11 @@ export default function App() {
                   targetAudience={activeRadarTargetAudience}
                   nicheSignature={activeRadarNicheSignature}
                   contentOutputLanguage={activeRadarLanguage}
+                  creatorPersona={activeRadarCreatorPersona}
+                  gearFormat={activeRadarGearFormat}
+                  activeCreatorDna={activeRadarCreatorDna}
+                  initialTunedEnabled={activeRadarTunedEnabled}
+                  onToggleRadarTuned={handleToggleRadarTuned}
                   initialReelShortcode={focusedRadarReelShortcode}
                   onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
                   initialSearchQuery={focusedRadarSearchQuery}
@@ -15706,6 +15769,11 @@ export default function App() {
                   targetAudience={activeRadarTargetAudience}
                   nicheSignature={activeRadarNicheSignature}
                   contentOutputLanguage={activeRadarLanguage}
+                  creatorPersona={activeRadarCreatorPersona}
+                  gearFormat={activeRadarGearFormat}
+                  activeCreatorDna={activeRadarCreatorDna}
+                  initialTunedEnabled={activeRadarTunedEnabled}
+                  onToggleRadarTuned={handleToggleRadarTuned}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                   onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}

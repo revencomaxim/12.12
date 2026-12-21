@@ -81,6 +81,10 @@ import {
   RADAR_THUMB_MIRROR_CONCURRENCY,
 } from './thumbnailMirrorService.ts';
 import type { RadarTasteProfile } from './radarTasteService.ts';
+import {
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+} from '../../types/creatorPersonalization.ts';
 
 export type RadarScoutChannel = 'creator_match' | 'open_discovery' | 'adjacent_craft';
 
@@ -385,12 +389,54 @@ const UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE: Record<string, readonly string[]> = {
     'specialty coffee espresso',
     'culinary knife skills',
   ],
+  beauty_skincare: [
+    'skincare routine tips',
+    'clean beauty essentials',
+    'everyday makeup routine',
+    'daily glow skincare',
+  ],
+  fashion_style: [
+    'capsule wardrobe essentials',
+    'everyday outfit ideas',
+    'personal styling tips',
+    'minimalist fashion lookbook',
+  ],
+  entertainment_lifestyle: [
+    'morning routine realistic',
+    'self care daily habits',
+    'healthy relationship habits',
+    'day in my life routine',
+  ],
+  finance: [
+    'personal finance habits',
+    'investing basics explained',
+    'budgeting tips realistic',
+    'wealth building strategy',
+  ],
+  travel_vanlife: [
+    'solo travel guide',
+    'travel itinerary tips',
+    'vanlife daily routine',
+    'hidden travel gems',
+  ],
+  interior_home: [
+    'interior design tips',
+    'home organization ideas',
+    'minimalist apartment tour',
+    'home styling makeover',
+  ],
+  automotive: [
+    'car detailing tips',
+    'car review walkthrough',
+    'motorsport track day',
+    'automotive build showcase',
+  ],
 };
 
 /**
  * Rewrites bare 1-word or ambiguous search terms (like "blackmagic", "viral", "reels",
- * "camera", "fitness", "settings", "seo") into concrete 2-3 word practitioner/craft queries
- * before calling ScrapeCreators.
+ * "camera", "fitness", "settings", "seo") into concrete 2-3 word practitioner queries
+ * before calling ScrapeCreators. Never falls back to filmmaking for non-filmmaking niches.
  */
 export function enforceUnambiguousCraftSearchQuery(
   rawQuery: string,
@@ -410,10 +456,20 @@ export function enforceUnambiguousCraftSearchQuery(
   if (!isVague) return cleaned;
 
   const canonical = mapClustersToCanonicalNiches(targetClusters)[0];
-  const craftPool =
-    (canonical && UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE[canonical]) ||
-    UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE.filmmaking;
-  return craftPool[Math.abs(seedIdx) % craftPool.length] || 'cinematography lighting breakdown';
+  const craftPool = canonical ? UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE[canonical] : undefined;
+  if (craftPool && craftPool.length > 0) {
+    return craftPool[Math.abs(seedIdx) % craftPool.length];
+  }
+  const clusterSlug = String(targetClusters[0] || '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  if (clusterSlug && clusterSlug.split(' ').length >= 2) {
+    return `${clusterSlug} tips`;
+  }
+  if (clusterSlug) {
+    return `${clusterSlug} daily routine`;
+  }
+  return cleaned ? `${cleaned} tips` : 'creator storytelling tips';
 }
 
 const OPTIONAL_V2_CREATOR_COLUMNS = [
@@ -1020,21 +1076,45 @@ async function bulkUpsertScoutedReels(
  *    already crawled within `CREATOR_SNOWBALL_CRAWL_TTL_MS` (24h).
  * 2. Falls back / tops up with the stalest matching rows from `global_creators` (`ORDER BY last_reels_pulled_at ASC NULLS FIRST`).
  */
+export const CREATOR_SNOWBALL_LIKED_COOLDOWN_MS = 12 * 60 * 60_000; // 12h cooldown for liked-handle snowballing
+
+function wasLikedCreatorRecentlyCrawled(handle: string, nowMs = Date.now()): boolean {
+  const norm = normalizeInstagramHandle(handle);
+  if (!norm) return true;
+  const lastAt = touchBoundedMapEntry(crawledCreatorAtMap, norm);
+  return typeof lastAt === 'number' && nowMs - lastAt < CREATOR_SNOWBALL_LIKED_COOLDOWN_MS;
+}
+
 export async function selectSnowballCreators(
   supabase: SupabaseClient | null,
   clusters: string[],
   languageCode: string,
   limit = 3,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  options?: {
+    tasteProfile?: RadarTasteProfile | null;
+    creatorPersona?: CreatorOnCameraPersona | string | null;
+    tunedEnabled?: boolean;
+  }
 ): Promise<Array<{ handle: string; median_views: number }>> {
-  if (!supabase || clusters.length === 0 || limit <= 0) return [];
+  if (clusters.length === 0 || limit <= 0) return [];
 
   const picked: Array<{ handle: string; median_views: number }> = [];
   const seenHandles = new Set<string>();
-  const addIfEligible = (rawHandle: string | undefined, medianViews?: number): boolean => {
+  const tunedEnabled = options?.tunedEnabled !== false;
+  const normalizedPersona = normalizeCreatorOnCameraPersona(options?.creatorPersona);
+
+  const addIfEligible = (
+    rawHandle: string | undefined,
+    medianViews?: number,
+    useLikedCooldown = false
+  ): boolean => {
     const handle = normalizeInstagramHandle(rawHandle || '');
     if (!handle || seenHandles.has(handle)) return false;
-    if (wasCreatorRecentlyCrawled(handle, nowMs)) return false;
+    const recentlyCrawled = useLikedCooldown
+      ? wasLikedCreatorRecentlyCrawled(handle, nowMs)
+      : wasCreatorRecentlyCrawled(handle, nowMs);
+    if (recentlyCrawled) return false;
     if (isDomainMismatchForClusters({ creator_handle: handle }, clusters)) return false;
     seenHandles.add(handle);
     picked.push({
@@ -1044,11 +1124,29 @@ export async function selectSnowballCreators(
     return true;
   };
 
+  // Phase 0 (65% Tuned track): Prioritize positively liked creator handles from user taste profile (respecting 12h cooldown)
+  if (tunedEnabled && options?.tasteProfile?.tasteVector?.creators) {
+    const likedHandles = Object.entries(options.tasteProfile.tasteVector.creators)
+      .filter(([, weight]) => typeof weight === 'number' && weight > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([handle]) => handle);
+    const likedCap = Math.min(2, Math.max(1, Math.floor(limit * 0.5)));
+    for (const handle of likedHandles) {
+      if (picked.length >= likedCap) break;
+      addIfEligible(handle, 0, true);
+    }
+  }
+
+  if (!supabase || picked.length >= limit) {
+    return picked.slice(0, limit);
+  }
+
   // Phase 1: Snowball from proven high-outlier / high-view creators already verified in global_reels
+  // When tuned + persona is active, boost creators tagged with matching presenter:<persona> while preserving broad outlier slots.
   try {
     let q = supabase
       .from('global_reels')
-      .select('creator_handle, views, outlier_score')
+      .select('creator_handle, views, outlier_score, search_tags')
       .overlaps('niche_clusters', clusters);
     if (typeof (q as unknown as { not?: unknown }).not === 'function') {
       q = (q as unknown as { not: (col: string, op: string, val: unknown) => typeof q }).not(
@@ -1072,20 +1170,28 @@ export async function selectSnowballCreators(
       .order('outlier_score', { ascending: false, nullsFirst: false })
       .limit(Math.max(12, limit * 8));
     if (!error && Array.isArray(data) && data.length > 0) {
-      const scoreByHandle = new Map<string, { score: number; views: number }>();
+      const scoreByHandle = new Map<string, { score: number; views: number; personaMatch: boolean }>();
+      const wantedTag =
+        tunedEnabled && normalizedPersona !== 'any' ? `presenter:${normalizedPersona}` : '';
       for (const r of data as Array<{
         creator_handle?: string;
         views?: number;
         outlier_score?: number;
+        search_tags?: string[] | null;
       }>) {
         const handle = normalizeInstagramHandle(r.creator_handle || '');
         if (!handle || wasCreatorRecentlyCrawled(handle, nowMs)) continue;
         const views = Number(r.views || 0);
         const outlier = Number(r.outlier_score || 1);
+        const tags = Array.isArray(r.search_tags) ? r.search_tags : [];
+        const personaMatch = Boolean(
+          wantedTag && tags.some((t) => String(t || '').trim().toLowerCase() === wantedTag)
+        );
         const prev = scoreByHandle.get(handle);
-        const candidateScore = Math.max(1, outlier) * 10 + Math.log10(Math.max(1, views));
+        const candidateScore =
+          Math.max(1, outlier) * 10 + Math.log10(Math.max(1, views)) + (personaMatch ? 14 : 0);
         if (!prev || candidateScore > prev.score) {
-          scoreByHandle.set(handle, { score: candidateScore, views });
+          scoreByHandle.set(handle, { score: candidateScore, views, personaMatch });
         }
       }
       const rankedHandles = Array.from(scoreByHandle.entries())
@@ -1263,6 +1369,8 @@ export async function executeHybridRadarScout(params: {
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
   tasteProfile?: RadarTasteProfile | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
+  tunedEnabled?: boolean;
   deps?: RadarScoutDependencies;
 }): Promise<RadarScoutResult> {
   const {
@@ -1275,6 +1383,10 @@ export async function executeHybridRadarScout(params: {
     deps,
     tasteProfile,
   } = params;
+  const effectivePersona = normalizeCreatorOnCameraPersona(
+    params.creatorPersona ?? plan.creatorPersona
+  );
+  const tunedEnabled = params.tunedEnabled !== false;
   const formatFilter = normalizeVideoRadarFormat(params.formatFilter);
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env);
   const nowIso = new Date().toISOString();
@@ -1461,33 +1573,74 @@ export async function executeHybridRadarScout(params: {
         supabase,
         targetClusters,
         plan.targetLanguageCode,
-        mode === 'cold_wave' ? 4 : 5
+        mode === 'cold_wave' ? 4 : 5,
+        Date.now(),
+        {
+          tasteProfile,
+          creatorPersona: effectivePersona,
+          tunedEnabled,
+        }
       );
 
-      const openQueryCount = 2;
+      const hasTunedScoutingSignals =
+        tunedEnabled &&
+        (effectivePersona !== 'any' || Boolean(tasteProfile && tasteProfile.signalCount > 0));
+      const openQueryCount = hasTunedScoutingSignals ? 3 : 2;
       const rotationKey = `${scope}:${plan.targetLanguageCode}:${[...targetClusters].sort().join(',')}`;
       const rotationOffset =
         (advanceNicheQueryRotationCursor(rotationKey, plan.openDiscoveryQueries.length, openQueryCount) +
           (params.requestedPage ? params.requestedPage - 1 : 0)) %
         Math.max(1, plan.openDiscoveryQueries.length);
-      const selectedOpenQueries = Array.from({ length: openQueryCount }, (_, i) => {
-        const idx = (rotationOffset + i) % Math.max(1, plan.openDiscoveryQueries.length);
-        return plan.openDiscoveryQueries[idx] || `${plan.primaryNiche} breakdown`;
-      });
 
-      // Dedicate AT MOST 1 open_discovery query in this cycle to Creator DNA + top learned angle/format
-      if (tasteProfile && tasteProfile.signalCount > 0 && selectedOpenQueries.length > 0) {
-        const learnedAngle = tasteProfile.summary.topAngles[0] || '';
-        const learnedFormat = tasteProfile.summary.topFormats[0]
-          ? tasteProfile.summary.topFormats[0].replace(/_/g, ' ')
-          : '';
-        const tasteHint = learnedAngle || learnedFormat;
-        if (tasteHint) {
-          const baseTerm = plan.nicheClusters[0]?.replace(/-/g, ' ') || plan.primaryNiche;
-          const combinedQuery = buildSafeRadarSearchQuery(`${baseTerm} ${tasteHint}`);
-          if (combinedQuery) {
-            selectedOpenQueries[selectedOpenQueries.length - 1] = combinedQuery;
+      // 65/35 live wave query split:
+      // - When tuned signals exist: up to 2 queries for Tuned+Persona/Taste + 1 pure Broad Niche Discovery query (never filtered by persona/taste)
+      // - When untuned / broad mode: 100% broad openDiscoveryQueries
+      const selectedOpenQueries: string[] = [];
+      const broadSeed =
+        plan.openDiscoveryQueries[rotationOffset % Math.max(1, plan.openDiscoveryQueries.length)] ||
+        `${plan.primaryNiche} tips`;
+
+      if (hasTunedScoutingSignals) {
+        // Slot 1 (Tuned — Persona or Taste): persona-authentic query when persona !== 'any'
+        if (effectivePersona !== 'any' && Array.isArray(plan.tunedPersonaQueries) && plan.tunedPersonaQueries.length > 0) {
+          const personaQ =
+            plan.tunedPersonaQueries[rotationOffset % plan.tunedPersonaQueries.length];
+          if (personaQ) selectedOpenQueries.push(personaQ);
+        }
+
+        // Slot 2 (Tuned — Learned Taste): positive taste angle/format + cluster anchor (clean raw seed; buildSearchPath adds anti-meme exclusions once)
+        if (tasteProfile && tasteProfile.signalCount > 0) {
+          const learnedAngle = tasteProfile.summary.topAngles[0] || '';
+          const learnedFormat = tasteProfile.summary.topFormats[0]
+            ? tasteProfile.summary.topFormats[0].replace(/_/g, ' ')
+            : '';
+          const tasteHint = learnedAngle || learnedFormat;
+          if (tasteHint) {
+            const baseTerm = plan.nicheClusters[0]?.replace(/-/g, ' ') || plan.primaryNiche;
+            const rawTasteQuery = `${baseTerm} ${tasteHint}`.replace(/\s+/g, ' ').trim();
+            if (rawTasteQuery && !selectedOpenQueries.includes(rawTasteQuery)) {
+              selectedOpenQueries.push(rawTasteQuery);
+            }
           }
+        }
+
+        // Ensure at least 1 pure Broad Discovery Outlier query (~35% wave share) ignoring persona & taste
+        if (!selectedOpenQueries.includes(broadSeed)) {
+          selectedOpenQueries.push(broadSeed);
+        }
+
+        // Fill remaining slots from broad openDiscoveryQueries if needed
+        for (let i = 1; selectedOpenQueries.length < openQueryCount && i <= plan.openDiscoveryQueries.length; i += 1) {
+          const nextBroad =
+            plan.openDiscoveryQueries[(rotationOffset + i) % Math.max(1, plan.openDiscoveryQueries.length)];
+          if (nextBroad && !selectedOpenQueries.includes(nextBroad)) {
+            selectedOpenQueries.push(nextBroad);
+          }
+        }
+      } else {
+        for (let i = 0; i < openQueryCount; i += 1) {
+          const idx = (rotationOffset + i) % Math.max(1, plan.openDiscoveryQueries.length);
+          selectedOpenQueries.push(plan.openDiscoveryQueries[idx] || `${plan.primaryNiche} tips`);
         }
       }
 
@@ -1546,7 +1699,7 @@ export async function executeHybridRadarScout(params: {
           });
         }
       } else {
-        // Creator-First cold start: discover candidate creators via profile search, verify their bio/handle/language
+        // Creator-First cold start: discover candidate creators via profile search, verify their bio/handle/language/personaFit
         // through the triage gate BEFORE pulling recent reels with `trim=true` to compute real creator-median outliers!
         const creatorSeed =
           plan.creatorDiscoveryQueries[rotationOffset % Math.max(1, plan.creatorDiscoveryQueries.length)] ||
@@ -1572,16 +1725,37 @@ export async function executeHybridRadarScout(params: {
               const verificationResults = await verifyCandidateCreatorsBatch(discovered, {
                 targetNichePillars,
                 targetLanguage: plan.targetLanguageCode,
+                creatorPersona: tunedEnabled ? effectivePersona : 'any',
                 modelCaller: deps?.triageDeps?.modelCaller,
                 deterministicOnly:
                   deps?.triageDeps?.deterministicOnly ?? Boolean(deps?.scrapeJsonImpl && !deps?.triageDeps?.modelCaller),
               });
-              const admittedSet = new Set(
-                verificationResults.filter((v) => v.admitted).map((v) => v.handle)
+              const verdictByHandle = new Map(
+                verificationResults.map((v) => [v.handle, v] as const)
               );
-              const verifiedLeads = discovered
-                .filter((d) => admittedSet.has(d.handle))
-                .slice(0, 3);
+              const admittedLeads = discovered.filter(
+                (d) => verdictByHandle.get(d.handle)?.admitted
+              );
+              // Prioritize personaFit === 'match' (2 slots) + preserve at least 1 broad/neutral creator (1 slot)
+              const personaFitRank = (handle: string): number => {
+                const fit = verdictByHandle.get(handle)?.personaFit;
+                if (fit === 'match') return 0;
+                if (fit === 'neutral') return 1;
+                return 2;
+              };
+              const sortedAdmitted = [...admittedLeads].sort(
+                (a, b) => personaFitRank(a.handle) - personaFitRank(b.handle)
+              );
+              const matchedLeads = sortedAdmitted.filter(
+                (d) => verdictByHandle.get(d.handle)?.personaFit === 'match'
+              );
+              const broadLeads = sortedAdmitted.filter(
+                (d) => verdictByHandle.get(d.handle)?.personaFit !== 'match'
+              );
+              const verifiedLeads =
+                tunedEnabled && effectivePersona !== 'any' && matchedLeads.length > 0
+                  ? [...matchedLeads.slice(0, 2), ...broadLeads.slice(0, 1)].slice(0, 3)
+                  : sortedAdmitted.slice(0, 3);
               const leadsToPull = verifiedLeads.length > 0 ? verifiedLeads : discovered.slice(0, 1);
 
               await runTasksWithBoundedConcurrency(
@@ -1954,6 +2128,8 @@ export function triggerBackgroundRadarScout(params: {
   lowPool?: boolean;
   unseenRemaining?: number;
   tasteProfile?: RadarTasteProfile | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
+  tunedEnabled?: boolean;
   deps?: RadarScoutDependencies;
 }): TriggerBackgroundScoutResponse {
   const clusterKey = buildRadarClusterScoutKey({
@@ -1997,6 +2173,8 @@ export function triggerBackgroundRadarScout(params: {
       lowPool: Boolean(params.lowPool),
       mode: 'background_refill',
       tasteProfile: params.tasteProfile,
+      creatorPersona: params.creatorPersona,
+      tunedEnabled: params.tunedEnabled,
       deps: params.deps,
     })
   )

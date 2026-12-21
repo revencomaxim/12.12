@@ -1,0 +1,213 @@
+================================================================================
+VIDEORADAR PERSONALIZATION, "MORE LIKE THIS", "TUNED" & CREATOR DNA AUDIT
+Repository: revencomaxim/12.12 (Read-Only Forensic Audit)
+================================================================================
+
+================================================================================
+1. TRUTH SCORECARD (REAL vs. COSMETIC)
+================================================================================
+
+1. "More like this" signal loop: [PARTIAL / FRACTURED — Real Next-Page Re-Ranker, Broken DB Persistence, Ignored by Manual/Cold Scouting]
+   - UI Trigger (REAL): Rendered on cards at `src/components/VideoRadarCard.tsx:776-803` (`data-testid="videoradar-more-like-this-btn-${reel.shortcode}"`) and in the details modal at `src/components/ReelNativePlayerModal.tsx:1690-1706`. Click invokes `handleToggleMoreLikeThis` (`src/components/ReelsResearchFeedView.tsx:5755-5851`), toggling between `signal: 'more_like_this'` and undo `signal: 'remove'` via `POST /api/reels/feedback` (`src/routes/reelsFeedRoutes.ts:1327-1420`).
+   - Negative Signal & Undo (REAL): Card "Hide" (`src/components/VideoRadarCard.tsx:724-735` mobile, `:1091-1104` desktop `...` menu) calls `handleSkipReel` (`ReelsResearchFeedView.tsx:5900-5969`), posting `signal: 'less_like_this'` (weight `-0.35`, `radarTasteService.ts:101`) to `/api/reels/feedback`. Undo works by clicking `"More like this ✓"` again (`signal: 'remove'`), and full reset works via `POST /api/reels/taste/reset` (`reelsFeedRoutes.ts:1455-1482`, `ReelsResearchFeedView.tsx:5869-5898`).
+   - Persistence (BROKEN BY SCHEMA MISMATCH): `src/services/radar/radarTasteService.ts` queries/upserts `user_radar_feedback` with columns `video_id` & `features` (`:829, 947, 973, 975, 986, 1058`) and `user_radar_taste` with columns `taste_vector` & `last_reset_at` (`:836, 878-879, 1052, 1187-1188`). However, the canonical migration `supabase/migrations/0001_youtumax_core_schema.sql:186-209` defines `user_radar_feedback(shortcode, features_json)` and `user_radar_taste(taste_vector_json)` with NO `last_reset_at` column! On any DB created from `0001_youtumax_core_schema.sql`, every Supabase read/write fails silently with `console.warn` (`radarTasteService.ts:846, 893, 996, 1129`) and falls back to volatile process-local RAM (`memoryFeedbackByScope` / `tasteProfileCache`, `radarTasteService.ts:112-114`), losing signals across server restarts/instances.
+   - Extracted Features (SHALLOW DETERMINISTIC): `extractReelTasteFeatures` (`radarTasteService.ts:356-377`) extracts 5 axes with zero LLM calls: `videoFormat`, `clusters` (max 6), `keywords` (max 8 unigrams/bigrams from title+caption), `durationBucket`, and `creatorHandle`. It extracts NO hook pattern, audio, visual vibe, embeddings, or presenter persona. Worse, the client omits `duration_sec` and `niche_clusters` (`ReelsResearchFeedView.tsx:5791-5799`), yet `hasRichMeta` (`radarTasteService.ts:767-769`) evaluates true and skips DB enrichment, leaving `durationBucket: null` on almost all UI clicks.
+   - Downstream Effect (THE TRUTH TEST):
+     * Current browser ~12-20 cards: ZERO effect. `handleToggleMoreLikeThis` (`ReelsResearchFeedView.tsx:5755-5851`) does NOT re-sort loaded cards or refetch.
+     * Supabase `global_reels` SQL query: ZERO effect. `queryIndexedRadarCandidates` (`src/services/radar/radarFeedRanker.ts:1178-1455`) takes no `tasteProfile` parameter.
+     * Next-page server re-ranking: REAL (only when `sortBy === 'fresh_mix'`). `serveVideoRadarV2Feed` loads `tasteProfile` (`radarFeedRanker.ts:1839-1848`) and applies `computeTasteAffinityScore` inside `rankAndComposeHybridBatch` (`radarFeedRanker.ts:894-903, 990-1068`).
+     * Live ScrapeCreators scouting (`Batch New` / `Load Fresh` / cold-wave): 100% IGNORED! `radarFeedRanker.ts:1944-1966` calls `runColdScout(...)` WITHOUT passing `tasteProfile`. Only background refill (`triggerBackgroundRadarScout`, `radarFeedRanker.ts:2247-2261`) passes `tasteProfile`, and even there it only rewrites 1 of 2 open search queries (`radarScoutWorker.ts:1479-1492`) while Track A creator snowballing (`selectSnowballCreators`, `radarScoutWorker.ts:1023-1147`) ignores `tasteProfile` completely.
+
+2. "Tuned" mode prioritization: [PARTIAL RE-SORT + COSMETIC POPOVER BUTTON — Not a Toggle, Weak Pool Separation]
+   - UI Control (COSMETIC POPOVER, NOT A MODE TOGGLE): `"Tuned (N)"` (`ReelsResearchFeedView.tsx:6122-6230`, `data-testid="videoradar-tuned-pill"`) only renders when `tasteSignalCount > 0`. Clicking it ONLY toggles `showTunedPopover` (`:6128`) to show a read-only summary + `"Reset Taste"`. There is ZERO ON/OFF toggle and ZERO API flag sent to `/api/reels/feed` or `/api/reels/load-more`.
+   - Exact Scoring Formula (`radarTasteService.ts:457-660`, `radarFeedRanker.ts:894-903`):
+     * Last 60 feedback rows, 14-day exponential decay (`0.5^(ageDays/14)`), weights `more_like_this = +1.0`, `less_like_this = -0.35`.
+     * Soft tanh saturation per axis (`Math.tanh(rawSum / scale) * maxAbs`): `formats` (scale 2.0, cap 1.0), `clusters` (2.0, 1.0), `keywords` (2.2, 1.0), `durations` (2.0, 1.0), `creators` (2.5, hard cap `0.15`).
+     * `rawStyleAffinity = format*0.40 + cluster*0.32 + keyword*0.22 + duration*0.06`.
+     * `styleComponent = clamp(rawStyleAffinity * 28, -14, +25.76)`; `creatorComponent = clamp((w/0.15) * 4.2, -4.2, +4.2)`.
+     * `totalBoost = clamp(styleComponent + creatorComponent, -14, +28)`, further capped at `baseScore * 0.52` (`radarFeedRanker.ts:899`).
+   - Exploration vs. Exploitation Ratio: `rankAndComposeHybridBatch` (`radarFeedRanker.ts:990-1068`) DOES implement a 60% Taste-Guided / 40% Pure Exploration slot interleaving (`tasteGuidedTarget = Math.round(batchSize * 0.6)`, `exploreTarget = batchSize - tasteGuidedTarget`). HOWEVER:
+     * Both `byTasteScore` and `byExploreScore` sort the EXACT SAME candidate pool; because `baseScore` spans ~80-160 pts (`relevanceRankBoost <=48` + `dnaClusterOverlapBoost <=36` + `outlierBoost <=48` + `recency <=22` + `engagement <=22`) while 1-2 clicks yield only `+5 to +12 pts` (`tanh(1/2)*0.40*28 = +5.17`), the two pools largely overlap and barely shift ranking on sparse signals.
+     * On explicit sorts (`views`, `outlier_score`, `posted_at`, `engagement_rate` at `radarFeedRanker.ts:725-782`), taste is 100% bypassed (`tasteGuidedCount: 0`).
+   - Cold-Start & Sparse-Signal Behavior:
+     * 0 signals: `hasActiveTaste = false` -> 100% `baseScore` exploration.
+     * 1-2 clicks: mild `+5..+12 pt` bump; no echo chamber, barely noticeable against outlier velocity.
+     * 10+ clicks: saturates near `+20..+28 pts` (`tanh(5) ≈ 0.9999`), visibly lifting preferred formats/keywords inside the 60% taste slots, while 40% exploration slots preserve diversity.
+     * Bug: Skipping/Hiding 1 reel (`less_like_this`) increments `signalCount` to 1 (`radarTasteService.ts:563`), showing `"Tuned (1)"` even with 0 positive likes and empty summary lists.
+
+3. Creator DNA -> VideoRadar influence: [PARTIAL / DISCONNECTED BEYOND PRIMARY NICHE + LANGUAGE]
+   Field-by-field truth table across all 4 pipeline stages:
+   Stage A = Cached `global_reels` SQL query (`queryIndexedRadarCandidates`, `radarFeedRanker.ts:1178-1455`)
+   Stage B = Live ScrapeCreators scouting (`buildDnaRadarPlan`, `dnaRadarPlanner.ts:565-820` + `radarScoutWorker.ts` + `verifyCandidateCreatorsBatch`)
+   Stage C = Flash-Lite Batch Triage (`triageReelsBatch`, `server/videoRadarTriageService.ts:1045-1180`)
+   Stage D = Client/Server Feed Ranking (`rankAndComposeHybridBatch`, `radarFeedRanker.ts:720-1070`)
+
+   | Creator DNA Field                  | Stage A (DB Query) | Stage B (Live Scout) | Stage C (Triage) | Stage D (Ranking) | Evidence / Notes |
+   |------------------------------------|--------------------|----------------------|------------------|-------------------|------------------|
+   | `niche` / `primaryNiche`           | USED (via clusters)| USED                 | USED             | USED (+36 overlap)| `dnaRadarPlanner.ts:606-652`, `videoRadarTriageService.ts:1069` |
+   | `secondaryNiches` / `niches`       | USED (via clusters)| USED                 | USED             | USED (via clusters)| `dnaRadarPlanner.ts:609,669-674,724`; `reelsFeedRoutes.ts:1027` |
+   | `targetLanguage` / output language | USED (`language` / `search_tags`)| USED (market regions)| USED (`lang:*`)  | USED (hard filter)| `radarFeedRanker.ts:1278-1315`, `videoRadarTriageService.ts:1076` |
+   | `radarProfile.interestTags` / `dnaKeywords` | IGNORED   | PARTIAL (3 tags -> `+ breakdown`) | IGNORED | PARTIAL (domain guard)| `dnaRadarPlanner.ts:734-736`; never passed to triage |
+   | `occupationsSkills`                | PARTIAL (cluster trigger)| PARTIAL (2-3 queries) | IGNORED        | IGNORED           | `dnaRadarPlanner.ts:611,731,758`; legacy profile only (`reelsFeedRoutes.ts:1014`) |
+   | `contentPillars` / `winningTopics` | PARTIAL (cluster trigger)| PARTIAL (3 queries) | IGNORED        | IGNORED           | `dnaRadarPlanner.ts:618,728-730`; legacy profile only |
+   | `targetAudience`                   | IGNORED            | PARTIAL (text trigger only, 0 queries)| IGNORED | IGNORED           | `dnaRadarPlanner.ts:616` only scanned for 14 cluster keywords; never used in queries/triage/rank |
+   | `brandVoices` / `toneOfVoice`      | IGNORED            | IGNORED (trigger text only) | IGNORED   | IGNORED           | `dnaRadarPlanner.ts:614` never enters queries/triage/rank |
+   | `visualVibe` / `visualFraming`     | IGNORED            | IGNORED (trigger text only) | IGNORED   | IGNORED           | `dnaRadarPlanner.ts:615` (`filmingStyle`); never enters queries/triage/rank |
+   | `coreOffers` / `businessModels`    | IGNORED            | IGNORED (trigger text only) | IGNORED   | IGNORED           | `dnaRadarPlanner.ts:612-613`; never enters queries/triage/rank |
+   | `primaryGrowthObjective`           | IGNORED            | IGNORED              | IGNORED          | IGNORED           | Extracted in `reelsFeedRoutes.ts:1078`, dropped in `buildDnaRadarPlan` |
+   | `gearFormat` / `primaryFormat`     | IGNORED            | IGNORED (ALWAYS `undefined`) | IGNORED  | IGNORED           | Client never sends `body.creatorDna` (`ReelsResearchFeedView.tsx:1791-1815`); `reelsFeedRoutes.ts:1069` always `undefined` |
+   | `voiceDna` / `creatorMemory`       | IGNORED            | IGNORED              | IGNORED          | IGNORED           | Never read by `reelsFeedRoutes.ts` or radar services |
+   | `creatorPersona` (On-Camera)       | DOES NOT EXIST     | DOES NOT EXIST       | DOES NOT EXIST   | DOES NOT EXIST    | Zero persona/gender/presenter field anywhere in DNA, UI, triage, or ranker |
+
+   Note: `buildForYouQueryMatrix` (`server/services/videoRadarQueryPlanner.ts:410`) is ONLY called in legacy `src/services/reelsDatabaseService.ts:4163`, NEVER in V2 `serveVideoRadarV2Feed` / `buildDnaRadarPlan`.
+
+================================================================================
+2. EXACT GAPS & BUGS FOUND
+================================================================================
+
+1. [CRITICAL] Supabase Taste Schema Mismatch -> Silent RAM-Only Fallback
+   - `src/services/radar/radarTasteService.ts:829, 836, 878-879, 947, 973-975, 986, 1052, 1058, 1187-1188` and `src/services/brain/fourHandsRegistry.ts:3813` reference `user_radar_feedback.video_id`, `user_radar_feedback.features`, `user_radar_taste.taste_vector`, and `user_radar_taste.last_reset_at`.
+   - `supabase/migrations/0001_youtumax_core_schema.sql:186-209` creates `user_radar_feedback.shortcode`, `user_radar_feedback.features_json`, and `user_radar_taste.taste_vector_json` (no `last_reset_at`).
+   - Result: All Supabase taste persistence silently errors out and falls back to ephemeral RAM (`radarTasteService.ts:112-114`).
+
+2. [CRITICAL] Manual `Batch New` / `freshPull` / Cold-Wave Scouting Completely Ignores `tasteProfile`
+   - `src/services/radar/radarFeedRanker.ts:1944-1966` calls `runColdScout(...)` without passing `tasteProfile`.
+   - Only `triggerBackgroundRadarScout` (`radarFeedRanker.ts:2247-2261`) passes `tasteProfile`.
+
+3. [HIGH] Track A Creator Snowballing Ignores Liked Creators & Taste Barely Touches Live Queries
+   - `selectSnowballCreators` (`src/services/radar/radarScoutWorker.ts:1023-1147`) never receives `tasteProfile` and never snowballs liked `creatorHandle`s or similar creators.
+   - `executeHybridRadarScout` (`radarScoutWorker.ts:1479-1492`) only replaces 1 query (`selectedOpenQueries[selectedOpenQueries.length - 1]`) with a single `tasteHint`, and double-runs `buildSafeRadarSearchQuery` (`:1487` and `:1368`).
+
+4. [HIGH] `"Tuned (N)"` Pill Is Not a Toggle + Broken Feed Taste Summary Hydration
+   - `src/components/ReelsResearchFeedView.tsx:6122-6230` only toggles `showTunedPopover` (`:6128`); no toggle state or API param exists.
+   - `src/components/ReelsResearchFeedView.tsx:2218` checks `data.taste.summary`, whereas `src/services/radar/radarFeedRanker.ts:2341-2349` returns flat `taste: { active, signalCount, tasteGuidedCount, explorationCount, topFormats, topAngles, topClusters }` (matching `RadarFeedTasteDiagnostics` in `src/types/reelsFeed.ts:827-835`). Thus feed responses never refresh `tasteSummary`.
+
+5. [MEDIUM] `"More like this"` Click Omits `duration_sec` & `niche_clusters`, Breaking Duration Axis & Skipping Current-Feed Re-Sort
+   - `src/components/ReelsResearchFeedView.tsx:5791-5799` omits `duration_sec` and `niche_clusters` in `reelMetadata`.
+   - `src/services/radar/radarTasteService.ts:767-769` marks `hasRichMeta = true` and skips DB enrichment, so `durationBucket` is almost always `null`.
+   - Clicking `"More like this"` never re-ranks already-loaded cards (`ReelsResearchFeedView.tsx:5755-5851`).
+
+6. [MEDIUM] Hide/Skip (`less_like_this`) Shows `"Tuned (1)"` With Empty Taste Details
+   - `handleSkipReel` (`ReelsResearchFeedView.tsx:5932-5956`) posts `less_like_this`; `buildTasteProfileFromFeedbackRows` (`radarTasteService.ts:563`) counts all rows (including negative skips) in `signalCount`, displaying `"Tuned (1)"` with empty `topFormats`/`topAngles`/`topClusters`.
+
+7. [HIGH] Multi-Profile DNA Leak & Permanently `undefined` `gearFormat`
+   - `ReelsResearchFeedView.tsx:1791-1815` & `:5090-5118` never send `body.creatorDna` (`App.tsx:15550-15585` only passes primary/secondary niche, targetAudience, language, handle, radarProfile).
+   - `reelsFeedRoutes.ts:1014, 1735` calls `getUserProfile(userId)`, which reads ONLY the single root profile (`users/${uid}/profile.json`), ignoring the active secondary profile in `workspace_settings.creatorProfiles` (`App.tsx:5312, 6971`). And `gearFormat` at `reelsFeedRoutes.ts:1069, 1791` is always `undefined`.
+
+8. [CRITICAL — INVESTIGATION 4] Live Scouting Failure on Lifestyle/Couple/MLM & Persona-Specific Profiles
+   - Case A: `Female` + `Lifestyle & Personal Care + Couple & Relationships + Network Marketing`:
+     * `CANONICAL_NICHE_CLUSTERS` (`src/services/radar/dnaRadarPlanner.ts:68-363`) contains ONLY 14 craft/creator clusters — ZERO clusters for Lifestyle/Personal Care, Beauty/Skincare, Couple/Relationships, or Network Marketing.
+     * `buildDnaRadarPlan` (`dnaRadarPlanner.ts:640-652`) matches 0 canonical clusters and stamps a single 48-char truncated slug (`lifestyle-personal-care-couple-relationships-net`)!
+     * `openDiscoveryQueries` (`dnaRadarPlanner.ts:710-723`) appends hardcoded filmmaking/craft suffixes (`"Lifestyle Personal Care tutorial"`, `"Couple Relationships workflow breakdown"`, `"Network Marketing setup breakdown"`), returning noisy/irrelevant Instagram search results.
+     * `enforceUnambiguousCraftSearchQuery` (`radarScoutWorker.ts:412-416`) falls back to `UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE.filmmaking` (`'cinematography lighting breakdown'`) when a query is deemed vague and canonical niche isn't in its 6-entry table!
+     * `normalizeCanonicalNiche` (`src/services/radar/nicheClassifier.ts:156-209`) checks `marketing` (`business_marketing` at `:157`) BEFORE `lifestyle` (`entertainment_lifestyle` at `:208`), misclassifying the user's cluster as B2B SaaS `business_marketing`. Then `POSITIVE_NICHE_PATTERNS.business_marketing` (`:418`) rejects genuine personal care, couple, and network-marketing reels!
+     * `getAllowedAdjacentCanonicalNiches` (`nicheClassifier.ts:279-344`) has no `entertainment_lifestyle` branch — it hits `default:` (`:339-342`) and forces `filmmaking` + `creator_growth`!
+     * `verifyCandidateCreatorsBatch` (`server/videoRadarTriageService.ts:1374-1437`) evaluates only niche + language, never bio/presenter persona cues.
+   - Case B: `Male` + `Cinematic Filmmaking + Fitness`:
+     * Pillars DO match canonical clusters (`solo-filmmaking`, `cinematic-storytelling`, `fitness-performance`) and `splitMultiPillarNiches` splits them cleanly (`dnaRadarPlanner.ts:669-674`).
+     * HOWEVER: Zero male-presenter cues enter fitness/filmmaking search queries, zero presenter check runs in `verifyCandidateCreatorsBatch` or `triageReelsBatch` (so fitness pulls female pilates/glutes/GRWM reels equally), and cold-wave/manual scouting still ignores `"More like this"` signals and liked creator handles.
+
+================================================================================
+3. ZERO-MIGRATION STORAGE CHECK
+================================================================================
+
+CONFIRMED: Implementing On-Camera Persona (`Female` | `Male` | `Couple / Duo` | `Faceless / Brand` | `Any`), `"More like this"` durable persistence, and `presenter:*` reel tagging requires ZERO new `.sql` migrations:
+
+1. Creator DNA (`creatorPersona` + optional `radarTuning`):
+   - Multi-profile records persist inside `workspace_settings` JSONB (`src/db/schema.ts:127-146` `payload_json`; Supabase Storage `users/${safeUid}/settings.json` via `src/db/supabaseStudioStore.ts:383-385, 509-544`) under `creatorProfiles.profiles[i].personalization` (`CreatorPersonalization`, `src/types/creatorPersonalization.ts:113-170`, hydrated in `src/utils/creatorProfiles.ts:230-460`).
+   - Root `CreatorProfile` persists as JSON in `user_profiles.profile_json` JSONB (`src/db/schema.ts:77-104`) and Supabase Storage `users/${safeUid}/profile.json` (`src/db/supabaseStudioStore.ts:379-381, 467-507`), sanitized by `sanitizeCreatorProfilePayload` (`src/utils/onboardingUtils.ts:2393`).
+   - Adding optional `creatorPersona?: 'any' | 'female' | 'male' | 'couple' | 'faceless'` and `radarTuning?: { enabled?: boolean; matchRatio?: number }` to `CreatorPersonalization` (`identityVoice` or top-level) and `CreatorProfile` needs ZERO SQL migrations.
+
+2. "More like this" Taste Vectors, Liked Handles & Persona Affinities:
+   - Tables `public.user_radar_feedback` and `public.user_radar_taste` ALREADY exist in `supabase/migrations/0001_youtumax_core_schema.sql:186-209` with JSONB columns (`features_json`, `taste_vector_json`).
+   - Fixing `radarTasteService.ts` to detect/target the existing schema columns (`shortcode` / `features_json` / `taste_vector_json`, with graceful fallback if legacy `video_id`/`features`/`taste_vector` exist in live Supabase, and storing `lastResetAt` + `personas` + `likedCreators` inside the JSONB vector) restores durable cross-device persistence with ZERO SQL migrations.
+
+3. `global_reels` Detected Presenter Persona Tags (`presenter:*`) at $0 Extra API Calls:
+   - `global_reels.search_tags` (`TEXT[]`) is ALREADY live in production, merged without wiping existing tags in `src/services/reelsDatabaseService.ts:1211-1215, 2518`, and ALREADY stores compact triage tags (`lang:*`, `rel:*`, `spam:true`, `fmt:*`) via `attachTriageTagsToSearchTags` (`server/videoRadarTriageService.ts:366-393`). (`global_reels.niche_tags` `TEXT[]` in `0001_youtumax_core_schema.sql:113` also exists as fallback.)
+   - Adding `presenterPersona: 'female' | 'male' | 'couple' | 'faceless' | 'group' | 'unknown'` to the existing `TRIAGE_RESPONSE_SCHEMA` (`server/videoRadarTriageService.ts:1018-1043`) inside the single `gemini-3.1-flash-lite` batch triage call (`<=35` reels/call) and writing `presenter:<value>` to `search_tags` costs **$0 extra API calls** and **ZERO SQL migrations**.
+   - Guardrail: Add `tag.startsWith('presenter:')` to the internal-prefix filter in `radarTasteService.ts:330-339` so `presenter:*` tags never leak into `clusters`, while parsing them cleanly into a dedicated `presenterPersona` feature.
+
+================================================================================
+4. 65/35 BLENDED FEED & PERSONA DESIGN BLUEPRINT
+================================================================================
+
+A. Two-Pool Slot-Interleaving Algorithm (~65% Tuned + Persona / ~35% Broad Discovery Outliers)
+   Given `batchSize` (default 12), `tunedEnabled` (default `true` whenever `creatorPersona !== 'any'` OR `positiveSignalCount > 0`), and `targetRatio = 0.65`:
+   1. When `tunedEnabled === false` OR (`creatorPersona === 'any'` AND `positiveSignalCount === 0`) OR `sortBy !== 'fresh_mix'`:
+      - Serve 100% Broad Discovery Pool (existing `baseScore` or explicit metric sort).
+   2. When `tunedEnabled === true` AND `sortBy === 'fresh_mix'`:
+      - Split target counts: `tunedTarget = Math.round(batchSize * 0.65)` (8 of 12; 13 of 20) and `broadTarget = batchSize - tunedTarget` (4 of 12; 7 of 20).
+      - Build **FIXED INTERLEAVING PATTERN** so every 3-card desktop row contains 2 Tuned+Persona cards and 1 Broad Discovery Outlier card:
+        `slotType(i) = (i % 3 === 2) ? 'broad' : 'tuned'` -> `[T, T, B, T, T, B, T, T, B, T, T, B]` (exact 66.7% / 33.3%, never clumped).
+      - **Pool A (Tuned + Persona Priority Tiers — Graceful Fallback Ladder):**
+        Score each eligible unseen reel with:
+        `personaFitTier`:
+          * Tier 1 (Exact Match): `presenter:<userPersona>` (e.g. `female` -> `presenter:female`, or `couple` -> `presenter:couple`). Bonus `+26 pts`.
+          * Tier 2 (Compatible/Untagged): `presenter:unknown` or no `presenter:*` tag yet (legacy rows), OR `presenter:couple` when user is `female`/`male` (`+8 pts`), OR `presenter:group` (`+4 pts`).
+          * Tier 3 (Mismatch): explicit opposite persona (e.g. `presenter:male` for `female` user, or `presenter:faceless` for on-camera user). Penalty `-18 pts` in Pool A (still allowed in Pool B Broad Discovery!).
+        `tunedScore = baseScore + personaBonus + effectiveTasteBoost + likedCreatorBoost`
+        (Raise `CREATOR_AXIS_HARD_CAP` from `0.15` -> `0.25` in Pool A while keeping max 1 card per creator per batch so liked creators resurface smoothly without repetition.)
+        Pool A selection order: exhaust Tier 1 (`personaMatch && tastePositive`), then Tier 1 (`personaMatch`), then Tier 2 (`untagged/compatible`), and ONLY fall back to Tier 3 if cache is too small to fill `tunedTarget` (guarantees zero empty feeds!).
+      - **Pool B (Broad Niche Discovery Outliers — True Exploration Pool):**
+        Ranked purely by `broadScore = outlierBoost * 1.15 + recencyScore + dnaClusterOverlapBoost + engagementCompletenessBoost + sessionJitter` — **ZERO taste boost and ZERO persona penalty**.
+        Prefer reels NOT in the top of Pool A (different format or creator handle) so the 35% slots genuinely widen discovery and prevent filter bubbles.
+      - Enforce global per-batch uniqueness (`seenShortcodes`, `seenCreators` max 1/batch, max 2 consecutive identical formats).
+      - Return accurate `taste` diagnostics (`tunedMode: 'blended_65_35' | 'broad_100'`, `personaTarget`, `personaMatchedCount`, `tasteGuidedCount`, `explorationCount`).
+
+B. Live ScrapeCreators Scouting 65/35 Budget Split
+   Allocate each wave's API call budget (`maxApiCalls`, typically 6-10 calls) explicitly:
+   - **~65% Tuned + Persona Track (4-6 calls):**
+     1. *Liked-Creator & Persona Snowball (Track A1, 2-3 calls)*:
+        - Pass `tasteProfile` AND `creatorPersona` into BOTH `cold_wave` (`radarFeedRanker.ts:1944`) and `background_refill` (`:2247`).
+        - Pull reels from top liked handles in `tasteProfile.creators` (that haven't been refreshed in the last 12h) + `global_creators` matching `nicheClusters` AND having recent `presenter:<userPersona>` reels.
+     2. *Persona + Taste Query Expansion (Track A2/B1, 2-3 calls)*:
+        - Replace robotic `"workflow breakdown"` / `"setup breakdown"` suffixes with **niche-family-aware query templates** (e.g., Lifestyle/Personal Care -> `morning routine`, `self care routine`, `daily reset`, `get ready with me`; Couple/Relationships -> `couple vlog`, `relationship advice`, `date night ideas`, `married life`; Network Marketing -> `social selling tips`, `work from home mom/women`, `online business routine`, `personal brand storytelling`; Fitness -> `workout split`, `form tips`, `training routine`).
+        - Inject subtle persona-authentic phrasing ONLY on the 65% Tuned queries (e.g., `female` -> `"women"`, `"her"`, `"girl"`, `"mom/female founder"` where natural; `male` -> `"men"`, `"mens"`, `"guy"`; `couple` -> `"couple"`, `"husband wife"`, `"duo"`; `faceless` -> `"faceless"`, `"b-roll"`, `"pov text"`, `"aesthetic voiceover"`).
+        - Inject top 1-2 positive taste angles/formats from `tasteProfile` into 1-2 open queries.
+        - Pass `creatorPersona` into `verifyCandidateCreatorsBatch` (`videoRadarTriageService.ts:1374-1437`) so Flash-Lite scores creator bio + full_name for `personaFit: 'match' | 'neutral' | 'mismatch'` (soft priority boost for `match`, soft demotion for `mismatch` in Track A1).
+   - **~35% Broad Niche Outlier Discovery Track (2-3 calls):**
+     - Pillar-balanced broad queries across ALL user niche pillars (ignoring `creatorPersona` and ignoring `tasteProfile`) to pull high-outlier formats and prevent echo-chamber starvation.
+   - **Single-Call Triage Tagging ($0 extra calls):**
+     - `triageReelsBatch` (`videoRadarTriageService.ts:1045-1155`) emits `presenterPersona` alongside `relevanceScore`, `detectedLanguage`, `isSpamOrBait`, `canonicalFormat`, persisting `presenter:<value>` into `global_reels.search_tags`.
+
+================================================================================
+5. RECOMMENDED SURGICAL IMPLEMENTATION PLAN
+================================================================================
+
+Zero new SQL migrations. Minimal blast radius; preserves all Sprint C/D & L1-L2 contracts:
+
+1. **Creator DNA Persona Types & Persistence (Zero-Migration)**
+   - `src/types/creatorPersonalization.ts`: Add `CreatorOnCameraPersona = 'any' | 'female' | 'male' | 'couple' | 'faceless'` and optional `creatorPersona?: CreatorOnCameraPersona` + `radarTunedEnabled?: boolean` on `CreatorPersonalization.identityVoice` (or top-level `CreatorPersonalization`).
+   - `src/utils/creatorProfiles.ts` & `src/utils/onboardingUtils.ts`: Sanitize/preserve `creatorPersona` in `hydratePersonalization` and `sanitizeCreatorProfilePayload`.
+   - `src/components/ProfileVoiceDnaView.tsx` (& optional quick selector in `src/components/OnboardingBrandGuidedFlow.tsx`): Add compact 5-option `"On-Camera Persona"` selector (`Any` | `Female` | `Male` | `Couple / Duo` | `Faceless / Brand`).
+
+2. **Fix Taste Persistence Schema Mismatch & Enrich Taste Features**
+   - `src/services/radar/radarTasteService.ts`:
+     * Align Supabase column names with `0001_youtumax_core_schema.sql` (`shortcode`, `features_json`, `taste_vector_json`, storing `lastResetAt` inside `taste_vector_json`, with safe fallback compatibility).
+     * Strip `presenter:` from `clusters` (`:330-339`) and extract `presenterPersona` as a 6th taste axis; track `positiveSignalCount` separately from `negativeSignalCount` so Skip-only doesn't trigger `"Tuned"` with empty tags.
+   - `src/services/brain/fourHandsRegistry.ts:3813`: Align `user_radar_feedback` lookup column with `radarTasteService.ts`.
+
+3. **Zero-Cost `presenter:*` Tagging in Triage & Expanded Niche Taxonomy**
+   - `server/videoRadarTriageService.ts`:
+     * Add `presenterPersona` enum to `TriageReelDecision`, `TRIAGE_RESPONSE_SCHEMA` (`:1018-1043`), prompt (`:1080-1102`), and `attachTriageTagsToSearchTags` (`:366-393` -> `presenter:<val>`).
+     * Add optional `creatorPersona` input & `personaFit` output to `verifyCandidateCreatorsBatch` (`:1374-1437`).
+   - `src/services/radar/dnaRadarPlanner.ts` & `src/services/radar/nicheClassifier.ts`:
+     * Add canonical clusters for `lifestyle-personal-care`, `beauty-skincare`, `couple-relationships`, and `social-selling-network-marketing` with natural non-craft query templates (fixing the `"workflow breakdown"` / filmmaking fallback collapse).
+     * Fix `normalizeCanonicalNiche` ordering & add `entertainment_lifestyle` case to `getAllowedAdjacentCanonicalNiches`.
+     * Accept `creatorPersona` on `CreatorDnaRadarInput` & `DnaRadarPlan`, generating split `tunedPersonaQueries` (~65%) and `broadDiscoveryQueries` (~35%).
+
+4. **Wire Active Multi-Profile DNA + `creatorPersona` + `tunedEnabled` End-to-End**
+   - `src/App.tsx` (`:15550-15585`) & `src/components/ReelsResearchFeedView.tsx` (`:1787-1816, 5090-5118, 5784-5803`):
+     * Pass `creatorPersona` + `gearFormat` + `tunedMode` in `POST /api/reels/feed`, `/api/reels/load-more`, and `/api/reels/batch-more`.
+     * Pass `duration_sec` and `niche_clusters` in `POST /api/reels/feedback`.
+     * Fix `data.taste.summary` hydration bug (`ReelsResearchFeedView.tsx:2218`) to read flat `data.taste.topFormats`/`topAngles`/`topClusters`.
+     * Upgrade `"Tuned"` pill (`ReelsResearchFeedView.tsx:6122-6230`) into a true interactive toggle (65/35 Tuned ON vs. 100% Broad OFF) that triggers a clean feed refresh when toggled, and immediately re-ranks/annotates or smoothly updates remaining queue on `"More like this"`.
+   - `src/routes/reelsFeedRoutes.ts`: Pass `creatorPersona`, `tunedEnabled`, and active profile DNA cleanly into `serveVideoRadarV2Feed`.
+
+5. **65/35 Blended Ranker & 65/35 Live Scouting**
+   - `src/services/radar/radarFeedRanker.ts`:
+     * Pass `tasteProfile` and `creatorPersona` into `runColdScout` (`:1944-1966`) as well as `triggerBackgroundRadarScout` (`:2247-2261`).
+     * Upgrade `rankAndComposeHybridBatch` (`:990-1068`) to the true Two-Pool 65/35 interleaver (`[T, T, B, ...]` with persona fallback ladder & isolated Broad Discovery pool).
+   - `src/services/radar/radarScoutWorker.ts`:
+     * Split `executeHybridRadarScout` API budget 65% Tuned+Persona (liked-handle snowballing in `selectSnowballCreators` + persona-aware creator/open queries) / 35% Broad Niche Outlier Discovery; remove duplicate `buildSafeRadarSearchQuery` call (`:1487`).
+   - Add targeted unit tests in `src/services/radar/videoRadarV2.test.ts` and `server/videoRadarTriageAndScouting.test.ts` verifying: 65/35 slot ratio, persona fallback ladder, cold-wave taste propagation, zero-migration `presenter:*` tagging, and Lifestyle/Couple/Network Marketing query generation.

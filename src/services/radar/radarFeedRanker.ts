@@ -25,11 +25,16 @@ import {
   evaluateReelLanguageAndQuality,
 } from '../../../server/reelLanguageQualityFilter.ts';
 import {
+  extractPresenterPersonaFromTags,
   extractTriageMetadataFromTags,
   interleaveCreatorsWindow,
   passesReadPathTriageFilter,
 } from '../../../server/videoRadarTriageService.ts';
 export { interleaveCreatorsWindow };
+import {
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+} from '../../types/creatorPersonalization.ts';
 import {
   normalizeLanguageCode,
   normalizeVideoRadarScope,
@@ -76,7 +81,9 @@ import {
   type NicheClassifierDependencies,
 } from './nicheClassifier.ts';
 import {
+  CREATOR_AXIS_POOL_A_BOOST_SHARE,
   computeTasteAffinityScore,
+  extractPresenterPersonaFromReel,
   getRadarTasteProfile,
   type RadarTasteProfile,
 } from './radarTasteService.ts';
@@ -528,6 +535,9 @@ export interface VideoRadarV2FeedParams {
   secondaryNiches?: string[] | null;
   targetAudience?: string | null;
   dnaKeywords?: string[] | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
+  /** True (default) activates the 65/35 Tuned+Persona / Broad Discovery blend when persona or taste signals exist; false serves 100% Broad Discovery. */
+  tunedEnabled?: boolean;
   targetLanguage?: string | null;
   minViews?: number;
   postedWithinDays?: number;
@@ -680,6 +690,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   excludeCreatorHandles?: Iterable<string>;
   sessionSeed?: string;
   tasteProfile?: RadarTasteProfile | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
+  tunedEnabled?: boolean;
   nowMs?: number;
 }): {
   selected: T[];
@@ -691,6 +703,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   remainingOpenDiscoveryCount: number;
   tasteGuidedCount: number;
   explorationCount: number;
+  personaMatchedCount: number;
+  tunedMode: 'blended_65_35' | 'broad_100';
 } {
   const {
     candidates,
@@ -703,6 +717,9 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     tasteProfile,
     nowMs = Date.now(),
   } = params;
+
+  const normalizedPersona = normalizeCreatorOnCameraPersona(params.creatorPersona);
+  const tunedEnabled = params.tunedEnabled !== false;
 
   const strictExcludedCreatorSet = new Set(
     Array.from(params.excludeCreatorHandles || [])
@@ -743,6 +760,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     let creatorMatchCount = 0;
     let openDiscoveryCount = 0;
     let adjacentCraftCount = 0;
+    let personaMatchedCount = 0;
 
     for (const row of ordered) {
       if (selectedRows.length >= batchSize) break;
@@ -753,6 +771,14 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       usedShortcodes.add(row.shortcode);
       if (creator) usedCreators.add(creator);
       selectedRows.push(row);
+
+      if (normalizedPersona !== 'any') {
+        const detectedPersona =
+          extractPresenterPersonaFromTags(row.search_tags) ||
+          extractPresenterPersonaFromReel(row) ||
+          'unknown';
+        if (detectedPersona === normalizedPersona) personaMatchedCount += 1;
+      }
 
       const channel = resolveScoutChannel(row);
       if (channel === 'creator_match') creatorMatchCount += 1;
@@ -776,10 +802,16 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       remainingOpenDiscoveryCount,
       tasteGuidedCount: 0,
       explorationCount: selectedRows.length,
+      personaMatchedCount,
+      tunedMode: 'broad_100',
     };
   }
 
   const hasActiveTaste = Boolean(tasteProfile && tasteProfile.signalCount > 0);
+  const hasPersonaPreference = normalizedPersona !== 'any';
+  const isTunedBlended = tunedEnabled && (hasActiveTaste || hasPersonaPreference);
+  const tunedMode: 'blended_65_35' | 'broad_100' = isTunedBlended ? 'blended_65_35' : 'broad_100';
+
   const targetClusterSet = new Set(targetClusters.map((c) => c.toLowerCase()));
   const recentCreatorSet = new Set(
     Array.from(params.recentCreatorHandles || [])
@@ -793,10 +825,34 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     creator: string;
     format: VideoRadarStoredFormat;
     isAiVisionFormat: boolean;
+    presenterPersona: string;
+    isExactPersonaMatch: boolean;
     baseScore: number;
+    broadScore: number;
     tasteScore: number;
     wasRecentCreator: boolean;
   }
+
+  const computePersonaPoolAAdjustment = (
+    detectedPersona: string
+  ): { delta: number; isExactMatch: boolean } => {
+    if (!hasPersonaPreference) return { delta: 0, isExactMatch: false };
+    if (detectedPersona === normalizedPersona) {
+      return { delta: 26, isExactMatch: true };
+    }
+    if (
+      detectedPersona === 'unknown' ||
+      (detectedPersona === 'couple' &&
+        (normalizedPersona === 'female' || normalizedPersona === 'male'))
+    ) {
+      return { delta: 8, isExactMatch: false };
+    }
+    if (detectedPersona === 'group') {
+      return { delta: 4, isExactMatch: false };
+    }
+    // Explicit opposite persona receives a soft Pool-A-only penalty (still eligible as fallback if sparse)
+    return { delta: -18, isExactMatch: false };
+  };
 
   const scored: ScoredCandidate[] = eligibleCandidates.map((reel) => {
     const channel = resolveScoutChannel(reel);
@@ -804,6 +860,10 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const format = classifyReelVideoFormat(reel).primaryFormat;
     const isAiVisionFormat = reel.format_source === 'ai_vision';
     const wasRecentCreator = Boolean(creator && recentCreatorSet.has(creator));
+    const presenterPersona =
+      extractPresenterPersonaFromTags(reel.search_tags) ||
+      extractPresenterPersonaFromReel(reel) ||
+      'unknown';
 
     // Relevance-first triage score boost (persisted `rel:NN` or `niche_confidence * 100`)
     const triageMeta = extractTriageMetadataFromTags(reel.search_tags);
@@ -891,15 +951,29 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       recentCreatorPenalty +
       jitter;
 
+    // Pool B (Broad Discovery Outliers): ZERO taste boost and ZERO persona penalty, slightly higher outlier emphasis
+    const broadScore = baseScore + outlierBoost * 0.15;
+
+    // Pool A (Tuned + Persona): combines baseScore + bounded taste affinity (25% creator cap) + persona tier ladder
     let tasteScore = baseScore;
-    if (hasActiveTaste) {
-      const affinity = computeTasteAffinityScore(reel, tasteProfile, 28);
-      let effectiveBoost = affinity.totalBoost;
-      // Strict cap: positive taste boost never exceeds ~34% of combined score (max 30-35% cap)
-      if (effectiveBoost > 0 && baseScore > 0) {
-        effectiveBoost = Math.min(effectiveBoost, baseScore * 0.52);
+    let isExactPersonaMatch = false;
+    if (isTunedBlended) {
+      let tasteDelta = 0;
+      if (hasActiveTaste) {
+        const affinity = computeTasteAffinityScore(reel, tasteProfile, 28, {
+          creatorBoostShare: CREATOR_AXIS_POOL_A_BOOST_SHARE,
+        });
+        tasteDelta = affinity.totalBoost;
+        // Strict cap: positive taste boost never exceeds ~34% of combined score
+        if (tasteDelta > 0 && baseScore > 0) {
+          tasteDelta = Math.min(tasteDelta, baseScore * 0.52);
+        }
       }
-      tasteScore = baseScore + effectiveBoost;
+      const personaAdj = computePersonaPoolAAdjustment(presenterPersona);
+      isExactPersonaMatch = personaAdj.isExactMatch;
+      tasteScore = baseScore + tasteDelta + personaAdj.delta;
+    } else if (hasPersonaPreference) {
+      isExactPersonaMatch = presenterPersona === normalizedPersona;
     }
 
     return {
@@ -908,7 +982,10 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       creator,
       format,
       isAiVisionFormat,
+      presenterPersona,
+      isExactPersonaMatch,
       baseScore,
+      broadScore,
       tasteScore,
       wasRecentCreator,
     };
@@ -919,21 +996,21 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     if (formatFilter !== 'all' && a.isAiVisionFormat !== b.isAiVisionFormat) {
       return a.isAiVisionFormat ? -1 : 1;
     }
-    return useTaste ? b.tasteScore - a.tasteScore : b.baseScore - a.baseScore;
+    return useTaste ? b.tasteScore - a.tasteScore : b.broadScore - a.broadScore;
   };
 
   const byExploreScore = [...scored].sort((a, b) => compareScored(a, b, false));
-  const byTasteScore = hasActiveTaste
+  const byTasteScore = isTunedBlended
     ? [...scored].sort((a, b) => compareScored(a, b, true))
     : byExploreScore;
 
   const creatorMatchExplorePool = byExploreScore.filter((c) => c.channel === 'creator_match');
   const openDiscoveryExplorePool = byExploreScore.filter((c) => c.channel !== 'creator_match');
 
-  const creatorMatchTastePool = hasActiveTaste
+  const creatorMatchTastePool = isTunedBlended
     ? byTasteScore.filter((c) => c.channel === 'creator_match')
     : creatorMatchExplorePool;
-  const openDiscoveryTastePool = hasActiveTaste
+  const openDiscoveryTastePool = isTunedBlended
     ? byTasteScore.filter((c) => c.channel !== 'creator_match')
     : openDiscoveryExplorePool;
 
@@ -950,10 +1027,15 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   const usedShortcodes = new Set<string>();
   const usedCreators = new Set<string>();
   const formatCounts = new Map<VideoRadarStoredFormat, number>();
+  const poolAFormats = new Set<VideoRadarStoredFormat>();
 
   const canPick = (
     cand: ScoredCandidate,
-    opts: { enforceFormatCap: boolean; enforceRecentCreatorSkip: boolean }
+    opts: {
+      enforceFormatCap: boolean;
+      enforceRecentCreatorSkip: boolean;
+      preferDistinctPoolAFormat?: boolean;
+    }
   ): boolean => {
     if (usedShortcodes.has(cand.reel.shortcode)) return false;
     // HARD cap: maximum 1 reel per @creator_handle per batch
@@ -963,12 +1045,19 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       const currentFmtCount = formatCounts.get(cand.format) || 0;
       if (currentFmtCount >= maxSingleFormat) return false;
     }
+    if (opts.preferDistinctPoolAFormat && formatFilter === 'all' && poolAFormats.has(cand.format)) {
+      return false;
+    }
     return true;
   };
 
   const pickNextFromPool = (
     pool: ScoredCandidate[],
-    opts: { enforceFormatCap: boolean; enforceRecentCreatorSkip: boolean }
+    opts: {
+      enforceFormatCap: boolean;
+      enforceRecentCreatorSkip: boolean;
+      preferDistinctPoolAFormat?: boolean;
+    }
   ): ScoredCandidate | null => {
     for (const cand of pool) {
       if (canPick(cand, opts)) {
@@ -986,18 +1075,16 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   let pickedAdjacent = 0;
   let tasteGuidedCount = 0;
   let explorationCount = 0;
+  let personaMatchedCount = 0;
 
-  // Anti-echo-chamber split when taste is active: ~60% Taste-Guided / ~40% Pure Exploration
-  const tasteGuidedTarget = hasActiveTaste ? Math.round(batchSize * 0.6) : 0;
-  const exploreTarget = Math.max(0, batchSize - tasteGuidedTarget);
-
-  // Strict hybrid interleave (open_discovery first, interleaving creator_match up to hard 40–45% cap)
+  // True 65/35 Two-Pool Interleaver when Tuned is active: [T, T, B, T, T, B, ...]
+  // Guarantees Math.round(batchSize * 0.35) Broad Discovery slots across all batch sizes (12->8/4, 10->6/4, 6->4/2)
+  const targetExplorationSlots = Math.max(1, Math.round(batchSize * 0.35));
   for (let slot = 0; slot < batchSize; slot += 1) {
-    const useExploreMode =
-      !hasActiveTaste ||
-      (explorationCount < exploreTarget &&
-        (tasteGuidedCount >= tasteGuidedTarget ||
-          (slot > 0 && Math.floor((slot + 1) * (exploreTarget / batchSize)) > explorationCount)));
+    const remainingSlotsAfter = batchSize - 1 - slot;
+    const needsGuaranteedBroadSlot =
+      isTunedBlended && explorationCount + remainingSlotsAfter < targetExplorationSlots;
+    const useExploreMode = !isTunedBlended || slot % 3 === 2 || needsGuaranteedBroadSlot;
 
     const creatorPool = useExploreMode ? creatorMatchExplorePool : creatorMatchTastePool;
     const openPool = useExploreMode ? openDiscoveryExplorePool : openDiscoveryTastePool;
@@ -1011,22 +1098,32 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const primaryPool = preferCreatorMatch ? creatorPool : openPool;
     const secondaryPool = preferCreatorMatch ? openPool : creatorPool;
 
-    let picked = pickNextFromPool(primaryPool, {
-      enforceFormatCap: true,
-      enforceRecentCreatorSkip: true,
-    });
-    if (!picked) {
-      picked = pickNextFromPool(primaryPool, {
-        enforceFormatCap: true,
-        enforceRecentCreatorSkip: false,
-      });
-    }
-    if (!picked) {
-      picked = pickNextFromPool(primaryPool, {
-        enforceFormatCap: false,
-        enforceRecentCreatorSkip: false,
-      });
-    }
+    const pickWithLadders = (pool: ScoredCandidate[]): ScoredCandidate | null => {
+      if (useExploreMode && isTunedBlended && formatFilter === 'all') {
+        const distinctFmt = pickNextFromPool(pool, {
+          enforceFormatCap: true,
+          enforceRecentCreatorSkip: true,
+          preferDistinctPoolAFormat: true,
+        });
+        if (distinctFmt) return distinctFmt;
+      }
+      return (
+        pickNextFromPool(pool, {
+          enforceFormatCap: true,
+          enforceRecentCreatorSkip: true,
+        }) ||
+        pickNextFromPool(pool, {
+          enforceFormatCap: true,
+          enforceRecentCreatorSkip: false,
+        }) ||
+        pickNextFromPool(pool, {
+          enforceFormatCap: false,
+          enforceRecentCreatorSkip: false,
+        })
+      );
+    };
+
+    let picked = pickWithLadders(primaryPool);
 
     // Only fall back to the secondary pool if respecting the creator_match cap OR openPool is truly empty
     if (!picked) {
@@ -1038,19 +1135,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
         );
 
       if (allowSecondary) {
-        picked =
-          pickNextFromPool(secondaryPool, {
-            enforceFormatCap: true,
-            enforceRecentCreatorSkip: true,
-          }) ||
-          pickNextFromPool(secondaryPool, {
-            enforceFormatCap: true,
-            enforceRecentCreatorSkip: false,
-          }) ||
-          pickNextFromPool(secondaryPool, {
-            enforceFormatCap: false,
-            enforceRecentCreatorSkip: false,
-          });
+        picked = pickWithLadders(secondaryPool);
       }
     }
 
@@ -1060,8 +1145,13 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     else if (picked.channel === 'adjacent_craft') pickedAdjacent += 1;
     else pickedOpenDiscovery += 1;
 
-    if (hasActiveTaste && !useExploreMode) {
+    if (picked.isExactPersonaMatch) {
+      personaMatchedCount += 1;
+    }
+
+    if (isTunedBlended && !useExploreMode) {
       tasteGuidedCount += 1;
+      poolAFormats.add(picked.format);
     } else {
       explorationCount += 1;
     }
@@ -1084,6 +1174,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     remainingOpenDiscoveryCount,
     tasteGuidedCount,
     explorationCount,
+    personaMatchedCount,
+    tunedMode,
   };
 }
 
@@ -1610,6 +1702,14 @@ async function executeServeVideoRadarV2Feed(
   const currentPage = Math.max(1, Math.min(11, Math.round(params.page ?? 1)));
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient();
 
+  const resolvedCreatorPersona = normalizeCreatorOnCameraPersona(
+    params.creatorPersona ??
+      (params.creatorDna && typeof params.creatorDna === 'object'
+        ? (params.creatorDna as { creatorPersona?: unknown }).creatorPersona
+        : undefined)
+  );
+  const tunedEnabled = params.tunedEnabled !== false;
+
   const plan: DnaRadarPlan = await resolveAndCacheDnaRadarPlan({
     userId,
     profileId,
@@ -1618,6 +1718,7 @@ async function executeServeVideoRadarV2Feed(
     secondaryNiches: params.secondaryNiches,
     targetAudience: params.targetAudience,
     dnaKeywords: params.dnaKeywords,
+    creatorPersona: resolvedCreatorPersona,
     targetLanguage: params.targetLanguage,
     formatFilter: params.formatFilter,
     supabase,
@@ -1957,6 +2058,9 @@ async function executeServeVideoRadarV2Feed(
         effectiveUniqueCreatorsBeforeCold < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
       mode: 'cold_wave',
       requestedPage: currentPage,
+      tasteProfile,
+      creatorPersona: resolvedCreatorPersona,
+      tunedEnabled,
       deps: {
         ...deps?.scoutDeps,
         supabase,
@@ -2063,6 +2167,8 @@ async function executeServeVideoRadarV2Feed(
     excludeCreatorHandles: excludeWindowCandidates[0],
     sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
     tasteProfile,
+    creatorPersona: resolvedCreatorPersona,
+    tunedEnabled,
   });
 
   let activeExcludeHandles = excludeWindowCandidates[0];
@@ -2080,6 +2186,8 @@ async function executeServeVideoRadarV2Feed(
       excludeCreatorHandles: nextWindow,
       sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
       tasteProfile,
+      creatorPersona: resolvedCreatorPersona,
+      tunedEnabled,
     });
     if (relaxedRanked.selected.length > ranked.selected.length) {
       ranked = relaxedRanked;
@@ -2102,6 +2210,8 @@ async function executeServeVideoRadarV2Feed(
       excludeCreatorHandles: [],
       sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
       tasteProfile,
+      creatorPersona: resolvedCreatorPersona,
+      tunedEnabled,
     });
     if (zeroExcludeRanked.selected.length > 0) {
       ranked = zeroExcludeRanked;
@@ -2252,6 +2362,8 @@ async function executeServeVideoRadarV2Feed(
       lowPool: isLowPool,
       unseenRemaining: remainingUnseenBuffer,
       tasteProfile,
+      creatorPersona: resolvedCreatorPersona,
+      tunedEnabled,
       deps: {
         ...deps?.scoutDeps,
         supabase,
@@ -2339,8 +2451,17 @@ async function executeServeVideoRadarV2Feed(
       targetLanguage: plan.targetLanguageLabel,
     },
     taste: {
-      active: tasteProfile.signalCount > 0,
+      active:
+        tunedEnabled &&
+        (tasteProfile.positiveSignalCount > 0 ||
+          tasteProfile.signalCount > 0 ||
+          resolvedCreatorPersona !== 'any'),
       signalCount: tasteProfile.signalCount,
+      positiveSignalCount: tasteProfile.positiveSignalCount,
+      tunedEnabled,
+      tunedMode: ranked.tunedMode,
+      personaTarget: resolvedCreatorPersona,
+      personaMatchedCount: ranked.personaMatchedCount,
       tasteGuidedCount: ranked.tasteGuidedCount,
       explorationCount: ranked.explorationCount,
       topFormats: tasteProfile.summary.topFormats,

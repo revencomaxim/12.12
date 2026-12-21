@@ -25,6 +25,10 @@ import { normalizeTargetLanguage } from '../../server/reelLanguageQualityFilter.
 import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
 import { getUserProfile } from '../db/userProfilesRepo.ts';
 import { normalizeVideoRadarFormat } from '../utils/videoRadarFormats.ts';
+import {
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+} from '../types/creatorPersonalization.ts';
 import type { CreatorDnaRadarInput } from '../../server/services/videoRadarQueryPlanner.ts';
 import {
   analyzeOnboardingRadarProfile,
@@ -1014,74 +1018,97 @@ export function createReelsFeedRouter(routerOpts?: {
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
 
+        const creatorPersona: CreatorOnCameraPersona = normalizeCreatorOnCameraPersona(
+          body.creatorPersona ??
+            body.creator_persona ??
+            bodyDna?.creatorPersona ??
+            (userProfile as { creatorPersona?: unknown } | null)?.creatorPersona
+        );
+        const tunedEnabled = body.tunedEnabled !== false && body.tuned_enabled !== false;
+        const explicitGearFormat =
+          (typeof bodyDna?.gearFormat === 'string' && bodyDna.gearFormat.trim()) ||
+          (typeof body.gearFormat === 'string' && body.gearFormat.trim()) ||
+          (typeof body.gear_format === 'string' && body.gear_format.trim()) ||
+          undefined;
+        // Never leak root userProfile niches/offers into an explicit secondary profile request
+        const hasExplicitProfileDna = Boolean(
+          bodyDna &&
+            (bodyDna.primaryNiche ||
+              (Array.isArray(bodyDna.secondaryNiches) && bodyDna.secondaryNiches.length > 0) ||
+              (Array.isArray(bodyDna.contentPillars) && bodyDna.contentPillars.length > 0))
+        );
+        const legacyProfile =
+          !hasExplicitProfileDna && (!profileId || profileId === 'default') ? userProfile : null;
+
         const creatorDna: CreatorDnaRadarInput | null =
-          userProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
+          legacyProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
             ? {
                 primaryNiche:
                   bodyDna?.primaryNiche ||
                   primaryNiche ||
                   rawNicheLabel ||
-                  userProfile?.niche ||
-                  userProfile?.aiContext?.nicheLabel ||
+                  legacyProfile?.niche ||
+                  legacyProfile?.aiContext?.nicheLabel ||
                   undefined,
                 secondaryNiches: [
                   ...(bodyDna?.secondaryNiches || []),
                   ...(secondaryNiches || []),
-                  ...(userProfile?.niches || []),
-                  ...(userProfile?.aiContext?.selectedNiches || []),
+                  ...(legacyProfile?.niches || []),
+                  ...(legacyProfile?.aiContext?.selectedNiches || []),
                 ],
                 subNiches: [
                   ...(bodyDna?.subNiches || []),
-                  ...(userProfile?.customNiches || []),
-                  ...(userProfile?.aiContext?.customNiches || []),
+                  ...(legacyProfile?.customNiches || []),
+                  ...(legacyProfile?.aiContext?.customNiches || []),
                 ],
                 occupationsSkills: [
                   ...(bodyDna?.occupationsSkills || []),
-                  ...(userProfile?.occupationsSkills || []),
+                  ...(legacyProfile?.occupationsSkills || []),
                 ],
                 businessModels: [
                   ...(bodyDna?.businessModels || []),
-                  ...(userProfile?.businessModels || []),
-                  ...(userProfile?.businessType ? [userProfile.businessType] : []),
+                  ...(legacyProfile?.businessModels || []),
+                  ...(legacyProfile?.businessType ? [legacyProfile.businessType] : []),
                 ],
                 coreOffers: [
                   ...(bodyDna?.coreOffers || []),
-                  ...(userProfile?.brandIdentity?.coreOffers
-                    ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+                  ...(legacyProfile?.brandIdentity?.coreOffers
+                    ? legacyProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
                     : []),
-                  ...(userProfile?.brandVoiceStyle?.coreOffer
-                    ? [userProfile.brandVoiceStyle.coreOffer]
+                  ...(legacyProfile?.brandVoiceStyle?.coreOffer
+                    ? [legacyProfile.brandVoiceStyle.coreOffer]
                     : []),
                 ],
                 brandVoices: [
                   ...(bodyDna?.brandVoices || []),
-                  ...(userProfile?.brandVoices || []),
-                  ...(userProfile?.aiContext?.brandVoices || []),
-                  ...(userProfile?.brandVoiceStyle?.toneAttributes || []),
+                  ...(legacyProfile?.brandVoices || []),
+                  ...(legacyProfile?.aiContext?.brandVoices || []),
+                  ...(legacyProfile?.brandVoiceStyle?.toneAttributes || []),
                 ],
                 toneOfVoice:
-                  bodyDna?.toneOfVoice || userProfile?.brandIdentity?.toneOfVoice || undefined,
+                  bodyDna?.toneOfVoice || legacyProfile?.brandIdentity?.toneOfVoice || undefined,
                 visualVibe:
                   bodyDna?.visualVibe ||
-                  userProfile?.brandIdentity?.visualVibe ||
-                  userProfile?.aiContext?.visualFramingGuidance ||
+                  legacyProfile?.brandIdentity?.visualVibe ||
+                  legacyProfile?.aiContext?.visualFramingGuidance ||
                   undefined,
-                gearFormat: bodyDna?.gearFormat || undefined,
+                gearFormat: explicitGearFormat,
+                creatorPersona,
                 targetAudience:
                   bodyDna?.targetAudience ||
                   targetAudience ||
-                  userProfile?.brandIdentity?.targetAudience ||
-                  userProfile?.brandVoiceStyle?.targetAudience ||
+                  legacyProfile?.brandIdentity?.targetAudience ||
+                  legacyProfile?.brandVoiceStyle?.targetAudience ||
                   undefined,
                 primaryGrowthObjective:
                   bodyDna?.primaryGrowthObjective ||
-                  userProfile?.primaryGrowthObjective ||
+                  legacyProfile?.primaryGrowthObjective ||
                   undefined,
                 interestTags: [...(bodyDna?.interestTags || []), ...(dnaKeywords || [])],
                 contentPillars: [
                   ...(bodyDna?.contentPillars || []),
-                  ...(userProfile?.viralVideoInsights?.winningTopics || []),
-                  ...(userProfile?.aiContext?.audienceTriggers || []),
+                  ...(legacyProfile?.viralVideoInsights?.winningTopics || []),
+                  ...(legacyProfile?.aiContext?.audienceTriggers || []),
                 ],
               }
             : null;
@@ -1177,6 +1204,8 @@ export function createReelsFeedRouter(routerOpts?: {
                     ? body.seed.trim().slice(0, 80)
                     : undefined,
               targetLanguage,
+              creatorPersona,
+              tunedEnabled,
             },
             routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
           );
@@ -1383,12 +1412,18 @@ export function createReelsFeedRouter(routerOpts?: {
                     : undefined,
               niche_clusters: parseStringListParam(rawMeta.niche_clusters, 8),
               niche_tags: parseStringListParam(rawMeta.niche_tags, 8),
-              search_tags: parseStringListParam(rawMeta.search_tags, 10),
+              search_tags: parseStringListParam(rawMeta.search_tags, 14),
               trend_keywords: parseStringListParam(rawMeta.trend_keywords, 8),
               duration_sec: parseOptionalNumber(rawMeta.duration_sec ?? rawMeta.duration, {
                 min: 1,
                 max: 3600,
               }),
+              presenter_persona:
+                typeof rawMeta.presenter_persona === 'string'
+                  ? rawMeta.presenter_persona.slice(0, 32)
+                  : typeof rawMeta.presenterPersona === 'string'
+                    ? rawMeta.presenterPersona.slice(0, 32)
+                    : undefined,
             }
           : null;
 
@@ -1409,6 +1444,8 @@ export function createReelsFeedRouter(routerOpts?: {
           signal: result.signal,
           activeSignal: result.activeSignal,
           signalCount: result.signalCount,
+          positiveSignalCount: result.positiveSignalCount,
+          negativeSignalCount: result.negativeSignalCount,
           tasteSummary: result.tasteSummary,
           likedVideoIds: result.likedVideoIds,
         });
@@ -1436,6 +1473,8 @@ export function createReelsFeedRouter(routerOpts?: {
           ok: true,
           profileId: profile.profileId,
           signalCount: profile.signalCount,
+          positiveSignalCount: profile.positiveSignalCount,
+          negativeSignalCount: profile.negativeSignalCount,
           tasteSummary: profile.summary,
           lastResetAt: profile.lastResetAt,
           likedVideoIds: profile.likedVideoIds,
@@ -1470,6 +1509,8 @@ export function createReelsFeedRouter(routerOpts?: {
           ok: true,
           profileId: resetProfile.profileId,
           signalCount: 0,
+          positiveSignalCount: 0,
+          negativeSignalCount: 0,
           tasteSummary: resetProfile.summary,
           likedVideoIds: [],
           lastResetAt: resetProfile.lastResetAt,
@@ -1734,76 +1775,97 @@ export function createReelsFeedRouter(routerOpts?: {
           resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
+        const creatorPersona: CreatorOnCameraPersona = normalizeCreatorOnCameraPersona(
+          body.creatorPersona ??
+            body.creator_persona ??
+            bodyDna?.creatorPersona ??
+            (userProfile as { creatorPersona?: unknown } | null)?.creatorPersona
+        );
+        const tunedEnabled = body.tunedEnabled !== false && body.tuned_enabled !== false;
+        const explicitGearFormat =
+          (typeof bodyDna?.gearFormat === 'string' && bodyDna.gearFormat.trim()) ||
+          (typeof body.gearFormat === 'string' && body.gearFormat.trim()) ||
+          (typeof body.gear_format === 'string' && body.gear_format.trim()) ||
+          undefined;
+        const hasExplicitProfileDna = Boolean(
+          bodyDna &&
+            (bodyDna.primaryNiche ||
+              (Array.isArray(bodyDna.secondaryNiches) && bodyDna.secondaryNiches.length > 0) ||
+              (Array.isArray(bodyDna.contentPillars) && bodyDna.contentPillars.length > 0))
+        );
+        const legacyProfile =
+          !hasExplicitProfileDna && (!profileId || profileId === 'default') ? userProfile : null;
         const creatorDna: CreatorDnaRadarInput | null =
-          userProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
+          legacyProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
             ? {
                 primaryNiche:
                   bodyDna?.primaryNiche ||
                   primaryNiche ||
                   nicheLabel ||
-                  userProfile?.niche ||
-                  userProfile?.aiContext?.nicheLabel ||
+                  legacyProfile?.niche ||
+                  legacyProfile?.aiContext?.nicheLabel ||
                   undefined,
                 secondaryNiches: [
                   ...(bodyDna?.secondaryNiches || []),
                   ...(secondaryNiches || []),
-                  ...(userProfile?.niches || []),
-                  ...(userProfile?.aiContext?.selectedNiches || []),
+                  ...(legacyProfile?.niches || []),
+                  ...(legacyProfile?.aiContext?.selectedNiches || []),
                 ],
                 subNiches: [
                   ...(bodyDna?.subNiches || []),
-                  ...(userProfile?.customNiches || []),
-                  ...(userProfile?.aiContext?.customNiches || []),
+                  ...(legacyProfile?.customNiches || []),
+                  ...(legacyProfile?.aiContext?.customNiches || []),
                 ],
                 occupationsSkills: [
                   ...(bodyDna?.occupationsSkills || []),
-                  ...(userProfile?.occupationsSkills || []),
+                  ...(legacyProfile?.occupationsSkills || []),
                 ],
                 businessModels: [
                   ...(bodyDna?.businessModels || []),
-                  ...(userProfile?.businessModels || []),
-                  ...(userProfile?.businessType ? [userProfile.businessType] : []),
+                  ...(legacyProfile?.businessModels || []),
+                  ...(legacyProfile?.businessType ? [legacyProfile.businessType] : []),
                 ],
                 coreOffers: [
                   ...(bodyDna?.coreOffers || []),
-                  ...(userProfile?.brandIdentity?.coreOffers
-                    ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+                  ...(legacyProfile?.brandIdentity?.coreOffers
+                    ? legacyProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
                     : []),
-                  ...(userProfile?.brandVoiceStyle?.coreOffer
-                    ? [userProfile.brandVoiceStyle.coreOffer]
+                  ...(legacyProfile?.brandVoiceStyle?.coreOffer
+                    ? [legacyProfile.brandVoiceStyle.coreOffer]
                     : []),
                 ],
                 brandVoices: [
                   ...(bodyDna?.brandVoices || []),
-                  ...(userProfile?.brandVoices || []),
-                  ...(userProfile?.aiContext?.brandVoices || []),
-                  ...(userProfile?.brandVoiceStyle?.toneAttributes || []),
+                  ...(legacyProfile?.brandVoices || []),
+                  ...(legacyProfile?.aiContext?.brandVoices || []),
+                  ...(legacyProfile?.brandVoiceStyle?.toneAttributes || []),
                 ],
                 toneOfVoice:
                   bodyDna?.toneOfVoice ||
-                  userProfile?.brandIdentity?.toneOfVoice ||
+                  legacyProfile?.brandIdentity?.toneOfVoice ||
                   undefined,
                 visualVibe:
                   bodyDna?.visualVibe ||
-                  userProfile?.brandIdentity?.visualVibe ||
-                  userProfile?.aiContext?.visualFramingGuidance ||
+                  legacyProfile?.brandIdentity?.visualVibe ||
+                  legacyProfile?.aiContext?.visualFramingGuidance ||
                   undefined,
-                gearFormat: bodyDna?.gearFormat || undefined,
+                gearFormat: explicitGearFormat,
+                creatorPersona,
                 targetAudience:
                   bodyDna?.targetAudience ||
                   targetAudience ||
-                  userProfile?.brandIdentity?.targetAudience ||
-                  userProfile?.brandVoiceStyle?.targetAudience ||
+                  legacyProfile?.brandIdentity?.targetAudience ||
+                  legacyProfile?.brandVoiceStyle?.targetAudience ||
                   undefined,
                 primaryGrowthObjective:
                   bodyDna?.primaryGrowthObjective ||
-                  userProfile?.primaryGrowthObjective ||
+                  legacyProfile?.primaryGrowthObjective ||
                   undefined,
                 interestTags: [...(bodyDna?.interestTags || []), ...(dnaKeywords || [])],
                 contentPillars: [
                   ...(bodyDna?.contentPillars || []),
-                  ...(userProfile?.viralVideoInsights?.winningTopics || []),
-                  ...(userProfile?.aiContext?.audienceTriggers || []),
+                  ...(legacyProfile?.viralVideoInsights?.winningTopics || []),
+                  ...(legacyProfile?.aiContext?.audienceTriggers || []),
                 ],
               }
             : null;
@@ -1896,6 +1958,8 @@ export function createReelsFeedRouter(routerOpts?: {
                       ? body.seed.trim().slice(0, 80)
                       : undefined,
                 targetLanguage,
+                creatorPersona,
+                tunedEnabled,
               },
               routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
             );
@@ -2053,74 +2117,95 @@ export function createReelsFeedRouter(routerOpts?: {
           resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
+        const creatorPersona: CreatorOnCameraPersona = normalizeCreatorOnCameraPersona(
+          body.creatorPersona ??
+            body.creator_persona ??
+            bodyDna?.creatorPersona ??
+            (userProfile as { creatorPersona?: unknown } | null)?.creatorPersona
+        );
+        const tunedEnabled = body.tunedEnabled !== false && body.tuned_enabled !== false;
+        const explicitGearFormat =
+          (typeof bodyDna?.gearFormat === 'string' && bodyDna.gearFormat.trim()) ||
+          (typeof body.gearFormat === 'string' && body.gearFormat.trim()) ||
+          (typeof body.gear_format === 'string' && body.gear_format.trim()) ||
+          undefined;
+        const hasExplicitProfileDna = Boolean(
+          bodyDna &&
+            (bodyDna.primaryNiche ||
+              (Array.isArray(bodyDna.secondaryNiches) && bodyDna.secondaryNiches.length > 0) ||
+              (Array.isArray(bodyDna.contentPillars) && bodyDna.contentPillars.length > 0))
+        );
+        const legacyProfile =
+          !hasExplicitProfileDna && (!profileId || profileId === 'default') ? userProfile : null;
         const creatorDna: CreatorDnaRadarInput | null =
-          userProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
+          legacyProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
             ? {
                 primaryNiche:
                   bodyDna?.primaryNiche ||
                   primaryNiche ||
                   nicheLabel ||
-                  userProfile?.niche ||
-                  userProfile?.aiContext?.nicheLabel ||
+                  legacyProfile?.niche ||
+                  legacyProfile?.aiContext?.nicheLabel ||
                   undefined,
                 secondaryNiches: [
                   ...(bodyDna?.secondaryNiches || []),
                   ...(secondaryNiches || []),
-                  ...(userProfile?.niches || []),
-                  ...(userProfile?.aiContext?.selectedNiches || []),
+                  ...(legacyProfile?.niches || []),
+                  ...(legacyProfile?.aiContext?.selectedNiches || []),
                 ],
                 subNiches: [
                   ...(bodyDna?.subNiches || []),
-                  ...(userProfile?.customNiches || []),
-                  ...(userProfile?.aiContext?.customNiches || []),
+                  ...(legacyProfile?.customNiches || []),
+                  ...(legacyProfile?.aiContext?.customNiches || []),
                 ],
                 occupationsSkills: [
                   ...(bodyDna?.occupationsSkills || []),
-                  ...(userProfile?.occupationsSkills || []),
+                  ...(legacyProfile?.occupationsSkills || []),
                 ],
                 businessModels: [
                   ...(bodyDna?.businessModels || []),
-                  ...(userProfile?.businessModels || []),
-                  ...(userProfile?.businessType ? [userProfile.businessType] : []),
+                  ...(legacyProfile?.businessModels || []),
+                  ...(legacyProfile?.businessType ? [legacyProfile.businessType] : []),
                 ],
                 coreOffers: [
                   ...(bodyDna?.coreOffers || []),
-                  ...(userProfile?.brandIdentity?.coreOffers
-                    ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+                  ...(legacyProfile?.brandIdentity?.coreOffers
+                    ? legacyProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
                     : []),
-                  ...(userProfile?.brandVoiceStyle?.coreOffer
-                    ? [userProfile.brandVoiceStyle.coreOffer]
+                  ...(legacyProfile?.brandVoiceStyle?.coreOffer
+                    ? [legacyProfile.brandVoiceStyle.coreOffer]
                     : []),
                 ],
                 brandVoices: [
                   ...(bodyDna?.brandVoices || []),
-                  ...(userProfile?.brandVoices || []),
-                  ...(userProfile?.aiContext?.brandVoices || []),
-                  ...(userProfile?.brandVoiceStyle?.toneAttributes || []),
+                  ...(legacyProfile?.brandVoices || []),
+                  ...(legacyProfile?.aiContext?.brandVoices || []),
+                  ...(legacyProfile?.brandVoiceStyle?.toneAttributes || []),
                 ],
                 toneOfVoice:
-                  bodyDna?.toneOfVoice || userProfile?.brandIdentity?.toneOfVoice || undefined,
+                  bodyDna?.toneOfVoice || legacyProfile?.brandIdentity?.toneOfVoice || undefined,
                 visualVibe:
                   bodyDna?.visualVibe ||
-                  userProfile?.brandIdentity?.visualVibe ||
-                  userProfile?.aiContext?.visualFramingGuidance ||
+                  legacyProfile?.brandIdentity?.visualVibe ||
+                  legacyProfile?.aiContext?.visualFramingGuidance ||
                   undefined,
-                gearFormat: bodyDna?.gearFormat || undefined,
+                gearFormat: explicitGearFormat,
+                creatorPersona,
                 targetAudience:
                   bodyDna?.targetAudience ||
                   targetAudience ||
-                  userProfile?.brandIdentity?.targetAudience ||
-                  userProfile?.brandVoiceStyle?.targetAudience ||
+                  legacyProfile?.brandIdentity?.targetAudience ||
+                  legacyProfile?.brandVoiceStyle?.targetAudience ||
                   undefined,
                 primaryGrowthObjective:
                   bodyDna?.primaryGrowthObjective ||
-                  userProfile?.primaryGrowthObjective ||
+                  legacyProfile?.primaryGrowthObjective ||
                   undefined,
                 interestTags: [...(bodyDna?.interestTags || []), ...(dnaKeywords || [])],
                 contentPillars: [
                   ...(bodyDna?.contentPillars || []),
-                  ...(userProfile?.viralVideoInsights?.winningTopics || []),
-                  ...(userProfile?.aiContext?.audienceTriggers || []),
+                  ...(legacyProfile?.viralVideoInsights?.winningTopics || []),
+                  ...(legacyProfile?.aiContext?.audienceTriggers || []),
                 ],
               }
             : null;
@@ -2190,6 +2275,8 @@ export function createReelsFeedRouter(routerOpts?: {
                       ? body.seed.trim().slice(0, 80)
                       : undefined,
                 targetLanguage,
+                creatorPersona,
+                tunedEnabled,
               },
               routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
             );

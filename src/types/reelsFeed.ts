@@ -202,6 +202,7 @@ export interface GlobalReelItem {
   posted_at: string | null;
   last_stats_refresh_at: string | null;
   niche_tags?: string[] | null;
+  niche_clusters?: string[] | null;
   trend_keywords?: string[] | null;
   search_tags?: string[] | null;
   video_format?: VideoRadarStoredFormat | null;
@@ -827,6 +828,11 @@ export interface RadarTasteSummary {
 export interface RadarFeedTasteDiagnostics {
   active: boolean;
   signalCount: number;
+  positiveSignalCount?: number;
+  tunedEnabled?: boolean;
+  tunedMode?: 'blended_65_35' | 'broad_100';
+  personaTarget?: 'any' | 'female' | 'male' | 'couple' | 'faceless';
+  personaMatchedCount?: number;
   tasteGuidedCount: number;
   explorationCount: number;
   topFormats: string[];

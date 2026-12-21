@@ -5,6 +5,7 @@ export interface RadarNicheSignatureInput {
   secondaryNiches?: readonly (string | null | undefined)[] | null;
   targetAudience?: string | null;
   language?: string | null;
+  creatorPersona?: string | null;
 }
 
 function normalizeSignatureField(raw: string | null | undefined, maxLen = 160): string {
@@ -29,7 +30,7 @@ function fnv1aHex8(input: string): string {
 
 /**
  * Computes a deterministic, URL-safe signature for a profile's VideoRadar niche
- * identity from `(primaryNiche, secondaryNiches/pillars, targetAudience, language)`.
+ * identity from `(primaryNiche, secondaryNiches/pillars, targetAudience, language, creatorPersona)`.
  * Any change to any of these fields produces a distinct signature so caches and
  * "For You" feeds invalidate cleanly with zero stale-niche bleed.
  */
@@ -50,12 +51,14 @@ export function computeRadarNicheSignature(input: RadarNicheSignatureInput): str
 
   const audienceNorm = normalizeSignatureField(input.targetAudience, 200);
   const langNorm = normalizeSignatureField(input.language, 48) || 'english';
+  const personaNorm = normalizeSignatureField(input.creatorPersona, 32);
 
   const canonicalPayload = JSON.stringify({
     p: primaryNorm,
     s: secondaryList,
     a: audienceNorm,
     l: langNorm,
+    ...(personaNorm && personaNorm !== 'any' ? { cp: personaNorm } : {}),
   });
 
   return `${primaryKey.slice(0, 36)}_${fnv1aHex8(canonicalPayload)}`;

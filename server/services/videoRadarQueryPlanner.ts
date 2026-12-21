@@ -73,6 +73,7 @@ export interface CreatorDnaRadarInput {
   toneOfVoice?: string | null;
   visualVibe?: string | null;
   gearFormat?: string | null;
+  creatorPersona?: 'any' | 'female' | 'male' | 'couple' | 'faceless' | string | null;
   targetAudience?: string | null;
   primaryGrowthObjective?: string | null;
   interestTags?: string[] | null;
@@ -89,6 +90,7 @@ export interface NormalizedCreatorDnaSignals {
   coreOffers: string[];
   brandVoices: string[];
   filmingStyle: string[];
+  creatorPersona?: 'any' | 'female' | 'male' | 'couple' | 'faceless';
   targetAudience: string;
   growthObjective: string;
   interestTags: string[];

@@ -25,7 +25,12 @@ import {
   sanitizeCreatorProfilePayload,
   type CreatorProfile,
 } from '../utils/onboardingUtils';
-import type { CreatorProfileRecord } from '../types/creatorPersonalization';
+import {
+  CREATOR_ON_CAMERA_PERSONA_OPTIONS,
+  normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
+  type CreatorProfileRecord,
+} from '../types/creatorPersonalization';
 import type { NicheAllocationMode } from '../types/nicheLearning';
 import {
   ONBOARDING_QUICK_START_PRESETS,
@@ -183,6 +188,12 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
   const [step, setStep] = useState<GuidedStep>('connect');
   const [platform, setPlatform] = useState<GuidedPlatform>('instagram');
   const [handleOrUrl, setHandleOrUrl] = useState<string>(initialHandle);
+  const [creatorPersona, setCreatorPersona] = useState<CreatorOnCameraPersona>(() =>
+    normalizeCreatorOnCameraPersona(
+      activeProfileRecord?.personalization?.identityVoice?.creatorPersona ??
+        initialProfile?.creatorPersona
+    )
+  );
   const [optionalContext, setOptionalContext] = useState<string>('');
 
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -541,6 +552,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
           avoidRules: confirmedDna.tabooWords,
         },
         aiContext: compiledAiContext,
+        creatorPersona,
         onboardingCompletedAt: nowIso,
         onboardingSkippedAt: null,
         updatedAt: nowIso,
@@ -1687,6 +1699,39 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Optional On-Camera Persona */}
+              <div className="space-y-1.5" data-testid="onboarding-manual-persona-section">
+                <span className="block text-xs font-medium text-[#C5D4DD]">
+                  On-Camera Persona{' '}
+                  <span className="text-[#64748B] font-normal">(Optional)</span>
+                </span>
+                <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="On-Camera Persona">
+                  {CREATOR_ON_CAMERA_PERSONA_OPTIONS.map((opt) => {
+                    const isSelected = creatorPersona === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        data-testid={`onboarding-persona-pill-${opt.id}`}
+                        onClick={() => setCreatorPersona(opt.id)}
+                        className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#F28C28]/15 border-[#F28C28]/60 text-[#FDE3C2]'
+                            : 'bg-[#080D11] border-[#24343E] text-[#9EB2BE] hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[#7D93A0]">
+                  Optional — guides VideoRadar toward relatable on-camera creators (~65% tuned, ~35% broad discovery). Change or clear anytime.
+                </p>
               </div>
 
               {/* Voice, Gear, Taboo Words */}

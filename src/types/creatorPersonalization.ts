@@ -27,6 +27,34 @@ export const CONTENT_OUTPUT_LANGUAGE_PRESETS = [
   'Portuguese',
 ] as const;
 
+export type CreatorOnCameraPersona = 'any' | 'female' | 'male' | 'couple' | 'faceless';
+
+export const CREATOR_ON_CAMERA_PERSONA_OPTIONS: readonly {
+  id: CreatorOnCameraPersona;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { id: 'any', label: 'Any', shortLabel: 'Any' },
+  { id: 'female', label: 'Female', shortLabel: 'Female' },
+  { id: 'male', label: 'Male', shortLabel: 'Male' },
+  { id: 'couple', label: 'Couple / Duo', shortLabel: 'Couple' },
+  { id: 'faceless', label: 'Faceless / Brand', shortLabel: 'Faceless' },
+];
+
+export function normalizeCreatorOnCameraPersona(raw: unknown): CreatorOnCameraPersona {
+  if (typeof raw !== 'string') return 'any';
+  const norm = raw.trim().toLowerCase();
+  if (norm === 'female' || norm === 'woman') return 'female';
+  if (norm === 'male' || norm === 'man') return 'male';
+  if (norm === 'couple' || norm === 'duo' || norm === 'couple / duo' || norm === 'couple_duo') {
+    return 'couple';
+  }
+  if (norm === 'faceless' || norm === 'brand' || norm === 'faceless / brand' || norm === 'faceless_brand') {
+    return 'faceless';
+  }
+  return 'any';
+}
+
 export type EditingSoftwareOption =
   | 'DaVinci Resolve'
   | 'Premiere Pro'
@@ -129,6 +157,7 @@ export interface CreatorPersonalization {
     tabooWords: string[];
     savedCtas: SavedCtaItem[];
     contentOutputLanguage: string;
+    creatorPersona?: CreatorOnCameraPersona;
   };
   gearFormat: CreatorGearFormat;
   visualKit: {
@@ -157,6 +186,7 @@ export interface CreatorPersonalization {
     viralPatternMode?: ViralPatternMode;
     autoReferencePulseWinners: boolean;
     defaultStartPage: DefaultStartPageId;
+    radarTunedEnabled?: boolean;
     dislikedFormats?: string[];
     dislikedStyles?: string[];
     dislikedArchetypes?: string[];
@@ -212,6 +242,7 @@ export const DEFAULT_CREATOR_PERSONALIZATION: CreatorPersonalization = {
     tabooWords: [],
     savedCtas: [],
     contentOutputLanguage: 'English',
+    creatorPersona: 'any',
   },
   gearFormat: {
     cameraBody: '',
