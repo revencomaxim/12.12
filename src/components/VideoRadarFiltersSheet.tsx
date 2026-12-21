@@ -574,7 +574,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
               </div>
             </div>
 
-            {/* 3. Radar Taste Summary & Reset Taste */}
+            {/* 3. Feed Memory Summary & Clear Memory */}
             {tasteSignalCount > 0 && (
               <div
                 data-testid="videoradar-sheet-taste-section"
@@ -582,12 +582,9 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#123138] border border-[#1D4D57] font-mono text-[11px] font-medium text-[#F3F5F7] shrink-0">
-                      <span className="text-[#E89D3C]">✦</span>
-                      <span>Tuned ({tasteSignalCount})</span>
-                    </span>
-                    <span className="font-body text-[12px] font-semibold text-[#F3F5F7] whitespace-nowrap">
-                      Radar Taste
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#123138] border border-[#1D4D57] font-mono text-[11px] font-medium text-[#F3F5F7] shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />
+                      <span>Feed Memory · {tasteSignalCount}</span>
                     </span>
                   </div>
                   <button
@@ -595,14 +592,14 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     data-testid="videoradar-sheet-reset-taste-btn"
                     disabled={isResettingTaste}
                     onClick={() => void onResetTaste()}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 shrink-0"
                   >
                     {isResettingTaste ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
                       <RotateCcw className="w-3 h-3" />
                     )}
-                    <span>{isResettingTaste ? 'Resetting...' : 'Reset Taste'}</span>
+                    <span>{isResettingTaste ? 'Clearing...' : 'Clear Memory'}</span>
                   </button>
                 </div>
 

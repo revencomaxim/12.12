@@ -829,6 +829,8 @@ export interface RadarFeedTasteDiagnostics {
   active: boolean;
   signalCount: number;
   positiveSignalCount?: number;
+  pinnedCount?: number;
+  memoryEnabled?: boolean;
   tunedEnabled?: boolean;
   tunedMode?: 'blended_65_35' | 'broad_100';
   personaTarget?: 'any' | 'female' | 'male' | 'couple' | 'faceless';

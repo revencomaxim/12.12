@@ -50,6 +50,7 @@ import {
 import {
   awaitInFlightRadarScoutForCluster,
   executeHybridRadarScout,
+  isNicheAutoScoutOnCooldown,
   LOW_WATERMARK_UNSEEN,
   TARGET_RESERVOIR_UNSEEN,
   triggerBackgroundRadarScout,
@@ -85,6 +86,7 @@ import {
   computeTasteAffinityScore,
   extractPresenterPersonaFromReel,
   getRadarTasteProfile,
+  hasPinnedFeedMemoryItems,
   type RadarTasteProfile,
 } from './radarTasteService.ts';
 import type { RadarFeedTasteDiagnostics } from '../../types/reelsFeed.ts';
@@ -109,8 +111,31 @@ export const V2_DISCOVERY_FRESH_MIN_OUTLIER = 1.5;
 export const V2_DISCOVERY_DEFAULT_MAX_AGE_DAYS = 120;
 export const V2_DISCOVERY_EVERGREEN_MIN_VIEWS = 50_000;
 export const V2_EXCLUDE_HANDLES_RELAX_STEPS = [30, 12, 5, 0] as const;
+export const MAX_SQL_EXCLUDE_SHORTCODES = 80;
 export const V2_CAUGHT_UP_MESSAGE =
   'All caught up for now — try widening filters or check back shortly';
+
+/**
+ * PostgREST Crash Guard: NEVER pass hundreds of shortcodes into `.not('shortcode', 'in', ...)`.
+ * Caps any SQL-side exclusion list to `<= 80` entries while full `Set` filtering runs in Node memory.
+ */
+export function capSqlExcludeShortcodes(
+  shortcodes: ReadonlyArray<string> | null | undefined,
+  maxItems = MAX_SQL_EXCLUDE_SHORTCODES
+): string[] {
+  if (!Array.isArray(shortcodes) || shortcodes.length === 0) return [];
+  const cap = Math.max(0, Math.min(MAX_SQL_EXCLUDE_SHORTCODES, maxItems));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of shortcodes) {
+    const code = String(raw || '').trim();
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    out.push(code);
+    if (out.length >= cap) break;
+  }
+  return out;
+}
 
 /**
  * Lean projection for VideoRadar feed discovery queries: skips heavy `transcript`,
@@ -536,8 +561,10 @@ export interface VideoRadarV2FeedParams {
   targetAudience?: string | null;
   dnaKeywords?: string[] | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
-  /** True (default) activates the 65/35 Tuned+Persona / Broad Discovery blend when persona or taste signals exist; false serves 100% Broad Discovery. */
+  /** True (default) activates the 65/35 Feed Memory + Persona / Broad Discovery blend when persona or memory signals exist; false serves 100% Broad Discovery. */
   tunedEnabled?: boolean;
+  /** Alias for tunedEnabled; when omitted, falls back to persisted tasteProfile.memoryEnabled. */
+  memoryEnabled?: boolean;
   targetLanguage?: string | null;
   minViews?: number;
   postedWithinDays?: number;
@@ -555,10 +582,14 @@ export interface VideoRadarV2FeedParams {
   bypassSearchCooldown?: boolean;
   /** True when user explicitly clicks "Load More Videos" / "Pull Fresh Videos" — awaits a bounded 12s fresh scout if warm pool is empty */
   manualTrigger?: boolean;
+  /** True when user explicitly clicks "Load Fresh" / "Pull Fresh Videos" */
+  explicitPull?: boolean;
   /** When true, skips writing delivered reels to `user_seen_videos` during fetch; client reports truly viewed shortcodes via POST /api/reels/mark-seen */
   deferSeenTracking?: boolean;
-  /** When false (Free-tier anti-bleed), strictly serves warm cached global_reels ONLY — never fires cold-wave or background ScrapeCreators scouts. Defaults to true. */
+  /** When false, strictly serves warm cached global_reels ONLY — never fires cold-wave or background ScrapeCreators scouts unless `allowColdStartScout` is true for a true <6 unseen cold start. */
   allowLiveScout?: boolean;
+  /** Allows ONE bounded cold-start scrape ONLY when Supabase returns < 6 unseen matching reels AND the 15-minute niche cooldown is clear (paid users only). */
+  allowColdStartScout?: boolean;
   /** When true, reads strictly from the warm Supabase pool (skips synchronous cold-wave scraping) for silent background pre-batching */
   backgroundPrefetch?: boolean;
   sessionSeed?: string;
@@ -692,6 +723,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
   tunedEnabled?: boolean;
+  memoryEnabled?: boolean;
   nowMs?: number;
 }): {
   selected: T[];
@@ -719,7 +751,12 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   } = params;
 
   const normalizedPersona = normalizeCreatorOnCameraPersona(params.creatorPersona);
-  const tunedEnabled = params.tunedEnabled !== false;
+  const tunedEnabled =
+    typeof params.memoryEnabled === 'boolean'
+      ? params.memoryEnabled
+      : typeof params.tunedEnabled === 'boolean'
+        ? params.tunedEnabled
+        : tasteProfile?.memoryEnabled !== false;
 
   const strictExcludedCreatorSet = new Set(
     Array.from(params.excludeCreatorHandles || [])
@@ -807,7 +844,14 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     };
   }
 
-  const hasActiveTaste = Boolean(tasteProfile && tasteProfile.signalCount > 0);
+  const positiveSignals = tasteProfile
+    ? typeof tasteProfile.positiveSignalCount === 'number'
+      ? tasteProfile.positiveSignalCount
+      : tasteProfile.signalCount
+    : 0;
+  const hasActiveTaste = Boolean(
+    tasteProfile && (positiveSignals > 0 || hasPinnedFeedMemoryItems(tasteProfile))
+  );
   const hasPersonaPreference = normalizedPersona !== 'any';
   const isTunedBlended = tunedEnabled && (hasActiveTaste || hasPersonaPreference);
   const tunedMode: 'blended_65_35' | 'broad_100' = isTunedBlended ? 'blended_65_35' : 'broad_100';
@@ -1708,7 +1752,12 @@ async function executeServeVideoRadarV2Feed(
         ? (params.creatorDna as { creatorPersona?: unknown }).creatorPersona
         : undefined)
   );
-  const tunedEnabled = params.tunedEnabled !== false;
+  const explicitMemoryToggle =
+    typeof params.memoryEnabled === 'boolean'
+      ? params.memoryEnabled
+      : typeof params.tunedEnabled === 'boolean'
+        ? params.tunedEnabled
+        : undefined;
 
   const plan: DnaRadarPlan = await resolveAndCacheDnaRadarPlan({
     userId,
@@ -1803,6 +1852,10 @@ async function executeServeVideoRadarV2Feed(
   const rawCandidates = dbQueryResult.candidates;
   const unverifiedNicheSample = dbQueryResult.unverifiedSample;
   const dbMs = Math.max(0, Math.round(performance.now() - dbStart));
+  const tunedEnabled =
+    explicitMemoryToggle !== undefined
+      ? explicitMemoryToggle
+      : tasteProfile.memoryEnabled !== false;
 
   const filterUnseen = (
     rows: RadarScoutReelRow[]
@@ -2014,16 +2067,33 @@ async function executeServeVideoRadarV2Feed(
     isAuthenticatedUser &&
     Boolean(params.manualTrigger || params.forceFresh) &&
     unseenCandidates.length === 0;
+  const isExplicitLivePull = Boolean(
+    params.explicitPull || params.manualTrigger || params.freshPull || params.forceFresh
+  );
   const liveScoutAllowed = params.allowLiveScout !== false;
-  const needsColdWave =
-    liveScoutAllowed &&
+  const nicheCooldownClear = !isNicheAutoScoutOnCooldown(plan, nowForColdCooldown);
+  const trueEmptyCacheColdStart =
+    !hasStrictFilter &&
+    unseenCandidates.length < V2_COLD_START_MIN_POOL &&
+    effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators &&
+    nicheCooldownClear;
+  const coldStartAllowed =
+    Boolean(params.allowColdStartScout) &&
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
-    (params.freshPull ||
-      Boolean(params.forceFresh) ||
-      needsManualFreshScout ||
-      needsFilteredColdWave ||
-      (!hasStrictFilter && effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators));
+    trueEmptyCacheColdStart;
+
+  const needsColdWave =
+    isAuthenticatedUser &&
+    !params.backgroundPrefetch &&
+    (coldStartAllowed ||
+      (liveScoutAllowed &&
+        (isExplicitLivePull ||
+          needsManualFreshScout ||
+          needsFilteredColdWave ||
+          (!hasStrictFilter &&
+            effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators &&
+            nicheCooldownClear))));
   let manualFreshScoutRan = false;
   if (needsColdWave) {
     if (needsFilteredColdWave) {
@@ -2034,11 +2104,9 @@ async function executeServeVideoRadarV2Feed(
         FILTERED_COLD_WAVE_MAX_ENTRIES
       );
     }
-    manualFreshScoutRan = Boolean(params.manualTrigger || params.freshPull || params.forceFresh);
+    manualFreshScoutRan = isExplicitLivePull;
     coldStartSeeding =
-      !params.freshPull &&
-      !params.forceFresh &&
-      !params.manualTrigger &&
+      !isExplicitLivePull &&
       effectiveUniqueCreatorsBeforeCold === 0;
     const coldStart = performance.now();
     const runColdScout = deps?.runColdScoutImpl || executeHybridRadarScout;
@@ -2049,14 +2117,17 @@ async function executeServeVideoRadarV2Feed(
       freshPull:
         params.freshPull ||
         Boolean(params.forceFresh) ||
+        Boolean(params.explicitPull) ||
         needsManualFreshScout ||
         needsFilteredColdWave,
-      manualTrigger: Boolean(params.manualTrigger || params.forceFresh),
+      manualTrigger: Boolean(params.manualTrigger || params.forceFresh || params.explicitPull),
+      explicitPull: isExplicitLivePull,
       lowPool:
         needsManualFreshScout ||
         needsFilteredColdWave ||
         effectiveUniqueCreatorsBeforeCold < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
       mode: 'cold_wave',
+      source: isExplicitLivePull ? 'explicit_pull' : 'cold_start',
       requestedPage: currentPage,
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
@@ -2454,10 +2525,15 @@ async function executeServeVideoRadarV2Feed(
       active:
         tunedEnabled &&
         (tasteProfile.positiveSignalCount > 0 ||
-          tasteProfile.signalCount > 0 ||
+          hasPinnedFeedMemoryItems(tasteProfile) ||
           resolvedCreatorPersona !== 'any'),
       signalCount: tasteProfile.signalCount,
       positiveSignalCount: tasteProfile.positiveSignalCount,
+      pinnedCount:
+        (tasteProfile.pinned?.niche.length || 0) +
+        (tasteProfile.pinned?.keyword.length || 0) +
+        (tasteProfile.pinned?.creator.length || 0),
+      memoryEnabled: tunedEnabled,
       tunedEnabled,
       tunedMode: ranked.tunedMode,
       personaTarget: resolvedCreatorPersona,

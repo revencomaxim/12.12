@@ -1760,7 +1760,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     value={ctaLabelInput}
                     onChange={(e) => setCtaLabelInput(e.target.value)}
                     placeholder="Short label (e.g. LUT Guide DM)"
-                    className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                    className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-2 sm:py-1.5 text-base sm:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
                   <ObsidianSelect
                     ariaLabel="Saved CTA type"
@@ -1780,7 +1780,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     value={ctaTextInput}
                     onChange={(e) => setCtaTextInput(e.target.value)}
                     placeholder='Exact CTA line (e.g. Comment "LIGHT" and I will DM you the setup map)'
-                    className="flex-1 rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                    className="flex-1 rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-2 sm:py-1.5 text-base sm:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
                   <button
                     type="button"

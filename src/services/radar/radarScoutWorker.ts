@@ -125,20 +125,27 @@ export interface RadarScoutResult {
   queriesUsed: string[];
   keysExhausted: boolean;
   rateLimited: boolean;
+  dedupedSkipped?: number;
+  cooldownBlocked?: boolean;
   error?: string;
 }
 
 export const LOW_WATERMARK_UNSEEN = 35;
 export const TARGET_RESERVOIR_UNSEEN = 80;
-export const CLUSTER_SCOUT_COOLDOWN_MS = 3 * 60_000; // 3 minutes per cluster/scope/lang when healthy
-export const REFILL_SPACING_LOW_MS = 90_000; // 90 seconds when unseen < LOW_WATERMARK_UNSEEN (35)
-export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = 45_000; // 45 seconds when effective unseen unique-creator pool < 12
-export const REFILL_SPACING_ZERO_MS = 15_000; // 15 seconds when unseen pool is empty
+export const AUTO_REFILL_NICHE_COOLDOWN_MS = 15 * 60_000; // 15-minute niche auto-refill cooldown
+export const CLUSTER_SCOUT_COOLDOWN_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
+export const REFILL_SPACING_LOW_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
+export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
+export const REFILL_SPACING_ZERO_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const CREATOR_SNOWBALL_REELS_PER_HANDLE = 20;
+export const CREATOR_REFRESH_COOLDOWN_MS = 12 * 60 * 60_000; // 12h creator refresh cooldown
 export const CREATOR_SNOWBALL_CRAWL_TTL_MS = 24 * 60 * 60_000; // 24h TTL per crawled creator handle
 export const SCOUT_PER_CALL_TIMEOUT_MS = 35_000;
 export const SCOUT_BOUNDED_CONCURRENCY = 5;
-const CLUSTER_SCOUT_LOCK_TTL_MS = 60_000;
+export const SCOUT_SINGLE_FLIGHT_LOCK_TTL_MS = 90_000; // Hard 90s single-flight lock TTL
+const CLUSTER_SCOUT_LOCK_TTL_MS = SCOUT_SINGLE_FLIGHT_LOCK_TTL_MS;
+export const DEFAULT_MAX_SCOUT_API_CALLS_COLD = 6;
+export const DEFAULT_MAX_SCOUT_API_CALLS_BG = 7;
 const SCOUT_MAP_MAX_ENTRIES = 500;
 const COLD_WAVE_TIMEOUT_MS = 32_000;
 export const COLD_WAVE_MANUAL_TIMEOUT_MS = 38_000;
@@ -159,14 +166,83 @@ interface InFlightClusterScoutEntry {
 
 const inFlightClusterScouts = new Map<string, InFlightClusterScoutEntry>();
 const lastClusterScoutAt = new Map<string, number>();
+const inFlightNicheScouts = new Map<string, InFlightClusterScoutEntry>();
+const lastNicheAutoScoutAt = new Map<string, number>();
 const queryPageCursorMap = new Map<string, number>();
 const nicheQueryRotationCursorMap = new Map<string, number>();
 const crawledCreatorAtMap = new Map<string, number>();
 const inFlightThumbR2Mirrors = new Set<string>();
 
+export function buildNicheLanguageGuardKey(plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>): string {
+  const niche = String(plan.nicheKey || plan.primaryNiche || 'general')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'general';
+  const lang = String(plan.targetLanguageCode || 'en').trim().toLowerCase() || 'en';
+  return `${niche}:${lang}`;
+}
+
+export function isNicheAutoScoutOnCooldown(
+  plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>,
+  nowMs = Date.now()
+): boolean {
+  const guardKey = buildNicheLanguageGuardKey(plan);
+  const lastAt = lastNicheAutoScoutAt.get(guardKey) ?? 0;
+  return lastAt > 0 && nowMs - lastAt < AUTO_REFILL_NICHE_COOLDOWN_MS;
+}
+
+export function recordNicheAutoScoutTimestamp(
+  plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>,
+  nowMs = Date.now()
+): void {
+  const guardKey = buildNicheLanguageGuardKey(plan);
+  setBoundedMapEntry(lastNicheAutoScoutAt, guardKey, nowMs, SCOUT_MAP_MAX_ENTRIES);
+}
+
+export function getNicheScoutGuardStatus(
+  plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>,
+  nowMs = Date.now()
+): { guardKey: string; inFlight: boolean; onCooldown: boolean; remainingCooldownMs: number } {
+  const guardKey = buildNicheLanguageGuardKey(plan);
+  const inflight = inFlightNicheScouts.get(guardKey);
+  const isLocked = Boolean(inflight && nowMs - inflight.createdAt < SCOUT_SINGLE_FLIGHT_LOCK_TTL_MS);
+  const lastAt = lastNicheAutoScoutAt.get(guardKey) ?? 0;
+  const elapsed = lastAt > 0 ? nowMs - lastAt : AUTO_REFILL_NICHE_COOLDOWN_MS;
+  const remainingCooldownMs = Math.max(0, AUTO_REFILL_NICHE_COOLDOWN_MS - elapsed);
+  return {
+    guardKey,
+    inFlight: isLocked,
+    onCooldown: remainingCooldownMs > 0,
+    remainingCooldownMs,
+  };
+}
+
+function logScrapeCreatorsBudgetTelemetry(entry: {
+  source: string;
+  guardKey: string;
+  callsUsed: number;
+  newReelsInserted: number;
+  dedupedSkipped: number;
+  cooldownBlocked: boolean;
+}): void {
+  console.info(
+    `[VideoRadar][SC-Budget] ${JSON.stringify({
+      source: entry.source,
+      guardKey: entry.guardKey,
+      callsUsed: entry.callsUsed,
+      newReelsInserted: entry.newReelsInserted,
+      dedupedSkipped: entry.dedupedSkipped,
+      cooldownBlocked: entry.cooldownBlocked,
+    })}`
+  );
+}
+
 export function clearRadarScoutStateForTests(): void {
   inFlightClusterScouts.clear();
   lastClusterScoutAt.clear();
+  inFlightNicheScouts.clear();
+  lastNicheAutoScoutAt.clear();
   queryPageCursorMap.clear();
   nicheQueryRotationCursorMap.clear();
   crawledCreatorAtMap.clear();
@@ -1101,8 +1177,20 @@ export async function selectSnowballCreators(
 
   const picked: Array<{ handle: string; median_views: number }> = [];
   const seenHandles = new Set<string>();
-  const tunedEnabled = options?.tunedEnabled !== false;
+  const tunedEnabled =
+    typeof options?.tunedEnabled === 'boolean'
+      ? options.tunedEnabled
+      : options?.tasteProfile?.memoryEnabled !== false;
   const normalizedPersona = normalizeCreatorOnCameraPersona(options?.creatorPersona);
+  const suppressedCreators = new Set(
+    (
+      options?.tasteProfile?.suppressed?.creator ||
+      options?.tasteProfile?.tasteVector?.suppressed?.creator ||
+      []
+    )
+      .map((h) => normalizeInstagramHandle(h))
+      .filter(Boolean)
+  );
 
   const addIfEligible = (
     rawHandle: string | undefined,
@@ -1110,7 +1198,7 @@ export async function selectSnowballCreators(
     useLikedCooldown = false
   ): boolean => {
     const handle = normalizeInstagramHandle(rawHandle || '');
-    if (!handle || seenHandles.has(handle)) return false;
+    if (!handle || seenHandles.has(handle) || suppressedCreators.has(handle)) return false;
     const recentlyCrawled = useLikedCooldown
       ? wasLikedCreatorRecentlyCrawled(handle, nowMs)
       : wasCreatorRecentlyCrawled(handle, nowMs);
@@ -1124,14 +1212,19 @@ export async function selectSnowballCreators(
     return true;
   };
 
-  // Phase 0 (65% Tuned track): Prioritize positively liked creator handles from user taste profile (respecting 12h cooldown)
-  if (tunedEnabled && options?.tasteProfile?.tasteVector?.creators) {
-    const likedHandles = Object.entries(options.tasteProfile.tasteVector.creators)
+  // Phase 0 (65% Feed Memory track): Prioritize user-pinned creators then liked creator handles (strictly excluding suppressed creators)
+  if (tunedEnabled && options?.tasteProfile) {
+    const pinnedHandles =
+      options.tasteProfile.pinned?.creator ||
+      options.tasteProfile.tasteVector?.pinned?.creator ||
+      [];
+    const likedHandles = Object.entries(options.tasteProfile.tasteVector?.creators || {})
       .filter(([, weight]) => typeof weight === 'number' && weight > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([handle]) => handle);
+    const prioritizedHandles = Array.from(new Set([...pinnedHandles, ...likedHandles]));
     const likedCap = Math.min(2, Math.max(1, Math.floor(limit * 0.5)));
-    for (const handle of likedHandles) {
+    for (const handle of prioritizedHandles) {
       if (picked.length >= likedCap) break;
       addIfEligible(handle, 0, true);
     }
@@ -1210,7 +1303,7 @@ export async function selectSnowballCreators(
     return picked.slice(0, limit);
   }
 
-  // Phase 2: Stalest DNA-matched creators from global_creators
+  // Phase 2: Stalest DNA-matched creators from global_creators (strictly respecting 12h creator refresh cooldown)
   try {
     const { data, error } = await supabase
       .from('global_creators')
@@ -1220,8 +1313,16 @@ export async function selectSnowballCreators(
       .order('last_reels_pulled_at', { ascending: true, nullsFirst: true })
       .limit(Math.max(limit * 3, 6));
     if (!error && Array.isArray(data) && data.length > 0) {
-      for (const r of data as Array<{ handle?: string; median_views?: number }>) {
+      for (const r of data as Array<{
+        handle?: string;
+        median_views?: number;
+        last_reels_pulled_at?: string | null;
+      }>) {
         if (picked.length >= limit) break;
+        const pulledMs = r.last_reels_pulled_at ? Date.parse(r.last_reels_pulled_at) : NaN;
+        if (Number.isFinite(pulledMs) && nowMs - pulledMs < CREATOR_REFRESH_COOLDOWN_MS) {
+          continue;
+        }
         addIfEligible(r.handle, r.median_views);
       }
     }
@@ -1241,8 +1342,16 @@ export async function selectSnowballCreators(
       .order('last_synced_at', { ascending: true, nullsFirst: true })
       .limit(Math.max(limit * 3, 6));
     if (!error && Array.isArray(data)) {
-      for (const r of data as Array<{ handle?: string; median_views?: number }>) {
+      for (const r of data as Array<{
+        handle?: string;
+        median_views?: number;
+        last_synced_at?: string | null;
+      }>) {
         if (picked.length >= limit) break;
+        const syncedMs = r.last_synced_at ? Date.parse(r.last_synced_at) : NaN;
+        if (Number.isFinite(syncedMs) && nowMs - syncedMs < CREATOR_REFRESH_COOLDOWN_MS) {
+          continue;
+        }
         addIfEligible(r.handle, r.median_views);
       }
     }
@@ -1365,9 +1474,117 @@ export async function executeHybridRadarScout(params: {
   formatFilter?: VideoRadarFormatFilter;
   freshPull?: boolean;
   manualTrigger?: boolean;
+  explicitPull?: boolean;
   lowPool?: boolean;
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
+  maxApiCalls?: number;
+  source?: string;
+  tasteProfile?: RadarTasteProfile | null;
+  creatorPersona?: CreatorOnCameraPersona | string | null;
+  tunedEnabled?: boolean;
+  deps?: RadarScoutDependencies;
+}): Promise<RadarScoutResult> {
+  const guardKey = buildNicheLanguageGuardKey(params.plan);
+  const isExplicitBypass = Boolean(params.explicitPull || params.manualTrigger || params.freshPull);
+  const telemetrySource =
+    params.source ||
+    (isExplicitBypass
+      ? 'explicit_pull'
+      : params.mode === 'cold_wave'
+        ? 'cold_start'
+        : 'background_refill');
+  const nowStartMs = Date.now();
+
+  // Single-flight lock keyed by `${nicheKey}:${language}` with hard 90s TTL
+  const existingFlight = inFlightNicheScouts.get(guardKey);
+  if (existingFlight && nowStartMs - existingFlight.createdAt < SCOUT_SINGLE_FLIGHT_LOCK_TTL_MS) {
+    logScrapeCreatorsBudgetTelemetry({
+      source: `${telemetrySource}:joined_inflight`,
+      guardKey,
+      callsUsed: 0,
+      newReelsInserted: 0,
+      dedupedSkipped: 1,
+      cooldownBlocked: false,
+    });
+    return existingFlight.promise;
+  }
+  if (existingFlight) {
+    inFlightNicheScouts.delete(guardKey);
+  }
+
+  // 15-minute niche cooldown blocks automatic background refills & repeated auto cold starts;
+  // explicit "Pull Fresh Videos" bypasses cooldown cleanly.
+  if (!isExplicitBypass && isNicheAutoScoutOnCooldown(params.plan, nowStartMs)) {
+    logScrapeCreatorsBudgetTelemetry({
+      source: telemetrySource,
+      guardKey,
+      callsUsed: 0,
+      newReelsInserted: 0,
+      dedupedSkipped: 0,
+      cooldownBlocked: true,
+    });
+    return {
+      savedReels: [],
+      creatorMatchSavedCount: 0,
+      openDiscoverySavedCount: 0,
+      adjacentCraftSavedCount: 0,
+      filteredOffLanguageCount: 0,
+      filteredMemeSpamCount: 0,
+      apiCallsMade: 0,
+      queriesUsed: [],
+      keysExhausted: false,
+      rateLimited: false,
+      dedupedSkipped: 0,
+      cooldownBlocked: true,
+    };
+  }
+
+  if (!isExplicitBypass) {
+    recordNicheAutoScoutTimestamp(params.plan, nowStartMs);
+  }
+
+  let runPromise!: Promise<RadarScoutResult>;
+  runPromise = executeHybridRadarScoutInner({
+    ...params,
+    guardKey,
+    telemetrySource,
+    maxApiCalls:
+      typeof params.maxApiCalls === 'number' && params.maxApiCalls > 0
+        ? Math.floor(params.maxApiCalls)
+        : params.mode === 'cold_wave'
+          ? DEFAULT_MAX_SCOUT_API_CALLS_COLD
+          : DEFAULT_MAX_SCOUT_API_CALLS_BG,
+  }).finally(() => {
+    const current = inFlightNicheScouts.get(guardKey);
+    if (!current || current.promise === runPromise) {
+      inFlightNicheScouts.delete(guardKey);
+    }
+  });
+
+  setBoundedMapEntry(
+    inFlightNicheScouts,
+    guardKey,
+    { promise: runPromise, createdAt: nowStartMs },
+    SCOUT_MAP_MAX_ENTRIES
+  );
+
+  return runPromise;
+}
+
+async function executeHybridRadarScoutInner(params: {
+  plan: DnaRadarPlan;
+  scope: VideoRadarScope;
+  formatFilter?: VideoRadarFormatFilter;
+  freshPull?: boolean;
+  manualTrigger?: boolean;
+  explicitPull?: boolean;
+  lowPool?: boolean;
+  mode: 'cold_wave' | 'background_refill';
+  requestedPage?: number;
+  maxApiCalls: number;
+  guardKey: string;
+  telemetrySource: string;
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
   tunedEnabled?: boolean;
@@ -1382,11 +1599,17 @@ export async function executeHybridRadarScout(params: {
     mode,
     deps,
     tasteProfile,
+    maxApiCalls,
+    guardKey,
+    telemetrySource,
   } = params;
   const effectivePersona = normalizeCreatorOnCameraPersona(
     params.creatorPersona ?? plan.creatorPersona
   );
-  const tunedEnabled = params.tunedEnabled !== false;
+  const tunedEnabled =
+    typeof params.tunedEnabled === 'boolean'
+      ? params.tunedEnabled
+      : tasteProfile?.memoryEnabled !== false;
   const formatFilter = normalizeVideoRadarFormat(params.formatFilter);
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env);
   const nowIso = new Date().toISOString();
@@ -1410,12 +1633,24 @@ export async function executeHybridRadarScout(params: {
   }, timeoutMs);
 
   let apiCallsMade = 0;
+  let dedupedSkipped = 0;
   let filteredOffLanguageCount = 0;
   let filteredMemeSpamCount = 0;
   let keysExhausted = false;
   let rateLimited = false;
   let lastError: string | undefined;
   const queriesUsed: string[] = [];
+  const executedQueryKeysInWave = new Set<string>();
+  const executedHandlesInWave = new Set<string>();
+
+  const claimApiCallBudget = (): boolean => {
+    if (apiCallsMade >= maxApiCalls) {
+      dedupedSkipped += 1;
+      return false;
+    }
+    apiCallsMade += 1;
+    return true;
+  };
 
   const creatorMatchRows: RadarScoutReelRow[] = [];
   const openDiscoveryRows: RadarScoutReelRow[] = [];
@@ -1449,7 +1684,11 @@ export async function executeHybridRadarScout(params: {
 
     for (const parsed of parsedList) {
       const code = String(parsed.shortcode || '').trim();
-      if (!code || seenCodesInRun.has(code)) continue;
+      if (!code) continue;
+      if (seenCodesInRun.has(code)) {
+        dedupedSkipped += 1;
+        continue;
+      }
       const evaluated = filterAndNormalizeScoutedReel({
         parsed,
         plan,
@@ -1485,6 +1724,7 @@ export async function executeHybridRadarScout(params: {
     qs.set('query', safeQuery);
     qs.set('page', String(page));
     qs.set('region', region);
+    qs.set('trim', 'true');
     // Routine healthy-buffer background scouts use cache_max_age=12h; omit on explicit freshPull
     // OR low-pool replenishment so scouts rotate queries/pages and return net-new shortcodes.
     // NEVER combine date_posted with start_date/end_date.
@@ -1543,9 +1783,15 @@ export async function executeHybridRadarScout(params: {
         selectedAdj.map(async (q, idx) => {
           if (controller.signal.aborted || keysExhausted || rateLimited) return;
           const { path, cleanQuery } = buildSearchPath(q, idx);
+          const qKey = cleanQuery.toLowerCase();
+          if (executedQueryKeysInWave.has(qKey)) {
+            dedupedSkipped += 1;
+            return;
+          }
+          executedQueryKeysInWave.add(qKey);
+          if (!claimApiCallBudget()) return;
           queriesUsed.push(cleanQuery);
           try {
-            apiCallsMade += 1;
             const payload = await fetchScoutJson(path, {
               timeoutMs: perCallTimeoutMs,
               signal: controller.signal,
@@ -1582,9 +1828,34 @@ export async function executeHybridRadarScout(params: {
         }
       );
 
+      const suppressedTerms = [
+        ...(tasteProfile?.suppressed?.keyword || tasteProfile?.tasteVector?.suppressed?.keyword || []),
+        ...(tasteProfile?.suppressed?.niche || tasteProfile?.tasteVector?.suppressed?.niche || []),
+      ]
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length >= 2);
+
+      const containsSuppressedTerm = (queryText: string): boolean => {
+        if (suppressedTerms.length === 0) return false;
+        const lowered = queryText.toLowerCase();
+        return suppressedTerms.some((term) => {
+          const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`(?:^|\\b)${escaped}(?:\\b|$)`, 'i').test(lowered);
+        });
+      };
+
+      const pinnedNiches =
+        tasteProfile?.pinned?.niche || tasteProfile?.tasteVector?.pinned?.niche || [];
+      const pinnedKeywords =
+        tasteProfile?.pinned?.keyword || tasteProfile?.tasteVector?.pinned?.keyword || [];
+      const hasPinnedTopics = pinnedNiches.length > 0 || pinnedKeywords.length > 0;
+      const positiveSignals = tasteProfile
+        ? typeof tasteProfile.positiveSignalCount === 'number'
+          ? tasteProfile.positiveSignalCount
+          : tasteProfile.signalCount
+        : 0;
       const hasTunedScoutingSignals =
-        tunedEnabled &&
-        (effectivePersona !== 'any' || Boolean(tasteProfile && tasteProfile.signalCount > 0));
+        tunedEnabled && (effectivePersona !== 'any' || positiveSignals > 0 || hasPinnedTopics);
       const openQueryCount = hasTunedScoutingSignals ? 3 : 2;
       const rotationKey = `${scope}:${plan.targetLanguageCode}:${[...targetClusters].sort().join(',')}`;
       const rotationOffset =
@@ -1593,55 +1864,79 @@ export async function executeHybridRadarScout(params: {
         Math.max(1, plan.openDiscoveryQueries.length);
 
       // 65/35 live wave query split:
-      // - When tuned signals exist: up to 2 queries for Tuned+Persona/Taste + 1 pure Broad Niche Discovery query (never filtered by persona/taste)
-      // - When untuned / broad mode: 100% broad openDiscoveryQueries
+      // - When Feed Memory / Persona signals exist: up to 2 queries for Feed Memory + Persona & 1 pure Broad Niche Discovery query
+      // - Strictly excludes any term in user's `suppressed.keyword` / `suppressed.niche`
       const selectedOpenQueries: string[] = [];
+      const pushIfClean = (rawQ: string | undefined) => {
+        const cleaned = String(rawQ || '').replace(/\s+/g, ' ').trim();
+        if (!cleaned || selectedOpenQueries.includes(cleaned)) return;
+        if (containsSuppressedTerm(cleaned)) return;
+        selectedOpenQueries.push(cleaned);
+      };
+
+      const cleanBroadPool = plan.openDiscoveryQueries.filter((q) => !containsSuppressedTerm(q));
+      const effectiveBroadPool =
+        cleanBroadPool.length > 0 ? cleanBroadPool : plan.openDiscoveryQueries;
       const broadSeed =
-        plan.openDiscoveryQueries[rotationOffset % Math.max(1, plan.openDiscoveryQueries.length)] ||
+        effectiveBroadPool[rotationOffset % Math.max(1, effectiveBroadPool.length)] ||
         `${plan.primaryNiche} tips`;
 
       if (hasTunedScoutingSignals) {
-        // Slot 1 (Tuned — Persona or Taste): persona-authentic query when persona !== 'any'
-        if (effectivePersona !== 'any' && Array.isArray(plan.tunedPersonaQueries) && plan.tunedPersonaQueries.length > 0) {
+        // Slot 1 (Feed Memory — Persona): persona-authentic query when persona !== 'any'
+        if (
+          effectivePersona !== 'any' &&
+          Array.isArray(plan.tunedPersonaQueries) &&
+          plan.tunedPersonaQueries.length > 0
+        ) {
           const personaQ =
             plan.tunedPersonaQueries[rotationOffset % plan.tunedPersonaQueries.length];
-          if (personaQ) selectedOpenQueries.push(personaQ);
+          pushIfClean(personaQ);
         }
 
-        // Slot 2 (Tuned — Learned Taste): positive taste angle/format + cluster anchor (clean raw seed; buildSearchPath adds anti-meme exclusions once)
-        if (tasteProfile && tasteProfile.signalCount > 0) {
-          const learnedAngle = tasteProfile.summary.topAngles[0] || '';
-          const learnedFormat = tasteProfile.summary.topFormats[0]
-            ? tasteProfile.summary.topFormats[0].replace(/_/g, ' ')
-            : '';
-          const tasteHint = learnedAngle || learnedFormat;
-          if (tasteHint) {
+        // Slot 2 (Feed Memory — Pinned or Learned topic/keyword): never uses suppressed terms
+        if (tasteProfile && (positiveSignals > 0 || hasPinnedTopics)) {
+          const candidateHints = [
+            ...pinnedKeywords,
+            ...pinnedNiches,
+            ...(tasteProfile.summary.topAngles || []),
+            ...(tasteProfile.summary.topClusters || []),
+            ...(tasteProfile.summary.topFormats || []).map((f) => f.replace(/_/g, ' ')),
+          ];
+          const chosenHint = candidateHints.find(
+            (hint) => hint && hint.trim().length >= 2 && !containsSuppressedTerm(hint)
+          );
+          if (chosenHint) {
             const baseTerm = plan.nicheClusters[0]?.replace(/-/g, ' ') || plan.primaryNiche;
-            const rawTasteQuery = `${baseTerm} ${tasteHint}`.replace(/\s+/g, ' ').trim();
-            if (rawTasteQuery && !selectedOpenQueries.includes(rawTasteQuery)) {
-              selectedOpenQueries.push(rawTasteQuery);
-            }
+            const rawTasteQuery =
+              baseTerm && !containsSuppressedTerm(baseTerm) && !chosenHint.toLowerCase().includes(baseTerm.toLowerCase())
+                ? `${baseTerm} ${chosenHint}`
+                : chosenHint;
+            pushIfClean(rawTasteQuery);
           }
         }
 
         // Ensure at least 1 pure Broad Discovery Outlier query (~35% wave share) ignoring persona & taste
-        if (!selectedOpenQueries.includes(broadSeed)) {
-          selectedOpenQueries.push(broadSeed);
-        }
+        pushIfClean(broadSeed);
 
         // Fill remaining slots from broad openDiscoveryQueries if needed
-        for (let i = 1; selectedOpenQueries.length < openQueryCount && i <= plan.openDiscoveryQueries.length; i += 1) {
+        for (
+          let i = 1;
+          selectedOpenQueries.length < openQueryCount && i <= effectiveBroadPool.length;
+          i += 1
+        ) {
           const nextBroad =
-            plan.openDiscoveryQueries[(rotationOffset + i) % Math.max(1, plan.openDiscoveryQueries.length)];
-          if (nextBroad && !selectedOpenQueries.includes(nextBroad)) {
-            selectedOpenQueries.push(nextBroad);
-          }
+            effectiveBroadPool[(rotationOffset + i) % Math.max(1, effectiveBroadPool.length)];
+          pushIfClean(nextBroad);
         }
       } else {
         for (let i = 0; i < openQueryCount; i += 1) {
-          const idx = (rotationOffset + i) % Math.max(1, plan.openDiscoveryQueries.length);
-          selectedOpenQueries.push(plan.openDiscoveryQueries[idx] || `${plan.primaryNiche} tips`);
+          const idx = (rotationOffset + i) % Math.max(1, effectiveBroadPool.length);
+          pushIfClean(effectiveBroadPool[idx] || `${plan.primaryNiche} tips`);
         }
+      }
+
+      if (selectedOpenQueries.length === 0) {
+        selectedOpenQueries.push(`${plan.primaryNiche} tips`);
       }
 
       const taskFns: Array<() => Promise<void>> = [];
@@ -1651,23 +1946,29 @@ export async function executeHybridRadarScout(params: {
         for (const creator of snowballCreators) {
           taskFns.push(async () => {
             if (controller.signal.aborted || keysExhausted || rateLimited) return;
-            if (isDomainMismatchForClusters({ creator_handle: creator.handle }, targetClusters)) {
+            const normHandle = normalizeInstagramHandle(creator.handle);
+            if (!normHandle || executedHandlesInWave.has(normHandle)) {
+              dedupedSkipped += 1;
               return;
             }
-            markCreatorCrawled(creator.handle);
+            if (isDomainMismatchForClusters({ creator_handle: normHandle }, targetClusters)) {
+              return;
+            }
+            executedHandlesInWave.add(normHandle);
+            if (!claimApiCallBudget()) return;
+            markCreatorCrawled(normHandle);
             const qs = new URLSearchParams();
-            qs.set('handle', creator.handle);
+            qs.set('handle', normHandle);
             qs.set('trim', 'true');
             if (!bypassCache) qs.set('cache_max_age', '12h');
-            queriesUsed.push(`@${creator.handle}`);
+            queriesUsed.push(`@${normHandle}`);
             try {
-              apiCallsMade += 1;
               const payload = await fetchScoutJson(`/v1/instagram/user/reels?${qs.toString()}`, {
                 timeoutMs: perCallTimeoutMs,
                 signal: controller.signal,
                 deps,
               });
-              const parsedReels = parseScrapeCreatorsUserReelsPayload(payload, creator.handle);
+              const parsedReels = parseScrapeCreatorsUserReelsPayload(payload, normHandle);
               const median =
                 creator.median_views > 0
                   ? creator.median_views
@@ -1683,12 +1984,12 @@ export async function executeHybridRadarScout(params: {
               const acceptedReels = recordParsedReels(
                 strongestReels,
                 'creator_match',
-                `@${creator.handle}`,
+                `@${normHandle}`,
                 median
               );
               if (acceptedReels.length > 0) {
-                candidateCreatorMeta.set(normalizeInstagramHandle(creator.handle), {
-                  handle: creator.handle,
+                candidateCreatorMeta.set(normHandle, {
+                  handle: normHandle,
                   medianViews: median,
                   pulledReelsNow: true,
                 });
@@ -1706,12 +2007,12 @@ export async function executeHybridRadarScout(params: {
           plan.primaryNiche;
         taskFns.push(async () => {
           if (controller.signal.aborted || keysExhausted || rateLimited) return;
+          if (!claimApiCallBudget()) return;
           const qs = new URLSearchParams();
           qs.set('query', creatorSeed);
           if (!bypassCache) qs.set('cache_max_age', '24h');
           queriesUsed.push(`creator:${creatorSeed}`);
           try {
-            apiCallsMade += 1;
             const profilePayload = await fetchScoutJson(
               `/v1/instagram/search/profiles?${qs.toString()}`,
               { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps }
@@ -1761,10 +2062,16 @@ export async function executeHybridRadarScout(params: {
               await runTasksWithBoundedConcurrency(
                 leadsToPull.map((lead) => async () => {
                   if (controller.signal.aborted || keysExhausted || rateLimited) return;
-                  markCreatorCrawled(lead.handle);
-                  const reelQs = new URLSearchParams({ handle: lead.handle, trim: 'true' });
+                  const normLead = normalizeInstagramHandle(lead.handle);
+                  if (!normLead || executedHandlesInWave.has(normLead)) {
+                    dedupedSkipped += 1;
+                    return;
+                  }
+                  executedHandlesInWave.add(normLead);
+                  if (!claimApiCallBudget()) return;
+                  markCreatorCrawled(normLead);
+                  const reelQs = new URLSearchParams({ handle: normLead, trim: 'true' });
                   if (!bypassCache) reelQs.set('cache_max_age', '12h');
-                  apiCallsMade += 1;
                   const reelPayload = await fetchScoutJson(
                     `/v1/instagram/user/reels?${reelQs.toString()}`,
                     { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps }
@@ -1810,9 +2117,15 @@ export async function executeHybridRadarScout(params: {
         taskFns.push(async () => {
           if (controller.signal.aborted || keysExhausted || rateLimited) return;
           const { path, cleanQuery } = buildSearchPath(q, i);
+          const qKey = cleanQuery.toLowerCase();
+          if (executedQueryKeysInWave.has(qKey)) {
+            dedupedSkipped += 1;
+            return;
+          }
+          executedQueryKeysInWave.add(qKey);
+          if (!claimApiCallBudget()) return;
           queriesUsed.push(cleanQuery);
           try {
-            apiCallsMade += 1;
             const payload = await fetchScoutJson(path, {
               timeoutMs: perCallTimeoutMs,
               signal: controller.signal,
@@ -2046,6 +2359,15 @@ export async function executeHybridRadarScout(params: {
       });
     }
 
+    logScrapeCreatorsBudgetTelemetry({
+      source: telemetrySource,
+      guardKey,
+      callsUsed: apiCallsMade,
+      newReelsInserted: verifiedTargetRows.length,
+      dedupedSkipped,
+      cooldownBlocked: false,
+    });
+
     return {
       savedReels: verifiedTargetRows,
       creatorMatchSavedCount: verifiedCreatorMatchCount,
@@ -2057,6 +2379,8 @@ export async function executeHybridRadarScout(params: {
       queriesUsed,
       keysExhausted,
       rateLimited,
+      dedupedSkipped,
+      cooldownBlocked: false,
       ...(lastError ? { error: lastError } : {}),
     };
   } finally {
@@ -2138,26 +2462,30 @@ export function triggerBackgroundRadarScout(params: {
     formatFilter: params.formatFilter,
   });
 
+  const guardKey = buildNicheLanguageGuardKey(params.plan);
   const now = Date.now();
-  const existing = inFlightClusterScouts.get(clusterKey);
+  const existing = inFlightClusterScouts.get(clusterKey) ?? inFlightNicheScouts.get(guardKey);
   if (existing && now - existing.createdAt < CLUSTER_SCOUT_LOCK_TTL_MS) {
     return { triggered: true, inFlight: true, onCooldown: false, promise: existing.promise };
   }
-  if (existing) {
+  if (inFlightClusterScouts.has(clusterKey)) {
     inFlightClusterScouts.delete(clusterKey);
   }
 
-  const effectiveCooldownMs =
-    typeof params.unseenRemaining === 'number' && params.unseenRemaining === 0
-      ? REFILL_SPACING_ZERO_MS
-      : params.lowPool
-        ? CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS
-        : typeof params.unseenRemaining === 'number' &&
-            params.unseenRemaining < LOW_WATERMARK_UNSEEN
-          ? REFILL_SPACING_LOW_MS
-          : CLUSTER_SCOUT_COOLDOWN_MS;
-  const lastAt = lastClusterScoutAt.get(clusterKey) ?? 0;
-  if (!params.forceBypassCooldown && now - lastAt < effectiveCooldownMs) {
+  const effectiveCooldownMs = AUTO_REFILL_NICHE_COOLDOWN_MS;
+  const lastAt = Math.max(
+    lastClusterScoutAt.get(clusterKey) ?? 0,
+    lastNicheAutoScoutAt.get(guardKey) ?? 0
+  );
+  if (!params.forceBypassCooldown && lastAt > 0 && now - lastAt < effectiveCooldownMs) {
+    logScrapeCreatorsBudgetTelemetry({
+      source: 'background_refill',
+      guardKey,
+      callsUsed: 0,
+      newReelsInserted: 0,
+      dedupedSkipped: 0,
+      cooldownBlocked: true,
+    });
     return { triggered: false, inFlight: false, onCooldown: true, promise: null };
   }
 
@@ -2169,9 +2497,11 @@ export function triggerBackgroundRadarScout(params: {
       plan: params.plan,
       scope: params.scope,
       formatFilter: params.formatFilter,
-      freshPull: false,
+      freshPull: Boolean(params.forceBypassCooldown),
+      explicitPull: Boolean(params.forceBypassCooldown),
       lowPool: Boolean(params.lowPool),
       mode: 'background_refill',
+      source: 'background_refill',
       tasteProfile: params.tasteProfile,
       creatorPersona: params.creatorPersona,
       tunedEnabled: params.tunedEnabled,

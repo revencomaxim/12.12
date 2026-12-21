@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Shuffle,
   SlidersHorizontal,
   Sparkles,
   ThumbsUp,
@@ -163,6 +164,24 @@ import {
   shouldTriggerMidQueuePrefetch,
 } from '../services/radar/radarSessionQueue';
 import { createRadarFlushScheduler } from '../utils/radarFlushScheduler';
+import {
+  buildVideoRadarDeckKey,
+  clearDeckSnapshot,
+  countMatchingUnseenInDeck,
+  loadDeckSnapshot,
+  markReelSeen,
+  removeReelFromDeck,
+  saveDeckSnapshot,
+  shuffleUnseenDeck,
+  updateDeckScrollTop,
+  type VideoRadarDeckFilters,
+} from '../utils/videoRadarSessionDeck';
+import {
+  FeedMemoryDrawer,
+  type FeedMemoryAddCategory,
+  type FeedMemoryCategory,
+  type FeedMemoryDrawerState,
+} from './FeedMemoryDrawer';
 
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
@@ -195,6 +214,7 @@ interface ReelsResearchFeedViewProps {
   activeCreatorDna?: Record<string, unknown> | null;
   initialTunedEnabled?: boolean;
   onToggleRadarTuned?: (enabled: boolean) => void;
+  onChangeCreatorPersona?: (persona: CreatorOnCameraPersona) => void;
   initialReelShortcode?: string | null;
   onConsumeInitialReelShortcode?: () => void;
   initialSearchQuery?: string | null;
@@ -290,6 +310,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   activeCreatorDna = null,
   initialTunedEnabled = true,
   onToggleRadarTuned,
+  onChangeCreatorPersona,
   initialReelShortcode = null,
   onConsumeInitialReelShortcode,
   initialSearchQuery = null,
@@ -604,6 +625,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const initialAutoScoutAbortRef = useRef<AbortController | null>(null);
   const initialAutoScoutTimerRef = useRef<number | null>(null);
   const [isAutoScoutingInitial, setIsAutoScoutingInitial] = useState(false);
+  const isRestoringScrollRef = useRef<boolean>(false);
+  const scrollRestoreUnlockTimerRef = useRef<number | null>(null);
+  const scrollRestoreReverifyTimerRef = useRef<number | null>(null);
+  const lastActiveScrollTopRef = useRef<number>(0);
+  const [unseenDeckCount, setUnseenDeckCount] = useState<number>(0);
 
   useEffect(() => {
     setActiveTab(initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all');
@@ -837,6 +863,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     topAngles: [],
     topClusters: [],
   });
+  const [feedMemory, setFeedMemory] = useState<FeedMemoryDrawerState>(() => ({
+    memoryEnabled: initialTunedEnabled !== false,
+    signalCount: 0,
+    positiveSignalCount: 0,
+    negativeSignalCount: 0,
+    niches: [],
+    keywords: [],
+    formats: [],
+    creators: [],
+  }));
+  const [isUpdatingFeedMemory, setIsUpdatingFeedMemory] = useState<boolean>(false);
   const [likedVideoIdsMap, setLikedVideoIdsMap] = useState<Record<string, boolean>>({});
   const [updatingTasteMap, setUpdatingTasteMap] = useState<Record<string, boolean>>({});
   const [showTunedPopover, setShowTunedPopover] = useState<boolean>(false);
@@ -844,6 +881,79 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const tunedPopoverRef = useRef<HTMLDivElement | null>(null);
   const activeProfileIdRef = useRef<string>(activeProfileId || 'default');
   activeProfileIdRef.current = activeProfileId || 'default';
+
+  const applyFeedMemoryPayload = useCallback(
+    (data: Record<string, unknown> | null | undefined) => {
+      if (!data || typeof data !== 'object') return;
+      const nextSignalCount =
+        typeof data.signalCount === 'number' ? data.signalCount : undefined;
+      const nextPositiveCount =
+        typeof data.positiveSignalCount === 'number'
+          ? data.positiveSignalCount
+          : Array.isArray(data.likedVideoIds)
+            ? data.likedVideoIds.length
+            : undefined;
+      const nextNegativeCount =
+        typeof data.negativeSignalCount === 'number' ? data.negativeSignalCount : undefined;
+      if (typeof nextSignalCount === 'number') setTasteSignalCount(nextSignalCount);
+      if (typeof nextPositiveCount === 'number') setTastePositiveSignalCount(nextPositiveCount);
+
+      if (typeof data.memoryEnabled === 'boolean') {
+        tunedEnabledRef.current = data.memoryEnabled;
+        setTunedEnabled(data.memoryEnabled);
+      }
+
+      const rawSummary = (data.tasteSummary || data.summary) as
+        | { topFormats?: unknown; topAngles?: unknown; topClusters?: unknown }
+        | undefined;
+      if (rawSummary && typeof rawSummary === 'object') {
+        setTasteSummary({
+          topFormats: Array.isArray(rawSummary.topFormats)
+            ? rawSummary.topFormats.filter((x): x is string => typeof x === 'string')
+            : [],
+          topAngles: Array.isArray(rawSummary.topAngles)
+            ? rawSummary.topAngles.filter((x): x is string => typeof x === 'string')
+            : [],
+          topClusters: Array.isArray(rawSummary.topClusters)
+            ? rawSummary.topClusters.filter((x): x is string => typeof x === 'string')
+            : [],
+        });
+      }
+
+      if (Array.isArray(data.likedVideoIds)) {
+        const nextLiked: Record<string, boolean> = {};
+        for (const rawId of data.likedVideoIds) {
+          const key = toCanonicalVideoIdKey(String(rawId || ''));
+          if (key) nextLiked[key] = true;
+        }
+        setLikedVideoIdsMap(nextLiked);
+      }
+
+      setFeedMemory((prev) => ({
+        memoryEnabled:
+          typeof data.memoryEnabled === 'boolean' ? data.memoryEnabled : prev.memoryEnabled,
+        signalCount:
+          typeof nextSignalCount === 'number' ? nextSignalCount : prev.signalCount,
+        positiveSignalCount:
+          typeof nextPositiveCount === 'number' ? nextPositiveCount : prev.positiveSignalCount,
+        negativeSignalCount:
+          typeof nextNegativeCount === 'number' ? nextNegativeCount : prev.negativeSignalCount,
+        niches: Array.isArray(data.niches)
+          ? (data.niches as FeedMemoryDrawerState['niches'])
+          : prev.niches,
+        keywords: Array.isArray(data.keywords)
+          ? (data.keywords as FeedMemoryDrawerState['keywords'])
+          : prev.keywords,
+        formats: Array.isArray(data.formats)
+          ? (data.formats as FeedMemoryDrawerState['formats'])
+          : prev.formats,
+        creators: Array.isArray(data.creators)
+          ? (data.creators as FeedMemoryDrawerState['creators'])
+          : prev.creators,
+      }));
+    },
+    []
+  );
 
   // Strictly abort in-flight requests, clear stale cards, and invalidate cache on (userId, activeProfileId) switch OR Creator DNA nicheSignature edit
   const lastProfileScopeRef = useRef<string>(`${userId}:${activeProfileId}`);
@@ -899,6 +1009,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setTastePositiveSignalCount(0);
       setTasteDiagnostics(null);
       setTasteSummary({ topFormats: [], topAngles: [], topClusters: [] });
+      setFeedMemory({
+        memoryEnabled: initialTunedEnabled !== false,
+        signalCount: 0,
+        positiveSignalCount: 0,
+        negativeSignalCount: 0,
+        niches: [],
+        keywords: [],
+        formats: [],
+        creators: [],
+      });
       setLikedVideoIdsMap({});
       setUpdatingTasteMap({});
       setShowTunedPopover(false);
@@ -945,7 +1065,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     };
   }, [userId, activeProfileId]);
 
-  // Hydrate VideoRadar Taste Learning profile & liked video IDs for active (userId, activeProfileId)
+  // Hydrate permanent VideoRadar Feed Memory & liked video IDs for active (userId, activeProfileId)
   useEffect(() => {
     let cancelled = false;
     const targetProfileId = activeProfileId || 'default';
@@ -957,43 +1077,29 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (!res.ok || cancelled || activeProfileIdRef.current !== targetProfileId) return;
         const data = await res.json().catch(() => ({}));
         if (cancelled || activeProfileIdRef.current !== targetProfileId) return;
-        if (typeof data.signalCount === 'number') {
-          setTasteSignalCount(data.signalCount);
-        }
-        if (typeof data.positiveSignalCount === 'number') {
-          setTastePositiveSignalCount(data.positiveSignalCount);
-        } else if (Array.isArray(data.likedVideoIds)) {
-          setTastePositiveSignalCount(data.likedVideoIds.length);
-        }
-        const rawSummary = data.tasteSummary || data.summary;
-        if (rawSummary && typeof rawSummary === 'object') {
-          setTasteSummary({
-            topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
-            topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
-            topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
-          });
-        }
-        if (Array.isArray(data.likedVideoIds)) {
-          const nextLiked: Record<string, boolean> = {};
-          for (const rawId of data.likedVideoIds) {
-            const key = toCanonicalVideoIdKey(String(rawId || ''));
-            if (key) nextLiked[key] = true;
-          }
-          setLikedVideoIdsMap(nextLiked);
-        }
+        applyFeedMemoryPayload(data as Record<string, unknown>);
       } catch {
-        // Non-fatal: taste state defaults cleanly to baseline
+        // Non-fatal: Feed Memory defaults cleanly to baseline
       }
     };
     void loadTasteProfile();
     return () => {
       cancelled = true;
     };
-  }, [userId, activeProfileId]);
+  }, [userId, activeProfileId, applyFeedMemoryPayload]);
 
   useEffect(() => {
     if (!showTunedPopover) return;
     const handlePointerDown = (ev: MouseEvent) => {
+      // On mobile (<768px), FeedMemoryDrawer renders inside MobileSheet (portaled to document.body)
+      // which handles backdrop taps and Escape directly.
+      if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+      if (
+        ev.target instanceof Element &&
+        ev.target.closest('[data-testid="videoradar-feed-memory-sheet"]')
+      ) {
+        return;
+      }
       if (
         tunedPopoverRef.current &&
         ev.target instanceof Node &&
@@ -1226,9 +1332,107 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
   const activeQueueKeyRef = useRef<string>(activeQueueKey);
   activeQueueKeyRef.current = activeQueueKey;
+  const activeDeckNicheKey = useMemo(
+    () =>
+      normalizeNicheKey(
+        activeNicheLabel.trim() ||
+          canonicalProfileNiche ||
+          radarStatus?.nicheLabel ||
+          defaultNicheLabel ||
+          'general'
+      ) || 'general',
+    [activeNicheLabel, canonicalProfileNiche, radarStatus?.nicheLabel, defaultNicheLabel]
+  );
+  const activeDeckKey = useMemo(
+    () =>
+      buildVideoRadarDeckKey({
+        userId,
+        activeProfileId: activeProfileId || 'default',
+        nicheKey: activeDeckNicheKey,
+        language: effectiveTargetLanguage,
+      }),
+    [userId, activeProfileId, activeDeckNicheKey, effectiveTargetLanguage]
+  );
+  const activeDeckKeyRef = useRef<string>(activeDeckKey);
+  activeDeckKeyRef.current = activeDeckKey;
   const isActiveTabRef = useRef<boolean>(isActiveTab);
   isActiveTabRef.current = isActiveTab;
   const midQueuePrefetchInFlightRef = useRef<boolean>(false);
+
+  const getCurrentDeckFilters = useCallback(
+    (overrides?: Partial<VideoRadarDeckFilters>): VideoRadarDeckFilters => ({
+      formatFilter: overrides?.formatFilter ?? selectedFormat,
+      searchQuery: overrides?.searchQuery ?? (activeSearchQuery || debouncedKeyword || ''),
+      language: overrides?.language ?? effectiveTargetLanguage,
+      sortBy: overrides?.sortBy ?? sortBy,
+      minViews: overrides?.minViews ?? minViews,
+      postedWithinDays: overrides?.postedWithinDays ?? postedWithinDays,
+      radarScope: overrides?.radarScope ?? radarScope,
+      tunedEnabled: overrides?.tunedEnabled ?? tunedEnabledRef.current,
+      creatorPersona: overrides?.creatorPersona ?? normalizedCreatorPersona,
+    }),
+    [
+      selectedFormat,
+      activeSearchQuery,
+      debouncedKeyword,
+      effectiveTargetLanguage,
+      sortBy,
+      minViews,
+      postedWithinDays,
+      radarScope,
+      normalizedCreatorPersona,
+    ]
+  );
+
+  const refreshUnseenDeckCount = useCallback(
+    (overrides?: Partial<VideoRadarDeckFilters>) => {
+      const count = countMatchingUnseenInDeck(
+        activeDeckKeyRef.current,
+        getCurrentDeckFilters(overrides)
+      );
+      setUnseenDeckCount(count);
+      return count;
+    },
+    [getCurrentDeckFilters]
+  );
+
+  const restoreRadarScrollTop = useCallback((targetScrollTop: number) => {
+    if (typeof window === 'undefined') return;
+    const safeTop = Math.max(0, Math.round(Number.isFinite(targetScrollTop) ? targetScrollTop : 0));
+    lastActiveScrollTopRef.current = safeTop;
+
+    if (scrollRestoreReverifyTimerRef.current !== null) {
+      window.clearTimeout(scrollRestoreReverifyTimerRef.current);
+      scrollRestoreReverifyTimerRef.current = null;
+    }
+    if (scrollRestoreUnlockTimerRef.current !== null) {
+      window.clearTimeout(scrollRestoreUnlockTimerRef.current);
+      scrollRestoreUnlockTimerRef.current = null;
+    }
+
+    isRestoringScrollRef.current = true;
+    const applyScroll = () => {
+      const scrollRoot = document.querySelector<HTMLElement>(
+        '[data-workspace-scroll-container="true"]'
+      );
+      if (scrollRoot) {
+        scrollRoot.scrollTop = safeTop;
+      }
+    };
+
+    window.requestAnimationFrame(() => {
+      applyScroll();
+      scrollRestoreReverifyTimerRef.current = window.setTimeout(() => {
+        scrollRestoreReverifyTimerRef.current = null;
+        applyScroll();
+      }, 80);
+    });
+
+    scrollRestoreUnlockTimerRef.current = window.setTimeout(() => {
+      scrollRestoreUnlockTimerRef.current = null;
+      isRestoringScrollRef.current = false;
+    }, 400);
+  }, []);
 
   const cancelAllDwellTimers = useCallback(() => {
     for (const timer of dwellTimersRef.current.values()) {
@@ -1292,7 +1496,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (!code) return;
       const interaction = opts?.interaction || 'viewed';
       markRadarShortcodeViewed(activeQueueKeyRef.current, code);
+      markReelSeen(activeDeckKeyRef.current, code);
       recordClientSeenVideoIds(userId, [code]);
+      refreshUnseenDeckCount();
       if (interaction !== 'viewed' || !viewedSentRef.current.has(code)) {
         if (interaction === 'viewed') {
           viewedSentRef.current.add(code);
@@ -1305,26 +1511,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           keepalive: true,
         });
       }
-      if (
-        activeMode === 'feed' &&
-        activeTab === 'all' &&
-        selectedChannels.length === 0 &&
-        shouldTriggerMidQueuePrefetch(
-          activeQueueKeyRef.current,
-          isLoadingMoreRef.current || midQueuePrefetchInFlightRef.current
-        )
-      ) {
-        triggerSilentMidQueuePrefetch();
-      }
     },
-    [
-      userId,
-      queueImpression,
-      activeMode,
-      activeTab,
-      selectedChannels.length,
-      triggerSilentMidQueuePrefetch,
-    ]
+    [userId, queueImpression, refreshUnseenDeckCount]
   );
 
   const flushImpressions = useCallback(async () => {
@@ -1648,6 +1836,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             gearFormat: ctx.gearFormat || undefined,
             creatorDna: ctx.creatorDna,
             tunedEnabled: ctx.tunedEnabled,
+            memoryEnabled: ctx.tunedEnabled,
             page,
             batchSize: 12,
             sort: ctx.sortBy,
@@ -1661,6 +1850,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             sessionSeed: ctx.sessionSeed,
             language: ctx.effectiveTargetLanguage,
             deferSeenTracking: true,
+            allowLiveScout: false,
             ...(freshPull ? { freshPull: true } : {}),
             ...(manualTrigger ? { manualTrigger: true } : {}),
           }),
@@ -1784,6 +1974,26 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             hasLoaded: true,
             loadedAt: Date.now(),
           });
+          saveDeckSnapshot(activeDeckKeyRef.current, {
+            loadedReels: merged,
+            unseenDeck: newReels,
+            mergeUnseen: true,
+            scrollTop: lastActiveScrollTopRef.current,
+            hasMore: Boolean(result.hasMore) && !result.keysExhausted,
+            nextPage: typeof result.nextPage === 'number' ? result.nextPage : undefined,
+          });
+          setUnseenDeckCount(
+            countMatchingUnseenInDeck(activeDeckKeyRef.current, {
+              formatFilter: ctx.selectedFormat,
+              searchQuery: ctx.debouncedKeyword || '',
+              language: ctx.effectiveTargetLanguage,
+              sortBy: ctx.sortBy,
+              minViews: ctx.minViews,
+              postedWithinDays: ctx.postedWithinDays,
+              radarScope: ctx.radarScope,
+              tunedEnabled: ctx.tunedEnabled,
+            })
+          );
         }
         if (typeof result.nextPage === 'number') {
           setLivePage(result.nextPage);
@@ -1801,7 +2011,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }
 
   const fetchFeed = useCallback(
-    async (opts?: { silent?: boolean; force?: boolean; tunedEnabledOverride?: boolean }) => {
+    async (opts?: {
+      silent?: boolean;
+      force?: boolean;
+      tunedEnabledOverride?: boolean;
+      allowLiveScout?: boolean;
+    }) => {
       const effectiveTuned =
         typeof opts?.tunedEnabledOverride === 'boolean'
           ? opts.tunedEnabledOverride
@@ -1889,6 +2104,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 gearFormat: gearFormat || undefined,
                 creatorDna: effectiveCreatorDnaPayload,
                 tunedEnabled: effectiveTuned,
+                memoryEnabled: effectiveTuned,
                 minViews: parseNumericMinViews(minViews),
                 postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
                 keyword: debouncedKeyword || undefined,
@@ -1899,7 +2115,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 excludeIds,
                 sessionSeed,
                 deferSeenTracking: true,
-                ...(opts?.force ? { freshPull: true } : {}),
+                ...(typeof opts?.allowLiveScout === 'boolean'
+                  ? { allowLiveScout: opts.allowLiveScout }
+                  : {}),
+                ...(opts?.force && opts?.allowLiveScout ? { freshPull: true, explicitPull: true } : {}),
               }),
             });
           } else {
@@ -2090,16 +2309,23 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 loadedBatches: prefetchControllerRef.current?.getSnapshot().batches ?? [],
               }
             );
+            saveDeckSnapshot(activeDeckKeyRef.current, {
+              loadedReels,
+              unseenDeck: loadedReels,
+              mergeUnseen: true,
+              scrollTop: lastActiveScrollTopRef.current,
+              hasMore: nextCanFetchMoreLive,
+              nextPage: resolvedNextPage,
+              activeFilters: getCurrentDeckFilters({ tunedEnabled: effectiveTuned }),
+            });
+            refreshUnseenDeckCount({ tunedEnabled: effectiveTuned });
           } else if (
             isFreshFirstDiscovery &&
             loadedReels.length === 0 &&
             !responseExhaustedKeys &&
             !responseRateLimited &&
             !debouncedKeyword.trim() &&
-            (Boolean(data.scoutingInProgress) ||
-              Boolean(data.coldStartSeeding) ||
-              (!hasNonDefaultVideoRadarFilters(liveFilterSnapshot, canonicalProfileNiche) &&
-                nextCanFetchMoreLive))
+            (Boolean(data.scoutingInProgress) || Boolean(data.coldStartSeeding))
           ) {
             // Auto-recover from an empty Page-1 while background scouting is running (or eligible)
             // instead of dead-ending on "No unseen Reels available right now" and forcing a Batch New click.
@@ -2153,7 +2379,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     return;
                   }
 
-                  const shouldKickFresh = idx === 0 && !Boolean(data.scoutingInProgress);
                   const retryExcludeIds = normalizeExcludeVideoIds(
                     [
                       ...readClientSeenVideoIds(userId),
@@ -2193,7 +2418,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       excludeIds: retryExcludeIds,
                       sessionSeed,
                       deferSeenTracking: true,
-                      ...(shouldKickFresh ? { freshPull: true } : {}),
+                      allowLiveScout: false,
                     }),
                   });
                   if (!retryRes.ok) {
@@ -2401,6 +2626,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       queueImpression,
       queueSeenVideoIds,
       activePrefetchViewKey,
+      getCurrentDeckFilters,
+      refreshUnseenDeckCount,
     ]
   );
 
@@ -2637,6 +2864,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [showFiltersPanel, scrollRadarToTop]);
 
   const resetAndLoadFreshRadar = useCallback(() => {
+    lastActiveScrollTopRef.current = 0;
+    clearDeckSnapshot(activeDeckKeyRef.current);
+    setUnseenDeckCount(0);
     scrollRadarToTop('auto');
     cancelAllDwellTimers();
     setPlayingReelId(null);
@@ -2762,10 +2992,40 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     effectiveTargetLanguage,
   ]);
 
-  // Smart Resume when leaving and returning to the persistent VideoRadar tab:
-  // - On leave: pause/cancel dwell timers and flush pending truly-viewed shortcodes.
-  // - On return: evict viewed shortcodes from the front of the Session Queue and paint
-  //   remaining unseen (plus any background-warmed) reels in 0ms with ZERO spinner.
+  // Continuously persist VideoRadar scrollTop (throttled 150ms) from the exact workspace scroll container.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isActiveTab) return;
+    const scrollRoot = document.querySelector<HTMLElement>(
+      '[data-workspace-scroll-container="true"]'
+    );
+    if (!scrollRoot) return;
+
+    let throttleTimer: number | null = null;
+    const handleScroll = () => {
+      if (!isActiveTabRef.current || isRestoringScrollRef.current) return;
+      const top = Math.max(0, Math.round(scrollRoot.scrollTop));
+      lastActiveScrollTopRef.current = top;
+      if (throttleTimer !== null) return;
+      throttleTimer = window.setTimeout(() => {
+        throttleTimer = null;
+        if (!isActiveTabRef.current || isRestoringScrollRef.current) return;
+        updateDeckScrollTop(activeDeckKeyRef.current, lastActiveScrollTopRef.current);
+      }, 150);
+    };
+
+    scrollRoot.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      scrollRoot.removeEventListener('scroll', handleScroll);
+      if (throttleTimer !== null) {
+        window.clearTimeout(throttleTimer);
+        throttleTimer = null;
+      }
+    };
+  }, [isActiveTab, activeDeckKey]);
+
+  // Zero-Refetch Tab Switch & Exact Scroll Restore:
+  // - On leave: cancel dwell timers, persist exact scrollTop into RAM + localStorage, flush impressions.
+  // - On return: hydrate exact loadedReels from RAM deck in 0ms with ZERO /api/reels/feed calls and restore scrollTop.
   const prevActiveTabRef = useRef<boolean>(isActiveTab);
   useEffect(() => {
     const wasActive = prevActiveTabRef.current;
@@ -2773,8 +3033,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (wasActive === isActiveTab) return;
 
     if (!isActiveTab) {
-      commitVisibleViewportAsViewedRef.current();
       cancelAllDwellTimers();
+      const scrollRoot =
+        typeof document !== 'undefined'
+          ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
+          : null;
+      const capturedTop =
+        scrollRoot && scrollRoot.scrollTop > 0
+          ? Math.round(scrollRoot.scrollTop)
+          : lastActiveScrollTopRef.current;
+      lastActiveScrollTopRef.current = capturedTop;
+      updateDeckScrollTop(activeDeckKeyRef.current, capturedTop);
       void flushImpressions();
       void flushSeenVideoIds();
       return;
@@ -2788,54 +3057,32 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     ) {
       return;
     }
-    const clientSeenIds = readClientSeenVideoIds(userId);
-    const resumed = resumeRadarSessionQueue(activeQueueKeyRef.current, Date.now(), clientSeenIds);
-    if (resumed && resumed.remainingItems.length > 0) {
-      reelsRef.current = resumed.remainingItems;
-      setReels(resumed.remainingItems);
-      setCanFetchMoreLive(resumed.hasMore);
-      setLivePage(resumed.nextPage);
+
+    const ramDeck = loadDeckSnapshot(activeDeckKeyRef.current);
+    if (ramDeck && ramDeck.source === 'ram' && ramDeck.loadedReels.length > 0) {
+      reelsRef.current = ramDeck.loadedReels;
+      setReels(ramDeck.loadedReels);
+      setCanFetchMoreLive(ramDeck.hasMore);
+      setLivePage(ramDeck.nextPage);
       setIsLoadingInitial(false);
-      if (
-        resumed.hasMore &&
-        shouldTriggerMidQueuePrefetch(
-          activeQueueKeyRef.current,
-          isLoadingMoreRef.current || midQueuePrefetchInFlightRef.current
-        )
-      ) {
-        triggerSilentMidQueuePrefetch();
-      }
-    } else if (resumed && resumed.evictedCount > 0 && resumed.remainingItems.length === 0) {
-      // All previously rendered cards were seen before leaving -> clear stale cards and fetch fresh unseen videos
-      reelsRef.current = [];
-      setReels([]);
-      void fetchFeed();
-    } else if (reelsRef.current.length > 0 && clientSeenIds.length > 0) {
-      // Defense-in-depth: strip any cards marked seen elsewhere even if session queue had not stored them
-      const seenSet = new Set(clientSeenIds);
-      const stillUnseen = reelsRef.current.filter((item) => {
-        const key = toCanonicalVideoIdKey(item?.shortcode);
-        return Boolean(key) && !seenSet.has(key);
-      });
-      if (stillUnseen.length !== reelsRef.current.length) {
-        reelsRef.current = stillUnseen;
-        setReels(stillUnseen);
-        if (stillUnseen.length === 0) {
-          void fetchFeed();
-        }
-      }
+      refreshUnseenDeckCount();
+      restoreRadarScrollTop(ramDeck.scrollTop);
+      return;
+    }
+
+    if (reelsRef.current.length > 0 && lastActiveScrollTopRef.current > 0) {
+      restoreRadarScrollTop(lastActiveScrollTopRef.current);
     }
   }, [
     isActiveTab,
-    userId,
     activeMode,
     activeTab,
     selectedChannels.length,
     cancelAllDwellTimers,
     flushImpressions,
     flushSeenVideoIds,
-    triggerSilentMidQueuePrefetch,
-    fetchFeed,
+    refreshUnseenDeckCount,
+    restoreRadarScrollTop,
   ]);
 
   // Trigger unified reload whenever mode, submitted query, or filter/sort controls change.
@@ -2867,33 +3114,71 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
     skipNextAutoFetchScopeRef.current = null;
 
-    // Smart Resume from persistent Session Queue on normal mount/filter revisit (0ms, zero spinner)
+    // Stateful Deck Hydration (0 API calls):
+    // 1) In-session RAM snapshot matching active filters -> instant 0ms restore + exact scrollTop.
+    // 2) Full page reload (localStorage snapshot) with >= 12 matching unseen reels -> shuffleUnseenDeck() at 0 API calls.
+    // 3) Fewer than 12 matching unseen reels -> cache-only POST /api/reels/feed (allowLiveScout: false).
     if (!forceFreshPull && activeMode === 'feed' && activeTab === 'all' && selectedChannels.length === 0) {
-      const resumed = resumeRadarSessionQueue(
-        activeQueueKey,
-        Date.now(),
-        readClientSeenVideoIds(userId)
-      );
-      if (resumed && resumed.remainingItems.length > 0) {
-        reelsRef.current = resumed.remainingItems;
-        setReels(resumed.remainingItems);
-        setCanFetchMoreLive(resumed.hasMore);
-        setLivePage(resumed.nextPage);
+      const currentFilters = getCurrentDeckFilters();
+      const deckSnap = loadDeckSnapshot(activeDeckKey);
+      const filtersMatchSnapshot =
+        Boolean(deckSnap) &&
+        (deckSnap!.activeFilters.formatFilter ?? 'all') === (currentFilters.formatFilter ?? 'all') &&
+        (deckSnap!.activeFilters.sortBy ?? 'fresh_mix') === (currentFilters.sortBy ?? 'fresh_mix') &&
+        String(deckSnap!.activeFilters.minViews ?? '') === String(currentFilters.minViews ?? '') &&
+        String(deckSnap!.activeFilters.searchQuery ?? '') === String(currentFilters.searchQuery ?? '') &&
+        (deckSnap!.activeFilters.radarScope ?? 'my_niche') === (currentFilters.radarScope ?? 'my_niche') &&
+        Boolean(deckSnap!.activeFilters.tunedEnabled ?? true) === Boolean(currentFilters.tunedEnabled ?? true) &&
+        (deckSnap!.activeFilters.creatorPersona ?? 'any') === (currentFilters.creatorPersona ?? 'any');
+
+      if (deckSnap && deckSnap.source === 'ram' && filtersMatchSnapshot && deckSnap.loadedReels.length > 0) {
+        reelsRef.current = deckSnap.loadedReels;
+        setReels(deckSnap.loadedReels);
+        setCanFetchMoreLive(deckSnap.hasMore);
+        setLivePage(deckSnap.nextPage);
         setIsLoadingInitial(false);
-        if (
-          resumed.hasMore &&
-          shouldTriggerMidQueuePrefetch(
-            activeQueueKey,
-            isLoadingMoreRef.current || midQueuePrefetchInFlightRef.current
-          )
-        ) {
-          triggerSilentMidQueuePrefetch();
+        refreshUnseenDeckCount();
+        if (deckSnap.scrollTop > 0) {
+          restoreRadarScrollTop(deckSnap.scrollTop);
         }
         return;
       }
+
+      if (deckSnap && deckSnap.source === 'localStorage') {
+        const shuffled = shuffleUnseenDeck(activeDeckKey, currentFilters, 12);
+        if (shuffled.batch.length >= 12) {
+          reelsRef.current = shuffled.batch;
+          setReels(shuffled.batch);
+          setCanFetchMoreLive(deckSnap.hasMore);
+          setLivePage(deckSnap.nextPage);
+          setIsLoadingInitial(false);
+          saveDeckSnapshot(activeDeckKey, {
+            loadedReels: shuffled.batch,
+            unseenDeck: deckSnap.unseenDeck,
+            mergeUnseen: true,
+            scrollTop: 0,
+            hasMore: deckSnap.hasMore,
+            nextPage: deckSnap.nextPage,
+            activeFilters: currentFilters,
+          });
+          setUnseenDeckCount(shuffled.totalMatchingUnseen);
+          return;
+        }
+      }
     }
 
-    void fetchFeed(forceFreshPull ? { force: true } : undefined);
+    const isFilteredFeedRequest =
+      selectedFormat !== 'all' ||
+      Boolean(String(minViews || '').trim()) ||
+      Boolean(String(debouncedKeyword || '').trim()) ||
+      postedWithinDays !== '';
+    void fetchFeed(
+      forceFreshPull
+        ? { force: true, allowLiveScout: true }
+        : isFilteredFeedRequest
+          ? { allowLiveScout: false }
+          : undefined
+    );
   }, [
     activeMode,
     activeTab,
@@ -2903,10 +3188,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     sortBy,
     minViews,
     activeQueueKey,
+    activeDeckKey,
     selectedChannels.length,
     executeUniversalSearch,
     fetchFeed,
-    triggerSilentMidQueuePrefetch,
+    getCurrentDeckFilters,
+    refreshUnseenDeckCount,
+    restoreRadarScrollTop,
   ]);
 
   // Publish live VideoRadar filters & top 5 visible shortcodes to EcosystemBus (0ms, zero extra DB calls)
@@ -2967,20 +3255,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!data) return;
-          if (typeof data.signalCount === 'number') setTasteSignalCount(data.signalCount);
-          if (typeof data.positiveSignalCount === 'number') {
-            setTastePositiveSignalCount(data.positiveSignalCount);
-          } else if (Array.isArray(data.likedVideoIds)) {
-            setTastePositiveSignalCount(data.likedVideoIds.length);
-          }
-          const rawSummary = data.tasteSummary || data.summary;
-          if (rawSummary && typeof rawSummary === 'object') {
-            setTasteSummary({
-              topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
-              topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
-              topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
-            });
-          }
+          applyFeedMemoryPayload(data as Record<string, unknown>);
         })
         .catch(() => {});
     });
@@ -3402,6 +3677,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           gearFormat: gearFormat || undefined,
           creatorDna: effectiveCreatorDnaPayload,
           tunedEnabled: tunedEnabledRef.current,
+          memoryEnabled: tunedEnabledRef.current,
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: requestPage,
           batchSize: 12,
@@ -3415,8 +3691,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           sessionSeed,
           language: effectiveTargetLanguage,
           deferSeenTracking: true,
-          ...(opts?.freshPull ? { freshPull: true } : {}),
-          ...(opts?.manual ? { manualTrigger: true } : {}),
+          allowLiveScout: Boolean(opts?.freshPull || opts?.manual),
+          ...(opts?.freshPull ? { freshPull: true, explicitPull: true } : {}),
+          ...(opts?.manual ? { manualTrigger: true, explicitPull: true } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -3522,6 +3799,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           hasMore: serverHasMore,
           nextPage: nextP,
         });
+        saveDeckSnapshot(activeDeckKeyRef.current, {
+          loadedReels: reelsRef.current,
+          unseenDeck: newlyAdded,
+          mergeUnseen: true,
+          scrollTop: lastActiveScrollTopRef.current,
+          hasMore: serverHasMore,
+          nextPage: nextP,
+          activeFilters: getCurrentDeckFilters(),
+        });
+        refreshUnseenDeckCount();
       }
 
       if (actuallyAdded === 0) {
@@ -4512,7 +4799,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   useEffect(() => {
     return () => {
-      commitVisibleViewportAsViewedRef.current();
+      updateDeckScrollTop(activeDeckKeyRef.current, lastActiveScrollTopRef.current);
+      if (scrollRestoreReverifyTimerRef.current !== null) {
+        window.clearTimeout(scrollRestoreReverifyTimerRef.current);
+        scrollRestoreReverifyTimerRef.current = null;
+      }
+      if (scrollRestoreUnlockTimerRef.current !== null) {
+        window.clearTimeout(scrollRestoreUnlockTimerRef.current);
+        scrollRestoreUnlockTimerRef.current = null;
+      }
       cancelAllDwellTimersRef.current();
       void flushSeenVideoIdsRef.current();
       clearScoutingPollTimer();
@@ -4526,8 +4821,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     };
   }, [clearScoutingPollTimer]);
 
-  // ONE shared IntersectionObserver scoped strictly to mounted windowed cards for >= 35% dwell (>= 500ms)
-  // Paused automatically when VideoRadar tab is hidden or browser tab is backgrounded.
+  // ONE shared Visibility-Safe IntersectionObserver scoped strictly to mounted windowed cards:
+  // >= 50% visible for >= 1,200ms ONLY while document is visible AND scroll restoration is idle.
   useEffect(() => {
     if (
       !isActiveTab ||
@@ -4552,9 +4847,20 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
     }
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        cancelAllDwellTimers();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!isActiveTabRef.current || document.visibilityState !== 'visible') {
+        if (
+          !isActiveTabRef.current ||
+          document.visibilityState !== 'visible' ||
+          isRestoringScrollRef.current
+        ) {
           cancelAllDwellTimers();
           return;
         }
@@ -4562,16 +4868,22 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           const el = entry.target as HTMLElement;
           const shortcode = el.dataset.shortcode || '';
           if (!shortcode) continue;
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
             visibleInViewportShortcodesRef.current.add(shortcode);
             if (viewedSentRef.current.has(shortcode) || dwellTimersRef.current.has(shortcode)) {
               continue;
             }
             const timerId = window.setTimeout(() => {
               dwellTimersRef.current.delete(shortcode);
-              if (!isActiveTabRef.current || document.visibilityState !== 'visible') return;
+              if (
+                !isActiveTabRef.current ||
+                document.visibilityState !== 'visible' ||
+                isRestoringScrollRef.current
+              ) {
+                return;
+              }
               markReelViewedAndCheckPrefetch(shortcode, { interaction: 'viewed' });
-            }, 500);
+            }, 1_200);
             dwellTimersRef.current.set(shortcode, timerId);
           } else {
             visibleInViewportShortcodesRef.current.delete(shortcode);
@@ -4583,7 +4895,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
         }
       },
-      { threshold: 0.35 }
+      { threshold: 0.5 }
     );
 
     for (const el of cardRefsMap.current.values()) {
@@ -4591,6 +4903,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
 
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      cancelAllDwellTimers();
       observer.disconnect();
     };
   }, [isActiveTab, isLoadingInitial, visibleReels, cancelAllDwellTimers, markReelViewedAndCheckPrefetch]);
@@ -5233,6 +5547,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         gearFormat: gearFormat || undefined,
         creatorDna: effectiveCreatorDnaPayload,
         tunedEnabled: tunedEnabledRef.current,
+        memoryEnabled: tunedEnabledRef.current,
         batchSize: 12,
         minViews: effectiveMinViews,
         postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
@@ -5246,6 +5561,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         forceFresh: true,
         bypassSearchCooldown: true,
         freshPull: true,
+        allowLiveScout: true,
+        explicitPull: true,
         deferSeenTracking: true,
         language: effectiveTargetLanguage,
       };
@@ -5347,6 +5664,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               forceFresh: false,
               bypassSearchCooldown: false,
               freshPull: false,
+              allowLiveScout: false,
+              explicitPull: false,
             }),
           });
           if (!pollRes.ok) break;
@@ -5419,6 +5738,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           hasLoaded: true,
           loadedAt: Date.now(),
         });
+        saveDeckSnapshot(activeDeckKeyRef.current, {
+          loadedReels: merged,
+          unseenDeck: itemsToRender,
+          mergeUnseen: true,
+          scrollTop: lastActiveScrollTopRef.current,
+          hasMore: typeof lastPayload.hasMore === 'boolean' ? lastPayload.hasMore : true,
+          nextPage: typeof lastPayload.nextPage === 'number' ? lastPayload.nextPage : undefined,
+          activeFilters: getCurrentDeckFilters(),
+        });
+        refreshUnseenDeckCount();
       } else {
         const nextFilterEmpty =
           typeof lastPayload.filterEmptyReason === 'string' && lastPayload.filterEmptyReason.trim()
@@ -5951,6 +6280,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           const sortedTail = [...tail].sort((a, b) => scoreUnseen(b) - scoreUnseen(a));
           const merged = [...head, ...sortedTail];
           reelsRef.current = merged;
+          saveDeckSnapshot(activeDeckKeyRef.current, {
+            loadedReels: merged,
+            mergeUnseen: true,
+            scrollTop: lastActiveScrollTopRef.current,
+            activeFilters: getCurrentDeckFilters(),
+          });
           return merged;
         });
       }
@@ -5973,6 +6308,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               niche_tags: reel.niche_tags,
               search_tags: reel.search_tags,
               trend_keywords: reel.trend_keywords,
+              presenterPersona:
+                (reel as { presenterPersona?: string | null }).presenterPersona ??
+                (Array.isArray(reel.search_tags)
+                  ? reel.search_tags
+                      .find((t) => typeof t === 'string' && t.toLowerCase().startsWith('presenter:'))
+                      ?.slice('presenter:'.length)
+                  : undefined),
             },
           }),
         });
@@ -5981,30 +6323,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           throw new Error(data.error || 'Could not update Radar taste feedback.');
         }
         if (activeProfileIdRef.current !== targetProfileId) return;
-        if (typeof data.signalCount === 'number') {
-          setTasteSignalCount(data.signalCount);
-        }
-        if (typeof data.positiveSignalCount === 'number') {
-          setTastePositiveSignalCount(data.positiveSignalCount);
-        } else if (Array.isArray(data.likedVideoIds)) {
-          setTastePositiveSignalCount(data.likedVideoIds.length);
-        }
-        const rawSummary = data.tasteSummary || data.summary;
-        if (rawSummary && typeof rawSummary === 'object') {
-          setTasteSummary({
-            topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
-            topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
-            topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
-          });
-        }
-        if (Array.isArray(data.likedVideoIds)) {
-          const nextLiked: Record<string, boolean> = {};
-          for (const rawId of data.likedVideoIds) {
-            const key = toCanonicalVideoIdKey(String(rawId || ''));
-            if (key) nextLiked[key] = true;
-          }
-          setLikedVideoIdsMap(nextLiked);
-        }
+        applyFeedMemoryPayload(data as Record<string, unknown>);
       } catch (err) {
         if (activeProfileIdRef.current === targetProfileId) {
           setLikedVideoIdsMap((prev) => {
@@ -6030,7 +6349,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
       }
     },
-    [activeProfileId, likedVideoIdsMap, tasteSignalCount, tastePositiveSignalCount, showToast]
+    [activeProfileId, applyFeedMemoryPayload, likedVideoIdsMap, tasteSignalCount, tastePositiveSignalCount, showToast]
   );
 
   // Stable card-level callbacks so React.memo on VideoRadarCard never re-renders cards when footer loading toggles
@@ -6068,39 +6387,259 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setTastePositiveSignalCount(0);
       setTasteDiagnostics(null);
       setTasteSummary({ topFormats: [], topAngles: [], topClusters: [] });
+      setFeedMemory({
+        memoryEnabled: true,
+        signalCount: 0,
+        positiveSignalCount: 0,
+        negativeSignalCount: 0,
+        niches: [],
+        keywords: [],
+        formats: [],
+        creators: [],
+      });
+      tunedEnabledRef.current = true;
+      setTunedEnabled(true);
+      onToggleRadarTuned?.(true);
       setShowTunedPopover(false);
       scopeCoordinatorRef.current.invalidateAll();
       lastCompletedFeedRef.current = null;
-      showToast('Radar taste reset to Creator DNA baseline');
+      showToast('Feed Memory cleared back to Creator DNA baseline');
       if (activeTab === 'all' && activeMode === 'feed') {
-        void fetchFeed({ force: true });
+        void fetchFeed({ force: false, allowLiveScout: false, tunedEnabledOverride: true });
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not reset Radar taste.');
+      showToast(err instanceof Error ? err.message : 'Could not clear Feed Memory.');
     } finally {
       setIsResettingTaste(false);
     }
-  }, [activeProfileId, activeTab, activeMode, fetchFeed, showToast]);
-
-  const handleToggleTunedMode = useCallback(() => {
-    const nextEnabled = !tunedEnabledRef.current;
-    tunedEnabledRef.current = nextEnabled;
-    setTunedEnabled(nextEnabled);
-    onToggleRadarTuned?.(nextEnabled);
-    scopeCoordinatorRef.current.invalidateAll();
-    lastCompletedFeedRef.current = null;
-    void resetRadarSessionQueueKey(activeQueueKeyRef.current, {
-      profileId: activeProfileId || 'default',
-    }).catch(() => undefined);
-    showToast(
-      nextEnabled
-        ? 'Tuned ON — 65% tailored to your Persona & likes + 35% broad discovery'
-        : 'Tuned OFF — showing 100% broad niche outliers'
-    );
-    if (activeTab === 'all' && activeMode === 'feed') {
-      void fetchFeed({ force: false, tunedEnabledOverride: nextEnabled });
-    }
   }, [activeProfileId, activeTab, activeMode, fetchFeed, onToggleRadarTuned, showToast]);
+
+  const handleShuffleUnseen = useCallback(() => {
+    const filters = getCurrentDeckFilters();
+    const shuffled = shuffleUnseenDeck(activeDeckKeyRef.current, filters, 12);
+    if (shuffled.batch.length >= 12) {
+      cancelAllDwellTimers();
+      setPlayingReelId(null);
+      reelsRef.current = shuffled.batch;
+      setReels(shuffled.batch);
+      setEmptyReason(null);
+      setFilterEmptyReason(null);
+      setBatchEnterDelays(buildBatchEnterDelayMap(shuffled.batch.map((r) => r.shortcode)));
+      lastActiveScrollTopRef.current = 0;
+      saveDeckSnapshot(activeDeckKeyRef.current, {
+        loadedReels: shuffled.batch,
+        mergeUnseen: true,
+        scrollTop: 0,
+        activeFilters: filters,
+      });
+      setUnseenDeckCount(shuffled.totalMatchingUnseen);
+      scrollRadarToTop('auto');
+      showToast(
+        `Shuffled ${shuffled.batch.length} unseen Reels (${shuffled.remainingUnseenCount} more in deck)`
+      );
+      return;
+    }
+
+    if (shuffled.batch.length > 0) {
+      cancelAllDwellTimers();
+      setPlayingReelId(null);
+      reelsRef.current = shuffled.batch;
+      setReels(shuffled.batch);
+      setBatchEnterDelays(buildBatchEnterDelayMap(shuffled.batch.map((r) => r.shortcode)));
+      lastActiveScrollTopRef.current = 0;
+      scrollRadarToTop('auto');
+    }
+    // Top up from Supabase cache only (0 ScrapeCreators calls)
+    void fetchFeed({ force: false, allowLiveScout: false });
+  }, [cancelAllDwellTimers, fetchFeed, getCurrentDeckFilters, scrollRadarToTop, showToast]);
+
+  const handleToggleFeedMemoryEnabled = useCallback(
+    async (nextEnabled: boolean) => {
+      const targetProfileId = activeProfileId || 'default';
+      const prevEnabled = tunedEnabledRef.current;
+      tunedEnabledRef.current = nextEnabled;
+      setTunedEnabled(nextEnabled);
+      setFeedMemory((prev) => ({ ...prev, memoryEnabled: nextEnabled }));
+      onToggleRadarTuned?.(nextEnabled);
+      setIsUpdatingFeedMemory(true);
+      try {
+        const res = await aiFetch('/api/reels/taste/item', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: targetProfileId,
+            action: 'toggle_enabled',
+            enabled: nextEnabled,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not update Feed Memory setting.');
+        }
+        if (activeProfileIdRef.current === targetProfileId) {
+          applyFeedMemoryPayload(data as Record<string, unknown>);
+        }
+        scopeCoordinatorRef.current.invalidateAll();
+        lastCompletedFeedRef.current = null;
+        void resetRadarSessionQueueKey(activeQueueKeyRef.current, {
+          profileId: targetProfileId,
+        }).catch(() => undefined);
+        showToast(
+          nextEnabled
+            ? 'Feed Memory ON — ~65% matched to your preferences + ~35% fresh discovery'
+            : 'Feed Memory OFF — showing 100% broad niche discovery'
+        );
+        if (activeTab === 'all' && activeMode === 'feed') {
+          void fetchFeed({
+            force: false,
+            allowLiveScout: false,
+            tunedEnabledOverride: nextEnabled,
+          });
+        }
+      } catch (err) {
+        if (activeProfileIdRef.current === targetProfileId) {
+          tunedEnabledRef.current = prevEnabled;
+          setTunedEnabled(prevEnabled);
+          setFeedMemory((prev) => ({ ...prev, memoryEnabled: prevEnabled }));
+          onToggleRadarTuned?.(prevEnabled);
+          showToast(err instanceof Error ? err.message : 'Could not update Feed Memory.');
+        }
+      } finally {
+        setIsUpdatingFeedMemory(false);
+      }
+    },
+    [
+      activeProfileId,
+      activeTab,
+      activeMode,
+      applyFeedMemoryPayload,
+      fetchFeed,
+      onToggleRadarTuned,
+      showToast,
+    ]
+  );
+
+  const handleRemoveFeedMemoryItem = useCallback(
+    async (category: FeedMemoryCategory, value: string) => {
+      const targetProfileId = activeProfileId || 'default';
+      const prevMemory = feedMemory;
+      const normVal = value.trim().toLowerCase().replace(/^@+/, '');
+
+      setFeedMemory((prev) => ({
+        ...prev,
+        niches:
+          category === 'niche' ? prev.niches.filter((i) => i.key !== normVal) : prev.niches,
+        keywords:
+          category === 'keyword' ? prev.keywords.filter((i) => i.key !== normVal) : prev.keywords,
+        formats:
+          category === 'format' ? prev.formats.filter((i) => i.key !== normVal) : prev.formats,
+        creators:
+          category === 'creator'
+            ? prev.creators.filter((c) => c.handle !== normVal)
+            : prev.creators,
+      }));
+      setIsUpdatingFeedMemory(true);
+      try {
+        const res = await aiFetch('/api/reels/taste/item', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: targetProfileId,
+            action: 'remove',
+            category,
+            value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not remove Feed Memory item.');
+        }
+        if (activeProfileIdRef.current === targetProfileId) {
+          applyFeedMemoryPayload(data as Record<string, unknown>);
+        }
+        scopeCoordinatorRef.current.invalidateAll();
+        lastCompletedFeedRef.current = null;
+        showToast(`Removed "${category === 'creator' ? `@${normVal}` : value}" from Feed Memory`);
+        if (activeTab === 'all' && activeMode === 'feed') {
+          void fetchFeed({ force: false, allowLiveScout: false, silent: true });
+        }
+      } catch (err) {
+        if (activeProfileIdRef.current === targetProfileId) {
+          setFeedMemory(prevMemory);
+          showToast(err instanceof Error ? err.message : 'Could not remove Feed Memory item.');
+        }
+      } finally {
+        setIsUpdatingFeedMemory(false);
+      }
+    },
+    [activeProfileId, activeTab, activeMode, applyFeedMemoryPayload, feedMemory, fetchFeed, showToast]
+  );
+
+  const handleAddFeedMemoryItem = useCallback(
+    async (category: FeedMemoryAddCategory, value: string) => {
+      const targetProfileId = activeProfileId || 'default';
+      const cleaned = value.trim();
+      if (cleaned.length < 2) return;
+      const normVal = cleaned.toLowerCase().replace(/^[@#]+/, '');
+      const prevMemory = feedMemory;
+
+      setFeedMemory((prev) => {
+        if (category === 'creator') {
+          if (prev.creators.some((c) => c.handle === normVal)) return prev;
+          return {
+            ...prev,
+            creators: [{ handle: normVal, weight: 0.15, source: 'pinned' }, ...prev.creators],
+          };
+        }
+        if (category === 'niche') {
+          if (prev.niches.some((i) => i.key === normVal)) return prev;
+          return {
+            ...prev,
+            niches: [{ key: normVal, label: normVal, weight: 0.92, source: 'pinned' }, ...prev.niches],
+          };
+        }
+        if (prev.keywords.some((i) => i.key === normVal)) return prev;
+        return {
+          ...prev,
+          keywords: [{ key: normVal, label: normVal, weight: 0.92, source: 'pinned' }, ...prev.keywords],
+        };
+      });
+      setIsUpdatingFeedMemory(true);
+      try {
+        const res = await aiFetch('/api/reels/taste/item', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: targetProfileId,
+            action: 'add',
+            category,
+            value: cleaned,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not add item to Feed Memory.');
+        }
+        if (activeProfileIdRef.current === targetProfileId) {
+          applyFeedMemoryPayload(data as Record<string, unknown>);
+        }
+        scopeCoordinatorRef.current.invalidateAll();
+        lastCompletedFeedRef.current = null;
+        showToast(`Saved "${category === 'creator' ? `@${normVal}` : cleaned}" to Feed Memory`);
+        if (activeTab === 'all' && activeMode === 'feed') {
+          void fetchFeed({ force: false, allowLiveScout: false, silent: true });
+        }
+      } catch (err) {
+        if (activeProfileIdRef.current === targetProfileId) {
+          setFeedMemory(prevMemory);
+          showToast(err instanceof Error ? err.message : 'Could not add item to Feed Memory.');
+        }
+      } finally {
+        setIsUpdatingFeedMemory(false);
+      }
+    },
+    [activeProfileId, activeTab, activeMode, applyFeedMemoryPayload, feedMemory, fetchFeed, showToast]
+  );
 
   const handleSkipReel = useCallback(
     async (e: React.MouseEvent, reel: GlobalReelItem) => {
@@ -6112,6 +6651,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         dwellTimersRef.current.delete(reel.shortcode);
       }
       pendingImpressionsRef.current.delete(reel.shortcode);
+      removeReelFromDeck(activeDeckKeyRef.current, reel.shortcode);
       markReelViewedAndCheckPrefetch(reel.shortcode, {
         interaction: 'skipped',
         flushNow: true,
@@ -6121,6 +6661,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         reelsRef.current = next;
         return next;
       });
+      refreshUnseenDeckCount();
       setActiveReel((curr) => (curr && curr.shortcode === reel.shortcode ? null : curr));
       try {
         await aiFetch('/api/reels/impressions', {
@@ -6151,25 +6692,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               niche_tags: reel.niche_tags,
               search_tags: reel.search_tags,
               trend_keywords: reel.trend_keywords,
+              presenterPersona:
+                (reel as { presenterPersona?: string | null }).presenterPersona ??
+                (Array.isArray(reel.search_tags)
+                  ? reel.search_tags
+                      .find((t) => typeof t === 'string' && t.toLowerCase().startsWith('presenter:'))
+                      ?.slice('presenter:'.length)
+                  : undefined),
             },
           }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok && activeProfileIdRef.current === targetProfileId) {
-          if (typeof data.signalCount === 'number') {
-            setTasteSignalCount(data.signalCount);
-          }
-          if (typeof data.positiveSignalCount === 'number') {
-            setTastePositiveSignalCount(data.positiveSignalCount);
-          }
-          const rawSummary = data.tasteSummary || data.summary;
-          if (rawSummary && typeof rawSummary === 'object') {
-            setTasteSummary({
-              topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
-              topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
-              topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
-            });
-          }
+          applyFeedMemoryPayload(data as Record<string, unknown>);
         }
       } catch {
         // Non-fatal mild taste calibration
@@ -6208,13 +6743,48 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         interaction: 'played',
         flushNow: true,
       });
+      // Lightweight permanent Feed Memory signal (+0.8) on Adapt Script without blocking navigation
+      const targetProfileId = activeProfileId || 'default';
+      void aiFetch('/api/reels/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId: targetProfileId,
+          videoId: reel.shortcode,
+          signal: 'adapted',
+          reelMetadata: {
+            title: reel.title,
+            caption: reel.caption,
+            creator_handle: reel.creator_handle,
+            video_format: reel.video_format,
+            duration_sec: reel.duration_sec,
+            niche_clusters: reel.niche_clusters,
+            niche_tags: reel.niche_tags,
+            search_tags: reel.search_tags,
+            trend_keywords: reel.trend_keywords,
+          },
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.ok && activeProfileIdRef.current === targetProfileId) {
+            applyFeedMemoryPayload(data as Record<string, unknown>);
+          }
+        })
+        .catch(() => undefined);
       if (onAdaptInStudio) {
         onAdaptInStudio(reel);
       } else {
         void handleQuickAddToBoard(e, reel);
       }
     },
-    [markReelViewedAndCheckPrefetch, onAdaptInStudio, handleQuickAddToBoard]
+    [
+      activeProfileId,
+      applyFeedMemoryPayload,
+      markReelViewedAndCheckPrefetch,
+      onAdaptInStudio,
+      handleQuickAddToBoard,
+    ]
   );
 
   const activeTopicDisplay =
@@ -6329,197 +6899,89 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
-                {(normalizedCreatorPersona !== 'any' || tastePositiveSignalCount > 0) && (() => {
-                  const personaOption = CREATOR_ON_CAMERA_PERSONA_OPTIONS.find(
-                    (opt) => opt.id === normalizedCreatorPersona
+                {(() => {
+                  const totalSavedMemoryChips =
+                    feedMemory.niches.length +
+                    feedMemory.keywords.length +
+                    feedMemory.formats.length +
+                    feedMemory.creators.length;
+                  const memoryBadgeCount = Math.max(
+                    tastePositiveSignalCount,
+                    totalSavedMemoryChips
                   );
                   const personaShortLabel =
-                    normalizedCreatorPersona !== 'any' ? personaOption?.shortLabel || normalizedCreatorPersona : null;
-                  const toggleSummaryParts: string[] = [];
-                  if (personaShortLabel) toggleSummaryParts.push(personaShortLabel);
-                  if (tastePositiveSignalCount > 0) toggleSummaryParts.push(`${tastePositiveSignalCount}`);
+                    normalizedCreatorPersona !== 'any'
+                      ? CREATOR_ON_CAMERA_PERSONA_OPTIONS.find(
+                          (opt) => opt.id === normalizedCreatorPersona
+                        )?.shortLabel || normalizedCreatorPersona
+                      : null;
+                  const isMemoryActive =
+                    tunedEnabled && (memoryBadgeCount > 0 || Boolean(personaShortLabel));
+                  const pillLabel = !tunedEnabled
+                    ? 'Feed Memory · Off'
+                    : memoryBadgeCount > 0
+                      ? `Feed Memory · ${memoryBadgeCount}`
+                      : personaShortLabel
+                        ? `Feed Memory · ${personaShortLabel}`
+                        : 'Feed Memory';
+
                   return (
                     <div ref={tunedPopoverRef} className="relative z-30 inline-flex items-center">
-                      <div
-                        className={`inline-flex items-center rounded-full border overflow-hidden transition-colors ${
+                      <button
+                        type="button"
+                        data-testid="videoradar-feed-memory-btn"
+                        aria-expanded={showTunedPopover}
+                        aria-haspopup="dialog"
+                        onClick={() => setShowTunedPopover((prev) => !prev)}
+                        title={
                           tunedEnabled
-                            ? 'bg-[#123138]/90 border-[#1D4D57]'
-                            : 'bg-[#141920] border-[#26303B]'
-                        }`}
+                            ? 'Inspect or edit your permanent VideoRadar Feed Memory (65% matched / 35% fresh discovery).'
+                            : 'Feed Memory is paused (100% broad discovery). Click to inspect or re-enable.'
+                        }
+                        className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                          isMemoryActive
+                            ? 'bg-[#123138]/90 border-[#1D4D57] text-[#F3F5F7] hover:border-[#2C6F7D]'
+                            : tunedEnabled
+                              ? 'bg-[#141920] border-[#26303B] text-[#CBD5E1] hover:text-[#F3F5F7] hover:border-[#364352]'
+                              : 'bg-[#141920] border-[#26303B] text-[#8D99A6] hover:text-[#F3F5F7]'
+                        } ${showTunedPopover ? 'ring-1 ring-[#E89D3C]/50' : ''}`}
                       >
-                        <button
-                          type="button"
-                          data-testid="videoradar-tuned-toggle"
-                          aria-pressed={tunedEnabled}
-                          onClick={handleToggleTunedMode}
-                          title={
-                            tunedEnabled
-                              ? 'Tuned ON (65% Persona & Likes / 35% Broad Discovery). Click to switch to 100% Broad.'
-                              : 'Tuned OFF (100% Broad Discovery). Click to re-enable 65/35 Tuned blend.'
-                          }
-                          className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-3 font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                            tunedEnabled
-                              ? 'text-[#F3F5F7] hover:text-[#FDE3C2]'
-                              : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isMemoryActive
+                              ? 'bg-[#E89D3C]'
+                              : tunedEnabled
+                                ? 'bg-[#64748B]'
+                                : 'bg-[#475569]'
                           }`}
-                        >
-                          <span className={tunedEnabled ? 'text-[#E89D3C]' : 'text-[#64748B]'}>
-                            ✦
-                          </span>
-                          <span>
-                            {tunedEnabled
-                              ? toggleSummaryParts.length > 0
-                                ? `Tuned · ${toggleSummaryParts.join(' · ')}`
-                                : 'Tuned · 65/35'
-                              : 'Broad · 100%'}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="videoradar-tuned-pill"
-                          aria-expanded={showTunedPopover}
-                          aria-label="Tuning details and reset"
-                          onClick={() => setShowTunedPopover((prev) => !prev)}
-                          className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[32px] border-l transition-colors cursor-pointer ${
-                            tunedEnabled
-                              ? 'border-[#1D4D57] text-[#9BBAC0] hover:text-[#FDE3C2]'
-                              : 'border-[#26303B] text-[#8D99A6] hover:text-[#F3F5F7]'
-                          } ${showTunedPopover ? 'bg-[#E89D3C]/20 text-[#FDE3C2]' : ''}`}
-                        >
-                          <SlidersHorizontal className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                          aria-hidden="true"
+                        />
+                        <span>{pillLabel}</span>
+                        <SlidersHorizontal
+                          className="w-3.5 h-3.5 text-[#9BBAC0] shrink-0"
+                          aria-hidden="true"
+                        />
+                      </button>
 
-                      {showTunedPopover && (
-                        <div
-                          data-testid="videoradar-tuned-popover"
-                          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[300px] sm:w-[328px] max-w-[calc(100vw-2rem)] rounded-[12px] border border-[#222B35] bg-[#13181E] p-3.5 shadow-2xl z-40"
-                        >
-                          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
-                            <div className="min-w-0">
-                              <p className="font-body text-[12px] font-semibold text-[#F3F5F7]">
-                                {tunedEnabled ? 'Tuned Feed (65/35)' : 'Broad Discovery (100%)'}
-                              </p>
-                              <p className="font-mono text-[10px] text-[#8D99A6]">
-                                {tunedEnabled
-                                  ? `${tastePositiveSignalCount} liked signal${tastePositiveSignalCount === 1 ? '' : 's'}${personaShortLabel ? ` · ${personaShortLabel} persona` : ''}`
-                                  : 'Personalization paused — pure niche outliers'}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setShowTunedPopover(false)}
-                              aria-label="Close taste popover"
-                              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] -mr-2 -mt-1.5 sm:mr-0 sm:mt-0 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="py-2.5 space-y-2.5">
-                            {personaShortLabel && (
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6]">
-                                  On-Camera Persona
-                                </span>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E89D3C]/15 border border-[#E89D3C]/40 font-mono text-[10px] text-[#FDE3C2]">
-                                  {personaOption?.label || personaShortLabel}
-                                </span>
-                              </div>
-                            )}
-
-                            {tasteDiagnostics && tunedEnabled && (
-                              <div className="rounded-[8px] bg-[#0F1419] border border-white/[0.06] px-2.5 py-2 flex items-center justify-between gap-2 font-mono text-[10px] text-[#9BBAC0]">
-                                <span>
-                                  Tuned slots: {tasteDiagnostics.tasteGuidedCount}
-                                </span>
-                                <span>
-                                  Broad slots: {tasteDiagnostics.explorationCount}
-                                </span>
-                              </div>
-                            )}
-
-                            {tasteSummary.topFormats.length > 0 && (
-                              <div>
-                                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
-                                  Prioritized Formats
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {tasteSummary.topFormats.map((fmt) => {
-                                    const label = getVideoRadarFormatMeta(fmt)?.shortLabel || fmt;
-                                    return (
-                                      <span
-                                        key={fmt}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B232C] border border-[#2A3542] font-mono text-[10px] text-[#F3F5F7]"
-                                      >
-                                        {label}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
-
-                            {(tasteSummary.topAngles.length > 0 || tasteSummary.topClusters.length > 0) && (
-                              <div>
-                                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
-                                  Learned Angles & Themes
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {[...tasteSummary.topAngles, ...tasteSummary.topClusters]
-                                    .filter((v, idx, arr) => arr.indexOf(v) === idx)
-                                    .slice(0, 5)
-                                    .map((item) => (
-                                      <span
-                                        key={item}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#123138]/80 border border-[#1D4D57] font-mono text-[10px] text-[#CBE7EC]"
-                                      >
-                                        {item}
-                                      </span>
-                                    ))}
-                                </div>
-                              </div>
-                            )}
-
-                            <p className="font-body text-[11px] leading-relaxed text-[#8D99A6]">
-                              {tunedEnabled
-                                ? '65% tailored to your Persona & likes, blended with 35% broad outlier discovery so you never miss breakout formats.'
-                                : 'Currently viewing 100% broad niche outliers with zero persona or taste skew.'}
-                            </p>
-                          </div>
-
-                          <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              data-testid="videoradar-tuned-popover-toggle"
-                              onClick={() => {
-                                handleToggleTunedMode();
-                                setShowTunedPopover(false);
-                              }}
-                              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-white/[0.12] bg-[#1A212B] hover:bg-[#232C39] text-[#F3F5F7] font-body text-[11px] font-semibold transition-colors cursor-pointer"
-                            >
-                              <span>{tunedEnabled ? 'Switch to 100% Broad' : 'Turn Tuned 65/35 ON'}</span>
-                            </button>
-
-                            {tasteSignalCount > 0 && (
-                              <button
-                                type="button"
-                                data-testid="videoradar-reset-taste-btn"
-                                disabled={isResettingTaste}
-                                onClick={() => void handleResetTaste()}
-                                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                              >
-                                {isResettingTaste ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <RotateCcw className="w-3 h-3" />
-                                )}
-                                <span>{isResettingTaste ? 'Resetting...' : 'Reset Taste'}</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
+                      <FeedMemoryDrawer
+                        open={showTunedPopover}
+                        onClose={() => setShowTunedPopover(false)}
+                        memory={{
+                          ...feedMemory,
+                          memoryEnabled: tunedEnabled,
+                          signalCount: tasteSignalCount,
+                          positiveSignalCount: tastePositiveSignalCount,
+                        }}
+                        creatorPersona={normalizedCreatorPersona}
+                        diagnostics={tasteDiagnostics}
+                        isUpdating={isUpdatingFeedMemory}
+                        isResetting={isResettingTaste}
+                        onToggleEnabled={handleToggleFeedMemoryEnabled}
+                        onRemoveItem={handleRemoveFeedMemoryItem}
+                        onAddItem={handleAddFeedMemoryItem}
+                        onClearAll={handleResetTaste}
+                        onChangeCreatorPersona={onChangeCreatorPersona}
+                      />
                     </div>
                   );
                 })()}
@@ -6672,6 +7134,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
                 <span>{effectiveTargetLanguage}</span>
               </span>
+
+              <button
+                type="button"
+                data-testid="videoradar-shuffle-unseen-btn"
+                onClick={handleShuffleUnseen}
+                title="Shuffle unseen videos already in your session deck (0 credits)"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 rounded-[8px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 text-[#F3F5F7] font-body text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer"
+              >
+                <Shuffle className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                <span>
+                  Shuffle Unseen{unseenDeckCount > 0 ? ` (${unseenDeckCount})` : ''}
+                </span>
+              </button>
 
               <button
                 type="button"

@@ -600,6 +600,7 @@ export async function warmRadarQueueInBackground(opts: {
       excludeIds: excludeIds.slice(-300),
       freshPull: false,
       manualTrigger: false,
+      allowLiveScout: false,
       deferSeenTracking: true,
       backgroundPrefetch: true,
     };

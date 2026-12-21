@@ -93,6 +93,7 @@ import {
 import type { BlueprintReferenceClipExample } from '../types/scriptBrief.ts';
 import {
   buildDnaRadarPlan,
+  buildFeedMemoryView,
   enqueueValidatedThumbBufferForR2Persist,
   getRadarTasteProfile,
   normalizeTasteProfileId,
@@ -102,7 +103,9 @@ import {
   resetRadarTasteProfile,
   serveVideoRadarV2Feed,
   triggerBackgroundRadarScout,
+  updateRadarFeedMemoryItem,
   V2_DEFAULT_BATCH_SIZE,
+  type FeedMemoryCategory,
   type RadarFeedbackSignal,
   type ReelTasteMetadataInput,
   type VideoRadarScope,
@@ -1024,7 +1027,16 @@ export function createReelsFeedRouter(routerOpts?: {
             bodyDna?.creatorPersona ??
             (userProfile as { creatorPersona?: unknown } | null)?.creatorPersona
         );
-        const tunedEnabled = body.tunedEnabled !== false && body.tuned_enabled !== false;
+        const tunedEnabled =
+          typeof body.memoryEnabled === 'boolean'
+            ? body.memoryEnabled
+            : typeof body.memory_enabled === 'boolean'
+              ? body.memory_enabled
+              : typeof body.tunedEnabled === 'boolean'
+                ? body.tunedEnabled
+                : typeof body.tuned_enabled === 'boolean'
+                  ? body.tuned_enabled
+                  : undefined;
         const explicitGearFormat =
           (typeof bodyDna?.gearFormat === 'string' && bodyDna.gearFormat.trim()) ||
           (typeof body.gearFormat === 'string' && body.gearFormat.trim()) ||
@@ -1132,7 +1144,15 @@ export function createReelsFeedRouter(routerOpts?: {
           body.trigger === 'manual' ||
           body.manualTrigger === true ||
           body.manual_trigger === true;
-        const isExplicitManualLivePull = isManualTrigger || isFreshPull || isForceFresh;
+        const isExplicitPullFlag = body.explicitPull === true || body.explicit_pull === true;
+        const isExplicitManualLivePull =
+          isExplicitPullFlag || isManualTrigger || isFreshPull || isForceFresh;
+        const explicitAllowLiveScout =
+          body.allowLiveScout === true || body.allow_live_scout === true;
+        const explicitDenyLiveScout =
+          body.allowLiveScout === false || body.allow_live_scout === false;
+        const isBackgroundPrefetch =
+          body.backgroundPrefetch === true || body.background_prefetch === true;
         const radarTierCtx = await resolveRadarTierContext(req);
         const isFreeRestricted =
           radarTierCtx.planTier === 'free' && !radarTierCtx.isUnlimitedOwner;
@@ -1141,16 +1161,26 @@ export function createReelsFeedRouter(routerOpts?: {
           assertPaidForManualRadarPull(radarTierCtx);
         }
 
+        // Strict ScrapeCreators Token Firewall:
+        // Default `allowLiveScout` is FALSE. Only allow live scouting on:
+        // (a) explicit user "Load Fresh" / "Pull Fresh Videos" (`explicitPull` / `allowLiveScout: true`), OR
+        // (b) true empty-cache cold start (< 6 unseen matching reels) for paid users when caller did NOT explicitly set `allowLiveScout: false`.
+        const effectiveAllowLiveScout =
+          !isFreeRestricted && (isExplicitManualLivePull || explicitAllowLiveScout);
+        const effectiveAllowColdStartScout =
+          !isFreeRestricted &&
+          !explicitDenyLiveScout &&
+          !isBackgroundPrefetch &&
+          !effectiveAllowLiveScout;
+
         const isBypassCooldown =
           body.bypassSearchCooldown === true ||
           body.bypass_search_cooldown === true ||
-          isManualTrigger ||
-          isForceFresh ||
-          isFreshPull;
-        if (!isFreeRestricted && (isFreshPull || isForceFresh)) {
+          isExplicitManualLivePull;
+        if (effectiveAllowLiveScout && (isFreshPull || isForceFresh || isExplicitPullFlag)) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (
-          !isFreeRestricted &&
+          (effectiveAllowLiveScout || effectiveAllowColdStartScout) &&
           !hasAnyScrapeCreatorsKey() &&
           resolveDopplerToken(process.env as Record<string, string | undefined>)
         ) {
@@ -1188,15 +1218,16 @@ export function createReelsFeedRouter(routerOpts?: {
                 V2_DEFAULT_BATCH_SIZE,
               excludeIds,
               excludeHandles,
-              freshPull: isFreeRestricted ? false : isFreshPull,
-              forceFresh: isFreeRestricted ? false : isForceFresh,
-              bypassSearchCooldown: isFreeRestricted ? false : isBypassCooldown,
-              manualTrigger: isFreeRestricted ? false : isManualTrigger,
-              allowLiveScout: !isFreeRestricted,
+              freshPull: effectiveAllowLiveScout ? isFreshPull : false,
+              forceFresh: effectiveAllowLiveScout ? isForceFresh : false,
+              bypassSearchCooldown: effectiveAllowLiveScout ? isBypassCooldown : false,
+              manualTrigger: effectiveAllowLiveScout ? isManualTrigger : false,
+              explicitPull: effectiveAllowLiveScout ? isExplicitManualLivePull : false,
+              allowLiveScout: effectiveAllowLiveScout,
+              allowColdStartScout: effectiveAllowColdStartScout,
               deferSeenTracking:
                 body.deferSeenTracking === true || body.defer_seen_tracking === true,
-              backgroundPrefetch:
-                body.backgroundPrefetch === true || body.background_prefetch === true,
+              backgroundPrefetch: isBackgroundPrefetch,
               sessionSeed:
                 typeof body.sessionSeed === 'string'
                   ? body.sessionSeed.trim().slice(0, 80)
@@ -1380,10 +1411,12 @@ export function createReelsFeedRouter(routerOpts?: {
         if (
           rawSignal !== 'more_like_this' &&
           rawSignal !== 'less_like_this' &&
+          rawSignal !== 'adapted' &&
           rawSignal !== 'remove'
         ) {
           return res.status(400).json({
-            error: 'Invalid feedback signal. Use "more_like_this", "less_like_this", or "remove".',
+            error:
+              'Invalid feedback signal. Use "more_like_this", "less_like_this", "adapted", or "remove".',
             code: 'INVALID_FEEDBACK_SIGNAL',
           });
         }
@@ -1437,17 +1470,14 @@ export function createReelsFeedRouter(routerOpts?: {
           supabase,
         });
         invalidateForYouFeedCache({ userId, profileId });
+        const memoryView = buildFeedMemoryView(result.profile);
 
         return res.json({
           ok: true,
           videoId: result.videoId,
           signal: result.signal,
           activeSignal: result.activeSignal,
-          signalCount: result.signalCount,
-          positiveSignalCount: result.positiveSignalCount,
-          negativeSignalCount: result.negativeSignalCount,
-          tasteSummary: result.tasteSummary,
-          likedVideoIds: result.likedVideoIds,
+          ...memoryView,
         });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -1458,7 +1488,8 @@ export function createReelsFeedRouter(routerOpts?: {
 
   /**
    * GET /api/reels/taste
-   * Returns current active VideoRadar taste profile summary and active likedVideoIds for `(userId, profileId)`.
+   * Returns current permanent VideoRadar Feed Memory state (niches, keywords, formats, creators,
+   * suppressed/pinned lists, memoryEnabled toggle, and active likedVideoIds) for `(userId, profileId)`.
    */
   router.get(
     '/api/reels/taste',
@@ -1469,15 +1500,10 @@ export function createReelsFeedRouter(routerOpts?: {
         const profileId = normalizeTasteProfileId(req.query.profileId);
         const supabase = resolveSupabase();
         const profile = await getRadarTasteProfile({ userId, profileId, supabase });
+        const memoryView = buildFeedMemoryView(profile);
         return res.json({
           ok: true,
-          profileId: profile.profileId,
-          signalCount: profile.signalCount,
-          positiveSignalCount: profile.positiveSignalCount,
-          negativeSignalCount: profile.negativeSignalCount,
-          tasteSummary: profile.summary,
-          lastResetAt: profile.lastResetAt,
-          likedVideoIds: profile.likedVideoIds,
+          ...memoryView,
         });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -1487,8 +1513,96 @@ export function createReelsFeedRouter(routerOpts?: {
   );
 
   /**
+   * PATCH /api/reels/taste/item
+   * Granular Feed Memory editor persisted in Supabase `user_radar_taste.taste_vector_json`:
+   * - `{ action: 'remove', category: 'niche' | 'keyword' | 'format' | 'creator', value: string }`
+   * - `{ action: 'add', category: 'niche' | 'keyword' | 'creator', value: string }`
+   * - `{ action: 'toggle_enabled', enabled: boolean }`
+   */
+  router.patch(
+    '/api/reels/taste/item',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const profileId = normalizeTasteProfileId(body.profileId);
+        const action = typeof body.action === 'string' ? body.action.trim().toLowerCase() : '';
+        if (action !== 'remove' && action !== 'add' && action !== 'toggle_enabled') {
+          return res.status(400).json({
+            error: 'Invalid action. Use "remove", "add", or "toggle_enabled".',
+            code: 'INVALID_FEED_MEMORY_ACTION',
+          });
+        }
+
+        let category: FeedMemoryCategory | undefined;
+        let value: string | undefined;
+        let enabled: boolean | undefined;
+
+        if (action === 'toggle_enabled') {
+          if (typeof body.enabled !== 'boolean') {
+            return res.status(400).json({
+              error: 'Provide a boolean "enabled" flag.',
+              code: 'INVALID_FEED_MEMORY_ENABLED',
+            });
+          }
+          enabled = body.enabled;
+        } else {
+          const rawCategory =
+            typeof body.category === 'string' ? body.category.trim().toLowerCase() : '';
+          const allowedCategories =
+            action === 'add'
+              ? ['niche', 'keyword', 'creator']
+              : ['niche', 'keyword', 'format', 'creator'];
+          if (!allowedCategories.includes(rawCategory)) {
+            return res.status(400).json({
+              error: `Invalid category for ${action}. Allowed: ${allowedCategories.join(', ')}.`,
+              code: 'INVALID_FEED_MEMORY_CATEGORY',
+            });
+          }
+          category = rawCategory as FeedMemoryCategory;
+          value = typeof body.value === 'string' ? body.value.trim().slice(0, 80) : '';
+          if (!value || value.length < 2) {
+            return res.status(400).json({
+              error: 'Provide a non-empty value (at least 2 characters).',
+              code: 'INVALID_FEED_MEMORY_VALUE',
+            });
+          }
+        }
+
+        const supabase = resolveSupabase();
+        const updatedProfile = await updateRadarFeedMemoryItem({
+          userId,
+          profileId,
+          action: action as 'remove' | 'add' | 'toggle_enabled',
+          category,
+          value,
+          enabled,
+          supabase,
+        });
+        invalidateForYouFeedCache({ userId, profileId });
+        const memoryView = buildFeedMemoryView(updatedProfile);
+        return res.json({
+          ok: true,
+          ...memoryView,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to update Feed Memory.';
+        if (message.startsWith('Invalid') || message.startsWith('Enter a valid')) {
+          return res.status(400).json({ error: message, code: 'INVALID_FEED_MEMORY_ITEM' });
+        }
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
    * POST /api/reels/taste/reset
-   * 1-tap instant reset of learned VideoRadar taste for `(userId, profileId)` back to Creator DNA baseline.
+   * Clears all learned signals, pinned items, and suppressed items for `(userId, profileId)`.
    * NEVER clears `user_seen_videos` or affects other Creator Profiles.
    */
   router.post(
@@ -1505,15 +1619,10 @@ export function createReelsFeedRouter(routerOpts?: {
         const supabase = resolveSupabase();
         const resetProfile = await resetRadarTasteProfile({ userId, profileId, supabase });
         invalidateForYouFeedCache({ userId, profileId });
+        const memoryView = buildFeedMemoryView(resetProfile);
         return res.json({
           ok: true,
-          profileId: resetProfile.profileId,
-          signalCount: 0,
-          positiveSignalCount: 0,
-          negativeSignalCount: 0,
-          tasteSummary: resetProfile.summary,
-          likedVideoIds: [],
-          lastResetAt: resetProfile.lastResetAt,
+          ...memoryView,
         });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -1781,7 +1890,16 @@ export function createReelsFeedRouter(routerOpts?: {
             bodyDna?.creatorPersona ??
             (userProfile as { creatorPersona?: unknown } | null)?.creatorPersona
         );
-        const tunedEnabled = body.tunedEnabled !== false && body.tuned_enabled !== false;
+        const tunedEnabled =
+          typeof body.memoryEnabled === 'boolean'
+            ? body.memoryEnabled
+            : typeof body.memory_enabled === 'boolean'
+              ? body.memory_enabled
+              : typeof body.tunedEnabled === 'boolean'
+                ? body.tunedEnabled
+                : typeof body.tuned_enabled === 'boolean'
+                  ? body.tuned_enabled
+                  : undefined;
         const explicitGearFormat =
           (typeof bodyDna?.gearFormat === 'string' && bodyDna.gearFormat.trim()) ||
           (typeof body.gearFormat === 'string' && body.gearFormat.trim()) ||
@@ -1890,22 +2008,34 @@ export function createReelsFeedRouter(routerOpts?: {
           body.trigger === 'manual' ||
           body.manualTrigger === true ||
           body.manual_trigger === true;
-        const isExplicitManualPull = isManualTrigger || isFreshPull || isForceFresh;
+        const isExplicitPullFlag = body.explicitPull === true || body.explicit_pull === true;
+        const isExplicitManualPull =
+          isExplicitPullFlag || isManualTrigger || isFreshPull || isForceFresh;
+        const explicitAllowLiveScout =
+          body.allowLiveScout === true || body.allow_live_scout === true;
         const loadMoreTierCtx = await resolveRadarTierContext(req);
         const isFreeRestrictedLoadMore =
           loadMoreTierCtx.planTier === 'free' && !loadMoreTierCtx.isUnlimitedOwner;
         if (isExplicitManualPull && isFreeRestrictedLoadMore) {
           assertPaidForManualRadarPull(loadMoreTierCtx);
         }
+
+        // Strict ScrapeCreators Token Firewall on /api/reels/load-more:
+        // Passive scroll / background prefetch defaults to allowLiveScout = FALSE (Supabase cache only).
+        const effectiveLoadMoreAllowLiveScout =
+          !isFreeRestrictedLoadMore && (isExplicitManualPull || explicitAllowLiveScout);
+
         const isBypassCooldown =
           body.bypassSearchCooldown === true ||
           body.bypass_search_cooldown === true ||
-          isManualTrigger ||
-          isForceFresh ||
-          isFreshPull;
-        if (!isFreeRestrictedLoadMore && (isFreshPull || isForceFresh)) {
+          isExplicitManualPull;
+        if (effectiveLoadMoreAllowLiveScout && (isFreshPull || isForceFresh || isExplicitPullFlag)) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
-        } else if (!isFreeRestrictedLoadMore && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+        } else if (
+          effectiveLoadMoreAllowLiveScout &&
+          !hasAnyScrapeCreatorsKey() &&
+          process.env.DOPPLER_TOKEN
+        ) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
@@ -1942,11 +2072,13 @@ export function createReelsFeedRouter(routerOpts?: {
                   V2_DEFAULT_BATCH_SIZE,
                 excludeIds,
                 excludeHandles,
-                freshPull: isFreeRestrictedLoadMore ? false : isFreshPull,
-                forceFresh: isFreeRestrictedLoadMore ? false : isForceFresh,
-                bypassSearchCooldown: isFreeRestrictedLoadMore ? false : isBypassCooldown,
-                manualTrigger: isFreeRestrictedLoadMore ? false : isManualTrigger,
-                allowLiveScout: !isFreeRestrictedLoadMore,
+                freshPull: effectiveLoadMoreAllowLiveScout ? isFreshPull : false,
+                forceFresh: effectiveLoadMoreAllowLiveScout ? isForceFresh : false,
+                bypassSearchCooldown: effectiveLoadMoreAllowLiveScout ? isBypassCooldown : false,
+                manualTrigger: effectiveLoadMoreAllowLiveScout ? isManualTrigger : false,
+                explicitPull: effectiveLoadMoreAllowLiveScout ? isExplicitManualPull : false,
+                allowLiveScout: effectiveLoadMoreAllowLiveScout,
+                allowColdStartScout: false,
                 deferSeenTracking:
                   body.deferSeenTracking === true || body.defer_seen_tracking === true,
                 backgroundPrefetch:
@@ -2123,7 +2255,16 @@ export function createReelsFeedRouter(routerOpts?: {
             bodyDna?.creatorPersona ??
             (userProfile as { creatorPersona?: unknown } | null)?.creatorPersona
         );
-        const tunedEnabled = body.tunedEnabled !== false && body.tuned_enabled !== false;
+        const tunedEnabled =
+          typeof body.memoryEnabled === 'boolean'
+            ? body.memoryEnabled
+            : typeof body.memory_enabled === 'boolean'
+              ? body.memory_enabled
+              : typeof body.tunedEnabled === 'boolean'
+                ? body.tunedEnabled
+                : typeof body.tuned_enabled === 'boolean'
+                  ? body.tuned_enabled
+                  : undefined;
         const explicitGearFormat =
           (typeof bodyDna?.gearFormat === 'string' && bodyDna.gearFormat.trim()) ||
           (typeof body.gearFormat === 'string' && body.gearFormat.trim()) ||

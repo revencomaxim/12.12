@@ -531,7 +531,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     return () => ro.disconnect();
   }, [activeSection, currentSubTabs.length, fullViewportContent]);
 
-  // Always land at top (scrollTop = 0) when opening VideoRadar or switching sections/sub-tabs
+  // Reset scrollTop to 0 when navigating to non-VideoRadar sections/sub-tabs,
+  // but NEVER overwrite VideoRadar's scrollTop on return (ReelsResearchFeedView restores its exact saved scrollTop).
   const prevWasVideoRadarRef = useRef<boolean>(isVideoRadarVisible);
 
   useEffect(() => {
@@ -546,12 +547,6 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       el.scrollTop = 0;
     } else if (!wasVisible && isVideoRadarVisible) {
       resetHeaderVisibility(200);
-      el.scrollTop = 0;
-      requestAnimationFrame(() => {
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTop = 0;
-        }
-      });
     } else if (!isVideoRadarVisible) {
       resetHeaderVisibility(160);
       el.scrollTop = 0;

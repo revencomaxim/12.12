@@ -72,6 +72,7 @@ import {
 } from './utils/brandDnaUtils';
 import {
   normalizeCreatorOnCameraPersona,
+  type CreatorOnCameraPersona,
   type CreatorPersonalization,
   type CreatorProfileCollection,
   type CreatorProfileRecord,
@@ -14426,6 +14427,31 @@ export default function App() {
       syncCloud: true,
     });
   };
+  const handleChangeRadarCreatorPersona = (persona: CreatorOnCameraPersona) => {
+    const activeRec = activeCreatorProfileRecord;
+    if (!activeRec) return;
+    const updatedRecord: CreatorProfileRecord = {
+      ...activeRec,
+      personalization: {
+        ...activePersonalization,
+        identityVoice: {
+          ...activePersonalization.identityVoice,
+          creatorPersona: persona,
+        },
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    const nextCollection = updateProfileInCollection(
+      creatorProfilesRef.current,
+      updatedRecord.id,
+      () => updatedRecord
+    );
+    const saved =
+      nextCollection.profiles.find((p) => p.id === updatedRecord.id) || updatedRecord;
+    void applyCreatorProfileRecordToWorkspace(saved, nextCollection, {
+      syncCloud: true,
+    });
+  };
   const activeRadarNicheSignature = computeRadarNicheSignature({
     primaryNiche: defaultNicheLabel,
     secondaryNiches: activeRadarSecondaryNiches,
@@ -15625,6 +15651,7 @@ export default function App() {
                   activeCreatorDna={activeRadarCreatorDna}
                   initialTunedEnabled={activeRadarTunedEnabled}
                   onToggleRadarTuned={handleToggleRadarTuned}
+                  onChangeCreatorPersona={handleChangeRadarCreatorPersona}
                   initialReelShortcode={focusedRadarReelShortcode}
                   onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
                   initialSearchQuery={focusedRadarSearchQuery}
@@ -15774,6 +15801,7 @@ export default function App() {
                   activeCreatorDna={activeRadarCreatorDna}
                   initialTunedEnabled={activeRadarTunedEnabled}
                   onToggleRadarTuned={handleToggleRadarTuned}
+                  onChangeCreatorPersona={handleChangeRadarCreatorPersona}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                   onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}
