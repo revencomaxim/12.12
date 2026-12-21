@@ -99,7 +99,9 @@ import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { VisualKitSummary } from './visual-studio/types';
 import {
   formatReferenceBlueprintBadge,
+  getDualRoleScriptBadgeLabel,
   getHybridStoryboardBadgeLabel,
+  getShotListBadgeLabel,
   isScriptDraftEmpty,
   isShotListScript,
   resolveStudioCanvasMode,
@@ -1183,6 +1185,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const activeCanvasLayoutMode = resolveStudioCanvasMode(activeScript);
   const activeIsShotList = activeCanvasLayoutMode === 'shot_list';
   const activeIsHybridStoryboard = activeCanvasLayoutMode === 'hybrid_storyboard';
+  const activeIsDualRoleScript = activeCanvasLayoutMode === 'dual_role_script';
   const shotListTimelineSeconds =
     activeIsShotList && activeScript?.timeline?.length
       ? Math.round(
@@ -1743,6 +1746,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     const layoutMode = resolveStudioCanvasMode(activeScript);
     const activeIsShotList = layoutMode === 'shot_list' || activeFormat === 'cinematic_visual';
     const activeIsHybrid = layoutMode === 'hybrid_storyboard';
+    const activeIsDualRole = layoutMode === 'dual_role_script';
+    const isInterview = activeScript.creativeBrief?.adaptFormatId === 'street_interview';
     const shotNum = String(nextIdx).padStart(2, '0');
     const newBeat: TimelineBeat = {
       id: `beat-${Date.now()}`,
@@ -1755,14 +1760,24 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           ).padStart(2, '0')}`,
       section: activeIsShotList
         ? `Shot ${shotNum}`
-        : activeIsHybrid
+        : activeIsHybrid || activeIsDualRole
           ? `Beat ${shotNum}`
           : activeFormat === 'custom_plan'
             ? `Block ${nextIdx}`
             : `Beat ${nextIdx}`,
-      visualCue: activeIsShotList || activeIsHybrid ? 'Medium shot · handheld movement' : 'B-Roll cutaway',
-      onScreenText: activeIsShotList || activeIsHybrid ? '' : 'KEY TAKEAWAY',
-      spokenScript: '',
+      visualCue: activeIsDualRole
+        ? isInterview
+          ? 'Tight street two-shot · mic pass to guest'
+          : 'Shot / reverse-shot · Role A camera-right, Role B camera-left'
+        : activeIsShotList || activeIsHybrid
+          ? 'Medium shot · handheld movement'
+          : 'B-Roll cutaway',
+      onScreenText: activeIsShotList || activeIsHybrid || activeIsDualRole ? '' : 'KEY TAKEAWAY',
+      spokenScript: activeIsDualRole
+        ? isInterview
+          ? 'HOST: \nGUEST: '
+          : 'ROLE A: \nROLE B: '
+        : '',
       ...(activeIsShotList
         ? {
             cameraAndFraming: 'Medium shot · eye-level · slow push-in',
@@ -1770,19 +1785,34 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             audioOrCutCue: 'Ambient sound design / crisp match cut',
             notesOrDeliverable: '24fps or 60fps slow-mo · hold steady for 2.5s',
           }
-        : activeIsHybrid || activeFormat === 'voiceover_broll'
+        : activeIsDualRole
           ? {
-              voiceover: '',
-              cameraAndFraming: 'Close-up hands or process detail · slow handheld drift',
-              actionAndLighting: 'Tactile physical action unfolding under natural/practical light',
-              audioOrCutCue: 'Subtle ambient foley ducked -18dB under VO',
-              notesOrDeliverable: 'Record VO close to mic; capture 60fps B-roll cutaway',
+              cameraAndFraming: isInterview
+                ? 'Handheld medium two-shot · whip cut on guest reaction'
+                : 'Locked tripod · Role A looking camera-right, Role B looking camera-left',
+              actionAndLighting: isInterview
+                ? 'Pass handheld mic toward guest; natural street light'
+                : '1-second prop/hoodie role swap; consistent practical desk light',
+              audioOrCutCue: isInterview
+                ? 'Live street ambience · hard cut on strongest answer'
+                : '0.5s deadpan pause -> hard snap cut',
+              notesOrDeliverable: isInterview
+                ? 'Hold mic 2 extra seconds after answer to draw out follow-up'
+                : 'Batch-film all Role A lines first, then swap prop for Role B',
             }
-          : activeFormat === 'text_over_broll'
+          : activeIsHybrid || activeFormat === 'voiceover_broll'
             ? {
-                audioOrCutCue: 'Beat drop / cut cue',
+                voiceover: '',
+                cameraAndFraming: 'Close-up hands or process detail · slow handheld drift',
+                actionAndLighting: 'Tactile physical action unfolding under natural/practical light',
+                audioOrCutCue: 'Subtle ambient foley ducked -18dB under VO',
+                notesOrDeliverable: 'Record VO close to mic; capture 60fps B-roll cutaway',
               }
-            : activeFormat === 'custom_plan'
+            : activeFormat === 'text_over_broll'
+              ? {
+                  audioOrCutCue: 'Beat drop / cut cue',
+                }
+              : activeFormat === 'custom_plan'
               ? {
                   notesOrDeliverable: 'Deliverable notes & assets',
                 }
@@ -3447,7 +3477,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             data-testid="studio-shot-list-badge"
                             className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#2BB3C0]/40 bg-[#0B2026] text-[#7DE3ED] whitespace-nowrap"
                           >
-                            Shot List
+                            {getShotListBadgeLabel(activeScript)}
                           </span>
                           <span aria-hidden="true" className="text-[#2C404C]">·</span>
                           <span>
@@ -3464,6 +3494,31 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#F28C28]/40 bg-[#21170C] text-[#FDE68A] whitespace-nowrap"
                           >
                             {getHybridStoryboardBadgeLabel(activeScript)}
+                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span>
+                            {wordCount}w · ~{estSeconds}s
+                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span
+                            className={
+                              pacing.status === 'on-target'
+                                ? 'text-[#34D399]'
+                                : pacing.status === 'long'
+                                  ? 'text-[#F87171]'
+                                  : 'text-[#FBBF24]'
+                            }
+                          >
+                            {pacing.label}
+                          </span>
+                        </>
+                      ) : activeIsDualRoleScript ? (
+                        <>
+                          <span
+                            data-testid="studio-dual-role-badge"
+                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#2BB3C0]/45 bg-[#0B1E24] text-[#99F6E4] whitespace-nowrap"
+                          >
+                            {getDualRoleScriptBadgeLabel(activeScript)}
                           </span>
                           <span aria-hidden="true" className="text-[#2C404C]">·</span>
                           <span>

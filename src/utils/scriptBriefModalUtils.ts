@@ -1933,6 +1933,13 @@ export function buildExpressAdaptRequestPayload(params: {
             ? { tutorialMode: params.formatInputs.tutorialMode }
             : {}),
           ...(params.formatInputs.listMode ? { listMode: params.formatInputs.listMode } : {}),
+          ...(params.formatInputs.comparisonMode
+            ? { comparisonMode: params.formatInputs.comparisonMode }
+            : {}),
+          ...(params.formatInputs.interviewMode
+            ? { interviewMode: params.formatInputs.interviewMode }
+            : {}),
+          ...(params.formatInputs.skitMode ? { skitMode: params.formatInputs.skitMode } : {}),
         }
       : undefined;
 

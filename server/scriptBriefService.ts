@@ -35,8 +35,11 @@ import {
   isSilentShotListMode,
   normalizeBeforeAfterRevealMode,
   normalizeCinematicAudioMode,
+  normalizeComparisonMode,
+  normalizeInterviewMode,
   normalizeListicleMode,
   normalizePovStyleMode,
+  normalizeSkitMode,
   normalizeStorytellingMode,
   normalizeTutorialMode,
   normalizeVoiceoverToneMode,
@@ -638,8 +641,11 @@ function cleanText(raw: unknown, maxLen = 4000): string {
 
 function cleanMultilineText(raw: unknown, maxLen = 4000): string {
   if (typeof raw !== 'string') return '';
-  return stripMarkdownPlainText(raw)
-    .replace(/\r\n/g, '\n')
+  return raw
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => stripMarkdownPlainText(line))
+    .join('\n')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -2591,6 +2597,22 @@ export function mapShootStyleToFormats(
     return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
   }
 
+  if (options?.adaptFormatId === 'split_screen_comparison') {
+    const cleanComp = normalizeComparisonMode(options.formatInputs?.comparisonMode);
+    if (cleanComp === 'silent_visual_vs') {
+      return { format: 'cinematic_shot_list', productionFormat: 'text_over_broll' };
+    }
+    return { format: 'hybrid', productionFormat: 'hybrid' };
+  }
+
+  if (options?.adaptFormatId === 'street_interview') {
+    return { format: 'hybrid', productionFormat: 'hybrid' };
+  }
+
+  if (options?.adaptFormatId === 'skit_character') {
+    return { format: 'hybrid', productionFormat: 'hybrid' };
+  }
+
   const lower = String(shootStyle || '').toLowerCase();
   if (lower.includes('voiceover')) {
     return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
@@ -3491,12 +3513,21 @@ export function applySurgicalRevisionToScript(
     };
   }
 
+  const isDualRoleRevision =
+    options?.adaptFormatId === 'street_interview' ||
+    (options?.adaptFormatId === 'skit_character' &&
+      resolveFormatDeliverableType(options.adaptFormatId, options.formatInputs) ===
+        'dual_role_script');
+
   const updatedTimelineRaw: TimelineBeat[] = baseScript.timeline.map((beat, idx) => {
     const indexedMatch = revBeats.find(
       (item) => Number(asRecord(item)?.index) === idx + 1
     );
     const patch = asRecord(indexedMatch ?? revBeats[idx]) || {};
-    const nextSpoken = cleanText(patch.spokenText ?? patch.spokenScript, 1500) || beat.spokenScript;
+    const nextSpoken =
+      (isDualRoleRevision
+        ? cleanMultilineText(patch.spokenText ?? patch.spokenScript, 1500)
+        : cleanText(patch.spokenText ?? patch.spokenScript, 1500)) || beat.spokenScript;
     const spokenChanged =
       normalizePhraseForMatch(nextSpoken) !== normalizePhraseForMatch(beat.spokenScript);
 
@@ -3833,10 +3864,10 @@ function normalizeAndPackScriptFromAi(params: {
             cleanText(rec.referenceBeatLabel, 80) ||
             normalizedBlueprint?.beatSkeleton[idx]?.label ||
             undefined;
-          const spokenScript = cleanText(
-            rec.spokenText ?? rec.spokenScript ?? rec.spoken_line,
-            1500
-          );
+          const isDualRoleDeliverable = deliverableType === 'dual_role_script';
+          const spokenScript = isDualRoleDeliverable
+            ? cleanMultilineText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 1500)
+            : cleanText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 1500);
           const deliveryNote = cleanText(rec.deliveryNote ?? rec.delivery_note, 320);
           const cameraAndFraming = isHybridStoryboard
             ? cleanText(
@@ -3969,14 +4000,26 @@ function normalizeAndPackScriptFromAi(params: {
           ? 'before_after_transformation'
           : adaptFormatId === 'pov_day_in_life'
             ? 'pov_day_in_life_vlog'
-            : inferStructureArchetype({
-                structureArchetype,
-                topic: subjectText,
-                title,
-                category: brainCtx.dna.primaryNiche,
-                format: resolvedFormats.productionFormat,
-                templateId: storyAngleKey,
-              });
+            : adaptFormatId === 'storytelling_minidoc'
+              ? 'storytelling_minidoc_arc'
+              : adaptFormatId === 'tutorial_breakdown'
+                ? 'tutorial_step_breakdown'
+                : adaptFormatId === 'listicle_tips'
+                  ? 'listicle_rapid_tips'
+                  : adaptFormatId === 'split_screen_comparison'
+                    ? 'split_screen_comparison_vs'
+                    : adaptFormatId === 'street_interview'
+                      ? 'street_interview_qa'
+                      : adaptFormatId === 'skit_character'
+                        ? 'skit_character_dialogue'
+                        : inferStructureArchetype({
+                            structureArchetype,
+                            topic: subjectText,
+                            title,
+                            category: brainCtx.dna.primaryNiche,
+                            format: resolvedFormats.productionFormat,
+                            templateId: storyAngleKey,
+                          });
 
   const initialAiBeatsSnapshot = timeline.map((b, idx) => ({
     id: b.id,
@@ -4518,7 +4561,19 @@ ${JSON.stringify({
           ? 'before_after_transformation'
           : params.adaptFormatId === 'pov_day_in_life'
             ? 'pov_day_in_life_vlog'
-            : resolvedArchetype;
+            : params.adaptFormatId === 'storytelling_minidoc'
+              ? 'storytelling_minidoc_arc'
+              : params.adaptFormatId === 'tutorial_breakdown'
+                ? 'tutorial_step_breakdown'
+                : params.adaptFormatId === 'listicle_tips'
+                  ? 'listicle_rapid_tips'
+                  : params.adaptFormatId === 'split_screen_comparison'
+                    ? 'split_screen_comparison_vs'
+                    : params.adaptFormatId === 'street_interview'
+                      ? 'street_interview_qa'
+                      : params.adaptFormatId === 'skit_character'
+                        ? 'skit_character_dialogue'
+                        : resolvedArchetype;
 
   const finalCandidate: GeneratedBriefScript = {
     ...criticOutcome.finalScript,

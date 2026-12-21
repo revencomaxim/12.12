@@ -14,6 +14,9 @@ export type PovStyleMode = 'asmr_text' | 'candid_vo' | 'pov_action';
 export type StorytellingMode = 'narrated_minidoc' | 'direct_storytime' | 'case_study';
 export type TutorialMode = 'step_by_step_vo' | 'camera_demo' | 'silent_text_demo';
 export type ListicleMode = 'rapid_spoken_broll' | 'punchy_camera_list' | 'text_over_visuals';
+export type ComparisonMode = 'side_by_side_vs' | 'green_screen_reaction' | 'silent_visual_vs';
+export type InterviewMode = 'street_rapid_fire' | 'two_person_convo' | 'podcast_clip';
+export type SkitMode = 'solo_two_roles' | 'pov_character_rant' | 'duo_dialogue';
 export type ExpressFormatModeValue =
   | CinematicAudioMode
   | VoiceoverToneMode
@@ -21,7 +24,10 @@ export type ExpressFormatModeValue =
   | PovStyleMode
   | StorytellingMode
   | TutorialMode
-  | ListicleMode;
+  | ListicleMode
+  | ComparisonMode
+  | InterviewMode
+  | SkitMode;
 
 export interface ExpressFormatInputs {
   sceneSubjectLocation?: string;
@@ -33,6 +39,9 @@ export interface ExpressFormatInputs {
   storyMode?: StorytellingMode;
   tutorialMode?: TutorialMode;
   listMode?: ListicleMode;
+  comparisonMode?: ComparisonMode;
+  interviewMode?: InterviewMode;
+  skitMode?: SkitMode;
   primaryInput?: string;
   secondaryInput?: string;
 }

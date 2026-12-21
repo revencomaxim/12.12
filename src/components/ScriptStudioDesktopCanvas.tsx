@@ -27,10 +27,15 @@ import {
   BEAT_QUICK_REWRITE_PRESETS,
   compileTeleprompterBlocks,
   computeBeatWordCount,
+  extractUniqueDialogueSpeakers,
+  formatDualRoleScriptCopyText,
   formatFullSpokenCopyText,
   formatHybridStoryboardCopyText,
   formatShotListCopyText,
+  getDualRoleScriptBadgeLabel,
   getHybridStoryboardBadgeLabel,
+  getShotListBadgeLabel,
+  parseDialogueSpeakerLines,
   resolveStudioCanvasMode,
   type DesktopScriptCanvasMode,
 } from '../utils/scriptStudioUtils';
@@ -90,6 +95,42 @@ function countFilledProductionCues(beat: TimelineBeat): number {
   return count;
 }
 
+const SPEAKER_COLOR_PALETTE: ReadonlyArray<{
+  tagText: string;
+  tagBg: string;
+  tagBorder: string;
+}> = [
+  {
+    tagText: 'text-[#F5B153]',
+    tagBg: 'bg-[#F28C28]/14',
+    tagBorder: 'border-[#F28C28]/40',
+  },
+  {
+    tagText: 'text-[#7DE3ED]',
+    tagBg: 'bg-[#2BB3C0]/14',
+    tagBorder: 'border-[#2BB3C0]/40',
+  },
+  {
+    tagText: 'text-[#6EE7B7]',
+    tagBg: 'bg-emerald-500/14',
+    tagBorder: 'border-emerald-400/40',
+  },
+  {
+    tagText: 'text-[#C4B5FD]',
+    tagBg: 'bg-violet-400/14',
+    tagBorder: 'border-violet-400/40',
+  },
+];
+
+function getSpeakerPaletteStyle(speaker: string, orderedSpeakers: readonly string[]) {
+  const idx = orderedSpeakers.indexOf(speaker);
+  return SPEAKER_COLOR_PALETTE[(idx >= 0 ? idx : 0) % SPEAKER_COLOR_PALETTE.length];
+}
+
+function stripLeadingBeatNumberPrefix(section: string): string {
+  return (section || '').replace(/^\s*\d{1,2}\s*[—–\-:.]\s*/, '').trim() || section;
+}
+
 export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps> = ({
   script,
   canvasMode,
@@ -125,6 +166,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
   const [copiedShotList, setCopiedShotList] = useState(false);
   const [copiedStoryboard, setCopiedStoryboard] = useState(false);
+  const [copiedDualRole, setCopiedDualRole] = useState(false);
   const [expandedCuesByBeatId, setExpandedCuesByBeatId] = useState<Record<string, boolean>>({});
   const [expandedVoiceoverByBeatId, setExpandedVoiceoverByBeatId] = useState<Record<string, boolean>>({});
   const [filmedShotById, setFilmedShotById] = useState<Record<string, boolean>>({});
@@ -132,6 +174,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   const studioCanvasMode = resolveStudioCanvasMode(script);
   const isShotList = studioCanvasMode === 'shot_list';
   const isHybridStoryboard = studioCanvasMode === 'hybrid_storyboard';
+  const isDualRoleScript = studioCanvasMode === 'dual_role_script';
   const beatPaceById = new Map((paceReport?.beats || []).map((b) => [b.beatId, b]));
 
   const addButtonLabel =
@@ -139,9 +182,11 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       ? 'Add Shot'
       : isHybridStoryboard
         ? 'Add Storyboard Beat'
-        : activeFormat === 'custom_plan'
-          ? 'Add Block'
-          : 'Add Beat';
+        : isDualRoleScript
+          ? 'Add Dialogue Beat'
+          : activeFormat === 'custom_plan'
+            ? 'Add Block'
+            : 'Add Beat';
 
   const handleCopyFullSpoken = async () => {
     const text = formatFullSpokenCopyText(script.timeline, script.full_spoken_script);
@@ -162,6 +207,18 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       await navigator.clipboard.writeText(text);
       setCopiedShotList(true);
       window.setTimeout(() => setCopiedShotList(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const handleCopyDualRoleScript = async () => {
+    const text = formatDualRoleScriptCopyText(script);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedDualRole(true);
+      window.setTimeout(() => setCopiedDualRole(false), 1800);
     } catch {
       // ignore clipboard restrictions
     }
@@ -713,8 +770,11 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
         <div data-testid="desktop-canvas-shot-list-write" className="space-y-3.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-[#090F13] border border-white/[0.08]">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
-                Shot List
+              <span
+                data-testid="shot-list-canvas-badge"
+                className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold"
+              >
+                {getShotListBadgeLabel(script)}
               </span>
               <span aria-hidden="true" className="text-[#2C404C]">·</span>
               <span className="font-mono text-xs tabular-nums text-[#CBD5E1]">
@@ -1649,6 +1709,799 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#F28C28]/60 rounded-xl transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+            <span>{addButtonLabel}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // DUAL-ROLE DIALOGUE SCRIPT CANVAS (Sprint C4: street_interview, multi-role skit_character)
+  // Reuses existing Write | Shoot | Teleprompter tabs cleanly:
+  // - Write: side-by-side Dialogue Script (with detected speaker tags) + Camera/Eyeline & Role Setup
+  // - Shoot: on-set filming checklist with emerald filmed checkbox + solo batching cues
+  // - Teleprompter: clean read with bold color-differentiated speaker tags (HOST:, GUEST:, CLIENT:, EDITOR:)
+  // =========================================================================
+  if (isDualRoleScript) {
+    const totalBeats = script.timeline.length;
+    const totalDialogueWords = script.timeline.reduce((sum, b) => sum + computeBeatWordCount(b), 0);
+    const filmedCount = script.timeline.filter((b) => Boolean(filmedShotById[b.id])).length;
+    const uniqueSpeakers = extractUniqueDialogueSpeakers(script.timeline);
+    const isInterviewFormat = script.creativeBrief?.adaptFormatId === 'street_interview';
+    const badgeLabel = getDualRoleScriptBadgeLabel(script);
+    const cameraFieldLabel = isInterviewFormat
+      ? 'Mic & Camera Framing'
+      : 'Camera / Eyeline & Role Setup';
+    const actionFieldLabel = isInterviewFormat
+      ? 'Guest Action & Street Light'
+      : 'Wardrobe / Prop Cue & Action';
+    const tipFieldLabel = isInterviewFormat
+      ? 'Interviewer / Probe Tip'
+      : 'Solo / Acting Tip';
+
+    // Tab 3 (Teleprompter): Dialogue Teleprompter with bold color-differentiated speaker tags
+    if (canvasMode === 'teleprompter') {
+      return (
+        <div
+          data-testid="desktop-canvas-dual-role-teleprompter"
+          className="rounded-xl border border-white/[0.08] bg-[#090F13] p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#F1F5F6]">
+                  Dialogue Teleprompter
+                </h2>
+                <span className="font-mono text-[10.5px] text-[#7DE3ED] tabular-nums">
+                  {totalDialogueWords}w · ~{formatDurationClock(scriptTargetSeconds)}
+                </span>
+                {uniqueSpeakers.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {uniqueSpeakers.map((spk) => {
+                      const palette = getSpeakerPaletteStyle(spk, uniqueSpeakers);
+                      return (
+                        <span
+                          key={spk}
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold uppercase tracking-wider border ${palette.tagBg} ${palette.tagBorder} ${palette.tagText}`}
+                        >
+                          {spk}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-[#7D939E]">
+                Color-separated speaker turns so every voice, eyeline flip, and beat lands cleanly.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {onStartFilmingMode && (
+                <button
+                  type="button"
+                  data-testid="dual-role-teleprompter-launch-filming-btn"
+                  onClick={onStartFilmingMode}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Video className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Launch Filming Mode</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="dual-role-rehearsal-toggle-btn"
+                onClick={onToggleRehearsal}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                  showRehearsal
+                    ? 'bg-[#E89D3C]/16 text-[#F5B153] border-[#E89D3C]/45'
+                    : 'bg-[#0D1418] text-[#C6D4DB] border-white/[0.1] hover:border-white/[0.2]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="dual-role-copy-dialogue-btn"
+                onClick={() => void handleCopyDualRoleScript()}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:border-[#2BB3C0]/55 border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedDualRole ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>Copied Script</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Copy Dialogue</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {showRehearsal && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-[#0D1418] border border-white/[0.08]">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="font-mono text-lg sm:text-xl font-bold tabular-nums text-[#F1F5F6]">
+                  {elapsedSeconds}s
+                </span>
+                <span className="text-xs text-[#7D939E]">
+                  Target ~{scriptTargetSeconds}s dialogue pace
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleTimerRunning}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs font-semibold rounded-md bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] transition-colors cursor-pointer"
+                >
+                  {timerRunning ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                      <span>Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                      <span>Start</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={onResetTimer}
+                  aria-label="Reset rehearsal timer"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#10181D] border border-white/[0.1] rounded-md transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-5 max-w-3xl">
+            {script.timeline.map((beat, idx) => {
+              const rawDialogue = (beat.spokenScript || beat.voiceover || '').trim();
+              const turns = parseDialogueSpeakerLines(rawDialogue);
+              const framingCue = (beat.cameraAndFraming || beat.visualCue || '').trim();
+              const cutCue = (beat.audioOrCutCue || '').trim();
+              return (
+                <div
+                  key={beat.id}
+                  data-testid={`dual-role-teleprompter-beat-${idx}`}
+                  className="space-y-2 pb-4 border-b border-white/[0.05] last:border-b-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <span className="text-[#F5B153] font-semibold tabular-nums">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="text-[#8CA0AB] uppercase tracking-wider">
+                      {stripLeadingBeatNumberPrefix(beat.section)}
+                    </span>
+                    {beat.timeSegment && (
+                      <span className="text-[#5B707B] tabular-nums">{beat.timeSegment}</span>
+                    )}
+                    {framingCue && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#2BB3C0]/10 border border-[#2BB3C0]/25 text-[10px] text-[#7DE3ED] max-w-full whitespace-normal break-words leading-snug">
+                        {framingCue}
+                      </span>
+                    )}
+                  </div>
+
+                  {turns.length > 0 ? (
+                    <div className="space-y-2.5">
+                      {turns.map((turn, tIdx) => {
+                        const palette = turn.speaker
+                          ? getSpeakerPaletteStyle(turn.speaker, uniqueSpeakers)
+                          : null;
+                        return (
+                          <p
+                            key={`${beat.id}-turn-${tIdx}`}
+                            className="text-lg sm:text-[21px] leading-[1.6] text-[#F4F6F8] font-normal tracking-[-0.005em]"
+                          >
+                            {turn.speaker && palette && (
+                              <span
+                                data-testid="teleprompter-speaker-tag"
+                                className={`inline-flex items-center align-baseline mr-2 px-2 py-0.5 rounded-md border font-mono text-xs sm:text-[13px] font-bold uppercase tracking-wider ${palette.tagBg} ${palette.tagBorder} ${palette.tagText}`}
+                              >
+                                {turn.speaker}:
+                              </span>
+                            )}
+                            {parseSpokenDeliveryTokens(turn.text).map((tok, tokIdx) =>
+                              tok.kind === 'cue' ? (
+                                <span
+                                  key={tokIdx}
+                                  className="inline-block align-baseline mx-1 px-1.5 py-0.5 rounded text-xs font-mono uppercase tracking-wider bg-[#E89D3C]/15 text-[#F5B153] border border-[#E89D3C]/30"
+                                >
+                                  {tok.value}
+                                </span>
+                              ) : tok.kind === 'emphasis' ? (
+                                <strong key={tokIdx} className="font-semibold text-white">
+                                  {tok.value}
+                                </strong>
+                              ) : (
+                                <React.Fragment key={tokIdx}>{tok.value}</React.Fragment>
+                              )
+                            )}
+                          </p>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm italic text-[#6D828D]">
+                      [Visual / silent reaction beat]
+                    </p>
+                  )}
+
+                  {cutCue && (
+                    <p className="text-[11px] font-mono text-[#7D939E]">
+                      Cue: {cutCue}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {onOpenVideoEditor && (
+            <div className="pt-3 border-t border-white/[0.06] flex justify-end">
+              <button
+                type="button"
+                data-testid="dual-role-open-video-editor-btn"
+                onClick={onOpenVideoEditor}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#38C4D1] rounded-lg transition-colors cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Edit Clips in Video Editor</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Tab 2 (Shoot): On-set filming & solo batching checklist with filmed checkboxes
+    if (canvasMode === 'two_column') {
+      return (
+        <div data-testid="desktop-canvas-dual-role-shoot" className="space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#090F13] border border-white/[0.08]">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#99F6E4] font-semibold">
+                {badgeLabel} — Shoot Checklist
+              </span>
+              <span aria-hidden="true" className="text-[#2C404C]">·</span>
+              <span
+                data-testid="dual-role-filmed-counter"
+                className="font-mono text-xs tabular-nums text-[#E2EBEE]"
+              >
+                {filmedCount}/{totalBeats} filmed
+              </span>
+              <span aria-hidden="true" className="text-[#2C404C]">·</span>
+              <span className="font-mono text-xs tabular-nums text-[#9EB1BC]">
+                ~{scriptTargetSeconds}s
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="dual-role-shoot-copy-btn"
+              onClick={() => void handleCopyDualRoleScript()}
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            >
+              {copiedDualRole ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Copy Sheet</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div
+            data-testid="dual-role-shoot-desktop-header"
+            className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 rounded-lg bg-[#090F13] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]"
+          >
+            <div className="col-span-6 text-[#2BB3C0]">{cameraFieldLabel} &amp; Action</div>
+            <div className="col-span-6 text-[#F5B153]">Dialogue Cue, Timing &amp; {tipFieldLabel}</div>
+          </div>
+
+          {script.timeline.map((beat, idx) => {
+            const isFilmed = Boolean(filmedShotById[beat.id]);
+            const isFocused = focusedBeatId === beat.id;
+            const framingVal = beat.cameraAndFraming || beat.visualCue || '';
+            const dialogueVal = beat.spokenScript || beat.voiceover || '';
+            const turns = parseDialogueSpeakerLines(dialogueVal);
+            return (
+              <article
+                key={beat.id}
+                data-beat-id={beat.id}
+                data-beat-index={idx + 1}
+                data-testid={`dual-role-shoot-row-${idx}`}
+                onFocus={() => onFocusBeatIndex?.(idx)}
+                className={`rounded-xl border p-3.5 sm:p-4 space-y-3 transition-colors min-w-0 ${
+                  isFilmed
+                    ? 'bg-[#091513] border-emerald-500/35'
+                    : isFocused
+                      ? 'bg-[#090F13] border-[#F28C28] ring-1 ring-[#F28C28]/40'
+                      : 'bg-[#090F13] border-white/[0.08] hover:border-white/[0.14]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] min-w-0">
+                  <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isFilmed}
+                      aria-label={`Mark Beat ${idx + 1} as filmed`}
+                      data-testid={`dual-role-filmed-checkbox-${idx}`}
+                      onClick={() => toggleFilmedShot(beat.id)}
+                      className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer shrink-0 ${
+                        isFilmed
+                          ? 'bg-emerald-500 border-emerald-400 text-[#04120E]'
+                          : 'bg-[#0D1418] border-white/[0.16] text-transparent hover:border-[#2BB3C0]/60'
+                      }`}
+                    >
+                      <Check className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={3} aria-hidden="true" />
+                    </button>
+                    <span className="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-[#2BB3C0]/12 border border-[#2BB3C0]/30 font-mono text-[11px] tabular-nums text-[#7DE3ED] font-semibold shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-semibold truncate ${
+                        isFilmed ? 'line-through text-[#6EE7B7]/80' : 'text-[#F1F5F6]'
+                      }`}
+                    >
+                      {stripLeadingBeatNumberPrefix(beat.section)}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] tabular-nums text-[#F5B153] shrink-0">
+                    {beat.timeSegment}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 min-w-0">
+                  <div className="md:col-span-6 space-y-2.5 min-w-0">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`dual-shoot-framing-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                      >
+                        {cameraFieldLabel}
+                      </label>
+                      <AutoResizeTextarea
+                        id={`dual-shoot-framing-${beat.id}`}
+                        rows={2}
+                        value={framingVal}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`dual-shoot-action-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#A2B3BC]"
+                      >
+                        {actionFieldLabel}
+                      </label>
+                      <AutoResizeTextarea
+                        id={`dual-shoot-action-${beat.id}`}
+                        rows={2}
+                        value={beat.actionAndLighting || ''}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#E2EBEE] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-6 space-y-2.5 min-w-0">
+                    <div className="rounded-lg bg-[#0D1418] border border-white/[0.08] px-3 py-2 space-y-1.5">
+                      <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]">
+                        Dialogue Cue
+                      </span>
+                      {turns.length > 0 ? (
+                        <div className="space-y-1">
+                          {turns.map((turn, tIdx) => {
+                            const palette = turn.speaker
+                              ? getSpeakerPaletteStyle(turn.speaker, uniqueSpeakers)
+                              : null;
+                            return (
+                              <p
+                                key={`${beat.id}-shoot-turn-${tIdx}`}
+                                className="text-xs leading-relaxed text-[#E2EBEE]"
+                              >
+                                {turn.speaker && palette && (
+                                  <span className={`font-mono font-bold mr-1.5 ${palette.tagText}`}>
+                                    {turn.speaker}:
+                                  </span>
+                                )}
+                                {turn.text}
+                              </p>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs italic text-[#6D828D]">No spoken dialogue</p>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                      <div className="space-y-1 min-w-0">
+                        <label
+                          htmlFor={`dual-shoot-audio-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7DE3ED]"
+                        >
+                          Cut / Timing / SFX
+                        </label>
+                        <AutoResizeTextarea
+                          id={`dual-shoot-audio-${beat.id}`}
+                          rows={2}
+                          value={beat.audioOrCutCue || ''}
+                          onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                          className="w-full px-2.5 py-2 text-base md:text-xs font-mono leading-relaxed text-[#7DE3ED] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/60"
+                        />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <label
+                          htmlFor={`dual-shoot-note-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
+                        >
+                          {tipFieldLabel}
+                        </label>
+                        <AutoResizeTextarea
+                          id={`dual-shoot-note-${beat.id}`}
+                          rows={2}
+                          value={beat.notesOrDeliverable || ''}
+                          onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                          className="w-full px-2.5 py-2 text-base md:text-xs leading-relaxed text-[#A7F3D0] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#34D399]/60"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          <div className="pt-1">
+            <button
+              type="button"
+              data-testid="desktop-add-beat-btn"
+              onClick={onAddBeat}
+              className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              <span>{addButtonLabel}</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Tab 1 (Write): Side-by-side Dialogue Script + Camera/Eyeline & Role Setup
+    return (
+      <div data-testid="desktop-canvas-dual-role-write" className="space-y-3.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-[#090F13] border border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
+            <span
+              data-testid="dual-role-canvas-badge"
+              className="font-mono text-[11px] uppercase tracking-wider text-[#99F6E4] font-semibold"
+            >
+              {badgeLabel}
+            </span>
+            <span aria-hidden="true" className="text-[#2C404C]">·</span>
+            <span className="font-mono text-xs tabular-nums text-[#CBD5E1]">
+              {totalBeats} {totalBeats === 1 ? 'beat' : 'beats'} · {totalDialogueWords}w · ~{scriptTargetSeconds}s
+            </span>
+            {uniqueSpeakers.length > 0 && (
+              <>
+                <span aria-hidden="true" className="text-[#2C404C] hidden sm:inline">·</span>
+                <div className="hidden sm:flex items-center gap-1.5">
+                  {uniqueSpeakers.map((spk) => {
+                    const palette = getSpeakerPaletteStyle(spk, uniqueSpeakers);
+                    return (
+                      <span
+                        key={spk}
+                        data-testid="dual-role-speaker-legend-chip"
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold uppercase tracking-wider border ${palette.tagBg} ${palette.tagBorder} ${palette.tagText}`}
+                      >
+                        {spk}
+                      </span>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid="dual-role-write-copy-btn"
+            onClick={() => void handleCopyDualRoleScript()}
+            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+          >
+            {copiedDualRole ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                <span>Copied Script</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Copy Dialogue Sheet</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {script.timeline.map((beat, idx) => {
+          const isFocused = focusedBeatId === beat.id;
+          const dialogueVal = beat.spokenScript || beat.voiceover || '';
+          const framingVal = beat.cameraAndFraming || beat.visualCue || '';
+          const beatWords = computeBeatWordCount(beat);
+          const beatSpeakers = Array.from(
+            new Set(
+              parseDialogueSpeakerLines(dialogueVal)
+                .map((t) => t.speaker)
+                .filter((s): s is string => Boolean(s))
+            )
+          );
+
+          return (
+            <article
+              key={beat.id}
+              data-beat-id={beat.id}
+              data-beat-index={idx + 1}
+              data-testid={`dual-role-beat-card-${idx}`}
+              onFocus={() => onFocusBeatIndex?.(idx)}
+              className={`rounded-xl border p-3.5 sm:p-4 space-y-3 transition-colors min-w-0 ${
+                isFocused
+                  ? 'bg-[#090F13] border-[#F28C28] ring-1 ring-[#F28C28]/40'
+                  : 'bg-[#090F13] border-white/[0.08] hover:border-white/[0.14]'
+              }`}
+            >
+              {/* Beat Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                  <span className="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-[#2BB3C0]/14 border border-[#2BB3C0]/35 font-mono text-[11px] tabular-nums text-[#99F6E4] font-semibold shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <input
+                    type="text"
+                    aria-label={`Beat ${idx + 1} title`}
+                    value={stripLeadingBeatNumberPrefix(beat.section)}
+                    onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
+                    className="flex-1 min-w-0 bg-transparent text-base md:text-xs font-semibold tracking-wide text-[#F1F5F6] focus:outline-none border-b border-transparent focus:border-[#2BB3C0]"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 max-w-full sm:shrink-0">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0D1418] border border-white/[0.08]">
+                    <input
+                      type="text"
+                      aria-label={`Time range for ${beat.section}`}
+                      value={beat.timeSegment}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
+                      className="min-w-[100px] w-[108px] md:min-w-[96px] md:w-[100px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#F5B153] bg-transparent focus:text-[#FDE68A] focus:outline-none"
+                    />
+                  </span>
+                  <span className="font-mono text-[11px] text-[#7D939E] tabular-nums whitespace-nowrap">
+                    {beatWords}w
+                  </span>
+                  {renderQuickRewriteControl(beat)}
+                  {script.timeline.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${beat.section}`}
+                      onClick={() => onRemoveBeat(beat.id)}
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Primary Split Row: Dialogue Script (Left) + Camera / Eyeline & Role Setup (Right) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 min-w-0">
+                <div className="lg:col-span-6 rounded-lg bg-[#0D1418]/85 border border-[#F28C28]/25 focus-within:border-[#F28C28]/70 px-3.5 py-2.5 space-y-2 transition-colors min-w-0 flex flex-col">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <label
+                        htmlFor={`dual-dialogue-${beat.id}`}
+                        className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]"
+                      >
+                        Dialogue Script
+                      </label>
+                      {beatSpeakers.map((spk) => {
+                        const palette = getSpeakerPaletteStyle(spk, uniqueSpeakers);
+                        return (
+                          <span
+                            key={`${beat.id}-badge-${spk}`}
+                            data-testid="dual-role-beat-speaker-tag"
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[9.5px] font-bold uppercase tracking-wider border ${palette.tagBg} ${palette.tagBorder} ${palette.tagText}`}
+                          >
+                            {spk}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <VoiceDictationButton
+                      compact
+                      subtle
+                      label="Dictate"
+                      className="[&>button]:min-h-[44px] [&>button]:min-w-[44px] md:[&>button]:min-h-0 md:[&>button]:min-w-0"
+                      onTranscript={(spoken) => {
+                        const trimmed = spoken.trim();
+                        if (!trimmed) return;
+                        const current = (beat.spokenScript || beat.voiceover || '').trim();
+                        onBeatFieldChange(
+                          beat.id,
+                          'spokenScript',
+                          current ? `${current}\n${trimmed}` : trimmed
+                        );
+                      }}
+                    />
+                  </div>
+                  <AutoResizeTextarea
+                    id={`dual-dialogue-${beat.id}`}
+                    rows={3}
+                    data-testid={`dual-role-dialogue-textarea-${idx}`}
+                    aria-label={`Dialogue script for ${beat.section}`}
+                    value={dialogueVal}
+                    placeholder={
+                      isInterviewFormat
+                        ? 'HOST: Bold question...\nGUEST: Honest reaction...'
+                        : 'CLIENT: Can we tweak one tiny thing?\nEDITOR: ...'
+                    }
+                    onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
+                    className="w-full flex-1 bg-transparent text-base md:text-[14px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none whitespace-pre-wrap"
+                  />
+                  {beat.deliveryNote && (
+                    <div className="pt-1.5 border-t border-white/[0.06]">
+                      <input
+                        type="text"
+                        aria-label={`Performance cadence for ${beat.section}`}
+                        value={beat.deliveryNote}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
+                        placeholder="Delivery / acting cadence..."
+                        className="w-full bg-transparent text-base md:text-[11.5px] italic text-[#9EB1BC] placeholder:text-[#4B606B] focus:text-[#E2EBEE] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:col-span-6 space-y-2.5 min-w-0">
+                  <div className="rounded-lg bg-[#0D1418]/80 border border-[#2BB3C0]/25 focus-within:border-[#2BB3C0]/70 px-3 py-2.5 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`dual-framing-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                    >
+                      {cameraFieldLabel}
+                    </label>
+                    <AutoResizeTextarea
+                      id={`dual-framing-${beat.id}`}
+                      rows={2}
+                      data-testid={`dual-role-framing-textarea-${idx}`}
+                      aria-label={`${cameraFieldLabel} for ${beat.section}`}
+                      value={framingVal}
+                      placeholder={
+                        isInterviewFormat
+                          ? 'Handheld street two-shot, tight mic pass...'
+                          : 'Locked tripod — Role A looking camera-right, Role B camera-left...'
+                      }
+                      onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-lg bg-[#0D1418]/80 border border-white/[0.08] focus-within:border-[#2BB3C0]/70 px-3 py-2.5 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`dual-action-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#A2B3BC]"
+                    >
+                      {actionFieldLabel}
+                    </label>
+                    <AutoResizeTextarea
+                      id={`dual-action-${beat.id}`}
+                      rows={2}
+                      data-testid={`dual-role-action-textarea-${idx}`}
+                      aria-label={`${actionFieldLabel} for ${beat.section}`}
+                      value={beat.actionAndLighting || ''}
+                      placeholder={
+                        isInterviewFormat
+                          ? 'Guest pauses mid-laugh; warm afternoon street backlight...'
+                          : 'Hoodie on for Editor, sunglasses for Client; desk lamp key...'
+                      }
+                      onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#E2EBEE] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact Production Strip: Cut / Timing / SFX · On-Screen Text · Interviewer / Acting Tip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+                <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                  <label
+                    htmlFor={`dual-audio-${beat.id}`}
+                    className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7DE3ED]"
+                  >
+                    Cut / Timing / SFX
+                  </label>
+                  <AutoResizeTextarea
+                    id={`dual-audio-${beat.id}`}
+                    rows={2}
+                    data-testid={`dual-role-audio-textarea-${idx}`}
+                    aria-label={`Cut or timing cue for ${beat.section}`}
+                    value={beat.audioOrCutCue || ''}
+                    placeholder="0.5s deadpan pause -> hard snap cut..."
+                    onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                    className="w-full bg-transparent text-base md:text-xs font-mono leading-relaxed text-[#7DE3ED] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                </div>
+
+                <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                  <label
+                    htmlFor={`dual-onscreen-${beat.id}`}
+                    className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                  >
+                    On-Screen Text
+                  </label>
+                  <AutoResizeTextarea
+                    id={`dual-onscreen-${beat.id}`}
+                    rows={2}
+                    data-testid={`dual-role-onscreen-textarea-${idx}`}
+                    aria-label={`On-screen text for ${beat.section}`}
+                    value={beat.onScreenText || ''}
+                    placeholder="Short bold hook or scene label..."
+                    onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                    className="w-full bg-transparent text-base md:text-xs font-mono leading-relaxed text-[#FDE68A] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                </div>
+
+                <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#34D399]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                  <label
+                    htmlFor={`dual-note-${beat.id}`}
+                    className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
+                  >
+                    {tipFieldLabel}
+                  </label>
+                  <AutoResizeTextarea
+                    id={`dual-note-${beat.id}`}
+                    rows={2}
+                    data-testid={`dual-role-note-textarea-${idx}`}
+                    aria-label={`${tipFieldLabel} for ${beat.section}`}
+                    value={beat.notesOrDeliverable || ''}
+                    placeholder={
+                      isInterviewFormat
+                        ? 'Hold mic 2s longer to pull out the real answer...'
+                        : 'Batch-film all Role A lines first, then swap prop for Role B...'
+                    }
+                    onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                    className="w-full bg-transparent text-base md:text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {renderInlineCustomRewriteDrawer(beat)}
+            </article>
+          );
+        })}
+
+        <div className="pt-1">
+          <button
+            type="button"
+            data-testid="desktop-add-beat-btn"
+            onClick={onAddBeat}
+            className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
             <span>{addButtonLabel}</span>
           </button>
         </div>

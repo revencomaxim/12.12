@@ -5,11 +5,14 @@ import type {
   BeforeAfterRevealMode,
   BriefReferenceReelInput,
   CinematicAudioMode,
+  ComparisonMode,
   ExpressFormatInputs,
+  InterviewMode,
   ListicleMode,
   PovStyleMode,
   ScriptCriticViolation,
   ScriptVisualCriticBreakdown,
+  SkitMode,
   StorytellingMode,
   StructureContract,
   TutorialMode,
@@ -20,8 +23,11 @@ import {
   isSilentShotListMode,
   normalizeBeforeAfterRevealMode,
   normalizeCinematicAudioMode,
+  normalizeComparisonMode,
+  normalizeInterviewMode,
   normalizeListicleMode,
   normalizePovStyleMode,
+  normalizeSkitMode,
   normalizeStorytellingMode,
   normalizeTutorialMode,
   normalizeVoiceoverToneMode,
@@ -721,6 +727,13 @@ export function extractExpressFormatInputs(raw: unknown): ExpressFormatInputs | 
   const storyMode = rec.storyMode ? normalizeStorytellingMode(rec.storyMode) : undefined;
   const tutorialMode = rec.tutorialMode ? normalizeTutorialMode(rec.tutorialMode) : undefined;
   const listMode = rec.listMode ? normalizeListicleMode(rec.listMode) : undefined;
+  const comparisonMode = rec.comparisonMode
+    ? normalizeComparisonMode(rec.comparisonMode)
+    : undefined;
+  const interviewMode = rec.interviewMode
+    ? normalizeInterviewMode(rec.interviewMode)
+    : undefined;
+  const skitMode = rec.skitMode ? normalizeSkitMode(rec.skitMode) : undefined;
   if (
     !sceneSubjectLocation &&
     !moodOrStoryBeat &&
@@ -732,7 +745,10 @@ export function extractExpressFormatInputs(raw: unknown): ExpressFormatInputs | 
     !povStyle &&
     !storyMode &&
     !tutorialMode &&
-    !listMode
+    !listMode &&
+    !comparisonMode &&
+    !interviewMode &&
+    !skitMode
   ) {
     return undefined;
   }
@@ -748,6 +764,9 @@ export function extractExpressFormatInputs(raw: unknown): ExpressFormatInputs | 
     ...(storyMode ? { storyMode } : {}),
     ...(tutorialMode ? { tutorialMode } : {}),
     ...(listMode ? { listMode } : {}),
+    ...(comparisonMode ? { comparisonMode } : {}),
+    ...(interviewMode ? { interviewMode } : {}),
+    ...(skitMode ? { skitMode } : {}),
   };
 }
 
@@ -1464,8 +1483,346 @@ export function buildListicleTipsPrompt(
     .join('\n');
 }
 
+// =============================================================================
+// SPRINT C4 — FINAL FORMAT PACK 3: split_screen_comparison, street_interview, skit_character
+// =============================================================================
+
 /**
- * Unified Stage 1 dispatcher for all 7 deep visual/hybrid formats (Sprint C1 + C2 + C3).
+ * Specialized Stage 1 generator for `split_screen_comparison`:
+ * Instant visual contrast Beat 1, explicit split/green-screen geometry, comparative on-screen badges,
+ * zero lazy reaction filler, and strict silent compliance in `silent_visual_vs`.
+ */
+export function buildSplitScreenComparisonPrompt(
+  params: BuildDeepFormatPromptBaseParams & { comparisonMode?: ComparisonMode }
+): string {
+  const {
+    brainCtx,
+    rawCreatorDna,
+    referenceReel,
+    visualBlueprint,
+    structureContract,
+    primaryInput,
+    secondaryInput,
+    shootStyle,
+    targetDurationSec,
+    videoGoal,
+    referenceCtaDirective,
+  } = params;
+
+  const cleanMode = normalizeComparisonMode(params.comparisonMode);
+  const isSilent = cleanMode === 'silent_visual_vs';
+  const gearBlock = extractCreatorGearSummary(brainCtx, rawCreatorDna);
+  const tabooWords = brainCtx.dna.tabooWords || [];
+  const refHandle = String(referenceReel?.creatorHandle || '').replace(/^@/, '').trim();
+  const desiredBeats = Math.max(4, Math.min(8, Math.round(targetDurationSec / 5.5)));
+  const minWords = Math.max(20, Math.round(targetDurationSec * 1.9));
+  const maxWords = Math.max(minWords + 18, Math.round(targetDurationSec * 2.55));
+
+  const modeRules = isSilent
+    ? [
+        'COMPARISON MODE: SILENT VISUAL SPLIT + TEXT (ZERO SPOKEN DIALOGUE)',
+        '- spokenText MUST BE "" (empty string) ON EVERY SINGLE BEAT! Zero spoken lines, zero voiceover.',
+        '- Every beat MUST communicate the A-vs-B contrast purely through split-frame geometry, physical action, crisp sound cues, and side-by-side onScreenText labels.',
+      ].join('\n')
+    : cleanMode === 'green_screen_reaction'
+      ? [
+          'COMPARISON MODE: GREEN-SCREEN REACTION OVERLAY',
+          `- Write sharp, specific spoken commentary (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.3 w/s) dissecting concrete visual evidence in the background footage.`,
+          '- Specify exact creator inset placement (e.g., "Bottom-right creator green-screen cutout over full-frame reference clip") in cameraAndFraming on every beat.',
+          '- Strictly FORBIDDEN lazy filler reactions ("Whoa that\'s crazy", "Look at this guys", "Let\'s react to this", "Wait until you see this"). Every line MUST add real analytical value.',
+        ].join('\n')
+      : [
+          'COMPARISON MODE: SIDE-BY-SIDE (X VS Y) WITH SPOKEN VERDICT',
+          `- Write tight, incisive spoken commentary (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.3 w/s) calling out exact differences visible simultaneously in both halves of the split frame.`,
+          '- Specify exact split geometry (e.g., "50/50 top-bottom split screen" or "50/50 left-right A-vs-B frame") in cameraAndFraming across beats.',
+        ].join('\n');
+
+  const visualBlock = buildVisualBlueprintPromptBlock(
+    visualBlueprint,
+    '- Open Beat 1 on an instant side-by-side or green-screen contrast -> escalate 2–3 specific A-vs-B proof tests -> land a clear, surprising verdict or winner.'
+  );
+  const structureBlock = buildStructureContractPromptBlock(structureContract);
+
+  return [
+    'You are a Visual Comparison Director & Short-Form Editor creating a shootable SPLIT-SCREEN / COMPARISON production sheet.',
+    '',
+    'NON-NEGOTIABLE CORE RULES — INSTANT CONTRAST, SPLIT GEOMETRY & CLEAR VERDICT:',
+    '- INSTANT VISUAL CONTRAST (BEAT 1): Beat 1 MUST show or name BOTH sides immediately (A vs B, €0 vs €150, Amateur vs Pro, Reference vs Reality) in the very first frame — ZERO slow throat-clearing setup!',
+    '- EXPLICIT SPLIT / GREEN-SCREEN GEOMETRY: Every beat\'s cameraAndFraming MUST explicitly state the frame layout ("Top/Bottom 50-50 split", "Left/Right side-by-side", "Green-screen inset bottom-right", or intentional "Full-screen verdict reveal").',
+    '- COMPARATIVE ON-SCREEN LABELS: Use razor-short side-by-side labels in onScreenText (e.g., "LEFT: €0 WINDOW | RIGHT: €150 KEY", "TOP: RAW | BOTTOM: FIXED", "WINNER: LEFT").',
+    '- ZERO LAZY REACTION FILLER: NEVER write empty filler like "Whoa that\'s crazy", "Look at this guys", "Let\'s react to this", or "Oh my god look". Every beat must prove a concrete difference.',
+    '- CLEAR PAYOFF & VERDICT: The closing beats MUST resolve the comparison with an unmistakable winner, takeaway, or practical rule.',
+    '',
+    modeRules,
+    '',
+    'CREATOR IDENTITY & PRODUCTION GEAR DNA:',
+    `- Primary Niche: ${brainCtx.dna.primaryNiche || 'Visual Craft & Strategy'}`,
+    `- Voice & Energy: ${brainCtx.dna.toneOfVoice || 'Sharp, observant, direct'}`,
+    gearBlock,
+    tabooWords.length > 0 ? `- FORBIDDEN TABOO WORDS: ${tabooWords.join(', ')}` : '',
+    '',
+    'USER COMPARISON BRIEF:',
+    `- Two Options / Reaction Focus: ${primaryInput}`,
+    secondaryInput
+      ? `- Surprising Winner / Takeaway: ${secondaryInput}`
+      : '- Surprising Winner / Takeaway: Deliver a grounded, non-obvious verdict backed by visual evidence in frame.',
+    `- Split / Delivery Approach: ${shootStyle}`,
+    `- Target Runtime: ~${targetDurationSec} seconds (${desiredBeats} beats)`,
+    videoGoal && videoGoal !== 'match_reference_cta' ? `- Video Goal: ${videoGoal}` : '',
+    referenceCtaDirective ? `- Closing Cue: ${referenceCtaDirective}` : '',
+    '',
+    visualBlock,
+    structureBlock ? `\n${structureBlock}` : '',
+    '',
+    'REQUIRED JSON STRUCTURE:',
+    '- For EACH beat object in "beats":',
+    '  * label: Crisp comparison role ("01 — Instant A vs B Hook", "02 — Test 1: ...", "03 — Test 2: ...", "04 — Surprising Winner / Verdict").',
+    '  * startSec / endSec: Tight timestamps summing cleanly to target runtime.',
+    '  * cameraAndFraming: Explicit split-screen or green-screen geometry (Top/Bottom, Left/Right, inset position) + lens/camera angle.',
+    '  * actionAndLighting: Exact side-by-side visual difference happening in BOTH halves + lighting contrast.',
+    '  * visualDirection: Concise 1-line summary of what Side A vs Side B shows.',
+    '  * audioOrCutCue: Crisp split-wipe SFX, buzzer/ding contrast cue, or synchronized cut beat.',
+    '  * onScreenText: Short high-contrast comparative label ("LEFT: ... | RIGHT: ..." or "WINNER: ...").',
+    '  * notesOrDeliverable: Practical edit/compositing note (e.g., "Lock tripod exposure across both plates; 2px white divider line").',
+    '  * deliveryNote: Sharp comparative vocal cadence (or hold-duration note in silent mode).',
+    '  * spokenText: Strictly obey the COMPARISON MODE rules above.',
+    '- studioSetup.framingLighting: Matched exposure/white-balance checklist so Side A and Side B stay visually honest.',
+    '- studioSetup.bRollNeeded: Exact Side A clips, Side B clips, or reference footage needed for compositing.',
+    '- activeOnScreenHook: Crisp instant-contrast headline naming both sides.',
+    '- hookAlternatives: 3 distinct alternative A-vs-B comparison hooks.',
+    '- socialCaption: Short verdict-driven caption inviting debate on A vs B (zero reference creator leaks).',
+    refHandle ? `- NEVER mention "@${refHandle}" or copy verbatim phrases from the reference creator.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Specialized Stage 1 generator for `street_interview`:
+ * Cold-open teaser or polarizing question in Beat 1, explicit uppercase speaker tags (`HOST:`, `GUEST:`),
+ * handheld mic-pass / two-shot framing, and real-world interviewer probe tips.
+ */
+export function buildStreetInterviewPrompt(
+  params: BuildDeepFormatPromptBaseParams & { interviewMode?: InterviewMode }
+): string {
+  const {
+    brainCtx,
+    rawCreatorDna,
+    referenceReel,
+    visualBlueprint,
+    structureContract,
+    primaryInput,
+    secondaryInput,
+    shootStyle,
+    targetDurationSec,
+    videoGoal,
+    referenceCtaDirective,
+  } = params;
+
+  const cleanMode = normalizeInterviewMode(params.interviewMode);
+  const gearBlock = extractCreatorGearSummary(brainCtx, rawCreatorDna);
+  const tabooWords = brainCtx.dna.tabooWords || [];
+  const refHandle = String(referenceReel?.creatorHandle || '').replace(/^@/, '').trim();
+  const desiredBeats = Math.max(4, Math.min(7, Math.round(targetDurationSec / 6)));
+  const minWords = Math.max(30, Math.round(targetDurationSec * 1.9));
+  const maxWords = Math.max(minWords + 24, Math.round(targetDurationSec * 2.6));
+
+  const modeRules =
+    cleanMode === 'podcast_clip'
+      ? [
+          'INTERVIEW MODE: PODCAST / SIT-DOWN CLIP (2-CAM TENSION)',
+          `- Write natural, high-tension multi-speaker dialogue (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.4 w/s) opening mid-debate with ZERO podcast intro pleasantries.`,
+          '- Alternate crisp 2-cam framing (Host single, Guest close-up, wide reaction cut) in cameraAndFraming.',
+        ].join('\n')
+      : cleanMode === 'two_person_convo'
+        ? [
+            'INTERVIEW MODE: 2-PERSON MIC\'D CONVERSATION',
+            `- Write realistic, unscripted-feeling two-speaker banter (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.4 w/s) with sharp pushback and candid follow-up probes.`,
+            '- Use walk-and-talk two-shots and close reaction framing in cameraAndFraming.',
+          ].join('\n')
+        : [
+            'INTERVIEW MODE: STREET RAPID-FIRE VOX POP',
+            `- Write fast, punchy street Q&A dialogue (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.4 w/s) opening immediately on a bold cold-open answer or polarizing question.`,
+            '- Specify handheld mic-pass framing, tight street two-shots, and quick reaction whip-cuts in cameraAndFraming.',
+          ].join('\n');
+
+  const visualBlock = buildVisualBlueprintPromptBlock(
+    visualBlueprint,
+    '- Open Beat 1 on the juiciest cold-open teaser or polarizing question -> rapid HOST/GUEST back-and-forth with a probing follow-up twist -> punchy cutoff right on the strongest laugh or truth bomb.'
+  );
+  const structureBlock = buildStructureContractPromptBlock(structureContract);
+
+  return [
+    'You are an Unscripted Documentary Producer & Short-Form Interview Director creating a shootable INTERVIEW / CONVERSATION SCRIPT.',
+    '',
+    'NON-NEGOTIABLE CORE RULES — MULTI-SPEAKER FORMAT, ZERO CLICHÉ INTROS & REALISTIC PROBES:',
+    '- COLD-OPEN OR POLARIZING BEAT 1 (INSTANT FAIL ON CLICHÉS): Drop straight into a bold polarizing question or a juicy guest teaser quote on Beat 1. STRICTLY FORBIDDEN: "Hey guys, today I\'m out on the streets", "Excuse me sir", "Can I ask you a quick question", "Welcome back to the podcast".',
+    '- MANDATORY UPPERCASE SPEAKER TAGS (INSTANT FAIL IF MISSING): Every spokenText field MUST use explicit uppercase speaker prefixes on separate lines — e.g.:',
+    '  HOST: What is the one expensive piece of gear you completely regret buying?',
+    '  GUEST: Honestly? My €2,400 cinema zoom. It sits in the closet every week.',
+    '  Across the timeline there MUST be AT LEAST TWO distinct speaker tags (e.g., HOST + GUEST, or HOST + GUEST 1 + GUEST 2). NEVER output an unlabeled single-speaker monologue!',
+    '- NATURAL DIALOGUE + FOLLOW-UP PROBES: Write short, real spoken turns (fragments, interruptions, honest pushback — never robotic essays). Put practical real-world interviewer tips (e.g., "Pause 2 seconds after their answer so they elaborate; follow up with \'Wait, why?\'") inside notesOrDeliverable.',
+    '- PUNCHY CUTOFF: Cut right on the funniest, sharpest, or most debatable guest line — ZERO awkward "Thanks for your time, follow for more!" wrap-ups.',
+    '',
+    modeRules,
+    '',
+    'CREATOR IDENTITY & PRODUCTION GEAR DNA:',
+    `- Primary Niche: ${brainCtx.dna.primaryNiche || 'Creator Craft & Culture'}`,
+    `- Voice & Energy: ${brainCtx.dna.toneOfVoice || 'Curious, sharp, conversational'}`,
+    gearBlock,
+    tabooWords.length > 0 ? `- FORBIDDEN TABOO WORDS: ${tabooWords.join(', ')}` : '',
+    '',
+    'USER INTERVIEW BRIEF:',
+    `- Bold Question / Debate: ${primaryInput}`,
+    secondaryInput
+      ? `- Guest Vibe / Setting / Follow-Up Twist: ${secondaryInput}`
+      : '- Guest Vibe / Setting / Follow-Up Twist: Probe past the safe first answer with one disarming follow-up question.',
+    `- Interview Shoot Style: ${shootStyle}`,
+    `- Target Runtime: ~${targetDurationSec} seconds (${desiredBeats} dialogue beats)`,
+    videoGoal && videoGoal !== 'match_reference_cta' ? `- Video Goal: ${videoGoal}` : '',
+    referenceCtaDirective ? `- Closing Cue: ${referenceCtaDirective}` : '',
+    '',
+    visualBlock,
+    structureBlock ? `\n${structureBlock}` : '',
+    '',
+    'REQUIRED JSON STRUCTURE:',
+    '- For EACH beat object in "beats":',
+    '  * label: Crisp exchange title ("01 — Cold-Open Hook Question", "02 — First Honest Answer", "03 — Follow-Up Pushback", "04 — Viral Cutoff Line").',
+    '  * startSec / endSec: Tight timestamps summing cleanly to target runtime.',
+    '  * cameraAndFraming: Explicit mic-pass / two-shot / reaction single / 2-cam framing.',
+    '  * actionAndLighting: Physical gesture, mic-handing cue, ambient street/studio lighting.',
+    '  * visualDirection: Concise 1-line summary of the camera angle and reaction.',
+    '  * audioOrCutCue: Live street ambience, J-cut audio overlap, hard cut on laugh/truth bomb.',
+    '  * onScreenText: Short bold caption hook or punchline highlight (3–6 words max).',
+    '  * notesOrDeliverable: Real-world interviewer probe tip (e.g., "Hold the mic 2 extra seconds silently to trigger the real confession").',
+    '  * deliveryNote: Natural conversational rhythm / timing cue.',
+    '  * spokenText: Multi-line dialogue using explicit uppercase speaker tags (`HOST:` and `GUEST:` / `GUEST 1:` / `GUEST 2:`).',
+    '- studioSetup.framingLighting: Mic placement, wind-protection, and camera framing checklist.',
+    '- studioSetup.bRollNeeded: Quick street establishing shots or guest reaction inserts.',
+    '- activeOnScreenHook: Polarizing 4–7 word on-screen hook question.',
+    '- hookAlternatives: 3 distinct alternative polarizing interview openers.',
+    '- socialCaption: Short debate-sparking caption asking viewers how they would answer (zero reference creator leaks).',
+    refHandle ? `- NEVER mention "@${refHandle}" or copy verbatim phrases from the reference creator.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Specialized Stage 1 generator for `skit_character`:
+ * Mid-conflict Beat 1 opening, Setup -> Escalation -> Absurd Peak -> Snap Punchline Cutoff,
+ * explicit uppercase character tags + opposite eyelines & 1-second wardrobe/prop cues for solo 2-role filming.
+ */
+export function buildSkitCharacterPrompt(
+  params: BuildDeepFormatPromptBaseParams & { skitMode?: SkitMode }
+): string {
+  const {
+    brainCtx,
+    rawCreatorDna,
+    referenceReel,
+    visualBlueprint,
+    structureContract,
+    primaryInput,
+    secondaryInput,
+    shootStyle,
+    targetDurationSec,
+    videoGoal,
+    referenceCtaDirective,
+  } = params;
+
+  const cleanMode = normalizeSkitMode(params.skitMode);
+  const isTwoRole = cleanMode === 'solo_two_roles' || cleanMode === 'duo_dialogue';
+  const gearBlock = extractCreatorGearSummary(brainCtx, rawCreatorDna);
+  const tabooWords = brainCtx.dna.tabooWords || [];
+  const refHandle = String(referenceReel?.creatorHandle || '').replace(/^@/, '').trim();
+  const desiredBeats = Math.max(4, Math.min(7, Math.round(targetDurationSec / 5.5)));
+  const minWords = Math.max(25, Math.round(targetDurationSec * 1.9));
+  const maxWords = Math.max(minWords + 22, Math.round(targetDurationSec * 2.55));
+
+  const modeRules =
+    cleanMode === 'solo_two_roles'
+      ? [
+          'SKIT MODE: SOLO CREATOR PLAYING 2 ROLES (SHOT / REVERSE-SHOT)',
+          `- Write crisp, escalating back-and-forth dialogue (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.3 w/s) using explicit uppercase character tags on separate lines (e.g., CLIENT: ... / EDITOR: ... or ME: ... / BRAIN: ...).`,
+          '- MANDATORY OPPOSITE EYELINES & 1-SECOND PROP CUE: In cameraAndFraming and actionAndLighting, specify OPPOSITE eyelines (Role A looking camera-right, Role B looking camera-left) AND an instant 1-second solo-shootable wardrobe/prop cue (e.g., hoodie vs sunglasses, coffee mug vs laptop) so one creator can batch-film Role A then Role B in 10 minutes.',
+        ].join('\n')
+      : cleanMode === 'duo_dialogue'
+        ? [
+            'SKIT MODE: 2-PERSON COMEDY SKETCH',
+            `- Write rapid back-and-forth dialogue (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.4 w/s) using explicit uppercase character tags on separate lines (e.g., ROLE A: ... / ROLE B: ...).`,
+            '- Specify clean shot/reverse-shot and deadpan reaction two-shots in cameraAndFraming.',
+          ].join('\n')
+        : [
+            'SKIT MODE: SINGLE-CHARACTER DIRECT POV RANT',
+            `- Write an escalating single-character POV monologue (${minWords}–${maxWords} words total across ${desiredBeats} beats, ~2.4 w/s) fully IN CHARACTER from the first syllable.`,
+            '- Specify direct-to-lens camera posture, micro zoom-ins, and physical props/expressions in cameraAndFraming and actionAndLighting.',
+          ].join('\n');
+
+  const visualBlock = buildVisualBlueprintPromptBlock(
+    visualBlueprint,
+    '- Beat 1 drops straight into mid-conflict -> Rule-of-3 escalation -> absurd comedic peak -> hard snap cutoff on the punchline.'
+  );
+  const structureBlock = buildStructureContractPromptBlock(structureContract);
+
+  return [
+    'You are a Comedy Sketch Director & Short-Form Timing Specialist creating a shootable SKIT / CHARACTER SCRIPT.',
+    '',
+    'NON-NEGOTIABLE CORE RULES — MID-CONFLICT OPENING, RULE-OF-3 ESCALATION & SNAP CUTOFF:',
+    '- MID-CONFLICT BEAT 1 (INSTANT FAIL ON META SETUP): Drop straight into the scene mid-tension on line 1! STRICTLY FORBIDDEN meta openers: "Have you ever noticed...", "Here is a skit about...", "POV skit:", "You know that feeling when...".',
+    '- COMEDIC ARC: Structure the beats cleanly as Setup (Mid-Conflict) -> Escalation 1 -> Escalation 2 / Absurd Peak -> Hard Snap Punchline Cutoff (cut immediately on the last syllable or deadpan stare — NEVER over-explain the joke!).',
+    isTwoRole
+      ? '- MANDATORY TWO-ROLE UPPERCASE CHARACTER TAGS (INSTANT FAIL IF MISSING): Every spokenText field MUST prefix lines with explicit uppercase character names on separate lines (e.g., CLIENT: ... and EDITOR: ... or DAY 1 ME: ... and YEAR 3 ME: ...). Across the script there MUST be AT LEAST TWO distinct uppercase character tags!'
+      : '- STAY 100% IN CHARACTER: Every spoken line must sound like a distinct persona with specific phrasing, never a generic narrator.',
+    '- COMEDIC TIMING & AUDIO BEATS: Put exact deadpan pause durations ("0.6s awkward silence -> hard smash-cut"), room-tone drops, or snap SFX inside audioOrCutCue.',
+    '',
+    modeRules,
+    '',
+    'CREATOR IDENTITY & PRODUCTION GEAR DNA:',
+    `- Primary Niche: ${brainCtx.dna.primaryNiche || 'Creator Life & Craft'}`,
+    `- Voice & Energy: ${brainCtx.dna.toneOfVoice || 'Dry, relatable, sharp comedic timing'}`,
+    gearBlock,
+    tabooWords.length > 0 ? `- FORBIDDEN TABOO WORDS: ${tabooWords.join(', ')}` : '',
+    '',
+    'USER SKIT BRIEF:',
+    `- Relatable Tension / Scenario: ${primaryInput}`,
+    secondaryInput
+      ? `- Roles / Punchline Twist: ${secondaryInput}`
+      : '- Roles / Punchline Twist: Escalate to a painfully relatable niche twist and cut hard on the punchline.',
+    `- Skit Setup Style: ${shootStyle}`,
+    `- Target Runtime: ~${targetDurationSec} seconds (${desiredBeats} comedic beats)`,
+    videoGoal && videoGoal !== 'match_reference_cta' ? `- Video Goal: ${videoGoal}` : '',
+    referenceCtaDirective ? `- Closing Cue: ${referenceCtaDirective}` : '',
+    '',
+    visualBlock,
+    structureBlock ? `\n${structureBlock}` : '',
+    '',
+    'REQUIRED JSON STRUCTURE:',
+    '- For EACH beat object in "beats":',
+    '  * label: Crisp comedic beat role ("01 — Mid-Conflict Opening", "02 — First Escalation", "03 — Absurd Peak", "04 — Snap Punchline Cutoff").',
+    '  * startSec / endSec: Snappy timestamps summing cleanly to target runtime.',
+    '  * cameraAndFraming: Exact eyeline direction (camera-right vs camera-left for solo 2-role), punch-in framing, or reaction close-up.',
+    '  * actionAndLighting: 1-second wardrobe/prop role cue, deadpan physical gesture, practical lighting.',
+    '  * visualDirection: Concise 1-line summary of the character beat and eyeline.',
+    '  * audioOrCutCue: Deadpan pause timing ("0.5s silence -> hard cut"), music stop, or snap cutoff cue.',
+    '  * onScreenText: Minimal situational context tag on Beat 1 if helpful (e.g., "11:47 PM — FINAL_FINAL_V7.MP4") and punchy text beats.',
+    '  * notesOrDeliverable: Practical solo/duo acting & batch-filming tip (e.g., "Film all Role A lines first facing right, swap hoodie/glasses, batch Role B facing left").',
+    '  * deliveryNote: Deadpan / frantic / understated acting cadence cue.',
+    isTwoRole
+      ? '  * spokenText: Multi-line character dialogue using explicit uppercase speaker tags (e.g., `CLIENT:` and `EDITOR:`).'
+      : '  * spokenText: In-character POV monologue lines with sharp comedic rhythm.',
+    '- studioSetup.framingLighting: Tripod lock-off, opposite eyeline tape marks, and 1-second costume/prop swap checklist.',
+    '- studioSetup.bRollNeeded: Any quick insert shots (phone screen ping, export bar at 99%, clock).',
+    '- activeOnScreenHook: Crisp 4–7 word relatable situation label.',
+    '- hookAlternatives: 3 distinct alternative comedic framing labels.',
+    '- socialCaption: Dry, relatable 1-liner caption asking viewers to tag someone who does this (zero reference creator leaks).',
+    refHandle ? `- NEVER mention "@${refHandle}" or copy verbatim phrases from the reference creator.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Unified Stage 1 dispatcher for all 10 non-talking-head formats (Sprint C1 + C2 + C3 + C4).
  */
 export function buildDeepFormatStage1Prompt(params: {
   adaptFormatId: VideoRadarFormatId;
@@ -1517,6 +1874,24 @@ export function buildDeepFormatStage1Prompt(params: {
     return buildListicleTipsPrompt({
       ...params,
       listMode: normalizeListicleMode(formatInputs?.listMode),
+    });
+  }
+  if (adaptFormatId === 'split_screen_comparison') {
+    return buildSplitScreenComparisonPrompt({
+      ...params,
+      comparisonMode: normalizeComparisonMode(formatInputs?.comparisonMode),
+    });
+  }
+  if (adaptFormatId === 'street_interview') {
+    return buildStreetInterviewPrompt({
+      ...params,
+      interviewMode: normalizeInterviewMode(formatInputs?.interviewMode),
+    });
+  }
+  if (adaptFormatId === 'skit_character') {
+    return buildSkitCharacterPrompt({
+      ...params,
+      skitMode: normalizeSkitMode(formatInputs?.skitMode),
     });
   }
   return buildCinematicShotListPrompt({
@@ -2595,6 +2970,477 @@ export function buildListicleTipsCriticPrompt(params: {
   return { systemInstruction, prompt };
 }
 
+// =============================================================================
+// SPRINT C4 — CRITIC SCHEMAS, DETERMINISTIC VALIDATORS & PROMPTS
+// (`split_screen_comparison`, `street_interview`, `skit_character`)
+// =============================================================================
+
+export const SPLIT_SCREEN_COMPARISON_CRITIC_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    instantContrastHook: { type: Type.INTEGER },
+    splitFrameVisualClarity: { type: Type.INTEGER },
+    comparativePayoffAndVerdict: { type: Type.INTEGER },
+    onScreenContrastLabels: { type: Type.INTEGER },
+    pacingAndModeCompliance: { type: Type.INTEGER },
+    violations: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          beatIndex: { type: Type.INTEGER },
+          code: { type: Type.STRING },
+          severity: { type: Type.STRING },
+          issue: { type: Type.STRING },
+          concreteFix: { type: Type.STRING },
+        },
+        required: ['beatIndex', 'code', 'severity', 'issue', 'concreteFix'],
+      },
+    },
+  },
+  required: [
+    'instantContrastHook',
+    'splitFrameVisualClarity',
+    'comparativePayoffAndVerdict',
+    'onScreenContrastLabels',
+    'pacingAndModeCompliance',
+    'violations',
+  ],
+};
+
+export const STREET_INTERVIEW_CRITIC_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    polarizingOpenerOrTeaser: { type: Type.INTEGER },
+    dialogueRealismAndFollowUps: { type: Type.INTEGER },
+    multiSpeakerFormatting: { type: Type.INTEGER },
+    micAndCameraFraming: { type: Type.INTEGER },
+    pacingAndPunchyCutoff: { type: Type.INTEGER },
+    violations: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          beatIndex: { type: Type.INTEGER },
+          code: { type: Type.STRING },
+          severity: { type: Type.STRING },
+          issue: { type: Type.STRING },
+          concreteFix: { type: Type.STRING },
+        },
+        required: ['beatIndex', 'code', 'severity', 'issue', 'concreteFix'],
+      },
+    },
+  },
+  required: [
+    'polarizingOpenerOrTeaser',
+    'dialogueRealismAndFollowUps',
+    'multiSpeakerFormatting',
+    'micAndCameraFraming',
+    'pacingAndPunchyCutoff',
+    'violations',
+  ],
+};
+
+export const SKIT_CHARACTER_CRITIC_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    midConflictOpening: { type: Type.INTEGER },
+    comedicEscalationAndPunchline: { type: Type.INTEGER },
+    characterVoiceSeparation: { type: Type.INTEGER },
+    eyelineAndSoloShootability: { type: Type.INTEGER },
+    snapTimingAndAudioBeats: { type: Type.INTEGER },
+    violations: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          beatIndex: { type: Type.INTEGER },
+          code: { type: Type.STRING },
+          severity: { type: Type.STRING },
+          issue: { type: Type.STRING },
+          concreteFix: { type: Type.STRING },
+        },
+        required: ['beatIndex', 'code', 'severity', 'issue', 'concreteFix'],
+      },
+    },
+  },
+  required: [
+    'midConflictOpening',
+    'comedicEscalationAndPunchline',
+    'characterVoiceSeparation',
+    'eyelineAndSoloShootability',
+    'snapTimingAndAudioBeats',
+    'violations',
+  ],
+};
+
+const LAZY_REACTION_FILLER_RE =
+  /\b(whoa\s+that'?s\s+crazy|look\s+at\s+this\s+guys|let'?s\s+react\s+to\s+this|oh\s+my\s+god\s+look\s+at\s+this|no\s+way\s+guys\s+look)\b/i;
+
+const SPLIT_GEOMETRY_RE =
+  /\b(split[\s-]?screen|side[\s-]?by[\s-]?side|top[\s/&-]+bottom|left[\s/&-]+right|green[\s-]?screen|inset|overlay|50[\s/:-]?50|dual[\s-]?frame|a[\s-]?vs[\s-]?b|wipe[\s-]?cut)\b/i;
+
+const INTERVIEW_CLICHE_INTRO_RE =
+  /\b(today\s+i'?m\s+out\s+on\s+the\s+streets|excuse\s+me\s+(sir|ma'?am|miss)|hey\s+guys[,!]?\s+today\s+i'?m\s+(out|asking)|can\s+i\s+ask\s+you\s+a\s+quick\s+question|welcome\s+back\s+to\s+(the\s+)?podcast)\b/i;
+
+const SKIT_CLICHE_SETUP_RE =
+  /\b(have\s+you\s+ever\s+noticed|here\s+is\s+a\s+skit|here'?s\s+a\s+skit\s+about|pov\s+skit\s*:|you\s+know\s+that\s+feeling\s+when)\b/i;
+
+const SPEAKER_TAG_LINE_RE = /(?:^|\n|\r)\s*([A-Z][A-Z0-9 _-]{1,18})\s*:/g;
+const INLINE_SPEAKER_TAG_RE = /(?:^|\s)([A-Z][A-Z0-9_-]{1,14}(?:\s+[A-Z0-9]{1,4})?)\s*:/g;
+
+const NON_SPEAKER_UPPERCASE_WORDS = new Set([
+  'LEFT',
+  'RIGHT',
+  'TOP',
+  'BOTTOM',
+  'NOTE',
+  'TIP',
+  'SFX',
+  'CUT',
+  'TEXT',
+  'BEAT',
+  'SHOT',
+  'WINNER',
+  'BEFORE',
+  'AFTER',
+  'POV',
+  'STEP',
+]);
+
+/**
+ * Extracts distinct normalized uppercase speaker tags across all beats in a dialogue timeline.
+ */
+export function extractDialogueSpeakerTags(timeline: CriticBeatSnapshot[]): string[] {
+  const found = new Set<string>();
+  for (const beat of timeline) {
+    const raw = String(beat.spokenScript ?? beat.spokenText ?? '');
+    if (!raw.trim()) continue;
+    for (const match of raw.matchAll(SPEAKER_TAG_LINE_RE)) {
+      const label = (match[1] || '').replace(/\s+/g, ' ').trim();
+      if (label.length >= 2 && !NON_SPEAKER_UPPERCASE_WORDS.has(label)) {
+        found.add(label);
+      }
+    }
+    for (const match of raw.matchAll(INLINE_SPEAKER_TAG_RE)) {
+      const label = (match[1] || '').replace(/\s+/g, ' ').trim();
+      if (label.length >= 2 && !NON_SPEAKER_UPPERCASE_WORDS.has(label)) {
+        found.add(label);
+      }
+    }
+  }
+  return Array.from(found);
+}
+
+/**
+ * Deterministic Critic checks for `split_screen_comparison`:
+ * - Fails non-empty spokenScript in `silent_visual_vs`
+ * - Flags lazy reaction filler ("whoa that's crazy", "look at this guys", "let's react to this")
+ * - Verifies split-screen / green-screen visual geometry cues across beats
+ */
+export function runDeterministicSplitScreenComparisonCriticChecks(params: {
+  timeline: CriticBeatSnapshot[];
+  comparisonMode: ComparisonMode;
+}): ScriptCriticViolation[] {
+  const violations: ScriptCriticViolation[] = [];
+  const cleanMode = normalizeComparisonMode(params.comparisonMode);
+  const isSilent = cleanMode === 'silent_visual_vs';
+  let geometryHits = 0;
+
+  params.timeline.forEach((beat, idx) => {
+    const beatNum = idx + 1;
+    const spoken = cleanStr(beat.spokenScript ?? beat.spokenText, 1200);
+    const visualCombined = [
+      beat.cameraAndFraming ?? '',
+      beat.actionAndLighting ?? '',
+      beat.visualCue ?? '',
+      beat.onScreenText ?? '',
+    ].join(' ');
+
+    if (SPLIT_GEOMETRY_RE.test(visualCombined)) {
+      geometryHits += 1;
+    }
+
+    if (isSilent && spoken.length > 0) {
+      violations.push({
+        beatIndex: beatNum,
+        code: 'SPOKEN_SCRIPT_FORBIDDEN_IN_SILENT_MODE',
+        severity: 'high',
+        issue: `Beat ${beatNum} includes spoken text in Silent Visual Split mode, which must have zero spoken dialogue.`,
+        concreteFix:
+          'Set spokenText to "" and communicate the A-vs-B comparison purely through split framing and crisp onScreenText labels.',
+      });
+    }
+
+    if (!isSilent && spoken && LAZY_REACTION_FILLER_RE.test(spoken)) {
+      violations.push({
+        beatIndex: beatNum,
+        code: 'LAZY_REACTION_FILLER_FORBIDDEN',
+        severity: 'high',
+        issue: `Beat ${beatNum} uses generic lazy reaction filler ("whoa that's crazy" / "look at this guys").`,
+        concreteFix:
+          'Replace generic reaction filler with a specific technical or visual observation comparing Side A against Side B.',
+      });
+    }
+  });
+
+  if (params.timeline.length > 0 && geometryHits === 0) {
+    violations.push({
+      beatIndex: 1,
+      code: 'SPLIT_FRAME_GEOMETRY_MISSING',
+      severity: 'high',
+      issue:
+        'None of the beats specify explicit split-screen (Top/Bottom, Left/Right, 50/50) or green-screen overlay geometry.',
+      concreteFix:
+        'Specify exact split-screen or green-screen inset framing in cameraAndFraming starting on Beat 1.',
+    });
+  }
+
+  return violations;
+}
+
+/**
+ * Deterministic Critic checks for `street_interview`:
+ * - Multi-Speaker Turn Validator requiring >= 2 distinct uppercase speaker tags (`HOST:`, `GUEST:`)
+ * - Flags stiff Beat 1 cliché street intros ("today I'm out on the streets", "excuse me sir")
+ */
+export function runDeterministicStreetInterviewCriticChecks(params: {
+  timeline: CriticBeatSnapshot[];
+  interviewMode: InterviewMode;
+}): ScriptCriticViolation[] {
+  const violations: ScriptCriticViolation[] = [];
+  const speakers = extractDialogueSpeakerTags(params.timeline);
+
+  if (params.timeline.length > 0 && speakers.length < 2) {
+    violations.push({
+      beatIndex: 1,
+      code: 'INTERVIEW_SINGLE_SPEAKER_MONOLOGUE',
+      severity: 'high',
+      issue: `Street interview script only contains ${speakers.length} labeled speaker tag(s) (${speakers.join(', ') || 'none'}); requires at least 2 distinct speakers (e.g., HOST: and GUEST:).`,
+      concreteFix:
+        'Rewrite beats as realistic back-and-forth dialogue with explicit uppercase speaker prefixes on separate lines ("HOST: ..." and "GUEST: ...").',
+    });
+  }
+
+  const beat1 = params.timeline[0];
+  if (beat1) {
+    const beat1Spoken = cleanStr(beat1.spokenScript ?? beat1.spokenText, 1200);
+    if (beat1Spoken && INTERVIEW_CLICHE_INTRO_RE.test(beat1Spoken)) {
+      violations.push({
+        beatIndex: 1,
+        code: 'INTERVIEW_CLICHE_INTRO_FORBIDDEN',
+        severity: 'high',
+        issue:
+          'Beat 1 opens with a stiff street-interview cliché ("Excuse me sir" / "Today I\'m out on the streets").',
+        concreteFix:
+          'Cut straight into the bold polarizing question or a juicy cold-open guest answer on frame 1.',
+      });
+    }
+  }
+
+  return violations;
+}
+
+/**
+ * Deterministic Critic checks for `skit_character`:
+ * - Two-Role Character Tag Validator requiring >= 2 distinct uppercase character labels in `solo_two_roles` & `duo_dialogue`
+ * - Flags Beat 1 meta setup clichés ("have you ever noticed", "here is a skit")
+ */
+export function runDeterministicSkitCharacterCriticChecks(params: {
+  timeline: CriticBeatSnapshot[];
+  skitMode: SkitMode;
+}): ScriptCriticViolation[] {
+  const violations: ScriptCriticViolation[] = [];
+  const cleanMode = normalizeSkitMode(params.skitMode);
+  const requiresTwoRoles = cleanMode === 'solo_two_roles' || cleanMode === 'duo_dialogue';
+
+  if (requiresTwoRoles && params.timeline.length > 0) {
+    const speakers = extractDialogueSpeakerTags(params.timeline);
+    if (speakers.length < 2) {
+      violations.push({
+        beatIndex: 1,
+        code: 'SKIT_MISSING_TWO_ROLE_TAGS',
+        severity: 'high',
+        issue: `Two-role skit (${cleanMode}) only has ${speakers.length} distinct character tag(s) (${speakers.join(', ') || 'none'}); requires >= 2 labeled roles (e.g., CLIENT: and EDITOR:).`,
+        concreteFix:
+          'Prefix every character line with explicit uppercase role tags on separate lines (e.g., "CLIENT: ..." and "EDITOR: ...") with opposite eyeline cues.',
+      });
+    }
+  }
+
+  const beat1 = params.timeline[0];
+  if (beat1) {
+    const beat1Spoken = cleanStr(beat1.spokenScript ?? beat1.spokenText, 1200);
+    if (beat1Spoken && SKIT_CLICHE_SETUP_RE.test(beat1Spoken)) {
+      violations.push({
+        beatIndex: 1,
+        code: 'SKIT_CLICHE_SETUP_FORBIDDEN',
+        severity: 'high',
+        issue:
+          'Beat 1 opens with a meta comedy cliché ("Have you ever noticed" / "Here is a skit") instead of dropping mid-conflict.',
+        concreteFix:
+          'Drop straight into the first line of in-character conflict on second 0 with zero meta introduction.',
+      });
+    }
+  }
+
+  return violations;
+}
+
+export function buildSplitScreenComparisonCriticPrompt(params: {
+  title?: string;
+  timeline: CriticBeatSnapshot[];
+  comparisonMode: ComparisonMode;
+  targetDurationSec: number;
+  creatorNiche?: string;
+  visualBlueprint?: ReelVisualBlueprint | null;
+}): { systemInstruction: string; prompt: string } {
+  const cleanMode = normalizeComparisonMode(params.comparisonMode);
+  const isSilent = cleanMode === 'silent_visual_vs';
+  const systemInstruction =
+    'You are a strict Visual Comparison Director & Short-Form Critic grading a SPLIT-SCREEN / COMPARISON sheet on a 100-point rubric. Penalize slow setups, missing split/green-screen geometry, vague verdicts, or lazy reaction filler. Return ONLY valid JSON.';
+
+  const prompt = [
+    `FORMAT: Split Screen / Comparison (${cleanMode.toUpperCase()}) | TARGET RUNTIME: ~${params.targetDurationSec}s`,
+    params.title ? `TITLE: ${params.title}` : '',
+    params.creatorNiche ? `CREATOR NICHE: ${params.creatorNiche}` : '',
+    params.visualBlueprint
+      ? `REFERENCE VISUAL BLUEPRINT: ~${params.visualBlueprint.shotCountEst} shots, ~${params.visualBlueprint.cutCadenceSec}s cadence, Framing: ${params.visualBlueprint.dominantFraming}, On-Screen Text: ${params.visualBlueprint.onScreenTextStyle}`
+      : '',
+    '',
+    '100-POINT SPLIT-SCREEN / COMPARISON CRITIC RUBRIC:',
+    '1. instantContrastHook (0–25): Does Beat 1 show/name BOTH sides immediately with high visual stakes?',
+    '2. splitFrameVisualClarity (0–25): Are explicit split-screen (Top/Bottom, Left/Right) or green-screen inset geometries clear and shootable across beats?',
+    '3. comparativePayoffAndVerdict (0–20): Does the comparison escalate through real differences and land an unmistakable winner/verdict (with zero lazy "whoa that\'s crazy" filler)?',
+    '4. onScreenContrastLabels (0–15): Are side-by-side labels crisp, scannable, and high-contrast?',
+    `5. pacingAndModeCompliance (0–15): ${isSilent ? 'Zero spoken text on every beat + tight visual cadence.' : 'Concise spoken commentary (~2.3 w/s) synchronized cleanly to visual comparisons.'}`,
+    '',
+    'COMPARISON BEATS JSON:',
+    JSON.stringify(
+      params.timeline.map((b, i) => ({
+        beat: i + 1,
+        label: b.section ?? b.label ?? `Beat ${i + 1}`,
+        timeSegment: b.timeSegment ?? '',
+        spokenText: b.spokenScript ?? b.spokenText ?? '',
+        cameraAndFraming: b.cameraAndFraming ?? b.visualCue ?? '',
+        actionAndLighting: b.actionAndLighting ?? '',
+        audioOrCutCue: b.audioOrCutCue ?? '',
+        onScreenText: b.onScreenText ?? '',
+        notesOrDeliverable: b.notesOrDeliverable ?? '',
+      }))
+    ),
+    '',
+    'Return ONLY JSON matching:',
+    '{ "instantContrastHook": 0-25, "splitFrameVisualClarity": 0-25, "comparativePayoffAndVerdict": 0-20, "onScreenContrastLabels": 0-15, "pacingAndModeCompliance": 0-15, "violations": [{ "beatIndex": 1, "code": "...", "severity": "high|medium|low", "issue": "...", "concreteFix": "..." }] }',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemInstruction, prompt };
+}
+
+export function buildStreetInterviewCriticPrompt(params: {
+  title?: string;
+  timeline: CriticBeatSnapshot[];
+  interviewMode: InterviewMode;
+  targetDurationSec: number;
+  creatorNiche?: string;
+  visualBlueprint?: ReelVisualBlueprint | null;
+}): { systemInstruction: string; prompt: string } {
+  const cleanMode = normalizeInterviewMode(params.interviewMode);
+  const systemInstruction =
+    'You are a strict Documentary Producer & Street Interview Critic grading an INTERVIEW / CONVERSATION SCRIPT on a 100-point rubric. Penalize cliché street intros, single-speaker monologues, robotic dialogue, or weak wrap-ups. Return ONLY valid JSON.';
+
+  const prompt = [
+    `FORMAT: Street Interview / Podcast (${cleanMode.toUpperCase()}) | TARGET RUNTIME: ~${params.targetDurationSec}s`,
+    params.title ? `TITLE: ${params.title}` : '',
+    params.creatorNiche ? `CREATOR NICHE: ${params.creatorNiche}` : '',
+    params.visualBlueprint
+      ? `REFERENCE VISUAL BLUEPRINT: ~${params.visualBlueprint.shotCountEst} shots, ~${params.visualBlueprint.cutCadenceSec}s cadence, Framing: ${params.visualBlueprint.dominantFraming}, On-Screen Text: ${params.visualBlueprint.onScreenTextStyle}`
+      : '',
+    '',
+    '100-POINT STREET INTERVIEW CRITIC RUBRIC:',
+    '1. polarizingOpenerOrTeaser (0–25): Does Beat 1 drop straight into a bold polarizing question or juicy cold-open teaser with ZERO "Excuse me sir / Today I\'m out on the streets" clichés?',
+    '2. dialogueRealismAndFollowUps (0–25): Do answers feel like real human speech paired with sharp follow-up probes in notesOrDeliverable?',
+    '3. multiSpeakerFormatting (0–20): Are at least 2 distinct uppercase speaker tags (HOST:, GUEST:) used cleanly on separate lines?',
+    '4. micAndCameraFraming (0–15): Are handheld mic passes, two-shots, or 2-cam reaction cuts clearly staged?',
+    '5. pacingAndPunchyCutoff (0–15): Does it cut hard on the strongest line/laugh without awkward thank-you wrap-ups?',
+    '',
+    'INTERVIEW BEATS JSON:',
+    JSON.stringify(
+      params.timeline.map((b, i) => ({
+        beat: i + 1,
+        label: b.section ?? b.label ?? `Beat ${i + 1}`,
+        timeSegment: b.timeSegment ?? '',
+        spokenText: b.spokenScript ?? b.spokenText ?? '',
+        cameraAndFraming: b.cameraAndFraming ?? b.visualCue ?? '',
+        actionAndLighting: b.actionAndLighting ?? '',
+        audioOrCutCue: b.audioOrCutCue ?? '',
+        onScreenText: b.onScreenText ?? '',
+        notesOrDeliverable: b.notesOrDeliverable ?? '',
+      }))
+    ),
+    '',
+    'Return ONLY JSON matching:',
+    '{ "polarizingOpenerOrTeaser": 0-25, "dialogueRealismAndFollowUps": 0-25, "multiSpeakerFormatting": 0-20, "micAndCameraFraming": 0-15, "pacingAndPunchyCutoff": 0-15, "violations": [{ "beatIndex": 1, "code": "...", "severity": "high|medium|low", "issue": "...", "concreteFix": "..." }] }',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemInstruction, prompt };
+}
+
+export function buildSkitCharacterCriticPrompt(params: {
+  title?: string;
+  timeline: CriticBeatSnapshot[];
+  skitMode: SkitMode;
+  targetDurationSec: number;
+  creatorNiche?: string;
+  visualBlueprint?: ReelVisualBlueprint | null;
+}): { systemInstruction: string; prompt: string } {
+  const cleanMode = normalizeSkitMode(params.skitMode);
+  const systemInstruction =
+    'You are a strict Comedy Sketch Showrunner & Short-Form Timing Critic grading a SKIT / CHARACTER SCRIPT on a 100-point rubric. Penalize meta setup clichés, missing character tags, unshootable staging, or over-explained punchlines. Return ONLY valid JSON.';
+
+  const prompt = [
+    `FORMAT: Skit / Character Acting (${cleanMode.toUpperCase()}) | TARGET RUNTIME: ~${params.targetDurationSec}s`,
+    params.title ? `TITLE: ${params.title}` : '',
+    params.creatorNiche ? `CREATOR NICHE: ${params.creatorNiche}` : '',
+    params.visualBlueprint
+      ? `REFERENCE VISUAL BLUEPRINT: ~${params.visualBlueprint.shotCountEst} shots, ~${params.visualBlueprint.cutCadenceSec}s cadence, Framing: ${params.visualBlueprint.dominantFraming}, On-Screen Text: ${params.visualBlueprint.onScreenTextStyle}`
+      : '',
+    '',
+    '100-POINT SKIT / CHARACTER CRITIC RUBRIC:',
+    '1. midConflictOpening (0–25): Does Beat 1 drop straight into in-character conflict with ZERO "Have you ever noticed / Here is a skit" meta intros?',
+    '2. comedicEscalationAndPunchline (0–25): Does it escalate cleanly (Setup -> Escalation -> Absurd Peak) and land a hard snap punchline cutoff?',
+    '3. characterVoiceSeparation (0–20): Are distinct character voices clearly separated (with >= 2 uppercase role tags in solo_two_roles / duo_dialogue)?',
+    '4. eyelineAndSoloShootability (0–15): Are opposite eyelines and instant 1-second wardrobe/prop cues clearly specified for effortless filming?',
+    '5. snapTimingAndAudioBeats (0–15): Are deadpan pauses, room-tone drops, and hard smash-cuts explicitly timed in audioOrCutCue?',
+    '',
+    'SKIT BEATS JSON:',
+    JSON.stringify(
+      params.timeline.map((b, i) => ({
+        beat: i + 1,
+        label: b.section ?? b.label ?? `Beat ${i + 1}`,
+        timeSegment: b.timeSegment ?? '',
+        spokenText: b.spokenScript ?? b.spokenText ?? '',
+        cameraAndFraming: b.cameraAndFraming ?? b.visualCue ?? '',
+        actionAndLighting: b.actionAndLighting ?? '',
+        audioOrCutCue: b.audioOrCutCue ?? '',
+        onScreenText: b.onScreenText ?? '',
+        notesOrDeliverable: b.notesOrDeliverable ?? '',
+      }))
+    ),
+    '',
+    'Return ONLY JSON matching:',
+    '{ "midConflictOpening": 0-25, "comedicEscalationAndPunchline": 0-25, "characterVoiceSeparation": 0-20, "eyelineAndSoloShootability": 0-15, "snapTimingAndAudioBeats": 0-15, "violations": [{ "beatIndex": 1, "code": "...", "severity": "high|medium|low", "issue": "...", "concreteFix": "..." }] }',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemInstruction, prompt };
+}
+
 export function buildDeepFormatRevisionPrompt(params: {
   adaptFormatId: VideoRadarFormatId;
   timeline: CriticBeatSnapshot[];
@@ -2629,9 +3475,17 @@ export function buildDeepFormatRevisionPrompt(params: {
               ? isSilent
                 ? 'TUTORIAL SILENT RULE: spokenText MUST be "" on EVERY SINGLE BEAT. Beat 1 MUST show a result-first contrast hook with ZERO generic intros; every step MUST have crystal-clear numbered onScreenText and demo framing.'
                 : 'TUTORIAL SPOKEN RULE: Beat 1 MUST lead with a result-first hook (ZERO "Hey guys, today I\'m going to show you"); pair crisp imperative spoken steps with exact demo framing and numbered onScreenText.'
-              : isSilent
-                ? 'LISTICLE SILENT RULE: spokenText MUST be "" on EVERY SINGLE BEAT. Deliver the EXACT promised item count with crisp numbered onScreenText badges ("1. ...", "2. ...") and zero filler transitions.'
-                : 'LISTICLE SPOKEN RULE: Deliver the EXACT promised item count with best item last, crisp numbered onScreenText badges ("1. ...", "2. ..."), distinct visual resets, and ZERO dead filler ("without further ado", "moving on to number", "last but not least").';
+              : params.adaptFormatId === 'listicle_tips'
+                ? isSilent
+                  ? 'LISTICLE SILENT RULE: spokenText MUST be "" on EVERY SINGLE BEAT. Deliver the EXACT promised item count with crisp numbered onScreenText badges ("1. ...", "2. ...") and zero filler transitions.'
+                  : 'LISTICLE SPOKEN RULE: Deliver the EXACT promised item count with best item last, crisp numbered onScreenText badges ("1. ...", "2. ..."), distinct visual resets, and ZERO dead filler ("without further ado", "moving on to number", "last but not least").'
+                : params.adaptFormatId === 'split_screen_comparison'
+                  ? isSilent
+                    ? 'SPLIT-SCREEN SILENT RULE: spokenText MUST be "" on EVERY SINGLE BEAT. Beat 1 MUST show instant A-vs-B visual contrast with explicit split-screen geometry and crisp side-by-side onScreenText labels.'
+                    : 'SPLIT-SCREEN SPOKEN RULE: Beat 1 MUST show/name both sides immediately with explicit split-screen or green-screen geometry, side-by-side labels, clear verdict, and ZERO lazy reaction filler ("whoa that\'s crazy", "look at this guys").'
+                  : params.adaptFormatId === 'street_interview'
+                    ? 'STREET INTERVIEW RULE: Drop straight into a bold polarizing question or cold-open teaser on Beat 1 (ZERO "Excuse me sir" / "Today I\'m out on the streets"). Use explicit uppercase speaker tags on separate lines across at least 2 distinct speakers (e.g., "HOST: ..." and "GUEST: ...") with natural follow-up probes and a punchy cutoff.'
+                    : 'SKIT / CHARACTER RULE: Drop straight into mid-conflict on Beat 1 (ZERO "Have you ever noticed" / "Here is a skit"). Maintain sharp comedic escalation -> snap punchline cutoff; in two-role modes use >= 2 distinct uppercase character tags on separate lines (e.g., "CLIENT: ..." and "EDITOR: ...") with opposite eyelines and 1-second prop cues.';
 
   const systemInstruction = `You are performing ONE surgical Director/Editor repair pass on a ${params.adaptFormatId} storyboard. Fix ONLY the specific beats and issues flagged by the Critic while preserving passing beats and runtime. ${formatRule} Return ONLY valid JSON.`;
 

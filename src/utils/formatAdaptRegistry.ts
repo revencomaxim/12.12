@@ -10,9 +10,12 @@ import type {
   BeforeAfterRevealMode,
   BriefReferenceReelInput,
   CinematicAudioMode,
+  ComparisonMode,
   ExpressFormatInputs,
+  InterviewMode,
   ListicleMode,
   PovStyleMode,
+  SkitMode,
   StorytellingMode,
   TutorialMode,
   VoiceoverToneMode,
@@ -43,7 +46,10 @@ export type FormatModeSelectorId =
   | 'povStyle'
   | 'storyMode'
   | 'tutorialMode'
-  | 'listMode';
+  | 'listMode'
+  | 'comparisonMode'
+  | 'interviewMode'
+  | 'skitMode';
 
 export interface FormatModeSelectorOption {
   value: string;
@@ -260,6 +266,90 @@ export const TUTORIAL_MODE_OPTIONS: readonly FormatModeSelectorOption[] = [
   },
 ];
 
+export const SPLIT_SCREEN_COMPARISON_DELIVERY_PRESETS: readonly string[] = [
+  'Top / Bottom Split Screen',
+  'Left / Right A-vs-B Comparison',
+  'Green-Screen Reaction Overlay',
+  'Silent Text-Labeled Side-by-Side',
+];
+
+export const COMPARISON_MODE_OPTIONS: readonly FormatModeSelectorOption[] = [
+  {
+    value: 'side_by_side_vs',
+    label: 'Side-by-Side (X vs Y)',
+    shortLabel: 'Side-by-Side',
+    description: 'Split-screen A-vs-B contrast with tight spoken verdict and side-by-side badges.',
+  },
+  {
+    value: 'green_screen_reaction',
+    label: 'Green-Screen Reaction',
+    shortLabel: 'Green-Screen',
+    description: 'Creator inset reacting with sharp commentary over reference footage or live clips.',
+  },
+  {
+    value: 'silent_visual_vs',
+    label: 'Silent Visual Split + Text',
+    shortLabel: 'Silent Split',
+    description: 'Zero spoken dialogue — pure side-by-side proof with crisp comparative labels.',
+  },
+];
+
+export const STREET_INTERVIEW_DELIVERY_PRESETS: readonly string[] = [
+  'Public Street Mic Rapid-Fire',
+  '2-Person Walk & Talk Mic\'d',
+  'Over-the-Shoulder 2-Cam Podcast',
+  'Single-Mic Handheld Q&A',
+];
+
+export const INTERVIEW_MODE_OPTIONS: readonly FormatModeSelectorOption[] = [
+  {
+    value: 'street_rapid_fire',
+    label: 'Street Rapid-Fire',
+    shortLabel: 'Street Q&A',
+    description: 'Polarizing cold-open street question with quick mic passes and punchy reactions.',
+  },
+  {
+    value: 'two_person_convo',
+    label: '2-Person Mic\'d Convo',
+    shortLabel: '2-Person Convo',
+    description: 'Candid two-speaker dialogue with back-and-forth follow-up probes and pushback.',
+  },
+  {
+    value: 'podcast_clip',
+    label: 'Podcast / Sit-Down Clip',
+    shortLabel: 'Podcast Clip',
+    description: 'High-tension two-cam sit-down clip opening mid-debate with crisp speaker cuts.',
+  },
+];
+
+export const SKIT_CHARACTER_DELIVERY_PRESETS: readonly string[] = [
+  'Solo 2-Role Opposite Eyelines',
+  'Single-Character Direct POV',
+  '2-Person Rapid Back-and-Forth',
+  'Escalating Rule-of-3 Comedy Sketch',
+];
+
+export const SKIT_MODE_OPTIONS: readonly FormatModeSelectorOption[] = [
+  {
+    value: 'solo_two_roles',
+    label: 'Solo Creator (2 Roles)',
+    shortLabel: 'Solo 2-Role',
+    description: 'One creator playing both characters using opposite eyelines and instant prop cues.',
+  },
+  {
+    value: 'pov_character_rant',
+    label: 'Single Character POV',
+    shortLabel: 'Character POV',
+    description: 'One distinct character speaking straight to camera with escalating comedic beats.',
+  },
+  {
+    value: 'duo_dialogue',
+    label: '2-Person Sketch',
+    shortLabel: '2-Person Skit',
+    description: 'Two actors trading rapid-fire lines with clean shot/reverse-shot punchline timing.',
+  },
+];
+
 export const LISTICLE_TIPS_DELIVERY_PRESETS: readonly string[] = [
   'Fast-Cut Numbered B-Roll',
   'Punchy Jump-Cut to Camera',
@@ -457,6 +547,7 @@ export const FORMAT_ADAPT_REGISTRY: Record<VideoRadarFormatId, FormatAdaptProfil
     deliveryPresets: POV_DAY_IN_LIFE_DELIVERY_PRESETS,
   },
 
+  // SPRINT C4 FINAL FORMAT PACK 3 — SPLIT SCREEN / COMPARISON
   split_screen_comparison: {
     id: 'split_screen_comparison',
     displayLabel: 'Split Screen / Comparison',
@@ -464,51 +555,54 @@ export const FORMAT_ADAPT_REGISTRY: Record<VideoRadarFormatId, FormatAdaptProfil
     deliverableType: 'hybrid_storyboard',
     defaultProductionFormat: 'hybrid',
     defaultAgentFormat: 'hybrid',
-    ctaVerb: 'Adapt Script',
-    settingsFormatSummary: 'Split-Screen Comparison',
+    ctaVerb: 'Build Comparison',
+    settingsFormatSummary: 'Split-Screen / Reaction Sheet',
     primaryField: {
-      label: 'What two options, methods, or setups are you comparing side-by-side?',
-      placeholder: 'e.g., $200 prime lens vs $2,000 zoom in harsh afternoon light...',
+      label: 'What two things are you comparing (or reacting to)?',
+      placeholder: 'e.g. €0 daylight window setup vs €150 studio key light at dusk',
       helperChipsStrategy: 'comparison_angle',
     },
     secondaryField: {
       label: 'The surprising winner or clear takeaway (optional)',
-      placeholder: 'e.g., The cheaper lens won once we added negative fill...',
+      placeholder: 'e.g. Zero-budget window light beats the rig once you add negative fill',
       optional: true,
     },
-    deliveryPresets: [
-      'Split Screen A vs B + VO',
-      'Talking Head + Side-by-Side Cutaways',
-      'Visual Comparison + Text Callouts',
-      'Green Screen Reaction + Clips',
-    ],
+    modeSelector: {
+      id: 'comparisonMode',
+      label: 'Comparison style',
+      defaultValue: 'side_by_side_vs',
+      options: COMPARISON_MODE_OPTIONS,
+    },
+    deliveryPresets: SPLIT_SCREEN_COMPARISON_DELIVERY_PRESETS,
   },
 
+  // SPRINT C4 FINAL FORMAT PACK 3 — STREET INTERVIEW / PODCAST
   street_interview: {
     id: 'street_interview',
     displayLabel: 'Street Interview / Podcast',
     shortLabel: 'Interview',
     deliverableType: 'dual_role_script',
-    defaultProductionFormat: 'talking_head',
-    defaultAgentFormat: 'talking_head',
-    ctaVerb: 'Adapt Script',
-    settingsFormatSummary: 'Interview / Q&A',
+    defaultProductionFormat: 'hybrid',
+    defaultAgentFormat: 'hybrid',
+    ctaVerb: 'Build Interview Guide',
+    settingsFormatSummary: 'Interview / Conversation Sheet',
     primaryField: {
       label: 'What bold question or debate are you putting in front of guests?',
-      placeholder: 'e.g., Asking working filmmakers the biggest gear purchase they regret...',
+      placeholder: 'e.g. Asking street photographers which expensive lens they regret buying most',
       helperChipsStrategy: 'interview_question',
     },
     secondaryField: {
-      label: 'Follow-up twist or strongest counterpoint to probe (optional)',
-      placeholder: 'e.g., Ask them what they would shoot on if starting with $500 today...',
+      label: 'Guest vibe, setting, or follow-up twist (optional)',
+      placeholder: 'e.g. Ask what single kit they would pick starting with €500 today',
       optional: true,
     },
-    deliveryPresets: [
-      'Street Vox Pop (Clip-On Mic)',
-      '2-Cam Podcast Clip',
-      'Creator Q&A Rapid Fire',
-      'Seated Interview + Cutaways',
-    ],
+    modeSelector: {
+      id: 'interviewMode',
+      label: 'Interview style',
+      defaultValue: 'street_rapid_fire',
+      options: INTERVIEW_MODE_OPTIONS,
+    },
+    deliveryPresets: STREET_INTERVIEW_DELIVERY_PRESETS,
   },
 
   // SPRINT C3 DEEP FORMAT PACK 2 — LISTICLE / RAPID TIPS
@@ -540,31 +634,33 @@ export const FORMAT_ADAPT_REGISTRY: Record<VideoRadarFormatId, FormatAdaptProfil
     deliveryPresets: LISTICLE_TIPS_DELIVERY_PRESETS,
   },
 
+  // SPRINT C4 FINAL FORMAT PACK 3 — SKIT / CHARACTER ACTING
   skit_character: {
     id: 'skit_character',
     displayLabel: 'Skit / Character Acting',
     shortLabel: 'Skit / Character',
     deliverableType: 'dual_role_script',
-    defaultProductionFormat: 'talking_head',
-    defaultAgentFormat: 'talking_head',
-    ctaVerb: 'Adapt Script',
-    settingsFormatSummary: 'Character Skit',
+    defaultProductionFormat: 'hybrid',
+    defaultAgentFormat: 'hybrid',
+    ctaVerb: 'Build Skit Script',
+    settingsFormatSummary: 'Multi-Role Skit Script',
     primaryField: {
       label: 'What relatable niche tension or two-character scenario are you acting out?',
-      placeholder: 'e.g., Client asking for "just one tiny revision" vs exhausted editor...',
+      placeholder: 'e.g. Client asking for "one tiny quick edit" vs sleep-deprived editor at 11pm',
       helperChipsStrategy: 'skit_premise',
     },
     secondaryField: {
-      label: 'The punchline or escalation beat at the end (optional)',
-      placeholder: 'e.g., Client ends up picking Version 1 anyway...',
+      label: 'The two roles or punchline twist at the end (optional)',
+      placeholder: 'e.g. CLIENT vs EDITOR — client ends up picking Version 1 anyway',
       optional: true,
     },
-    deliveryPresets: [
-      '2-Role Shot / Reverse-Shot Skit',
-      'Single-Actor Character Monologue',
-      'Over-the-Shoulder Office Skit',
-      'Deadpan Cutaway Sketch',
-    ],
+    modeSelector: {
+      id: 'skitMode',
+      label: 'Skit setup',
+      defaultValue: 'solo_two_roles',
+      options: SKIT_MODE_OPTIONS,
+    },
+    deliveryPresets: SKIT_CHARACTER_DELIVERY_PRESETS,
   },
 
   // SPRINT C2 DEEP FORMAT PACK 1 — BEFORE / AFTER TRANSFORMATION
@@ -678,15 +774,49 @@ export function normalizeListicleMode(raw?: unknown): ListicleMode {
   return 'rapid_spoken_broll';
 }
 
+export function normalizeComparisonMode(raw?: unknown): ComparisonMode {
+  const val = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (val === 'green_screen_reaction' || val === 'silent_visual_vs' || val === 'side_by_side_vs') {
+    return val;
+  }
+  return 'side_by_side_vs';
+}
+
+export function normalizeInterviewMode(raw?: unknown): InterviewMode {
+  const val = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (val === 'two_person_convo' || val === 'podcast_clip' || val === 'street_rapid_fire') {
+    return val;
+  }
+  return 'street_rapid_fire';
+}
+
+export function normalizeSkitMode(raw?: unknown): SkitMode {
+  const val = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (val === 'pov_character_rant' || val === 'duo_dialogue' || val === 'solo_two_roles') {
+    return val;
+  }
+  return 'solo_two_roles';
+}
+
 /**
- * Dynamically resolves deliverableType taking mode selectors into account:
- * - `cinematic_broll`: always `'shot_list'`
- * - `voiceover_broll`: always `'hybrid_storyboard'`
+ * Dynamically resolves deliverableType taking mode selectors into account across all 11 formats:
+ * - `talking_head`: `'spoken_script'`
+ * - `cinematic_broll`: `'shot_list'`
+ * - `voiceover_broll`: `'hybrid_storyboard'`
  * - `before_after`: `'hybrid_storyboard'` for `narrated_vo`, `'shot_list'` for `visual_reveal` / `split_comparison`
  * - `pov_day_in_life`: `'hybrid_storyboard'` for `candid_vo`, `'shot_list'` for `asmr_text` / `pov_action`
- * - `storytelling_minidoc`: always `'hybrid_storyboard'`
+ * - `storytelling_minidoc`: `'hybrid_storyboard'`
  * - `tutorial_breakdown`: `'shot_list'` for `silent_text_demo`, `'hybrid_storyboard'` for `step_by_step_vo` / `camera_demo`
  * - `listicle_tips`: `'shot_list'` for `text_over_visuals`, `'hybrid_storyboard'` for `rapid_spoken_broll` / `punchy_camera_list`
+ * - `split_screen_comparison`: `'shot_list'` for `silent_visual_vs`, `'hybrid_storyboard'` for `side_by_side_vs` / `green_screen_reaction`
+ * - `street_interview`: `'dual_role_script'`
+ * - `skit_character`: `'hybrid_storyboard'` for `pov_character_rant`, `'dual_role_script'` for `solo_two_roles` / `duo_dialogue`
  */
 export function resolveFormatDeliverableType(
   formatId?: string | null,
@@ -715,6 +845,19 @@ export function resolveFormatDeliverableType(
     return normalizeListicleMode(formatInputs?.listMode) === 'text_over_visuals'
       ? 'shot_list'
       : 'hybrid_storyboard';
+  }
+  if (profile.id === 'split_screen_comparison') {
+    return normalizeComparisonMode(formatInputs?.comparisonMode) === 'silent_visual_vs'
+      ? 'shot_list'
+      : 'hybrid_storyboard';
+  }
+  if (profile.id === 'street_interview') {
+    return 'dual_role_script';
+  }
+  if (profile.id === 'skit_character') {
+    return normalizeSkitMode(formatInputs?.skitMode) === 'pov_character_rant'
+      ? 'hybrid_storyboard'
+      : 'dual_role_script';
   }
   return profile.deliverableType;
 }
@@ -745,6 +888,9 @@ export function isSilentShotListMode(
   if (formatId === 'listicle_tips') {
     return normalizeListicleMode(formatInputs?.listMode) === 'text_over_visuals';
   }
+  if (formatId === 'split_screen_comparison') {
+    return normalizeComparisonMode(formatInputs?.comparisonMode) === 'silent_visual_vs';
+  }
   return false;
 }
 
@@ -756,7 +902,10 @@ export function isDeepVisualAdaptFormatId(formatId?: string | null): boolean {
     formatId === 'pov_day_in_life' ||
     formatId === 'storytelling_minidoc' ||
     formatId === 'tutorial_breakdown' ||
-    formatId === 'listicle_tips'
+    formatId === 'listicle_tips' ||
+    formatId === 'split_screen_comparison' ||
+    formatId === 'street_interview' ||
+    formatId === 'skit_character'
   );
 }
 
@@ -1025,6 +1174,51 @@ export function buildFormatPlaceholderChips(
       `3 ${p1} mistakes ruining your results right now`,
       `4 ${p2} rules I follow on every single project`,
       `3 quick ${p3} swaps for an instant quality jump`,
+    ].map((t) => clampSceneChip(t, 54));
+  }
+
+  if (formatId === 'split_screen_comparison') {
+    if (!p1) {
+      return [
+        'Zero-budget setup vs pro studio gear side by side',
+        'Beginner mistake vs pro fix tested in real time',
+        'Reacting to viral advice vs what actually works',
+      ];
+    }
+    return [
+      `Zero-budget ${p1} vs expensive setup side by side`,
+      `Amateur ${p2} habit vs pro tweak in real time`,
+      `Viral ${p3} hack vs my honest real-world test`,
+    ].map((t) => clampSceneChip(t, 54));
+  }
+
+  if (formatId === 'street_interview') {
+    if (!p1) {
+      return [
+        'Asking pros the one popular habit they ditched',
+        'What beginners waste money on first in our field',
+        'Unpopular opinion most people are afraid to admit',
+      ];
+    }
+    return [
+      `Asking pros their biggest ${p1} gear regret`,
+      `Unpopular ${p2} opinion strangers actually agree on`,
+      `What ${p3} myth wastes beginners the most time`,
+    ].map((t) => clampSceneChip(t, 54));
+  }
+
+  if (formatId === 'skit_character') {
+    if (!p1) {
+      return [
+        'Client asking for one tiny tweak vs tired creator',
+        'Day 1 beginner mindset vs year 3 realistic self',
+        'Perfectionist brain vs shipping on a tight deadline',
+      ];
+    }
+    return [
+      `Client vs creator over one tiny ${p1} revision`,
+      `Beginner me vs experienced me doing ${p2} work`,
+      `My perfectionist brain vs my ${p3} deadline self`,
     ].map((t) => clampSceneChip(t, 54));
   }
 

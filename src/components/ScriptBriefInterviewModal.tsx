@@ -45,6 +45,7 @@ import type {
   BriefScriptConcept,
   BriefSparksResponse,
   CinematicAudioMode,
+  ComparisonMode,
   CompileStructureResponse,
   DeliveryToneKey,
   DifficultyLevelKey,
@@ -53,11 +54,13 @@ import type {
   FootageRealityKey,
   GenerateBriefConceptsResponse,
   HookSelectionMode,
+  InterviewMode,
   ListicleMode,
   PovStyleMode,
   ReferenceAnalysisDepth,
   ScriptBriefMode,
   SelectedHookBankItem,
+  SkitMode,
   SlotSuggestionsResponse,
   StoryAngleKey,
   StorytellingMode,
@@ -2048,7 +2051,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 ? 'express_adapt_tutorial_breakdown'
                 : expressAdaptFormatId === 'listicle_tips'
                   ? 'express_adapt_listicle_tips'
-                  : 'express_adapt';
+                  : expressAdaptFormatId === 'split_screen_comparison'
+                    ? 'express_adapt_split_screen_comparison'
+                    : expressAdaptFormatId === 'street_interview'
+                      ? 'express_adapt_street_interview'
+                      : expressAdaptFormatId === 'skit_character'
+                        ? 'express_adapt_skit_character'
+                        : 'express_adapt';
 
   const handleSelectExpressAdaptFormat = useCallback((nextFormatId: VideoRadarFormatId) => {
     const nextProfile = getFormatAdaptProfile(nextFormatId);
@@ -2231,7 +2240,25 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
                           listMode: expressFormatModeValue as ListicleMode,
                         }
-                      : undefined;
+                      : expressAdaptFormatId === 'split_screen_comparison'
+                        ? {
+                            primaryInput: cleanTopic,
+                            ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                            comparisonMode: expressFormatModeValue as ComparisonMode,
+                          }
+                        : expressAdaptFormatId === 'street_interview'
+                          ? {
+                              primaryInput: cleanTopic,
+                              ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                              interviewMode: expressFormatModeValue as InterviewMode,
+                            }
+                          : expressAdaptFormatId === 'skit_character'
+                            ? {
+                                primaryInput: cleanTopic,
+                                ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                                skitMode: expressFormatModeValue as SkitMode,
+                              }
+                            : undefined;
 
       const payload = buildExpressAdaptRequestPayload({
         profileId,
@@ -5841,7 +5868,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             data-testid="express-adapt-submit-btn"
             disabled={!isExpressSubmitReady}
             aria-disabled={!isExpressSubmitReady}
-            className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-sm font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#E5D5C0] disabled:border disabled:border-[#4A3B2B] disabled:cursor-not-allowed whitespace-nowrap"
+            className={`group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl text-sm font-bold whitespace-nowrap transition-none ${
+              isExpressSubmitReady
+                ? 'bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] border border-transparent cursor-pointer'
+                : 'bg-[#231E18] text-[#E5D5C0] border border-[#4A3B2B] cursor-not-allowed'
+            }`}
           >
             {isGenerating ? (
               <>
@@ -5861,7 +5892,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               ? 'Building Tutorial...'
                               : expressAdaptFormatId === 'listicle_tips'
                                 ? 'Building Listicle...'
-                                : 'Adapting Script...'}
+                                : expressAdaptFormatId === 'split_screen_comparison'
+                                  ? 'Building Comparison...'
+                                  : expressAdaptFormatId === 'street_interview'
+                                    ? 'Building Interview Guide...'
+                                    : expressAdaptFormatId === 'skit_character'
+                                      ? 'Building Skit Script...'
+                                      : 'Adapting Script...'}
                 </span>
               </>
             ) : (
@@ -5869,7 +5906,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 <span>{expressAdaptProfile.ctaVerb}</span>
                 <span
                   data-testid="express-adapt-credit-badge"
-                  className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold bg-black/20 text-[#070B0E] group-disabled:bg-white/[0.14] group-disabled:text-[#F5E6D3] tabular-nums"
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                    isExpressSubmitReady
+                      ? 'bg-black/20 text-[#070B0E]'
+                      : 'bg-white/[0.14] text-[#F5E6D3]'
+                  }`}
                 >
                   {expressBreakdownCreditEligible ? '3 cr' : '5 cr'}
                 </span>

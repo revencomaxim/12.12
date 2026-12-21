@@ -8,7 +8,10 @@ import {
   FORMAT_ADAPT_REGISTRY,
   LISTICLE_TIPS_DELIVERY_PRESETS,
   POV_DAY_IN_LIFE_DELIVERY_PRESETS,
+  SKIT_CHARACTER_DELIVERY_PRESETS,
+  SPLIT_SCREEN_COMPARISON_DELIVERY_PRESETS,
   STORYTELLING_MINIDOC_DELIVERY_PRESETS,
+  STREET_INTERVIEW_DELIVERY_PRESETS,
   TALKING_HEAD_DELIVERY_PRESETS,
   TUTORIAL_BREAKDOWN_DELIVERY_PRESETS,
   VOICEOVER_BROLL_DELIVERY_PRESETS,
@@ -20,8 +23,11 @@ import {
   isSilentShotListMode,
   normalizeBeforeAfterRevealMode,
   normalizeCinematicAudioMode,
+  normalizeComparisonMode,
+  normalizeInterviewMode,
   normalizeListicleMode,
   normalizePovStyleMode,
+  normalizeSkitMode,
   normalizeStorytellingMode,
   normalizeTutorialMode,
   normalizeVoiceoverToneMode,
@@ -43,13 +49,19 @@ import {
   normalizeGeneratedScriptForStudio,
 } from './scriptBriefModalUtils.ts';
 import {
+  extractUniqueDialogueSpeakers,
+  formatDualRoleScriptCopyText,
   formatHybridStoryboardCopyText,
   formatShotListCopyText,
+  getDualRoleScriptBadgeLabel,
   getHybridStoryboardBadgeLabel,
+  getShotListBadgeLabel,
   isScriptDraftEmpty,
   isShotListScript,
+  parseDialogueSpeakerLines,
   resolveStudioCanvasMode,
 } from './scriptStudioUtils.ts';
+import { GENERATION_FLOWS, type GenerationFlowKind } from './generationStepsModel.ts';
 import type { ScriptBlueprint } from '../types/script.ts';
 
 test('FORMAT_ADAPT_REGISTRY covers all 11 canonical VideoRadarFormatIds', () => {
@@ -779,5 +791,385 @@ test('Sprint C3 Studio canvas routing and getHybridStoryboardBadgeLabel assign c
   });
   assert.equal(getHybridStoryboardBadgeLabel(voDefault), 'VO + B-Roll Storyboard');
 });
+
+// =============================================================================
+// SPRINT C4 — FINAL FORMAT PACK 3 (`split_screen_comparison`, `street_interview`, `skit_character`)
+// + FULL 11-OF-11 FORMAT REGISTRY META-TEST
+// =============================================================================
+
+test('Sprint C4 profiles (split_screen_comparison, street_interview, skit_character) define exact CTAs, intake labels, 3-pill mode selectors, and 4 delivery presets', () => {
+  const split = getFormatAdaptProfile('split_screen_comparison');
+  assert.equal(split.deliverableType, 'hybrid_storyboard');
+  assert.equal(split.ctaVerb, 'Build Comparison');
+  assert.equal(split.primaryField.label, 'What two things are you comparing (or reacting to)?');
+  assert.equal(split.secondaryField.label, 'The surprising winner or clear takeaway (optional)');
+  assert.equal(split.modeSelector?.id, 'comparisonMode');
+  assert.equal(split.modeSelector?.defaultValue, 'side_by_side_vs');
+  assert.deepEqual(
+    split.modeSelector?.options.map((o) => o.value),
+    ['side_by_side_vs', 'green_screen_reaction', 'silent_visual_vs']
+  );
+  assert.equal(SPLIT_SCREEN_COMPARISON_DELIVERY_PRESETS.length, 4);
+
+  const interview = getFormatAdaptProfile('street_interview');
+  assert.equal(interview.deliverableType, 'dual_role_script');
+  assert.equal(interview.ctaVerb, 'Build Interview Guide');
+  assert.equal(
+    interview.primaryField.label,
+    'What bold question or debate are you putting in front of guests?'
+  );
+  assert.equal(interview.secondaryField.label, 'Guest vibe, setting, or follow-up twist (optional)');
+  assert.equal(interview.modeSelector?.id, 'interviewMode');
+  assert.equal(interview.modeSelector?.defaultValue, 'street_rapid_fire');
+  assert.deepEqual(
+    interview.modeSelector?.options.map((o) => o.value),
+    ['street_rapid_fire', 'two_person_convo', 'podcast_clip']
+  );
+  assert.equal(STREET_INTERVIEW_DELIVERY_PRESETS.length, 4);
+
+  const skit = getFormatAdaptProfile('skit_character');
+  assert.equal(skit.deliverableType, 'dual_role_script');
+  assert.equal(skit.ctaVerb, 'Build Skit Script');
+  assert.equal(
+    skit.primaryField.label,
+    'What relatable niche tension or two-character scenario are you acting out?'
+  );
+  assert.equal(
+    skit.secondaryField.label,
+    'The two roles or punchline twist at the end (optional)'
+  );
+  assert.equal(skit.modeSelector?.id, 'skitMode');
+  assert.equal(skit.modeSelector?.defaultValue, 'solo_two_roles');
+  assert.deepEqual(
+    skit.modeSelector?.options.map((o) => o.value),
+    ['solo_two_roles', 'pov_character_rant', 'duo_dialogue']
+  );
+  assert.equal(SKIT_CHARACTER_DELIVERY_PRESETS.length, 4);
+
+  assert.equal(normalizeComparisonMode('silent_visual_vs'), 'silent_visual_vs');
+  assert.equal(normalizeComparisonMode('invalid'), 'side_by_side_vs');
+  assert.equal(normalizeInterviewMode('podcast_clip'), 'podcast_clip');
+  assert.equal(normalizeInterviewMode('invalid'), 'street_rapid_fire');
+  assert.equal(normalizeSkitMode('pov_character_rant'), 'pov_character_rant');
+  assert.equal(normalizeSkitMode('invalid'), 'solo_two_roles');
+});
+
+test('Sprint C4 dynamic deliverables, silent comparison detection, and buildExpressAdaptRequestPayload forwarding work cleanly', () => {
+  assert.equal(isDeepVisualAdaptFormatId('split_screen_comparison'), true);
+  assert.equal(isDeepVisualAdaptFormatId('street_interview'), true);
+  assert.equal(isDeepVisualAdaptFormatId('skit_character'), true);
+
+  assert.equal(
+    resolveFormatDeliverableType('split_screen_comparison', { comparisonMode: 'side_by_side_vs' }),
+    'hybrid_storyboard'
+  );
+  assert.equal(
+    resolveFormatDeliverableType('split_screen_comparison', {
+      comparisonMode: 'green_screen_reaction',
+    }),
+    'hybrid_storyboard'
+  );
+  assert.equal(
+    resolveFormatDeliverableType('split_screen_comparison', { comparisonMode: 'silent_visual_vs' }),
+    'shot_list'
+  );
+  assert.equal(
+    isSilentShotListMode('split_screen_comparison', { comparisonMode: 'silent_visual_vs' }),
+    true
+  );
+  assert.equal(
+    isSilentShotListMode('split_screen_comparison', { comparisonMode: 'side_by_side_vs' }),
+    false
+  );
+
+  assert.equal(
+    resolveFormatDeliverableType('street_interview', { interviewMode: 'street_rapid_fire' }),
+    'dual_role_script'
+  );
+  assert.equal(
+    resolveFormatDeliverableType('street_interview', { interviewMode: 'podcast_clip' }),
+    'dual_role_script'
+  );
+
+  assert.equal(
+    resolveFormatDeliverableType('skit_character', { skitMode: 'solo_two_roles' }),
+    'dual_role_script'
+  );
+  assert.equal(
+    resolveFormatDeliverableType('skit_character', { skitMode: 'duo_dialogue' }),
+    'dual_role_script'
+  );
+  assert.equal(
+    resolveFormatDeliverableType('skit_character', { skitMode: 'pov_character_rant' }),
+    'hybrid_storyboard'
+  );
+
+  const payload = buildExpressAdaptRequestPayload({
+    profileId: 'default',
+    referenceReel: {
+      shortcode: 'SKIT004',
+      creatorHandle: 'comedy_director',
+      caption: 'Client revision nightmare',
+      transcript: '',
+      durationSec: 26,
+    },
+    topic: 'Client asking for one tiny tweak vs exhausted editor',
+    optionalProof: 'CLIENT vs EDITOR — picks Version 1',
+    durationSelection: 'match_reel',
+    inheritedDurationSec: 26,
+    durationSource: 'default',
+    deliveryFormat: 'Solo 2-Role Opposite Eyelines',
+    videoGoal: 'Match Reference',
+    adaptFormatId: 'skit_character',
+    formatInputs: {
+      primaryInput: 'Client asking for one tiny tweak vs exhausted editor',
+      secondaryInput: 'CLIENT vs EDITOR — picks Version 1',
+      skitMode: 'solo_two_roles',
+    },
+  });
+  assert.equal(payload.adaptFormatId, 'skit_character');
+  assert.equal(
+    (payload.formatInputs as Record<string, unknown> | undefined)?.skitMode,
+    'solo_two_roles'
+  );
+});
+
+test('Sprint C4 dual_role_script Studio routing, contextual badges, speaker tag parsing, and copy text work cleanly', () => {
+  const mkScript = (overrides: Partial<ScriptBlueprint>): ScriptBlueprint => ({
+    id: 'script-c4-ui',
+    title: 'Client Revision Loop',
+    subtitle: 'Dialogue Script',
+    category: 'Filmmaking',
+    goal: 'Land relatable editing comedy',
+    format: 'hybrid',
+    productionFormat: 'hybrid',
+    targetLength: '~25s',
+    targetDurationSeconds: 25,
+    dayNumber: 1,
+    seriesTotal: 1,
+    caption: 'Every single time.',
+    studioSetup: { framingAndLighting: 'Tripod lock-off', bRollNeeded: 'Laptop screen' },
+    createdAt: '2026-12-21T00:00:00.000Z',
+    updatedAt: '2026-12-21T00:00:00.000Z',
+    timeline: [
+      {
+        id: 'd1',
+        timeSegment: '0:00–0:07',
+        section: '01 — Mid-Conflict Opening',
+        visualCue: 'Role A right / Role B left',
+        cameraAndFraming: 'Locked tripod — CLIENT camera-right, EDITOR camera-left',
+        actionAndLighting: 'Sunglasses for Client, hoodie for Editor under desk lamp',
+        audioOrCutCue: '0.5s deadpan silence -> hard cut',
+        onScreenText: '11:47 PM — FINAL_V7.MP4',
+        spokenScript:
+          'CLIENT: Love it, just one tiny tweak before morning.\nEDITOR: You said tiny on version three.',
+        notesOrDeliverable: 'Batch-film all Client lines first, then swap hoodie for Editor',
+      },
+    ],
+    ...overrides,
+  });
+
+  const interviewScript = mkScript({
+    creativeBrief: {
+      mode: 'adapt_reference',
+      adaptFormatId: 'street_interview',
+      formatInputs: { interviewMode: 'street_rapid_fire' },
+      answers: {},
+      targetDurationSec: 35,
+      shootStyle: 'Public Street Mic Rapid-Fire',
+      generatedAt: '2026-12-21T00:00:00.000Z',
+    },
+    timeline: [
+      {
+        id: 'i1',
+        timeSegment: '0:00–0:08',
+        section: '01 — Cold-Open Question',
+        visualCue: 'Handheld street two-shot',
+        spokenScript:
+          'HOST: Which expensive lens sits in your closet untouched?\nGUEST: My €2,400 cinema zoom. Too heavy to ever pack.',
+        onScreenText: 'BIGGEST GEAR REGRET?',
+      },
+    ],
+  });
+  assert.equal(resolveStudioCanvasMode(interviewScript), 'dual_role_script');
+  assert.equal(getDualRoleScriptBadgeLabel(interviewScript), 'Interview / Conversation Sheet');
+  assert.deepEqual(extractUniqueDialogueSpeakers(interviewScript.timeline), ['HOST', 'GUEST']);
+
+  const skitSolo = mkScript({
+    creativeBrief: {
+      mode: 'adapt_reference',
+      adaptFormatId: 'skit_character',
+      formatInputs: { skitMode: 'solo_two_roles' },
+      answers: {},
+      targetDurationSec: 20,
+      shootStyle: 'Solo 2-Role Opposite Eyelines',
+      generatedAt: '2026-12-21T00:00:00.000Z',
+    },
+  });
+  assert.equal(resolveStudioCanvasMode(skitSolo), 'dual_role_script');
+  assert.equal(getDualRoleScriptBadgeLabel(skitSolo), 'Multi-Role Skit Script');
+  assert.deepEqual(extractUniqueDialogueSpeakers(skitSolo.timeline), ['CLIENT', 'EDITOR']);
+
+  const skitPov = mkScript({
+    creativeBrief: {
+      mode: 'adapt_reference',
+      adaptFormatId: 'skit_character',
+      formatInputs: { skitMode: 'pov_character_rant' },
+      answers: {},
+      targetDurationSec: 20,
+      shootStyle: 'Single-Character Direct POV',
+      generatedAt: '2026-12-21T00:00:00.000Z',
+    },
+  });
+  assert.equal(resolveStudioCanvasMode(skitPov), 'hybrid_storyboard');
+  assert.equal(getHybridStoryboardBadgeLabel(skitPov), 'Character POV Storyboard');
+
+  const splitSpoken = mkScript({
+    creativeBrief: {
+      mode: 'adapt_reference',
+      adaptFormatId: 'split_screen_comparison',
+      formatInputs: { comparisonMode: 'side_by_side_vs' },
+      answers: {},
+      targetDurationSec: 20,
+      shootStyle: 'Left / Right A-vs-B Comparison',
+      generatedAt: '2026-12-21T00:00:00.000Z',
+    },
+  });
+  assert.equal(resolveStudioCanvasMode(splitSpoken), 'hybrid_storyboard');
+  assert.equal(getHybridStoryboardBadgeLabel(splitSpoken), 'Split-Screen / Reaction Sheet');
+
+  const splitSilent = mkScript({
+    format: 'cinematic_shot_list',
+    productionFormat: 'text_over_broll',
+    creativeBrief: {
+      mode: 'adapt_reference',
+      adaptFormatId: 'split_screen_comparison',
+      formatInputs: { comparisonMode: 'silent_visual_vs' },
+      answers: {},
+      targetDurationSec: 20,
+      shootStyle: 'Silent Text-Labeled Side-by-Side',
+      generatedAt: '2026-12-21T00:00:00.000Z',
+    },
+  });
+  assert.equal(resolveStudioCanvasMode(splitSilent), 'shot_list');
+  assert.equal(getShotListBadgeLabel(splitSilent), 'Silent Split-Screen Shot List');
+
+  // Inline speaker turns also parse cleanly
+  const inlineParsed = parseDialogueSpeakerLines('HOST: Worth it? GUEST: Not even close.');
+  assert.deepEqual(inlineParsed, [
+    { speaker: 'HOST', text: 'Worth it?' },
+    { speaker: 'GUEST', text: 'Not even close.' },
+  ]);
+
+  const copied = formatDualRoleScriptCopyText(skitSolo);
+  assert.match(copied, /Client Revision Loop — MULTI-ROLE SKIT SCRIPT/);
+  assert.match(copied, /CLIENT: Love it, just one tiny tweak/);
+  assert.match(copied, /EDITOR: You said tiny on version three/);
+  assert.match(copied, /Camera \/ Eyeline: Locked tripod/);
+});
+
+test('FULL 11-OF-11 CLIENT FORMAT REGISTRY META-TEST: every canonical format has director-grade profile, DNA chips, progress flow, and valid Studio mode', () => {
+  const pillars = ['Color Grading', 'Street Filmmaking', 'Solo Studio Craft'];
+  const flowByFormat: Record<VideoRadarFormatId, GenerationFlowKind> = {
+    talking_head: 'express_adapt',
+    cinematic_broll: 'express_adapt_shot_list',
+    voiceover_broll: 'express_adapt_voiceover_broll',
+    before_after: 'express_adapt_before_after',
+    pov_day_in_life: 'express_adapt_pov_day_in_life',
+    storytelling_minidoc: 'express_adapt_storytelling_minidoc',
+    tutorial_breakdown: 'express_adapt_tutorial_breakdown',
+    listicle_tips: 'express_adapt_listicle_tips',
+    split_screen_comparison: 'express_adapt_split_screen_comparison',
+    street_interview: 'express_adapt_street_interview',
+    skit_character: 'express_adapt_skit_character',
+  };
+
+  assert.equal(VIDEO_RADAR_FORMATS.length, 11);
+
+  for (const fmt of VIDEO_RADAR_FORMATS) {
+    const profile = getFormatAdaptProfile(fmt.id);
+    assert.equal(profile.id, fmt.id);
+    assert.equal(profile.deliveryPresets.length, 4, `Expected 4 delivery presets for ${fmt.id}`);
+
+    if (fmt.id === 'talking_head') {
+      assert.equal(profile.ctaVerb, 'Adapt Script');
+      assert.equal(profile.modeSelector, undefined);
+      assert.equal(isDeepVisualAdaptFormatId(fmt.id), false);
+    } else {
+      assert.notEqual(
+        profile.ctaVerb,
+        'Adapt Script',
+        `Format ${fmt.id} should no longer use baseline CTA "Adapt Script"`
+      );
+      assert.ok(profile.modeSelector, `Format ${fmt.id} must define a 3-pill modeSelector`);
+      assert.equal(
+        profile.modeSelector.options.length,
+        3,
+        `Format ${fmt.id} modeSelector must have 3 options`
+      );
+      assert.equal(
+        isDeepVisualAdaptFormatId(fmt.id),
+        true,
+        `Format ${fmt.id} must be routed through deep visual/format pipeline`
+      );
+    }
+
+    // DNA placeholder chips check (3 concise chips <= 55 chars, zero "+")
+    const chips = buildExpressTopicPlaceholderChips({ contentPillars: pillars }, null, fmt.id);
+    assert.equal(chips.length, 3, `Expected 3 placeholder chips for ${fmt.id}`);
+    for (const chip of chips) {
+      assert.ok(chip.length > 0 && chip.length <= 55, `Chip too long for ${fmt.id}: "${chip}"`);
+      assert.equal(chip.includes('+'), false, `Chip has "+" for ${fmt.id}: "${chip}"`);
+    }
+
+    // Calibrated generation progress flow exists
+    const flow = GENERATION_FLOWS[flowByFormat[fmt.id]];
+    assert.ok(flow, `Missing generation progress flow for ${fmt.id}`);
+    assert.ok(flow.steps.length >= 3, `Flow for ${fmt.id} must have >= 3 progress stages`);
+
+    // Valid Studio canvas layout mode
+    const sampleScript: ScriptBlueprint = {
+      id: `meta-${fmt.id}`,
+      title: `Meta ${fmt.id}`,
+      subtitle: profile.settingsFormatSummary,
+      category: 'Filmmaking',
+      goal: 'Verify 11/11 routing',
+      format: profile.defaultAgentFormat,
+      productionFormat: profile.defaultProductionFormat,
+      targetLength: '~30s',
+      targetDurationSeconds: 30,
+      dayNumber: 1,
+      seriesTotal: 1,
+      caption: 'Meta check.',
+      studioSetup: { framingAndLighting: '35mm', bRollNeeded: 'Clips' },
+      createdAt: '2026-12-21T00:00:00.000Z',
+      updatedAt: '2026-12-21T00:00:00.000Z',
+      creativeBrief: {
+        mode: 'adapt_reference',
+        adaptFormatId: fmt.id,
+        answers: {},
+        targetDurationSec: 30 as unknown as 35,
+        shootStyle: profile.deliveryPresets[0],
+        generatedAt: '2026-12-21T00:00:00.000Z',
+      },
+      timeline: [
+        {
+          id: 'b1',
+          timeSegment: '0:00–0:06',
+          section: 'Beat 1',
+          visualCue: 'Medium shot',
+          spokenScript: profile.deliverableType === 'shot_list' ? '' : 'Sample beat line.',
+          onScreenText: 'HOOK',
+        },
+      ],
+    };
+    const mode = resolveStudioCanvasMode(sampleScript);
+    assert.ok(
+      ['talking_head', 'shot_list', 'hybrid_storyboard', 'dual_role_script'].includes(mode),
+      `Unexpected Studio canvas mode "${mode}" for ${fmt.id}`
+    );
+  }
+});
+
 
 

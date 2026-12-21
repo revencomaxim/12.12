@@ -4,13 +4,16 @@ import { scanTextForTabooWords } from './aiPolicyGates.ts';
 import type {
   BeforeAfterRevealMode,
   CinematicAudioMode,
+  ComparisonMode,
   ExpressFormatInputs,
+  InterviewMode,
   ListicleMode,
   PovStyleMode,
   ScriptCriticBreakdown,
   ScriptCriticViolation,
   ScriptQualityAudit,
   ScriptVisualCriticBreakdown,
+  SkitMode,
   StorytellingMode,
   StructureContract,
   TutorialMode,
@@ -23,8 +26,11 @@ import {
   isDeepVisualAdaptFormatId,
   normalizeBeforeAfterRevealMode,
   normalizeCinematicAudioMode,
+  normalizeComparisonMode,
+  normalizeInterviewMode,
   normalizeListicleMode,
   normalizePovStyleMode,
+  normalizeSkitMode,
   normalizeStorytellingMode,
   normalizeTutorialMode,
   normalizeVoiceoverToneMode,
@@ -35,7 +41,10 @@ import {
   buildDeepFormatRevisionPrompt,
   buildListicleTipsCriticPrompt,
   buildPovDayInLifeCriticPrompt,
+  buildSkitCharacterCriticPrompt,
+  buildSplitScreenComparisonCriticPrompt,
   buildStorytellingMinidocCriticPrompt,
+  buildStreetInterviewCriticPrompt,
   buildTutorialBreakdownCriticPrompt,
   buildVisualShotListCriticPrompt,
   buildVisualShotListRevisionPrompt,
@@ -47,10 +56,16 @@ import {
   runDeterministicListicleTipsCriticChecks,
   runDeterministicPovDayInLifeCriticChecks,
   runDeterministicShotListCriticChecks,
+  runDeterministicSkitCharacterCriticChecks,
+  runDeterministicSplitScreenComparisonCriticChecks,
   runDeterministicStorytellingMinidocCriticChecks,
+  runDeterministicStreetInterviewCriticChecks,
   runDeterministicTutorialBreakdownCriticChecks,
   runDeterministicVoiceoverBrollCriticChecks,
+  SKIT_CHARACTER_CRITIC_RESPONSE_SCHEMA,
+  SPLIT_SCREEN_COMPARISON_CRITIC_RESPONSE_SCHEMA,
   STORYTELLING_MINIDOC_CRITIC_RESPONSE_SCHEMA,
+  STREET_INTERVIEW_CRITIC_RESPONSE_SCHEMA,
   TUTORIAL_BREAKDOWN_CRITIC_RESPONSE_SCHEMA,
   VISUAL_SHOT_LIST_CRITIC_RESPONSE_SCHEMA,
   VOICEOVER_BROLL_CRITIC_RESPONSE_SCHEMA,
@@ -606,6 +621,9 @@ async function defaultCallCriticAi(params: {
         rec.inMediasResHook === undefined &&
         rec.resultFirstHook === undefined &&
         rec.quantifiedHookPromise === undefined &&
+        rec.instantContrastHook === undefined &&
+        rec.polarizingOpenerOrTeaser === undefined &&
+        rec.midConflictOpening === undefined &&
         rec.score === undefined &&
         rec.violations === undefined
       ) {
@@ -1876,6 +1894,551 @@ async function gradeListicleTipsAgainstContract(
   }
 }
 
+export async function gradeSplitScreenComparisonAgainstContract(
+  params: {
+    script: CriticScriptInput;
+    targetDurationSec: number;
+    tabooWords?: string[];
+    creatorNiche?: string;
+    targetCtaType?: string | null;
+    comparisonMode: ComparisonMode;
+    visualBlueprint?: ReelVisualBlueprint | null;
+  },
+  deps: ScriptCriticServiceDeps = {}
+): Promise<ScriptCriticResult> {
+  const cleanMode = normalizeComparisonMode(params.comparisonMode);
+  const isSilent = cleanMode === 'silent_visual_vs';
+  const timeline = params.script.timeline || [];
+  const tabooWords = params.tabooWords || [];
+  const spokenTexts = timeline.map((b) =>
+    cleanCriticText(b.spokenScript ?? b.spokenText ?? '', 1200)
+  );
+  const budgetCheck = !isSilent
+    ? computeRuntimeWordBudgetScore(spokenTexts, params.targetDurationSec)
+    : null;
+
+  const deterministicViolations: ScriptCriticViolation[] = [
+    ...runDeterministicSplitScreenComparisonCriticChecks({ timeline, comparisonMode: cleanMode }),
+    ...(!isSilent ? detectDeadAiIdioms(spokenTexts, params.targetCtaType) : []),
+    ...detectImpossibleClockTimestamps(params.script),
+  ];
+
+  if (tabooWords.length > 0) {
+    const allTexts = timeline.map((b) =>
+      [
+        b.section ?? b.label ?? '',
+        b.cameraAndFraming ?? '',
+        b.actionAndLighting ?? '',
+        b.visualCue ?? '',
+        b.audioOrCutCue ?? '',
+        b.onScreenText ?? '',
+        b.spokenScript ?? b.spokenText ?? '',
+      ].join(' ')
+    );
+    const leaked = findLeakedTabooWords(allTexts, tabooWords);
+    for (const word of leaked) {
+      deterministicViolations.push({
+        beatIndex: 0,
+        code: 'TABOO_WORD_LEAK',
+        severity: 'high',
+        issue: `Forbidden taboo word "${word}" appears in the split-screen comparison sheet.`,
+        concreteFix: `Remove "${word}" cleanly across all comparison beats and labels.`,
+      });
+    }
+  }
+
+  if (budgetCheck?.violation) {
+    deterministicViolations.push(budgetCheck.violation);
+  }
+
+  const hasLazyFiller = deterministicViolations.some(
+    (v) => v.code === 'LAZY_REACTION_FILLER_FORBIDDEN'
+  );
+  const hasMissingGeometry = deterministicViolations.some(
+    (v) => v.code === 'SPLIT_FRAME_GEOMETRY_MISSING'
+  );
+  const hasForbiddenSpoken = deterministicViolations.some(
+    (v) => v.code === 'SPOKEN_SCRIPT_FORBIDDEN_IN_SILENT_MODE'
+  );
+  const hasHardFailure = deterministicViolations.some((v) => v.severity === 'high');
+
+  const callCritic = deps.callCriticAiFn || defaultCallCriticAi;
+  const { systemInstruction, prompt } = buildSplitScreenComparisonCriticPrompt({
+    title: params.script.title,
+    timeline,
+    comparisonMode: cleanMode,
+    targetDurationSec: params.targetDurationSec,
+    creatorNiche: params.creatorNiche,
+    visualBlueprint: params.visualBlueprint,
+  });
+
+  const toCompat = (rb: {
+    instantContrastHook: number;
+    splitFrameVisualClarity: number;
+    comparativePayoffAndVerdict: number;
+    onScreenContrastLabels: number;
+    pacingAndModeCompliance: number;
+  }): ScriptCriticBreakdown => ({
+    beat1HookFidelity: rb.instantContrastHook,
+    beatJobAlignment: rb.splitFrameVisualClarity,
+    transitionContinuity: rb.comparativePayoffAndVerdict,
+    voiceAndAntiCliche: rb.onScreenContrastLabels,
+    runtimeWordBudget: rb.pacingAndModeCompliance,
+  });
+
+  try {
+    const rawAi = await callCritic({
+      prompt,
+      systemInstruction,
+      timeoutMs: CRITIC_TIMEOUT_MS,
+      maxOutputTokens: CRITIC_MAX_OUTPUT_TOKENS,
+      responseSchema: SPLIT_SCREEN_COMPARISON_CRITIC_RESPONSE_SCHEMA,
+    });
+
+    const instantContrastHook = clampInt(rawAi.instantContrastHook, 0, 25, 21);
+    let splitFrameVisualClarity = clampInt(rawAi.splitFrameVisualClarity, 0, 25, 21);
+    let comparativePayoffAndVerdict = clampInt(rawAi.comparativePayoffAndVerdict, 0, 20, 17);
+    const onScreenContrastLabels = clampInt(rawAi.onScreenContrastLabels, 0, 15, 13);
+    let pacingAndModeCompliance = clampInt(
+      rawAi.pacingAndModeCompliance,
+      0,
+      15,
+      budgetCheck ? budgetCheck.score : 13
+    );
+
+    if (hasMissingGeometry) {
+      splitFrameVisualClarity = Math.min(splitFrameVisualClarity, 8);
+    }
+    if (hasLazyFiller) {
+      comparativePayoffAndVerdict = Math.min(comparativePayoffAndVerdict, 8);
+    }
+    if (hasForbiddenSpoken) {
+      pacingAndModeCompliance = Math.min(pacingAndModeCompliance, 6);
+    } else if (budgetCheck) {
+      pacingAndModeCompliance = Math.min(pacingAndModeCompliance, budgetCheck.score);
+    }
+
+    const formatRubricBreakdown = {
+      instantContrastHook,
+      splitFrameVisualClarity,
+      comparativePayoffAndVerdict,
+      onScreenContrastLabels,
+      pacingAndModeCompliance,
+    };
+
+    let score =
+      instantContrastHook +
+      splitFrameVisualClarity +
+      comparativePayoffAndVerdict +
+      onScreenContrastLabels +
+      pacingAndModeCompliance;
+    if (hasHardFailure) {
+      score = Math.min(score, CRITIC_PASS_THRESHOLD_SCORE - 12);
+    }
+
+    const aiViolations = parseAiCriticViolations(
+      rawAi.violations,
+      timeline.length,
+      'COMPARISON_CRAFT_ISSUE',
+      'Lead with instant A-vs-B contrast, explicit split geometry, and a concrete verdict.'
+    );
+    const mergedViolations = mergeCriticViolations(deterministicViolations, aiViolations);
+    const passed =
+      !hasHardFailure &&
+      score >= CRITIC_PASS_THRESHOLD_SCORE &&
+      instantContrastHook >= CRITIC_PASS_MIN_BEAT1_SCORE;
+
+    return {
+      score,
+      passed,
+      breakdown: toCompat(formatRubricBreakdown),
+      formatRubricBreakdown,
+      violations: mergedViolations,
+    };
+  } catch {
+    const fallbackRubric = {
+      instantContrastHook: hasHardFailure ? 15 : 21,
+      splitFrameVisualClarity: hasMissingGeometry ? 8 : 21,
+      comparativePayoffAndVerdict: hasLazyFiller ? 8 : 17,
+      onScreenContrastLabels: 13,
+      pacingAndModeCompliance: hasForbiddenSpoken
+        ? 6
+        : budgetCheck
+          ? budgetCheck.score
+          : 13,
+    };
+    let fallbackScore =
+      fallbackRubric.instantContrastHook +
+      fallbackRubric.splitFrameVisualClarity +
+      fallbackRubric.comparativePayoffAndVerdict +
+      fallbackRubric.onScreenContrastLabels +
+      fallbackRubric.pacingAndModeCompliance;
+    if (hasHardFailure) {
+      fallbackScore = Math.min(fallbackScore, CRITIC_PASS_THRESHOLD_SCORE - 12);
+    }
+    return {
+      score: fallbackScore,
+      passed: !hasHardFailure,
+      breakdown: toCompat(fallbackRubric),
+      formatRubricBreakdown: fallbackRubric,
+      violations: deterministicViolations,
+      failedOpen: true,
+    };
+  }
+}
+
+export async function gradeStreetInterviewAgainstContract(
+  params: {
+    script: CriticScriptInput;
+    targetDurationSec: number;
+    tabooWords?: string[];
+    creatorNiche?: string;
+    targetCtaType?: string | null;
+    interviewMode: InterviewMode;
+    visualBlueprint?: ReelVisualBlueprint | null;
+  },
+  deps: ScriptCriticServiceDeps = {}
+): Promise<ScriptCriticResult> {
+  const cleanMode = normalizeInterviewMode(params.interviewMode);
+  const timeline = params.script.timeline || [];
+  const tabooWords = params.tabooWords || [];
+  const spokenTexts = timeline.map((b) =>
+    cleanCriticText(b.spokenScript ?? b.spokenText ?? '', 1200)
+  );
+  const budgetCheck = computeRuntimeWordBudgetScore(spokenTexts, params.targetDurationSec);
+
+  const deterministicViolations: ScriptCriticViolation[] = [
+    ...runDeterministicStreetInterviewCriticChecks({ timeline, interviewMode: cleanMode }),
+    ...detectDeadAiIdioms(spokenTexts, params.targetCtaType),
+    ...detectImpossibleClockTimestamps(params.script),
+  ];
+
+  if (tabooWords.length > 0) {
+    const allTexts = timeline.map((b) =>
+      [
+        b.section ?? b.label ?? '',
+        b.cameraAndFraming ?? '',
+        b.actionAndLighting ?? '',
+        b.visualCue ?? '',
+        b.audioOrCutCue ?? '',
+        b.onScreenText ?? '',
+        b.spokenScript ?? b.spokenText ?? '',
+      ].join(' ')
+    );
+    const leaked = findLeakedTabooWords(allTexts, tabooWords);
+    for (const word of leaked) {
+      deterministicViolations.push({
+        beatIndex: 0,
+        code: 'TABOO_WORD_LEAK',
+        severity: 'high',
+        issue: `Forbidden taboo word "${word}" appears in the interview script.`,
+        concreteFix: `Remove "${word}" cleanly across all speaker dialogue and notes.`,
+      });
+    }
+  }
+
+  if (budgetCheck.violation) {
+    deterministicViolations.push(budgetCheck.violation);
+  }
+
+  const hasSingleSpeaker = deterministicViolations.some(
+    (v) => v.code === 'INTERVIEW_SINGLE_SPEAKER_MONOLOGUE'
+  );
+  const hasClicheIntro = deterministicViolations.some(
+    (v) => v.code === 'INTERVIEW_CLICHE_INTRO_FORBIDDEN'
+  );
+  const hasHardFailure = deterministicViolations.some((v) => v.severity === 'high');
+
+  const callCritic = deps.callCriticAiFn || defaultCallCriticAi;
+  const { systemInstruction, prompt } = buildStreetInterviewCriticPrompt({
+    title: params.script.title,
+    timeline,
+    interviewMode: cleanMode,
+    targetDurationSec: params.targetDurationSec,
+    creatorNiche: params.creatorNiche,
+    visualBlueprint: params.visualBlueprint,
+  });
+
+  const toCompat = (rb: {
+    polarizingOpenerOrTeaser: number;
+    dialogueRealismAndFollowUps: number;
+    multiSpeakerFormatting: number;
+    micAndCameraFraming: number;
+    pacingAndPunchyCutoff: number;
+  }): ScriptCriticBreakdown => ({
+    beat1HookFidelity: rb.polarizingOpenerOrTeaser,
+    beatJobAlignment: rb.dialogueRealismAndFollowUps,
+    transitionContinuity: rb.multiSpeakerFormatting,
+    voiceAndAntiCliche: rb.micAndCameraFraming,
+    runtimeWordBudget: rb.pacingAndPunchyCutoff,
+  });
+
+  try {
+    const rawAi = await callCritic({
+      prompt,
+      systemInstruction,
+      timeoutMs: CRITIC_TIMEOUT_MS,
+      maxOutputTokens: CRITIC_MAX_OUTPUT_TOKENS,
+      responseSchema: STREET_INTERVIEW_CRITIC_RESPONSE_SCHEMA,
+    });
+
+    let polarizingOpenerOrTeaser = clampInt(rawAi.polarizingOpenerOrTeaser, 0, 25, 21);
+    const dialogueRealismAndFollowUps = clampInt(rawAi.dialogueRealismAndFollowUps, 0, 25, 21);
+    let multiSpeakerFormatting = clampInt(rawAi.multiSpeakerFormatting, 0, 20, 17);
+    const micAndCameraFraming = clampInt(rawAi.micAndCameraFraming, 0, 15, 13);
+    const pacingAndPunchyCutoff = Math.min(
+      clampInt(rawAi.pacingAndPunchyCutoff, 0, 15, budgetCheck.score),
+      budgetCheck.score
+    );
+
+    if (hasClicheIntro) {
+      polarizingOpenerOrTeaser = Math.min(polarizingOpenerOrTeaser, 8);
+    }
+    if (hasSingleSpeaker) {
+      multiSpeakerFormatting = Math.min(multiSpeakerFormatting, 6);
+    }
+
+    const formatRubricBreakdown = {
+      polarizingOpenerOrTeaser,
+      dialogueRealismAndFollowUps,
+      multiSpeakerFormatting,
+      micAndCameraFraming,
+      pacingAndPunchyCutoff,
+    };
+
+    let score =
+      polarizingOpenerOrTeaser +
+      dialogueRealismAndFollowUps +
+      multiSpeakerFormatting +
+      micAndCameraFraming +
+      pacingAndPunchyCutoff;
+    if (hasHardFailure) {
+      score = Math.min(score, CRITIC_PASS_THRESHOLD_SCORE - 12);
+    }
+
+    const aiViolations = parseAiCriticViolations(
+      rawAi.violations,
+      timeline.length,
+      'INTERVIEW_CRAFT_ISSUE',
+      'Lead with a bold polarizing opener and distinct HOST: / GUEST: back-and-forth dialogue.'
+    );
+    const mergedViolations = mergeCriticViolations(deterministicViolations, aiViolations);
+    const passed =
+      !hasHardFailure &&
+      score >= CRITIC_PASS_THRESHOLD_SCORE &&
+      polarizingOpenerOrTeaser >= CRITIC_PASS_MIN_BEAT1_SCORE;
+
+    return {
+      score,
+      passed,
+      breakdown: toCompat(formatRubricBreakdown),
+      formatRubricBreakdown,
+      violations: mergedViolations,
+    };
+  } catch {
+    const fallbackRubric = {
+      polarizingOpenerOrTeaser: hasClicheIntro ? 8 : 21,
+      dialogueRealismAndFollowUps: 21,
+      multiSpeakerFormatting: hasSingleSpeaker ? 6 : 17,
+      micAndCameraFraming: 13,
+      pacingAndPunchyCutoff: budgetCheck.score,
+    };
+    let fallbackScore =
+      fallbackRubric.polarizingOpenerOrTeaser +
+      fallbackRubric.dialogueRealismAndFollowUps +
+      fallbackRubric.multiSpeakerFormatting +
+      fallbackRubric.micAndCameraFraming +
+      fallbackRubric.pacingAndPunchyCutoff;
+    if (hasHardFailure) {
+      fallbackScore = Math.min(fallbackScore, CRITIC_PASS_THRESHOLD_SCORE - 12);
+    }
+    return {
+      score: fallbackScore,
+      passed: !hasHardFailure,
+      breakdown: toCompat(fallbackRubric),
+      formatRubricBreakdown: fallbackRubric,
+      violations: deterministicViolations,
+      failedOpen: true,
+    };
+  }
+}
+
+export async function gradeSkitCharacterAgainstContract(
+  params: {
+    script: CriticScriptInput;
+    targetDurationSec: number;
+    tabooWords?: string[];
+    creatorNiche?: string;
+    targetCtaType?: string | null;
+    skitMode: SkitMode;
+    visualBlueprint?: ReelVisualBlueprint | null;
+  },
+  deps: ScriptCriticServiceDeps = {}
+): Promise<ScriptCriticResult> {
+  const cleanMode = normalizeSkitMode(params.skitMode);
+  const timeline = params.script.timeline || [];
+  const tabooWords = params.tabooWords || [];
+  const spokenTexts = timeline.map((b) =>
+    cleanCriticText(b.spokenScript ?? b.spokenText ?? '', 1200)
+  );
+  const budgetCheck = computeRuntimeWordBudgetScore(spokenTexts, params.targetDurationSec);
+
+  const deterministicViolations: ScriptCriticViolation[] = [
+    ...runDeterministicSkitCharacterCriticChecks({ timeline, skitMode: cleanMode }),
+    ...detectDeadAiIdioms(spokenTexts, params.targetCtaType),
+    ...detectImpossibleClockTimestamps(params.script),
+  ];
+
+  if (tabooWords.length > 0) {
+    const allTexts = timeline.map((b) =>
+      [
+        b.section ?? b.label ?? '',
+        b.cameraAndFraming ?? '',
+        b.actionAndLighting ?? '',
+        b.visualCue ?? '',
+        b.audioOrCutCue ?? '',
+        b.onScreenText ?? '',
+        b.spokenScript ?? b.spokenText ?? '',
+      ].join(' ')
+    );
+    const leaked = findLeakedTabooWords(allTexts, tabooWords);
+    for (const word of leaked) {
+      deterministicViolations.push({
+        beatIndex: 0,
+        code: 'TABOO_WORD_LEAK',
+        severity: 'high',
+        issue: `Forbidden taboo word "${word}" appears in the skit script.`,
+        concreteFix: `Remove "${word}" cleanly across all character lines and cues.`,
+      });
+    }
+  }
+
+  if (budgetCheck.violation) {
+    deterministicViolations.push(budgetCheck.violation);
+  }
+
+  const hasMissingRoleTags = deterministicViolations.some(
+    (v) => v.code === 'SKIT_MISSING_TWO_ROLE_TAGS'
+  );
+  const hasClicheSetup = deterministicViolations.some(
+    (v) => v.code === 'SKIT_CLICHE_SETUP_FORBIDDEN'
+  );
+  const hasHardFailure = deterministicViolations.some((v) => v.severity === 'high');
+
+  const callCritic = deps.callCriticAiFn || defaultCallCriticAi;
+  const { systemInstruction, prompt } = buildSkitCharacterCriticPrompt({
+    title: params.script.title,
+    timeline,
+    skitMode: cleanMode,
+    targetDurationSec: params.targetDurationSec,
+    creatorNiche: params.creatorNiche,
+    visualBlueprint: params.visualBlueprint,
+  });
+
+  const toCompat = (rb: {
+    midConflictOpening: number;
+    comedicEscalationAndPunchline: number;
+    characterVoiceSeparation: number;
+    eyelineAndSoloShootability: number;
+    snapTimingAndAudioBeats: number;
+  }): ScriptCriticBreakdown => ({
+    beat1HookFidelity: rb.midConflictOpening,
+    beatJobAlignment: rb.comedicEscalationAndPunchline,
+    transitionContinuity: rb.characterVoiceSeparation,
+    voiceAndAntiCliche: rb.eyelineAndSoloShootability,
+    runtimeWordBudget: rb.snapTimingAndAudioBeats,
+  });
+
+  try {
+    const rawAi = await callCritic({
+      prompt,
+      systemInstruction,
+      timeoutMs: CRITIC_TIMEOUT_MS,
+      maxOutputTokens: CRITIC_MAX_OUTPUT_TOKENS,
+      responseSchema: SKIT_CHARACTER_CRITIC_RESPONSE_SCHEMA,
+    });
+
+    let midConflictOpening = clampInt(rawAi.midConflictOpening, 0, 25, 21);
+    const comedicEscalationAndPunchline = clampInt(rawAi.comedicEscalationAndPunchline, 0, 25, 21);
+    let characterVoiceSeparation = clampInt(rawAi.characterVoiceSeparation, 0, 20, 17);
+    const eyelineAndSoloShootability = clampInt(rawAi.eyelineAndSoloShootability, 0, 15, 13);
+    const snapTimingAndAudioBeats = Math.min(
+      clampInt(rawAi.snapTimingAndAudioBeats, 0, 15, budgetCheck.score),
+      budgetCheck.score
+    );
+
+    if (hasClicheSetup) {
+      midConflictOpening = Math.min(midConflictOpening, 8);
+    }
+    if (hasMissingRoleTags) {
+      characterVoiceSeparation = Math.min(characterVoiceSeparation, 6);
+    }
+
+    const formatRubricBreakdown = {
+      midConflictOpening,
+      comedicEscalationAndPunchline,
+      characterVoiceSeparation,
+      eyelineAndSoloShootability,
+      snapTimingAndAudioBeats,
+    };
+
+    let score =
+      midConflictOpening +
+      comedicEscalationAndPunchline +
+      characterVoiceSeparation +
+      eyelineAndSoloShootability +
+      snapTimingAndAudioBeats;
+    if (hasHardFailure) {
+      score = Math.min(score, CRITIC_PASS_THRESHOLD_SCORE - 12);
+    }
+
+    const aiViolations = parseAiCriticViolations(
+      rawAi.violations,
+      timeline.length,
+      'SKIT_CRAFT_ISSUE',
+      'Open mid-conflict with distinct character tags, opposite eyelines, and a hard punchline cutoff.'
+    );
+    const mergedViolations = mergeCriticViolations(deterministicViolations, aiViolations);
+    const passed =
+      !hasHardFailure &&
+      score >= CRITIC_PASS_THRESHOLD_SCORE &&
+      midConflictOpening >= CRITIC_PASS_MIN_BEAT1_SCORE;
+
+    return {
+      score,
+      passed,
+      breakdown: toCompat(formatRubricBreakdown),
+      formatRubricBreakdown,
+      violations: mergedViolations,
+    };
+  } catch {
+    const fallbackRubric = {
+      midConflictOpening: hasClicheSetup ? 8 : 21,
+      comedicEscalationAndPunchline: 21,
+      characterVoiceSeparation: hasMissingRoleTags ? 6 : 17,
+      eyelineAndSoloShootability: 13,
+      snapTimingAndAudioBeats: budgetCheck.score,
+    };
+    let fallbackScore =
+      fallbackRubric.midConflictOpening +
+      fallbackRubric.comedicEscalationAndPunchline +
+      fallbackRubric.characterVoiceSeparation +
+      fallbackRubric.eyelineAndSoloShootability +
+      fallbackRubric.snapTimingAndAudioBeats;
+    if (hasHardFailure) {
+      fallbackScore = Math.min(fallbackScore, CRITIC_PASS_THRESHOLD_SCORE - 12);
+    }
+    return {
+      score: fallbackScore,
+      passed: !hasHardFailure,
+      breakdown: toCompat(fallbackRubric),
+      formatRubricBreakdown: fallbackRubric,
+      violations: deterministicViolations,
+      failedOpen: true,
+    };
+  }
+}
+
 export async function gradeScriptAgainstContract(
   params: {
     script: CriticScriptInput;
@@ -1972,6 +2535,48 @@ export async function gradeScriptAgainstContract(
         creatorNiche: params.creatorNiche,
         targetCtaType: params.targetCtaType,
         listMode: normalizeListicleMode(params.formatInputs?.listMode),
+        visualBlueprint: params.visualBlueprint,
+      },
+      deps
+    );
+  }
+  if (params.adaptFormatId === 'split_screen_comparison') {
+    return gradeSplitScreenComparisonAgainstContract(
+      {
+        script: params.script,
+        targetDurationSec: params.targetDurationSec,
+        tabooWords: params.tabooWords,
+        creatorNiche: params.creatorNiche,
+        targetCtaType: params.targetCtaType,
+        comparisonMode: normalizeComparisonMode(params.formatInputs?.comparisonMode),
+        visualBlueprint: params.visualBlueprint,
+      },
+      deps
+    );
+  }
+  if (params.adaptFormatId === 'street_interview') {
+    return gradeStreetInterviewAgainstContract(
+      {
+        script: params.script,
+        targetDurationSec: params.targetDurationSec,
+        tabooWords: params.tabooWords,
+        creatorNiche: params.creatorNiche,
+        targetCtaType: params.targetCtaType,
+        interviewMode: normalizeInterviewMode(params.formatInputs?.interviewMode),
+        visualBlueprint: params.visualBlueprint,
+      },
+      deps
+    );
+  }
+  if (params.adaptFormatId === 'skit_character') {
+    return gradeSkitCharacterAgainstContract(
+      {
+        script: params.script,
+        targetDurationSec: params.targetDurationSec,
+        tabooWords: params.tabooWords,
+        creatorNiche: params.creatorNiche,
+        targetCtaType: params.targetCtaType,
+        skitMode: normalizeSkitMode(params.formatInputs?.skitMode),
         visualBlueprint: params.visualBlueprint,
       },
       deps

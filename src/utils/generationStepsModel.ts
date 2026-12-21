@@ -9,7 +9,10 @@ export type GenerationFlowKind =
   | 'express_adapt_pov_day_in_life'
   | 'express_adapt_storytelling_minidoc'
   | 'express_adapt_tutorial_breakdown'
-  | 'express_adapt_listicle_tips';
+  | 'express_adapt_listicle_tips'
+  | 'express_adapt_split_screen_comparison'
+  | 'express_adapt_street_interview'
+  | 'express_adapt_skit_character';
 
 export interface GenerationStepDefinition {
   id: string;
@@ -411,6 +414,120 @@ export const GENERATION_FLOWS: Record<GenerationFlowKind, GenerationFlowConfig> 
         label: 'Count accuracy & anti-fluff check',
         detail: 'Verifying promised-vs-delivered count, zero filler transitions, and punchy pacing.',
         longWaitDetail: 'Finalizing numbered points & visual resets...',
+        startsAtMs: 28000,
+        minProgressPct: 64,
+      },
+    ],
+  },
+  express_adapt_split_screen_comparison: {
+    kind: 'express_adapt_split_screen_comparison',
+    headline: 'Building Your Split-Screen Comparison',
+    accent: 'teal',
+    estimatedTotalMs: 26_000,
+    longWaitThresholdMs: 28_000,
+    steps: [
+      {
+        id: 'inspect_comparison_frame',
+        label: 'Inspecting split-frame geometry & hook',
+        detail: 'Reading visual contrast beats, side-by-side timing, and reference pacing.',
+        startsAtMs: 0,
+        minProgressPct: 0,
+      },
+      {
+        id: 'map_ab_contrast',
+        label: 'Mapping instant A-vs-B visual proof',
+        detail: 'Locking side-by-side badges, green-screen layout cues, and clear verdict arc.',
+        startsAtMs: 5500,
+        minProgressPct: 18,
+      },
+      {
+        id: 'sync_comparison_beats',
+        label: 'Syncing split cuts & contrast labels',
+        detail: 'Pairing crisp left/right framing with concise commentary or silent proof.',
+        startsAtMs: 15000,
+        minProgressPct: 44,
+      },
+      {
+        id: 'comparison_quality_check',
+        label: 'Contrast clarity & verdict check',
+        detail: 'Verifying instant Beat 1 contrast, zero filler reactions, and clear payoff.',
+        longWaitDetail: 'Finalizing split-screen framing & labels...',
+        startsAtMs: 28000,
+        minProgressPct: 64,
+      },
+    ],
+  },
+  express_adapt_street_interview: {
+    kind: 'express_adapt_street_interview',
+    headline: 'Building Your Interview Sheet',
+    accent: 'amber',
+    estimatedTotalMs: 26_000,
+    longWaitThresholdMs: 28_000,
+    steps: [
+      {
+        id: 'inspect_interview_rhythm',
+        label: 'Inspecting interview beat & cold-open hook',
+        detail: 'Reading reference Q&A rhythm, mic passes, and reaction cut cadence.',
+        startsAtMs: 0,
+        minProgressPct: 0,
+      },
+      {
+        id: 'draft_host_guest_arc',
+        label: 'Structuring HOST / GUEST dialogue arc',
+        detail: 'Crafting a polarizing Beat 1 opener, natural answers, and sharp follow-up probes.',
+        startsAtMs: 5500,
+        minProgressPct: 18,
+      },
+      {
+        id: 'stage_mic_and_cameras',
+        label: 'Staging mic passes & reaction framing',
+        detail: 'Pairing every exchange with two-shot framing, whip cuts, and real-world interviewer tips.',
+        startsAtMs: 15000,
+        minProgressPct: 44,
+      },
+      {
+        id: 'interview_realism_check',
+        label: 'Multi-speaker & anti-cliché check',
+        detail: 'Verifying distinct HOST/GUEST speaker tags and zero stiff street-intro clichés.',
+        longWaitDetail: 'Finalizing dialogue turns & follow-up probes...',
+        startsAtMs: 28000,
+        minProgressPct: 64,
+      },
+    ],
+  },
+  express_adapt_skit_character: {
+    kind: 'express_adapt_skit_character',
+    headline: 'Building Your Skit Script',
+    accent: 'amber',
+    estimatedTotalMs: 26_000,
+    longWaitThresholdMs: 28_000,
+    steps: [
+      {
+        id: 'inspect_skit_timing',
+        label: 'Inspecting comedic rhythm & cut timing',
+        detail: 'Reading reference escalation beats, deadpan pauses, and punchline cutoffs.',
+        startsAtMs: 0,
+        minProgressPct: 0,
+      },
+      {
+        id: 'draft_character_conflict',
+        label: 'Writing mid-conflict setup & escalation',
+        detail: 'Dropping straight into character tension with escalating comedic turns.',
+        startsAtMs: 5500,
+        minProgressPct: 18,
+      },
+      {
+        id: 'stage_eyelines_and_roles',
+        label: 'Staging eyelines, props & snap cuts',
+        detail: 'Locking distinct character tags, opposite eyelines for solo shooting, and beat timing.',
+        startsAtMs: 15000,
+        minProgressPct: 44,
+      },
+      {
+        id: 'skit_punchline_check',
+        label: 'Role separation & punchline check',
+        detail: 'Verifying crisp speaker tags, solo shootability, and hard cutoff timing.',
+        longWaitDetail: 'Finalizing character beats & comedic timing...',
         startsAtMs: 28000,
         minProgressPct: 64,
       },
