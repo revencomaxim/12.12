@@ -2117,10 +2117,20 @@ export function createReelsFeedRouter(routerOpts?: {
           assertPaidForManualRadarPull(loadMoreTierCtx);
         }
 
+        const isBackgroundPrefetch =
+          body.backgroundPrefetch === true || body.background_prefetch === true;
+        const isAutoReplenish =
+          !isFreeRestrictedLoadMore &&
+          !isBackgroundPrefetch &&
+          (body.autoReplenish === true || body.auto_replenish === true);
+
         // Strict ScrapeCreators Token Firewall on /api/reels/load-more:
         // Passive scroll / background prefetch defaults to allowLiveScout = FALSE (Supabase cache only).
+        // Active bottom-scroll exhaustion from paid users may pass autoReplenish=true (0 user credits)
+        // which stays strictly bounded by the 15-minute niche cooldown & single-flight lock.
         const effectiveLoadMoreAllowLiveScout =
-          !isFreeRestrictedLoadMore && (isExplicitManualPull || explicitAllowLiveScout);
+          !isFreeRestrictedLoadMore &&
+          (isExplicitManualPull || explicitAllowLiveScout || isAutoReplenish);
 
         const isBypassCooldown =
           body.bypassSearchCooldown === true ||
@@ -2169,17 +2179,21 @@ export function createReelsFeedRouter(routerOpts?: {
                   V2_DEFAULT_BATCH_SIZE,
                 excludeIds,
                 excludeHandles,
-                freshPull: effectiveLoadMoreAllowLiveScout ? isFreshPull : false,
-                forceFresh: effectiveLoadMoreAllowLiveScout ? isForceFresh : false,
-                bypassSearchCooldown: effectiveLoadMoreAllowLiveScout ? isBypassCooldown : false,
-                manualTrigger: effectiveLoadMoreAllowLiveScout ? isManualTrigger : false,
-                explicitPull: effectiveLoadMoreAllowLiveScout ? isExplicitManualPull : false,
+                freshPull:
+                  !isFreeRestrictedLoadMore && isExplicitManualPull ? isFreshPull : false,
+                forceFresh:
+                  !isFreeRestrictedLoadMore && isExplicitManualPull ? isForceFresh : false,
+                bypassSearchCooldown:
+                  !isFreeRestrictedLoadMore && isExplicitManualPull ? isBypassCooldown : false,
+                manualTrigger:
+                  !isFreeRestrictedLoadMore && isExplicitManualPull ? isManualTrigger : false,
+                explicitPull:
+                  !isFreeRestrictedLoadMore && isExplicitManualPull ? isExplicitManualPull : false,
                 allowLiveScout: effectiveLoadMoreAllowLiveScout,
-                allowColdStartScout: false,
+                allowColdStartScout: isAutoReplenish,
                 deferSeenTracking:
                   body.deferSeenTracking === true || body.defer_seen_tracking === true,
-                backgroundPrefetch:
-                  body.backgroundPrefetch === true || body.background_prefetch === true,
+                backgroundPrefetch: isBackgroundPrefetch,
                 sessionSeed:
                   typeof body.sessionSeed === 'string'
                     ? body.sessionSeed.trim().slice(0, 80)

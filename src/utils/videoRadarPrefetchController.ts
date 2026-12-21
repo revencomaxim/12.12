@@ -19,6 +19,7 @@ export interface PrefetchFetchRequest {
   signal: AbortSignal;
   freshPull?: boolean;
   manualTrigger?: boolean;
+  triggerSource?: 'prefetch' | 'scroll' | 'manual';
 }
 
 export interface PrefetchFetchResult<T extends PrefetchReelRef = PrefetchReelRef> {
@@ -26,6 +27,7 @@ export interface PrefetchFetchResult<T extends PrefetchReelRef = PrefetchReelRef
   hasMore: boolean;
   scoutingInProgress?: boolean;
   keysExhausted?: boolean;
+  allowLiveReplenish?: boolean;
   nextPage?: number | null;
   filterEmptyReason?: string | null;
   warning?: string;
@@ -81,6 +83,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
   private triggeredBatchStarts = new Set<number>();
   private hasMore = false;
   private keysExhausted = false;
+  private cacheExhaustedWaitingScroll = false;
   private nextPage = 2;
   private inFlight: {
     targetBatchIndex: number;
@@ -138,6 +141,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     this.triggeredBatchStarts.clear();
     this.hasMore = Boolean(opts?.hasMore);
     this.keysExhausted = Boolean(opts?.keysExhausted);
+    this.cacheExhaustedWaitingScroll = false;
     this.nextPage =
       typeof opts?.nextPage === 'number' && Number.isFinite(opts.nextPage) && opts.nextPage >= 1
         ? Math.min(11, Math.round(opts.nextPage))
@@ -263,7 +267,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     if (!this.activeViewKey || this.batches.length === 0) {
       return Promise.resolve(null);
     }
-    if (!this.hasMore || this.keysExhausted) {
+    if (!this.hasMore || this.keysExhausted || this.cacheExhaustedWaitingScroll) {
       return Promise.resolve(null);
     }
     if (!Number.isInteger(batchIndex) || batchIndex < 0) {
@@ -297,7 +301,11 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     }
 
     this.triggeredBatchStarts.add(batchIndex);
-    return this.startPrefetch(targetBatchIndex);
+    return this.startPrefetch(targetBatchIndex, {
+      freshPull: false,
+      manualTrigger: false,
+      triggerSource: 'prefetch',
+    });
   }
 
   /**
@@ -320,10 +328,12 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
       if (!this.activeViewKey || this.batches.length === 0 || !this.hasMore || this.keysExhausted) {
         return Promise.resolve(null);
       }
+      this.cacheExhaustedWaitingScroll = false;
       const latestLoadedBatchIndex = this.batches[this.batches.length - 1].batchIndex;
       return this.startPrefetch(latestLoadedBatchIndex + 1, {
         freshPull: false,
         manualTrigger: false,
+        triggerSource: 'scroll',
       });
     }
 
@@ -343,6 +353,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     }
     this.keysExhausted = false;
     this.hasMore = true;
+    this.cacheExhaustedWaitingScroll = false;
     if (
       typeof opts.pageOverride === 'number' &&
       Number.isFinite(opts.pageOverride) &&
@@ -355,6 +366,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     return this.startPrefetch(latestLoadedBatchIndex + 1, {
       freshPull: Boolean(opts.freshPull),
       manualTrigger: Boolean(opts.manualTrigger),
+      triggerSource: 'manual',
     });
   }
 
@@ -382,13 +394,14 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
 
   private startPrefetch(
     targetBatchIndex: number,
-    opts?: { freshPull?: boolean; manualTrigger?: boolean }
+    opts?: { freshPull?: boolean; manualTrigger?: boolean; triggerSource?: 'prefetch' | 'scroll' | 'manual' }
   ): Promise<PrefetchFetchResult<T> | null> {
     const viewKey = this.activeViewKey;
     const gen = this.generation;
     const controller = new AbortController();
     const excludeIds = this.collectMergedExcludeIds();
     const requestPage = this.nextPage;
+    const triggerSource = opts?.triggerSource ?? (opts?.freshPull || opts?.manualTrigger ? 'manual' : 'prefetch');
 
     const promise = (async (): Promise<PrefetchFetchResult<T> | null> => {
       try {
@@ -400,6 +413,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
           signal: controller.signal,
           freshPull: Boolean(opts?.freshPull),
           manualTrigger: Boolean(opts?.manualTrigger),
+          triggerSource,
         });
 
         // Discard late response if aborted or view changed
@@ -418,8 +432,14 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
         }
 
         const nextKeysExhausted = Boolean(result.keysExhausted);
+        const allowReplenishOnScroll =
+          triggerSource === 'prefetch' &&
+          uniqueNewReels.length === 0 &&
+          !nextKeysExhausted &&
+          Boolean(result.allowLiveReplenish);
         this.keysExhausted = nextKeysExhausted;
-        this.hasMore = !nextKeysExhausted && Boolean(result.hasMore);
+        this.cacheExhaustedWaitingScroll = allowReplenishOnScroll;
+        this.hasMore = !nextKeysExhausted && (Boolean(result.hasMore) || allowReplenishOnScroll);
         if (
           typeof result.nextPage === 'number' &&
           Number.isFinite(result.nextPage) &&
@@ -432,10 +452,13 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
 
         const enrichedResult: PrefetchFetchResult<T> = {
           ...result,
+          hasMore: this.hasMore,
+          allowLiveReplenish: allowReplenishOnScroll,
           addedCount: uniqueNewReels.length,
         };
 
         if (uniqueNewReels.length > 0) {
+          this.cacheExhaustedWaitingScroll = false;
           let batchStartIndex = 0;
           for (const b of this.batches) {
             batchStartIndex += b.count;

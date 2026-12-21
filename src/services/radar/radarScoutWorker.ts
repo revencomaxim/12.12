@@ -593,16 +593,30 @@ function clampSearchPage(rawPage: number): number {
   return Math.max(1, Math.min(SCRAPECREATORS_SEARCH_MAX_PAGE, Math.round(rawPage)));
 }
 
-function nextQueryPage(queryKey: string, requestedPage?: number): number {
-  if (typeof requestedPage === 'number' && Number.isFinite(requestedPage) && requestedPage >= 1) {
-    const clamped = clampSearchPage(requestedPage);
-    setBoundedMapEntry(queryPageCursorMap, queryKey, clamped, SCOUT_MAP_MAX_ENTRIES);
-    return clamped;
-  }
+function nextQueryPage(
+  queryKey: string,
+  requestedPage?: number,
+  advanceExisting = true
+): number {
   const prev = touchBoundedMapEntry(queryPageCursorMap, queryKey) ?? 0;
-  const next = prev >= SCRAPECREATORS_SEARCH_MAX_PAGE ? 1 : prev + 1;
-  setBoundedMapEntry(queryPageCursorMap, queryKey, next, SCOUT_MAP_MAX_ENTRIES);
-  return next;
+  if (prev >= 1) {
+    const advanced = prev >= SCRAPECREATORS_SEARCH_MAX_PAGE ? 1 : prev + 1;
+    const next =
+      !advanceExisting &&
+      typeof requestedPage === 'number' &&
+      Number.isFinite(requestedPage) &&
+      requestedPage > prev
+        ? clampSearchPage(requestedPage)
+        : advanced;
+    setBoundedMapEntry(queryPageCursorMap, queryKey, next, SCOUT_MAP_MAX_ENTRIES);
+    return next;
+  }
+  const initial =
+    typeof requestedPage === 'number' && Number.isFinite(requestedPage) && requestedPage >= 1
+      ? clampSearchPage(requestedPage)
+      : 1;
+  setBoundedMapEntry(queryPageCursorMap, queryKey, initial, SCOUT_MAP_MAX_ENTRIES);
+  return initial;
 }
 
 function advanceNicheQueryRotationCursor(rotationKey: string, poolSize: number, step: number): number {
@@ -1906,7 +1920,7 @@ async function executeHybridRadarScoutInner(params: {
     const unambiguous = enforceUnambiguousCraftSearchQuery(rawQuery, targetClusters, regionIdx);
     const safeQuery = buildSafeRadarSearchQuery(unambiguous, formatFilter);
     const pageKey = `${scope}:${plan.targetLanguageCode}:${safeQuery.toLowerCase()}`;
-    const page = nextQueryPage(pageKey, params.requestedPage);
+    const page = nextQueryPage(pageKey, params.requestedPage, true);
     const region = pickMarketRegion(plan.marketRegions, regionIdx + page);
     const qs = new URLSearchParams();
     qs.set('query', safeQuery);
@@ -1961,7 +1975,12 @@ async function executeHybridRadarScoutInner(params: {
     if (scope === 'adjacent_craft') {
       // Track C: Adjacent high-craft creative storytelling searches (2 parallel queries in cold_wave, 3 in background)
       const adjCount = mode === 'cold_wave' ? 2 : 3;
-      const rotationOffset = Math.floor(Date.now() / 60_000) % Math.max(1, plan.adjacentCraftQueries.length);
+      const adjRotationKey = `adjacent_craft:${plan.targetLanguageCode}:${[...targetClusters].sort().join(',')}`;
+      const rotationOffset = advanceNicheQueryRotationCursor(
+        adjRotationKey,
+        plan.adjacentCraftQueries.length,
+        adjCount
+      );
       const selectedAdj = Array.from({ length: adjCount }, (_, i) => {
         const idx = (rotationOffset + i) % Math.max(1, plan.adjacentCraftQueries.length);
         return plan.adjacentCraftQueries[idx] || 'visual essay breakdown';
@@ -2003,11 +2022,13 @@ async function executeHybridRadarScoutInner(params: {
               ...(plan.dnaSignals?.secondaryNiches || []),
             ]);
 
+      const isExplicitDiscoveryWave = Boolean(params.explicitPull || manualTrigger || freshPull);
+      const snowballLimit = isExplicitDiscoveryWave ? 2 : mode === 'cold_wave' ? 4 : 5;
       const snowballCreators = await selectSnowballCreators(
         supabase,
         targetClusters,
         plan.targetLanguageCode,
-        mode === 'cold_wave' ? 4 : 5,
+        snowballLimit,
         Date.now(),
         {
           tasteProfile,
@@ -2045,7 +2066,7 @@ async function executeHybridRadarScoutInner(params: {
         : 0;
       const hasTunedScoutingSignals =
         tunedEnabled && (effectivePersona !== 'any' || positiveSignals > 0 || hasPinnedTopics);
-      const openQueryCount = hasTunedScoutingSignals ? 3 : 2;
+      const openQueryCount = isExplicitDiscoveryWave ? 4 : hasTunedScoutingSignals ? 3 : 2;
       const rotationKey = `${scope}:${plan.targetLanguageCode}:${[...targetClusters].sort().join(',')}`;
       const rotationOffset =
         (advanceNicheQueryRotationCursor(rotationKey, plan.openDiscoveryQueries.length, openQueryCount) +
@@ -2162,15 +2183,16 @@ async function executeHybridRadarScoutInner(params: {
         selectedOpenQueries.push(`${plan.primaryNiche} tips`);
       }
 
-      const taskFns: Array<() => Promise<void>> = [];
+      const trackATaskFns: Array<() => Promise<void>> = [];
+      const trackBTaskFns: Array<() => Promise<void>> = [];
 
       // Track A — Creator-First Discovery & Verified Creator Pulls (bounded concurrency, trim=true)
       if (snowballCreators.length > 0) {
         for (const creator of snowballCreators) {
-          taskFns.push(async () => {
+          trackATaskFns.push(async () => {
             if (controller.signal.aborted || keysExhausted || rateLimited) return;
             const normHandle = normalizeInstagramHandle(creator.handle);
-            if (!normHandle || executedHandlesInWave.has(normHandle)) {
+            if (!normHandle || executedHandlesInWave.has(normHandle) || wasCreatorRecentlyCrawled(normHandle)) {
               dedupedSkipped += 1;
               return;
             }
@@ -2228,7 +2250,7 @@ async function executeHybridRadarScoutInner(params: {
         const creatorSeed =
           plan.creatorDiscoveryQueries[rotationOffset % Math.max(1, plan.creatorDiscoveryQueries.length)] ||
           plan.primaryNiche;
-        taskFns.push(async () => {
+        trackATaskFns.push(async () => {
           if (controller.signal.aborted || keysExhausted || rateLimited) return;
           if (!claimApiCallBudget()) return;
           const qs = new URLSearchParams();
@@ -2337,7 +2359,7 @@ async function executeHybridRadarScoutInner(params: {
       // Track B — Focused 2-3 Word Craft Discovery Scouting (bounded concurrency)
       for (let i = 0; i < selectedOpenQueries.length; i += 1) {
         const q = selectedOpenQueries[i];
-        taskFns.push(async () => {
+        trackBTaskFns.push(async () => {
           if (controller.signal.aborted || keysExhausted || rateLimited) return;
           const { path, cleanQuery } = buildSearchPath(q, i);
           const qKey = cleanQuery.toLowerCase();
@@ -2362,6 +2384,9 @@ async function executeHybridRadarScoutInner(params: {
         });
       }
 
+      const taskFns = isExplicitDiscoveryWave
+        ? [...trackBTaskFns, ...trackATaskFns]
+        : [...trackATaskFns, ...trackBTaskFns];
       await runTasksWithBoundedConcurrency(taskFns, SCOUT_BOUNDED_CONCURRENCY);
     }
 

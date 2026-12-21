@@ -7,7 +7,17 @@ import {
   shuffleUnseenDeck,
   type VideoRadarDeckStorageLike,
 } from '../src/utils/videoRadarSessionDeck.ts';
-import { serveVideoRadarV2Feed } from '../src/services/radar/radarFeedRanker.ts';
+import { VideoRadarPrefetchController } from '../src/utils/videoRadarPrefetchController.ts';
+import {
+  buildDnaRadarPlan,
+  clearDnaRadarPlanCacheForTests,
+  clearRadarFeedRankerCachesForTests,
+  clearRadarScoutStateForTests,
+  clearRadarSeenMemoryForTests,
+  clearRadarTasteCachesForTests,
+  executeHybridRadarScout,
+  serveVideoRadarV2Feed,
+} from '../src/services/radar/index.ts';
 import type { GlobalReelItem } from '../src/types/reelsFeed.ts';
 
 function createMemoryStorage(): VideoRadarDeckStorageLike {
@@ -190,4 +200,142 @@ test('countMatchingUnseenInDeck and shuffleUnseenDeck accurately distinguish uns
   for (const r of drained.batch) {
     assert.equal(visibleSet.has(r.shortcode), false);
   }
+});
+
+test('VideoRadarPrefetchController pauses empty cache-only prefetch while keeping scroll replenish armed', async () => {
+  const triggerSources: Array<string | undefined> = [];
+  const loadedBatches: string[][] = [];
+
+  const ctrl = new VideoRadarPrefetchController({
+    fetchNextBatch: async (req) => {
+      triggerSources.push(req.triggerSource);
+      if (req.triggerSource === 'prefetch') {
+        return {
+          reels: [],
+          hasMore: false,
+          allowLiveReplenish: true,
+          scoutingInProgress: false,
+          keysExhausted: false,
+          nextPage: 2,
+        };
+      }
+      return {
+        reels: [{ shortcode: 'REPLENISHED_1' }, { shortcode: 'REPLENISHED_2' }],
+        hasMore: true,
+        scoutingInProgress: false,
+        keysExhausted: false,
+        nextPage: 3,
+      };
+    },
+    onBatchReady: ({ newReels }) => {
+      loadedBatches.push(newReels.map((r) => r.shortcode));
+    },
+  });
+
+  await ctrl.registerInitialBatch('v-replenish', [{ shortcode: 'INIT_A' }], {
+    hasMore: true,
+    autoPrefetchBatch1: true,
+  });
+
+  assert.deepEqual(triggerSources, ['prefetch']);
+  assert.equal(ctrl.getSnapshot().hasMore, true, 'Empty prefetch with allowLiveReplenish must keep scroll armed');
+
+  // Repeated background visible trigger while paused must not loop
+  await ctrl.onBatchFirstCardVisible(0);
+  assert.deepEqual(triggerSources, ['prefetch']);
+
+  // Active bottom scroll cleanly invokes triggerSource="scroll" and loads Batch 1
+  const scrollResult = await ctrl.attachOrLoadNext({ freshPull: false, manualTrigger: false });
+  assert.equal(scrollResult?.addedCount, 2);
+  assert.deepEqual(triggerSources, ['prefetch', 'scroll']);
+  assert.deepEqual(loadedBatches, [['REPLENISHED_1', 'REPLENISHED_2']]);
+});
+
+test('executeHybridRadarScout strictly advances search page cursors across repeated pulls even with requestedPage=1', async () => {
+  clearDnaRadarPlanCacheForTests();
+  clearRadarFeedRankerCachesForTests();
+  clearRadarScoutStateForTests();
+  clearRadarSeenMemoryForTests();
+  clearRadarTasteCachesForTests();
+
+  const plan = buildDnaRadarPlan({
+    primaryNiche: 'Cinematic Filmmaking',
+    targetLanguage: 'English',
+  });
+  const queryPagesSeen = new Map<string, number[]>();
+
+  const makeMockSupabase = () => {
+    const q: Record<string, any> = {
+      select: () => q,
+      eq: () => q,
+      in: () => q,
+      gte: () => q,
+      order: () => q,
+      limit: async () => ({ data: [], error: null }),
+      upsert: async () => ({ data: null, error: null }),
+      maybeSingle: async () => ({ data: null, error: null }),
+    };
+    return { from: () => q } as any;
+  };
+
+  const runPull = async (idx: number) =>
+    executeHybridRadarScout({
+      plan,
+      scope: 'my_niche',
+      freshPull: true,
+      manualTrigger: true,
+      explicitPull: true,
+      mode: 'cold_wave',
+      source: 'explicit_pull',
+      requestedPage: 1,
+      deps: {
+        supabase: makeMockSupabase(),
+        skipR2Mirror: true,
+        skipVisionClassification: true,
+        scrapeJsonImpl: async (pathAndQuery: string) => {
+          const url = new URL(`https://example.com${pathAndQuery}`);
+          const q = url.searchParams.get('query') || url.searchParams.get('handle') || 'unknown';
+          const page = Number(url.searchParams.get('page') || '0');
+          if (pathAndQuery.includes('/reels/search') && page > 0) {
+            const list = queryPagesSeen.get(q) || [];
+            list.push(page);
+            queryPagesSeen.set(q, list);
+          }
+          return {
+            reels: [
+              {
+                code: `ADV_${idx}_${page}_${q.replace(/\s+/g, '_')}`,
+                user: { username: `adv_creator_${idx}_${page}` },
+                caption: { text: `Cinematic filmmaking lighting setup tip #${idx}-${page}` },
+                play_count: 65_000,
+                like_count: 3_200,
+                comment_count: 110,
+                taken_at: Math.floor((Date.now() - 86_400_000) / 1000),
+              },
+            ],
+          };
+        },
+        nicheClassifierDeps: {
+          modelImpl: async () => [],
+        },
+      },
+    });
+
+  await runPull(1);
+  // Simulate repeating pulls cycling back over the same query pool
+  for (let i = 2; i <= 6; i += 1) {
+    await runPull(i);
+  }
+
+  let sawStrictAdvance = false;
+  for (const pages of queryPagesSeen.values()) {
+    if (pages.length >= 2) {
+      for (let i = 1; i < pages.length; i += 1) {
+        if (pages[i] > pages[i - 1]) {
+          sawStrictAdvance = true;
+        }
+      }
+    }
+  }
+  assert.equal(sawStrictAdvance, true, 'Repeated pulls must advance query page cursors instead of pinning to page 1');
 });
