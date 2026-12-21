@@ -191,6 +191,16 @@ function createFreshSessionSeed(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
+const FREE_TIER_VIDEORADAR_LOCKED_MSG =
+  'Your Free account includes a 12-video starter batch. Upgrade to Starter (€9.99/mo) for unlimited VideoRadar batches and fresh niche pulls.';
+
+function isPlanUpgradeRequiredResponse(res: Response, data: Record<string, unknown>): boolean {
+  return (
+    res.status === 403 &&
+    (data.code === 'PLAN_UPGRADE_REQUIRED' || data.error === 'PLAN_UPGRADE_REQUIRED')
+  );
+}
+
 interface SavedRadarTopic {
   label: string;
   key: string;
@@ -501,6 +511,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   // Active player modal, inline feed playback & sliding-window DOM virtualization
   const billingWallet = useBillingWallet();
   const isFreePlanTier = billingWallet.planTier === 'free' && !billingWallet.isUnlimitedOwner;
+  const [liveScoutLocked, setLiveScoutLocked] = useState<boolean>(false);
+  const isRadarLockedForFree = isFreePlanTier || liveScoutLocked;
+  const openStarterRadarUpgrade = useCallback(() => {
+    billingWallet.openUpgradeModal({
+      type: 'plan_upgrade_required',
+      feature: 'videoradar_fresh_pulls',
+      requiredPlan: 'starter',
+      message: FREE_TIER_VIDEORADAR_LOCKED_MSG,
+    });
+  }, [billingWallet]);
+  useEffect(() => {
+    if (!isFreePlanTier && liveScoutLocked) {
+      setLiveScoutLocked(false);
+    }
+  }, [isFreePlanTier, liveScoutLocked]);
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(null);
   const [playingReelId, setPlayingReelId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(true);
@@ -1412,6 +1437,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
     isRestoringScrollRef.current = true;
     const applyScroll = () => {
+      const slot = document.querySelector<HTMLElement>('[data-testid="persistent-videoradar-slot"]');
+      if (slot && (slot.classList.contains('hidden') || getComputedStyle(slot).display === 'none')) {
+        return;
+      }
       const scrollRoot = document.querySelector<HTMLElement>(
         '[data-workspace-scroll-container="true"]'
       );
@@ -1421,11 +1450,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     };
 
     window.requestAnimationFrame(() => {
-      applyScroll();
-      scrollRestoreReverifyTimerRef.current = window.setTimeout(() => {
-        scrollRestoreReverifyTimerRef.current = null;
+      window.requestAnimationFrame(() => {
         applyScroll();
-      }, 80);
+        scrollRestoreReverifyTimerRef.current = window.setTimeout(() => {
+          scrollRestoreReverifyTimerRef.current = null;
+          applyScroll();
+        }, 80);
+      });
     });
 
     scrollRestoreUnlockTimerRef.current = window.setTimeout(() => {
@@ -1863,6 +1894,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           if (data.code === 'DEBOUNCED_DUPLICATE') {
             return { reels: [], hasMore: true, keysExhausted: false, nextPage: page };
           }
+          if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
+            setLiveScoutLocked(true);
+            setCanFetchMoreLive(false);
+            setHasMoreLocal(false);
+            setLiveFetchError(null);
+            return { reels: [], hasMore: false, keysExhausted: true, nextPage: null };
+          }
           const isExhausted =
             res.status === 402 ||
             Boolean(data.keyExhausted) ||
@@ -1904,6 +1942,32 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }
 
         const incomingReels = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
+        if (data.taste && typeof data.taste === 'object') {
+          const nextMode: 'tuned_65_35' | 'broad_100' =
+            data.taste.tunedMode === 'broad_100' ? 'broad_100' : 'tuned_65_35';
+          const addGuided =
+            typeof data.taste.tasteGuidedCount === 'number' ? data.taste.tasteGuidedCount : 0;
+          const addExplore =
+            typeof data.taste.explorationCount === 'number' ? data.taste.explorationCount : 0;
+          const addPersona =
+            typeof data.taste.personaMatchedCount === 'number' ? data.taste.personaMatchedCount : 0;
+          setTasteDiagnostics((prev) => {
+            if (!prev || prev.tunedMode !== nextMode) {
+              return {
+                tunedMode: nextMode,
+                personaMatchedCount: addPersona,
+                tasteGuidedCount: addGuided,
+                explorationCount: addExplore,
+              };
+            }
+            return {
+              tunedMode: nextMode,
+              personaMatchedCount: prev.personaMatchedCount + addPersona,
+              tasteGuidedCount: prev.tasteGuidedCount + addGuided,
+              explorationCount: prev.explorationCount + addExplore,
+            };
+          });
+        }
         const serverHasMore =
           !responseExhaustedKeys &&
           !responseRateLimited &&
@@ -2137,6 +2201,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
           setColdStartSeeding(Boolean(data.coldStartSeeding));
           if (!res.ok) {
+            if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
+              setLiveScoutLocked(true);
+              setCanFetchMoreLive(false);
+              setHasMoreLocal(false);
+              setLiveFetchError(null);
+              setFeedError(null);
+              openStarterRadarUpgrade();
+              return;
+            }
             if (res.status === 503 || data.code === 'REELS_BACKEND_UNCONFIGURED') {
               setBackendUnconfigured(true);
             }
@@ -2256,11 +2329,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 ? data.hasMoreInDb
                 : nextOff < totalMatch;
 
+          const serverLocked = Boolean(data.liveScoutLocked) || isFreePlanTier;
+          if (serverLocked && activeTab === 'all') {
+            setLiveScoutLocked(true);
+          } else if (!isFreePlanTier) {
+            setLiveScoutLocked(false);
+          }
           setTotalMatching(totalMatch);
           setNextDbOffset(nextOff);
-          setHasMoreLocal(dbHasMore);
+          setHasMoreLocal(serverLocked && activeTab === 'all' ? false : dbHasMore);
           const nextCanFetchMoreLive =
             activeTab !== 'vault' &&
+            !(serverLocked && activeTab === 'all') &&
             !responseExhaustedKeys &&
             !responseRateLimited &&
             (typeof data.hasMore === 'boolean' ? data.hasMore : true);
@@ -2286,9 +2366,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               loadedReels,
               {
                 hasMore: nextCanFetchMoreLive,
-                keysExhausted: responseExhaustedKeys || responseRateLimited,
+                keysExhausted: serverLocked || responseExhaustedKeys || responseRateLimited,
                 nextPage: resolvedNextPage,
-                autoPrefetchBatch1: true,
+                autoPrefetchBatch1: !serverLocked,
               }
             );
             scopeCoordinatorRef.current.commitFeedResponse(
@@ -2628,6 +2708,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       activePrefetchViewKey,
       getCurrentDeckFilters,
       refreshUnseenDeckCount,
+      isFreePlanTier,
+      openStarterRadarUpgrade,
     ]
   );
 
@@ -2716,6 +2798,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         const data = await res.json().catch(() => ({}));
         if (controller.signal.aborted || searchRequestIdRef.current !== reqId) return;
         if (!res.ok) {
+          if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
+            setLiveScoutLocked(true);
+            setHasMoreSearch(false);
+            setCanFetchMoreLive(false);
+            setLiveFetchError(null);
+            return;
+          }
           const isExhausted =
             res.status === 402 ||
             Boolean(data.keyExhausted) ||
@@ -3001,14 +3090,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (!scrollRoot) return;
 
     let throttleTimer: number | null = null;
+    const isSlotHidden = () => {
+      const slot = document.querySelector<HTMLElement>('[data-testid="persistent-videoradar-slot"]');
+      return Boolean(slot && (slot.classList.contains('hidden') || getComputedStyle(slot).display === 'none'));
+    };
     const handleScroll = () => {
-      if (!isActiveTabRef.current || isRestoringScrollRef.current) return;
+      if (!isActiveTabRef.current || isRestoringScrollRef.current || isSlotHidden()) return;
       const top = Math.max(0, Math.round(scrollRoot.scrollTop));
       lastActiveScrollTopRef.current = top;
       if (throttleTimer !== null) return;
       throttleTimer = window.setTimeout(() => {
         throttleTimer = null;
-        if (!isActiveTabRef.current || isRestoringScrollRef.current) return;
+        if (!isActiveTabRef.current || isRestoringScrollRef.current || isSlotHidden()) return;
         updateDeckScrollTop(activeDeckKeyRef.current, lastActiveScrollTopRef.current);
       }, 150);
     };
@@ -3038,8 +3131,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         typeof document !== 'undefined'
           ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
           : null;
+      const slot =
+        typeof document !== 'undefined'
+          ? document.querySelector<HTMLElement>('[data-testid="persistent-videoradar-slot"]')
+          : null;
+      const slotHidden = Boolean(
+        slot && (slot.classList.contains('hidden') || getComputedStyle(slot).display === 'none')
+      );
       const capturedTop =
-        scrollRoot && scrollRoot.scrollTop > 0
+        scrollRoot && !slotHidden && scrollRoot.scrollTop > 0
           ? Math.round(scrollRoot.scrollTop)
           : lastActiveScrollTopRef.current;
       lastActiveScrollTopRef.current = capturedTop;
@@ -3066,7 +3166,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setLivePage(ramDeck.nextPage);
       setIsLoadingInitial(false);
       refreshUnseenDeckCount();
-      restoreRadarScrollTop(ramDeck.scrollTop);
+      restoreRadarScrollTop(Math.max(ramDeck.scrollTop, lastActiveScrollTopRef.current));
       return;
     }
 
@@ -3373,6 +3473,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
+            if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
+              setLiveScoutLocked(true);
+              setHasMoreSearch(false);
+              setCanFetchMoreLive(false);
+              setSearchEmptyNeedsClick(true);
+              setLiveFetchError(null);
+              return;
+            }
             const isExhausted =
               res.status === 402 ||
               Boolean(data.keyExhausted) ||
@@ -3515,6 +3623,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     // Discovery feeds (`For You` & `Discover`) route ALL scroll & freshPull fetches through the
     // ONE single-flight VideoRadarPrefetchController so dual triggers never overlap.
     const isFreshFirstDiscovery = activeTab === 'all' && selectedChannels.length === 0;
+    if (isFreshFirstDiscovery && isRadarLockedForFree) {
+      if (opts?.manual || opts?.freshPull) {
+        openStarterRadarUpgrade();
+      }
+      return;
+    }
     const prefetchCtrl = prefetchControllerRef.current;
     if (isFreshFirstDiscovery && prefetchCtrl) {
       const snap = prefetchCtrl.getSnapshot();
@@ -3708,6 +3822,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (data.code === 'DEBOUNCED_DUPLICATE') {
           return;
         }
+        if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
+          setLiveScoutLocked(true);
+          setCanFetchMoreLive(false);
+          setHasMoreLocal(false);
+          setLiveFetchError(null);
+          return;
+        }
         const isExhausted =
           res.status === 402 ||
           Boolean(data.keyExhausted) ||
@@ -3781,6 +3902,33 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
         setCanFetchMoreLive(false);
         return;
+      }
+
+      if (data.taste && typeof data.taste === 'object') {
+        const nextMode: 'tuned_65_35' | 'broad_100' =
+          data.taste.tunedMode === 'broad_100' ? 'broad_100' : 'tuned_65_35';
+        const addGuided =
+          typeof data.taste.tasteGuidedCount === 'number' ? data.taste.tasteGuidedCount : 0;
+        const addExplore =
+          typeof data.taste.explorationCount === 'number' ? data.taste.explorationCount : 0;
+        const addPersona =
+          typeof data.taste.personaMatchedCount === 'number' ? data.taste.personaMatchedCount : 0;
+        setTasteDiagnostics((prev) => {
+          if (!prev || prev.tunedMode !== nextMode) {
+            return {
+              tunedMode: nextMode,
+              personaMatchedCount: addPersona,
+              tasteGuidedCount: addGuided,
+              explorationCount: addExplore,
+            };
+          }
+          return {
+            tunedMode: nextMode,
+            personaMatchedCount: prev.personaMatchedCount + addPersona,
+            tasteGuidedCount: prev.tasteGuidedCount + addGuided,
+            explorationCount: prev.explorationCount + addExplore,
+          };
+        });
       }
 
       setLiveFetchError(null);
@@ -3893,6 +4041,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     activePrefetchViewKey,
     applyFeedLoadMoreGuard,
     clearScoutingPollTimer,
+    isRadarLockedForFree,
+    openStarterRadarUpgrade,
   ]);
   loadMoreRef.current = loadMore;
 
@@ -4352,6 +4502,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [activeMode, activeSearchQuery, universalScope, resetSearchWaterfallState, showToast]);
 
   const handleFreshPullRetry = useCallback(() => {
+    if (isRadarLockedForFree) {
+      openStarterRadarUpgrade();
+      return;
+    }
     setLiveFetchError(null);
     consecutiveEmptyLiveRef.current = 0;
     resetAutoScrollGuard();
@@ -4373,6 +4527,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setLivePage(nextPage);
     void loadMore({ manual: true, pageOverride: nextPage, freshPull: true });
   }, [
+    isRadarLockedForFree,
+    openStarterRadarUpgrade,
     activeMode,
     activeSearchQuery,
     universalScope,
@@ -5012,7 +5168,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     const hasMoreForMode =
       activeMode === 'search'
         ? hasMoreSearch && !searchEmptyNeedsClick
-        : hasMoreLocal || canFetchMoreLive;
+        : !isRadarLockedForFree && (hasMoreLocal || canFetchMoreLive);
     if (!hasMoreForMode) return;
 
     isSentinelIntersectingRef.current = false;
@@ -5092,6 +5248,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     autoScrollGuard.isScoutingMore,
     activeMode,
     activeSearchQuery,
+    isRadarLockedForFree,
   ]);
 
   useEffect(() => {
@@ -5455,6 +5612,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               return [syncedCreator, ...filtered];
             });
           }
+          if (data.liveSyncSkipped) {
+            showToast(`Saved @${handle} to Tracked (cached reels only on Free).`);
+          }
         } else {
           const res = await aiFetch(`/api/reels/track-channel/${encodeURIComponent(handle)}`, {
             method: 'DELETE',
@@ -5488,6 +5648,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const handleBatchNewVideos = async () => {
     if (isBatchingMore) return;
+    if (isRadarLockedForFree) {
+      openStarterRadarUpgrade();
+      return;
+    }
     const batchScope = radarScope;
     const batchReqId = feedRequestIdRef.current;
     const effectiveNiche =
@@ -5582,6 +5746,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         return;
       }
       if (!res.ok) {
+        if (isPlanUpgradeRequiredResponse(res, data)) {
+          setLiveScoutLocked(true);
+          setCanFetchMoreLive(false);
+          setHasMoreLocal(false);
+          setLiveFetchError(null);
+          return;
+        }
         const isExhausted =
           res.status === 402 ||
           Boolean(data.keyExhausted) ||
@@ -6827,32 +6998,49 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         </div>
       )}
 
-      {/* First-Win Activation Banner (shown ONLY for users with 0 generated scripts) */}
+      {/* Compact Visual 3-Step First-Win Activation Strip (shown ONLY when scriptsCount === 0) */}
       {showFirstWinActivationBanner && (
         <div
           role="region"
           aria-label="First-win quick start"
           data-testid="first-win-activation-banner"
-          className="mb-3 rounded-xl border border-[#F59E0B]/35 bg-[#16130D] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          className="mb-3 rounded-xl border border-[#F59E0B]/35 bg-[#16130D] px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden"
         >
-          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-            <span className="mt-0.5 sm:mt-0 inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/40 shrink-0">
-              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
-            </span>
-            <p className="text-xs sm:text-[13px] text-[#F8FAFC] leading-snug">
-              <strong className="font-semibold text-[#F59E0B]">Step 1 of 1</strong> — Pick any viral outlier below and click{' '}
-              <strong className="font-semibold text-white">Adapt Script</strong> (5 cr from your 30 free credits).
-            </p>
-          </div>
-          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+          <ol className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+            <li className="inline-flex items-center gap-2 rounded-lg border border-[#F59E0B]/55 bg-[#F59E0B]/15 px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-[#FDE68A] min-w-0">
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F59E0B] text-[10px] font-bold text-[#0B0D10]">
+                1
+              </span>
+              <span className="truncate">Pick a starter Reel</span>
+            </li>
+            <li className="hidden sm:inline text-[#64748B] text-xs select-none" aria-hidden="true">
+              →
+            </li>
+            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B0D10]/70 px-2.5 py-1.5 text-[11.5px] sm:text-xs font-medium text-[#E2E8F0] min-w-0">
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#CBD5E1]">
+                2
+              </span>
+              <span className="truncate">Click Adapt Script (5 cr)</span>
+            </li>
+            <li className="hidden sm:inline text-[#64748B] text-xs select-none" aria-hidden="true">
+              →
+            </li>
+            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B0D10]/70 px-2.5 py-1.5 text-[11.5px] sm:text-xs font-medium text-[#CBD5E1] min-w-0">
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#CBD5E1]">
+                3
+              </span>
+              <span className="truncate">Get your DNA Shoot Plan</span>
+            </li>
+          </ol>
+          <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 min-w-0">
             {onStartBlankInStudio && (
               <button
                 type="button"
                 data-testid="first-win-start-blank-studio-btn"
                 onClick={onStartBlankInStudio}
-                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 text-xs font-medium text-[#CBD5E1] hover:text-[#F59E0B] underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 rounded-lg border border-white/[0.12] bg-[#0B0D10]/80 hover:border-[#F59E0B]/60 text-xs font-medium text-[#E2E8F0] hover:text-[#FDE68A] transition-colors cursor-pointer whitespace-nowrap"
               >
-                Or start blank in Studio →
+                Or Start From 4 Blueprints →
               </button>
             )}
             {onDismissFirstWinActivationBanner && (
@@ -7002,7 +7190,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         aria-selected={isSelected}
                         data-testid={item.testId}
                         onClick={() => handleRadarScopeChange(item.id)}
-                        className={`relative px-3.5 py-1 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
+                        className={`relative min-h-[44px] md:min-h-[32px] px-3.5 py-1 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
                           isSelected
                             ? 'text-[#F8FAFC]'
                             : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
@@ -7036,16 +7224,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="vault-instant-search-input"
                   value={vaultSearchQuery}
                   onChange={(e) => setVaultSearchQuery(e.target.value)}
-                  placeholder="Search saved reels: captions, @handles, categories, tags, or hook mechanics..."
+                  placeholder="Search saved reels, @handles, tags..."
                   aria-label="Search saved Vault reels"
-                  className="w-full min-w-0 min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                  className="w-full min-w-0 min-h-[44px] md:min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-11 md:pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
                 />
                 {vaultSearchQuery && (
                   <button
                     type="button"
                     aria-label="Clear Vault search"
                     onClick={() => setVaultSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                    className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -7095,7 +7283,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       }
                     }}
                     aria-label="Clear search query"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                    className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -7153,10 +7341,31 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 data-testid="videoradar-batch-new-videos-btn"
                 onClick={() => void handleBatchNewVideos()}
                 disabled={isBatchingMore}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 sm:px-3.5 rounded-[8px] bg-[#E89D3C] text-[#0B0E11] font-body text-[12px] font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer"
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 sm:px-3.5 rounded-[8px] font-body text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer ${
+                  isRadarLockedForFree
+                    ? 'border border-[#F59E0B]/55 bg-[#1C140A] text-[#FDE68A] hover:bg-[#F59E0B]/15'
+                    : 'bg-[#E89D3C] text-[#0B0E11] hover:opacity-90 disabled:opacity-60'
+                }`}
               >
-                {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
-                <span>{isBatchingMore ? 'Loading…' : 'Load Fresh'}</span>
+                {isRadarLockedForFree ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
+                    <span>Load Fresh</span>
+                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#F59E0B]/40 text-[#FDE68A]/90 tabular-nums">
+                      Starter+
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                    <span>{isBatchingMore ? 'Loading…' : 'Load Fresh'}</span>
+                    {!isBatchingMore && (
+                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
+                        3 cr
+                      </span>
+                    )}
+                  </>
+                )}
               </button>
             </form>
           )}
@@ -7209,7 +7418,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     setVaultCategoryFilter('all');
                     setVaultReadyOnly(false);
                   }}
-                  className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     vaultCategoryFilter === 'all' && !vaultReadyOnly
                       ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
                       : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
@@ -7223,7 +7432,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="vault-filter-ready"
                   aria-pressed={vaultReadyOnly}
                   onClick={() => setVaultReadyOnly((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     vaultReadyOnly
                       ? 'bg-[#113026] border-[#38B27A] text-[#6EE7B7] font-semibold'
                       : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#38B27A]/60'
@@ -7246,7 +7455,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           prev.toLowerCase() === category.toLowerCase() ? 'all' : category
                         )
                       }
-                      className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-[#123138] border-[#2BB3C0] text-[#E6FAFC] font-semibold'
                           : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
@@ -7265,7 +7474,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 data-testid="videoradar-format-filter-bar"
                 role="group"
                 aria-label="Filter by video format"
-                className="hidden md:flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-1.5 pb-0.5 min-w-0 max-w-full"
+                className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-1.5 pb-0.5 min-w-0 max-w-full"
               >
                 <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8D99A6] shrink-0 pr-1">
                   <Film className="w-3 h-3 text-[#E89D3C]" />
@@ -7276,7 +7485,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="videoradar-format-all"
                   aria-pressed={selectedFormat === 'all'}
                   onClick={() => handleFormatChange('all')}
-                  className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                  className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
                     selectedFormat === 'all'
                       ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
                       : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
@@ -7294,7 +7503,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       aria-pressed={isSelected}
                       title={fmt.description}
                       onClick={() => handleFormatChange(fmt.id)}
-                      className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                      className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
                         isSelected
                           ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
                           : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
@@ -7407,7 +7616,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         });
                       }
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#E89D3C]/70 hover:bg-[#E89D3C] text-[#E89D3C] hover:text-[#0B0E11] font-body text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[30px] px-3 md:px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#E89D3C]/70 hover:bg-[#E89D3C] text-[#E89D3C] hover:text-[#0B0E11] font-body text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     {(isLoadingInitial || isLoadingMore) && (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -7419,7 +7628,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="button"
                   data-testid="videoradar-back-to-fresh-mix-btn"
                   onClick={handleExitSearchMode}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[#F3F5F7] font-body text-[11px] font-medium cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[30px] px-3 md:px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[#F3F5F7] font-body text-[11px] font-medium cursor-pointer"
                 >
                   <ArrowLeft className="w-3 h-3" />
                   <span>Back</span>
@@ -7431,7 +7640,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     upsertSavedTopic(activeSearchQuery);
                     showToast(`Saved "${activeSearchQuery}" to your saved topics in Filters.`);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38B27A] text-[#38B27A] font-body text-[11px] font-medium cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[30px] px-3 md:px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38B27A] text-[#38B27A] font-body text-[11px] font-medium cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Save Topic</span>
@@ -7490,14 +7699,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         type="button"
                         disabled={isPreviewing}
                         onClick={() => void handlePreviewCreatorReels(c.handle)}
-                        className="px-2 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[11px] font-medium text-[#F3F5F7] disabled:opacity-50 cursor-pointer"
+                        className="min-h-[44px] md:min-h-[30px] px-3 md:px-2 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[11px] font-medium text-[#F3F5F7] disabled:opacity-50 cursor-pointer"
                       >
                         {isPreviewing ? 'Loading…' : 'Preview Reels'}
                       </button>
                       <button
                         type="button"
                         onClick={(e) => void handleQuickToggleTrackCreator(c.handle, e)}
-                        className={`px-2 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+                        className={`min-h-[44px] md:min-h-[30px] px-3 md:px-2 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
                           isTracked
                             ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A]'
                             : 'bg-[#0B0E11] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
@@ -7813,26 +8022,46 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </button>
               )}
               {!isSearchActive && activeTab === 'all' && (
-                <button
-                  type="button"
-                  data-testid="videoradar-empty-batch-new-btn"
-                  disabled={isBatchingMore}
-                  onClick={() => void handleBatchNewVideos()}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
-                >
-                  {isBatchingMore ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Compass className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {isBatchingMore
-                      ? 'Scouting...'
-                      : emptyReason === 'upstream_error'
-                        ? 'Try Again'
-                        : 'Load Fresh Videos'}
-                  </span>
-                </button>
+                isRadarLockedForFree ? (
+                  <button
+                    type="button"
+                    data-testid="videoradar-empty-unlock-starter-btn"
+                    onClick={openStarterRadarUpgrade}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#F59E0B] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:bg-amber-400 cursor-pointer"
+                  >
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Load Fresh Videos</span>
+                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 tabular-nums">
+                      Starter+
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="videoradar-empty-batch-new-btn"
+                    disabled={isBatchingMore}
+                    onClick={() => void handleBatchNewVideos()}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                  >
+                    {isBatchingMore ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Compass className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {isBatchingMore
+                        ? 'Scouting...'
+                        : emptyReason === 'upstream_error'
+                          ? 'Try Again'
+                          : 'Load Fresh Videos'}
+                    </span>
+                    {!isBatchingMore && (
+                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
+                        3 cr
+                      </span>
+                    )}
+                  </button>
+                )
               )}
               {!isSearchActive && activeTab === 'all' && radarScope === 'my_niche' && (
                 <button
@@ -7938,6 +8167,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         activeTab === 'vault' ? undefined : handleCardToggleMoreLikeThis
                       }
                       onShowToast={showToast}
+                      highlightAdaptCue={Boolean(
+                        showFirstWinActivationBanner &&
+                          activeTab === 'all' &&
+                          !isSearchActive &&
+                          slidingWindow.startIndex + localIdx === 0
+                      )}
                     />
                   );
                 })}
@@ -7956,11 +8191,47 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               data-testid="videoradar-infinite-scroll-sentinel"
               className={`min-h-12 pt-4 flex flex-wrap items-center justify-center gap-3 text-center [overflow-anchor:none] ${
                 enableMobileCardSnap
-                  ? 'pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-4'
-                  : 'pb-4'
+                  ? 'pb-[calc(112px+env(safe-area-inset-bottom))] md:pb-6'
+                  : 'pb-20 md:pb-6'
               }`}
             >
-              {isLoadingMore ? (
+              {isRadarLockedForFree && activeTab === 'all' && !isSearchActive ? (
+                <div
+                  data-testid="videoradar-free-starter-endcap"
+                  className="w-full max-w-2xl rounded-xl border border-[#F59E0B]/35 bg-[#13181E] px-5 py-6 sm:px-7 sm:py-7 text-center"
+                >
+                  <div className="mx-auto mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#F59E0B]/40 bg-[#1C140A] text-[#F59E0B]">
+                    <Lock className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <h3 className="text-[16px] font-semibold text-[#F8FAFC]">
+                    That&apos;s your 12-video Free starter batch
+                  </h3>
+                  <p className="mt-2 mx-auto max-w-lg text-[13px] leading-relaxed text-[#94A3B8]">
+                    Adapt any of these reels with your 30 free credits (5 cr each), or create from scratch. Upgrade to Starter (€9.99/mo) for unlimited Radar scrolling and live daily niche pulls.
+                  </p>
+                  <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      data-testid="videoradar-endcap-unlock-starter-btn"
+                      onClick={openStarterRadarUpgrade}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Unlock Full VideoRadar (Starter €9.99/mo)</span>
+                    </button>
+                    {onStartBlankInStudio && (
+                      <button
+                        type="button"
+                        data-testid="videoradar-endcap-create-blueprints-btn"
+                        onClick={onStartBlankInStudio}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-lg border border-white/[0.12] bg-[#0B0E11] hover:border-[#F59E0B]/60 text-[#F3F5F7] text-[13px] font-medium transition-colors cursor-pointer"
+                      >
+                        <span>Create From 4 Blueprints</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : isLoadingMore ? (
                 <div
                   data-testid="videoradar-bottom-prefetch-indicator"
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-[#8D99A6]"
@@ -7999,9 +8270,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       type="button"
                       data-testid="videoradar-try-fresh-pull-btn"
                       onClick={handleFreshPullRetry}
-                      className="inline-flex items-center gap-1 rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] px-3 py-1 font-body text-[11px] font-medium text-[#E89D3C] transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] px-3.5 py-1.5 font-body text-[11px] font-medium text-[#E89D3C] transition-colors cursor-pointer shrink-0"
                     >
-                      ↻ Try Fresh Pull
+                      {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                      <span>↻ Try Fresh Pull</span>
+                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
+                        {isRadarLockedForFree ? 'Starter+' : '3 cr'}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -8013,18 +8288,32 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     Showing {filteredReels.length} videos · Ready for a fresh niche pull
                   </span>
+                  {unseenDeckCount > 0 && (
+                    <button
+                      type="button"
+                      data-testid="videoradar-footer-shuffle-unseen-btn"
+                      onClick={handleShuffleUnseen}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+                    >
+                      <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span>Shuffle Unseen ({unseenDeckCount})</span>
+                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
+                        0 cr
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="videoradar-pull-fresh-btn"
                     onClick={() => {
                       void loadMore({ manual: true, freshPull: true });
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#E89D3C]/70 bg-[#13181E] hover:bg-[#E89D3C] hover:text-[#0B0E11] px-3.5 py-1.5 font-body text-[12px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#E89D3C]/70 bg-[#13181E] hover:bg-[#E89D3C] hover:text-[#0B0E11] px-3.5 py-1.5 font-body text-[12px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
                   >
-                    {isFreePlanTier && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                    {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
                     <span>Pull Fresh Videos</span>
                     <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
-                      {isFreePlanTier ? 'Starter+' : '3 cr'}
+                      {isRadarLockedForFree ? 'Starter+' : '3 cr'}
                     </span>
                   </button>
                 </div>
@@ -8046,7 +8335,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     onClick={() => {
                       void loadMore({ manual: true });
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3.5 py-1.5 font-body text-[12px] font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border px-3.5 py-1.5 font-body text-[12px] font-medium transition-colors cursor-pointer ${
                       activeMode === 'search' && searchEmptyNeedsClick
                         ? 'border-[#E89D3C] bg-[#123138] text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11]'
                         : 'border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] text-[#E89D3C]'
@@ -8068,14 +8357,34 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       : `Reached end of results · Showing ${filteredReels.length} videos`}
                   </span>
                   {activeTab !== 'vault' && (
-                    <button
-                      type="button"
-                      data-testid="videoradar-try-fresh-pull-btn"
-                      onClick={handleFreshPullRetry}
-                      className="inline-flex items-center gap-1 rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] px-3 py-1 font-body text-[11px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
-                    >
-                      ↻ Try Fresh Pull
-                    </button>
+                    <>
+                      {unseenDeckCount > 0 && (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-shuffle-unseen-btn"
+                          onClick={handleShuffleUnseen}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+                        >
+                          <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                          <span>Shuffle Unseen ({unseenDeckCount})</span>
+                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
+                            0 cr
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="videoradar-try-fresh-pull-btn"
+                        onClick={handleFreshPullRetry}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] px-3.5 py-1.5 font-body text-[11px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
+                      >
+                        {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                        <span>↻ Try Fresh Pull</span>
+                        <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
+                          {isRadarLockedForFree ? 'Starter+' : '3 cr'}
+                        </span>
+                      </button>
+                    </>
                   )}
                 </div>
               )}
@@ -8140,7 +8449,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <button
                   type="button"
                   onClick={() => !isScoutingNiche && setShowScoutNicheModal(false)}
-                  className="rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
                   aria-label="Close scout topic modal"
                 >
                   <X className="h-4 w-4" />
@@ -8164,9 +8473,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       type="text"
                       value={nicheScoutInput}
                       onChange={(e) => setNicheScoutInput(e.target.value)}
-                      placeholder="e.g. Cinematic Filmmaking, AI Founders, Specialty Coffee"
+                      placeholder="e.g. Filmmaking, AI Founders, Coffee"
                       autoFocus
-                      className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                      className="w-full min-h-[44px] md:min-h-[38px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-base md:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
                     />
 
                     {matchesProfileCooldown && (
@@ -8187,14 +8496,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         type="button"
                         onClick={() => setShowScoutNicheModal(false)}
                         disabled={isScoutingNiche}
-                        className="rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={isScoutingNiche || matchesProfileCooldown}
-                        className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                       >
                         {isScoutingNiche ? (
                           <>
@@ -8240,7 +8549,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <button
                   type="button"
                   onClick={() => !isSyncingChannel && setShowTrackChannelModal(false)}
-                  className="rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
                   aria-label="Close track channel modal"
                 >
                   <X className="h-4 w-4" />
@@ -8261,9 +8570,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="text"
                   value={channelHandleInput}
                   onChange={(e) => setChannelHandleInput(e.target.value)}
-                  placeholder="@kallaway or https://instagram.com/kallaway"
+                  placeholder="@handle or Instagram link"
                   autoFocus
-                  className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                  className="w-full min-h-[44px] md:min-h-[38px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-base md:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
                 />
 
                 {channelModalError && (
@@ -8275,14 +8584,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     type="button"
                     onClick={() => setShowTrackChannelModal(false)}
                     disabled={isSyncingChannel}
-                    className="rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                    className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSyncingChannel}
-                    className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
                   >
                     {isSyncingChannel ? (
                       <>
@@ -8321,7 +8630,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <button
                   type="button"
                   onClick={() => !isIngestingUrl && setShowAddUrlModal(false)}
-                  className="rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
                   aria-label="Close add video URL modal"
                 >
                   <X className="h-4 w-4" />
@@ -8336,9 +8645,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="url"
                   value={reelUrlInput}
                   onChange={(e) => setReelUrlInput(e.target.value)}
-                  placeholder="https://www.instagram.com/reel/... or /share/reel/..."
+                  placeholder="Paste Instagram Reel link..."
                   autoFocus
-                  className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                  className="w-full min-h-[44px] md:min-h-[38px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-base md:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
                 />
 
                 {urlModalError && (
@@ -8350,14 +8659,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     type="button"
                     onClick={() => setShowAddUrlModal(false)}
                     disabled={isIngestingUrl}
-                    className="rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                    className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isIngestingUrl}
-                    className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
                   >
                     {isIngestingUrl ? (
                       <>
@@ -8407,7 +8716,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             onClick={() => setShowFiltersPanel(true)}
             className={`fixed z-30 bottom-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px)+8px)] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-6 ${
               isAiDrawerOpen ? 'md:right-[460px]' : 'md:right-6'
-            } inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#111419]/95 backdrop-blur-md border ${
+            } inline-flex items-center gap-1.5 min-h-[44px] md:h-8 md:min-h-0 px-4 md:px-3.5 rounded-full bg-[#111419]/95 backdrop-blur-md border ${
               floatingFilterCount > 0
                 ? 'border-[#E89D3C] text-[#FDE3C2]'
                 : 'border-[#E89D3C]/55 hover:border-[#E89D3C] text-[#F8FAFC]'

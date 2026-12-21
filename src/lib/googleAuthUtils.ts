@@ -77,18 +77,66 @@ export function purgeAuthStorageKeys(
   return removed;
 }
 
+export function hasOAuthCallbackParams(href?: string): boolean {
+  const rawHref =
+    href !== undefined
+      ? href
+      : typeof window !== 'undefined'
+        ? window.location.href
+        : '';
+  if (!rawHref) return false;
+  try {
+    const url = new URL(rawHref, 'http://localhost');
+    const params = url.searchParams;
+    if (params.has('error') || params.has('error_description') || params.has('error_code')) {
+      return false;
+    }
+    if (params.has('code') || params.has('ytm_google_auth')) {
+      return true;
+    }
+    const rawHash = (url.hash || '').toLowerCase();
+    if (
+      rawHash.includes('access_token=') ||
+      rawHash.includes('refresh_token=') ||
+      rawHash.includes('provider_token=') ||
+      rawHash.includes('type=recovery')
+    ) {
+      return true;
+    }
+  } catch {
+    const lower = rawHref.toLowerCase();
+    if (lower.includes('error_description=') || lower.includes('error_code=')) {
+      return false;
+    }
+    return (
+      lower.includes('access_token=') ||
+      lower.includes('refresh_token=') ||
+      lower.includes('?code=') ||
+      lower.includes('&code=')
+    );
+  }
+  return false;
+}
+
 export function purgeUserLocalDataKeys(
-  storage: MinimalWebStorage | null | undefined
+  storage: MinimalWebStorage | null | undefined,
+  options?: { preserveSupabaseAuth?: boolean }
 ): string[] {
   if (!storage) return [];
+  const preserveSupabaseAuth = Boolean(options?.preserveSupabaseAuth);
   const removed: string[] = [];
   try {
     const keys: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
       const k = storage.key(i);
-      if (k && isPrivateUserStorageKey(k)) {
-        keys.push(k);
+      if (!k || !isPrivateUserStorageKey(k)) continue;
+      if (
+        preserveSupabaseAuth &&
+        (/^sb-/i.test(k) || /^supabase\.auth\.token$/i.test(k) || /^ytm_google_redirect_pending/i.test(k))
+      ) {
+        continue;
       }
+      keys.push(k);
     }
     for (const k of keys) {
       storage.removeItem(k);
@@ -114,7 +162,9 @@ export function purgeBrowserSupabaseAuthStorage(): void {
   }
 }
 
-export function clearAllUserLocalStorageKeys(): {
+export function clearAllUserLocalStorageKeys(options?: {
+  preserveSupabaseAuth?: boolean;
+}): {
   localRemoved: string[];
   sessionRemoved: string[];
 } {
@@ -124,12 +174,12 @@ export function clearAllUserLocalStorageKeys(): {
   let localRemoved: string[] = [];
   let sessionRemoved: string[] = [];
   try {
-    localRemoved = purgeUserLocalDataKeys(window.localStorage);
+    localRemoved = purgeUserLocalDataKeys(window.localStorage, options);
   } catch {
     // ignore
   }
   try {
-    sessionRemoved = purgeUserLocalDataKeys(window.sessionStorage);
+    sessionRemoved = purgeUserLocalDataKeys(window.sessionStorage, options);
   } catch {
     // ignore
   }

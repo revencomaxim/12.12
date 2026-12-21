@@ -176,9 +176,10 @@ async function cloudSqlFetch<T>(
   options?: {
     method?: 'GET' | 'PUT' | 'POST' | 'DELETE';
     body?: unknown;
-  }
+  },
+  retryTokenOverride?: string
 ): Promise<T> {
-  const token = await getAuthToken();
+  const token = retryTokenOverride || (await getAuthToken());
   const res = await fetch(path, {
     method: options?.method || 'GET',
     headers: {
@@ -190,6 +191,12 @@ async function cloudSqlFetch<T>(
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (res.status === 401) {
+    if (!retryTokenOverride && path.startsWith('/api/studio-sync/')) {
+      const refreshedToken = await getSupabaseAccessToken(true);
+      if (refreshedToken) {
+        return cloudSqlFetch<T>(path, options, refreshedToken);
+      }
+    }
     const reason = data?.error || 'Unauthorized: Invalid token';
     if (path.startsWith('/api/studio-sync/')) {
       notifyUnauthorizedSync(reason);

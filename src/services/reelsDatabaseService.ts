@@ -1035,12 +1035,16 @@ export function computeEngagementRate(
   views: number | null | undefined,
   likes: number | null | undefined,
   comments: number | null | undefined
-): number {
-  if (typeof views !== 'number' || !Number.isFinite(views) || views <= 0) return 0;
+): number | null {
+  if (typeof views !== 'number' || !Number.isFinite(views) || views <= 0) return null;
   const safeLikes = typeof likes === 'number' && Number.isFinite(likes) && likes > 0 ? likes : 0;
   const safeComments =
     typeof comments === 'number' && Number.isFinite(comments) && comments > 0 ? comments : 0;
-  return Number((((safeLikes + safeComments) / views) * 100).toFixed(2));
+  const totalEng = safeLikes + safeComments;
+  if (totalEng > views) return null;
+  const pct = (totalEng / views) * 100;
+  if (!Number.isFinite(pct) || pct < 0 || pct > 100) return null;
+  return Number(Math.min(100, pct).toFixed(2));
 }
 
 /**
@@ -1237,12 +1241,26 @@ export function mergeReelRow(
     incoming.source_type ?? existing?.source_type ?? null;
 
   const computedEng = computeEngagementRate(views, likes, comments);
+  const existingValidEng =
+    typeof existing?.engagement_rate === 'number' &&
+    Number.isFinite(existing.engagement_rate) &&
+    existing.engagement_rate > 0 &&
+    existing.engagement_rate <= 100
+      ? existing.engagement_rate
+      : null;
+  const incomingValidEng =
+    typeof incoming.engagement_rate === 'number' &&
+    Number.isFinite(incoming.engagement_rate) &&
+    incoming.engagement_rate > 0 &&
+    incoming.engagement_rate <= 100
+      ? incoming.engagement_rate
+      : null;
   const engagementRate =
-    computedEng > 0
+    computedEng !== null && computedEng > 0
       ? computedEng
-      : typeof incoming.engagement_rate === 'number' && incoming.engagement_rate > 0
-        ? incoming.engagement_rate
-        : existing?.engagement_rate ?? computedEng;
+      : incomingValidEng !== null
+        ? incomingValidEng
+        : existingValidEng ?? computedEng ?? 0;
 
   return {
     shortcode,
@@ -2070,7 +2088,7 @@ export function parseSingleReelObject(
     views,
     likes,
     comments,
-    engagementRate,
+    engagementRate: engagementRate ?? 0,
     postedAt,
     ...(audioCandidate?.audio_id ? { audioId: audioCandidate.audio_id } : {}),
     ...(audioCandidate?.title ? { audioTitle: audioCandidate.title } : {}),
@@ -3060,11 +3078,25 @@ export async function syncCreatorChannel(
     const lastSyncedMs = existingCreator?.last_synced_at
       ? Date.parse(existingCreator.last_synced_at)
       : Number.NaN;
+    const lastPulledMs = (existingCreator as (GlobalCreatorRow & { last_reels_pulled_at?: string | null }) | null)?.last_reels_pulled_at
+      ? Date.parse(
+          String(
+            (existingCreator as GlobalCreatorRow & { last_reels_pulled_at?: string | null })
+              .last_reels_pulled_at
+          )
+        )
+      : Number.NaN;
+    const mostRecentPullMs =
+      Number.isFinite(lastSyncedMs) && Number.isFinite(lastPulledMs)
+        ? Math.max(lastSyncedMs, lastPulledMs)
+        : Number.isFinite(lastPulledMs)
+          ? lastPulledMs
+          : lastSyncedMs;
     const isFresh =
       !params.force &&
       Boolean(existingCreator) &&
-      Number.isFinite(lastSyncedMs) &&
-      nowMs - lastSyncedMs < CHANNEL_SYNC_FRESHNESS_MS;
+      Number.isFinite(mostRecentPullMs) &&
+      nowMs - mostRecentPullMs < CHANNEL_SYNC_FRESHNESS_MS;
 
     if (isFresh && existingCreator) {
       const { data: cachedReels } = await supabase
@@ -5297,7 +5329,7 @@ export async function runHighViewNicheDiscoveryBatch(
           views: parsed.views,
           likes: parsed.likes,
           comments: parsed.comments,
-          engagement_rate: engagementRate,
+          engagement_rate: engagementRate ?? 0,
           outlier_score: outlierScore,
           outlier_basis: outlierBasis,
           source_type: hasCreatorMedian ? 'channel_sync' : sourceType,
@@ -6079,21 +6111,29 @@ export async function listUserVaultShortcodes(
 }
 
 export async function trackUserChannel(
-  params: { userId: string; handle: string; force?: boolean },
+  params: {
+    userId: string;
+    handle: string;
+    force?: boolean;
+    /** When false (e.g., Free tier), saves the bookmark and serves cached DB reels only with 0 ScrapeCreators calls. */
+    allowLiveSync?: boolean;
+  },
   deps?: ReelsServiceDependencies
 ): Promise<{
   creator: GlobalCreatorRow;
   reels: GlobalReelRow[];
   fromCache: boolean;
   creditsUsed: number;
+  liveSyncSkipped?: boolean;
+  reason?: string;
 }> {
   const handle = normalizeInstagramHandle(params.handle);
   if (!handle) {
     throw new Error('Provide a valid Instagram handle.');
   }
   const supabase = requireSupabase(deps);
-  const syncResult = await syncCreatorChannel({ handle, force: params.force }, deps);
 
+  // Always allow saving the tracked handle to user_tracked_channels (bookmarking a creator is free)
   if (params.userId) {
     const { error } = await supabase
       .from('user_tracked_channels')
@@ -6109,6 +6149,41 @@ export async function trackUserChannel(
     }
     invalidateForYouFeedCache({ userId: params.userId });
   }
+
+  // Gate any live ScrapeCreators pull when allowLiveSync is explicitly false (Free tier)
+  if (params.allowLiveSync === false) {
+    const [{ data: existingCreatorData }, { data: cachedReels }] = await Promise.all([
+      supabase.from('global_creators').select('*').eq('handle', handle).maybeSingle(),
+      supabase
+        .from('global_reels')
+        .select('*')
+        .eq('creator_handle', handle)
+        .order('outlier_score', { ascending: false, nullsFirst: false })
+        .limit(100),
+    ]);
+    const existingCreator = existingCreatorData as GlobalCreatorRow | null;
+    const creatorRow: GlobalCreatorRow = existingCreator
+      ? { ...existingCreator, is_tracked: true }
+      : {
+          handle,
+          full_name: handle,
+          avatar_r2_url: null,
+          followers_count: 0,
+          median_views: 0,
+          last_synced_at: null,
+          is_tracked: true,
+        };
+    return {
+      creator: creatorRow,
+      reels: (cachedReels || []) as GlobalReelRow[],
+      fromCache: true,
+      creditsUsed: 0,
+      liveSyncSkipped: true,
+      reason: 'free_tier_cached_only',
+    };
+  }
+
+  const syncResult = await syncCreatorChannel({ handle, force: false }, deps);
 
   return {
     ...syncResult,
@@ -6749,7 +6824,7 @@ export async function ensureReelVideoCached(
           comments: healedComments,
           engagement_rate:
             healedViews !== null && healedViews > 0
-              ? computeEngagementRate(healedViews, healedLikes, healedComments)
+              ? (computeEngagementRate(healedViews, healedLikes, healedComments) ?? 0)
               : existing.engagement_rate,
           posted_at: parsedRef?.postedAt ?? existing.posted_at,
           ...(parsedRef ? { last_stats_refresh_at: nowIso } : {}),
@@ -6821,7 +6896,7 @@ async function selfHealReelFromParsedPost(
 
   const nextEngagementRate =
     nextViews !== null && nextViews > 0
-      ? computeEngagementRate(nextViews, nextLikes, nextComments)
+      ? (computeEngagementRate(nextViews, nextLikes, nextComments) ?? 0)
       : existing.engagement_rate;
   const nextOutlierScore =
     nextViews !== null && nextViews > 0 && creatorMedian && creatorMedian > 0
@@ -8145,7 +8220,7 @@ export async function refreshSingleReelStats(
         views: effectiveViews,
         likes: effectiveLikes,
         comments: effectiveComments,
-        engagement_rate: computeEngagementRate(effectiveViews, effectiveLikes, effectiveComments),
+        engagement_rate: computeEngagementRate(effectiveViews, effectiveLikes, effectiveComments) ?? 0,
         caption: parsed.caption || null,
         title: parsed.title,
         outlier_score:
@@ -8791,10 +8866,15 @@ export async function queryReelsFeed(
         Number(r.likes || 0),
         Number(r.comments || 0)
       );
-      const engagementRate =
-        typeof r.engagement_rate === 'number' && r.engagement_rate > 0
+      const validStoredEng =
+        typeof r.engagement_rate === 'number' &&
+        Number.isFinite(r.engagement_rate) &&
+        r.engagement_rate > 0 &&
+        r.engagement_rate <= 100
           ? r.engagement_rate
-          : computedEng;
+          : null;
+      const engagementRate =
+        validStoredEng !== null ? validStoredEng : (computedEng ?? 0);
       return {
         ...r,
         views: safeViews,
@@ -11135,7 +11215,12 @@ export async function analyzeReelWithAi(
     comments: reel.comments || 0,
     outlierScore: reel.outlier_score ?? null,
     engagementRate:
-      reel.engagement_rate || computeEngagementRate(reel.views, reel.likes || 0, reel.comments || 0),
+      (typeof reel.engagement_rate === 'number' &&
+      Number.isFinite(reel.engagement_rate) &&
+      reel.engagement_rate > 0 &&
+      reel.engagement_rate <= 100
+        ? reel.engagement_rate
+        : computeEngagementRate(reel.views, reel.likes || 0, reel.comments || 0)) ?? 0,
     estimatedDurationSec,
   };
 
@@ -12095,6 +12180,7 @@ export async function bootstrapUserVideoRadar(
     awaitBackground?: boolean;
     dnaEnvelopeBlock?: string | null;
     targetLanguage?: string;
+    allowLiveScout?: boolean;
   },
   deps?: ReelsServiceDependencies
 ): Promise<RadarBootstrapResult> {
@@ -12184,6 +12270,49 @@ export async function bootstrapUserVideoRadar(
     Number.isFinite(lastScoutMs) && nowMs - lastScoutMs < BOOTSTRAP_NICHE_SCOUT_COOLDOWN_MS;
 
   if (scoutedWithin7Days) {
+    const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
+      supabase,
+      userId,
+      nicheKey,
+      interestTags,
+      matchingDbReels,
+      deps
+    );
+    if (userId) {
+      await upsertUserRadarProfile(
+        {
+          user_id: userId,
+          profile_id: profileId,
+          niche_key: nicheKey,
+          niche_label: nicheLabel || existingLog?.niche_label || nicheKey,
+          niche_signature: effectiveSignature,
+          ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
+          interest_tags: interestTags,
+          radar_status: 'ready',
+          radar_seeded_count: matchingDbReels.length,
+          seeded_at: nowIso,
+          radar_last_error: null,
+          updated_at: nowIso,
+        },
+        deps
+      );
+    }
+    return {
+      source: 'database',
+      radarStatus: 'ready',
+      count: matchingDbReels.length,
+      nicheKey,
+      nicheLabel: nicheLabel || existingLog?.niche_label || nicheKey,
+      nicheSignature: effectiveSignature,
+      interestTags,
+      creditsUsed: 0,
+      linkedCreatorsCount,
+      skippedRecentScout: true,
+    };
+  }
+
+  // Free-tier / cache-only guard: never trigger live ScrapeCreators seeding.
+  if (params.allowLiveScout === false) {
     const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
       supabase,
       userId,

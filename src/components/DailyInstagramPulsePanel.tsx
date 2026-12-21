@@ -40,6 +40,7 @@ import {
   type PulseTimelineWindow,
 } from '../utils/instagramPulseUtils';
 import { formatTakenAtLabel } from '../utils/instagramEnrichmentPipeline';
+import { PUBLIC_IG_PLAYS_NOTE } from '../utils/channelPulseViewMath';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage } from '../i18n/LanguageContext';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
@@ -723,9 +724,20 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+          data-testid="ig-pulse-error-banner"
+          className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
         >
-          {error}
+          <span className="min-w-0 flex-1">{error}</span>
+          <button
+            type="button"
+            disabled={isSyncing}
+            data-testid="ig-pulse-retry-btn"
+            onClick={() => void onSyncNow(urlInput.trim() || undefined)}
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] px-3 rounded-lg border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
         </div>
       )}
 
@@ -768,7 +780,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   Observed Metrics
                 </span>
                 <span className="text-[11px] text-[#7E96A3]">
-                  Live pulled account &amp; post counts (views, likes, comments, duration)
+                  Live pulled account &amp; post counts · {PUBLIC_IG_PLAYS_NOTE}
                 </span>
               </div>
             </div>
@@ -847,7 +859,9 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
               </div>
               <div className="mt-1 flex items-baseline gap-2">
                 <span data-testid="ig-pulse-engagement" className="text-xl font-bold tabular-nums">
-                  {windowMetrics?.avgEngagementRate ?? snapshot.avgEngagementRate}%
+                  {snapshot.engagementAnomalous
+                    ? '—'
+                    : `${windowMetrics?.avgEngagementRate ?? snapshot.avgEngagementRate}%`}
                 </span>
               </div>
               <div className="text-[10px] text-[#6E8693] mt-0.5">
@@ -1039,11 +1053,13 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                               }
                               className="inline-flex items-center gap-0.5 text-white font-semibold hover:text-[#F28C28] transition-colors cursor-pointer"
                               title={
-                                post.viewSource === 'brightdata_api' || post.viewSource === 'apify_residential_proxy'
-                                  ? `${post.viewCount.toLocaleString()} — Enriched via Bright Data Instagram Scraper${post.views_updated_at || post.viewsFetchedAt ? ` · updated ${new Date((post.views_updated_at || post.viewsFetchedAt)!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
-                                  : post.viewSource === 'user_verified'
-                                    ? `${post.viewCount.toLocaleString()} — ${t('igPulseUserVerifiedTip')}`
-                                    : `${post.viewCount.toLocaleString()} — ${t('igPulseIgPlayVerifiedTip')}`
+                                post.viewSource === 'scrapecreators_api'
+                                  ? `${post.viewCount.toLocaleString()} — ${PUBLIC_IG_PLAYS_NOTE}`
+                                  : post.viewSource === 'brightdata_api' || post.viewSource === 'apify_residential_proxy'
+                                    ? `${post.viewCount.toLocaleString()} — Enriched via Bright Data Instagram Scraper${post.views_updated_at || post.viewsFetchedAt ? ` · updated ${new Date((post.views_updated_at || post.viewsFetchedAt)!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
+                                    : post.viewSource === 'user_verified'
+                                      ? `${post.viewCount.toLocaleString()} — ${t('igPulseUserVerifiedTip')}`
+                                      : `${post.viewCount.toLocaleString()} — ${t('igPulseIgPlayVerifiedTip')}`
                               }
                             >
                               <Eye className="w-3 h-3 text-[#F28C28]" />

@@ -650,13 +650,18 @@ const REGIONAL_SOUTH_ASIA_HANDLE_OR_BIO_RE =
   /(?:^|[\s._@#/-])(hindi|hinglish|desi|bharat|india|indian|bollywood|tollywood|kollywood|delhi|newdelhi|mumbai|pune|jaipur|hyderabad|bengaluru|bangalore|kolkata|chennai|ahmedabad|surat|indore|lucknow|patna|noida|gurgaon|gurugram|chandigarh|bhopal|nagpur|kanpur|varanasi|gujarat|punjab|punjabi|marathi|tamil|telugu|kannada|malayalam|bengali|bhojpuri|haryanvi|pakistan|karachi|lahore|islamabad|urdu|vashikaran|jyotish|pandit|astrologer|babaji|sharma|verma|yadav|rajput|patel|tiwari|mishra|gupta|chauhan|thakur|choudhary|saini|mehta|kapoor|malhotra|bhatia|saxena|agarwal|bansal|mittal|khandelwal)(?:$|[\s._@#/-])/i;
 
 const GENERIC_SHORT_ENGLISH_BAIT_CAPTION_RE =
-  /^(?:wait\s+for\s+(?:the\s+)?(?:results?|end|it)|watch\s+(?:till|until)\s+(?:the\s+)?end|save\s+(?:now|this|it)|follow\s+for\s+more|share\s+with\s+friends?|tag\s+(?:a\s+friend|someone)|link\s+in\s+bio|dm\s+(?:for|me)\s+\w+|comment\s+["']?\w+["']?|part\s*\d+|#[\w]+(?:\s+#[\w]+)*)[.!?\s\u{1F300}-\u{1FAFF}\u2600-\u27BF]*$/iu;
+  /^(?:wait\s+for\s+(?:the\s+)?(?:results?|end|it)|watch\s+(?:till|until)\s+(?:the\s+)?end|save\s+(?:now|this|it)|follow\s+for\s+more|share\s+with\s+friends?|tag\s+(?:a\s+friend|someone)|link\s+in\s+bio|dm\s+(?:for|me)\s+\w+|comment\s+["'“”]?\w{1,24}["'“”]?(?:\s+(?:below|for\s+(?:the\s+)?(?:link|guide|free|prompt|template|pdf|list|details|access|blueprint)))?|part\s*\d+|#[\w]+(?:\s+#[\w]+)*)[.!?\s\u{1F300}-\u{1FAFF}\u2600-\u27BF]*$/iu;
 
 const OCCULT_BLACK_MAGIC_COLLISION_RE =
   /\b(black\s*magic\s*(?:removal|spell|specialist|cure|astrolog|remedy|break|curse|protection|tantra)|vashikaran|tantrik|tantra\s+mantra|kala\s+jadu|kaala\s+jaadu|evil\s+eye\s+removal|hex\s+removal|love\s+spell|occult\s+ritual|witchcraft\s+spell|psychic\s+reading|tarot\s+reading|astrology\s+prediction|horoscope\s+today|palm\s+reading|love\s+back\s+specialist|husband\s+wife\s+problem\s+solution|babaji)\b/i;
 
 const GENERIC_IG_SEO_GROWTH_BAIT_RE =
-  /\b(instagram\s+(?:algorithm|seo|growth|reach|hack|hacks|settings?|tips?)|ig\s+(?:seo|growth|reach|algorithm|hack)|grow\s+(?:on\s+instagram|your\s+(?:ig|instagram|page|account|followers?))|views?\s+stuck\s+at\s+\d+|stuck\s+at\s+\d+\s+views?|get\s+more\s+(?:views?|reach|followers?)|10x\s+your\s+(?:reach|views?|followers?)|explode\s+your\s+(?:reach|views?)|beat\s+the\s+algorithm|instagram\s+update\s+202\d|secret\s+instagram\s+setting|turn\s+on\s+this\s+setting\s+(?:for|to\s+get)\s+(?:views?|reach)|comment\s+["']?(?:link|guide|free|seo|growth|viral|reels?)["']?\s+(?:and\s+i'?ll\s+dm|for\s+the\s+link)|save\s+this\s+before\s+(?:it\s+gets\s+deleted|you\s+lose\s+it)|viral\s+reels?\s+hack|followers?\s+fast|shadowban\s+fix)\b/i;
+  /\b(instagram\s+(?:algorithm|seo|growth|reach|hack|hacks|settings?|tips?)|ig\s+(?:seo|growth|reach|algorithm|hack)|grow\s+(?:on\s+instagram|your\s+(?:ig|instagram|page|account|followers?))|views?\s+stuck\s+at\s+\d+|stuck\s+at\s+\d+\s+views?|get\s+more\s+(?:views?|reach|followers?)|10x\s+your\s+(?:reach|views?|followers?)|explode\s+your\s+(?:reach|views?)|beat\s+the\s+algorithm|instagram\s+update\s+202\d|secret\s+instagram\s+setting|turn\s+on\s+this\s+setting\s+(?:for|to\s+get)\s+(?:views?|reach)|comment\s+(?:the\s+word\s+)?["'“”]?[a-z0-9_-]{2,20}["'“”]?\s+(?:and\s+(?:i['’]?ll|i\s+will)\s+(?:dm|send)|below\s+(?:and\s+(?:i['’]?ll|i\s+will)\s+(?:dm|send)|for\s+(?:the|my|free)\s+(?:link|guide|prompt|template|pdf|list|doc|blueprint|access))|for\s+(?:the|my|a\s+free|free)\s+(?:link|guide|free|seo|growth|viral|reels?|prompt|template|pdf|checklist|blueprint|access)|to\s+(?:get|receive)\s+(?:the|my|your\s+free)\s+(?:link|guide|prompt|template|pdf|checklist|blueprint|access))|save\s+this\s+before\s+(?:it\s+gets\s+deleted|you\s+lose\s+it)|viral\s+reels?\s+hack|followers?\s+fast|shadowban\s+fix)\b/i;
+
+// Case-sensitive structural DM/comment-bait detector: catches keyword-agnostic ALL-CAPS or quoted tokens
+// (e.g. "Comment CINEMA and I'll send...", "Comment \"light\" for...") without flagging normal lowercase prompts.
+const STRUCTURAL_COMMENT_BAIT_RE =
+  /\b[Cc]omment\s+(?:["'“”][A-Za-z0-9_-]{3,20}["'“”]|[A-Z][A-Z0-9_-]{2,19})\s+(?:and|to|for)\b/;
 
 const LOCAL_SHOP_PROMO_SPAM_RE =
   /\b(dm\s+(?:us\s+)?for\s+(?:price|order|booking|details)|whatsapp\s+(?:to\s+order|us|on|\+?\d{6,})|cash\s+on\s+delivery|worldwide\s+shipping\s+available|visit\s+our\s+showroom|book\s+your\s+appointment\s+now|flat\s+\d+%\s+off|mega\s+sale\s+live|order\s+now\s+link\s+in\s+bio|call\s+now\s+\+?\d{7,}|wholesale\s+price|bridal\s+collection|saree\s+collection|kurti\s+collection|jewellery\s+showroom)\b/i;
@@ -1024,7 +1029,11 @@ export function evaluateDeterministicReelTriage(
   }
 
   // Generic IG-SEO / reach / algorithm bait (unless user's niche IS social media marketing)
-  if (!socialMediaNiche && GENERIC_IG_SEO_GROWTH_BAIT_RE.test(combinedText)) {
+  if (
+    !socialMediaNiche &&
+    (GENERIC_IG_SEO_GROWTH_BAIT_RE.test(combinedText) ||
+      STRUCTURAL_COMMENT_BAIT_RE.test(combinedText))
+  ) {
     const decision: RawTriageModelItem = {
       shortcode: reel.shortcode,
       relevanceScore: 18,
@@ -1114,9 +1123,9 @@ export function evaluateDeterministicReelTriage(
   };
 }
 
-function inferDeterministicPresenterPersona(
+export function inferDeterministicPresenterPersona(
   reel: TriageReelInput,
-  canonicalFormat: VideoRadarFormatId
+  canonicalFormat: VideoRadarFormatId | 'unclassified'
 ): TriagePresenterPersona {
   const existing = extractPresenterPersonaFromTags(reel.search_tags);
   if (existing && existing !== 'unknown') return existing;

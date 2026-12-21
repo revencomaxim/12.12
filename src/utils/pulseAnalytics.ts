@@ -5,6 +5,11 @@ import type {
   InstagramPulseReminder,
 } from './instagramPulseUtils.ts';
 import type { GlobalReelItem } from '../types/reelsFeed.ts';
+import {
+  computeAverageViews,
+  computeSafeAggregateEngagementRate,
+  computeSafeEngagementRate,
+} from './channelPulseViewMath.ts';
 import { getProxiedImageUrl } from './mediaProxy.ts';
 
 export type PulseReelSortOption = 'latest' | 'views' | 'outlier' | 'likes';
@@ -35,10 +40,14 @@ export interface ComputedPulseAnalytics {
   totalReels: number;
   verifiedReelsCount: number;
   totalViews: number | null;
+  avgViews?: number | null;
   medianViews: number | null;
   totalLikes: number;
   totalComments: number;
   engagementRate: number;
+  engagementRateDisplay?: string;
+  engagementRateBasis?: 'views' | 'followers' | 'none';
+  engagementAnomalous?: boolean;
   outlierRatioByShortcode: Record<string, number | null>;
   winnerReel: InstagramPulsePost | null;
   winnerOutlierRatio: number | null;
@@ -510,19 +519,13 @@ export function computePulseSignals(
         : Math.round((sortedViews[mid - 1] + sortedViews[mid]) / 2);
   }
 
+  const avgViews = computeAverageViews(verifiedViewReels.map((p) => p.viewCount));
   const totalLikes = reels.reduce((sum, p) => sum + (p.likeCount || 0), 0);
   const totalComments = reels.reduce((sum, p) => sum + (p.commentCount || 0), 0);
-  const verifiedLikesComments = verifiedViewReels.reduce(
-    (sum, p) => sum + (p.likeCount || 0) + (p.commentCount || 0),
-    0
-  );
 
-  const engagementRate =
-    totalViews !== null && totalViews > 0
-      ? Number(((verifiedLikesComments / totalViews) * 100).toFixed(2))
-      : followersCount > 0 && totalReels > 0
-        ? Number((((totalLikes + totalComments) / (followersCount * totalReels)) * 100).toFixed(2))
-        : 0;
+  const safeEng = computeSafeAggregateEngagementRate(reels, followersCount);
+  const engagementRate = safeEng.rate ?? 0;
+  const engagementRateDisplay = safeEng.rate !== null ? `${safeEng.rate}%` : '—';
 
   const outlierRatioByShortcode: Record<string, number | null> = {};
   for (const post of reels) {
@@ -684,12 +687,19 @@ export function computePulseSignals(
     const interactions = (post.likeCount || 0) + (post.commentCount || 0);
     if (interactions <= 0) continue;
     if (typeof post.viewCount === 'number' && post.viewCount > 0) {
+      const safePostEng = computeSafeEngagementRate({
+        likes: post.likeCount || 0,
+        comments: post.commentCount || 0,
+        views: post.viewCount,
+        followersCount,
+        isVideo: post.isVideo,
+      });
+      if (safePostEng.anomalous) continue;
       const rate = ((post.commentCount || 0) * 3 + (post.likeCount || 0)) / post.viewCount;
       if (rate > topDriverScore) {
         topDriverScore = rate;
         topDriver = post;
-        const engPct = ((interactions / post.viewCount) * 100).toFixed(1);
-        topDriverRateLabel = `${engPct}% eng`;
+        topDriverRateLabel = safePostEng.rate !== null ? `${safePostEng.rate.toFixed(1)}% eng` : '—';
       }
     } else {
       const commentWeight = (post.commentCount || 0) * 4 + (post.likeCount || 0);
@@ -791,10 +801,14 @@ export function computePulseSignals(
     totalReels,
     verifiedReelsCount,
     totalViews,
+    avgViews,
     medianViews,
     totalLikes,
     totalComments,
     engagementRate,
+    engagementRateDisplay,
+    engagementRateBasis: safeEng.basis,
+    engagementAnomalous: safeEng.anomalous,
     outlierRatioByShortcode,
     winnerReel,
     winnerOutlierRatio,

@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   extractFullCreatorDnaSignals,
   getTargetMarketRegionsForLanguage,
-  appendUpstreamNegativeExclusions,
   type CreatorDnaRadarInput,
   type NormalizedCreatorDnaSignals,
 } from '../../../server/services/videoRadarQueryPlanner.ts';
@@ -760,10 +759,20 @@ export function buildDnaRadarPlan(params: {
   const nicheClusters: string[] = matchedSpecs.map((s) => s.id);
 
   // Also add normalized primary niche slug if distinct and specific (so custom niches never collapse)
+  const GENERIC_PLACEHOLDER_SLUGS = new Set([
+    'creator-storytelling',
+    'custom-niche',
+    'my-niche',
+    'general',
+    'default',
+    'all',
+    'any',
+    'niche',
+  ]);
   const primarySlug = slugifyCluster(dnaSignals.primaryNiche);
   if (
     primarySlug &&
-    primarySlug !== 'creator-storytelling' &&
+    !GENERIC_PLACEHOLDER_SLUGS.has(primarySlug) &&
     primarySlug.length >= 3 &&
     !nicheClusters.includes(primarySlug)
   ) {
@@ -1004,15 +1013,13 @@ export function buildDnaRadarPlan(params: {
 }
 
 /**
- * Formats an upstream ScrapeCreators search query with anti-meme `-exclude` operators.
+ * Formats an upstream ScrapeCreators Instagram search query cleanly without broken Google `-word` operators.
  */
 export function buildSafeRadarSearchQuery(
   rawSeed: string,
-  formatFilter: VideoRadarFormatFilter = 'all'
+  _formatFilter: VideoRadarFormatFilter = 'all'
 ): string {
-  return appendUpstreamNegativeExclusions(sanitizeNaturalQuery(rawSeed), {
-    selectedFormat: formatFilter,
-  });
+  return sanitizeNaturalQuery(rawSeed);
 }
 
 /**

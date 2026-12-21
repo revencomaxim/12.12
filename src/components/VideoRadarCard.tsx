@@ -83,6 +83,8 @@ export interface VideoRadarCardProps {
   isRetryingVaultAnalysis?: boolean;
   onRetryVaultAnalysis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   onShowToast?: (message: string) => void;
+  /** Subtle tungsten-amber first-win spotlight cue on Card #1's Adapt Script button (no blocking overlay). */
+  highlightAdaptCue?: boolean;
 }
 
 const releaseVideoElement = releaseMediaElement;
@@ -157,6 +159,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     isRetryingVaultAnalysis = false,
     onRetryVaultAnalysis,
     onShowToast,
+    highlightAdaptCue = false,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 6;
     const [cardMoreMenuOpen, setCardMoreMenuOpen] = useState(false);
@@ -964,6 +967,15 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           </div>
 
           {/* Single Crisp Card Footer Row: Adapt Script | Save | More (...) */}
+          {highlightAdaptCue && (
+            <div
+              data-testid="videoradar-first-win-spotlight-cue"
+              className="flex items-center gap-1.5 rounded-md border border-[#F59E0B]/45 bg-[#1C140A] px-2 py-1 text-[10.5px] font-medium text-[#FDE68A] leading-tight min-w-0"
+            >
+              <Sparkles className="w-3 h-3 text-[#F59E0B] shrink-0" aria-hidden="true" />
+              <span className="truncate">Start here — adapt to your DNA</span>
+            </div>
+          )}
           <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5 min-w-0 relative">
             <button
               type="button"
@@ -971,7 +983,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               title={adaptButtonLabel || 'Adapt Script'}
               aria-label={adaptButtonLabel || 'Adapt Script'}
               onClick={(e) => onAdaptInStudio(e, reel)}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                highlightAdaptCue ? 'ring-2 ring-[#F59E0B]/75 ring-offset-2 ring-offset-[#13181E]' : ''
+              }`}
             >
               <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
               <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || 'Adapt Script'}</span>

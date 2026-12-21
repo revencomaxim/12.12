@@ -740,7 +740,8 @@ test('Read-path cache cleanup immediately hides poisoned Hinglish, occult, IG-SE
 });
 
 test('Relevance-first composite ranking ensures 50K 6x high-relevance outlier outranks both 58M off-topic and 1.7M missing-ENG reels', () => {
-  assert.equal(computeRadarOutlierBoost(0.4, 1_000_000), 0);
+  assert.equal(computeRadarOutlierBoost(0.4, 1_000_000), -24);
+  assert.equal(computeRadarOutlierBoost(0.85, 1_000_000), 0);
   assert.ok(computeRadarOutlierBoost(6.0, 50_000) > computeRadarOutlierBoost(null, 58_000_000) * 3);
 
   const candidates: RadarScoutReelRow[] = [

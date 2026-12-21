@@ -2547,7 +2547,7 @@ describe('Nullable Views, 503 Free Retry & Zero-Credit Self-Healing Stats', () =
       views: 185_000,
       likes: 6_200,
       comments: 140,
-      engagement_rate: computeEngagementRate(185_000, 6_200, 140),
+      engagement_rate: computeEngagementRate(185_000, 6_200, 140) ?? 0,
     });
     const afterNullPatch = mergeReelRow(existingPositive, {
       shortcode: 'PrOtEcT0001',

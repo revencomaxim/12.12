@@ -30,6 +30,7 @@ export type BrightDataDatasetId =
   | typeof BRIGHTDATA_DATASET_PROFILE;
 
 export type EnrichedInstagramViewSource =
+  | 'scrapecreators_api'
   | 'brightdata_api'
   | 'apify_residential_proxy'
   | 'user_verified'

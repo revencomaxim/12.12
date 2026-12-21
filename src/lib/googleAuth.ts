@@ -10,6 +10,7 @@ import {
   buildStandaloneGoogleSignInUrl,
   createGoogleFlowError,
   formatSupabaseAuthErrorMessage,
+  hasOAuthCallbackParams,
   isRunningInsideIframe,
   purgeBrowserSupabaseAuthStorage,
   readPendingUrlGoogleSignInAction,
@@ -19,6 +20,7 @@ import {
 export {
   GoogleAuthFlowError,
   buildStandaloneGoogleSignInUrl,
+  hasOAuthCallbackParams,
   isRunningInsideIframe,
   purgeBrowserSupabaseAuthStorage,
   readPendingUrlGoogleSignInAction,
@@ -46,11 +48,11 @@ function cleanAuthErrorParamsFromUrl(): void {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
-    const hasAuthQuery =
-      url.searchParams.has('code') ||
+    const hasErrorQuery =
       url.searchParams.has('error') ||
-      url.searchParams.has('error_description');
-    if (hasAuthQuery) {
+      url.searchParams.has('error_description') ||
+      url.searchParams.has('error_code');
+    if (hasErrorQuery) {
       url.searchParams.delete('error');
       url.searchParams.delete('error_description');
       url.searchParams.delete('error_code');
@@ -130,16 +132,53 @@ export const initAuth = (
     return null;
   };
 
+  let callbackSettleTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearCallbackSettleTimer = () => {
+    if (callbackSettleTimer !== null) {
+      clearTimeout(callbackSettleTimer);
+      callbackSettleTimer = null;
+    }
+  };
+
   void (async () => {
     try {
       const oauthUrlErr = checkOAuthUrlError();
+      const pendingOAuthCallback = !oauthUrlErr && hasOAuthCallbackParams();
       const supabase = await getSupabaseClient();
       if (cancelled) return;
+
+      let receivedAuthEvent = false;
+      const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+        if (cancelled) return;
+        receivedAuthEvent = true;
+        if (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY' || event === 'SIGNED_OUT') {
+          clearCallbackSettleTimer();
+        }
+        const nextToken = session?.provider_token
+          ? session.provider_token
+          : event === 'SIGNED_OUT'
+            ? null
+            : cachedAccessToken;
+        const nextUser = mapSupabaseUserToAuthUser(session?.user, Boolean(session));
+        // Ignore late INITIAL_SESSION(null) when an OAuth callback is actively exchanging/saving
+        if (
+          pendingOAuthCallback &&
+          !nextUser &&
+          !hasBootstrapped &&
+          event === 'INITIAL_SESSION' &&
+          hasOAuthCallbackParams()
+        ) {
+          return;
+        }
+        emitAuthEvent(event, nextUser, nextToken);
+      });
+      unsubscribeSupabase = () => authListener.subscription.unsubscribe();
 
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (cancelled) return;
 
       if (sessionError || oauthUrlErr) {
+        clearCallbackSettleTimer();
         onAuthError?.(
           createGoogleFlowError(oauthUrlErr || sessionError, {
             inIframe: isRunningInsideIframe(),
@@ -153,20 +192,30 @@ export const initAuth = (
         initialSession?.user,
         Boolean(initialSession)
       );
+
+      // If onAuthStateChange already resolved a signed-in user while getSession was awaiting,
+      // never downgrade it with a stale null snapshot.
+      if (!initialUser && cachedCurrentUser && receivedAuthEvent) {
+        return;
+      }
+
+      // If the URL carries an active OAuth callback (#access_token=... / ?code=...) and
+      // getSession returned null with no error, wait briefly for Supabase's async URL session
+      // handler to emit SIGNED_IN instead of prematurely booting the landing page.
+      if (!initialUser && !sessionError && !oauthUrlErr && pendingOAuthCallback) {
+        if (!hasBootstrapped && callbackSettleTimer === null) {
+          callbackSettleTimer = setTimeout(() => {
+            callbackSettleTimer = null;
+            if (!cancelled && !hasBootstrapped) {
+              emitAuthEvent('INITIAL_SESSION', cachedCurrentUser, cachedAccessToken);
+            }
+          }, 6_000);
+        }
+        return;
+      }
+
+      clearCallbackSettleTimer();
       emitAuthEvent('INITIAL_SESSION', initialUser, initialToken);
-
-      const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-        if (cancelled) return;
-        const nextToken = session?.provider_token
-          ? session.provider_token
-          : event === 'SIGNED_OUT'
-            ? null
-            : cachedAccessToken;
-        const nextUser = mapSupabaseUserToAuthUser(session?.user, Boolean(session));
-        emitAuthEvent(event, nextUser, nextToken);
-      });
-
-      unsubscribeSupabase = () => authListener.subscription.unsubscribe();
     } catch (err) {
       if (cancelled) return;
       hasBootstrapped = true;
@@ -200,6 +249,7 @@ export const initAuth = (
 
   return () => {
     cancelled = true;
+    clearCallbackSettleTimer();
     unsubscribeSupabase?.();
     if (typeof window !== 'undefined') {
       window.removeEventListener('storage', handleStorageSync);
@@ -236,7 +286,11 @@ async function startSupabaseGoogleOAuth(options?: {
               prompt: 'consent select_account',
             },
           }
-        : {}),
+        : {
+            queryParams: {
+              prompt: 'select_account',
+            },
+          }),
     },
   });
 

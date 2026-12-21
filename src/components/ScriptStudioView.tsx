@@ -351,6 +351,7 @@ interface ScriptStudioViewProps {
   } | null;
   onDismissPostAdaptToast?: () => void;
   autoSelectShelfForScriptId?: string | null;
+  openNewProjectNonce?: number;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -426,6 +427,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   postAdaptToast = null,
   onDismissPostAdaptToast,
   autoSelectShelfForScriptId = null,
+  openNewProjectNonce = 0,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -544,6 +546,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [newScriptMenuOpen, setNewScriptMenuOpen] = useState(false);
   const [mobileNewScriptSheetOpen, setMobileNewScriptSheetOpen] = useState(false);
   const [newProjectPickerOpen, setNewProjectPickerOpen] = useState(false);
+  const lastHandledNewProjectNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (openNewProjectNonce > 0 && openNewProjectNonce !== lastHandledNewProjectNonceRef.current) {
+      lastHandledNewProjectNonceRef.current = openNewProjectNonce;
+      setNewProjectPickerOpen(true);
+    }
+  }, [openNewProjectNonce]);
   const [mobileAiSheetOpen, setMobileAiSheetOpen] = useState(false);
   const [mobileExportSheetOpen, setMobileExportSheetOpen] = useState(false);
   const [mobileMoreSheetOpen, setMobileMoreSheetOpen] = useState(false);

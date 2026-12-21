@@ -27,6 +27,7 @@ import {
 import {
   extractPresenterPersonaFromTags,
   extractTriageMetadataFromTags,
+  inferDeterministicPresenterPersona,
   interleaveCreatorsWindow,
   passesReadPathTriageFilter,
 } from '../../../server/videoRadarTriageService.ts';
@@ -415,6 +416,16 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       }
     }
 
+    // 3b. Drop broken stub rows missing BOTH posted_at timestamp AND likes on discovery feeds
+    if (enforceDiscoveryFloor) {
+      const hasValidPostedTs = Number.isFinite(postedMs);
+      const likesNum = Number(row.likes ?? 0);
+      const hasPositiveLikes = Number.isFinite(likesNum) && likesNum > 0;
+      if (!hasValidPostedTs && !hasPositiveLikes) {
+        return false;
+      }
+    }
+
     // 3. Hard postedWithinDays recency check (or default 120d discovery max age unless evergreen >= 50K views)
     if (cutoffMs > 0) {
       if (!Number.isFinite(postedMs) || postedMs < cutoffMs) {
@@ -528,6 +539,8 @@ export interface VideoRadarV2FeedResult {
   reels: GlobalReelRow[];
   total: number;
   hasMore: boolean;
+  starterBatchCap?: number;
+  liveScoutLocked?: boolean;
   scoutingInProgress?: boolean;
   nextPage: number;
   unseenRemaining: number;
@@ -592,6 +605,10 @@ export interface VideoRadarV2FeedParams {
   allowColdStartScout?: boolean;
   /** When true, reads strictly from the warm Supabase pool (skips synchronous cold-wave scraping) for silent background pre-batching */
   backgroundPrefetch?: boolean;
+  /** Hard server-side starter batch cap (e.g. 12 for Free tier). Disables live/cold/background scraping and forces hasMore=false + liveScoutLocked=true. */
+  starterBatchCap?: number;
+  /** When true (Free starter batch), tops up `< starterBatchCap` niches from top cached English global_reels without touching ScrapeCreators. */
+  allowGeneralEnglishFallback?: boolean;
   sessionSeed?: string;
 }
 
@@ -626,6 +643,7 @@ export function computeRadarOutlierBoost(
   const outlier = typeof outlierScore === 'number' ? outlierScore : Number(outlierScore);
   const viewsNum = typeof views === 'number' ? views : Number(views);
   if (Number.isFinite(outlier) && outlier > 0) {
+    if (outlier < 0.7) return -24;
     if (outlier < 1.0) return 0;
     if (outlier >= 2.0) {
       return Math.min(48, Math.log10(outlier + 1) * 38);
@@ -678,6 +696,18 @@ function getRowClusters(row: RadarScoutReelRow): string[] {
   );
 }
 
+function isValidEngagementRate(reel: RadarScoutReelRow): boolean {
+  const e = Number(reel.engagement_rate);
+  if (!Number.isFinite(e) || e <= 0 || e > 100) return false;
+  const views = Number(reel.views);
+  const likes = Number(reel.likes || 0);
+  const comments = Number(reel.comments || 0);
+  if (Number.isFinite(views) && views > 0 && likes + comments > views) {
+    return false;
+  }
+  return true;
+}
+
 function getMetricSortValue(reel: RadarScoutReelRow, sortBy: Exclude<ReelsFeedSortBy, 'fresh_mix'>): number {
   if (sortBy === 'views') {
     const v = Number(reel.views || 0);
@@ -691,8 +721,8 @@ function getMetricSortValue(reel: RadarScoutReelRow, sortBy: Exclude<ReelsFeedSo
     const ts = reel.posted_at ? Date.parse(reel.posted_at) : NaN;
     return Number.isFinite(ts) ? ts : 0;
   }
-  const e = Number(reel.engagement_rate || 0);
-  return Number.isFinite(e) ? e : 0;
+  if (!isValidEngagementRate(reel)) return 0;
+  return Number(reel.engagement_rate);
 }
 
 /**
@@ -719,6 +749,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   recentCreatorHandles?: Iterable<string>;
   /** Strictly excluded creator handles (e.g. rolling last 15 rendered cards) — never emitted in this batch */
   excludeCreatorHandles?: Iterable<string>;
+  /** User-bookmarked creator handles (`user_tracked_channels`) boosted inside Pool A on fresh_mix */
+  trackedCreatorHandles?: Iterable<string>;
   sessionSeed?: string;
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
@@ -777,7 +809,19 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   // Explicit metric sorts (`views`, `outlier_score`, `posted_at`, `engagement_rate`):
   // Honor strict descending order by the chosen metric + max 1 reel per @creator_handle
   if (sortBy !== 'fresh_mix') {
-    const ordered = [...eligibleCandidates].sort((a, b) => {
+    const sortPool =
+      sortBy === 'views'
+        ? (() => {
+            const healthy = eligibleCandidates.filter((row) => {
+              const hasDate = Boolean(row.posted_at && Number.isFinite(Date.parse(row.posted_at)));
+              const hasLikes = Number(row.likes ?? 0) > 0;
+              const hasComments = Number(row.comments ?? 0) > 0;
+              return hasDate || hasLikes || hasComments;
+            });
+            return healthy.length > 0 ? healthy : eligibleCandidates;
+          })()
+        : eligibleCandidates;
+    const ordered = [...sortPool].sort((a, b) => {
       const diff = getMetricSortValue(b, sortBy) - getMetricSortValue(a, sortBy);
       if (diff !== 0) return diff;
       // Tie-breaker: verified AI Vision format first when a format filter is active
@@ -852,8 +896,14 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   const hasActiveTaste = Boolean(
     tasteProfile && (positiveSignals > 0 || hasPinnedFeedMemoryItems(tasteProfile))
   );
+  const trackedCreatorSet = new Set(
+    Array.from(params.trackedCreatorHandles || [])
+      .map((h) => normalizeInstagramHandle(h))
+      .filter(Boolean)
+  );
+  const hasTrackedCreators = trackedCreatorSet.size > 0;
   const hasPersonaPreference = normalizedPersona !== 'any';
-  const isTunedBlended = tunedEnabled && (hasActiveTaste || hasPersonaPreference);
+  const isTunedBlended = tunedEnabled && (hasActiveTaste || hasPersonaPreference || hasTrackedCreators);
   const tunedMode: 'blended_65_35' | 'broad_100' = isTunedBlended ? 'blended_65_35' : 'broad_100';
 
   const targetClusterSet = new Set(targetClusters.map((c) => c.toLowerCase()));
@@ -941,15 +991,19 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
 
     // Engagement completeness boost / missing-ENG penalty:
     // Ensures a 50K-view 6x niche outlier with valid ENG decisively outranks a 1.7M-view missing-ENG reel.
-    const engRate =
+    const rawEngRate =
       typeof reel.engagement_rate === 'number' && Number.isFinite(reel.engagement_rate)
         ? reel.engagement_rate
         : 0;
+    const validEng = isValidEngagementRate(reel);
+    const engRate = validEng ? rawEngRate : 0;
     const likesCount =
       typeof reel.likes === 'number' && Number.isFinite(reel.likes) ? reel.likes : 0;
     const commentsCount =
       typeof reel.comments === 'number' && Number.isFinite(reel.comments) ? reel.comments : 0;
-    const hasValidEngagement = engRate > 0 || likesCount > 0 || commentsCount > 0;
+    const viewsCount = typeof reel.views === 'number' && Number.isFinite(reel.views) ? reel.views : 0;
+    const countsPossible = viewsCount <= 0 || likesCount + commentsCount <= viewsCount;
+    const hasValidEngagement = validEng || (countsPossible && (likesCount > 0 || commentsCount > 0));
     const engagementCompletenessBoost = hasValidEngagement
       ? 14 + (engRate >= 2 ? Math.min(8, engRate * 1.2) : 0)
       : -22;
@@ -1014,8 +1068,9 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
         }
       }
       const personaAdj = computePersonaPoolAAdjustment(presenterPersona);
+      const trackedBoost = creator && trackedCreatorSet.has(creator) ? 22 : 0;
       isExactPersonaMatch = personaAdj.isExactMatch;
-      tasteScore = baseScore + tasteDelta + personaAdj.delta;
+      tasteScore = baseScore + tasteDelta + personaAdj.delta + trackedBoost;
     } else if (hasPersonaPreference) {
       isExactPersonaMatch = presenterPersona === normalizedPersona;
     }
@@ -1608,6 +1663,105 @@ async function incrementServeCountersAsync(
   }
 }
 
+async function loadUserTrackedHandlesForRanker(params: {
+  userId: string;
+  supabase: SupabaseClient | null;
+}): Promise<string[]> {
+  const { userId, supabase } = params;
+  if (!supabase || !userId || userId === 'guest' || userId === 'local-user' || /^guest[:_-]/i.test(userId)) {
+    return [];
+  }
+  try {
+    const { data, error } = await supabase
+      .from('user_tracked_channels')
+      .select('creator_handle')
+      .eq('user_id', userId);
+    if (error || !Array.isArray(data)) return [];
+    return Array.from(
+      new Set(
+        (data as Array<{ creator_handle?: string }>)
+          .map((r) => normalizeInstagramHandle(r.creator_handle || ''))
+          .filter(Boolean)
+      )
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function opportunisticBackfillPresenterAndFormatAsync(
+  supabase: SupabaseClient | null,
+  reels: RadarScoutReelRow[]
+): Promise<void> {
+  if (!supabase || reels.length === 0) return;
+  const patchList: Array<{
+    shortcode: string;
+    search_tags?: string[];
+    video_format?: VideoRadarStoredFormat;
+  }> = [];
+
+  for (const row of reels.slice(0, 12)) {
+    const shortcode = String(row.shortcode || '').trim();
+    if (!shortcode) continue;
+    const existingTags = Array.isArray(row.search_tags) ? [...row.search_tags] : [];
+    const existingPresenter = extractPresenterPersonaFromTags(existingTags);
+    const fmtResult = classifyReelVideoFormat(row);
+    const needsFormat =
+      (!row.video_format || row.video_format === 'unclassified') &&
+      fmtResult.primaryFormat !== 'unclassified';
+    const inferredPresenter =
+      !existingPresenter || existingPresenter === 'unknown'
+        ? inferDeterministicPresenterPersona(
+            {
+              shortcode,
+              username: row.creator_handle,
+              title: row.title,
+              caption: row.caption,
+              search_tags: existingTags,
+            },
+            fmtResult.primaryFormat
+          )
+        : 'unknown';
+    const needsPresenter =
+      (!existingPresenter || existingPresenter === 'unknown') &&
+      inferredPresenter !== 'unknown';
+    if (!needsFormat && !needsPresenter) continue;
+
+    const patch: {
+      shortcode: string;
+      search_tags?: string[];
+      video_format?: VideoRadarStoredFormat;
+    } = { shortcode };
+    if (needsFormat) {
+      patch.video_format = fmtResult.primaryFormat;
+    }
+    if (needsPresenter) {
+      const cleanedTags = existingTags.filter(
+        (t) => typeof t === 'string' && !t.toLowerCase().startsWith('presenter:')
+      );
+      patch.search_tags = [...cleanedTags, `presenter:${inferredPresenter}`];
+    }
+    patchList.push(patch);
+  }
+
+  for (const patch of patchList) {
+    try {
+      const fields: Record<string, unknown> = {};
+      if (patch.video_format) fields.video_format = patch.video_format;
+      if (patch.search_tags) fields.search_tags = patch.search_tags;
+      const updateQuery = supabase.from('global_reels').update(fields);
+      if (typeof (updateQuery as unknown as { eq?: unknown }).eq === 'function') {
+        await (updateQuery as unknown as { eq: (col: string, val: string) => Promise<unknown> }).eq(
+          'shortcode',
+          patch.shortcode
+        );
+      }
+    } catch {
+      // Non-fatal opportunistic backfill
+    }
+  }
+}
+
 export function sanitizeReelForClient(row: RadarScoutReelRow): GlobalReelRow {
   const fmt = classifyReelVideoFormat(row);
   const storedFormat: VideoRadarStoredFormat =
@@ -1742,8 +1896,13 @@ async function executeServeVideoRadarV2Feed(
   const totalStart = performance.now();
   const userId = String(params.userId || '').trim();
   const profileId = String(params.profileId || 'default').trim() || 'default';
-  const batchSize = Math.max(6, Math.min(24, Math.round(params.batchSize ?? V2_DEFAULT_BATCH_SIZE)));
-  const currentPage = Math.max(1, Math.min(11, Math.round(params.page ?? 1)));
+  const starterBatchCap =
+    typeof params.starterBatchCap === 'number' && Number.isFinite(params.starterBatchCap) && params.starterBatchCap > 0
+      ? Math.max(1, Math.min(24, Math.floor(params.starterBatchCap)))
+      : undefined;
+  const requestedBatchSize = Math.max(6, Math.min(24, Math.round(params.batchSize ?? V2_DEFAULT_BATCH_SIZE)));
+  const batchSize = starterBatchCap ? Math.min(requestedBatchSize, starterBatchCap) : requestedBatchSize;
+  const currentPage = starterBatchCap ? 1 : Math.max(1, Math.min(11, Math.round(params.page ?? 1)));
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient();
 
   const resolvedCreatorPersona = normalizeCreatorOnCameraPersona(
@@ -1821,9 +1980,9 @@ async function executeServeVideoRadarV2Feed(
     return uniqueCreators.size;
   };
 
-  // Step 1: Parallel fast indexed DB read (up to 350 rows) + single-source seen set read + taste profile read
+  // Step 1: Parallel fast indexed DB read (up to 350 rows) + single-source seen set read + taste profile + tracked handles read
   const dbStart = performance.now();
-  const [dbQueryResult, seenSet, tasteProfile] = await Promise.all([
+  const [dbQueryResult, seenSet, tasteProfile, trackedHandles] = await Promise.all([
     queryIndexedRadarCandidates({
       supabase,
       targetClusters,
@@ -1846,6 +2005,10 @@ async function executeServeVideoRadarV2Feed(
     getRadarTasteProfile({
       userId,
       profileId,
+      supabase,
+    }),
+    loadUserTrackedHandlesForRanker({
+      userId,
       supabase,
     }),
   ]);
@@ -1951,6 +2114,59 @@ async function executeServeVideoRadarV2Feed(
         const mergedVerified = filterUnseen([...unseenCandidates, ...verifiedStrict]);
         unseenCandidates = mergedVerified.unseen;
         excludedSeenCount += mergedVerified.excludedCount;
+      }
+    }
+
+    // Step 1c: Placeholder/generic primary niche ("Custom Niche", "My Niche", "General", empty)
+    // OR 0-match recovery on `my_niche`: broaden cached DB read to `plan.adjacentClusters` while
+    // keeping strict minViews, videoFormat, language, shock/graphic, and quality filters 100% intact.
+    const primaryLower = String(plan.primaryNiche || '').trim().toLowerCase();
+    const isGenericPlaceholderNiche =
+      !primaryLower ||
+      primaryLower === 'custom niche' ||
+      primaryLower === 'my niche' ||
+      primaryLower === 'general' ||
+      primaryLower === 'default' ||
+      primaryLower === 'all';
+    const hasStrictFilter =
+      params.formatFilter !== 'all' ||
+      params.minViews > 0 ||
+      Boolean(params.postedWithinDays && params.postedWithinDays > 0) ||
+      Boolean(params.keyword && params.keyword.trim());
+    if (
+      params.scope === 'my_niche' &&
+      unseenCandidates.length < batchSize &&
+      (isGenericPlaceholderNiche || (dbQueryResult.rawRowCount === 0 && !hasStrictFilter)) &&
+      Array.isArray(plan.adjacentClusters) &&
+      plan.adjacentClusters.length > 0
+    ) {
+      const broadenedClusters = Array.from(
+        new Set([...plan.adjacentClusters, 'visual-essays', 'creator-education'])
+      ).slice(0, 6);
+      const broadenedSlice = await queryIndexedRadarCandidates({
+        supabase,
+        targetClusters: broadenedClusters,
+        scope: 'adjacent_craft',
+        languageCode: plan.targetLanguageCode,
+        targetLanguageLabel: plan.targetLanguageLabel,
+        formatFilter: params.formatFilter,
+        minViews: params.minViews,
+        postedWithinDays: params.postedWithinDays,
+        keyword: params.keyword,
+        sortBy: params.sortBy,
+        enforceDiscoveryQualityFloor,
+        limit: V2_DB_FETCH_LIMIT,
+      });
+      if (broadenedSlice.candidates.length > 0) {
+        const broadenedStrict = applyStrictRadarFilters(broadenedSlice.candidates, {
+          ...strictFilterCriteria,
+          targetClusters: broadenedClusters,
+          targetNichePillars: [],
+          scope: 'adjacent_craft',
+        });
+        const mergedBroadened = filterUnseen([...unseenCandidates, ...broadenedStrict]);
+        unseenCandidates = mergedBroadened.unseen;
+        excludedSeenCount += mergedBroadened.excludedCount;
       }
     }
   }
@@ -2070,7 +2286,7 @@ async function executeServeVideoRadarV2Feed(
   const isExplicitLivePull = Boolean(
     params.explicitPull || params.manualTrigger || params.freshPull || params.forceFresh
   );
-  const liveScoutAllowed = params.allowLiveScout !== false;
+  const liveScoutAllowed = !starterBatchCap && params.allowLiveScout !== false;
   const nicheCooldownClear = !isNicheAutoScoutOnCooldown(plan, nowForColdCooldown);
   const trueEmptyCacheColdStart =
     !hasStrictFilter &&
@@ -2078,12 +2294,14 @@ async function executeServeVideoRadarV2Feed(
     effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators &&
     nicheCooldownClear;
   const coldStartAllowed =
+    !starterBatchCap &&
     Boolean(params.allowColdStartScout) &&
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     trueEmptyCacheColdStart;
 
   const needsColdWave =
+    !starterBatchCap &&
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     (coldStartAllowed ||
@@ -2132,6 +2350,7 @@ async function executeServeVideoRadarV2Feed(
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
       tunedEnabled,
+      trackedHandles,
       deps: {
         ...deps?.scoutDeps,
         supabase,
@@ -2236,6 +2455,7 @@ async function executeServeVideoRadarV2Feed(
     sortBy: params.sortBy,
     recentCreatorHandles: recentCreators,
     excludeCreatorHandles: excludeWindowCandidates[0],
+    trackedCreatorHandles: trackedHandles,
     sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
     tasteProfile,
     creatorPersona: resolvedCreatorPersona,
@@ -2255,6 +2475,7 @@ async function executeServeVideoRadarV2Feed(
       sortBy: params.sortBy,
       recentCreatorHandles: recentCreators,
       excludeCreatorHandles: nextWindow,
+      trackedCreatorHandles: trackedHandles,
       sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
@@ -2266,10 +2487,16 @@ async function executeServeVideoRadarV2Feed(
     }
   }
 
-  // Final progressive relaxation step (5 -> 0 recent handles) ONLY when 0 candidates remained,
-  // so valid unseen reels from recently seen creators are never stranded while still enforcing
-  // user_seen_videos, strict filters, and max 1 reel per creator inside this returned batch.
-  if (ranked.selected.length === 0 && activeExcludeHandles.length > 0 && unseenCandidates.length > 0) {
+  // Final progressive relaxation step (5 -> 0 recent handles) when batch is empty OR a saturated
+  // recent-creator exclusion window (>= 5 handles) left the batch underfilled (< batchSize), while
+  // honoring explicit small exclude lists (< 5 handles) and always keeping user_seen_videos, strict
+  // filters, and max 1 reel per creator inside this returned batch intact.
+  if (
+    ranked.selected.length < batchSize &&
+    (ranked.selected.length === 0 || activeExcludeHandles.length >= 5) &&
+    activeExcludeHandles.length > 0 &&
+    unseenCandidates.length > 0
+  ) {
     const zeroExcludeRanked = rankAndComposeHybridBatch({
       candidates: unseenCandidates,
       targetClusters,
@@ -2279,12 +2506,13 @@ async function executeServeVideoRadarV2Feed(
       sortBy: params.sortBy,
       recentCreatorHandles: recentCreators,
       excludeCreatorHandles: [],
+      trackedCreatorHandles: trackedHandles,
       sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
       tunedEnabled,
     });
-    if (zeroExcludeRanked.selected.length > 0) {
+    if (zeroExcludeRanked.selected.length > ranked.selected.length) {
       ranked = zeroExcludeRanked;
       activeExcludeHandles = [];
     }
@@ -2293,10 +2521,80 @@ async function executeServeVideoRadarV2Feed(
 
   // Hard final assertion: guarantee ZERO reels violating minViews / videoFormat / postedWithinDays / keyword / quality floor ever leave the server
   const strictlyVerifiedSelected = applyStrictRadarFilters(ranked.selected, strictFilterCriteria);
-  const selectedReels = strictlyVerifiedSelected.map(sanitizeReelForClient);
+  let selectedReels = strictlyVerifiedSelected.map(sanitizeReelForClient);
+
+  // Free starter-batch cached fallback: if a new Free user's niche has `< starterBatchCap` cached reels,
+  // top up from top general English cached Supabase `global_reels` (0 ScrapeCreators calls, never shock/graphic/low-craft).
+  if (
+    starterBatchCap &&
+    params.allowGeneralEnglishFallback &&
+    supabase &&
+    selectedReels.length < starterBatchCap
+  ) {
+    try {
+      const existingCodes = new Set(selectedReels.map((r) => normalizeRadarVideoId(r.shortcode)));
+      const fallbackLimit = Math.min(80, starterBatchCap * 5);
+      let fq = supabase
+        .from('global_reels')
+        .select(leanSelectDisabledForMissingCol ? '*' : RADAR_FEED_LEAN_SELECT_COLUMNS)
+        .or('media_unavailable.is.null,media_unavailable.eq.false');
+      if (typeof (fq as unknown as { not?: unknown }).not === 'function') {
+        fq = (fq as unknown as { not: (col: string, op: string, val: unknown) => typeof fq })
+          .not('is_low_craft', 'is', true)
+          .not('is_shock_or_graphic', 'is', true);
+      }
+      if (typeof (fq as unknown as { or?: unknown }).or === 'function') {
+        fq = (fq as unknown as { or: (clause: string) => typeof fq }).or(
+          'language.is.null,language.eq.en,language.eq.auto'
+        );
+      }
+      const { data: fallbackRows } = await fq
+        .order('outlier_score', { ascending: false, nullsFirst: false })
+        .limit(fallbackLimit);
+      if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
+        const cleanFallback = applyStrictRadarFilters(fallbackRows as unknown as RadarScoutReelRow[], {
+          minViews: params.minViews,
+          formatFilter: 'all',
+          languageCode: 'en',
+          targetLanguageLabel: 'English',
+          enforceDiscoveryQualityFloor: true,
+        });
+        const usedHandles = new Set(
+          selectedReels.map((r) => normalizeInstagramHandle(r.creator_handle || '')).filter(Boolean)
+        );
+        for (const row of cleanFallback) {
+          if (selectedReels.length >= starterBatchCap) break;
+          const code = normalizeRadarVideoId(row.shortcode);
+          if (!code || existingCodes.has(code) || seenSet.has(code)) continue;
+          const handle = normalizeInstagramHandle(row.creator_handle || '');
+          if (handle && usedHandles.has(handle)) continue;
+          existingCodes.add(code);
+          if (handle) usedHandles.add(handle);
+          selectedReels.push(sanitizeReelForClient(row));
+        }
+        // Second pass allowing repeat creators only if still < starterBatchCap
+        if (selectedReels.length < starterBatchCap) {
+          for (const row of cleanFallback) {
+            if (selectedReels.length >= starterBatchCap) break;
+            const code = normalizeRadarVideoId(row.shortcode);
+            if (!code || existingCodes.has(code) || seenSet.has(code)) continue;
+            existingCodes.add(code);
+            selectedReels.push(sanitizeReelForClient(row));
+          }
+        }
+      }
+    } catch {
+      // Non-fatal fallback read; keep already matched niche starter reels
+    }
+  }
+
+  if (starterBatchCap && selectedReels.length > starterBatchCap) {
+    selectedReels = selectedReels.slice(0, starterBatchCap);
+  }
+
   const selectedCodeSet = new Set(selectedReels.map((r) => r.shortcode));
   const remainingUnseenRows = unseenCandidates.filter((r) => !selectedCodeSet.has(r.shortcode));
-  const remainingUnseenBuffer = remainingUnseenRows.length;
+  const remainingUnseenBuffer = starterBatchCap ? 0 : remainingUnseenRows.length;
   const effectiveRemainingUniqueCreators = countEffectiveUniqueCreators(
     remainingUnseenRows,
     activeExcludeHandles.slice(0, 5)
@@ -2323,6 +2621,11 @@ async function executeServeVideoRadarV2Feed(
       });
     }
     void incrementServeCountersAsync(supabase, strictlyVerifiedSelected).catch(() => undefined);
+    if (!deps?.skipFormatBackfill) {
+      void opportunisticBackfillPresenterAndFormatAsync(supabase, strictlyVerifiedSelected).catch(
+        () => undefined
+      );
+    }
     if (!deps?.skipR2Mirror) {
       const missingThumbRows = strictlyVerifiedSelected.filter(
         (r) => !hasVerifiedR2ThumbUrl(r.thumb_r2_url)
@@ -2416,8 +2719,10 @@ async function executeServeVideoRadarV2Feed(
     (ranked.remainingCreatorMatchCount < V2_CHANNEL_LOW_THRESHOLD ||
       ranked.remainingOpenDiscoveryCount < V2_CHANNEL_LOW_THRESHOLD);
   const shouldTriggerBackground =
+    !starterBatchCap &&
     liveScoutAllowed &&
     isAuthenticatedUser &&
+    !manualFreshScoutRan &&
     !manualScoutExhausted &&
     !keysExhausted &&
     !rateLimited &&
@@ -2435,6 +2740,7 @@ async function executeServeVideoRadarV2Feed(
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
       tunedEnabled,
+      trackedHandles,
       deps: {
         ...deps?.scoutDeps,
         supabase,
@@ -2495,19 +2801,22 @@ async function executeServeVideoRadarV2Feed(
   const dbRatioPercent =
     selectedReels.length > 0 ? Math.round((dbRecycledCount / selectedReels.length) * 100) : 0;
 
-  const hasMore = manualScoutExhausted
+  const hasMore = starterBatchCap
     ? false
-    : !keysExhausted &&
-      (selectedReels.length > 0
-        ? remainingUnseenBuffer > 0 || scoutingInProgress || selectedReels.length >= batchSize
-        : scoutingInProgress);
+    : manualScoutExhausted
+      ? false
+      : !keysExhausted &&
+        (selectedReels.length > 0
+          ? remainingUnseenBuffer > 0 || scoutingInProgress || selectedReels.length >= batchSize
+          : scoutingInProgress);
 
   return {
     reels: selectedReels,
-    total: unseenCandidates.length,
+    total: starterBatchCap ? selectedReels.length : unseenCandidates.length,
     hasMore,
-    scoutingInProgress,
-    nextPage: currentPage >= 11 ? 1 : currentPage + 1,
+    ...(starterBatchCap ? { starterBatchCap, liveScoutLocked: true } : {}),
+    scoutingInProgress: starterBatchCap ? false : scoutingInProgress,
+    nextPage: starterBatchCap ? 1 : currentPage >= 11 ? 1 : currentPage + 1,
     unseenRemaining: remainingUnseenBuffer,
     coldStartSeeding: coldStartSeeding && selectedReels.length === 0,
     keysExhausted,

@@ -59,9 +59,9 @@ const ADD_CATEGORY_OPTIONS: ReadonlyArray<{
   label: string;
   placeholder: string;
 }> = [
-  { id: 'niche', label: 'Niche', placeholder: 'e.g. clean beauty, skincare routine' },
-  { id: 'keyword', label: 'Keyword', placeholder: 'e.g. morning routine, lighting setup' },
-  { id: 'creator', label: 'Creator', placeholder: 'e.g. @creatorhandle' },
+  { id: 'niche', label: 'Niche', placeholder: 'e.g. clean beauty, skincare' },
+  { id: 'keyword', label: 'Keyword', placeholder: 'e.g. lighting, B-roll' },
+  { id: 'creator', label: 'Creator', placeholder: 'e.g. @handle' },
 ];
 
 function useIsMobileViewport(): boolean {
@@ -115,11 +115,14 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
   if (!open) return null;
 
   const normalizedPersona = normalizeCreatorOnCameraPersona(creatorPersona);
-  const totalStoredItems =
-    memory.niches.length +
-    memory.keywords.length +
-    memory.formats.length +
-    memory.creators.length;
+  const uniqueStoredKeys = new Set<string>([
+    ...memory.niches.map((item) => item.key.replace(/^@+/, '').trim().toLowerCase()),
+    ...memory.keywords.map((item) => item.key.replace(/^@+/, '').trim().toLowerCase()),
+    ...memory.formats.map((item) => item.key.replace(/^@+/, '').trim().toLowerCase()),
+    ...memory.creators.map((item) => item.handle.replace(/^@+/, '').trim().toLowerCase()),
+  ]);
+  uniqueStoredKeys.delete('');
+  const totalStoredItems = uniqueStoredKeys.size;
   const hasAnyClearableMemory = totalStoredItems > 0 || memory.signalCount > 0;
   const activeAddOption =
     ADD_CATEGORY_OPTIONS.find((opt) => opt.id === addCategory) || ADD_CATEGORY_OPTIONS[1];
@@ -186,8 +189,20 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
 
         {diagnostics && memory.memoryEnabled && (
           <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 font-mono text-[10px] text-[#9BBAC0]">
-            <span>Matched slots: {diagnostics.tasteGuidedCount}</span>
-            <span>Fresh discovery slots: {diagnostics.explorationCount}</span>
+            {diagnostics.tunedMode === 'broad_100' ? (
+              <span data-testid="feed-memory-metric-sort-notice">
+                Metric sort active · Switch to Fresh Mix for 65/35 Feed Memory
+              </span>
+            ) : (
+              <>
+                <span data-testid="feed-memory-matched-slots">
+                  Matched slots: {diagnostics.tasteGuidedCount}
+                </span>
+                <span data-testid="feed-memory-fresh-slots">
+                  Fresh discovery slots: {diagnostics.explorationCount}
+                </span>
+              </>
+            )}
           </div>
         )}
       </div>

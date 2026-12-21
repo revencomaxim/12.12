@@ -791,13 +791,13 @@ export function selectStrongestRecentCreatorReels(
     const quality = evaluateScoutedReelQualityFloor({
       views: views > 0 ? views : null,
       outlierScore: null,
-      engagementRate: eng,
+      engagementRate: eng ?? 0,
       postedAt: r.postedAt,
       nowMs,
     });
     const viewScore = views > 0 ? Math.log10(views + 1) * 20 : 0;
     const recencyScore = Math.max(0, 25 - Math.min(25, ageDays * 0.4));
-    const engScore = Math.min(15, eng * 2);
+    const engScore = eng !== null ? Math.min(15, eng * 2) : 0;
     return {
       reel: r,
       rejected: quality.reject,
@@ -873,7 +873,7 @@ export function filterAndNormalizeScoutedReel(params: {
   const medianBase = Math.max(10_000, params.creatorMedianViews || 25_000);
   const outlierScore =
     views !== null && views > 0 ? computeOutlierScore(views, medianBase) : null;
-  const engagementRate = computeEngagementRate(views, likes, comments);
+  const engagementRate = computeEngagementRate(views, likes, comments) ?? 0;
   const title = deriveHumanReadableReelTitle(parsed.caption || parsed.title, handle, shortcode);
 
   const nowMs = Date.parse(nowIso) || Date.now();
@@ -943,9 +943,16 @@ export function filterAndNormalizeScoutedReel(params: {
     duration_sec: parsed.durationSec ?? null,
   });
 
+  const rawQueryTag = typeof params.queryTag === 'string' ? params.queryTag.trim() : '';
+  const isHandleQueryTag = rawQueryTag.startsWith('@');
+  const formattedSearchQueryTag = rawQueryTag
+    ? isHandleQueryTag
+      ? `src_handle:${rawQueryTag.slice(1).toLowerCase()}`
+      : rawQueryTag.toLowerCase()
+    : '';
   const searchTags = attachCachedFormatsToSearchTags(
     [
-      ...(params.queryTag ? [params.queryTag.toLowerCase()] : []),
+      ...(formattedSearchQueryTag ? [formattedSearchQueryTag] : []),
       ...clusters,
       `ch:${scoutChannel}`,
       `lang:${plan.targetLanguageCode}`,
@@ -983,7 +990,7 @@ export function filterAndNormalizeScoutedReel(params: {
     last_stats_refresh_at: nowIso,
     niche_tags: clusters,
     niche_clusters: clusters,
-    trend_keywords: params.queryTag ? [params.queryTag] : clusters,
+    trend_keywords: rawQueryTag && !isHandleQueryTag ? [rawQueryTag] : clusters,
     search_tags: searchTags,
     video_format: fmt.format as VideoRadarStoredFormat,
     video_format_secondary: fmt.secondaryFormat ?? null,
@@ -1059,6 +1066,55 @@ async function upsertScoutedCreators(
       return;
     }
     payload = stripped;
+  }
+}
+
+async function markCreatorsPulledInDb(
+  supabase: SupabaseClient | null,
+  handles: Iterable<string>,
+  nowIso: string
+): Promise<void> {
+  if (!supabase) return;
+  const cleanHandles = Array.from(
+    new Set(
+      Array.from(handles)
+        .map((h) => normalizeInstagramHandle(h))
+        .filter(Boolean)
+    )
+  ).slice(0, 20);
+  if (cleanHandles.length === 0) return;
+
+  try {
+    const query = supabase.from('global_creators');
+    if (typeof (query as unknown as { update?: unknown }).update === 'function') {
+      const upd = (
+        query as unknown as {
+          update: (vals: Record<string, unknown>) => {
+            in: (col: string, vals: string[]) => Promise<{ error: { message?: string } | null }>;
+          };
+        }
+      ).update({
+        last_reels_pulled_at: nowIso,
+        last_synced_at: nowIso,
+        updated_at: nowIso,
+      });
+      if (upd && typeof upd.in === 'function') {
+        const { error } = await upd.in('handle', cleanHandles);
+        if (error && String(error.message || '').toLowerCase().includes('last_reels_pulled_at')) {
+          await (
+            supabase.from('global_creators') as unknown as {
+              update: (vals: Record<string, unknown>) => {
+                in: (col: string, vals: string[]) => Promise<unknown>;
+              };
+            }
+          )
+            .update({ last_synced_at: nowIso, updated_at: nowIso })
+            .in('handle', cleanHandles);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal cooldown persistence
   }
 }
 
@@ -1171,6 +1227,7 @@ export async function selectSnowballCreators(
     tasteProfile?: RadarTasteProfile | null;
     creatorPersona?: CreatorOnCameraPersona | string | null;
     tunedEnabled?: boolean;
+    trackedHandles?: string[];
   }
 ): Promise<Array<{ handle: string; median_views: number }>> {
   if (clusters.length === 0 || limit <= 0) return [];
@@ -1190,6 +1247,13 @@ export async function selectSnowballCreators(
     )
       .map((h) => normalizeInstagramHandle(h))
       .filter(Boolean)
+  );
+  const normalizedTrackedHandles = Array.from(
+    new Set(
+      (options?.trackedHandles || [])
+        .map((h) => normalizeInstagramHandle(h))
+        .filter((h) => h && !suppressedCreators.has(h))
+    )
   );
 
   const addIfEligible = (
@@ -1227,6 +1291,74 @@ export async function selectSnowballCreators(
     for (const handle of prioritizedHandles) {
       if (picked.length >= likedCap) break;
       addIfEligible(handle, 0, true);
+    }
+  }
+
+  // Phase 1a (Tracked Creators): Prioritize stale (>12h or never-pulled) user_tracked_channels handles
+  if (normalizedTrackedHandles.length > 0 && picked.length < limit) {
+    const trackedPullMeta = new Map<string, { lastPulledMs: number; medianViews: number }>();
+    if (supabase) {
+      try {
+        const gcBase = supabase
+          .from('global_creators')
+          .select('handle, median_views, last_reels_pulled_at, last_synced_at');
+        if (typeof (gcBase as unknown as { in?: unknown }).in === 'function') {
+          const { data: gcRows, error: gcErr } = await (
+            gcBase as unknown as {
+              in: (col: string, vals: string[]) => Promise<{
+                data: Array<{
+                  handle?: string;
+                  median_views?: number;
+                  last_reels_pulled_at?: string | null;
+                  last_synced_at?: string | null;
+                }> | null;
+                error: unknown;
+              }>;
+            }
+          ).in('handle', normalizedTrackedHandles);
+          if (!gcErr && Array.isArray(gcRows)) {
+            for (const gc of gcRows) {
+              const h = normalizeInstagramHandle(gc.handle || '');
+              if (!h) continue;
+              const pulledTs = gc.last_reels_pulled_at ? Date.parse(gc.last_reels_pulled_at) : NaN;
+              const syncedTs = gc.last_synced_at ? Date.parse(gc.last_synced_at) : NaN;
+              const latestTs =
+                Number.isFinite(pulledTs) && Number.isFinite(syncedTs)
+                  ? Math.max(pulledTs, syncedTs)
+                  : Number.isFinite(pulledTs)
+                    ? pulledTs
+                    : Number.isFinite(syncedTs)
+                      ? syncedTs
+                      : 0;
+              trackedPullMeta.set(h, {
+                lastPulledMs: latestTs,
+                medianViews: Number.isFinite(Number(gc.median_views))
+                  ? Math.max(0, Number(gc.median_views))
+                  : 0,
+              });
+            }
+          }
+        }
+      } catch {
+        // Non-fatal: continue with RAM cooldown map
+      }
+    }
+
+    const staleTracked = normalizedTrackedHandles
+      .filter((h) => {
+        if (wasCreatorRecentlyCrawled(h, nowMs)) return false;
+        const lastPulledMs = trackedPullMeta.get(h)?.lastPulledMs ?? 0;
+        return !(lastPulledMs > 0 && nowMs - lastPulledMs < CREATOR_REFRESH_COOLDOWN_MS);
+      })
+      .sort((a, b) => {
+        const aTs = trackedPullMeta.get(a)?.lastPulledMs ?? 0;
+        const bTs = trackedPullMeta.get(b)?.lastPulledMs ?? 0;
+        return aTs - bTs; // never-pulled (0) first, then stalest
+      });
+    const trackedCap = Math.min(limit, Math.max(1, Math.ceil(limit * 0.5)));
+    for (const handle of staleTracked) {
+      if (picked.length >= trackedCap) break;
+      addIfEligible(handle, trackedPullMeta.get(handle)?.medianViews ?? 0, false);
     }
   }
 
@@ -1287,8 +1419,62 @@ export async function selectSnowballCreators(
           scoreByHandle.set(handle, { score: candidateScore, views, personaMatch });
         }
       }
+      // Enforce 12h DB `last_reels_pulled_at` cooldown across restarts & prefer un-crawled/stale handles
+      const candidateHandles = Array.from(scoreByHandle.keys());
+      const pulledAtByHandle = new Map<string, number>();
+      if (candidateHandles.length > 0) {
+        try {
+          const gcBase = supabase
+            .from('global_creators')
+            .select('handle, last_reels_pulled_at, last_synced_at');
+          if (typeof (gcBase as unknown as { in?: unknown }).in === 'function') {
+            const { data: gcRows, error: gcErr } = await (
+              gcBase as unknown as {
+                in: (col: string, vals: string[]) => Promise<{
+                  data: Array<{
+                    handle?: string;
+                    last_reels_pulled_at?: string | null;
+                    last_synced_at?: string | null;
+                  }> | null;
+                  error: unknown;
+                }>;
+              }
+            ).in('handle', candidateHandles);
+            if (!gcErr && Array.isArray(gcRows)) {
+              for (const gc of gcRows) {
+                const h = normalizeInstagramHandle(gc.handle || '');
+                if (!h) continue;
+                const ts = Date.parse(gc.last_reels_pulled_at || gc.last_synced_at || '');
+                if (Number.isFinite(ts)) {
+                  pulledAtByHandle.set(h, ts);
+                }
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: continue with RAM cooldown map only
+        }
+      }
+
       const rankedHandles = Array.from(scoreByHandle.entries())
-        .sort((a, b) => b[1].score - a[1].score)
+        .filter(([handle]) => {
+          const lastPulledMs = pulledAtByHandle.get(handle);
+          return !(
+            typeof lastPulledMs === 'number' &&
+            nowMs - lastPulledMs < CREATOR_REFRESH_COOLDOWN_MS
+          );
+        })
+        .sort((a, b) => {
+          const aPulled = pulledAtByHandle.get(a[0]) ?? 0;
+          const bPulled = pulledAtByHandle.get(b[0]) ?? 0;
+          // Prefer un-crawled (0) handles first, then stalest handles, then highest outlier score
+          if (aPulled === 0 && bPulled !== 0) return -1;
+          if (bPulled === 0 && aPulled !== 0) return 1;
+          if (aPulled !== bPulled && Math.abs(aPulled - bPulled) > 60 * 60_000) {
+            return aPulled - bPulled;
+          }
+          return b[1].score - a[1].score;
+        })
         .map(([handle, meta]) => ({ handle, medianViews: Math.round(meta.views * 0.45) }));
       for (const item of rankedHandles) {
         if (picked.length >= limit) break;
@@ -1483,6 +1669,7 @@ export async function executeHybridRadarScout(params: {
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
   tunedEnabled?: boolean;
+  trackedHandles?: string[];
   deps?: RadarScoutDependencies;
 }): Promise<RadarScoutResult> {
   const guardKey = buildNicheLanguageGuardKey(params.plan);
@@ -1588,6 +1775,7 @@ async function executeHybridRadarScoutInner(params: {
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
   tunedEnabled?: boolean;
+  trackedHandles?: string[];
   deps?: RadarScoutDependencies;
 }): Promise<RadarScoutResult> {
   const {
@@ -1825,6 +2013,7 @@ async function executeHybridRadarScoutInner(params: {
           tasteProfile,
           creatorPersona: effectivePersona,
           tunedEnabled,
+          trackedHandles: params.trackedHandles,
         }
       );
 
@@ -1893,24 +2082,58 @@ async function executeHybridRadarScoutInner(params: {
           pushIfClean(personaQ);
         }
 
-        // Slot 2 (Feed Memory — Pinned or Learned topic/keyword): never uses suppressed terms
+        // Slot 2 (Feed Memory — Pinned or verified cluster/format): never inject noisy unverified bigrams or suppressed terms
         if (tasteProfile && (positiveSignals > 0 || hasPinnedTopics)) {
+          const NOISY_UPSTREAM_HINT_TOKENS = new Set([
+            'didnt', 'didn', 'dont', 'don', 'wont', 'won', 'isnt', 'isn', 'arent', 'aren',
+            'wasnt', 'wasn', 'cant', 'couldnt', 'wouldnt', 'shouldnt', 'havent', 'hasnt',
+            'welcome', 'episode', 'part', 'step', 'steps', 'chapter', 'series', 'watch',
+            'comment', 'link', 'bio', 'follow', 'share', 'save', 'reel', 'reels', 'video',
+            'videos', 'know', 'could', 'thing', 'things', 'actually', 'really',
+          ]);
+          const isCleanUpstreamHint = (rawHint: string): boolean => {
+            const h = String(rawHint || '').trim().toLowerCase();
+            if (!h || h.length < 3 || h.startsWith('@') || /^(src_handle|presenter|lang|rel|fmt|fmt2|spam|ch|q|src):/.test(h)) {
+              return false;
+            }
+            const words = h.split(/\s+/).filter(Boolean);
+            if (words.length === 0 || words.length > 3) return false;
+            return words.every(
+              (w) => w.length >= 3 && /^[a-z0-9-]+$/.test(w) && !NOISY_UPSTREAM_HINT_TOKENS.has(w)
+            );
+          };
+          const baseTerm = plan.nicheClusters[0]?.replace(/-/g, ' ') || plan.primaryNiche;
+          const baseTermNorm = baseTerm.trim().toLowerCase().replace(/[-_\s]+/g, ' ');
           const candidateHints = [
             ...pinnedKeywords,
             ...pinnedNiches,
-            ...(tasteProfile.summary.topAngles || []),
-            ...(tasteProfile.summary.topClusters || []),
-            ...(tasteProfile.summary.topFormats || []).map((f) => f.replace(/_/g, ' ')),
+            ...(tasteProfile.summary.topClusters || []).filter(isCleanUpstreamHint),
+            ...(tasteProfile.summary.topFormats || []).map((f) => f.replace(/_/g, ' ')).filter(isCleanUpstreamHint),
           ];
-          const chosenHint = candidateHints.find(
-            (hint) => hint && hint.trim().length >= 2 && !containsSuppressedTerm(hint)
-          );
+          const isRedundantWithBase = (hint: string): boolean => {
+            const hintNorm = hint.trim().toLowerCase().replace(/[-_\s]+/g, ' ');
+            return Boolean(baseTermNorm && hintNorm === baseTermNorm);
+          };
+          const chosenHint =
+            candidateHints.find(
+              (hint) =>
+                hint &&
+                isCleanUpstreamHint(hint) &&
+                !containsSuppressedTerm(hint) &&
+                !isRedundantWithBase(hint)
+            ) ||
+            candidateHints.find(
+              (hint) => hint && isCleanUpstreamHint(hint) && !containsSuppressedTerm(hint)
+            );
           if (chosenHint) {
-            const baseTerm = plan.nicheClusters[0]?.replace(/-/g, ' ') || plan.primaryNiche;
+            const cleanHint = chosenHint.trim().replace(/[-_]+/g, ' ');
             const rawTasteQuery =
-              baseTerm && !containsSuppressedTerm(baseTerm) && !chosenHint.toLowerCase().includes(baseTerm.toLowerCase())
-                ? `${baseTerm} ${chosenHint}`
-                : chosenHint;
+              baseTerm &&
+              !containsSuppressedTerm(baseTerm) &&
+              !cleanHint.toLowerCase().includes(baseTermNorm) &&
+              !baseTermNorm.includes(cleanHint.toLowerCase())
+                ? `${baseTerm} ${cleanHint}`
+                : cleanHint;
             pushIfClean(rawTasteQuery);
           }
         }
@@ -2315,10 +2538,15 @@ async function executeHybridRadarScoutInner(params: {
               nicheClusters: targetClusters,
               archetypes: plan.archetypes,
               language: plan.targetLanguageCode,
-              pulledReelsNow: Boolean(meta?.pulledReelsNow),
+              pulledReelsNow: Boolean(meta?.pulledReelsNow || executedHandlesInWave.has(handle)),
             };
           });
         await upsertScoutedCreators(supabase, creatorsToUpsert, nowIso).catch(() => undefined);
+      }
+
+      // Persist last_reels_pulled_at for ALL pulled handles (even when 0 net-new reels passed) so 12h cooldown holds across restarts
+      if (executedHandlesInWave.size > 0) {
+        await markCreatorsPulledInDb(supabase, executedHandlesInWave, nowIso).catch(() => undefined);
       }
 
       if (verifiedTargetRows.length > 0) {
@@ -2454,6 +2682,7 @@ export function triggerBackgroundRadarScout(params: {
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
   tunedEnabled?: boolean;
+  trackedHandles?: string[];
   deps?: RadarScoutDependencies;
 }): TriggerBackgroundScoutResponse {
   const clusterKey = buildRadarClusterScoutKey({
@@ -2505,6 +2734,7 @@ export function triggerBackgroundRadarScout(params: {
       tasteProfile: params.tasteProfile,
       creatorPersona: params.creatorPersona,
       tunedEnabled: params.tunedEnabled,
+      trackedHandles: params.trackedHandles,
       deps: params.deps,
     })
   )

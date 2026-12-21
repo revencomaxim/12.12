@@ -505,6 +505,7 @@ import {
   googleSignIn,
   googleSignInWithRedirect,
   GoogleAuthFlowError,
+  hasOAuthCallbackParams,
   initAuth,
   isRunningInsideIframe,
   logout,
@@ -827,6 +828,7 @@ import {
   type InstagramReelContextRecord,
   type PulseTimelineWindow,
 } from './utils/instagramPulseUtils';
+import { formatChannelPulseErrorMessage } from './utils/channelPulseViewMath';
 import {
   buildContextAwareDissectionPrompt,
   evaluateReelContextStatus,
@@ -1307,6 +1309,7 @@ export default function App() {
     shelfId: StudioShelfId;
   } | null>(null);
   const [autoSelectShelfScriptId, setAutoSelectShelfScriptId] = useState<string | null>(null);
+  const [studioNewProjectNonce, setStudioNewProjectNonce] = useState<number>(0);
   useEffect(() => {
     if (!postAdaptStudioToast) return;
     const timer = window.setTimeout(() => {
@@ -4233,12 +4236,14 @@ export default function App() {
   // tab focus or iPhone unlock so active workspace state, scroll position, and media never reset.
   useEffect(() => {
     let settled = false;
+    const isOAuthCallbackBoot =
+      typeof window !== 'undefined' && hasOAuthCallbackParams(window.location.href);
     const fallbackTimer = window.setTimeout(() => {
       if (!settled) {
         hasBootstrappedRef.current = true;
         setAuthReady(true);
       }
-    }, 3000);
+    }, isOAuthCallbackBoot ? 10_000 : 3_000);
     const unsub = initAuth(
       (user, token, meta) => {
         settled = true;
@@ -8846,7 +8851,7 @@ export default function App() {
         activePersonalization
       );
       const pulseController = new AbortController();
-      const pulseTimeoutId = window.setTimeout(() => pulseController.abort(), 20_000);
+      const pulseTimeoutId = window.setTimeout(() => pulseController.abort(), 48_000);
       let res: Response;
       try {
         res = await aiFetch('/api/instagram/daily-pulse', {
@@ -8878,7 +8883,9 @@ export default function App() {
       } catch (fetchErr) {
         if (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') {
           throw new Error(
-            'Channel sync timed out — public Instagram data is currently unavailable. Retry in a moment or calibrate Creator DNA directly.'
+            formatChannelPulseErrorMessage('CHANNEL_SYNC_TIMEOUT', null, {
+              hasPreviousSnapshot: Boolean(igPulseState.latestSnapshot),
+            })
           );
         }
         throw fetchErr;
@@ -8890,9 +8897,18 @@ export default function App() {
         analysis?: InstagramPulseAnalysis;
         enrichmentQueuedCount?: number;
         error?: string;
+        code?: string;
+        refunded?: boolean;
       }>(res);
       if (!res.ok || !data.snapshot || !data.analysis) {
-        throw new Error(data.error || 'Could not pull Instagram Daily Pulse.');
+        const refunded =
+          res.headers.get('X-Credits-Refunded') === 'true' || Boolean(data.refunded);
+        throw new Error(
+          formatChannelPulseErrorMessage(data.code, data.error, {
+            refunded,
+            hasPreviousSnapshot: Boolean(igPulseState.latestSnapshot),
+          })
+        );
       }
       setIgPulseState((prev) => {
         const nextPulse = mergeCloudReelContextsIntoPulseState(
@@ -14160,11 +14176,13 @@ export default function App() {
     showBoardImportToast('Saved your business details to Creator DNA & synced Step 2!');
   };
 
-  // Keep private user-scoped localStorage keys completely purged while signed out on the landing page
+  // Keep private workspace localStorage keys purged while signed out on the landing page,
+  // without wiping in-flight or newly saved Supabase auth tokens / PKCE verifiers.
   useEffect(() => {
     if (!authReady || !guestChecked) return;
     if (googleUser || guestSession || isAutostartPreview) return;
-    clearAllUserLocalStorageKeys();
+    if (typeof window !== 'undefined' && hasOAuthCallbackParams(window.location.href)) return;
+    clearAllUserLocalStorageKeys({ preserveSupabaseAuth: true });
   }, [authReady, guestChecked, googleUser, guestSession, isAutostartPreview]);
 
   if (standaloneClientReviewSnapshot) {
@@ -14213,6 +14231,24 @@ export default function App() {
   }
 
   if (!googleUser && !guestSession && !isAutostartPreview) {
+    if (
+      !authReady &&
+      !authError &&
+      typeof window !== 'undefined' &&
+      hasOAuthCallbackParams(window.location.href)
+    ) {
+      return (
+        <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
+          <div className="font-display text-3xl font-bold tracking-[0.03em]">
+            YouTu<span className="text-[#F28C28]">Max</span>
+          </div>
+          <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
+            <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
+            Completing Google sign-in…
+          </div>
+        </div>
+      );
+    }
     const standaloneSignInUrl =
       authErrorMeta?.oauthUrl ||
       (typeof window !== 'undefined'
@@ -15666,7 +15702,10 @@ export default function App() {
                     dismissFirstWinActivationBanner();
                     setFirstWinBannerDismissed(true);
                   }}
-                  onStartBlankInStudio={() => navigateTab('studio')}
+                  onStartBlankInStudio={() => {
+                    setStudioNewProjectNonce((n) => n + 1);
+                    navigateTab('studio');
+                  }}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                   onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}
@@ -16630,6 +16669,7 @@ export default function App() {
                 postAdaptToast={postAdaptStudioToast}
                 onDismissPostAdaptToast={() => setPostAdaptStudioToast(null)}
                 autoSelectShelfForScriptId={autoSelectShelfScriptId}
+                openNewProjectNonce={studioNewProjectNonce}
                 onDeleteScript={handleDeleteScript}
                 onQuickGenerateScript={handleQuickGenerateScript}
                 onOpenGoogleDocsExport={(scriptId) => {

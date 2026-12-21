@@ -532,8 +532,26 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   }, [activeSection, currentSubTabs.length, fullViewportContent]);
 
   // Reset scrollTop to 0 when navigating to non-VideoRadar sections/sub-tabs,
-  // but NEVER overwrite VideoRadar's scrollTop on return (ReelsResearchFeedView restores its exact saved scrollTop).
+  // and preserve/restore VideoRadar's exact scrollTop across the display:none transition.
   const prevWasVideoRadarRef = useRef<boolean>(isVideoRadarVisible);
+  const isVideoRadarVisibleRef = useRef<boolean>(isVideoRadarVisible);
+  isVideoRadarVisibleRef.current = isVideoRadarVisible;
+  const savedVideoRadarScrollTopRef = useRef<number>(0);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      if (!isVideoRadarVisibleRef.current) return;
+      const slot = el.querySelector<HTMLElement>('[data-testid="persistent-videoradar-slot"]');
+      if (slot && (slot.classList.contains('hidden') || getComputedStyle(slot).display === 'none')) {
+        return;
+      }
+      savedVideoRadarScrollTopRef.current = Math.max(0, Math.round(el.scrollTop));
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -547,6 +565,24 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       el.scrollTop = 0;
     } else if (!wasVisible && isVideoRadarVisible) {
       resetHeaderVisibility(200);
+      const targetTop = savedVideoRadarScrollTopRef.current;
+      if (targetTop > 0 && typeof window !== 'undefined') {
+        let raf2Id = 0;
+        const restore = () => {
+          const currentEl = scrollContainerRef.current;
+          if (!currentEl || !isVideoRadarVisibleRef.current) return;
+          currentEl.scrollTop = targetTop;
+        };
+        const raf1Id = window.requestAnimationFrame(() => {
+          raf2Id = window.requestAnimationFrame(restore);
+        });
+        const timerId = window.setTimeout(restore, 90);
+        return () => {
+          window.cancelAnimationFrame(raf1Id);
+          if (raf2Id) window.cancelAnimationFrame(raf2Id);
+          window.clearTimeout(timerId);
+        };
+      }
     } else if (!isVideoRadarVisible) {
       resetHeaderVisibility(160);
       el.scrollTop = 0;

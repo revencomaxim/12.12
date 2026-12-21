@@ -3002,7 +3002,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           }}
           placeholder={
             isExpressTalkingHead
-              ? 'e.g. Added 25 lb to my bench training 3x45min/wk'
+              ? 'e.g. Added 25 lb in 8 weeks'
               : expressAdaptProfile.secondaryField.placeholder
           }
           className="w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
@@ -3627,7 +3627,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         disabled={isGenerating}
                         value={conceptRefinementNote}
                         onChange={(e) => setConceptRefinementNote(e.target.value)}
-                        placeholder="e.g. 'Make the ending loop back to the hook' or 'Keep it extra raw and fast-paced'"
+                        placeholder="e.g. Make the ending loop back"
                         className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                       />
                     </div>
@@ -5106,7 +5106,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               value={currentHook}
                               onKeyDown={preventEnterSubmit}
                               onChange={(e) => handleTextAnswerChange('hook_angle', e.target.value)}
-                              placeholder="Pick an idea-matched hook above or write your own opening line..."
+                              placeholder="Pick a hook above or write yours..."
                               className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                             />
                           </section>
@@ -5793,7 +5793,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         value={mustIncludeLine}
                         onKeyDown={preventEnterSubmit}
                         onChange={(e) => setMustIncludeLine(e.target.value)}
-                        placeholder="Any specific line, detail, gear, or moment you definitely want included? (Optional)"
+                        placeholder="Must-include line or detail (optional)"
                         className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                       />
                     </div>

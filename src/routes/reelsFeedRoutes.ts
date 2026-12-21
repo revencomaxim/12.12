@@ -478,6 +478,19 @@ export function createReelsFeedRouter(routerOpts?: {
     };
   };
 
+  const FREE_STARTER_BATCH_CAP = 12;
+  const FREE_TIER_VIDEORADAR_LOCKED_MESSAGE =
+    'Your Free account includes a 12-video starter batch. Upgrade to Starter (€9.99/mo) for unlimited VideoRadar batches and fresh niche pulls.';
+
+  const sendFreeTierVideoRadarLocked = (res: Response) =>
+    res.status(403).json({
+      error: 'PLAN_UPGRADE_REQUIRED',
+      code: 'PLAN_UPGRADE_REQUIRED',
+      requiredPlan: 'starter',
+      feature: 'videoradar_fresh_pulls',
+      message: FREE_TIER_VIDEORADAR_LOCKED_MESSAGE,
+    });
+
   const assertPaidForManualRadarPull = (ctx: { planTier: string; isUnlimitedOwner: boolean }) => {
     if (ctx.planTier === 'free' && !ctx.isUnlimitedOwner) {
       throw new PlanUpgradeRequiredError({
@@ -899,6 +912,12 @@ export function createReelsFeedRouter(routerOpts?: {
         loadCreatorDna(),
       ]);
 
+      const radarTierCtx = await resolveRadarTierContext(req);
+      const isFreeDiscoveryRestricted =
+        tab === 'all' && radarTierCtx.planTier === 'free' && !radarTierCtx.isUnlimitedOwner;
+      const requestedLimit = parseOptionalNumber(q.limit, { min: 1, max: 200 });
+      const requestedOffset = parseOptionalNumber(q.offset, { min: 0, max: 10_000 });
+
       const params: ReelsFeedQueryParams = {
         userId,
         profileId,
@@ -934,24 +953,50 @@ export function createReelsFeedRouter(routerOpts?: {
         keyword: typeof q.keyword === 'string' ? q.keyword.slice(0, 120) : undefined,
         sortBy: parseSortBy(q.sort ?? q.sortBy),
         seed: typeof q.seed === 'string' ? q.seed.trim().slice(0, 80) : undefined,
-        allowBackgroundUnseenRotation: true,
+        allowBackgroundUnseenRotation: isFreeDiscoveryRestricted ? false : true,
         vaultOnly: tab === 'vault',
         targetLanguage,
-        limit: parseOptionalNumber(q.limit, { min: 1, max: 200 }),
-        offset: parseOptionalNumber(q.offset, { min: 0, max: 10_000 }),
+        limit: isFreeDiscoveryRestricted
+          ? Math.min(requestedLimit ?? FREE_STARTER_BATCH_CAP, FREE_STARTER_BATCH_CAP)
+          : requestedLimit,
+        offset: isFreeDiscoveryRestricted ? 0 : requestedOffset,
       };
 
       const result = await queryReelsFeed(params);
-      if (Array.isArray(result.reels) && result.reels.length > 0) {
+      const responseReels =
+        isFreeDiscoveryRestricted && Array.isArray(result.reels)
+          ? result.reels.slice(0, FREE_STARTER_BATCH_CAP)
+          : result.reels;
+      if (Array.isArray(responseReels) && responseReels.length > 0) {
         // Mirror up to 8 unmirrored Reels on EVERY returned page (Page 1, Page 2+, offset > 0)
-        enqueueReelsForBackgroundR2Mirror(result.reels, {
+        enqueueReelsForBackgroundR2Mirror(responseReels, {
           maxItems: 8,
           resolveIfMissing: true,
         });
       }
+      if (isFreeDiscoveryRestricted) {
+        res.setHeader('X-Credits-Deducted', '0');
+        res.setHeader('X-Plan-Tier', radarTierCtx.planTier);
+      }
       const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'cache_instant');
-      logVideoRadarFeedTiming('GET', '/api/reels/feed', timings, Array.isArray(result.reels) ? result.reels.length : 0);
-      return res.json({ ...result, timings });
+      logVideoRadarFeedTiming('GET', '/api/reels/feed', timings, Array.isArray(responseReels) ? responseReels.length : 0);
+      return res.json({
+        ...result,
+        reels: responseReels,
+        ...(isFreeDiscoveryRestricted
+          ? {
+              total: Array.isArray(responseReels) ? responseReels.length : 0,
+              total_matching: Array.isArray(responseReels) ? responseReels.length : 0,
+              totalMatchingCount: Array.isArray(responseReels) ? responseReels.length : 0,
+              hasMore: false,
+              has_more_local: false,
+              hasMoreInDb: false,
+              starterBatchCap: FREE_STARTER_BATCH_CAP,
+              liveScoutLocked: true,
+            }
+          : {}),
+        timings,
+      });
     } catch (err) {
       const { status, error, code } = classifyReelsRouteError(err);
       return res.status(status).json({ error, code });
@@ -1157,14 +1202,12 @@ export function createReelsFeedRouter(routerOpts?: {
         const isFreeRestricted =
           radarTierCtx.planTier === 'free' && !radarTierCtx.isUnlimitedOwner;
 
-        if (isExplicitManualLivePull && isFreeRestricted) {
+        if (body.trigger === 'manual' && isFreeRestricted) {
           assertPaidForManualRadarPull(radarTierCtx);
         }
 
         // Strict ScrapeCreators Token Firewall:
-        // Default `allowLiveScout` is FALSE. Only allow live scouting on:
-        // (a) explicit user "Load Fresh" / "Pull Fresh Videos" (`explicitPull` / `allowLiveScout: true`), OR
-        // (b) true empty-cache cold start (< 6 unseen matching reels) for paid users when caller did NOT explicitly set `allowLiveScout: false`.
+        // Free tier is locked to a single cached starter batch (max 12, page 1, offset 0, 0 live calls).
         const effectiveAllowLiveScout =
           !isFreeRestricted && (isExplicitManualLivePull || explicitAllowLiveScout);
         const effectiveAllowColdStartScout =
@@ -1172,11 +1215,13 @@ export function createReelsFeedRouter(routerOpts?: {
           !explicitDenyLiveScout &&
           !isBackgroundPrefetch &&
           !effectiveAllowLiveScout;
+        const effectiveIsExplicitManualLivePull = !isFreeRestricted && isExplicitManualLivePull;
 
         const isBypassCooldown =
-          body.bypassSearchCooldown === true ||
-          body.bypass_search_cooldown === true ||
-          isExplicitManualLivePull;
+          !isFreeRestricted &&
+          (body.bypassSearchCooldown === true ||
+            body.bypass_search_cooldown === true ||
+            effectiveIsExplicitManualLivePull);
         if (effectiveAllowLiveScout && (isFreshPull || isForceFresh || isExplicitPullFlag)) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (
@@ -1196,6 +1241,16 @@ export function createReelsFeedRouter(routerOpts?: {
             ? 0
             : parseOptionalNumber(rawMinViewsParam, { min: 0, max: 10_000_000_000 }) ?? 0;
 
+        const requestedBatchSize =
+          parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
+          V2_DEFAULT_BATCH_SIZE;
+        const effectivePage = isFreeRestricted
+          ? 1
+          : parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1;
+        const effectiveBatchSize = isFreeRestricted
+          ? Math.min(requestedBatchSize, FREE_STARTER_BATCH_CAP)
+          : requestedBatchSize;
+
         const executeFeedCall = () =>
           serveFeedV2(
             {
@@ -1212,19 +1267,23 @@ export function createReelsFeedRouter(routerOpts?: {
               postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
               keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
               sortBy: parseSortBy(body.sort ?? body.sortBy),
-              page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
-              batchSize:
-                parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
-                V2_DEFAULT_BATCH_SIZE,
-              excludeIds,
-              excludeHandles,
+              page: effectivePage,
+              batchSize: effectiveBatchSize,
+              excludeIds: isFreeRestricted ? [] : excludeIds,
+              excludeHandles: isFreeRestricted ? [] : excludeHandles,
               freshPull: effectiveAllowLiveScout ? isFreshPull : false,
               forceFresh: effectiveAllowLiveScout ? isForceFresh : false,
               bypassSearchCooldown: effectiveAllowLiveScout ? isBypassCooldown : false,
               manualTrigger: effectiveAllowLiveScout ? isManualTrigger : false,
-              explicitPull: effectiveAllowLiveScout ? isExplicitManualLivePull : false,
+              explicitPull: effectiveAllowLiveScout ? effectiveIsExplicitManualLivePull : false,
               allowLiveScout: effectiveAllowLiveScout,
               allowColdStartScout: effectiveAllowColdStartScout,
+              ...(isFreeRestricted
+                ? {
+                    starterBatchCap: FREE_STARTER_BATCH_CAP,
+                    allowGeneralEnglishFallback: true,
+                  }
+                : {}),
               deferSeenTracking:
                 body.deferSeenTracking === true || body.defer_seen_tracking === true,
               backgroundPrefetch: isBackgroundPrefetch,
@@ -1242,7 +1301,7 @@ export function createReelsFeedRouter(routerOpts?: {
           );
 
         const result =
-          isExplicitManualLivePull && radarTierCtx.userId
+          effectiveIsExplicitManualLivePull && radarTierCtx.userId
             ? (
                 await withCredits(
                   req,
@@ -1266,15 +1325,31 @@ export function createReelsFeedRouter(routerOpts?: {
                 return executeFeedCall();
               })();
 
+        const cappedReels =
+          isFreeRestricted && Array.isArray(result.reels)
+            ? result.reels.slice(0, FREE_STARTER_BATCH_CAP)
+            : result.reels;
         const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, result.timings.mode);
         logVideoRadarFeedTiming(
           'POST',
           '/api/reels/feed',
           timings,
-          Array.isArray(result.reels) ? result.reels.length : 0,
+          Array.isArray(cappedReels) ? cappedReels.length : 0,
           result.composition
         );
-        return res.json({ ...result, timings });
+        return res.json({
+          ...result,
+          reels: cappedReels,
+          ...(isFreeRestricted
+            ? {
+                hasMore: false,
+                scoutingInProgress: false,
+                starterBatchCap: FREE_STARTER_BATCH_CAP,
+                liveScoutLocked: true,
+              }
+            : {}),
+          timings,
+        });
       } catch (err) {
         if (sendBillingGuardError(res, err)) return;
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
@@ -1734,10 +1809,25 @@ export function createReelsFeedRouter(routerOpts?: {
           userId
         );
 
+        const searchTierCtx = await resolveRadarTierContext(req);
+        const isFreeSearchRestricted =
+          searchTierCtx.planTier === 'free' && !searchTierCtx.isUnlimitedOwner;
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
-        if (isFreshPull) {
+        if (isFreeSearchRestricted && isFreshPull) {
+          return sendFreeTierVideoRadarLocked(res);
+        }
+        const effectiveLocalOnly = isFreeSearchRestricted ? true : localOnly;
+        const effectiveForceLive = isFreeSearchRestricted
+          ? false
+          : explicitDisableLive
+            ? false
+            : forceLive;
+        const effectiveLiveFirst = isFreeSearchRestricted ? false : liveFirst;
+        const effectiveAllowAutoLive = isFreeSearchRestricted ? false : allowAutoLive;
+
+        if (!isFreeSearchRestricted && isFreshPull) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
-        } else if (!localOnly && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+        } else if (!effectiveLocalOnly && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
@@ -1747,17 +1837,17 @@ export function createReelsFeedRouter(routerOpts?: {
           scope,
           sort,
           seed,
-          offset,
-          live: explicitDisableLive ? false : forceLive,
-          forceLive: explicitDisableLive ? false : forceLive,
-          liveFirst,
-          localOnly,
+          offset: isFreeSearchRestricted ? 0 : offset,
+          live: effectiveForceLive,
+          forceLive: effectiveForceLive,
+          liveFirst: effectiveLiveFirst,
+          localOnly: effectiveLocalOnly,
           previewOnly,
-          autoLiveIfUnder8: allowAutoLive,
+          autoLiveIfUnder8: effectiveAllowAutoLive,
           minViews,
-          livePage,
-          cursor,
-          limit,
+          livePage: isFreeSearchRestricted ? 1 : livePage,
+          cursor: isFreeSearchRestricted ? undefined : cursor,
+          limit: isFreeSearchRestricted ? Math.min(limit, FREE_STARTER_BATCH_CAP) : limit,
           excludeShortcodes,
           laneState,
           targetLanguage,
@@ -1825,6 +1915,13 @@ export function createReelsFeedRouter(routerOpts?: {
     async (req: AuthRequest, res: Response) => {
       const routeStartPerf = performance.now();
       try {
+        const earlyLoadMoreTierCtx = await resolveRadarTierContext(req);
+        if (
+          earlyLoadMoreTierCtx.planTier === 'free' &&
+          !earlyLoadMoreTierCtx.isUnlimitedOwner
+        ) {
+          return sendFreeTierVideoRadarLocked(res);
+        }
         const userId = getAuthenticatedUserId(req);
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
           string,
@@ -2154,7 +2251,7 @@ export function createReelsFeedRouter(routerOpts?: {
           minViews,
           excludeIds,
           excludeShortcodes,
-          freshPull: isFreshPull,
+          freshPull: effectiveLoadMoreAllowLiveScout ? isFreshPull : false,
           sessionSeed:
             typeof body.sessionSeed === 'string'
               ? body.sessionSeed.trim().slice(0, 80)
@@ -2204,6 +2301,13 @@ export function createReelsFeedRouter(routerOpts?: {
     async (req: AuthRequest, res: Response) => {
       const routeStartPerf = performance.now();
       try {
+        const earlyBatchMoreTierCtx = await resolveRadarTierContext(req);
+        if (
+          earlyBatchMoreTierCtx.planTier === 'free' &&
+          !earlyBatchMoreTierCtx.isUnlimitedOwner
+        ) {
+          return sendFreeTierVideoRadarLocked(res);
+        }
         const userId = getAuthenticatedUserId(req);
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
           string,
@@ -2651,6 +2755,9 @@ export function createReelsFeedRouter(routerOpts?: {
               ? body.voice_summary.trim().slice(0, 400)
               : undefined;
 
+        const bootstrapTierCtx = await resolveRadarTierContext(req);
+        const isFreeBootstrapRestricted =
+          bootstrapTierCtx.planTier === 'free' && !bootstrapTierCtx.isUnlimitedOwner;
         const [dnaEnvelope, targetLanguage] = await Promise.all([
           buildDnaEnvelope(userId, { profileId }).catch(() => null),
           resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
@@ -2668,6 +2775,7 @@ export function createReelsFeedRouter(routerOpts?: {
           awaitBackground: false,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
           targetLanguage,
+          allowLiveScout: !isFreeBootstrapRestricted,
         });
 
         return res.status(result.source === 'seeding' ? 202 : 200).json(result);
@@ -2771,6 +2879,13 @@ export function createReelsFeedRouter(routerOpts?: {
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
       try {
+        const earlyScoutTierCtx = await resolveRadarTierContext(req);
+        if (
+          earlyScoutTierCtx.planTier === 'free' &&
+          !earlyScoutTierCtx.isUnlimitedOwner
+        ) {
+          return sendFreeTierVideoRadarLocked(res);
+        }
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
           string,
           unknown
@@ -2802,9 +2917,6 @@ export function createReelsFeedRouter(routerOpts?: {
           body.language ?? body.targetLanguage,
           userId
         );
-
-        const scoutTierCtx = await resolveRadarTierContext(req);
-        assertPaidForManualRadarPull(scoutTierCtx);
 
         const { result } = await withCredits(
           req,
@@ -2857,8 +2969,14 @@ export function createReelsFeedRouter(routerOpts?: {
             code: 'INVALID_HANDLE',
           });
         }
-        const force = body.force === true;
-        const result = await trackUserChannel({ userId, handle, force });
+        const tierCtx = await resolveRadarTierContext(req);
+        const allowLiveSync = tierCtx.planTier !== 'free' || tierCtx.isUnlimitedOwner;
+        const result = await trackUserChannel({
+          userId,
+          handle,
+          force: false,
+          allowLiveSync,
+        });
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -2920,10 +3038,14 @@ export function createReelsFeedRouter(routerOpts?: {
             code: 'INVALID_HANDLE',
           });
         }
-        const force = body.force === true;
+        const tierCtx = await resolveRadarTierContext(req);
+        const allowLiveSync = tierCtx.planTier !== 'free' || tierCtx.isUnlimitedOwner;
+        if (!allowLiveSync && !userId) {
+          return sendFreeTierVideoRadarLocked(res);
+        }
         const result = userId
-          ? await trackUserChannel({ userId, handle, force })
-          : await syncCreatorChannel({ handle, force });
+          ? await trackUserChannel({ userId, handle, force: false, allowLiveSync })
+          : await syncCreatorChannel({ handle, force: false });
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);

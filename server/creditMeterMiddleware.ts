@@ -32,6 +32,7 @@ import {
   assertWithinRefundAbuseLimit,
   recordRefundedFailure,
 } from './refundAbuseGuard.ts';
+import { sanitizeInstagramHandleInput } from '../src/utils/channelPulseViewMath.ts';
 
 export type RouteCreditPolicy =
   | {
@@ -288,6 +289,16 @@ function validateMeteredRequestBeforeReservation(
     }
     if (subjectStr.length > 4000) {
       return 'answers.subject exceeds maximum length (4000 characters).';
+    }
+  }
+
+  if (routeKey === 'POST /api/instagram/daily-pulse') {
+    const rawHandle = body.instagramUrlOrHandle;
+    if (typeof rawHandle === 'string' && rawHandle.trim()) {
+      const sanitized = sanitizeInstagramHandleInput(rawHandle);
+      if (!sanitized.ok) {
+        return sanitized.error;
+      }
     }
   }
 

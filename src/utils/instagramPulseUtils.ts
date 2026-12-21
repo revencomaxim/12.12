@@ -1,9 +1,14 @@
 import type { AiBoardNode, BrandProfile, ReferenceVideoItem } from '../types/aiBoard.ts';
 import type { CalendarPlanCategory, IdeaNotePriority } from '../types/script.ts';
 import { resolveAccurateInstagramPostTimestamp } from './instagramEnrichmentPipeline.ts';
+import {
+  computeAverageViews,
+  computeSafeAggregateEngagementRate,
+} from './channelPulseViewMath.ts';
 import { buildProfileStorageKey, getActiveStorageScope } from './scopedStorage.ts';
 
 export type InstagramViewSource =
+  | 'scrapecreators_api'
   | 'brightdata_api'
   | 'apify_residential_proxy'
   | 'user_verified'
@@ -93,9 +98,14 @@ export interface InstagramDailySnapshot {
   postsCount: number;
   /** Aggregate verified/enriched views across tracked Reels, or null when no post has views yet. */
   totalViews: number | null;
+  avgViews?: number | null;
   totalLikes: number;
   totalComments: number;
   avgEngagementRate: number;
+  engagementRateBasis?: 'views' | 'followers' | 'none';
+  engagementAnomalous?: boolean;
+  partialWarnings?: string[];
+  viewCountSourceLabel?: string;
   followersDelta: number;
   totalViewsDelta: number;
   totalLikesDelta: number;
@@ -260,18 +270,8 @@ export function computePulseWindowMetrics(
     verifiedPosts.length > 0 ? verifiedPosts.reduce((sum, p) => sum + p.viewCount, 0) : null;
   const totalLikes = filteredPosts.reduce((sum, p) => sum + (p.likeCount || 0), 0);
   const totalComments = filteredPosts.reduce((sum, p) => sum + (p.commentCount || 0), 0);
-  const verifiedLikesComments = verifiedPosts.reduce(
-    (sum, p) => sum + (p.likeCount || 0) + (p.commentCount || 0),
-    0
-  );
-  const avgEngagementRate =
-    totalViews !== null && totalViews > 0
-      ? Number(((verifiedLikesComments / totalViews) * 100).toFixed(2))
-      : snapshot.followersCount > 0 && filteredPosts.length > 0
-        ? Number(
-            (((totalLikes + totalComments) / (snapshot.followersCount * filteredPosts.length)) * 100).toFixed(2)
-          )
-        : 0;
+  const safeEng = computeSafeAggregateEngagementRate(filteredPosts, snapshot.followersCount);
+  const avgEngagementRate = safeEng.rate ?? 0;
 
   return {
     filteredPosts,
@@ -320,9 +320,10 @@ function recalculateSnapshotMetrics(
         enrichmentStatus: 'enriched',
       };
     }
-    // 2. Bright Data API (or legacy/verified) enriched view count
+    // 2. ScrapeCreators / Bright Data API (or legacy/verified) enriched view count
     if (
-      (post.viewSource === 'brightdata_api' ||
+      (post.viewSource === 'scrapecreators_api' ||
+        post.viewSource === 'brightdata_api' ||
         post.viewSource === 'apify_residential_proxy' ||
         post.viewSource === 'user_verified') &&
       numericView !== null
@@ -349,28 +350,22 @@ function recalculateSnapshotMetrics(
   );
   const totalViews: number | null =
     verifiedPosts.length > 0 ? verifiedPosts.reduce((sum, p) => sum + p.viewCount, 0) : null;
+  const avgViews = computeAverageViews(verifiedPosts.map((p) => p.viewCount));
   const totalLikes = updatedPosts.reduce((sum, p) => sum + (p.likeCount || 0), 0);
   const totalComments = updatedPosts.reduce((sum, p) => sum + (p.commentCount || 0), 0);
-  const verifiedLikesComments = verifiedPosts.reduce(
-    (sum, p) => sum + (p.likeCount || 0) + (p.commentCount || 0),
-    0
-  );
-  const avgEngagementRate =
-    totalViews !== null && totalViews > 0
-      ? Number(((verifiedLikesComments / totalViews) * 100).toFixed(2))
-      : snapshot.followersCount > 0 && updatedPosts.length > 0
-        ? Number(
-            (((totalLikes + totalComments) / (snapshot.followersCount * updatedPosts.length)) * 100).toFixed(2)
-          )
-        : 0;
+  const safeEng = computeSafeAggregateEngagementRate(updatedPosts, snapshot.followersCount);
+  const avgEngagementRate = safeEng.rate ?? 0;
 
   return {
     ...snapshot,
     totalViews,
+    avgViews,
     totalViewsDelta: totalViews !== null && totalViews > 0 ? snapshot.totalViewsDelta : 0,
     totalLikes,
     totalComments,
     avgEngagementRate,
+    engagementRateBasis: safeEng.basis,
+    engagementAnomalous: safeEng.anomalous,
     recentPosts: updatedPosts,
   };
 }
@@ -378,7 +373,7 @@ function recalculateSnapshotMetrics(
 export interface CachedEnrichedMetricEntry {
   shortcode: string;
   views: number | null;
-  viewSource: 'brightdata_api' | 'apify_residential_proxy' | 'user_verified' | null;
+  viewSource: 'scrapecreators_api' | 'brightdata_api' | 'apify_residential_proxy' | 'user_verified' | null;
   views_updated_at?: string | null;
   viewsFetchedAt: string | null;
   enrichmentStatus: 'pending' | 'enriched' | 'unavailable';

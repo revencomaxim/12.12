@@ -122,6 +122,18 @@ import {
   initScrapeCreatorsPoolOnBoot,
   stopScrapeCreatorsBackgroundSync,
 } from './server/scrapeCreatorsPool.ts';
+import {
+  ChannelPulseSyncError,
+  fetchChannelPulseFast,
+  isChannelPulseScrapeCreatorsAvailable,
+} from './server/channelPulseSyncService.ts';
+import {
+  PUBLIC_IG_PLAYS_NOTE,
+  computeAverageViews,
+  computeMedianViews,
+  computeSafeAggregateEngagementRate,
+  sanitizeInstagramHandleInput,
+} from './src/utils/channelPulseViewMath.ts';
 import { createProductionStaticRouter } from './server/staticAssets.ts';
 import { createBoardItemsRouter } from './src/routes/boardItemsRoutes.ts';
 import { createNotesUploadRouter } from './src/routes/notesUploadRoutes.ts';
@@ -17712,7 +17724,7 @@ Output ONLY the clean post text ready to paste into the composer.`;
     title: string;
     caption: string;
     viewCount: number | null;
-    viewSource?: 'brightdata_api' | 'apify_residential_proxy' | 'user_verified' | 'unavailable';
+    viewSource?: 'scrapecreators_api' | 'brightdata_api' | 'apify_residential_proxy' | 'user_verified' | 'unavailable';
     views_updated_at?: string | null;
     viewsFetchedAt?: string | null;
     enrichmentStatus?: 'pending' | 'enriched' | 'unavailable';
@@ -17736,6 +17748,7 @@ Output ONLY the clean post text ready to paste into the composer.`;
     profilePicProxyUrl: string;
     fetchedAt: string;
     recentPosts: InstagramProfilePostSnapshot[];
+    partialWarnings?: string[];
   }
 
   const socialMetaCache = new Map<string, { value: SocialPostMetadata; expiresAt: number }>();
@@ -19077,20 +19090,93 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
           : {};
       const activeCreatorHandle =
         getRequestCreatorContext()?.aiContext?.creatorHandle?.replace(/^@+/, '') || '';
-      const handleInput =
+      const rawHandleInput =
         typeof instagramUrlOrHandle === 'string' && instagramUrlOrHandle.trim()
           ? instagramUrlOrHandle.trim()
           : activeCreatorHandle;
-      if (!handleInput) {
+      const sanitizedHandle = sanitizeInstagramHandleInput(rawHandleInput);
+      if (!sanitizedHandle.ok) {
         return res.status(400).json({
-          error: 'Enter a public Instagram handle or profile URL (e.g. @yourhandle).',
+          code: 'INVALID_HANDLE',
+          error: sanitizedHandle.error,
         });
       }
-      const profile = await fetchRealInstagramProfileWithBrightDataFallback(handleInput, true, true);
+      const handleInput = sanitizedHandle.handle;
+      const forceRefresh = Boolean(req.body?.forceRefresh || getActiveAiRouterContext().forceRefresh);
+
+      // Fast parallel ScrapeCreators path (profile + user/reels w/ play_count + user/posts)
+      // — never blocks on transcripts, MP4-to-R2 mirroring, or slow AI calibration.
+      let profile: InstagramProfileData | null = null;
+      if (isChannelPulseScrapeCreatorsAvailable()) {
+        try {
+          const fast = await fetchChannelPulseFast(handleInput, {
+            forceRefresh,
+            maxItems: 30,
+          });
+          const nowIso = fast.fetchedAt || new Date().toISOString();
+          profile = {
+            username: fast.username,
+            fullName: fast.fullName,
+            profileUrl: fast.profileUrl,
+            followersCount: fast.followersCount,
+            postsCount: fast.postsCount,
+            rawProfilePicUrl: fast.rawProfilePicUrl,
+            profilePicProxyUrl: fast.rawProfilePicUrl
+              ? buildInstagramImageProxyUrl(fast.rawProfilePicUrl) || fast.rawProfilePicUrl
+              : '',
+            fetchedAt: nowIso,
+            partialWarnings: fast.partialWarnings,
+            recentPosts: fast.recentPosts.map((rp) => {
+              const hasViews = typeof rp.viewCount === 'number' && rp.viewCount > 0;
+              return {
+                shortcode: rp.shortcode,
+                mediaId: rp.numericId,
+                url: rp.url,
+                isVideo: rp.isVideo,
+                title: rp.title,
+                caption: rp.caption,
+                viewCount: hasViews ? rp.viewCount : null,
+                viewSource: hasViews ? rp.viewSource : 'unavailable',
+                views_updated_at: hasViews ? nowIso : null,
+                viewsFetchedAt: hasViews ? nowIso : null,
+                enrichmentStatus: hasViews ? 'enriched' : rp.isVideo ? 'pending' : 'unavailable',
+                likeCount: rp.likeCount,
+                commentCount: rp.commentCount,
+                durationLabel: rp.durationLabel,
+                takenAt: rp.takenAt,
+                publishedLabel: rp.publishedLabel,
+                rawThumbnailUrl: rp.rawThumbnailUrl,
+                thumbnailProxyUrl: rp.rawThumbnailUrl
+                  ? buildInstagramImageProxyUrl(rp.rawThumbnailUrl) || rp.rawThumbnailUrl
+                  : '',
+                videoProxyUrl: rp.rawVideoUrl
+                  ? buildInstagramVideoProxyUrl(rp.rawVideoUrl) || ''
+                  : '',
+              };
+            }),
+          };
+        } catch (syncErr) {
+          if (syncErr instanceof ChannelPulseSyncError) {
+            return res.status(syncErr.statusCode).json({
+              code: syncErr.code,
+              error: syncErr.message,
+              refunded: true,
+              refundNotice: 'No credits were charged.',
+            });
+          }
+          throw syncErr;
+        }
+      } else {
+        // Fallback only when ScrapeCreators keys are not configured
+        profile = await fetchRealInstagramProfileWithBrightDataFallback(handleInput, true, true);
+      }
 
       if (!profile) {
         return res.status(404).json({
-          error: `Could not read public Instagram profile data for "${handleInput}". Verify the handle is public and try again.`,
+          code: 'PROFILE_PRIVATE_OR_NOT_FOUND',
+          error: `Could not read public Instagram profile data for "@${handleInput}". Verify the handle is public and try again.`,
+          refunded: true,
+          refundNotice: 'No credits were charged.',
         });
       }
 
@@ -19108,59 +19194,78 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
 
       const { bucketUid } = await resolveEnrichmentBucket(req);
 
-      // Seed any view counts returned directly by Bright Data Profile Scraper (`gd_l1vikfch901nx3by4`)
-      for (const p of profile.recentPosts) {
-        if (p.viewSource === 'brightdata_api' && typeof p.viewCount === 'number' && p.viewCount > 0) {
-          await cacheAuthoritativeInstagramViews({
-            bucketUid,
-            shortcode: p.shortcode,
-            views: p.viewCount,
-            viewSource: 'brightdata_api',
-            baseInput: {
+      // Persist real view counts returned by ScrapeCreators / Bright Data in PARALLEL (never sequential await!)
+      const postsWithRealViews = profile.recentPosts.filter(
+        (p) =>
+          (p.viewSource === 'scrapecreators_api' || p.viewSource === 'brightdata_api') &&
+          typeof p.viewCount === 'number' &&
+          p.viewCount > 0
+      );
+      if (postsWithRealViews.length > 0) {
+        await Promise.allSettled(
+          postsWithRealViews.map((p) =>
+            cacheAuthoritativeInstagramViews({
+              bucketUid,
               shortcode: p.shortcode,
-              url: p.url,
-              kind: p.isVideo ? 'reel' : 'p',
-              username: profile.username,
-              isVideo: p.isVideo,
-              title: p.title,
-              caption: p.caption,
-              likeCount: p.likeCount,
-              commentCount: p.commentCount,
-              durationLabel: p.durationLabel,
-              takenAt: p.takenAt,
-              publishedLabel: p.publishedLabel,
-              thumbnailUrl: p.thumbnailProxyUrl,
-              videoUrl: p.videoProxyUrl,
-            },
-          }).catch(() => {});
-        }
+              views: p.viewCount,
+              viewSource: p.viewSource === 'scrapecreators_api' ? 'scrapecreators_api' : 'brightdata_api',
+              baseInput: {
+                shortcode: p.shortcode,
+                url: p.url,
+                kind: p.isVideo ? 'reel' : 'p',
+                username: profile!.username,
+                isVideo: p.isVideo,
+                title: p.title,
+                caption: p.caption,
+                likeCount: p.likeCount,
+                commentCount: p.commentCount,
+                durationLabel: p.durationLabel,
+                takenAt: p.takenAt,
+                publishedLabel: p.publishedLabel,
+                thumbnailUrl: p.thumbnailProxyUrl,
+                videoUrl: p.videoProxyUrl,
+              },
+            })
+          )
+        );
       }
 
-      // Two-Step Bright Data Instagram Scraper API Pipeline:
-      // Step 1: Store each video's shortcode in the database & read fresh (<24h) cached views.
-      // Step 2: Batch ALL stale/missing Reels into ONE Bright Data `/trigger` async job (respects 24h credit cooldown).
-      const { records: cachedRecords, queuedCount: rawEnrichmentQueuedCount } =
-        await ingestAndScheduleInstagramVideos({
-          bucketUid,
-          profileUsername: profile.username,
-          retryMissingViews: true,
-          items: profile.recentPosts.map((p) => ({
-            shortcode: p.shortcode,
-            url: p.url,
-            kind: p.isVideo ? 'reel' : 'p',
-            username: profile.username,
-            isVideo: p.isVideo,
-            title: p.title,
-            caption: p.caption,
-            likeCount: p.likeCount,
-            commentCount: p.commentCount,
-            durationLabel: p.durationLabel,
-            takenAt: p.takenAt,
-            publishedLabel: p.publishedLabel,
-            thumbnailUrl: p.thumbnailProxyUrl,
-            videoUrl: p.videoProxyUrl,
-          })),
-        });
+      // Schedule secondary Bright Data backfill ONLY for missing video views without blocking fast sync responses
+      const ingestPayload = {
+        bucketUid,
+        profileUsername: profile.username,
+        retryMissingViews: true,
+        items: profile.recentPosts.map((p) => ({
+          shortcode: p.shortcode,
+          url: p.url,
+          kind: (p.isVideo ? 'reel' : 'p') as 'reel' | 'p',
+          username: profile!.username,
+          isVideo: p.isVideo,
+          title: p.title,
+          caption: p.caption,
+          likeCount: p.likeCount,
+          commentCount: p.commentCount,
+          durationLabel: p.durationLabel,
+          takenAt: p.takenAt,
+          publishedLabel: p.publishedLabel,
+          thumbnailUrl: p.thumbnailProxyUrl,
+          videoUrl: p.videoProxyUrl,
+        })),
+      };
+      let cachedRecords: Awaited<ReturnType<typeof ingestAndScheduleInstagramVideos>>['records'] = [];
+      let rawEnrichmentQueuedCount = 0;
+      const missingVideoViewsCount = profile.recentPosts.filter(
+        (p) => p.isVideo && !(typeof p.viewCount === 'number' && p.viewCount > 0)
+      ).length;
+      if (postsWithRealViews.length > 0) {
+        if (missingVideoViewsCount > 0) {
+          void ingestAndScheduleInstagramVideos(ingestPayload).catch(() => {});
+        }
+      } else {
+        const ingested = await ingestAndScheduleInstagramVideos(ingestPayload);
+        cachedRecords = ingested.records;
+        rawEnrichmentQueuedCount = ingested.queuedCount;
+      }
 
       // Merge any additional cached historical Reels/Posts discovered for this creator (up to 30 newest-first)
       const extraCachedForUser = await readCachedInstagramPostsByUsername(bucketUid, profile.username, 30);
@@ -19279,9 +19384,14 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
         const manualVal = Number(manualViewsMap[p.shortcode] || 0);
         const cachedViews =
           cached && typeof cached.views === 'number' && cached.views > 0 ? cached.views : null;
+        const directViews =
+          typeof p.viewCount === 'number' && Number.isFinite(p.viewCount) && p.viewCount > 0
+            ? Math.round(p.viewCount)
+            : null;
 
         let resolvedViewCount: number | null = null;
         let viewSource:
+          | 'scrapecreators_api'
           | 'brightdata_api'
           | 'apify_residential_proxy'
           | 'user_verified'
@@ -19290,9 +19400,17 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
         if (Number.isFinite(manualVal) && manualVal > 0) {
           resolvedViewCount = Math.round(manualVal);
           viewSource = 'user_verified';
+        } else if (directViews !== null && (cachedViews === null || directViews >= cachedViews)) {
+          resolvedViewCount = directViews;
+          viewSource =
+            p.viewSource && p.viewSource !== 'unavailable' ? p.viewSource : 'scrapecreators_api';
         } else if (cachedViews !== null && cached?.viewSource) {
           resolvedViewCount = cachedViews;
           viewSource = cached.viewSource;
+        } else if (directViews !== null) {
+          resolvedViewCount = directViews;
+          viewSource =
+            p.viewSource && p.viewSource !== 'unavailable' ? p.viewSource : 'scrapecreators_api';
         }
 
         const prevViewCount =
@@ -19388,20 +19506,12 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
         verifiedViewPosts.length > 0
           ? verifiedViewPosts.reduce((sum, p) => sum + p.viewCount, 0)
           : null;
+      const avgViews = computeAverageViews(verifiedViewPosts.map((p) => p.viewCount));
+      const medianViews = computeMedianViews(verifiedViewPosts.map((p) => p.viewCount), 3);
       const totalLikes = aiScopedPosts.reduce((sum, p) => sum + (p.likeCount || 0), 0);
       const totalComments = aiScopedPosts.reduce((sum, p) => sum + (p.commentCount || 0), 0);
-      const verifiedLikesComments = verifiedViewPosts.reduce(
-        (sum, p) => sum + (p.likeCount || 0) + (p.commentCount || 0),
-        0
-      );
-      const avgEngagementRate =
-        totalViews !== null && totalViews > 0
-          ? Number(((verifiedLikesComments / totalViews) * 100).toFixed(2))
-          : profile.followersCount > 0 && aiScopedPosts.length > 0
-            ? Number(
-                (((totalLikes + totalComments) / (profile.followersCount * aiScopedPosts.length)) * 100).toFixed(2)
-              )
-            : 0;
+      const safeEng = computeSafeAggregateEngagementRate(aiScopedPosts, profile.followersCount);
+      const avgEngagementRate = safeEng.rate ?? 0;
 
       const followersDelta = computeSafeMetricDelta(profile.followersCount, previousSnapshot?.followersCount, false);
       const prevTotalViews =
@@ -19544,81 +19654,162 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
 3. reminders: Exactly 3 concrete scheduled production reminders for upcoming days (${dateBase} through ${addDays(dateBase, 5)}) with exact YYYY-MM-DD dateKey, category ("film" | "edit" | "script" | "post" | "task"), and priority ("important" | "normal"), referencing actual winning angles from this channel.
 4. boardSuggestions: Exactly 4 ready-to-drop creative cards for the Strategy Board (each targeting "Inspiration" | "New Video Ideas" | "Hooks" | "Research & Brand Notes") with a punchy opening hook, actionable content, whyItWorks (framed as a hypothesis tied to observed post numbers), and 2-3 highlights.`;
 
-      const forceRefresh = Boolean(req.body?.forceRefresh || getActiveAiRouterContext().forceRefresh);
       const voiceDna = getRequestVoiceDna();
       const voiceDnaVersion = voiceDna?.enabled
         ? `vdna:on:${voiceDna.version || 1}:${voiceDna.measuredWpm || 132}`
         : 'vdna:off';
 
-      const cachedPulseAi = await runWithPersistentAiCache({
-        taskType: 'daily-pulse',
-        normalizedInput: {
-          username: profile.username,
-          timelineWindow: activeTimelineWindow,
-          followersCount: profile.followersCount,
-          totalViews,
-          totalLikes,
-          totalComments,
-          postSummaryLines,
-          creatorDnaSignature: dnaLines.join('|'),
-        },
-        promptVersion: 'v3',
-        voiceDnaVersion,
-        ttlMs: 12 * 60 * 60 * 1000, // 12h cache tied to exact post metrics snapshot
-        forceRefresh,
-        execute: async () => {
-          const generated = await generateStructuredJson({
-            prompt,
-            task: 'daily-pulse',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                executiveSummary: { type: Type.STRING },
-                weeklyPatterns: { type: Type.ARRAY, items: { type: Type.STRING } },
-                reminders: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      dateKey: { type: Type.STRING },
-                      title: { type: Type.STRING },
-                      notes: { type: Type.STRING },
-                      category: { type: Type.STRING },
-                      priority: { type: Type.STRING },
-                    },
-                    required: ['dateKey', 'title', 'notes', 'category', 'priority'],
-                  },
-                },
-                boardSuggestions: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      targetGroup: { type: Type.STRING },
-                      hook: { type: Type.STRING },
-                      content: { type: Type.STRING },
-                      whyItWorks: { type: Type.STRING },
-                      highlights: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    },
-                    required: ['title', 'targetGroup', 'hook', 'content', 'whyItWorks', 'highlights'],
-                  },
-                },
-              },
-              required: ['executiveSummary', 'weeklyPatterns', 'reminders', 'boardSuggestions'],
+      const buildFastDeterministicPulseAi = () => {
+        const topPost = rankedByPerf[0];
+        const topLabel = topPost
+          ? `"${(topPost.title || topPost.caption || topPost.shortcode).slice(0, 64)}"`
+          : 'your latest post';
+        const topViewsText =
+          topPost && typeof topPost.viewCount === 'number' && topPost.viewCount > 0
+            ? `${topPost.viewCount.toLocaleString()} plays`
+            : `${topPost?.likeCount?.toLocaleString() || '0'} likes`;
+        const viewsLine =
+          totalViews !== null && avgViews !== null
+            ? `Synced ${verifiedViewPosts.length} Reels totaling ${totalViews.toLocaleString()} plays (${avgViews.toLocaleString()} avg${medianViews !== null ? `, ${medianViews.toLocaleString()} median` : ''}).`
+            : `Synced ${aiScopedPosts.length} posts with ${totalLikes.toLocaleString()} likes and ${totalComments.toLocaleString()} comments.`;
+        return {
+          executiveSummary: `${viewsLine} Top observed performer in ${timelineDesc} is ${topLabel} at ${topViewsText}. Engagement rate: ${safeEng.rate !== null ? `${safeEng.rate}%` : 'unavailable (pending play counts)'}.`,
+          weeklyPatterns: [
+            `Top performer: ${topLabel} (${topViewsText}, ${topPost?.likeCount?.toLocaleString() || 0} likes, ${topPost?.commentCount || 0} comments).`,
+            medianViews !== null
+              ? `Channel baseline median is ${medianViews.toLocaleString()} plays across ${verifiedViewPosts.length} Reels with public Instagram play counts.`
+              : `Tracking ${aiScopedPosts.length} posts across ${timelineDesc}; sync more Reels to establish a 3+ Reel median baseline.`,
+            safeEng.anomalous
+              ? `Note: One or more posts had likes exceeding reported plays; anomalous ratios were excluded from the engagement rate.`
+              : `${PUBLIC_IG_PLAYS_NOTE}.`,
+          ],
+          reminders: [
+            {
+              dateKey: addDays(dateBase, 1),
+              title: `Follow up on winning format from ${topLabel.slice(0, 38)}`,
+              notes: `Film a sequel angle testing a tighter opening hook based on your top observed post (${topViewsText}).`,
+              category: 'film',
+              priority: 'important',
             },
-          });
-          return { data: generated, modelUsed: TIER_2_CREATIVE_MODEL };
-        },
-      });
-      if (cachedPulseAi.cached) {
-        recordAiRouterCacheHit({
-          byokApiKey: getActiveAiRouterContext().byokApiKey,
-          task: 'daily-pulse',
-          modelUsed: cachedPulseAi.modelUsed,
+            {
+              dateKey: addDays(dateBase, 2),
+              title: 'Draft 3 hook variations for next Reel',
+              notes: `Benchmark opening line clarity against your ${timelineDesc} winners.`,
+              category: 'script',
+              priority: 'normal',
+            },
+            {
+              dateKey: addDays(dateBase, 4),
+              title: 'Review new Reel play counts after 48h',
+              notes: `Compare plays against your ${medianViews !== null ? `${medianViews.toLocaleString()} median` : 'recent baseline'}.`,
+              category: 'task',
+              priority: 'normal',
+            },
+          ],
+          boardSuggestions: [
+            {
+              title: 'Double Down on Top Outlier Angle',
+              targetGroup: 'New Video Ideas',
+              hook: topPost?.title ? `Revisit: ${topPost.title.slice(0, 72)}` : 'Test a fresh spin on your winning topic',
+              content: `Repackage the core insight from ${topLabel} (${topViewsText}) with a tighter 3-second visual opener.`,
+              whyItWorks: `Hypothesis: grounded in your highest observed post in ${timelineDesc}.`,
+              highlights: [topViewsText, `${topPost?.likeCount || 0} likes`, `${topPost?.commentCount || 0} comments`],
+            },
+            {
+              title: 'Stronger Line-1 Caption Hook',
+              targetGroup: 'Hooks',
+              hook: 'Lead with the exact result in the first 8 words.',
+              content: `Test pairing your winning pacing length (${topPost?.durationLabel || '0:30'}) with a clearer first-line takeaway.`,
+              whyItWorks: `Hypothesis: structured captions make your best hooks easier to replay and save.`,
+              highlights: [`Duration ${topPost?.durationLabel || '0:30'}`, `${timelineDesc} benchmark`],
+            },
+          ],
+        };
+      };
+
+      // NEVER block the Channel Pulse sync HTTP response on slow AI calibration!
+      // Only run synchronous AI when explicitly requested (`includeAiAnalysis: true`).
+      // Otherwise return fast metrics-grounded insights immediately and warm the AI cache in the background.
+      const runAiPromise = () =>
+        runWithPersistentAiCache({
+          taskType: 'daily-pulse',
+          normalizedInput: {
+            username: profile.username,
+            timelineWindow: activeTimelineWindow,
+            followersCount: profile.followersCount,
+            totalViews,
+            totalLikes,
+            totalComments,
+            postSummaryLines,
+            creatorDnaSignature: dnaLines.join('|'),
+          },
+          promptVersion: 'v3',
+          voiceDnaVersion,
+          ttlMs: 12 * 60 * 60 * 1000,
+          forceRefresh,
+          execute: async () => {
+            const generated = await generateStructuredJson({
+              prompt,
+              task: 'daily-pulse',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  executiveSummary: { type: Type.STRING },
+                  weeklyPatterns: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  reminders: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        dateKey: { type: Type.STRING },
+                        title: { type: Type.STRING },
+                        notes: { type: Type.STRING },
+                        category: { type: Type.STRING },
+                        priority: { type: Type.STRING },
+                      },
+                      required: ['dateKey', 'title', 'notes', 'category', 'priority'],
+                    },
+                  },
+                  boardSuggestions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        targetGroup: { type: Type.STRING },
+                        hook: { type: Type.STRING },
+                        content: { type: Type.STRING },
+                        whyItWorks: { type: Type.STRING },
+                        highlights: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                      required: ['title', 'targetGroup', 'hook', 'content', 'whyItWorks', 'highlights'],
+                    },
+                  },
+                },
+                required: ['executiveSummary', 'weeklyPatterns', 'reminders', 'boardSuggestions'],
+              },
+            });
+            return { data: generated, modelUsed: TIER_2_CREATIVE_MODEL };
+          },
         });
+
+      let aiResult: any = buildFastDeterministicPulseAi();
+      let aiPending = false;
+      if (req.body?.includeAiAnalysis === true) {
+        const cachedPulseAi = await runAiPromise();
+        if (cachedPulseAi.cached) {
+          recordAiRouterCacheHit({
+            byokApiKey: getActiveAiRouterContext().byokApiKey,
+            task: 'daily-pulse',
+            modelUsed: cachedPulseAi.modelUsed,
+          });
+        }
+        aiResult = cachedPulseAi.data;
+      } else {
+        aiPending = true;
+        // Fire-and-forget warm-up so AI insights are cached without slowing Channel Sync
+        void runAiPromise().catch(() => {});
       }
-      const aiResult = cachedPulseAi.data;
 
       const sanitizePulseHypothesisText = (raw: string): string => {
         return String(raw || '')
@@ -19680,9 +19871,15 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
         followersCount: profile.followersCount,
         postsCount: profile.postsCount,
         totalViews,
+        avgViews,
+        medianViews,
         totalLikes,
         totalComments,
         avgEngagementRate,
+        engagementRateBasis: safeEng.basis,
+        engagementAnomalous: safeEng.anomalous,
+        viewCountSourceLabel: PUBLIC_IG_PLAYS_NOTE,
+        ...(profile.partialWarnings?.length ? { partialWarnings: profile.partialWarnings } : {}),
         followersDelta,
         totalViewsDelta,
         totalLikesDelta,
@@ -19693,6 +19890,7 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
       return res.json({
         snapshot,
         enrichmentQueuedCount,
+        aiPending,
         analysis: {
           executiveSummary: sanitizePulseHypothesisText(String(aiResult?.executiveSummary || '')).slice(0, 900),
           weeklyPatterns: Array.isArray(aiResult?.weeklyPatterns)
@@ -19705,9 +19903,17 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
           boardSuggestions,
           analyzedTimelineWindow: activeTimelineWindow,
         },
-        model: PRIMARY_MODEL,
+        model: aiPending ? 'metrics-fast-path' : PRIMARY_MODEL,
       });
     } catch (err) {
+      if (err instanceof ChannelPulseSyncError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+          refunded: true,
+          refundNotice: 'No credits were charged.',
+        });
+      }
       const { status, message, retryAfterSeconds, code } = formatErrorMessage(err);
       if (retryAfterSeconds) res.setHeader('Retry-After', String(retryAfterSeconds));
       return res.status(status).json({ error: message, code, retryAfterSeconds });

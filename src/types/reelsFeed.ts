@@ -743,16 +743,25 @@ export function formatEngagementPercent(
   likes?: number | null,
   comments?: number | null
 ): string {
-  const safeRate = typeof rate === 'number' && Number.isFinite(rate) ? Math.max(0, rate) : 0;
+  if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0 || rate > 100) {
+    return '—';
+  }
   const hasCountArgs = likes !== undefined || comments !== undefined;
   if (hasCountArgs) {
     const safeLikes = typeof likes === 'number' && Number.isFinite(likes) ? likes : 0;
     const safeComments = typeof comments === 'number' && Number.isFinite(comments) ? comments : 0;
     if (safeLikes <= 0 && safeComments <= 0) return '—';
+    if (
+      typeof views === 'number' &&
+      Number.isFinite(views) &&
+      views > 0 &&
+      safeLikes + safeComments > views
+    ) {
+      return '—';
+    }
   }
-  if (views === null && safeRate <= 0) return '—';
-  if (safeRate <= 0) return '—';
-  return `${safeRate.toFixed(1)}%`;
+  if (views === null && rate <= 0) return '—';
+  return `${rate.toFixed(1)}%`;
 }
 
 export function formatRelativeReelAge(iso: string | null | undefined): string {

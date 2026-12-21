@@ -6,6 +6,7 @@ import {
   buildStandaloneGoogleSignInUrl,
   executeGoogleSignInWithFallback,
   formatFirebaseAuthErrorMessage,
+  hasOAuthCallbackParams,
   isPopupBlockedError,
   isPopupClosedByUserError,
   isPrivateUserStorageKey,
@@ -275,3 +276,45 @@ test('purgeUserLocalDataKeys clears ALL cutline_*, youtumax_*, mr_*, and sb-* ke
   assert.equal(store.has('theme_preference'), true);
 });
 
+test('hasOAuthCallbackParams detects active OAuth callbacks and ignores error redirects', () => {
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/'), false);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/?landing=1'), false);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/#access_token=abc&refresh_token=def'), true);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/?code=pkce_123'), true);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/?ytm_google_auth=signin'), true);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/#type=recovery&access_token=abc'), true);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/?error=access_denied&error_description=Cancelled'), false);
+  assert.equal(hasOAuthCallbackParams('https://youtumax.com/?code=stale&error=invalid_request'), false);
+});
+
+test('purgeUserLocalDataKeys preserves sb-* auth tokens and PKCE verifiers when preserveSupabaseAuth is true', () => {
+  const store = new Map<string, string>([
+    ['cutline_notes_v1', '[]'],
+    ['youtumax_calibration_memory_v1', '{}'],
+    ['sb-proj-auth-token', '{"access_token":"abc"}'],
+    ['sb-proj-auth-token-code-verifier', 'pkce-verifier'],
+    ['supabase.auth.token', '{}'],
+    ['ytm_google_redirect_pending_v1', '{}'],
+    ['theme_preference', 'dark'],
+  ]);
+  const fakeStorage = {
+    get length() {
+      return store.size;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+  };
+
+  purgeUserLocalDataKeys(fakeStorage, { preserveSupabaseAuth: true });
+  assert.equal(store.has('cutline_notes_v1'), false);
+  assert.equal(store.has('youtumax_calibration_memory_v1'), false);
+  assert.equal(store.has('sb-proj-auth-token'), true);
+  assert.equal(store.has('sb-proj-auth-token-code-verifier'), true);
+  assert.equal(store.has('supabase.auth.token'), true);
+  assert.equal(store.has('ytm_google_redirect_pending_v1'), true);
+  assert.equal(store.has('theme_preference'), true);
+});

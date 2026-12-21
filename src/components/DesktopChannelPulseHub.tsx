@@ -34,6 +34,7 @@ import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { aiFetch } from '../utils/aiClientUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { formatTakenAtLabel } from '../utils/instagramEnrichmentPipeline';
+import { PUBLIC_IG_PLAYS_NOTE } from '../utils/channelPulseViewMath';
 import {
   filterPulsePostsByTimeline,
   formatPulseWindowDateRange,
@@ -637,7 +638,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 e.preventDefault();
                 submitHandleAndSync(handleDraft);
               }}
-              className="flex items-center gap-2"
+              className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto"
             >
               <input
                 ref={handleInputRef}
@@ -650,7 +651,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   if (handleValidationError && e.target.value.trim()) setHandleValidationError(null);
                 }}
                 placeholder="e.g. @yourhandle"
-                className={`h-9 w-56 px-3 rounded-lg bg-[#0B0D10] border text-xs text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none ${
+                className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 w-full sm:w-56 px-3 rounded-lg bg-[#0B0D10] border text-base sm:text-xs text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none ${
                   handleValidationError
                     ? 'border-rose-500/70'
                     : 'border-white/[0.14] focus:border-[#F59E0B]'
@@ -659,7 +660,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               <button
                 type="submit"
                 disabled={isSyncing}
-                className="h-9 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 Save &amp; Sync
               </button>
@@ -673,7 +674,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     pulseState.instagramUrlOrHandle || connectedIgHandle || snapshot.username || ''
                   );
                 }}
-                className="h-9 w-9 rounded-lg border border-white/[0.08] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] h-11 w-11 sm:h-9 sm:w-9 rounded-lg border border-white/[0.08] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -711,12 +712,12 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
         </div>
 
         {/* Center/Right: Date-Range Switcher + Auto 1x/day + Primary Sync Now + Overflow Menu */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full xl:shrink-0">
           <div
             role="group"
             aria-label="Date range"
             data-testid="desktop-pulse-range-switcher"
-            className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#0B0D10] border border-white/[0.08]"
+            className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#0B0D10] border border-white/[0.08] max-w-full overflow-x-auto"
           >
             {DESKTOP_RANGE_OPTIONS.map((opt) => {
               const active = activeTimelineWindow === opt.id;
@@ -785,7 +786,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             disabled={isSyncing}
             data-testid="desktop-pulse-sync-now-btn"
             onClick={handleSyncPrimaryClick}
-            className="h-9 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0 transition-colors"
           >
             {isSyncing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -874,36 +875,61 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           <div
             role="status"
             data-testid="desktop-pulse-stale-warning-banner"
-            className="rounded-xl border border-white/[0.08] bg-[#111419] px-3.5 py-2 text-xs text-[#A1A1AA] flex items-center justify-between gap-3"
+            className="rounded-xl border border-white/[0.08] bg-[#111419] px-3.5 py-2.5 text-xs text-[#A1A1AA] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
           >
-            <span className="truncate">
+            <span className="min-w-0 flex-1">
               Background view refresh timed out — showing your cached Reels. Sync again anytime to refresh.
             </span>
-            <button
-              type="button"
-              aria-label="Dismiss sync notice"
-              data-testid="desktop-pulse-dismiss-error-btn"
-              onClick={() => setDismissedErrorText(error)}
-              className="w-6 h-6 rounded-md text-[#71717A] hover:text-[#F8FAFC] hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={isSyncing}
+                data-testid="desktop-pulse-retry-btn"
+                onClick={() => submitHandleAndSync(cleanHandle || handleDraft)}
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss sync notice"
+                data-testid="desktop-pulse-dismiss-error-btn"
+                onClick={() => setDismissedErrorText(error)}
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] rounded-md text-[#71717A] hover:text-[#F8FAFC] hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         ) : (
           <div
             role="alert"
-            className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3"
+            data-testid="desktop-pulse-error-banner"
+            className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
           >
-            <span className="min-w-0">{error}</span>
-            <button
-              type="button"
-              aria-label="Dismiss sync warning"
-              data-testid="desktop-pulse-dismiss-error-btn"
-              onClick={() => setDismissedErrorText(error)}
-              className="w-6 h-6 rounded-md text-rose-200/75 hover:text-white hover:bg-white/[0.08] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <span className="min-w-0 flex-1">{error}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={isSyncing}
+                data-testid="desktop-pulse-retry-btn"
+                onClick={() => submitHandleAndSync(cleanHandle || handleDraft)}
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] px-3 rounded-lg border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss sync warning"
+                data-testid="desktop-pulse-dismiss-error-btn"
+                onClick={() => setDismissedErrorText(error)}
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] rounded-md text-rose-200/75 hover:text-white hover:bg-white/[0.08] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )
       )}
@@ -1107,7 +1133,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   data-testid="desktop-pulse-kpi-engagement"
                   className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums"
                 >
-                  {analytics.engagementRate}%
+                  {analytics.engagementRateDisplay ?? (analytics.engagementAnomalous ? '—' : `${analytics.engagementRate}%`)}
                 </span>
               </div>
               <div className="text-[11px] text-[#71717A] mt-1 tabular-nums flex flex-wrap items-center gap-x-1 leading-snug">
@@ -1117,6 +1143,15 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               </div>
             </div>
           </div>
+          <p
+            data-testid="desktop-pulse-plays-note"
+            className="col-span-2 sm:col-span-4 text-[11px] text-[#71717A] px-1"
+          >
+            {PUBLIC_IG_PLAYS_NOTE}
+            {typeof analytics.avgViews === 'number' && analytics.avgViews > 0
+              ? ` · Avg ${fmtNum(analytics.avgViews)}/Reel`
+              : ''}
+          </p>
         </div>
 
         {/* Right: Single Outlier Winner Spotlight Card */}
