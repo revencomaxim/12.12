@@ -33,6 +33,7 @@ import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { GenerationStepProgress } from './GenerationStepProgress';
 import type {
+  BeforeAfterRevealMode,
   BlueprintPromptStructure,
   BriefDnaSnapshot,
   BriefDurationSec,
@@ -43,21 +44,39 @@ import type {
   BriefReferenceReelInput,
   BriefScriptConcept,
   BriefSparksResponse,
+  CinematicAudioMode,
   CompileStructureResponse,
   DeliveryToneKey,
   DifficultyLevelKey,
   EndingStyleKey,
+  ExpressFormatInputs,
   FootageRealityKey,
   GenerateBriefConceptsResponse,
   HookSelectionMode,
+  ListicleMode,
+  PovStyleMode,
   ReferenceAnalysisDepth,
   ScriptBriefMode,
   SelectedHookBankItem,
   SlotSuggestionsResponse,
   StoryAngleKey,
+  StorytellingMode,
   StructureContract,
   StructureContractSlot,
+  TutorialMode,
+  VoiceoverToneMode,
 } from '../types/scriptBrief';
+import type { GenerationFlowKind } from '../utils/generationStepsModel';
+import {
+  ALL_ADAPT_FORMAT_IDS,
+  getAdaptFormatBadgeLabel,
+  getCinematicAudioModeLabel,
+  getFormatAdaptProfile,
+  getFormatModeOptionLabel,
+  isDeepVisualAdaptFormatId,
+  resolveReelAdaptFormatId,
+} from '../utils/formatAdaptRegistry';
+import type { VideoRadarFormatId } from '../utils/videoRadarFormats';
 import {
   BRIEF_DURATION_OPTIONS,
   BRIEF_QUESTIONS_TIMEOUT_MS,
@@ -81,6 +100,7 @@ import {
   computeBriefTabStatus,
   deriveHookSelectionMode,
   evaluateBriefGenerationReadiness,
+  extractCreatorNichePillars,
   isCustomBriefOptionValue,
   readSlotAnswerFromState,
   resolveDefaultAdaptViewMode,
@@ -263,10 +283,21 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     'match_reel'
   );
   const [expressDeliveryFormat, setExpressDeliveryFormat] = useState('Talking Head + B-Roll');
-  const [expressVideoGoal, setExpressVideoGoal] = useState<string>('Grow Followers');
+  const [expressVideoGoal, setExpressVideoGoal] = useState<string>('Match Reel CTA');
+  const [expressAdaptFormatId, setExpressAdaptFormatId] = useState<VideoRadarFormatId>(() =>
+    resolveReelAdaptFormatId(referenceReel)
+  );
+  const [expressShowFormatPicker, setExpressShowFormatPicker] = useState(false);
+  const [expressFormatModeValue, setExpressFormatModeValue] = useState<string>(() => {
+    const initialFormat = resolveReelAdaptFormatId(referenceReel);
+    return getFormatAdaptProfile(initialFormat).modeSelector?.defaultValue || 'music_sfx';
+  });
   const [expressShowFormula, setExpressShowFormula] = useState(false);
   const [expressShowSettings, setExpressShowSettings] = useState(false);
   const [expressThumbFailed, setExpressThumbFailed] = useState(false);
+  const [expressBreakdownCreditEligible, setExpressBreakdownCreditEligible] = useState<boolean>(
+    Boolean(referenceReel?.breakdownCreditEligible)
+  );
   const [generateRefundNotice, setGenerateRefundNotice] = useState<string | null>(null);
   const advancedBriefHydratedRef = useRef(false);
 
@@ -1067,10 +1098,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setExpressProof('');
       setExpressDurationMode('match_reel');
       setExpressDeliveryFormat('Talking Head + B-Roll');
-      setExpressVideoGoal('Grow Followers');
+      setExpressVideoGoal('Match Reel CTA');
       setExpressShowFormula(false);
       setExpressShowSettings(false);
       setExpressThumbFailed(false);
+      setExpressBreakdownCreditEligible(false);
       advancedBriefHydratedRef.current = false;
       return;
     }
@@ -1212,7 +1244,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     };
 
     // Initialize Express Adapt defaults synchronously (0ms, zero API calls)
+    const detectedFormatId = resolveReelAdaptFormatId(activeRefReel);
+    const detectedProfile = getFormatAdaptProfile(detectedFormatId);
     setAdaptViewMode(defaultViewMode);
+    setExpressAdaptFormatId(detectedFormatId);
+    setExpressShowFormatPicker(false);
+    setExpressFormatModeValue(detectedProfile.modeSelector?.defaultValue || 'music_sfx');
     setExpressTopic(String(initialState.answers.subject || '').trim());
     setExpressProof(
       String(initialState.storyAngleAnswer || initialState.answers.personal_proof || '').trim()
@@ -1222,11 +1259,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         ? snapBriefDurationSec(activeInitBrief.targetDurationSec)
         : 'match_reel'
     );
-    setExpressDeliveryFormat(initialState.shootStyle || 'Talking Head + B-Roll');
-    setExpressVideoGoal(String(initialState.answers.video_goal || '').trim() || 'Grow Followers');
+    setExpressDeliveryFormat(
+      detectedFormatId === 'talking_head'
+        ? initialState.shootStyle || 'Talking Head + B-Roll'
+        : detectedProfile.deliveryPresets[0] || 'Handheld / Gimbal Cinematic'
+    );
+    setExpressVideoGoal(String(initialState.answers.video_goal || '').trim() || 'Match Reel CTA');
     setExpressShowFormula(false);
     setExpressShowSettings(false);
     setExpressThumbFailed(false);
+    setExpressBreakdownCreditEligible(Boolean(referenceReel?.breakdownCreditEligible));
     setGenerateRefundNotice(null);
     setGenerateError(null);
     setIsGenerating(false);
@@ -1938,9 +1980,96 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     [referenceReel]
   );
 
+  // Hydrate 2 cr breakdown credit offset only when a breakdown exists and caller didn't supply the flag
+  useEffect(() => {
+    if (!isOpen || mode !== 'adapt_reference') return;
+    const sc = referenceReel?.shortcode || referenceReel?.id || '';
+    if (!sc) {
+      setExpressBreakdownCreditEligible(false);
+      return;
+    }
+    if (typeof referenceReel?.breakdownCreditEligible === 'boolean') {
+      setExpressBreakdownCreditEligible(referenceReel.breakdownCreditEligible);
+      return;
+    }
+    const hasCachedBreakdown = Boolean(referenceReel?.aiBreakdown || referenceReel?.deepAnalysis);
+    if (!hasCachedBreakdown) {
+      setExpressBreakdownCreditEligible(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await aiFetch(`/api/reels/${encodeURIComponent(sc)}/adapt-cost`, {
+          method: 'GET',
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { breakdownCreditEligible?: boolean };
+        if (!cancelled && typeof data?.breakdownCreditEligible === 'boolean') {
+          setExpressBreakdownCreditEligible(data.breakdownCreditEligible);
+        }
+      } catch {
+        // Non-fatal: keep default 5 cr display.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    mode,
+    referenceReel?.shortcode,
+    referenceReel?.id,
+    referenceReel?.breakdownCreditEligible,
+    referenceReel?.aiBreakdown,
+    referenceReel?.deepAnalysis,
+  ]);
+
+  const expressAdaptProfile = useMemo(
+    () => getFormatAdaptProfile(expressAdaptFormatId),
+    [expressAdaptFormatId]
+  );
+  const isExpressShotList = expressAdaptFormatId === 'cinematic_broll';
+  const isExpressTalkingHead = expressAdaptFormatId === 'talking_head';
+  const isExpressDeepVisual = isDeepVisualAdaptFormatId(expressAdaptFormatId);
+
+  const expressGenerationFlow: GenerationFlowKind =
+    expressAdaptFormatId === 'cinematic_broll'
+      ? 'express_adapt_shot_list'
+      : expressAdaptFormatId === 'voiceover_broll'
+        ? 'express_adapt_voiceover_broll'
+        : expressAdaptFormatId === 'before_after'
+          ? 'express_adapt_before_after'
+          : expressAdaptFormatId === 'pov_day_in_life'
+            ? 'express_adapt_pov_day_in_life'
+            : expressAdaptFormatId === 'storytelling_minidoc'
+              ? 'express_adapt_storytelling_minidoc'
+              : expressAdaptFormatId === 'tutorial_breakdown'
+                ? 'express_adapt_tutorial_breakdown'
+                : expressAdaptFormatId === 'listicle_tips'
+                  ? 'express_adapt_listicle_tips'
+                  : 'express_adapt';
+
+  const handleSelectExpressAdaptFormat = useCallback((nextFormatId: VideoRadarFormatId) => {
+    const nextProfile = getFormatAdaptProfile(nextFormatId);
+    setExpressAdaptFormatId(nextFormatId);
+    setExpressShowFormatPicker(false);
+    setExpressFormatModeValue(nextProfile.modeSelector?.defaultValue || 'music_sfx');
+    setExpressDeliveryFormat(
+      nextFormatId === 'talking_head'
+        ? 'Talking Head + B-Roll'
+        : nextProfile.deliveryPresets[0] || 'Talking Head + B-Roll'
+    );
+  }, []);
+
   const expressTopicChips = useMemo(
-    () => buildExpressTopicPlaceholderChips(resolveLiveCreatorDnaPayload()),
-    [resolveLiveCreatorDnaPayload, isOpen]
+    () =>
+      buildExpressTopicPlaceholderChips(
+        resolveLiveCreatorDnaPayload(),
+        referenceReel,
+        expressAdaptFormatId
+      ),
+    [resolveLiveCreatorDnaPayload, isOpen, creatorDna, referenceReel, expressAdaptFormatId]
   );
 
   const expressDurationDisplay = useMemo(() => {
@@ -2056,6 +2185,54 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         headers['Authorization'] = `Bearer ${token}`;
       }
 
+      const dynamicFormatInputs: ExpressFormatInputs | undefined =
+        expressAdaptFormatId === 'cinematic_broll'
+          ? {
+              primaryInput: cleanTopic,
+              sceneSubjectLocation: cleanTopic,
+              ...(expressProof.trim()
+                ? { moodOrStoryBeat: expressProof.trim(), secondaryInput: expressProof.trim() }
+                : {}),
+              audioMode: expressFormatModeValue as CinematicAudioMode,
+            }
+          : expressAdaptFormatId === 'voiceover_broll'
+            ? {
+                primaryInput: cleanTopic,
+                ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                voTone: expressFormatModeValue as VoiceoverToneMode,
+              }
+            : expressAdaptFormatId === 'before_after'
+              ? {
+                  primaryInput: cleanTopic,
+                  ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                  revealMode: expressFormatModeValue as BeforeAfterRevealMode,
+                }
+              : expressAdaptFormatId === 'pov_day_in_life'
+                ? {
+                    primaryInput: cleanTopic,
+                    ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                    povStyle: expressFormatModeValue as PovStyleMode,
+                  }
+                : expressAdaptFormatId === 'storytelling_minidoc'
+                  ? {
+                      primaryInput: cleanTopic,
+                      ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                      storyMode: expressFormatModeValue as StorytellingMode,
+                    }
+                  : expressAdaptFormatId === 'tutorial_breakdown'
+                    ? {
+                        primaryInput: cleanTopic,
+                        ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                        tutorialMode: expressFormatModeValue as TutorialMode,
+                      }
+                    : expressAdaptFormatId === 'listicle_tips'
+                      ? {
+                          primaryInput: cleanTopic,
+                          ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
+                          listMode: expressFormatModeValue as ListicleMode,
+                        }
+                      : undefined;
+
       const payload = buildExpressAdaptRequestPayload({
         profileId,
         referenceReel,
@@ -2067,6 +2244,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         deliveryFormat: expressDeliveryFormat,
         videoGoal: expressVideoGoal,
         creatorDna: resolveLiveCreatorDnaPayload(),
+        adaptFormatId: expressAdaptFormatId,
+        ...(dynamicFormatInputs ? { formatInputs: dynamicFormatInputs } : {}),
       });
 
       const res = await aiFetch(
@@ -2359,7 +2538,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     modalStage === 'concepts'
       ? 'Pick Your Script Direction'
       : showAdaptModeSwitcher && adaptViewMode === 'express'
-        ? 'Adapt Script'
+        ? expressAdaptProfile.ctaVerb
         : mode === 'adapt_reference'
           ? 'Adapt This Format'
           : 'Build Script Brief';
@@ -2475,13 +2654,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       id="express-adapt-form"
       onSubmit={(e) => void handleExpressAdaptSubmit(e)}
       data-testid="express-adapt-form"
-      className="space-y-4 overflow-x-hidden"
+      className="space-y-3 md:space-y-4 overflow-x-hidden"
     >
       {/* Compact Reference Formula Header */}
       <section
         aria-label="Reference video formula"
         data-testid="express-reference-header"
-        className="rounded-xl border border-[#1E2C35] bg-[#0D1419] p-3 space-y-2.5 overflow-hidden"
+        className="rounded-xl border border-[#1E2C35] bg-[#0D1419] p-2.5 md:p-3 space-y-2 md:space-y-2.5 overflow-hidden"
       >
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-11 h-14 rounded-lg bg-[#070B0E] border border-white/[0.08] overflow-hidden flex items-center justify-center shrink-0">
@@ -2529,7 +2708,69 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 <Clock className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
                 <span>{expressRefSummary.durationBadgeLabel}</span>
               </span>
+              <span
+                data-testid="express-format-badge"
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold leading-tight ${
+                  isExpressShotList
+                    ? 'bg-[#1D160D] border-[#F28C28]/45 text-[#FDE68A]'
+                    : 'bg-[#0C161D] border-[#263844] text-[#C6D4DB]'
+                }`}
+              >
+                <span>Format: {getAdaptFormatBadgeLabel(expressAdaptFormatId)}</span>
+              </span>
+              <button
+                type="button"
+                data-testid="express-format-change-btn"
+                aria-expanded={expressShowFormatPicker}
+                disabled={isGenerating}
+                onClick={() => setExpressShowFormatPicker((prev) => !prev)}
+                className="inline-flex items-center justify-center min-h-[44px] md:min-h-[24px] px-2 rounded-md border border-[#22323C] bg-[#080D11] hover:border-[#F28C28]/60 text-[10.5px] font-semibold text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {expressShowFormatPicker ? 'Close' : 'Change'}
+              </button>
             </div>
+
+            {expressShowFormatPicker && (
+              <div
+                data-testid="express-format-picker"
+                role="listbox"
+                aria-label="Choose adaptation format"
+                className="mt-2 rounded-lg border border-[#223440] bg-[#070B0E] p-2 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#8CA0AB]">
+                    Select Format ({ALL_ADAPT_FORMAT_IDS.length})
+                  </span>
+                  <span className="text-[10px] text-[#6A7F8B]">
+                    Adapts intake & output structure
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-72 sm:max-h-none overflow-y-auto pr-0.5">
+                  {ALL_ADAPT_FORMAT_IDS.map((fmtId) => {
+                    const isSelected = expressAdaptFormatId === fmtId;
+                    const fmtLabel = getAdaptFormatBadgeLabel(fmtId);
+                    return (
+                      <button
+                        key={fmtId}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        data-testid={`express-format-option-${fmtId}`}
+                        onClick={() => handleSelectExpressAdaptFormat(fmtId)}
+                        className={`flex items-center justify-between gap-2 min-h-[44px] md:min-h-[32px] px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                            : 'bg-[#0C1318] border-[#1B2933] text-[#C6D4DB] hover:border-[#2BB3C0]/50 hover:text-[#F1F5F6]'
+                        }`}
+                      >
+                        <span className="truncate">{fmtLabel}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {expressRefSummary.passiveStatusNote && (
               <p
@@ -2542,7 +2783,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           </div>
         </div>
 
-        {/* Collapsible Preview Viral Formula Accordion */}
+        {/* Collapsible Preview Viral Formula Accordion (hidden when reel has zero extracted beats/hook) */}
+        {(expressRefSummary.formulaBeats.length > 0 || Boolean(expressRefSummary.hookFormula)) && (
         <div className="pt-2 border-t border-white/[0.06]">
           <button
             type="button"
@@ -2616,16 +2858,20 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             </div>
           )}
         </div>
+        )}
       </section>
 
-      {/* Field 1 (Required): Topic */}
+      {/* Field 1 (Required): Topic / Scene & Location */}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="express-topic-input"
+            data-testid="express-primary-field-label"
             className="text-sm font-semibold text-[#F1F5F6]"
           >
-            What is your video about?
+            {isExpressTalkingHead
+              ? 'What is your video about?'
+              : expressAdaptProfile.primaryField.label}
           </label>
           <VoiceDictationButton
             compact
@@ -2654,39 +2900,66 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             setGenerateRefundNotice(null);
             setExpressTopic(e.target.value);
           }}
-          placeholder="e.g. Why most creators lose viewers in the first 3 seconds (and the 1 fix I use)"
+          placeholder={
+            isExpressTalkingHead
+              ? 'e.g. Why most creators lose viewers in the first 3 seconds (and the 1 fix I use)'
+              : expressAdaptProfile.primaryField.placeholder
+          }
           className="w-full px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
         />
 
-        {/* 3 lightweight static/DNA-derived placeholder chips */}
-        <div className="flex flex-wrap gap-1.5">
-          {expressTopicChips.map((chip, idx) => (
-            <button
-              key={chip}
-              type="button"
-              data-testid={`express-topic-chip-${idx}`}
-              disabled={isGenerating}
-              onClick={() => {
-                setGenerateError(null);
-                setGenerateRefundNotice(null);
-                setExpressTopic(chip);
-              }}
-              className="inline-flex items-center min-h-[44px] md:min-h-[30px] px-3 py-1.5 md:py-1 rounded-lg border border-[#1E2E38] bg-[#0E151B] hover:border-[#F28C28]/60 text-[11.5px] text-[#C6D4DB] hover:text-[#FEF3C7] text-left transition-colors cursor-pointer disabled:opacity-50 max-w-full"
-            >
-              <span className="truncate">{chip}</span>
-            </button>
-          ))}
+        {/* 3 lightweight structure-aware + DNA-derived placeholder chips */}
+        <div
+          data-testid="express-topic-chips"
+          className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-x-visible pb-1 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0 scrollbar-none max-w-full"
+        >
+          {expressTopicChips.map((chip, idx) => {
+            const isSelected = expressTopic.trim() === chip;
+            return (
+              <button
+                key={`${idx}-${chip}`}
+                type="button"
+                data-testid={`express-topic-chip-${idx}`}
+                aria-pressed={isSelected}
+                disabled={isGenerating}
+                onClick={() => {
+                  setGenerateError(null);
+                  setGenerateRefundNotice(null);
+                  setExpressTopic(chip);
+                }}
+                className={`inline-flex items-center shrink-0 sm:shrink min-h-[44px] md:min-h-[30px] px-3 py-2 md:py-1 rounded-lg border text-[12px] md:text-[11.5px] leading-snug text-left whitespace-nowrap sm:whitespace-normal sm:break-words transition-colors cursor-pointer disabled:opacity-50 max-w-full ${
+                  isSelected
+                    ? 'border-[#F28C28]/80 bg-[#1D160D] text-[#FEF3C7] font-medium'
+                    : 'border-[#1E2E38] bg-[#0E151B] hover:border-[#F28C28]/60 text-[#C6D4DB] hover:text-[#FEF3C7]'
+                }`}
+              >
+                <span>{chip}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      {/* Field 2 (Optional): Real Proof / Story Detail */}
+      {/* Field 2 (Optional): Real Proof / Mood & Story Beat */}
       <section className="space-y-1.5">
         <label
           htmlFor="express-proof-input"
+          data-testid="express-secondary-field-label"
           className="block text-sm font-semibold text-[#F1F5F6]"
         >
-          Your real proof or story detail{' '}
-          <span className="text-xs font-normal text-[#7D939E]">(optional)</span>
+          {isExpressTalkingHead ? (
+            <>
+              Your real proof or story detail{' '}
+              <span className="text-xs font-normal text-[#7D939E]">(optional)</span>
+            </>
+          ) : (
+            <>
+              {expressAdaptProfile.secondaryField.label.replace(/\s*\(optional\)\s*$/i, '')}{' '}
+              {expressAdaptProfile.secondaryField.optional && (
+                <span className="text-xs font-normal text-[#7D939E]">(optional)</span>
+              )}
+            </>
+          )}
         </label>
         <input
           id="express-proof-input"
@@ -2700,10 +2973,58 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             setGenerateRefundNotice(null);
             setExpressProof(e.target.value);
           }}
-          placeholder="e.g. Added 25 lb to my bench training 3x45min/wk"
+          placeholder={
+            isExpressTalkingHead
+              ? 'e.g. Added 25 lb to my bench training 3x45min/wk'
+              : expressAdaptProfile.secondaryField.placeholder
+          }
           className="w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
         />
       </section>
+
+      {/* Dynamic Format Mode Selector (Cinematic B-Roll, Voiceover + B-Roll, Before / After, POV / Day in the Life) */}
+      {expressAdaptProfile.modeSelector && (
+        <section
+          data-testid={
+            expressAdaptProfile.modeSelector.id === 'audioMode'
+              ? 'express-audio-mode-selector'
+              : 'express-format-mode-selector'
+          }
+          data-mode-selector-id={expressAdaptProfile.modeSelector.id}
+          className="space-y-1.5"
+        >
+          <span className="block text-xs font-semibold text-[#C6D4DB]">
+            {expressAdaptProfile.modeSelector.label}
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+            {expressAdaptProfile.modeSelector.options.map((opt) => {
+              const isSelected = expressFormatModeValue === opt.value;
+              const isAudioSelector = expressAdaptProfile.modeSelector?.id === 'audioMode';
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  data-testid={
+                    isAudioSelector
+                      ? `express-audio-mode-${opt.value}`
+                      : `express-mode-option-${opt.value}`
+                  }
+                  aria-pressed={isSelected}
+                  disabled={isGenerating}
+                  onClick={() => setExpressFormatModeValue(opt.value)}
+                  className={`flex flex-col items-start justify-center min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 ${
+                    isSelected
+                      ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7]'
+                      : 'bg-[#080D11] border-[#1E2E38] text-[#C6D4DB] hover:border-[#324654]'
+                  }`}
+                >
+                  <span className="text-xs font-semibold leading-tight">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Auto-Inherited Settings Strip (Collapsed by Default) */}
       <section
@@ -2714,9 +3035,18 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           <div className="min-w-0 text-[11.5px] text-[#C6D4DB] truncate">
             <span>{expressDurationDisplay}</span>
             <span className="mx-1.5 text-[#5B707B]">·</span>
-            <span>{expressDeliveryFormat}</span>
+            <span>
+              {isExpressShotList ? 'Cinematic Shot List' : expressDeliveryFormat}
+            </span>
             <span className="mx-1.5 text-[#5B707B]">·</span>
-            <span>{expressVideoGoal}</span>
+            <span>
+              {isExpressShotList
+                ? getCinematicAudioModeLabel(expressFormatModeValue as CinematicAudioMode)
+                : expressAdaptProfile.modeSelector
+                  ? getFormatModeOptionLabel(expressAdaptFormatId, expressFormatModeValue) ||
+                    expressVideoGoal
+                  : expressVideoGoal}
+            </span>
           </div>
           <button
             type="button"
@@ -2774,10 +3104,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
             <div className="space-y-1.5">
               <span className="block text-[11px] font-semibold text-[#9EB1BC]">
-                Delivery Format
+                {isExpressDeepVisual ? 'Camera & Shoot Style' : 'Delivery Format'}
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {DEFAULT_DELIVERY_PRESETS.map((preset) => (
+                {(isExpressTalkingHead
+                  ? DEFAULT_DELIVERY_PRESETS
+                  : expressAdaptProfile.deliveryPresets
+                ).map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -2820,7 +3153,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       </section>
 
       {/* Latency-Calibrated 4-Stage Progress Bar */}
-      <GenerationStepProgress flow="express_adapt" active={isGenerating} variant="panel" />
+      <GenerationStepProgress
+        flow={expressGenerationFlow}
+        active={isGenerating}
+        variant="panel"
+      />
     </form>
   );
 
@@ -2831,10 +3168,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-semibold text-[#7DE3ED]">
-          {dnaSnapshot.primaryNiche}
-          {Array.isArray(dnaSnapshot.secondaryNiches) && dnaSnapshot.secondaryNiches.length > 0
-            ? ` · ${dnaSnapshot.secondaryNiches.join(', ')}`
-            : ''}
+          {extractCreatorNichePillars({
+            primaryNiche: dnaSnapshot.primaryNiche,
+            secondaryNiches: dnaSnapshot.secondaryNiches,
+          }).join(' · ') || dnaSnapshot.primaryNiche}
         </div>
         <div className="font-mono text-[11px] text-[#8CA0AB]">
           {dnaSnapshot.language} · {dnaSnapshot.activeRulesCount} rules
@@ -5497,32 +5834,58 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           Cancel
         </button>
 
-        <button
-          type="submit"
-          form="express-adapt-form"
-          data-testid="express-adapt-submit-btn"
-          disabled={!isExpressSubmitReady}
-          aria-disabled={!isExpressSubmitReady}
-          className="group flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-sm font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#E5D5C0] disabled:border disabled:border-[#4A3B2B] disabled:cursor-not-allowed whitespace-nowrap"
-        >
-          {isGenerating ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-              <span>Adapting Script...</span>
-            </>
-          ) : (
-            <>
-              <span>Adapt Script</span>
-              <span
-                data-testid="express-adapt-credit-badge"
-                className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold bg-black/20 text-[#070B0E] group-disabled:bg-white/[0.14] group-disabled:text-[#F5E6D3] tabular-nums"
-              >
-                5 cr
-              </span>
-              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-            </>
+        <div className="flex-1 sm:flex-none flex flex-col items-stretch sm:items-end gap-0.5 min-w-0">
+          <button
+            type="submit"
+            form="express-adapt-form"
+            data-testid="express-adapt-submit-btn"
+            disabled={!isExpressSubmitReady}
+            aria-disabled={!isExpressSubmitReady}
+            className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-sm font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#E5D5C0] disabled:border disabled:border-[#4A3B2B] disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                <span>
+                  {expressAdaptFormatId === 'cinematic_broll'
+                    ? 'Building Shot List...'
+                    : expressAdaptFormatId === 'voiceover_broll'
+                      ? 'Building Storyboard...'
+                      : expressAdaptFormatId === 'before_after'
+                        ? 'Building Transformation...'
+                        : expressAdaptFormatId === 'pov_day_in_life'
+                          ? 'Building POV Plan...'
+                          : expressAdaptFormatId === 'storytelling_minidoc'
+                            ? 'Building Storyboard...'
+                            : expressAdaptFormatId === 'tutorial_breakdown'
+                              ? 'Building Tutorial...'
+                              : expressAdaptFormatId === 'listicle_tips'
+                                ? 'Building Listicle...'
+                                : 'Adapting Script...'}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>{expressAdaptProfile.ctaVerb}</span>
+                <span
+                  data-testid="express-adapt-credit-badge"
+                  className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold bg-black/20 text-[#070B0E] group-disabled:bg-white/[0.14] group-disabled:text-[#F5E6D3] tabular-nums"
+                >
+                  {expressBreakdownCreditEligible ? '3 cr' : '5 cr'}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </>
+            )}
+          </button>
+          {expressBreakdownCreditEligible && !isGenerating && (
+            <span
+              data-testid="express-breakdown-credited-hint"
+              className="text-[10.5px] font-medium text-emerald-400 text-center sm:text-right leading-tight"
+            >
+              2 cr breakdown credited
+            </span>
           )}
-        </button>
+        </div>
       </>
     ) : modalStage === 'concepts' ? (
       <>

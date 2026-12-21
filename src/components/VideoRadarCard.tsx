@@ -8,6 +8,7 @@ import {
   Film,
   Info,
   Loader2,
+  MoreHorizontal,
   Pause,
   Play,
   RotateCcw,
@@ -158,6 +159,30 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     onShowToast,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 6;
+    const [cardMoreMenuOpen, setCardMoreMenuOpen] = useState(false);
+    const cardMoreMenuRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+      if (!cardMoreMenuOpen) return;
+      const onPointerDown = (e: MouseEvent | TouchEvent) => {
+        if (cardMoreMenuRef.current && !cardMoreMenuRef.current.contains(e.target as Node)) {
+          setCardMoreMenuOpen(false);
+        }
+      };
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          setCardMoreMenuOpen(false);
+        }
+      };
+      document.addEventListener('mousedown', onPointerDown);
+      document.addEventListener('touchstart', onPointerDown);
+      document.addEventListener('keydown', onKeyDown);
+      return () => {
+        document.removeEventListener('mousedown', onPointerDown);
+        document.removeEventListener('touchstart', onPointerDown);
+        document.removeEventListener('keydown', onKeyDown);
+      };
+    }, [cardMoreMenuOpen]);
     const thumbPlan = useMemo(
       () =>
         resolveVideoRadarThumbPlan({
@@ -932,88 +957,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </div>
           </div>
 
-          {/* Unified Non-Overlapping Quick Actions Row: + Board | Train Brain | Hide (desktop) */}
-          <div className="flex items-center justify-between gap-1.5 md:gap-1 pt-1.5 border-t border-white/[0.06] min-w-0">
-            <div className="flex items-center gap-1.5 md:gap-1 min-w-0 flex-1 md:flex-initial">
-              <button
-                type="button"
-                data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
-                onClick={(e) => onQuickAddToBoard(e, reel)}
-                className={`flex-1 md:flex-none inline-flex items-center justify-center px-2.5 md:px-2 min-h-[44px] md:min-h-0 md:h-6 rounded-lg md:rounded-md border font-mono text-[11px] md:text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
-                  isAddedToBoard
-                    ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
-                    : 'bg-[#0B0E11] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
-                }`}
-              >
-                {isAddedToBoard ? '✓ Board' : '+ Board'}
-              </button>
-
-              {onTrainBrain && (
-                <button
-                  type="button"
-                  data-testid={`videoradar-train-brain-btn-${reel.shortcode}`}
-                  disabled={isTrainingBrain}
-                  onClick={(e) => onTrainBrain(e, reel)}
-                  title={
-                    isTrainedInBrain
-                      ? 'Style saved to your profile — click to refresh'
-                      : 'Save this Reel’s pacing and hook style to personalize future scripts'
-                  }
-                  className={`flex-1 md:flex-none inline-flex items-center justify-center gap-1 px-2.5 md:px-2 min-h-[44px] md:min-h-0 md:h-6 rounded-lg md:rounded-md border font-mono text-[11px] md:text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
-                    isTrainedInBrain
-                      ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A] hover:border-[#38B27A]'
-                      : 'bg-[#0B0E11] border-[#222B35] text-[#C8D1DA] hover:border-[#E89D3C] hover:text-[#F3F5F7]'
-                  }`}
-                >
-                  {isTrainingBrain ? (
-                    <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin shrink-0 text-[#E89D3C]" />
-                  ) : (
-                    <Brain className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {isTrainingBrain
-                      ? 'Matching...'
-                      : isTrainedInBrain
-                        ? 'Matched ✓'
-                        : 'Match Style'}
-                  </span>
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              data-testid={`videoradar-skip-btn-${reel.shortcode}`}
-              onClick={(e) => onSkipReel(e, reel)}
-              aria-label={`Hide and skip ${reel.title}`}
-              title="Hide and skip"
-              className="hidden md:inline-flex items-center gap-1 px-2 h-6 rounded-md border border-white/[0.08] bg-[#0B0E11] text-[10.5px] font-medium text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/50 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0"
-            >
-              <EyeOff className="w-3 h-3 shrink-0" />
-              <span>Hide</span>
-            </button>
-          </div>
-
-          {/* 3-Button Card Footer: Save | Adapt Script | Details (>=44px tap targets on < md) */}
-          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5 md:gap-1 2xl:gap-1.5 min-w-0">
-            <button
-              type="button"
-              data-testid={`reel-save-vault-btn-${reel.shortcode}`}
-              onClick={(e) => onQuickVaultToggle(e, reel)}
-              className={`inline-flex items-center justify-center gap-1 md:gap-0.5 xl:gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-1.5 xl:px-2 2xl:px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                reel.vault_saved
-                  ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
-                  : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
-              }`}
-            >
-              {reel.vault_saved ? (
-                <BookmarkCheck className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-              ) : (
-                <Bookmark className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-              )}
-              <span>{reel.vault_saved ? 'Saved' : 'Save'}</span>
-            </button>
-
+          {/* Single Crisp Card Footer Row: Adapt Script | Save | More (...) */}
+          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5 min-w-0 relative">
             <button
               type="button"
               data-testid={`reel-adapt-studio-btn-${reel.shortcode}`}
@@ -1028,16 +973,132 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
 
             <button
               type="button"
-              data-testid={`reel-details-btn-${reel.shortcode}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenDetails(reel);
-              }}
-              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-1.5 xl:px-2 2xl:px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              data-testid={`reel-save-vault-btn-${reel.shortcode}`}
+              onClick={(e) => onQuickVaultToggle(e, reel)}
+              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                reel.vault_saved
+                  ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
+                  : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
+              }`}
             >
-              <Info className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-[#8D99A6] md:hidden 2xl:inline" />
-              <span>Details</span>
+              {reel.vault_saved ? (
+                <BookmarkCheck className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
+              ) : (
+                <Bookmark className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
+              )}
+              <span>{reel.vault_saved ? 'Saved' : 'Save'}</span>
             </button>
+
+            <div className="relative shrink-0" ref={cardMoreMenuRef}>
+              <button
+                type="button"
+                data-testid={`reel-card-more-btn-${reel.shortcode}`}
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={cardMoreMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCardMoreMenuOpen((prev) => !prev);
+                }}
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[34px] md:min-h-[34px] rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+              >
+                <MoreHorizontal className="w-4 h-4 shrink-0" />
+              </button>
+
+              {cardMoreMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Reel quick actions"
+                  data-testid={`reel-card-more-menu-${reel.shortcode}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 bottom-full mb-1.5 z-40 w-44 rounded-xl border border-[#222B35] bg-[#10161D] p-1 shadow-2xl space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid={`reel-details-btn-${reel.shortcode}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCardMoreMenuOpen(false);
+                      onOpenDetails(reel);
+                    }}
+                    className="w-full inline-flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg text-left text-[12px] font-medium text-[#E2E8F0] hover:bg-white/[0.07] transition-colors cursor-pointer"
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0 text-[#8D99A6]" />
+                    <span>Details</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
+                    onClick={(e) => {
+                      setCardMoreMenuOpen(false);
+                      onQuickAddToBoard(e, reel);
+                    }}
+                    className={`w-full inline-flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg text-left text-[12px] font-medium transition-colors cursor-pointer ${
+                      isAddedToBoard
+                        ? 'text-[#38B27A] hover:bg-white/[0.07]'
+                        : 'text-[#E2E8F0] hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Film className="w-3.5 h-3.5 shrink-0 text-[#8D99A6]" />
+                    <span>{isAddedToBoard ? '✓ On Board' : '+ Board'}</span>
+                  </button>
+
+                  {onTrainBrain && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid={`videoradar-train-brain-btn-${reel.shortcode}`}
+                      disabled={isTrainingBrain}
+                      onClick={(e) => {
+                        setCardMoreMenuOpen(false);
+                        onTrainBrain(e, reel);
+                      }}
+                      title={
+                        isTrainedInBrain
+                          ? 'Style saved to your profile — click to refresh'
+                          : 'Save this Reel’s pacing and hook style to personalize future scripts'
+                      }
+                      className={`w-full inline-flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg text-left text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                        isTrainedInBrain
+                          ? 'text-[#38B27A] hover:bg-white/[0.07]'
+                          : 'text-[#E2E8F0] hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      {isTrainingBrain ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#E89D3C]" />
+                      ) : (
+                        <Brain className="w-3.5 h-3.5 shrink-0 text-[#8D99A6]" />
+                      )}
+                      <span>
+                        {isTrainingBrain
+                          ? 'Matching...'
+                          : isTrainedInBrain
+                            ? 'Matched ✓'
+                            : 'Match Style'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid={`videoradar-skip-btn-${reel.shortcode}`}
+                    onClick={(e) => {
+                      setCardMoreMenuOpen(false);
+                      onSkipReel(e, reel);
+                    }}
+                    aria-label={`Hide and skip ${reel.title}`}
+                    className="w-full inline-flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg text-left text-[12px] font-medium text-[#94A3B8] hover:text-[#E04F4F] hover:bg-[#E04F4F]/10 transition-colors cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                    <span>Hide</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </article>

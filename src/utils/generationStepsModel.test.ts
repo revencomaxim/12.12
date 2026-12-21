@@ -76,3 +76,31 @@ test('formatGenerationElapsed formats elapsed ms cleanly to 1 decimal second', (
   assert.equal(formatGenerationElapsed(12340), '12.3s');
   assert.equal(formatGenerationElapsed(-100), '0.0s');
 });
+
+test('Sprint B — express_adapt uses realistic 26s curve and 28s calm long-wait threshold', () => {
+  const cfg = getGenerationFlowConfig('express_adapt');
+  assert.equal(cfg.estimatedTotalMs, 26_000);
+  assert.equal(cfg.longWaitThresholdMs, 28_000);
+  assert.equal(cfg.steps.length, 4);
+  assert.equal(cfg.steps[3].longWaitDetail, 'Polishing beats & pacing check...');
+
+  // Progress stays realistic across real LLM latency (never stuck early at 93% by 15s)
+  const p5 = computeGenerationProgressPct(5_000, cfg.estimatedTotalMs);
+  const p15 = computeGenerationProgressPct(15_000, cfg.estimatedTotalMs);
+  const p28 = computeGenerationProgressPct(28_000, cfg.estimatedTotalMs);
+  assert.ok(p5 >= 12 && p5 <= 22, `Expected 12-22% at 5s, got ${p5}%`);
+  assert.ok(p15 >= 36 && p15 <= 48, `Expected 36-48% at 15s, got ${p15}%`);
+  assert.ok(p28 >= 56 && p28 <= 68, `Expected 56-68% at 28s, got ${p28}%`);
+
+  // Uses per-flow 28s long-wait threshold instead of global 22s
+  assert.notEqual(
+    computeGenerationStepIndexFromProgress(50, cfg.steps, 23_000, cfg.longWaitThresholdMs),
+    3,
+    'Should not jump prematurely to Step 4 at 23s when express_adapt threshold is 28s'
+  );
+  assert.equal(
+    computeGenerationStepIndexFromProgress(50, cfg.steps, 29_000, cfg.longWaitThresholdMs),
+    3,
+    'Should advance cleanly to Step 4 past 28s'
+  );
+});

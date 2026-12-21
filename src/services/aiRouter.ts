@@ -166,7 +166,7 @@ const TIER_2_LIGHT_IDEATION_TASKS = new Set<AiRouterTask>([
   'onboarding-viral',
 ]);
 
-const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
+export const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   // Tier 1 heavy
   'video-analyze': 6144,
   'voice-dna-analyze': 3072,
@@ -204,7 +204,7 @@ const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   'hook-rank': 1200,
   'structure-compile': 2400,
   'slot-suggestions': 1800,
-  'script-critic': 1600,
+  'script-critic': 3072,
   'daily-pulse': 2000,
   'text-hooks': 1400,
   soundtrack: 1400,

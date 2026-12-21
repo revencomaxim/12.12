@@ -175,6 +175,8 @@ export interface CompileBrainPromptBlockOptions {
   skipPerformanceRules?: boolean;
   skipEpisodicMemories?: boolean;
   skipVoicePlaybookRules?: boolean;
+  /** Suppress conversational Creative Director Check instructions during strict JSON script generation. */
+  structuredJsonMode?: boolean;
 }
 
 const MIN_PATTERN_VIEWS_FLOOR = 25_000;
@@ -1393,14 +1395,19 @@ function formatPlaybookSliceForTask(context: CreatorBrainContext): string[] {
   return lines;
 }
 
-function buildTaskBehaviorContract(context: CreatorBrainContext): string {
+function buildTaskBehaviorContract(
+  context: CreatorBrainContext,
+  options?: CompileBrainPromptBlockOptions
+): string {
   const { taskType, dna } = context;
   const modeRule =
     dna.viralPatternMode === 'strict_lock'
       ? 'STYLE LOCK (STRICT LOCK): Follow the creator’s active blueprint/structure verbatim with zero unsolicited structural critique.'
       : dna.viralPatternMode === 'full_viral_remix'
         ? 'STYLE LOCK (FULL VIRAL REMIX): Freely adapt hook timing, beat pacing, and visual resets around top winning structures while obeying saved gear, tone, language, and taboo words.'
-        : 'STYLE LOCK (RESPECT & DEBATE): Honor the creator’s structure, tone, and gear first; when useful, append a concise 2–3 sentence Creative Director Check noting one structural improvement option.';
+        : options?.structuredJsonMode
+          ? 'STYLE LOCK (RESPECT & DEBATE — STRUCTURED JSON): Honor the creator’s structure, tone, and gear verbatim inside the JSON payload. Do NOT append any "Creative Director Check" or meta-commentary to title, subtitle, spokenText, or any JSON field.'
+          : 'STYLE LOCK (RESPECT & DEBATE): Honor the creator’s structure, tone, and gear first; when useful, append a concise 2–3 sentence Creative Director Check noting one structural improvement option.';
 
   switch (taskType) {
     case 'script_studio':
@@ -1633,7 +1640,7 @@ export function compileBrainPromptBlock(
     }
   }
 
-  const taskContract = buildTaskBehaviorContract(context);
+  const taskContract = buildTaskBehaviorContract(context, options);
   const taxonomyBlock = getTaxonomyPromptBlock(context.taxonomySelection);
   const playbookSlice = formatPlaybookSliceForTask(context).join('\n');
 

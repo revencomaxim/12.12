@@ -36,6 +36,13 @@ import {
   type ProvenScriptBlueprint,
 } from '../data/provenScriptBlueprints.ts';
 import { compileProvenBlueprintContract } from './provenStructureContract.ts';
+import {
+  buildFormatPlaceholderChips,
+  getFormatAdaptProfile,
+  isDeepVisualAdaptFormatId,
+} from './formatAdaptRegistry.ts';
+import type { VideoRadarFormatId } from './videoRadarFormats.ts';
+import type { ExpressFormatInputs } from '../types/scriptBrief.ts';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
 export const DEFAULT_DELIVERY_PRESETS: readonly string[] = [
@@ -507,6 +514,15 @@ export function mapGlobalReelToBriefInput(
     dnaFingerprint: reel.dna_fingerprint ?? undefined,
     dnaAdaptPrep: reel.dna_adapt_prep_json ?? undefined,
     deepAnalysis: reel.deep_analysis_json ?? undefined,
+    ...(typeof reel.breakdownCreditEligible === 'boolean'
+      ? { breakdownCreditEligible: reel.breakdownCreditEligible }
+      : {}),
+    ...(reel.video_format ? { videoFormat: reel.video_format } : {}),
+    ...(reel.format_source ? { formatSource: reel.format_source } : {}),
+    ...(reel.audio_title ? { audioTitle: reel.audio_title } : {}),
+    ...(typeof reel.audio_is_original === 'boolean'
+      ? { audioIsOriginal: reel.audio_is_original }
+      : {}),
   };
 }
 
@@ -1174,6 +1190,14 @@ export function normalizeGeneratedScriptForStudio(
         (typeof b.audioOrCutCue === 'string' && b.audioOrCutCue.trim()) || undefined,
       referenceBeatLabel:
         (typeof b.referenceBeatLabel === 'string' && b.referenceBeatLabel.trim()) || undefined,
+      cameraAndFraming:
+        (typeof b.cameraAndFraming === 'string' && b.cameraAndFraming.trim()) || undefined,
+      actionAndLighting:
+        (typeof b.actionAndLighting === 'string' && b.actionAndLighting.trim()) || undefined,
+      notesOrDeliverable:
+        (typeof b.notesOrDeliverable === 'string' && b.notesOrDeliverable.trim()) || undefined,
+      voiceover:
+        (typeof b.voiceover === 'string' && b.voiceover.trim()) || undefined,
     };
   });
 
@@ -1350,6 +1374,7 @@ export function buildInitialBriefFromProvenBlueprint(params: {
 export type AdaptModalViewMode = 'express' | 'advanced';
 
 export const EXPRESS_GOAL_PRESETS = [
+  'Match Reel CTA',
   'Grow Followers',
   'Build Trust',
   'Show Expertise',
@@ -1522,7 +1547,7 @@ export function buildExpressReferenceSummary(
   let depthBadgeLabel: string;
   let passiveStatusNote: string | null = null;
 
-  if (isV2 && normBd?.analysisDepth === 'full_multimodal') {
+  if (isV2 && (normBd?.analysisDepth === 'full_multimodal' || normBd?.hasVisualFrames === true)) {
     depthBadgeKind = 'full_multimodal';
     depthBadgeLabel = 'Multimodal Blueprint';
   } else if (
@@ -1582,25 +1607,264 @@ export function buildExpressReferenceSummary(
   };
 }
 
-export function buildExpressTopicPlaceholderChips(
-  creatorDna?: Record<string, unknown> | null
-): string[] {
-  const niche =
-    creatorDna && typeof creatorDna.primaryNiche === 'string'
-      ? creatorDna.primaryNiche.trim()
-      : '';
-  if (niche) {
-    return [
-      `1 mistake beginners in ${niche} keep making`,
-      `My simple 3-step ${niche} breakdown`,
-      `The unpopular ${niche} truth I learned the hard way`,
-    ];
+const NICHE_PILLAR_SPLIT_RE = /[+|/,&]+/;
+
+const PLACEHOLDER_CHIP_NICHES = new Set([
+  'custom niche',
+  'my niche',
+  'your niche',
+  'general',
+  'general creator',
+  'creator',
+  'none',
+  'n/a',
+  'untitled',
+]);
+
+function normalizeChipPillar(raw: string, maxChars = 26, maxWords = 3): string {
+  const cleaned = raw
+    .replace(/^[\s·•\-–—]+|[\s·•\-–—]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+
+  const words = cleaned.split(' ').slice(0, maxWords);
+  let fitted = '';
+  for (const word of words) {
+    const candidate = fitted ? `${fitted} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      fitted = candidate;
+    } else {
+      break;
+    }
   }
-  return [
-    '1 mistake beginners keep making in my niche',
-    'My simple 3-step workflow breakdown',
-    'The unpopular truth I learned the hard way',
+  if (fitted) return fitted;
+  return words[0].slice(0, maxChars).trim();
+}
+
+/**
+ * Extracts distinct, trimmed Creator DNA niche pillars from `primaryNiche`
+ * (and optional secondary niches / pillars), splitting multi-pillar strings
+ * joined by `+`, `|`, `/`, `,`, or `&` and deduplicating case-insensitively.
+ */
+export function extractCreatorNichePillars(
+  creatorDna?: Record<string, unknown> | null,
+  options?: { maxChars?: number; maxWords?: number }
+): string[] {
+  if (!creatorDna || typeof creatorDna !== 'object') return [];
+
+  const maxChars = options?.maxChars ?? 0;
+  const maxWords = options?.maxWords ?? 0;
+
+  const rawSources: unknown[] = [
+    creatorDna.primaryNiche,
+    creatorDna.niche,
+    creatorDna.secondaryNiches,
+    creatorDna.pillars,
+    creatorDna.contentPillars,
   ];
+
+  const seen = new Set<string>();
+  const pillars: string[] = [];
+
+  const ingestString = (val: string) => {
+    const fragments = val.split(NICHE_PILLAR_SPLIT_RE);
+    for (const fragment of fragments) {
+      const base = fragment
+        .replace(/^[\s·•\-–—]+|[\s·•\-–—]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!base) continue;
+
+      const normalized =
+        maxChars > 0 || maxWords > 0
+          ? normalizeChipPillar(base, maxChars || 26, maxWords || 3)
+          : base;
+      if (!normalized) continue;
+
+      const dedupeKey = normalized.toLowerCase();
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      pillars.push(normalized);
+    }
+  };
+
+  for (const src of rawSources) {
+    if (typeof src === 'string') {
+      ingestString(src);
+    } else if (Array.isArray(src)) {
+      for (const item of src) {
+        if (typeof item === 'string') {
+          ingestString(item);
+        }
+      }
+    }
+  }
+
+  return pillars;
+}
+
+type ExpressReferenceArchetype =
+  | 'numbered_steps'
+  | 'paradox_manifesto'
+  | 'contrarian_tutorial'
+  | 'experiment_challenge'
+  | 'story_confession'
+  | 'default';
+
+function detectReferenceStructureArchetype(
+  referenceReel?: BriefReferenceReelInput | null
+): ExpressReferenceArchetype {
+  if (!referenceReel) return 'default';
+  const bd =
+    referenceReel.aiBreakdown && typeof referenceReel.aiBreakdown === 'object'
+      ? (referenceReel.aiBreakdown as Record<string, unknown>)
+      : null;
+  const hay = [
+    referenceReel.title,
+    referenceReel.caption,
+    bd?.hookFormula,
+    bd?.storyStructure,
+    bd?.detectedFormat,
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .join(' ')
+    .toLowerCase();
+  if (!hay) return 'default';
+  if (/(paradox|manifesto|unpopular|nobody talks about|hard truth|counterintuitive)/i.test(hay)) {
+    return 'paradox_manifesto';
+  }
+  if (/(mistake|wrong|stop doing|contrarian|don't do|never do|why most)/i.test(hay)) {
+    return 'contrarian_tutorial';
+  }
+  if (/(challenge|experiment|tried for|i tested|days of|for 30 days|for 7 days)/i.test(hay)) {
+    return 'experiment_challenge';
+  }
+  if (/(confession|story|i failed|i quit|what happened when|wish i knew|almost gave up)/i.test(hay)) {
+    return 'story_confession';
+  }
+  if (/(\b\d+\s*(steps|tips|rules|ways|lessons|things|mistakes|hacks)\b|framework|breakdown|listicle|blueprint)/i.test(hay)) {
+    return 'numbered_steps';
+  }
+  return 'default';
+}
+
+function clampChipText(text: string, maxChars = 54): string {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= maxChars) return cleaned;
+  const sliced = cleaned.slice(0, maxChars - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return (lastSpace > 18 ? sliced.slice(0, lastSpace) : sliced).trim();
+}
+
+export function buildExpressTopicPlaceholderChips(
+  creatorDna?: Record<string, unknown> | null,
+  referenceReel?: BriefReferenceReelInput | null,
+  adaptFormatId?: VideoRadarFormatId | null
+): string[] {
+  const pillars = extractCreatorNichePillars(creatorDna, {
+    maxChars: 24,
+    maxWords: 3,
+  }).filter((p) => !PLACEHOLDER_CHIP_NICHES.has(p.toLowerCase()));
+
+  if (adaptFormatId && isDeepVisualAdaptFormatId(adaptFormatId)) {
+    return buildFormatPlaceholderChips(adaptFormatId, pillars, referenceReel);
+  }
+
+  const archetype = detectReferenceStructureArchetype(referenceReel);
+
+  if (pillars.length === 0) {
+    switch (archetype) {
+      case 'numbered_steps':
+        return [
+          '3 steps that actually fix this fast',
+          '4 rules I follow on every project',
+          '5 lessons I learned the hard way',
+        ];
+      case 'paradox_manifesto':
+        return [
+          'Why trying harder is slowing you down',
+          'The quiet habit beating flashy advice',
+          'What most pros refuse to admit early',
+        ];
+      case 'contrarian_tutorial':
+        return [
+          'Stop doing this one beginner habit',
+          'Why popular advice fails in practice',
+          'The simple swap that fixed my results',
+        ];
+      case 'experiment_challenge':
+        return [
+          'I tested one new habit for 7 days',
+          'What happened when I cut this out',
+          'My honest 30-day experiment results',
+        ];
+      case 'story_confession':
+        return [
+          'The mistake that almost made me quit',
+          'What I wish I knew on day one',
+          'The moment my whole approach changed',
+        ];
+      default:
+        return [
+          '1 beginner mistake I wish I knew sooner',
+          'My 3-step workflow breakdown',
+          'The honest truth I learned the hard way',
+        ];
+    }
+  }
+
+  const p1 = pillars[0];
+  const p2 = pillars[1 % pillars.length];
+  const p3 = pillars[2 % pillars.length];
+
+  let templates: [string, string, string];
+  switch (archetype) {
+    case 'numbered_steps':
+      templates = [
+        `3 ${p1} steps I use every time`,
+        `My 4-step ${p2} framework`,
+        `3 ${p3} rules I never break`,
+      ];
+      break;
+    case 'paradox_manifesto':
+      templates = [
+        `Why less effort wins in ${p1}`,
+        `The quiet truth about ${p2}`,
+        `Why I quit rushing ${p3}`,
+      ];
+      break;
+    case 'contrarian_tutorial':
+      templates = [
+        `Stop this ${p1} mistake today`,
+        `Why common ${p2} advice fails`,
+        `The ${p3} swap that worked fast`,
+      ];
+      break;
+    case 'experiment_challenge':
+      templates = [
+        `I tested ${p1} for 7 straight days`,
+        `30 days of changing my ${p2}`,
+        `What happened when I tracked ${p3}`,
+      ];
+      break;
+    case 'story_confession':
+      templates = [
+        `My biggest ${p1} mistake early on`,
+        `What I got wrong about ${p2}`,
+        `Why I almost quit ${p3}`,
+      ];
+      break;
+    default:
+      templates = [
+        `1 ${p1} mistake to stop making`,
+        `My 3-step ${p2} breakdown`,
+        `The honest truth about ${p3}`,
+      ];
+      break;
+  }
+
+  return templates.map((t) => clampChipText(t, 54));
 }
 
 export function buildExpressAdaptRequestPayload(params: {
@@ -1614,6 +1878,8 @@ export function buildExpressAdaptRequestPayload(params: {
   deliveryFormat: string;
   videoGoal: string;
   creatorDna?: Record<string, unknown> | null;
+  adaptFormatId?: VideoRadarFormatId;
+  formatInputs?: ExpressFormatInputs;
 }): Record<string, unknown> {
   const shortcode =
     params.referenceReel?.shortcode || params.referenceReel?.id || undefined;
@@ -1630,6 +1896,46 @@ export function buildExpressAdaptRequestPayload(params: {
     resolvedTargetDurationSec = params.durationSelection;
   }
 
+  const rawGoal = params.videoGoal.trim();
+  const resolvedVideoGoal =
+    !rawGoal || rawGoal.toLowerCase() === 'match reel cta'
+      ? 'match_reference_cta'
+      : rawGoal;
+
+  const resolvedProfile = params.adaptFormatId
+    ? getFormatAdaptProfile(params.adaptFormatId)
+    : null;
+  const fallbackDelivery = resolvedProfile
+    ? resolvedProfile.deliveryPresets[0] || 'Talking Head + B-Roll'
+    : 'Talking Head + B-Roll';
+
+  const cleanFormatInputs: ExpressFormatInputs | undefined =
+    params.formatInputs && typeof params.formatInputs === 'object'
+      ? {
+          ...(params.formatInputs.sceneSubjectLocation?.trim()
+            ? { sceneSubjectLocation: params.formatInputs.sceneSubjectLocation.trim() }
+            : {}),
+          ...(params.formatInputs.moodOrStoryBeat?.trim()
+            ? { moodOrStoryBeat: params.formatInputs.moodOrStoryBeat.trim() }
+            : {}),
+          ...(params.formatInputs.primaryInput?.trim()
+            ? { primaryInput: params.formatInputs.primaryInput.trim() }
+            : {}),
+          ...(params.formatInputs.secondaryInput?.trim()
+            ? { secondaryInput: params.formatInputs.secondaryInput.trim() }
+            : {}),
+          ...(params.formatInputs.audioMode ? { audioMode: params.formatInputs.audioMode } : {}),
+          ...(params.formatInputs.voTone ? { voTone: params.formatInputs.voTone } : {}),
+          ...(params.formatInputs.revealMode ? { revealMode: params.formatInputs.revealMode } : {}),
+          ...(params.formatInputs.povStyle ? { povStyle: params.formatInputs.povStyle } : {}),
+          ...(params.formatInputs.storyMode ? { storyMode: params.formatInputs.storyMode } : {}),
+          ...(params.formatInputs.tutorialMode
+            ? { tutorialMode: params.formatInputs.tutorialMode }
+            : {}),
+          ...(params.formatInputs.listMode ? { listMode: params.formatInputs.listMode } : {}),
+        }
+      : undefined;
+
   return {
     mode: 'express',
     profileId: params.profileId || 'default',
@@ -1640,8 +1946,12 @@ export function buildExpressAdaptRequestPayload(params: {
     ...(resolvedTargetDurationSec !== undefined
       ? { targetDurationSec: resolvedTargetDurationSec }
       : {}),
-    deliveryFormat: params.deliveryFormat.trim() || 'Talking Head + B-Roll',
-    videoGoal: params.videoGoal.trim() || 'Grow Followers',
+    deliveryFormat: params.deliveryFormat.trim() || fallbackDelivery,
+    videoGoal: resolvedVideoGoal,
+    ...(params.adaptFormatId ? { adaptFormatId: params.adaptFormatId } : {}),
+    ...(cleanFormatInputs && Object.keys(cleanFormatInputs).length > 0
+      ? { formatInputs: cleanFormatInputs }
+      : {}),
     ...(Object.keys(cleanDna).length > 0 ? { creatorDna: cleanDna } : {}),
   };
 }

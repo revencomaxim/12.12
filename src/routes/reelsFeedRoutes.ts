@@ -10,9 +10,11 @@ import {
 } from '../middleware/auth.ts';
 import { buildBrainContext } from '../../server/creatorBrain.ts';
 import {
+  BREAKDOWN_CREDIT_OFFSET_AMOUNT,
   PlanUpgradeRequiredError,
   getCreditStore,
   getUserWallet,
+  hasRecentPaidBreakdownForReel,
   isOwnerUnlimitedEmail,
   resolveCreditActor,
   sendBillingGuardError,
@@ -3764,12 +3766,27 @@ export function createReelsFeedRouter(routerOpts?: {
           );
           if (cachedResult) {
             const tierCtx = await resolveRadarTierContext(req);
+            const actor = resolveCreditActor(req);
+            let breakdownCreditEligible = false;
+            if (actor.userId && !isOwnerUnlimitedEmail(actor.email)) {
+              breakdownCreditEligible = await hasRecentPaidBreakdownForReel({
+                userId: actor.userId,
+                shortcode,
+                store: resolveCreditStore(),
+              }).catch(() => false);
+            }
             res.setHeader('X-Credits-Deducted', '0');
             res.setHeader('X-Plan-Tier', tierCtx.planTier);
-            return res.json(cachedResult);
+            return res.json({
+              ...cachedResult,
+              breakdownCreditEligible,
+              effectiveAdaptCost: breakdownCreditEligible
+                ? Math.max(1, 5 - BREAKDOWN_CREDIT_OFFSET_AMOUNT)
+                : 5,
+            });
           }
         }
-        const { result } = await withCredits(
+        const { result, reservation } = await withCredits(
           req,
           'reel_deep_analyze',
           async () =>
@@ -3786,9 +3803,54 @@ export function createReelsFeedRouter(routerOpts?: {
             metadata: { route: 'POST /api/reels/:shortcode/analyze', shortcode, force },
           }
         );
-        return res.json(result);
+        const breakdownCreditEligible = !reservation.ownerBypass;
+        return res.json({
+          ...result,
+          breakdownCreditEligible,
+          effectiveAdaptCost: breakdownCreditEligible
+            ? Math.max(1, 5 - BREAKDOWN_CREDIT_OFFSET_AMOUNT)
+            : 5,
+        });
       } catch (err) {
         if (sendBillingGuardError(res, err)) return;
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * GET /api/reels/:shortcode/adapt-cost
+   * Lightweight 0-credit check returning whether this user has already paid for a
+   * deep breakdown of the reel within the offset window.
+   */
+  router.get(
+    '/api/reels/:shortcode/adapt-cost',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({ error: 'Invalid shortcode' });
+        }
+        const actor = resolveCreditActor(req);
+        const breakdownCreditEligible =
+          actor.userId && !isOwnerUnlimitedEmail(actor.email)
+            ? await hasRecentPaidBreakdownForReel({
+                userId: actor.userId,
+                shortcode,
+                store: resolveCreditStore(),
+              }).catch(() => false)
+            : false;
+        const offsetAmount = breakdownCreditEligible ? BREAKDOWN_CREDIT_OFFSET_AMOUNT : 0;
+        return res.json({
+          shortcode,
+          breakdownCreditEligible,
+          breakdownCreditOffset: offsetAmount,
+          originalAdaptCost: 5,
+          effectiveAdaptCost: Math.max(1, 5 - offsetAmount),
+        });
+      } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
       }

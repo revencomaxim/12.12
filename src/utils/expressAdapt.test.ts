@@ -231,3 +231,125 @@ test('GENERATION_FLOWS.express_adapt defines 4 latency-calibrated stages capped 
   assert.ok(pctAt120s <= 93, `Expected <=93% in flight, got ${pctAt120s}%`);
   assert.equal(computeGenerationProgressPct(120_000, flow.estimatedTotalMs, { completed: true }), 100);
 });
+
+test('buildExpressTopicPlaceholderChips parses multi-pillar niches into 3 distinct concise chips with zero "+" leaks', () => {
+  const chips = buildExpressTopicPlaceholderChips({
+    primaryNiche:
+      'Cinematic Filmmaking + Visual Storytelling + Travel Videography + Fitness Lifestyle',
+  });
+
+  assert.equal(chips.length, 3);
+  for (const chip of chips) {
+    assert.equal(chip.includes('+'), false, `Chip should not contain "+": "${chip}"`);
+    assert.ok(chip.length <= 55, `Chip exceeded 55 chars (${chip.length}): "${chip}"`);
+  }
+
+  // Distinct pillars across all 3 chips (no duplicated niche block across all 3)
+  assert.ok(chips[0].includes('Cinematic Filmmaking'), `Chip 1 missing Pillar 1: "${chips[0]}"`);
+  assert.ok(chips[1].includes('Visual Storytelling'), `Chip 2 missing Pillar 2: "${chips[1]}"`);
+  assert.ok(chips[2].includes('Travel Videography'), `Chip 3 missing Pillar 3: "${chips[2]}"`);
+  assert.equal(chips[0].includes('Visual Storytelling'), false);
+  assert.equal(chips[1].includes('Cinematic Filmmaking'), false);
+  assert.equal(chips[2].includes('Cinematic Filmmaking'), false);
+  assert.equal(new Set(chips).size, 3);
+});
+
+test('buildExpressTopicPlaceholderChips handles delimiters, deduping, long pillars, secondary niches, and blank fallback', () => {
+  // Delimiters: |, /, ,, & + case-insensitive deduping + secondaryNiches
+  const mixed = buildExpressTopicPlaceholderChips({
+    primaryNiche: 'Coffee Brewing | coffee brewing / Espresso Dial-In',
+    secondaryNiches: ['Latte Art & Milk Texture', '   '],
+  });
+  assert.equal(mixed.length, 3);
+  assert.ok(mixed[0].includes('Coffee Brewing'));
+  assert.ok(mixed[1].includes('Espresso Dial-In'));
+  assert.ok(mixed[2].includes('Latte Art'));
+  for (const chip of mixed) {
+    assert.equal(/[+|/,&]/.test(chip), false, `Unexpected delimiter in chip: "${chip}"`);
+    assert.ok(chip.length <= 55, `Chip exceeded 55 chars (${chip.length}): "${chip}"`);
+  }
+
+  // Long multi-word pillars stay capped cleanly (<= 55 chars total)
+  const longPillarChips = buildExpressTopicPlaceholderChips({
+    primaryNiche:
+      'Ultra High-End Commercial Documentary Filmmaking + Independent Travel Adventure Cinematography + Minimalist Productivity Systems',
+  });
+  assert.equal(longPillarChips.length, 3);
+  for (const chip of longPillarChips) {
+    assert.equal(chip.includes('+'), false);
+    assert.ok(chip.length <= 55, `Long pillar chip exceeded 55 chars (${chip.length}): "${chip}"`);
+  }
+
+  // Single pillar rotates cleanly across all 3 chips
+  const single = buildExpressTopicPlaceholderChips({ primaryNiche: 'Strength Training' });
+  assert.equal(single.length, 3);
+  for (const chip of single) {
+    assert.ok(chip.includes('Strength Training'));
+    assert.ok(chip.length <= 55);
+  }
+
+  // Blank, null, or placeholder primaryNiche falls back to clean creator-generic starters
+  const blank = buildExpressTopicPlaceholderChips({ primaryNiche: '   ' });
+  const empty = buildExpressTopicPlaceholderChips(null);
+  const placeholder = buildExpressTopicPlaceholderChips({ primaryNiche: 'Custom Niche' });
+  assert.deepEqual(blank, empty);
+  assert.deepEqual(placeholder, empty);
+  assert.equal(blank.length, 3);
+  for (const chip of blank) {
+    assert.equal(chip.includes('+'), false);
+    assert.ok(chip.length <= 55);
+  }
+});
+
+test('Sprint B — structure-aware topic chips adapt to reference archetype without leaking + delimiters', () => {
+  const dna = {
+    primaryNiche: 'Cinematic Filmmaking + Visual Storytelling + Travel Videography',
+  };
+  const stepsChips = buildExpressTopicPlaceholderChips(dna, {
+    title: '5 rules for shooting better B-roll',
+    aiBreakdown: { storyStructure: 'numbered steps listicle' },
+  });
+  const paradoxChips = buildExpressTopicPlaceholderChips(dna, {
+    title: 'The quiet paradox of trying less on camera',
+    aiBreakdown: { hookFormula: 'counterintuitive manifesto' },
+  });
+  const confessionChips = buildExpressTopicPlaceholderChips(dna, {
+    title: 'What I got wrong on my first client shoot',
+    aiBreakdown: { storyStructure: 'honest confession story' },
+  });
+
+  assert.equal(stepsChips.length, 3);
+  assert.equal(paradoxChips.length, 3);
+  assert.equal(confessionChips.length, 3);
+  assert.notDeepEqual(stepsChips, paradoxChips);
+  assert.notDeepEqual(paradoxChips, confessionChips);
+
+  for (const chip of [...stepsChips, ...paradoxChips, ...confessionChips]) {
+    assert.equal(chip.includes('+'), false, `Unexpected + delimiter in chip: "${chip}"`);
+    assert.ok(chip.length <= 55, `Chip exceeded 55 chars (${chip.length}): "${chip}"`);
+  }
+});
+
+test('Sprint B — EXPRESS_GOAL_PRESETS defaults to Match Reel CTA and maps cleanly to match_reference_cta', () => {
+  const payloadDefault = buildExpressAdaptRequestPayload({
+    referenceReel: { shortcode: 'REF_CTA_1', breakdownCreditEligible: true },
+    topic: 'How I light solo talking-head shoots by one window',
+    durationSelection: 'match_reel',
+    inheritedDurationSec: 45,
+    durationSource: 'explicit_duration',
+    deliveryFormat: 'Talking Head + B-Roll',
+    videoGoal: 'Match Reel CTA',
+  });
+  assert.equal(payloadDefault.videoGoal, 'match_reference_cta');
+
+  const payloadOverride = buildExpressAdaptRequestPayload({
+    referenceReel: { shortcode: 'REF_CTA_1' },
+    topic: 'How I light solo talking-head shoots by one window',
+    durationSelection: 'match_reel',
+    inheritedDurationSec: 45,
+    durationSource: 'explicit_duration',
+    deliveryFormat: 'Talking Head + B-Roll',
+    videoGoal: 'Spark Discussion',
+  });
+  assert.equal(payloadOverride.videoGoal, 'Spark Discussion');
+});

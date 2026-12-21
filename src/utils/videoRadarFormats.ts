@@ -133,6 +133,10 @@ export const CANONICAL_VIDEO_RADAR_FORMAT_IDS: readonly VideoRadarFormatId[] =
 
 const FORMAT_ID_SET = new Set<string>(CANONICAL_VIDEO_RADAR_FORMAT_IDS);
 
+export function isVideoRadarFormatId(raw: unknown): raw is VideoRadarFormatId {
+  return typeof raw === 'string' && FORMAT_ID_SET.has(raw);
+}
+
 function toFormatLookupKey(raw: string): string {
   return raw
     .trim()

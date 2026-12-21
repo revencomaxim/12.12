@@ -10,7 +10,7 @@ import {
   subscribeBillingEvents,
   syncCreditsFromResponse,
   type BillingClientEvent,
-} from './billingEvents';
+} from './billingEvents.ts';
 
 function installMinimalWindowBus() {
   const listeners = new Map<string, Set<(event: any) => void>>();

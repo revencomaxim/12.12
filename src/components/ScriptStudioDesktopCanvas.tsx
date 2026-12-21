@@ -28,6 +28,10 @@ import {
   compileTeleprompterBlocks,
   computeBeatWordCount,
   formatFullSpokenCopyText,
+  formatHybridStoryboardCopyText,
+  formatShotListCopyText,
+  getHybridStoryboardBadgeLabel,
+  resolveStudioCanvasMode,
   type DesktopScriptCanvasMode,
 } from '../utils/scriptStudioUtils';
 import {
@@ -119,16 +123,25 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 }) => {
   const [openRewriteMenuBeatId, setOpenRewriteMenuBeatId] = useState<string | null>(null);
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
+  const [copiedShotList, setCopiedShotList] = useState(false);
+  const [copiedStoryboard, setCopiedStoryboard] = useState(false);
   const [expandedCuesByBeatId, setExpandedCuesByBeatId] = useState<Record<string, boolean>>({});
+  const [expandedVoiceoverByBeatId, setExpandedVoiceoverByBeatId] = useState<Record<string, boolean>>({});
+  const [filmedShotById, setFilmedShotById] = useState<Record<string, boolean>>({});
 
+  const studioCanvasMode = resolveStudioCanvasMode(script);
+  const isShotList = studioCanvasMode === 'shot_list';
+  const isHybridStoryboard = studioCanvasMode === 'hybrid_storyboard';
   const beatPaceById = new Map((paceReport?.beats || []).map((b) => [b.beatId, b]));
 
   const addButtonLabel =
-    activeFormat === 'cinematic_visual'
+    isShotList || activeFormat === 'cinematic_visual'
       ? 'Add Shot'
-      : activeFormat === 'custom_plan'
-        ? 'Add Block'
-        : 'Add Beat';
+      : isHybridStoryboard
+        ? 'Add Storyboard Beat'
+        : activeFormat === 'custom_plan'
+          ? 'Add Block'
+          : 'Add Beat';
 
   const handleCopyFullSpoken = async () => {
     const text = formatFullSpokenCopyText(script.timeline, script.full_spoken_script);
@@ -142,8 +155,36 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     }
   };
 
+  const handleCopyShotList = async () => {
+    const text = formatShotListCopyText(script);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedShotList(true);
+      window.setTimeout(() => setCopiedShotList(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const handleCopyHybridStoryboard = async () => {
+    const text = formatHybridStoryboardCopyText(script);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedStoryboard(true);
+      window.setTimeout(() => setCopiedStoryboard(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
   const toggleBeatCues = (beatId: string) => {
     setExpandedCuesByBeatId((prev) => ({ ...prev, [beatId]: !prev[beatId] }));
+  };
+
+  const toggleFilmedShot = (beatId: string) => {
+    setFilmedShotById((prev) => ({ ...prev, [beatId]: !prev[beatId] }));
   };
 
   const renderQuickRewriteControl = (beat: TimelineBeat) => {
@@ -253,6 +294,1367 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       </div>
     );
   };
+
+  // =========================================================================
+  // SHOT LIST CANVAS (cinematic_broll / cinematic_shot_list / cinematic_visual / text_over_broll)
+  // Reuses the exact 3 single-row Studio tabs (Write | Shoot | Teleprompter)
+  // while leaving talking_head scripts 100% untouched below.
+  // =========================================================================
+  if (isShotList) {
+    const totalShots = script.timeline.length;
+    const filmedCount = script.timeline.filter((b) => Boolean(filmedShotById[b.id])).length;
+
+    // Tab 3 (Teleprompter): If Short Voiceover has spoken lines, fall through to the
+    // standard Teleprompter below. Otherwise render an On-Set Shot Sequence Run-Through!
+    if (canvasMode === 'teleprompter') {
+      const blocks = compileTeleprompterBlocks(script.timeline, script.full_spoken_script);
+      if (blocks.length === 0) {
+        return (
+          <div
+            data-testid="desktop-canvas-shot-list-runthrough"
+            className="rounded-xl border border-white/[0.08] bg-[#090F13] p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 min-w-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-semibold text-[#F1F5F6]">
+                    On-Set Shot Sequence Run-Through
+                  </h2>
+                  <span className="font-mono text-[10.5px] text-[#7DE3ED] tabular-nums">
+                    {totalShots} {totalShots === 1 ? 'shot' : 'shots'} · ~{formatDurationClock(scriptTargetSeconds)}
+                  </span>
+                </div>
+                <p className="text-xs text-[#7D939E]">
+                  Scannable director cue sheet for fast on-location shooting and pacing rehearsal.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  data-testid="shot-list-rehearsal-toggle-btn"
+                  onClick={onToggleRehearsal}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                    showRehearsal
+                      ? 'bg-[#E89D3C]/16 text-[#F5B153] border-[#E89D3C]/45'
+                      : 'bg-[#0D1418] text-[#C6D4DB] border-white/[0.1] hover:border-white/[0.2]'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="shot-list-copy-btn"
+                  onClick={() => void handleCopyShotList()}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:border-[#2BB3C0]/55 border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {copiedShotList ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <span>Copied Shot List</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Copy Shot List</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {showRehearsal && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#0D1418] border border-white/[0.08] px-4 py-3">
+                <div className="font-mono text-lg font-medium tabular-nums text-[#F1F5F6]">
+                  {elapsedSeconds}s{' '}
+                  <span className="text-xs text-[#7D939E]">/ ~{scriptTargetSeconds}s target</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onToggleTimerRunning}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-md cursor-pointer"
+                  >
+                    {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                    <span>{timerRunning ? 'Pause' : 'Start Run-Through'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onResetTimer}
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs text-[#C6D4DB] border border-white/[0.1] hover:bg-white/[0.05] rounded-md cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {script.timeline.map((beat, idx) => {
+                const framing = (beat.cameraAndFraming || beat.visualCue || '').trim();
+                const action = (beat.actionAndLighting || '').trim();
+                const audio = (beat.audioOrCutCue || '').trim();
+                const onScreen = (beat.onScreenText || '').trim();
+                return (
+                  <div
+                    key={beat.id}
+                    data-testid={`shot-runthrough-row-${idx}`}
+                    className="rounded-xl border border-white/[0.08] bg-[#0D1418]/80 p-4 sm:p-5 space-y-2.5 min-w-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#2BB3C0]/15 border border-[#2BB3C0]/35 font-mono text-xs font-bold text-[#7DE3ED] tabular-nums shrink-0">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <h3 className="text-sm sm:text-base font-semibold text-[#F4F6F8] truncate">
+                          {beat.section || `Shot ${String(idx + 1).padStart(2, '0')}`}
+                        </h3>
+                      </div>
+                      {beat.timeSegment && (
+                        <span className="font-mono text-xs tabular-nums px-2 py-0.5 rounded bg-[#090F13] border border-white/[0.1] text-[#F5B153] whitespace-nowrap">
+                          {beat.timeSegment}
+                        </span>
+                      )}
+                    </div>
+
+                    {framing && (
+                      <p className="text-base sm:text-lg leading-snug text-[#F4F6F8] font-medium">
+                        {framing}
+                      </p>
+                    )}
+                    {action && (
+                      <p className="text-sm leading-relaxed text-[#CBD5E1]">
+                        {action}
+                      </p>
+                    )}
+
+                    {(audio || onScreen) && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-white/[0.06] text-xs">
+                        {audio && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#090F13] border border-[#2BB3C0]/25 font-mono text-[#7DE3ED]">
+                            <span className="text-[10px] uppercase tracking-wider text-[#64748B]">Cut/SFX:</span>
+                            <span>{audio}</span>
+                          </span>
+                        )}
+                        {onScreen && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#090F13] border border-[#F28C28]/25 font-mono text-[#FDE68A]">
+                            <span className="text-[10px] uppercase tracking-wider text-[#64748B]">Text:</span>
+                            <span>{onScreen}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {onOpenVideoEditor && (
+              <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-[#8CA0AB]">
+                  Done shooting? Drop your clips into the editor for beat-synced cuts &amp; export.
+                </span>
+                <button
+                  type="button"
+                  data-testid="shot-list-open-video-editor-btn"
+                  onClick={onOpenVideoEditor}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 py-2 md:py-1.5 rounded-lg bg-[#E89D3C]/14 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/45 text-xs font-semibold text-[#FDE68A] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Scissors className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                  <span>Done Filming? Open in Video Editor</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+    }
+
+    // Tab 2 (Shoot): Field Production Checklist with per-shot filmed checkboxes
+    if (canvasMode === 'two_column') {
+      return (
+        <div data-testid="desktop-canvas-shot-list-shoot" className="space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#090F13] border border-white/[0.08]">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
+                Field Production Checklist
+              </span>
+              <span aria-hidden="true" className="text-[#2C404C]">·</span>
+              <span data-testid="shot-list-filmed-progress" className="font-mono text-xs tabular-nums text-[#CBD5E1]">
+                {filmedCount} / {totalShots} {totalShots === 1 ? 'shot' : 'shots'} filmed
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="shot-list-shoot-copy-btn"
+              onClick={() => void handleCopyShotList()}
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            >
+              {copiedShotList ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Copy Shot List</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div
+            data-testid="shot-list-shoot-desktop-header"
+            className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 rounded-lg bg-[#090F13] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]"
+          >
+            <div className="col-span-6 text-[#2BB3C0]">Framing, Movement &amp; Action / Lighting</div>
+            <div className="col-span-6 text-[#F28C28]">Cut / SFX, On-Screen &amp; Director / Gear Note</div>
+          </div>
+
+          {script.timeline.map((beat, idx) => {
+            const isFilmed = Boolean(filmedShotById[beat.id]);
+            const isFocused = focusedBeatId === beat.id;
+            const framingVal = beat.cameraAndFraming || beat.visualCue || '';
+            const voVal = (beat.spokenScript || beat.voiceover || '').trim();
+            return (
+              <article
+                key={beat.id}
+                data-beat-id={beat.id}
+                data-beat-index={idx + 1}
+                data-testid={`shot-list-shoot-row-${idx}`}
+                onFocus={() => onFocusBeatIndex?.(idx)}
+                className={`rounded-xl border p-3.5 sm:p-4 space-y-3 transition-colors min-w-0 ${
+                  isFilmed
+                    ? 'bg-[#091513] border-emerald-500/35'
+                    : isFocused
+                      ? 'bg-[#090F13] border-[#F28C28] ring-1 ring-[#F28C28]/40'
+                      : 'bg-[#090F13] border-white/[0.08] hover:border-white/[0.14]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] min-w-0">
+                  <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isFilmed}
+                      aria-label={`Mark Shot ${idx + 1} as filmed`}
+                      data-testid={`shot-filmed-checkbox-${idx}`}
+                      onClick={() => toggleFilmedShot(beat.id)}
+                      className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer shrink-0 ${
+                        isFilmed
+                          ? 'bg-emerald-500 border-emerald-400 text-[#04120E]'
+                          : 'bg-[#0D1418] border-white/[0.16] text-transparent hover:border-[#2BB3C0]/60'
+                      }`}
+                    >
+                      <Check className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={3} aria-hidden="true" />
+                    </button>
+                    <span className="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-[#2BB3C0]/12 border border-[#2BB3C0]/30 font-mono text-[11px] tabular-nums text-[#7DE3ED] font-semibold shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-semibold truncate ${
+                        isFilmed ? 'line-through text-[#6EE7B7]/80' : 'text-[#F1F5F6]'
+                      }`}
+                    >
+                      {beat.section || `Shot ${String(idx + 1).padStart(2, '0')}`}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {beat.timeSegment && (
+                      <span className="font-mono text-xs md:text-[11px] tabular-nums px-2 py-1 md:py-0.5 rounded bg-[#0D1418] border border-white/[0.1] text-[#F5B153] whitespace-nowrap">
+                        {beat.timeSegment}
+                      </span>
+                    )}
+                    {isFilmed && (
+                      <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                        Filmed
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start min-w-0">
+                  <div className="md:col-span-6 space-y-2.5 min-w-0">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`shot-shoot-framing-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                      >
+                        Framing &amp; Movement
+                      </label>
+                      <AutoResizeTextarea
+                        id={`shot-shoot-framing-${beat.id}`}
+                        rows={2}
+                        aria-label={`Framing and movement for ${beat.section}`}
+                        value={framingVal}
+                        placeholder="Shot size, lens focal feel, camera move..."
+                        onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`shot-shoot-action-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#94A3B8]"
+                      >
+                        Action &amp; Lighting
+                      </label>
+                      <AutoResizeTextarea
+                        id={`shot-shoot-action-${beat.id}`}
+                        rows={2}
+                        aria-label={`Action and lighting for ${beat.section}`}
+                        value={beat.actionAndLighting || ''}
+                        placeholder="Subject movement, practical lights, color mood..."
+                        onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-6 space-y-2.5 min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1 min-w-0">
+                        <label
+                          htmlFor={`shot-shoot-audio-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7DE3ED]"
+                        >
+                          Cut / SFX / Music
+                        </label>
+                        <AutoResizeTextarea
+                          id={`shot-shoot-audio-${beat.id}`}
+                          rows={2}
+                          aria-label={`Cut or SFX cue for ${beat.section}`}
+                          value={beat.audioOrCutCue || ''}
+                          placeholder="Beat drop, whip-pan, ambient SFX..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                          className="w-full px-2.5 py-2 text-base md:text-xs leading-relaxed font-mono text-[#7DE3ED] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/60"
+                        />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <label
+                          htmlFor={`shot-shoot-text-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                        >
+                          On-Screen Text
+                        </label>
+                        <AutoResizeTextarea
+                          id={`shot-shoot-text-${beat.id}`}
+                          rows={2}
+                          aria-label={`On-screen text for ${beat.section}`}
+                          value={beat.onScreenText || ''}
+                          placeholder="Optional minimal caption..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                          className="w-full px-2.5 py-2 text-base md:text-xs leading-relaxed font-mono text-[#FDE68A] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#F28C28]/60"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`shot-shoot-note-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
+                      >
+                        Director / Gear Note
+                      </label>
+                      <AutoResizeTextarea
+                        id={`shot-shoot-note-${beat.id}`}
+                        rows={2}
+                        aria-label={`Director or gear note for ${beat.section}`}
+                        value={beat.notesOrDeliverable || ''}
+                        placeholder="FPS, shutter speed, ND filter, color grade cue..."
+                        onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#34D399]/60"
+                      />
+                    </div>
+                    {voVal.length > 0 && (
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`shot-shoot-vo-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]"
+                        >
+                          Voiceover Line
+                        </label>
+                        <AutoResizeTextarea
+                          id={`shot-shoot-vo-${beat.id}`}
+                          rows={2}
+                          aria-label={`Voiceover for ${beat.section}`}
+                          value={voVal}
+                          onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
+                          className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] bg-[#0D1418] border border-[#F5B153]/30 rounded-lg focus:outline-none focus:border-[#F28C28]/70"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          <div className="pt-1">
+            <button
+              type="button"
+              data-testid="desktop-add-beat-btn"
+              onClick={onAddBeat}
+              className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              <span>{addButtonLabel}</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Tab 1 (Write): Director Shot Cards — visual framing & action front-and-center
+    if (canvasMode === 'spoken') {
+      return (
+        <div data-testid="desktop-canvas-shot-list-write" className="space-y-3.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-[#090F13] border border-white/[0.08]">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
+                Shot List
+              </span>
+              <span aria-hidden="true" className="text-[#2C404C]">·</span>
+              <span className="font-mono text-xs tabular-nums text-[#CBD5E1]">
+                {totalShots} {totalShots === 1 ? 'shot' : 'shots'} · ~{scriptTargetSeconds}s
+              </span>
+              {cameraGear && (
+                <>
+                  <span aria-hidden="true" className="text-[#2C404C] hidden sm:inline">·</span>
+                  <span className="text-[11px] text-[#8CA0AB] hidden sm:inline truncate max-w-[260px]">
+                    {cameraGear}
+                  </span>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              data-testid="shot-list-write-copy-btn"
+              onClick={() => void handleCopyShotList()}
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            >
+              {copiedShotList ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Copied Shot List</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Copy Shot List</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {script.timeline.map((beat, idx) => {
+            const isFocused = focusedBeatId === beat.id;
+            const framingVal = beat.cameraAndFraming || beat.visualCue || '';
+            const voVal = beat.spokenScript || beat.voiceover || '';
+            const showVoiceover = voVal.trim().length > 0 || Boolean(expandedVoiceoverByBeatId[beat.id]);
+
+            return (
+              <article
+                key={beat.id}
+                data-beat-id={beat.id}
+                data-beat-index={idx + 1}
+                data-testid={`shot-list-card-${idx}`}
+                onFocus={() => onFocusBeatIndex?.(idx)}
+                className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-5 space-y-3 transition-colors min-w-0 ${
+                  isFocused
+                    ? 'border-[#2BB3C0] ring-1 ring-[#2BB3C0]/40'
+                    : 'border-white/[0.08] hover:border-white/[0.14]'
+                }`}
+              >
+                {/* Shot Header Row */}
+                <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 pb-2.5 border-b border-white/[0.06] min-w-0">
+                  <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#2BB3C0]/12 border border-[#2BB3C0]/35 font-mono text-[11px] tabular-nums text-[#7DE3ED] font-semibold shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <input
+                      type="text"
+                      size={1}
+                      data-testid={`shot-section-input-${idx}`}
+                      aria-label={`Shot title ${idx + 1}`}
+                      value={beat.section}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
+                      className="w-full min-w-0 flex-1 text-base md:text-xs font-semibold uppercase tracking-[0.06em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#2BB3C0] focus:outline-none truncate"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+                    <span className="inline-flex items-center px-2 py-1 md:py-0.5 rounded-md bg-[#0D1418] border border-white/[0.08] shrink-0">
+                      <input
+                        type="text"
+                        data-testid={`shot-timecode-input-${idx}`}
+                        aria-label={`Cut timing for ${beat.section}`}
+                        value={beat.timeSegment}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
+                        className="min-w-[128px] w-[132px] md:min-w-[104px] md:w-[108px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#F5B153] bg-transparent focus:text-[#FDE68A] focus:outline-none"
+                      />
+                    </span>
+                    {renderQuickRewriteControl(beat)}
+                    {script.timeline.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${beat.section}`}
+                        onClick={() => onRemoveBeat(beat.id)}
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Primary Visual Fields: Framing & Movement + Action & Lighting */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div className="rounded-lg bg-[#0D1418]/80 border border-white/[0.07] focus-within:border-[#2BB3C0]/70 px-3 py-2.5 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`shot-framing-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                    >
+                      Framing &amp; Movement
+                    </label>
+                    <AutoResizeTextarea
+                      id={`shot-framing-${beat.id}`}
+                      rows={2}
+                      data-testid={`shot-framing-textarea-${idx}`}
+                      aria-label={`Framing and movement for ${beat.section}`}
+                      value={framingVal}
+                      placeholder="Wide low-angle gimbal push-in at 24mm, subtle parallax..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-[13.5px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-lg bg-[#0D1418]/80 border border-white/[0.07] focus-within:border-[#2BB3C0]/70 px-3 py-2.5 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`shot-action-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#A2B3BC]"
+                    >
+                      Action &amp; Lighting
+                    </label>
+                    <AutoResizeTextarea
+                      id={`shot-action-${beat.id}`}
+                      rows={2}
+                      data-testid={`shot-action-textarea-${idx}`}
+                      aria-label={`Action and lighting for ${beat.section}`}
+                      value={beat.actionAndLighting || ''}
+                      placeholder="Subject action in frame + golden-hour backlight or neon rim..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-[13.5px] leading-relaxed text-[#E2EBEE] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Production & Edit Row: Cut / SFX / Music · On-Screen Text · Director / Edit Note */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+                  <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`shot-cut-sfx-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7DE3ED]"
+                    >
+                      Cut / SFX / Music
+                    </label>
+                    <AutoResizeTextarea
+                      id={`shot-cut-sfx-${beat.id}`}
+                      rows={2}
+                      data-testid={`shot-audio-textarea-${idx}`}
+                      aria-label={`Cut or SFX cue for ${beat.section}`}
+                      value={beat.audioOrCutCue || ''}
+                      placeholder="Hard cut on snare + ambient wind..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-xs font-mono leading-relaxed text-[#7DE3ED] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`shot-onscreen-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                    >
+                      On-Screen Text
+                    </label>
+                    <AutoResizeTextarea
+                      id={`shot-onscreen-${beat.id}`}
+                      rows={2}
+                      data-testid={`shot-onscreen-textarea-${idx}`}
+                      aria-label={`On-screen text for ${beat.section}`}
+                      value={beat.onScreenText || ''}
+                      placeholder="Leave empty for pure visual..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-xs font-mono leading-relaxed text-[#FDE68A] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#34D399]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`shot-director-note-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
+                    >
+                      Director / Edit Note
+                    </label>
+                    <AutoResizeTextarea
+                      id={`shot-director-note-${beat.id}`}
+                      rows={2}
+                      data-testid={`shot-note-textarea-${idx}`}
+                      aria-label={`Director or edit note for ${beat.section}`}
+                      value={beat.notesOrDeliverable || ''}
+                      placeholder="60fps slow-mo, rack focus, grade cue..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {renderInlineCustomRewriteDrawer(beat)}
+
+                {/* Optional Voiceover — auto-expanded ONLY when populated (Short VO mode), collapsed otherwise */}
+                <div className="pt-0.5">
+                  {showVoiceover ? (
+                    <div className="rounded-lg bg-[#0D1418]/75 border border-[#F28C28]/25 focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`shot-vo-${beat.id}`}
+                          className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]"
+                        >
+                          Voiceover (Optional)
+                        </label>
+                        {voVal.trim().length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedVoiceoverByBeatId((prev) => ({
+                                ...prev,
+                                [beat.id]: false,
+                              }))
+                            }
+                            className="text-[11px] text-[#7D939E] hover:text-[#CBD5E1] cursor-pointer"
+                          >
+                            Hide
+                          </button>
+                        )}
+                      </div>
+                      <AutoResizeTextarea
+                        id={`shot-vo-${beat.id}`}
+                        rows={2}
+                        data-testid={`shot-vo-textarea-${idx}`}
+                        aria-label={`Optional voiceover for ${beat.section}`}
+                        value={voVal}
+                        placeholder="Sparse poetic or grounded voiceover line..."
+                        onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
+                        className="w-full bg-transparent text-base md:text-sm leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`shot-add-vo-btn-${idx}`}
+                      onClick={() =>
+                        setExpandedVoiceoverByBeatId((prev) => ({ ...prev, [beat.id]: true }))
+                      }
+                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[26px] px-2 py-1 text-[11px] font-medium text-[#7D939E] hover:text-[#CBD5E1] rounded-md hover:bg-white/[0.04] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" aria-hidden="true" />
+                      <span>Add optional voiceover</span>
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+
+          <div className="pt-1">
+            <button
+              type="button"
+              data-testid="desktop-add-beat-btn"
+              onClick={onAddBeat}
+              className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              <span>{addButtonLabel}</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+  }
+
+  // =========================================================================
+  // HYBRID STORYBOARD CANVAS (voiceover_broll, narrated before_after, candid_vo pov_day_in_life)
+  // Reuses the exact 3 single-row Studio tabs (Write | Shoot | Teleprompter)
+  // with side-by-side Voiceover + B-Roll Framing/Action always visible on Write,
+  // B-Roll shoot checklist on Shoot, and VO Teleprompter + subtle B-Roll tags on Teleprompter.
+  // =========================================================================
+  if (isHybridStoryboard) {
+    const totalBeats = script.timeline.length;
+    const totalVoWords = script.timeline.reduce((sum, b) => sum + computeBeatWordCount(b), 0);
+    const filmedCount = script.timeline.filter((b) => Boolean(filmedShotById[b.id])).length;
+
+    // Tab 3 (Teleprompter): Clean VO read with subtle [B-ROLL] beat tags right above each spoken block
+    if (canvasMode === 'teleprompter') {
+      return (
+        <div
+          data-testid="desktop-canvas-hybrid-storyboard-teleprompter"
+          className="rounded-xl border border-white/[0.08] bg-[#090F13] p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#F1F5F6]">
+                  Voiceover Teleprompter
+                </h2>
+                <span className="font-mono text-[10.5px] text-[#7DE3ED] tabular-nums">
+                  {totalVoWords}w · ~{formatDurationClock(scriptTargetSeconds)}
+                </span>
+              </div>
+              <p className="text-xs text-[#7D939E]">
+                Clean voiceover read anchored with subtle B-roll beat tags so your pacing stays visual.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {onStartFilmingMode && (
+                <button
+                  type="button"
+                  data-testid="hybrid-teleprompter-launch-filming-btn"
+                  onClick={onStartFilmingMode}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Video className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Launch Filming Mode</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="hybrid-rehearsal-toggle-btn"
+                onClick={onToggleRehearsal}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                  showRehearsal
+                    ? 'bg-[#E89D3C]/16 text-[#F5B153] border-[#E89D3C]/45'
+                    : 'bg-[#0D1418] text-[#C6D4DB] border-white/[0.1] hover:border-white/[0.2]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="hybrid-copy-vo-btn"
+                onClick={() => void handleCopyFullSpoken()}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:border-[#2BB3C0]/55 border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedFullSpoken ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>Copied VO</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Copy VO Script</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {showRehearsal && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#0D1418] border border-white/[0.08] px-4 py-3">
+              <div className="font-mono text-lg font-medium tabular-nums text-[#F1F5F6]">
+                {elapsedSeconds}s{' '}
+                <span className="text-xs text-[#7D939E]">/ ~{scriptTargetSeconds}s target</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleTimerRunning}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-md cursor-pointer"
+                >
+                  {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                  <span>{timerRunning ? 'Pause' : 'Start Rehearsal'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onResetTimer}
+                  className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs text-[#C6D4DB] border border-white/[0.1] hover:bg-white/[0.05] rounded-md cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-6 max-w-3xl">
+            {script.timeline.map((beat, idx) => {
+              const spoken = (beat.spokenScript || beat.voiceover || '').trim();
+              const brollSummary = (beat.cameraAndFraming || beat.visualCue || '').trim();
+              if (!spoken) return null;
+              return (
+                <div
+                  key={beat.id}
+                  data-testid={`hybrid-teleprompter-block-${idx}`}
+                  className="space-y-2 pb-5 border-b border-white/[0.06] last:border-b-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <span className="text-[#F5B153] uppercase tracking-wider font-semibold">
+                      {String(idx + 1).padStart(2, '0')} · {(beat.section || `Beat ${idx + 1}`).replace(/^\d+\s*[·.:-]\s*/, '')}
+                    </span>
+                    {beat.timeSegment && (
+                      <span className="text-[#64748B] tabular-nums">{beat.timeSegment}</span>
+                    )}
+                    {brollSummary && (
+                      <span
+                        data-testid={`hybrid-teleprompter-broll-tag-${idx}`}
+                        className="inline-flex items-center px-2 py-0.5 rounded bg-[#0D1B21] border border-[#2BB3C0]/25 text-[#7DE3ED] max-w-full whitespace-normal leading-snug"
+                      >
+                        [B-ROLL: {brollSummary}]
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-lg sm:text-xl leading-relaxed text-[#F4F6F8] font-normal">
+                    {parseSpokenDeliveryTokens(spoken).map((tok, sIdx) =>
+                      tok.kind === 'cue' ? (
+                        <span
+                          key={sIdx}
+                          className="inline-flex items-center align-middle mx-1 px-1.5 py-0.5 rounded bg-[#E89D3C]/16 border border-[#E89D3C]/40 font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#F5B153]"
+                        >
+                          {tok.value}
+                        </span>
+                      ) : tok.kind === 'emphasis' ? (
+                        <strong key={sIdx} className="font-bold text-[#FEF3C7]">
+                          {tok.value}
+                        </strong>
+                      ) : (
+                        <React.Fragment key={sIdx}>{tok.value}</React.Fragment>
+                      )
+                    )}
+                  </p>
+                  {beat.deliveryNote && (
+                    <p className="text-xs text-[#8CA0AB] italic">
+                      Vocal cue: {beat.deliveryNote}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {onOpenVideoEditor && (
+            <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-[#8CA0AB]">
+                Finished recording VO &amp; B-roll? Sync clips and subtitles in the Video Editor.
+              </span>
+              <button
+                type="button"
+                data-testid="hybrid-open-video-editor-btn"
+                onClick={onOpenVideoEditor}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 py-2 md:py-1.5 rounded-lg bg-[#E89D3C]/14 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/45 text-xs font-semibold text-[#FDE68A] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Scissors className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                <span>Done Filming? Open in Video Editor</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Tab 2 (Shoot): B-Roll Field Checklist with filmed checkboxes + concise VO sync cue
+    if (canvasMode === 'two_column') {
+      return (
+        <div data-testid="desktop-canvas-hybrid-storyboard-shoot" className="space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#090F13] border border-white/[0.08]">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
+                B-Roll Shoot Checklist
+              </span>
+              <span aria-hidden="true" className="text-[#2C404C]">·</span>
+              <span
+                data-testid="hybrid-filmed-progress"
+                className="font-mono text-xs tabular-nums text-[#CBD5E1]"
+              >
+                {filmedCount} / {totalBeats} {totalBeats === 1 ? 'beat' : 'beats'} filmed
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="hybrid-shoot-copy-btn"
+              onClick={() => void handleCopyHybridStoryboard()}
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            >
+              {copiedStoryboard ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Copy Storyboard</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div
+            data-testid="hybrid-shoot-desktop-header"
+            className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 rounded-lg bg-[#090F13] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]"
+          >
+            <div className="col-span-6 text-[#2BB3C0]">B-Roll Framing, Movement &amp; Action / Lighting</div>
+            <div className="col-span-6 text-[#F28C28]">VO Sync Cue, Ambient SFX &amp; Director Note</div>
+          </div>
+
+          {script.timeline.map((beat, idx) => {
+            const isFilmed = Boolean(filmedShotById[beat.id]);
+            const isFocused = focusedBeatId === beat.id;
+            const framingVal = beat.cameraAndFraming || beat.visualCue || '';
+            const voVal = (beat.spokenScript || beat.voiceover || '').trim();
+            return (
+              <article
+                key={beat.id}
+                data-beat-id={beat.id}
+                data-beat-index={idx + 1}
+                data-testid={`hybrid-shoot-row-${idx}`}
+                onFocus={() => onFocusBeatIndex?.(idx)}
+                className={`rounded-xl border p-3.5 sm:p-4 space-y-3 transition-colors min-w-0 ${
+                  isFilmed
+                    ? 'bg-[#091513] border-emerald-500/35'
+                    : isFocused
+                      ? 'bg-[#090F13] border-[#F28C28] ring-1 ring-[#F28C28]/40'
+                      : 'bg-[#090F13] border-white/[0.08] hover:border-white/[0.14]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] min-w-0">
+                  <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isFilmed}
+                      aria-label={`Mark Beat ${idx + 1} B-roll as filmed`}
+                      data-testid={`hybrid-filmed-checkbox-${idx}`}
+                      onClick={() => toggleFilmedShot(beat.id)}
+                      className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer shrink-0 ${
+                        isFilmed
+                          ? 'bg-emerald-500 border-emerald-400 text-[#04120E]'
+                          : 'bg-[#0D1418] border-white/[0.16] text-transparent hover:border-[#2BB3C0]/60'
+                      }`}
+                    >
+                      <Check className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={3} aria-hidden="true" />
+                    </button>
+                    <span className="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-[#2BB3C0]/12 border border-[#2BB3C0]/30 font-mono text-[11px] tabular-nums text-[#7DE3ED] font-semibold shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-semibold truncate ${
+                        isFilmed ? 'line-through text-[#6EE7B7]/80' : 'text-[#F1F5F6]'
+                      }`}
+                    >
+                      {(beat.section || `Beat ${String(idx + 1).padStart(2, '0')}`).replace(/^\d+\s*[·.:—–-]\s*/, '')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {beat.timeSegment && (
+                      <span className="font-mono text-xs md:text-[11px] tabular-nums px-2 py-1 md:py-0.5 rounded bg-[#0D1418] border border-white/[0.1] text-[#F5B153] whitespace-nowrap">
+                        {beat.timeSegment}
+                      </span>
+                    )}
+                    {isFilmed && (
+                      <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                        Filmed
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start min-w-0">
+                  <div className="md:col-span-6 space-y-2.5 min-w-0">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`hybrid-shoot-framing-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                      >
+                        B-Roll Framing &amp; Movement
+                      </label>
+                      <AutoResizeTextarea
+                        id={`hybrid-shoot-framing-${beat.id}`}
+                        rows={2}
+                        aria-label={`B-roll framing for ${beat.section}`}
+                        value={framingVal}
+                        placeholder="Shot size, lens feel, camera movement..."
+                        onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor={`hybrid-shoot-action-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#94A3B8]"
+                      >
+                        Action &amp; Lighting
+                      </label>
+                      <AutoResizeTextarea
+                        id={`hybrid-shoot-action-${beat.id}`}
+                        rows={2}
+                        aria-label={`Action and lighting for ${beat.section}`}
+                        value={beat.actionAndLighting || ''}
+                        placeholder="Physical action unfolding + practical/natural light..."
+                        onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-6 space-y-2.5 min-w-0">
+                    <div className="rounded-lg bg-[#0D1418]/90 border border-[#F28C28]/25 px-3 py-2 space-y-1">
+                      <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]">
+                        Voiceover Sync Cue
+                      </span>
+                      <p className="text-sm md:text-[13px] leading-snug text-[#F4F6F8]">
+                        {voVal || 'No voiceover on this beat yet.'}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1 min-w-0">
+                        <label
+                          htmlFor={`hybrid-shoot-audio-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7DE3ED]"
+                        >
+                          Cut / Ambient SFX
+                        </label>
+                        <AutoResizeTextarea
+                          id={`hybrid-shoot-audio-${beat.id}`}
+                          rows={2}
+                          aria-label={`Ambient SFX cue for ${beat.section}`}
+                          value={beat.audioOrCutCue || ''}
+                          placeholder="Room tone, foley, J-cut..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                          className="w-full px-2.5 py-2 text-base md:text-xs leading-relaxed font-mono text-[#7DE3ED] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/60"
+                        />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <label
+                          htmlFor={`hybrid-shoot-note-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
+                        >
+                          Director / Gear Note
+                        </label>
+                        <AutoResizeTextarea
+                          id={`hybrid-shoot-note-${beat.id}`}
+                          rows={2}
+                          aria-label={`Director note for ${beat.section}`}
+                          value={beat.notesOrDeliverable || ''}
+                          placeholder="FPS, lens, mic or continuity tip..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                          className="w-full px-2.5 py-2 text-base md:text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#34D399]/60"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          <div className="pt-1">
+            <button
+              type="button"
+              data-testid="desktop-add-beat-btn"
+              onClick={onAddBeat}
+              className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              <span>{addButtonLabel}</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Tab 1 (Write): Split Voiceover Script (left) + B-Roll Framing & Action (right, always visible!)
+    return (
+      <div data-testid="desktop-canvas-hybrid-storyboard-write" className="space-y-3.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-[#090F13] border border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span
+              data-testid="hybrid-storyboard-canvas-badge"
+              className="font-mono text-[11px] uppercase tracking-wider text-[#F5B153] font-semibold"
+            >
+              {getHybridStoryboardBadgeLabel(script)}
+            </span>
+            <span aria-hidden="true" className="text-[#2C404C]">·</span>
+            <span className="font-mono text-xs tabular-nums text-[#CBD5E1]">
+              {totalBeats} {totalBeats === 1 ? 'beat' : 'beats'} · {totalVoWords}w · ~{scriptTargetSeconds}s
+            </span>
+            {cameraGear && (
+              <>
+                <span aria-hidden="true" className="text-[#2C404C] hidden sm:inline">·</span>
+                <span className="text-[11px] text-[#8CA0AB] hidden sm:inline truncate max-w-[260px]">
+                  {cameraGear}
+                </span>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid="hybrid-storyboard-copy-btn"
+            onClick={() => void handleCopyHybridStoryboard()}
+            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+          >
+            {copiedStoryboard ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                <span>Copied Storyboard</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Copy Storyboard</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {script.timeline.map((beat, idx) => {
+          const isFocused = focusedBeatId === beat.id;
+          const framingVal = beat.cameraAndFraming || beat.visualCue || '';
+          const voVal = beat.spokenScript || beat.voiceover || '';
+          const beatWords = computeBeatWordCount(beat);
+
+          return (
+            <article
+              key={beat.id}
+              data-beat-id={beat.id}
+              data-beat-index={idx + 1}
+              data-testid={`hybrid-storyboard-card-${idx}`}
+              onFocus={() => onFocusBeatIndex?.(idx)}
+              className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-5 space-y-3 transition-colors min-w-0 ${
+                isFocused
+                  ? 'border-[#F28C28] ring-1 ring-[#F28C28]/40'
+                  : 'border-white/[0.08] hover:border-white/[0.14]'
+              }`}
+            >
+              {/* Beat Header Row */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 pb-2.5 border-b border-white/[0.06] min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#F28C28]/15 border border-[#F28C28]/35 font-mono text-[11px] tabular-nums text-[#FDE68A] font-semibold shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <input
+                    type="text"
+                    size={1}
+                    data-testid={`hybrid-section-input-${idx}`}
+                    aria-label={`Storyboard beat title ${idx + 1}`}
+                    value={(beat.section || '').replace(/^\d+\s*[·.:—–-]\s*/, '')}
+                    onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
+                    className="w-full min-w-0 flex-1 text-base md:text-xs font-semibold uppercase tracking-[0.06em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#F28C28] focus:outline-none truncate"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+                  <span className="inline-flex items-center px-2 py-1 md:py-0.5 rounded-md bg-[#0D1418] border border-white/[0.08] shrink-0">
+                    <input
+                      type="text"
+                      data-testid={`hybrid-timecode-input-${idx}`}
+                      aria-label={`Timing for ${beat.section}`}
+                      value={beat.timeSegment}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
+                      className="min-w-[118px] w-[124px] md:min-w-[96px] md:w-[100px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#F5B153] bg-transparent focus:text-[#FDE68A] focus:outline-none"
+                    />
+                  </span>
+                  <span className="font-mono text-[11px] text-[#7D939E] tabular-nums whitespace-nowrap">
+                    {beatWords}w
+                  </span>
+                  {renderQuickRewriteControl(beat)}
+                  {script.timeline.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${beat.section}`}
+                      onClick={() => onRemoveBeat(beat.id)}
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Split Primary Row: Voiceover Script (Left) + B-Roll Framing & Action (Right, ALWAYS visible) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 min-w-0">
+                <div className="lg:col-span-6 rounded-lg bg-[#0D1418]/85 border border-[#F28C28]/25 focus-within:border-[#F28C28]/70 px-3.5 py-2.5 space-y-2 transition-colors min-w-0 flex flex-col">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`hybrid-vo-${beat.id}`}
+                      className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]"
+                    >
+                      Voiceover Script
+                    </label>
+                    <VoiceDictationButton
+                      compact
+                      subtle
+                      label="Dictate"
+                      className="[&>button]:min-h-[44px] [&>button]:min-w-[44px] md:[&>button]:min-h-0 md:[&>button]:min-w-0"
+                      onTranscript={(spoken) => {
+                        const trimmed = spoken.trim();
+                        if (!trimmed) return;
+                        const current = (beat.spokenScript || beat.voiceover || '').trim();
+                        onBeatFieldChange(
+                          beat.id,
+                          'spokenScript',
+                          current ? `${current} ${trimmed}` : trimmed
+                        );
+                      }}
+                    />
+                  </div>
+                  <AutoResizeTextarea
+                    id={`hybrid-vo-${beat.id}`}
+                    rows={3}
+                    data-testid={`hybrid-vo-textarea-${idx}`}
+                    aria-label={`Voiceover script for ${beat.section}`}
+                    value={voVal}
+                    placeholder="Off-camera voiceover reflection or narration..."
+                    onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
+                    className="w-full flex-1 bg-transparent text-base md:text-[14.5px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                  {beat.deliveryNote && (
+                    <div className="pt-1.5 border-t border-white/[0.06]">
+                      <input
+                        type="text"
+                        aria-label={`Vocal cadence for ${beat.section}`}
+                        value={beat.deliveryNote}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
+                        placeholder="Vocal cadence cue..."
+                        className="w-full bg-transparent text-base md:text-[11.5px] italic text-[#9EB1BC] placeholder:text-[#4B606B] focus:text-[#E2EBEE] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:col-span-6 space-y-2.5 min-w-0">
+                  <div className="rounded-lg bg-[#0D1418]/80 border border-[#2BB3C0]/25 focus-within:border-[#2BB3C0]/70 px-3 py-2.5 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`hybrid-framing-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                    >
+                      B-Roll Framing &amp; Movement
+                    </label>
+                    <AutoResizeTextarea
+                      id={`hybrid-framing-${beat.id}`}
+                      rows={2}
+                      data-testid={`hybrid-framing-textarea-${idx}`}
+                      aria-label={`B-roll framing and movement for ${beat.section}`}
+                      value={framingVal}
+                      placeholder="Close-up hands detail, slow handheld push, locked tripod wide..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-lg bg-[#0D1418]/80 border border-white/[0.08] focus-within:border-[#2BB3C0]/70 px-3 py-2.5 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`hybrid-action-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#A2B3BC]"
+                    >
+                      Action &amp; Lighting
+                    </label>
+                    <AutoResizeTextarea
+                      id={`hybrid-action-${beat.id}`}
+                      rows={2}
+                      data-testid={`hybrid-action-textarea-${idx}`}
+                      aria-label={`Action and lighting for ${beat.section}`}
+                      value={beat.actionAndLighting || ''}
+                      placeholder="Physical process unfolding in frame + practical or natural lighting..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                      className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#E2EBEE] placeholder:text-[#4B606B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact Production Strip: Cut / Ambient SFX · On-Screen Text · Director / Edit Note */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+                <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                  <label
+                    htmlFor={`hybrid-audio-${beat.id}`}
+                    className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7DE3ED]"
+                  >
+                    Cut / Ambient SFX
+                  </label>
+                  <AutoResizeTextarea
+                    id={`hybrid-audio-${beat.id}`}
+                    rows={2}
+                    data-testid={`hybrid-audio-textarea-${idx}`}
+                    aria-label={`Cut or ambient SFX for ${beat.section}`}
+                    value={beat.audioOrCutCue || ''}
+                    placeholder="Kettle hum -18dB under VO, J-cut..."
+                    onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                    className="w-full bg-transparent text-base md:text-xs font-mono leading-relaxed text-[#7DE3ED] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                </div>
+
+                <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                  <label
+                    htmlFor={`hybrid-onscreen-${beat.id}`}
+                    className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                  >
+                    On-Screen Text
+                  </label>
+                  <AutoResizeTextarea
+                    id={`hybrid-onscreen-${beat.id}`}
+                    rows={2}
+                    data-testid={`hybrid-onscreen-textarea-${idx}`}
+                    aria-label={`On-screen text for ${beat.section}`}
+                    value={beat.onScreenText || ''}
+                    placeholder="Minimal 2–5 word anchor..."
+                    onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                    className="w-full bg-transparent text-base md:text-xs font-mono leading-relaxed text-[#FDE68A] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                </div>
+
+                <div className="rounded-lg bg-[#0D1418]/55 border border-white/[0.06] focus-within:border-[#34D399]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                  <label
+                    htmlFor={`hybrid-note-${beat.id}`}
+                    className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
+                  >
+                    Director / Edit Note
+                  </label>
+                  <AutoResizeTextarea
+                    id={`hybrid-note-${beat.id}`}
+                    rows={2}
+                    data-testid={`hybrid-note-textarea-${idx}`}
+                    aria-label={`Director or edit note for ${beat.section}`}
+                    value={beat.notesOrDeliverable || ''}
+                    placeholder="VO mic distance, 60fps B-roll tip..."
+                    onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                    className="w-full bg-transparent text-base md:text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {renderInlineCustomRewriteDrawer(beat)}
+            </article>
+          );
+        })}
+
+        <div className="pt-1">
+          <button
+            type="button"
+            data-testid="desktop-add-beat-btn"
+            onClick={onAddBeat}
+            className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#F28C28]/60 rounded-xl transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+            <span>{addButtonLabel}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Mode 3: Clean Read / Teleprompter
   if (canvasMode === 'teleprompter') {

@@ -205,6 +205,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [activeRightTab, setActiveRightTab] = useState<ModalRightTab>(initialTab);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [breakdownCreditEligible, setBreakdownCreditEligible] = useState<boolean>(
+    Boolean(reel?.breakdownCreditEligible)
+  );
 
   // DOM refs for scroll lock, swipe-down minimize, video playback pause, and scroll restore
   const backdropRef = useRef<HTMLDivElement | null>(null);
@@ -270,6 +273,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     setHookSavedToBank(false);
     setCopiedPrompt(false);
     setMoreMenuOpen(false);
+    setBreakdownCreditEligible(Boolean(reel?.breakdownCreditEligible));
     setActiveRightTab(isRestoredHost ? initialTab : 'breakdown');
     isMinimizingRef.current = false;
 
@@ -395,6 +399,38 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         : null,
     [activeReel, initialCachedAnalysis]
   );
+
+  const hasVisualFramesBreakdown =
+    savedBreakdown?.analysisDepth === 'full_multimodal' &&
+    savedBreakdown?.hasVisualFrames === true;
+
+  // Lightweight 0-credit check to see if the user already paid for this reel's deep breakdown
+  useEffect(() => {
+    const sc = activeReel?.shortcode;
+    if (!sc || !savedBreakdown) return;
+    if (typeof activeReel?.breakdownCreditEligible === 'boolean') {
+      setBreakdownCreditEligible(activeReel.breakdownCreditEligible);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await aiFetch(`/api/reels/${encodeURIComponent(sc)}/adapt-cost`, {
+          method: 'GET',
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { breakdownCreditEligible?: boolean };
+        if (!cancelled && typeof data?.breakdownCreditEligible === 'boolean') {
+          setBreakdownCreditEligible(data.breakdownCreditEligible);
+        }
+      } catch {
+        // Non-fatal: default to standard 5 cr display.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeReel?.shortcode, activeReel?.breakdownCreditEligible, savedBreakdown]);
 
   const effectiveCreatorTracked = useMemo(() => {
     if (!activeReel) return false;
@@ -826,10 +862,16 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
           throw new Error(data.error || 'Failed to analyze Reel.');
         }
         const normalized = normalizeReelAiBreakdown(data.breakdown ?? data.reel?.ai_breakdown);
+        const eligibleFromResp =
+          typeof data.breakdownCreditEligible === 'boolean'
+            ? data.breakdownCreditEligible
+            : !data.cached;
+        setBreakdownCreditEligible(eligibleFromResp);
         const updatedReel: GlobalReelItem = data.reel
-          ? (data.reel as GlobalReelItem)
+          ? { ...(data.reel as GlobalReelItem), breakdownCreditEligible: eligibleFromResp }
           : {
               ...activeReel,
+              breakdownCreditEligible: eligibleFromResp,
               ...(normalized ? { ai_breakdown: normalized } : {}),
             };
         setActiveReel(updatedReel);
@@ -837,7 +879,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         setActionNotice(
           data.cached
             ? 'Loaded saved AI breakdown from database (0 tokens).'
-            : 'AI breakdown generated and saved to library.'
+            : eligibleFromResp
+              ? 'AI breakdown saved. Adapting this reel now costs 3 cr (2 cr credited).'
+              : 'AI breakdown generated and saved to library.'
         );
         return { breakdown: normalized, reel: updatedReel };
       } catch (err) {
@@ -1030,7 +1074,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     setActionNotice(null);
     setMoreMenuOpen(false);
     onDissectIntoScript({
-      reel: activeReel,
+      reel: {
+        ...activeReel,
+        breakdownCreditEligible,
+      },
       videoUrl:
         getSafeR2MediaUrl(activeReel.video_r2_url) ||
         streamVideoSrc ||
@@ -1039,7 +1086,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
       breakdown: normalizeReelAiBreakdown(activeReel.ai_breakdown) || savedBreakdown,
     });
     handleCloseCleanly();
-  }, [activeReel, onDissectIntoScript, streamVideoSrc, savedBreakdown, handleCloseCleanly]);
+  }, [activeReel, breakdownCreditEligible, onDissectIntoScript, streamVideoSrc, savedBreakdown, handleCloseCleanly]);
 
   // Keyboard shortcuts when modal is open
   useEffect(() => {
@@ -1607,7 +1654,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 {(
                   [
                     { id: 'breakdown', label: 'Breakdown' },
-                    { id: 'beats', label: 'Visual Beat Sheet' },
+                    {
+                      id: 'beats',
+                      label: hasVisualFramesBreakdown ? 'Visual Beat Sheet' : 'Script Beat Sheet',
+                    },
                     { id: 'transcript', label: 'Transcript & Caption' },
                   ] as const
                 ).map((tab) => {
@@ -1854,7 +1904,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   ) : (
                     <div className="bg-[#0B0E11] border border-dashed border-[#222B35] rounded-[10px] p-6 text-center flex flex-col items-center">
                       <p className="text-[13px] text-[#8D99A6]">
-                        No visual beat sheet extracted yet for this Reel.
+                        {hasVisualFramesBreakdown
+                          ? 'No visual beat sheet extracted yet for this Reel.'
+                          : 'No beat sheet extracted yet for this Reel.'}
                       </p>
                       <button
                         type="button"
@@ -1862,7 +1914,13 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         disabled={isAnalyzingVideo}
                         className="mt-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-3.5 py-1.5 text-[12px] font-semibold text-[#0B0E11] cursor-pointer disabled:opacity-50"
                       >
-                        <span>{isAnalyzingVideo ? 'Analyzing…' : 'Generate Visual Beat Sheet'}</span>
+                        <span>
+                          {isAnalyzingVideo
+                            ? 'Analyzing…'
+                            : hasVisualFramesBreakdown
+                              ? 'Generate Visual Beat Sheet'
+                              : 'Generate Beat Sheet'}
+                        </span>
                         {!isAnalyzingVideo && (
                           <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
                             2 cr
@@ -1962,23 +2020,6 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       </button>
                     )}
 
-                    {onSendToVideoAnalyzer && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMoreMenuOpen(false);
-                          void handleSendToVideoAnalyzerClick();
-                        }}
-                        disabled={isSendingToAnalyzer}
-                        data-testid="send-to-video-analyzer-button"
-                        className="w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-left text-[12px] font-medium text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        {isSendingToAnalyzer && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
-                        <span>Send to Video Analyzer</span>
-                      </button>
-                    )}
-
                     <a
                       role="menuitem"
                       href={safePermalink}
@@ -2012,46 +2053,68 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               </div>
 
               <div className="flex-1 sm:flex-none flex items-center justify-end gap-2 min-w-0">
-                <button
-                  type="button"
-                  data-testid="modal-breakdown-cta-button"
-                  disabled={isAnalyzingVideo}
-                  onClick={handleBreakdownCtaClick}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-[8px] border border-[#222B35] bg-[#0B0E11] hover:border-[#2BB3C0]/60 text-[#F3F5F7] font-body text-[12px] font-medium transition-colors duration-[120ms] disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                >
-                  {isAnalyzingVideo ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#E89D3C]" />
-                      <span>Analyzing…</span>
-                    </>
-                  ) : savedBreakdown ? (
-                    <>
-                      <span>View Breakdown</span>
-                      <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-[#123138] text-[#7DE3ED] tabular-nums">
-                        0 cr
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Wand2 className="w-3.5 h-3.5 shrink-0 text-[#E89D3C]" />
-                      <span>Deep Breakdown</span>
-                      <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white/[0.08] text-[#CBD5E1] tabular-nums">
-                        2 cr
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                {onDissectIntoScript && (
+                {!(
+                  !savedBreakdown &&
+                  !isAnalyzingVideo &&
+                  (activeRightTab === 'breakdown' || activeRightTab === 'beats')
+                ) && (
                   <button
                     type="button"
-                    onClick={handleDissectClick}
-                    data-testid="dissect-into-script-button"
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#E89D3C] hover:bg-[#F5AC4D] text-[#0B0E11] font-body text-[12px] font-semibold transition-colors duration-[120ms] cursor-pointer whitespace-nowrap shrink-0"
+                    data-testid="modal-breakdown-cta-button"
+                    disabled={isAnalyzingVideo}
+                    onClick={handleBreakdownCtaClick}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-[8px] border border-[#222B35] bg-[#0B0E11] hover:border-[#2BB3C0]/60 text-[#F3F5F7] font-body text-[12px] font-medium transition-colors duration-[120ms] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    <span>Adapt Script</span>
+                    {isAnalyzingVideo ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#E89D3C]" />
+                        <span>Analyzing…</span>
+                      </>
+                    ) : savedBreakdown ? (
+                      <>
+                        <span>View Breakdown</span>
+                        <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-[#123138] text-[#7DE3ED] tabular-nums">
+                          0 cr
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="w-3.5 h-3.5 shrink-0 text-[#E89D3C]" />
+                        <span>Deep Breakdown</span>
+                        <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white/[0.08] text-[#CBD5E1] tabular-nums">
+                          2 cr
+                        </span>
+                      </>
+                    )}
                   </button>
+                )}
+
+                {onDissectIntoScript && (
+                  <div className="flex flex-col items-end gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleDissectClick}
+                      data-testid="dissect-into-script-button"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#E89D3C] hover:bg-[#F5AC4D] text-[#0B0E11] font-body text-[12px] font-semibold transition-colors duration-[120ms] cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Adapt Script</span>
+                      <span
+                        data-testid="modal-adapt-credit-badge"
+                        className="rounded px-1 py-0.5 font-mono text-[10px] font-bold bg-black/15 text-[#0B0E11]/85 tabular-nums"
+                      >
+                        {breakdownCreditEligible ? '3 cr' : '5 cr'}
+                      </span>
+                    </button>
+                    {breakdownCreditEligible && (
+                      <span
+                        data-testid="modal-breakdown-credited-hint"
+                        className="text-[10px] font-medium text-emerald-400 leading-none whitespace-nowrap"
+                      >
+                        2 cr breakdown credited
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             </footer>

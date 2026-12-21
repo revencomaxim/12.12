@@ -99,7 +99,10 @@ import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { VisualKitSummary } from './visual-studio/types';
 import {
   formatReferenceBlueprintBadge,
+  getHybridStoryboardBadgeLabel,
   isScriptDraftEmpty,
+  isShotListScript,
+  resolveStudioCanvasMode,
   SCRIPT_STUDIO_CANVAS_TABS,
   type DesktopInspectorTab,
   type DesktopScriptCanvasMode,
@@ -1177,16 +1180,39 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
   const wordCount = activeScript ? countSpokenWords(activeScript.timeline) : 0;
   const estSeconds = estimateDurationSeconds(wordCount, speakingPaceWpm);
-  const scriptTargetSeconds = activeScript
-    ? resolvePitchTargetDurationSeconds({
-        pitchTargetLength: activeScript.targetDurationSeconds ?? activeScript.targetLength,
-        styleTargetSeconds: defaultTargetDurationSeconds || activeStyle.targetDurationSeconds,
-        fallbackSeconds: 50,
-      })
-    : resolvePitchTargetDurationSeconds({
-        styleTargetSeconds: defaultTargetDurationSeconds || activeStyle.targetDurationSeconds,
-        fallbackSeconds: 50,
-      });
+  const activeCanvasLayoutMode = resolveStudioCanvasMode(activeScript);
+  const activeIsShotList = activeCanvasLayoutMode === 'shot_list';
+  const activeIsHybridStoryboard = activeCanvasLayoutMode === 'hybrid_storyboard';
+  const shotListTimelineSeconds =
+    activeIsShotList && activeScript?.timeline?.length
+      ? Math.round(
+          activeScript.timeline.reduce(
+            (sum, beat) =>
+              sum +
+              (typeof beat.targetDurationSeconds === 'number' && beat.targetDurationSeconds > 0
+                ? beat.targetDurationSeconds
+                : 0),
+            0
+          )
+        )
+      : 0;
+  const scriptTargetSeconds =
+    activeIsShotList &&
+    typeof activeScript?.targetDurationSeconds === 'number' &&
+    activeScript.targetDurationSeconds > 0
+      ? Math.round(activeScript.targetDurationSeconds)
+      : activeIsShotList && shotListTimelineSeconds > 0
+        ? shotListTimelineSeconds
+        : activeScript
+          ? resolvePitchTargetDurationSeconds({
+              pitchTargetLength: activeScript.targetDurationSeconds ?? activeScript.targetLength,
+              styleTargetSeconds: defaultTargetDurationSeconds || activeStyle.targetDurationSeconds,
+              fallbackSeconds: 50,
+            })
+          : resolvePitchTargetDurationSeconds({
+              styleTargetSeconds: defaultTargetDurationSeconds || activeStyle.targetDurationSeconds,
+              fallbackSeconds: 50,
+            });
   const [dynamicMinWords, dynamicMaxWords] = getWordBudgetForSeconds(
     scriptTargetSeconds,
     speakingPaceWpm
@@ -1676,18 +1702,31 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     value: string
   ) => {
     if (!activeScript) return;
-    const nextTimeline = activeScript.timeline.map((b) =>
-      b.id === beatId
-        ? {
-            ...b,
-            [field]: value,
-            ...(field === 'spokenScript' ? { voiceover: value } : {}),
-            ...(field === 'voiceover' ? { spokenScript: value } : {}),
-            ...(field === 'cameraAndFraming' && !b.visualCue ? { visualCue: value } : {}),
-            ...(field === 'timeSegment' ? { targetDurationSeconds: undefined } : {}),
-          }
-        : b
-    );
+    const layoutMode = resolveStudioCanvasMode(activeScript);
+    const usesStructuredVisuals =
+      layoutMode === 'shot_list' || layoutMode === 'hybrid_storyboard';
+    const nextTimeline = activeScript.timeline.map((b) => {
+      if (b.id !== beatId) return b;
+      const nextCamera = field === 'cameraAndFraming' ? value : (b.cameraAndFraming || '');
+      const nextAction = field === 'actionAndLighting' ? value : (b.actionAndLighting || '');
+      const visualCueSync =
+        usesStructuredVisuals && (field === 'cameraAndFraming' || field === 'actionAndLighting')
+          ? {
+              visualCue: [nextCamera.trim(), nextAction.trim()].filter(Boolean).join(' — '),
+            }
+          : field === 'cameraAndFraming' && !b.visualCue
+            ? { visualCue: value }
+            : {};
+
+      return {
+        ...b,
+        [field]: value,
+        ...(field === 'spokenScript' ? { voiceover: value } : {}),
+        ...(field === 'voiceover' ? { spokenScript: value } : {}),
+        ...visualCueSync,
+        ...(field === 'timeSegment' ? { targetDurationSeconds: undefined } : {}),
+      };
+    });
     const updatedScript: ScriptBlueprint = {
       ...activeScript,
       timeline: nextTimeline,
@@ -1701,30 +1740,43 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const handleAddBeat = () => {
     if (!activeScript) return;
     const nextIdx = activeScript.timeline.length + 1;
+    const layoutMode = resolveStudioCanvasMode(activeScript);
+    const activeIsShotList = layoutMode === 'shot_list' || activeFormat === 'cinematic_visual';
+    const activeIsHybrid = layoutMode === 'hybrid_storyboard';
+    const shotNum = String(nextIdx).padStart(2, '0');
     const newBeat: TimelineBeat = {
       id: `beat-${Date.now()}`,
-      timeSegment: `0:${String(Math.min(55, (nextIdx - 1) * 5)).padStart(2, '0')} – 0:${String(
-        Math.min(59, nextIdx * 5)
-      ).padStart(2, '0')}`,
-      section:
-        activeFormat === 'cinematic_visual'
-          ? `Shot ${nextIdx}`
+      timeSegment: activeIsShotList
+        ? `0:${String(Math.min(55, (nextIdx - 1) * 3)).padStart(2, '0')}–0:${String(
+            Math.min(59, nextIdx * 3)
+          ).padStart(2, '0')}`
+        : `0:${String(Math.min(55, (nextIdx - 1) * 5)).padStart(2, '0')} – 0:${String(
+            Math.min(59, nextIdx * 5)
+          ).padStart(2, '0')}`,
+      section: activeIsShotList
+        ? `Shot ${shotNum}`
+        : activeIsHybrid
+          ? `Beat ${shotNum}`
           : activeFormat === 'custom_plan'
             ? `Block ${nextIdx}`
             : `Beat ${nextIdx}`,
-      visualCue: activeFormat === 'cinematic_visual' ? 'Medium shot · handheld movement' : 'B-Roll cutaway',
-      onScreenText: activeFormat === 'cinematic_visual' ? '' : 'KEY TAKEAWAY',
+      visualCue: activeIsShotList || activeIsHybrid ? 'Medium shot · handheld movement' : 'B-Roll cutaway',
+      onScreenText: activeIsShotList || activeIsHybrid ? '' : 'KEY TAKEAWAY',
       spokenScript: '',
-      ...(activeFormat === 'cinematic_visual'
+      ...(activeIsShotList
         ? {
             cameraAndFraming: 'Medium shot · eye-level · slow push-in',
             actionAndLighting: 'Subject action with natural directional key light',
             audioOrCutCue: 'Ambient sound design / crisp match cut',
+            notesOrDeliverable: '24fps or 60fps slow-mo · hold steady for 2.5s',
           }
-        : activeFormat === 'voiceover_broll'
+        : activeIsHybrid || activeFormat === 'voiceover_broll'
           ? {
               voiceover: '',
-              audioOrCutCue: 'Music swell / room tone',
+              cameraAndFraming: 'Close-up hands or process detail · slow handheld drift',
+              actionAndLighting: 'Tactile physical action unfolding under natural/practical light',
+              audioOrCutCue: 'Subtle ambient foley ducked -18dB under VO',
+              notesOrDeliverable: 'Record VO close to mic; capture 60fps B-roll cutaway',
             }
           : activeFormat === 'text_over_broll'
             ? {
@@ -3389,21 +3441,66 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         </select>
                       </label>
                       <span aria-hidden="true" className="text-[#2C404C]">·</span>
-                      <span>
-                        {wordCount}w · ~{estSeconds}s
-                      </span>
-                      <span aria-hidden="true" className="text-[#2C404C]">·</span>
-                      <span
-                        className={
-                          pacing.status === 'on-target'
-                            ? 'text-[#34D399]'
-                            : pacing.status === 'long'
-                              ? 'text-[#F87171]'
-                              : 'text-[#FBBF24]'
-                        }
-                      >
-                        {pacing.label}
-                      </span>
+                      {activeIsShotList ? (
+                        <>
+                          <span
+                            data-testid="studio-shot-list-badge"
+                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#2BB3C0]/40 bg-[#0B2026] text-[#7DE3ED] whitespace-nowrap"
+                          >
+                            Shot List
+                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span>
+                            {activeScript.timeline.length}{' '}
+                            {activeScript.timeline.length === 1 ? 'shot' : 'shots'} · ~
+                            {scriptTargetSeconds}s
+                            {wordCount > 0 ? ` · ${wordCount}w VO` : ''}
+                          </span>
+                        </>
+                      ) : activeIsHybridStoryboard ? (
+                        <>
+                          <span
+                            data-testid="studio-hybrid-storyboard-badge"
+                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#F28C28]/40 bg-[#21170C] text-[#FDE68A] whitespace-nowrap"
+                          >
+                            {getHybridStoryboardBadgeLabel(activeScript)}
+                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span>
+                            {wordCount}w · ~{estSeconds}s
+                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span
+                            className={
+                              pacing.status === 'on-target'
+                                ? 'text-[#34D399]'
+                                : pacing.status === 'long'
+                                  ? 'text-[#F87171]'
+                                  : 'text-[#FBBF24]'
+                            }
+                          >
+                            {pacing.label}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {wordCount}w · ~{estSeconds}s
+                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span
+                            className={
+                              pacing.status === 'on-target'
+                                ? 'text-[#34D399]'
+                                : pacing.status === 'long'
+                                  ? 'text-[#F87171]'
+                                  : 'text-[#FBBF24]'
+                            }
+                          >
+                            {pacing.label}
+                          </span>
+                        </>
+                      )}
                       {typeof activeScript.qualityAudit?.finalScore === 'number' && (
                         <>
                           <span aria-hidden="true" className="text-[#2C404C]">·</span>
@@ -4214,23 +4311,25 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     </section>
                   ) : (
                     <div className="space-y-3 min-w-0">
-                      <ViralHookAdaptationBar
-                        script={activeScript}
-                        nicheSummary={activeScript.category || activeStyle?.name || ''}
-                        isGeneratingHooks={isGeneratingHooks}
-                        onApplyHookToBeatOne={(spokenHook, onScreenText) => {
-                          onUpdateScript(
-                            applyViralHookToScript(activeScript, {
-                              spokenHook,
-                              onScreenText,
-                            })
-                          );
-                        }}
-                        onRefreshHooksWithAi={() => void handleGenerateTextHooks()}
-                        onStartFilmingMode={
-                          onStartFilmingMode ? () => onStartFilmingMode(activeScript.id) : undefined
-                        }
-                      />
+                      {activeCanvasLayoutMode === 'talking_head' && (
+                        <ViralHookAdaptationBar
+                          script={activeScript}
+                          nicheSummary={activeScript.category || activeStyle?.name || ''}
+                          isGeneratingHooks={isGeneratingHooks}
+                          onApplyHookToBeatOne={(spokenHook, onScreenText) => {
+                            onUpdateScript(
+                              applyViralHookToScript(activeScript, {
+                                spokenHook,
+                                onScreenText,
+                              })
+                            );
+                          }}
+                          onRefreshHooksWithAi={() => void handleGenerateTextHooks()}
+                          onStartFilmingMode={
+                            onStartFilmingMode ? () => onStartFilmingMode(activeScript.id) : undefined
+                          }
+                        />
+                      )}
                       <ScriptStudioDesktopCanvas
                       script={activeScript}
                       canvasMode={desktopCanvasMode}

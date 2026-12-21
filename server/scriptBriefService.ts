@@ -19,10 +19,41 @@ import {
 import {
   estimateDurationSecFromTranscript,
   formatBreakdownBeatLine,
+  isValidCachedReelAiBreakdown,
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
+  type ReelDeepAnalysisJson,
 } from '../src/types/reelsFeed.ts';
-import { ensureReelTranscript } from '../src/services/reelsDatabaseService.ts';
+import {
+  analyzeReelWithAi,
+  ensureReelTranscript,
+} from '../src/services/reelsDatabaseService.ts';
+import {
+  getFormatAdaptProfile,
+  isDeepVisualAdaptFormatId,
+  isShotListFormatId,
+  isSilentShotListMode,
+  normalizeBeforeAfterRevealMode,
+  normalizeCinematicAudioMode,
+  normalizeListicleMode,
+  normalizePovStyleMode,
+  normalizeStorytellingMode,
+  normalizeTutorialMode,
+  normalizeVoiceoverToneMode,
+  resolveFormatDeliverableType,
+  resolveReelAdaptFormatId,
+} from '../src/utils/formatAdaptRegistry.ts';
+import {
+  isVideoRadarFormatId,
+  type VideoRadarFormatId,
+} from '../src/utils/videoRadarFormats.ts';
+import {
+  allocateVisualCutTimestamps,
+  buildDeepFormatStage1Prompt,
+  CINEMATIC_SHOT_LIST_RESPONSE_SCHEMA,
+  extractExpressFormatInputs,
+  validateDeepFormatOutput,
+} from './formatAdaptRegistry.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
 import {
   getScriptLearningContext,
@@ -38,6 +69,8 @@ import {
 } from '../src/utils/provenStructureContract.ts';
 import {
   compileStructureContract,
+  scaleBeatPlanToDuration,
+  stripQuotedSourcePhrases,
   type CompileStructureContractDeps,
   type CompileStructureContractInput,
   type CompileStructureContractResult,
@@ -47,6 +80,7 @@ import {
   toPromptBlueprintStructure,
 } from '../src/data/provenScriptBlueprints.ts';
 import {
+  normalizeScriptClockTimestamps,
   runCriticAndBoundedRevisionGate,
   type ScriptCriticServiceDeps,
 } from './scriptCriticService.ts';
@@ -82,9 +116,11 @@ import type {
   BriefReferenceReelInput,
   BriefScriptConcept,
   BriefSparksResponse,
+  CinematicAudioMode,
   DeliveryToneKey,
   DifficultyLevelKey,
   EndingStyleKey,
+  ExpressFormatInputs,
   FootageRealityKey,
   HookSelectionMode,
   ReferenceAnalysisDepth,
@@ -365,6 +401,7 @@ export interface CachedReferenceSignals {
   caption: string;
   transcript: string;
   aiBreakdown: ReelAiBreakdown | null;
+  deepAnalysis?: ReelDeepAnalysisJson | null;
   viralPatternMechanics: Record<string, unknown> | null;
   durationSec: number | null;
   views: number | null;
@@ -422,6 +459,9 @@ export interface GenerateScriptFromBriefParams {
   selectedConcept?: BriefScriptConcept | null;
   conceptRefinementNote?: string;
   creatorDna?: Record<string, unknown> | null;
+  referenceCtaDirective?: string;
+  adaptFormatId?: VideoRadarFormatId;
+  formatInputs?: ExpressFormatInputs;
 }
 
 export interface GenerateBriefConceptsParams extends GenerateScriptFromBriefParams {
@@ -514,6 +554,10 @@ export interface ScriptBriefServiceDeps {
     limit?: number;
   }) => Promise<EpisodicMemoryRow[]>;
   criticDeps?: ScriptCriticServiceDeps;
+  hydrateMultimodalBreakdownFn?: (params: {
+    shortcode: string;
+    videoUrl: string;
+  }) => Promise<ReelAiBreakdown | null>;
   getScriptLearningContextFn?: (params: {
     userId: string;
     profileId: string;
@@ -1018,7 +1062,11 @@ export async function defaultLookupReferenceSignals(params: {
 
   let caption = cleanText(referenceReel.caption || '', 2200);
   let transcript = cleanText(referenceReel.transcript || '', 4500);
-  let aiBreakdown = normalizeReelAiBreakdown(referenceReel.aiBreakdown);
+  let aiBreakdown = isValidCachedReelAiBreakdown(referenceReel.aiBreakdown);
+  let deepAnalysis: ReelDeepAnalysisJson | null =
+    referenceReel.deepAnalysis && typeof referenceReel.deepAnalysis === 'object'
+      ? (referenceReel.deepAnalysis as ReelDeepAnalysisJson)
+      : null;
   let viralPatternMechanics: Record<string, unknown> | null = null;
   let videoUrl = cleanText(referenceReel.videoUrl || '', 1200);
   let thumbnailUrl = cleanText(referenceReel.thumbnailUrl || '', 1200);
@@ -1170,7 +1218,14 @@ export async function defaultLookupReferenceSignals(params: {
           transcript = cleanText(gr.transcript, 4500);
         }
         if (!aiBreakdown && gr.ai_breakdown) {
-          aiBreakdown = normalizeReelAiBreakdown(gr.ai_breakdown);
+          // Hard-invalidate legacy v1 / DNA-polluted ai_breakdown rows on read
+          aiBreakdown = isValidCachedReelAiBreakdown(gr.ai_breakdown);
+        }
+        if (!deepAnalysis && gr.deep_analysis_json && typeof gr.deep_analysis_json === 'object' && !Array.isArray(gr.deep_analysis_json)) {
+          deepAnalysis = gr.deep_analysis_json as ReelDeepAnalysisJson;
+          if (!transcript && typeof deepAnalysis.transcript === 'string' && deepAnalysis.transcript.trim()) {
+            transcript = cleanText(deepAnalysis.transcript, 4500);
+          }
         }
         if (!title && typeof gr.title === 'string') {
           title = cleanText(gr.title, 220);
@@ -1196,13 +1251,18 @@ export async function defaultLookupReferenceSignals(params: {
         if (outlierMultiplier === null && typeof gr.outlier_score === 'number') {
           outlierMultiplier = Number(gr.outlier_score);
         }
-        if (
-          (durationSec === null || durationSec <= 0) &&
-          typeof gr.duration_sec === 'number' &&
-          Number.isFinite(gr.duration_sec) &&
-          gr.duration_sec > 0
-        ) {
-          durationSec = Math.round(gr.duration_sec);
+        const grDurationRaw =
+          typeof gr.duration_seconds === 'number' &&
+          Number.isFinite(gr.duration_seconds) &&
+          gr.duration_seconds > 0
+            ? gr.duration_seconds
+            : typeof gr.duration_sec === 'number' &&
+                Number.isFinite(gr.duration_sec) &&
+                gr.duration_sec > 0
+              ? gr.duration_sec
+              : null;
+        if ((durationSec === null || durationSec <= 0) && grDurationRaw !== null) {
+          durationSec = Math.round(grDurationRaw);
         }
       }
     } catch {
@@ -1254,13 +1314,14 @@ export async function defaultLookupReferenceSignals(params: {
   }
 
   const hasDissection = Boolean(
-    viralPatternMechanics || aiBreakdown || transcript.length >= 20
+    viralPatternMechanics || aiBreakdown || deepAnalysis || transcript.length >= 20
   );
 
   return {
     caption,
     transcript,
     aiBreakdown,
+    ...(deepAnalysis ? { deepAnalysis } : {}),
     viralPatternMechanics,
     durationSec,
     views,
@@ -2450,10 +2511,86 @@ ${jsonShapeExample}`;
   };
 }
 
-function mapShootStyleToFormats(shootStyle?: string): {
+export function mapShootStyleToFormats(
+  shootStyle?: string,
+  options?: {
+    adaptFormatId?: VideoRadarFormatId | null;
+    audioMode?: CinematicAudioMode | null;
+    formatInputs?: ExpressFormatInputs | null;
+  }
+): {
   format: AgentScriptFormat;
   productionFormat: ProductionFormat;
 } {
+  if (options?.adaptFormatId === 'cinematic_broll') {
+    const cleanAudioMode = normalizeCinematicAudioMode(
+      options.audioMode ?? options.formatInputs?.audioMode
+    );
+    if (cleanAudioMode === 'minimal_text') {
+      return { format: 'cinematic_shot_list', productionFormat: 'text_over_broll' };
+    }
+    if (cleanAudioMode === 'short_vo') {
+      return { format: 'cinematic_shot_list', productionFormat: 'voiceover_broll' };
+    }
+    return { format: 'cinematic_shot_list', productionFormat: 'cinematic_visual' };
+  }
+
+  if (options?.adaptFormatId === 'voiceover_broll') {
+    return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
+  }
+
+  if (options?.adaptFormatId === 'before_after') {
+    const cleanReveal = normalizeBeforeAfterRevealMode(options.formatInputs?.revealMode);
+    if (cleanReveal === 'narrated_vo') {
+      return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
+    }
+    if (cleanReveal === 'split_comparison') {
+      return { format: 'cinematic_shot_list', productionFormat: 'cinematic_visual' };
+    }
+    return { format: 'cinematic_shot_list', productionFormat: 'text_over_broll' };
+  }
+
+  if (options?.adaptFormatId === 'pov_day_in_life') {
+    const cleanPov = normalizePovStyleMode(options.formatInputs?.povStyle);
+    if (cleanPov === 'candid_vo') {
+      return { format: 'hybrid', productionFormat: 'voiceover_broll' };
+    }
+    if (cleanPov === 'pov_action') {
+      return { format: 'cinematic_shot_list', productionFormat: 'cinematic_visual' };
+    }
+    return { format: 'cinematic_shot_list', productionFormat: 'text_over_broll' };
+  }
+
+  if (options?.adaptFormatId === 'storytelling_minidoc') {
+    const cleanStory = normalizeStorytellingMode(options.formatInputs?.storyMode);
+    if (cleanStory === 'direct_storytime') {
+      return { format: 'hybrid', productionFormat: 'hybrid' };
+    }
+    return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
+  }
+
+  if (options?.adaptFormatId === 'tutorial_breakdown') {
+    const cleanTutorial = normalizeTutorialMode(options.formatInputs?.tutorialMode);
+    if (cleanTutorial === 'silent_text_demo') {
+      return { format: 'cinematic_shot_list', productionFormat: 'text_over_broll' };
+    }
+    if (cleanTutorial === 'camera_demo') {
+      return { format: 'hybrid', productionFormat: 'hybrid' };
+    }
+    return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
+  }
+
+  if (options?.adaptFormatId === 'listicle_tips') {
+    const cleanList = normalizeListicleMode(options.formatInputs?.listMode);
+    if (cleanList === 'text_over_visuals') {
+      return { format: 'cinematic_shot_list', productionFormat: 'text_over_broll' };
+    }
+    if (cleanList === 'punchy_camera_list') {
+      return { format: 'hybrid', productionFormat: 'hybrid' };
+    }
+    return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
+  }
+
   const lower = String(shootStyle || '').toLowerCase();
   if (lower.includes('voiceover')) {
     return { format: 'voiceover_broll', productionFormat: 'voiceover_broll' };
@@ -2562,6 +2699,132 @@ export interface BuildScriptGenerationPromptParams {
   mustIncludeLine?: string;
   selectedConcept?: BriefScriptConcept | null;
   conceptRefinementNote?: string;
+  hasSavedVoiceMemories?: boolean;
+  referenceCtaDirective?: string;
+}
+
+export const MATCH_REFERENCE_CTA_GOAL = 'match_reference_cta';
+
+/**
+ * Strips any accidentally leaked conversational "Creative Director Check" commentary
+ * from a generated script's subtitle field while preserving a clean fallback.
+ */
+export function sanitizeScriptSubtitle(raw: unknown, fallback: string): string {
+  const cleaned = cleanText(raw, 240);
+  if (!cleaned) return fallback;
+  const cdPrefix = /^(?:creative\s+director\s+check\s*[:\-–—]?\s*)/i;
+  let result = cleaned;
+  if (cdPrefix.test(result)) {
+    return fallback;
+  }
+  const inlineSplit = result.split(/\s*[|•—–-]*\s*creative\s+director\s+check\s*[:\-–—]/i);
+  if (inlineSplit.length > 1) {
+    result = inlineSplit[0].trim();
+  }
+  if (!result || cdPrefix.test(result)) {
+    return fallback;
+  }
+  return result.slice(0, 160).trim() || fallback;
+}
+
+/**
+ * Returns a concise (~180 token) natural spoken-voice guard ONLY for cold-start creators
+ * who have zero saved voice memories, golden exemplars, or learned playbook voice rules.
+ */
+export function buildColdStartSpokenVoiceGuard(hasSavedVoiceMemories: boolean): string {
+  if (hasSavedVoiceMemories) return '';
+  return [
+    'COLD-START SPOKEN VOICE GUARD (NO SAVED VOICE SAMPLES YET):',
+    '- Write how a sharp creator actually speaks out loud to one friend on camera—contractions ("it\'s", "don\'t", "you\'re"), short punchy sentences (6–14 words avg), and natural rhythm.',
+    '- NEVER use stiff essay transitions, corporate buzzwords, or fake hype ("delve", "unlock", "game-changer", "elevate", "tapestry", "in today\'s fast-paced world", "here\'s the truth nobody talks about", "stop scrolling").',
+    '- Lead immediately with the concrete tension or action—zero throat-clearing intros.',
+    '- End lines cleanly without robotic recap paragraphs or unsolicited "follow for more" padding.',
+  ].join('\n');
+}
+
+export interface ExpressCtaAlignmentResult {
+  videoGoal: string;
+  endingStyle?: EndingStyleKey;
+  referenceCtaDirective: string;
+  matchedFromReference: boolean;
+}
+
+/**
+ * Aligns Express Adapt's closing CTA to the reference reel's extracted CTA mechanic
+ * unless the user explicitly selected a different video goal override.
+ */
+export function resolveExpressCtaAlignment(params: {
+  requestedVideoGoal?: string | null;
+  extractedCtaType?: string | null;
+  extractedCtaDescription?: string | null;
+}): ExpressCtaAlignmentResult {
+  const rawGoal = cleanText(params.requestedVideoGoal || '', 120);
+  const normalizedGoal = rawGoal.toLowerCase();
+  const isDefaultMatchMode =
+    !rawGoal ||
+    normalizedGoal === MATCH_REFERENCE_CTA_GOAL ||
+    normalizedGoal === 'match reel cta' ||
+    normalizedGoal === 'match reference cta' ||
+    normalizedGoal === 'auto';
+
+  if (!isDefaultMatchMode) {
+    return {
+      videoGoal: rawGoal,
+      referenceCtaDirective: '',
+      matchedFromReference: false,
+    };
+  }
+
+  const ctaType = cleanText(params.extractedCtaType || '', 60).toLowerCase();
+  const ctaDesc = cleanText(params.extractedCtaDescription || '', 240);
+
+  const endingMap: Record<string, EndingStyleKey | undefined> = {
+    comment_keyword: 'dm_keyword',
+    dm_keyword: 'dm_keyword',
+    comment_debate: 'comment_debate',
+    follow_identity: 'soft_follow',
+    hard_cut_none: 'clean_cut',
+    none: 'clean_cut',
+    clean_cut: 'clean_cut',
+    loop_to_hook: 'loop_to_hook',
+  };
+
+  let directive: string;
+  switch (ctaType) {
+    case 'self_dm_share':
+      directive = `REFERENCE CTA ALIGNMENT (SELF-DM / SHARE): ${ctaDesc || 'Prompt the viewer to send/share this reel to someone (or to themselves) to save the exact framework.'} STRICTLY DO NOT tack on generic "follow for more" or "like and subscribe" padding.`;
+      break;
+    case 'comment_keyword':
+    case 'dm_keyword':
+      directive = `REFERENCE CTA ALIGNMENT (COMMENT / DM KEYWORD): ${ctaDesc || 'Close with one natural, specific keyword callout aligned to the topic.'} Do NOT add an unrelated "follow for more" tail.`;
+      break;
+    case 'save_reference':
+      directive = `REFERENCE CTA ALIGNMENT (SAVE REFERENCE): ${ctaDesc || 'Encourage saving the post as a shoot-day reference.'} Do NOT tack on "follow for more".`;
+      break;
+    case 'follow_identity':
+      directive = `REFERENCE CTA ALIGNMENT (SOFT IDENTITY FOLLOW): ${ctaDesc || 'Close with a brief, non-pushy identity-based follow line tied directly to the niche.'}`;
+      break;
+    case 'comment_debate':
+      directive = `REFERENCE CTA ALIGNMENT (COMMENT DEBATE): ${ctaDesc || 'Close with one sharp either/or or stance question tied to the topic.'}`;
+      break;
+    case 'hard_cut_none':
+    case 'none':
+    case 'clean_cut':
+      directive = `REFERENCE CTA ALIGNMENT (CLEAN HARD CUT): ${ctaDesc || 'End sharply on the strongest payoff line with zero generic CTA.'} STRICTLY FORBID "follow for more", "like and subscribe", or "save this".`;
+      break;
+    default:
+      directive = ctaDesc
+        ? `REFERENCE CTA ALIGNMENT (MATCH REFERENCE): ${ctaDesc} Do NOT force a generic "follow for more" ending.`
+        : 'REFERENCE CTA ALIGNMENT (MATCH REFERENCE): Close in the same restraint/CTA style as the reference reel. Do NOT tack on an unsolicited "follow for more" ending.';
+      break;
+  }
+
+  return {
+    videoGoal: MATCH_REFERENCE_CTA_GOAL,
+    endingStyle: endingMap[ctaType],
+    referenceCtaDirective: directive,
+    matchedFromReference: true,
+  };
 }
 
 /**
@@ -2596,6 +2859,8 @@ export function buildScriptGenerationPrompt(
     mustIncludeLine = '',
     selectedConcept = null,
     conceptRefinementNote = '',
+    hasSavedVoiceMemories = true,
+    referenceCtaDirective = '',
   } = params;
 
   const durationForGeneration =
@@ -2623,6 +2888,7 @@ export function buildScriptGenerationPrompt(
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
     skipPerformanceRules: true,
     skipVoicePlaybookRules: true,
+    structuredJsonMode: true,
   });
 
   const resolvedBlueprintStructure: BlueprintPromptStructure | null =
@@ -2708,58 +2974,61 @@ export function buildScriptGenerationPrompt(
       ].join('\n')
     : '';
 
-  const structureContractBlock = structureContract
-    ? [
-        `ACTIVE STRUCTURE CONTRACT (${structureContract.structureName} · archetype="${structureContract.structureArchetype}" — 100% MANDATORY STRUCTURAL ADHERENCE):`,
-        `- Premise Rule: ${structureContract.premiseRule}`,
-        `- Beat 1 Hook Rule (MUST OBEY VERBATIM ON BEAT 1): ${structureContract.beat1HookRule}`,
-        `- Ordered Beat Plan (${structureContract.beatPlan.length} sequential beats in exact order):`,
-        ...structureContract.beatPlan.map((b) => {
-          const targetWords = Math.max(5, Math.round(b.targetWordShare * ((minWords + maxWords) / 2)));
-          return `  ${b.index}. "${b.label}" (${b.timeRange}, ~${targetWords} words) — Structural Job: ${b.structuralJob} | Transition To Next: ${b.transitionToNext} | FORBIDDEN DRIFT: ${b.forbiddenDrift}`;
-        }),
-      ].join('\n')
-    : '';
+  const targetMidWords = Math.round((minWords + maxWords) / 2);
+  const alignedBeatPlan = structureContract
+    ? scaleBeatPlanToDuration(structureContract.beatPlan, durationForGeneration)
+    : [];
 
-  const refBlueprintBlock = normalizedBp
+  // Allocate exact integer per-beat word budgets that sum cleanly to targetMidWords
+  const perBeatWordBudgets = (() => {
+    if (alignedBeatPlan.length === 0) return [] as number[];
+    const shareSum =
+      alignedBeatPlan.reduce((acc, b) => acc + (b.targetWordShare > 0 ? b.targetWordShare : 0), 0) ||
+      1;
+    const rawBudgets = alignedBeatPlan.map((b) =>
+      Math.max(4, Math.round(((b.targetWordShare > 0 ? b.targetWordShare : 1 / alignedBeatPlan.length) / shareSum) * targetMidWords))
+    );
+    const diff = targetMidWords - rawBudgets.reduce((acc, n) => acc + n, 0);
+    if (diff !== 0 && rawBudgets.length > 0) {
+      let maxIdx = 0;
+      for (let i = 1; i < rawBudgets.length; i++) {
+        if (rawBudgets[i] > rawBudgets[maxIdx]) maxIdx = i;
+      }
+      rawBudgets[maxIdx] = Math.max(4, rawBudgets[maxIdx] + diff);
+    }
+    return rawBudgets;
+  })();
+
+  // When structureContract is present, consolidate ACTIVE STRUCTURE CONTRACT + FULL REFERENCE VIDEO BLUEPRINT
+  // + HOOK SELECTION MODE into ONE crisp, non-contradictory VIRAL STRUCTURE TRANSFER SPEC block (zero duplicate
+  // beat lists, aligned timestamps summing to effectiveDurationSec, zero verbatim source-topic quotes).
+  const unifiedTransferSpecBlock = structureContract
     ? [
-        `FULL REFERENCE VIDEO BLUEPRINT (STRICT STRUCTURAL FIDELITY — DEPTH: ${normalizedBp.analysisDepth}; STRUCTURE/PACING/VISUAL GRAMMAR ONLY — NEVER COPY REFERENCE TOPIC, NOUNS, @HANDLE, OR CAPTION):`,
-        `- Why It Worked: ${normalizedBp.whyItWorked}`,
-        normalizedBp.spokenTranscript
-          ? `- Reference Cadence Excerpt (rhythm reference ONLY — never copy words/topic): """${normalizedBp.spokenTranscript.slice(0, 900)}"""`
+        `VIRAL STRUCTURE TRANSFER SPEC (${structureContract.structureName} · archetype="${structureContract.structureArchetype}" · target=${durationForGeneration}s · ${minWords}–${maxWords} words${normalizedBp ? ` · depth=${normalizedBp.analysisDepth}` : ''} — STRUCTURE/PACING/MECHANICS ONLY, ZERO SOURCE TOPIC OR @HANDLE):`,
+        `- Premise Rule: ${stripQuotedSourcePhrases(structureContract.premiseRule) || structureContract.premiseRule}`,
+        `- Hook Mode (${hookResolution.mode.toUpperCase()}): ${stripQuotedSourcePhrases(structureContract.beat1HookRule) || structureContract.beat1HookRule}`,
+        hookResolution.mode === 'hook_bank' && hookResolution.promptInstruction
+          ? `- Selected Hook Bank Override: ${hookResolution.promptInstruction}`
           : '',
-        `- Reference Opening Hook:`,
-        `  * Mechanic: ${normalizedBp.hook.mechanicType}`,
-        `  * Opening Cadence: ${normalizedBp.hook.openingLine}`,
-        `  * Visual Hook: ${normalizedBp.hook.visualHook}`,
-        `  * First 3 Seconds Action: ${normalizedBp.hook.firstThreeSecondsAction}`,
-        `  * Why It Stops Scroll: ${normalizedBp.hook.whyItStopsScroll}`,
-        `- ORDERED BEAT SKELETON (FOLLOW BEAT-FOR-BEAT IN EXACT ORDER — MATCH PROPORTIONS & EMOTIONAL SHIFTS):`,
-        ...normalizedBp.beatSkeleton.map((b) => {
-          const targetBeatSec = Math.max(2, Math.round(b.durationRatio * durationForGeneration));
-          const targetBeatWords = Math.max(
-            5,
-            Math.round(b.wordRatio * ((minWords + maxWords) / 2))
-          );
-          return `  ${b.index}. [${b.label}] (~${targetBeatSec}s, ~${targetBeatWords} words, ratio ${Math.round(b.durationRatio * 100)}%) — Purpose: ${b.purpose} | Emotional Shift: ${b.emotionalShift}${
-            b.requiredCreatorSlot ? ` | Slot: ${b.requiredCreatorSlot}` : ''
-          }`;
+        `- ALIGNED ORDERED BEAT PLAN (${alignedBeatPlan.length} sequential beats summing cleanly to ${durationForGeneration}s / ~${targetMidWords} spoken words):`,
+        ...alignedBeatPlan.map((b, idx) => {
+          const wBudget = perBeatWordBudgets[idx] ?? 12;
+          return `  ${b.index}. "${b.label}" (${b.timeRange}, ~${wBudget} words) — Structural Job: ${stripQuotedSourcePhrases(b.structuralJob) || b.structuralJob} | Transition To Next: ${stripQuotedSourcePhrases(b.transitionToNext) || b.transitionToNext} | FORBIDDEN DRIFT: ${b.forbiddenDrift}`;
         }),
-        `- STORYTELLING & RETENTION ARCHITECTURE:`,
-        `  * Techniques: ${normalizedBp.storytellingAndRetention.techniques.join(' ; ') || 'Tight contrast & escalation'}`,
-        `  * Open Loops: ${normalizedBp.storytellingAndRetention.openLoops.join(' ; ') || 'Front-loaded curiosity tension resolved in payoff'}`,
-        `  * Pattern Interrupts: ${normalizedBp.storytellingAndRetention.patternInterrupts.join(' ; ') || 'Mid-beat angle/visual pivot'}`,
-        `  * Pacing Rhythm: ${normalizedBp.storytellingAndRetention.pacingRhythm}`,
-        `  * Tonal Register: ${normalizedBp.storytellingAndRetention.tonalRegister}`,
-        `- VISUAL GRAMMAR & PRODUCTION CUES (ADAPT TO CREATOR'S OWN GEAR):`,
-        `  * Framing & Balance: ${normalizedBp.visualGrammar.framingAndBalance}`,
-        `  * Cut Rhythm: ${normalizedBp.visualGrammar.cutRhythm}`,
-        `  * On-Screen Text Usage: ${normalizedBp.visualGrammar.onScreenTextUsage}`,
-        `  * Lighting & Environment: ${normalizedBp.visualGrammar.lightingAndEnvironment}`,
-        `  * Audio / SFX / Music Cues: ${normalizedBp.visualGrammar.audioSfxMusicCues}`,
-        `- CTA ARCHITECTURE:`,
-        `  * CTA Type: ${normalizedBp.cta.type}`,
-        `  * CTA Wording Pattern: ${normalizedBp.cta.wordingPattern}`,
+        normalizedBp
+          ? [
+              `- STORYTELLING & RETENTION ARCHITECTURE:`,
+              `  * Why Reference Worked: ${stripQuotedSourcePhrases(normalizedBp.whyItWorked) || normalizedBp.whyItWorked}`,
+              `  * Open Loops: ${normalizedBp.storytellingAndRetention.openLoops.map((l) => stripQuotedSourcePhrases(l) || l).join(' ; ') || 'Front-loaded curiosity loop closed cleanly in payoff'}`,
+              `  * Pattern Interrupts: ${normalizedBp.storytellingAndRetention.patternInterrupts.join(' ; ') || 'Mid-beat visual or cadence reset'}`,
+              `  * Pacing & Register: ${normalizedBp.storytellingAndRetention.pacingRhythm} | ${normalizedBp.storytellingAndRetention.tonalRegister}`,
+              `- VISUAL GRAMMAR & PRODUCTION CUES (ADAPT TO CREATOR'S OWN GEAR):`,
+              `  * Framing & Cut Rhythm: ${normalizedBp.visualGrammar.framingAndBalance} | ${normalizedBp.visualGrammar.cutRhythm}`,
+              `  * Text, Lighting & Audio: ${normalizedBp.visualGrammar.onScreenTextUsage} | ${normalizedBp.visualGrammar.lightingAndEnvironment} | ${normalizedBp.visualGrammar.audioSfxMusicCues}`,
+              `- CTA ARCHITECTURE:`,
+              `  * CTA Type: ${normalizedBp.cta.type} — ${normalizedBp.cta.wordingPattern}`,
+            ].join('\n')
+          : '',
         referenceReel?.creatorHandle
           ? `- FORBIDDEN LEAK TOKEN: Never write "@${referenceReel.creatorHandle.replace(/^@+/, '')}" or "${referenceReel.creatorHandle.replace(/^@+/, '')}" anywhere in title, hooks, spoken beats, or caption.`
           : '',
@@ -2767,6 +3036,51 @@ export function buildScriptGenerationPrompt(
         .filter(Boolean)
         .join('\n')
     : '';
+
+  const refBlueprintBlock =
+    !structureContract && normalizedBp
+      ? [
+          `FULL REFERENCE VIDEO BLUEPRINT (STRICT STRUCTURAL FIDELITY — DEPTH: ${normalizedBp.analysisDepth}; STRUCTURE/PACING/VISUAL GRAMMAR ONLY — NEVER COPY REFERENCE TOPIC, NOUNS, @HANDLE, OR CAPTION):`,
+          `- Why It Worked: ${normalizedBp.whyItWorked}`,
+          `- Reference Opening Hook:`,
+          `  * Mechanic: ${normalizedBp.hook.mechanicType}`,
+          `  * Opening Cadence: ${stripQuotedSourcePhrases(normalizedBp.hook.openingLine) || normalizedBp.hook.mechanicType}`,
+          `  * Visual Hook: ${normalizedBp.hook.visualHook}`,
+          `  * First 3 Seconds Action: ${normalizedBp.hook.firstThreeSecondsAction}`,
+          `  * Why It Stops Scroll: ${normalizedBp.hook.whyItStopsScroll}`,
+          `- ORDERED BEAT SKELETON (FOLLOW BEAT-FOR-BEAT IN EXACT ORDER — MATCH PROPORTIONS & EMOTIONAL SHIFTS):`,
+          ...normalizedBp.beatSkeleton.map((b) => {
+            const targetBeatSec = Math.max(2, Math.round(b.durationRatio * durationForGeneration));
+            const targetBeatWords = Math.max(
+              5,
+              Math.round(b.wordRatio * targetMidWords)
+            );
+            return `  ${b.index}. [${b.label}] (~${targetBeatSec}s, ~${targetBeatWords} words, ratio ${Math.round(b.durationRatio * 100)}%) — Purpose: ${b.purpose} | Emotional Shift: ${b.emotionalShift}${
+              b.requiredCreatorSlot ? ` | Slot: ${b.requiredCreatorSlot}` : ''
+            }`;
+          }),
+          `- STORYTELLING & RETENTION ARCHITECTURE:`,
+          `  * Techniques: ${normalizedBp.storytellingAndRetention.techniques.join(' ; ') || 'Tight contrast & escalation'}`,
+          `  * Open Loops: ${normalizedBp.storytellingAndRetention.openLoops.join(' ; ') || 'Front-loaded curiosity tension resolved in payoff'}`,
+          `  * Pattern Interrupts: ${normalizedBp.storytellingAndRetention.patternInterrupts.join(' ; ') || 'Mid-beat angle/visual pivot'}`,
+          `  * Pacing Rhythm: ${normalizedBp.storytellingAndRetention.pacingRhythm}`,
+          `  * Tonal Register: ${normalizedBp.storytellingAndRetention.tonalRegister}`,
+          `- VISUAL GRAMMAR & PRODUCTION CUES (ADAPT TO CREATOR'S OWN GEAR):`,
+          `  * Framing & Balance: ${normalizedBp.visualGrammar.framingAndBalance}`,
+          `  * Cut Rhythm: ${normalizedBp.visualGrammar.cutRhythm}`,
+          `  * On-Screen Text Usage: ${normalizedBp.visualGrammar.onScreenTextUsage}`,
+          `  * Lighting & Environment: ${normalizedBp.visualGrammar.lightingAndEnvironment}`,
+          `  * Audio / SFX / Music Cues: ${normalizedBp.visualGrammar.audioSfxMusicCues}`,
+          `- CTA ARCHITECTURE:`,
+          `  * CTA Type: ${normalizedBp.cta.type}`,
+          `  * CTA Wording Pattern: ${normalizedBp.cta.wordingPattern}`,
+          referenceReel?.creatorHandle
+            ? `- FORBIDDEN LEAK TOKEN: Never write "@${referenceReel.creatorHandle.replace(/^@+/, '')}" or "${referenceReel.creatorHandle.replace(/^@+/, '')}" anywhere in title, hooks, spoken beats, or caption.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : '';
 
   const polishDirectiveLines: string[] = [];
   if (resolvedAngleSpec && personalProof) {
@@ -2789,13 +3103,18 @@ export function buildScriptGenerationPrompt(
       `- MUST-INCLUDE DETAIL / LINE: Naturally weave this exact detail, line, gear, or moment into the spoken script or visual direction: "${cleanMustInclude}"`
     );
   }
+  const cleanRefCtaDirective = cleanText(referenceCtaDirective, 420);
+  if (cleanRefCtaDirective) {
+    polishDirectiveLines.push(`- ${cleanRefCtaDirective}`);
+  }
   const polishDirectiveBlock =
     polishDirectiveLines.length > 0
       ? `POLISH, STORY ENGINE & FOOTAGE DIRECTIVES (STRICTLY HONOR EVERY ITEM BELOW):\n${polishDirectiveLines.join('\n')}`
       : '';
+  const coldStartVoiceGuardBlock = buildColdStartSpokenVoiceGuard(hasSavedVoiceMemories);
 
   const beatCountDirective = structureContract
-    ? `Follow the ACTIVE STRUCTURE CONTRACT beatPlan (${structureContract.beatPlan.length} exact sequential beats in exact order), obeying beat1HookRule on Beat 1 and every beat's structuralJob & transitionToNext.`
+    ? `Follow the VIRAL STRUCTURE TRANSFER SPEC beat plan (${alignedBeatPlan.length} exact sequential beats in exact order), obeying the Beat 1 hook rule and every beat's structuralJob & transitionToNext.`
     : resolvedBlueprintStructure
       ? `Follow the PROVEN VIRAL SCRIPT BLUEPRINT ARCHITECTURE (${resolvedBlueprintStructure.beats.length} exact sequential beats in exact order), matching every beat's label and purpose.`
       : normalizedBp
@@ -2821,22 +3140,24 @@ ${extraDirection ? `- Extra Direction from Creator: ${extraDirection}` : ''}
 
 ${selectedConceptBlock}
 
-${hookResolution.promptInstruction}
+${structureContract ? '' : hookResolution.promptInstruction}
 
 ${polishDirectiveBlock}
+
+${coldStartVoiceGuardBlock}
 
 ${dynamicSectionLines.join('\n')}
 
 ${provenBlueprintBlock}
 
-${structureContractBlock}
+${unifiedTransferSpecBlock}
 
 ${refBlueprintBlock}
 
 STRICT WRITING, PACING & COMPLETENESS RULES:
 1. Spoken word budget: calibrate total spoken words across ALL beats combined to ${minWords}–${maxWords} words (~2.4 words/sec for ${durationForGeneration}s).
-2. Beats & Structural Fidelity: ${beatCountDirective} Integer startSec and endSec must start at 0 and sum cleanly to ${durationForGeneration}.
-3. Natural human voice: write word-for-word spokenText strictly in "${brainCtx.dna.contentOutputLanguage}" matching "${brainCtx.dna.toneOfVoice || 'direct conversational clarity'}". ZERO corporate/AI clichés ("In today's fast-paced world", "Let's dive in", "Game-changer", "Unlock", "Secret sauce").
+2. Beats & Structural Fidelity: ${beatCountDirective} Integer startSec and endSec must start at 0 and sum cleanly to ${durationForGeneration}. Always format clock references in valid M:SS (e.g., 1:19, NEVER 0:79).
+3. Natural human voice: write word-for-word spokenText strictly in "${brainCtx.dna.contentOutputLanguage}" matching "${brainCtx.dna.toneOfVoice || 'direct conversational clarity'}". ZERO corporate/AI clichés ("reinventing the wheel", "do the heavy lifting", "on autopilot", "doesn't lie", "In today's fast-paced world", "Let's dive in", "Game-changer", "Unlock", "Secret sauce").
 4. ZERO PLACEHOLDERS OR STUBS: Never write "[insert ...]", "[your ...]", "Rewrite your opening hook", "Core points from reference", "Tight 2-second cuts with crisp visual proof", "Save this breakdown for your next shoot", "Inspired by @", or duplicate episodeGoal verbatim inside any beat's spokenText.
 5. Every single beat MUST include concrete non-empty:
    - label (e.g. "Visual Hook", "Tension Setup", "Proof Beat", "Payoff & CTA")
@@ -3067,13 +3388,108 @@ function buildOnScreenTextFromSpoken(spokenText: string): string {
 export function applySurgicalRevisionToScript(
   rawRevisionAi: Record<string, unknown>,
   baseScript: GeneratedBriefScript,
-  targetDurationSec?: number
+  targetDurationSec?: number,
+  options?: {
+    isShotList?: boolean;
+    isHybridStoryboard?: boolean;
+    isSilent?: boolean;
+    audioMode?: CinematicAudioMode;
+    adaptFormatId?: VideoRadarFormatId;
+    formatInputs?: ExpressFormatInputs | null;
+  }
 ): GeneratedBriefScript {
   const revBeats = Array.isArray(rawRevisionAi.beats) ? rawRevisionAi.beats : [];
   const durationTarget =
     typeof targetDurationSec === 'number' && Number.isFinite(targetDurationSec) && targetDurationSec > 0
       ? Math.round(targetDurationSec)
       : baseScript.targetDurationSeconds || 35;
+
+  if (options?.isShotList) {
+    const cleanAudioMode = normalizeCinematicAudioMode(
+      options.audioMode ?? options.formatInputs?.audioMode
+    );
+    const enforceSilent =
+      typeof options.isSilent === 'boolean'
+        ? options.isSilent
+        : options.adaptFormatId
+          ? isSilentShotListMode(options.adaptFormatId, options.formatInputs)
+          : cleanAudioMode !== 'short_vo';
+
+    const updatedTimeline: TimelineBeat[] = baseScript.timeline.map((beat, idx) => {
+      const indexedMatch = revBeats.find(
+        (item) => Number(asRecord(item)?.index) === idx + 1
+      );
+      const patch = asRecord(indexedMatch ?? revBeats[idx]) || {};
+      const nextLabel = cleanText(patch.label ?? patch.section, 100) || beat.section;
+      const nextCamera =
+        cleanText(patch.cameraAndFraming ?? patch.camera_and_framing, 400) ||
+        beat.cameraAndFraming ||
+        beat.visualCue;
+      const nextAction =
+        cleanText(patch.actionAndLighting ?? patch.action_and_lighting, 400) ||
+        beat.actionAndLighting ||
+        '';
+      const nextVisual =
+        cleanText(patch.visualDirection ?? patch.visualCue, 400) ||
+        (nextCamera && nextAction ? `${nextCamera} — ${nextAction}`.slice(0, 400) : nextCamera || beat.visualCue);
+      const nextAudioCue =
+        cleanText(patch.audioOrCutCue ?? patch.audio_or_cut_cue, 260) || beat.audioOrCutCue || '';
+      const nextOnScreen =
+        patch.onScreenText !== undefined
+          ? cleanText(patch.onScreenText, 140)
+          : beat.onScreenText || '';
+      const nextNotes =
+        cleanText(patch.notesOrDeliverable ?? patch.notes_or_deliverable, 320) ||
+        beat.notesOrDeliverable ||
+        '';
+      const nextDelivery =
+        cleanText(patch.deliveryNote ?? patch.delivery_note, 320) || beat.deliveryNote || '';
+      const nextSpoken = enforceSilent
+        ? ''
+        : cleanText(patch.spokenText ?? patch.spokenScript, 600) || beat.spokenScript;
+
+      return {
+        ...beat,
+        section: nextLabel,
+        cameraAndFraming: nextCamera,
+        actionAndLighting: nextAction,
+        visualCue: nextVisual,
+        audioOrCutCue: nextAudioCue,
+        onScreenText: nextOnScreen,
+        notesOrDeliverable: nextNotes,
+        deliveryNote: nextDelivery,
+        spokenScript: nextSpoken,
+      };
+    });
+
+    const updatedFullSpoken = updatedTimeline
+      .map((b) => b.spokenScript)
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    const updatedSections: ScriptSectionItem[] = updatedTimeline.map((b) => ({
+      label: b.section,
+      timecode: b.timeSegment,
+      spoken_line: b.spokenScript,
+      visual_cue: b.visualCue,
+      delivery_note: b.deliveryNote,
+      ...(b.referenceBeatLabel ? { referenceBeatLabel: b.referenceBeatLabel } : {}),
+    }));
+    const updatedAudioDirection =
+      updatedTimeline
+        .map((b) => b.audioOrCutCue)
+        .filter(Boolean)
+        .slice(0, 4)
+        .join(' · ') || baseScript.audioDirection;
+
+    return {
+      ...baseScript,
+      timeline: updatedTimeline,
+      sections: updatedSections,
+      full_spoken_script: updatedFullSpoken,
+      audioDirection: updatedAudioDirection,
+    };
+  }
 
   const updatedTimelineRaw: TimelineBeat[] = baseScript.timeline.map((beat, idx) => {
     const indexedMatch = revBeats.find(
@@ -3083,7 +3499,28 @@ export function applySurgicalRevisionToScript(
     const nextSpoken = cleanText(patch.spokenText ?? patch.spokenScript, 1500) || beat.spokenScript;
     const spokenChanged =
       normalizePhraseForMatch(nextSpoken) !== normalizePhraseForMatch(beat.spokenScript);
-    const nextVisual = cleanText(patch.visualDirection ?? patch.visualCue, 400) || beat.visualCue;
+
+    const nextCamera = options?.isHybridStoryboard
+      ? cleanText(patch.cameraAndFraming ?? patch.camera_and_framing, 400) ||
+        beat.cameraAndFraming ||
+        beat.visualCue
+      : beat.cameraAndFraming;
+    const nextAction = options?.isHybridStoryboard
+      ? cleanText(patch.actionAndLighting ?? patch.action_and_lighting, 400) ||
+        beat.actionAndLighting ||
+        ''
+      : beat.actionAndLighting;
+    const nextNotes = options?.isHybridStoryboard
+      ? cleanText(patch.notesOrDeliverable ?? patch.notes_or_deliverable, 320) ||
+        beat.notesOrDeliverable ||
+        ''
+      : beat.notesOrDeliverable;
+
+    const nextVisual =
+      cleanText(patch.visualDirection ?? patch.visualCue, 400) ||
+      (options?.isHybridStoryboard && (nextCamera || nextAction)
+        ? [nextCamera, nextAction].filter(Boolean).join(' — ').slice(0, 400)
+        : beat.visualCue);
 
     const rawNextDelivery = cleanText(patch.deliveryNote ?? patch.delivery_note, 320) || beat.deliveryNote || '';
     const nextDeliveryNote = reconcileStaleCueQuotes(rawNextDelivery, nextSpoken);
@@ -3107,6 +3544,14 @@ export function applySurgicalRevisionToScript(
 
     return {
       ...beat,
+      ...(options?.isHybridStoryboard
+        ? {
+            section: cleanText(patch.label ?? patch.section, 100) || beat.section,
+            cameraAndFraming: nextCamera,
+            actionAndLighting: nextAction,
+            notesOrDeliverable: nextNotes,
+          }
+        : {}),
       spokenScript: nextSpoken,
       visualCue: nextVisual,
       deliveryNote: nextDeliveryNote,
@@ -3141,14 +3586,14 @@ export function applySurgicalRevisionToScript(
 
   const updatedBeat1Hook = updatedTimeline[0]?.onScreenText || baseScript.activeOnScreenHook;
 
-  return {
+  return normalizeScriptClockTimestamps({
     ...baseScript,
     timeline: updatedTimeline,
     sections: updatedSections,
     full_spoken_script: updatedFullSpoken,
     audioDirection: updatedAudioDirection,
     activeOnScreenHook: updatedBeat1Hook,
-  };
+  });
 }
 
 function normalizeAndPackScriptFromAi(params: {
@@ -3176,6 +3621,8 @@ function normalizeAndPackScriptFromAi(params: {
   mustIncludeLine?: string;
   structureArchetype?: string;
   appliedRuleIds?: string[];
+  adaptFormatId?: VideoRadarFormatId;
+  formatInputs?: ExpressFormatInputs;
 }): GeneratedBriefScript {
   const {
     rawAi,
@@ -3202,6 +3649,8 @@ function normalizeAndPackScriptFromAi(params: {
     mustIncludeLine,
     structureArchetype,
     appliedRuleIds,
+    adaptFormatId,
+    formatInputs,
   } = params;
 
   const durationForGeneration =
@@ -3214,7 +3663,17 @@ function normalizeAndPackScriptFromAi(params: {
   const nowIso = new Date().toISOString();
   const scriptId = `script-brief-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
   const subjectText = extractAnswerString(answers, 'subject');
-  const resolvedFormats = mapShootStyleToFormats(shootStyle);
+  const isDeepVisual = isDeepVisualAdaptFormatId(adaptFormatId);
+  const deliverableType = resolveFormatDeliverableType(adaptFormatId, formatInputs);
+  const isShotList = deliverableType === 'shot_list';
+  const isHybridStoryboard = isDeepVisual && !isShotList;
+  const isSilent = isSilentShotListMode(adaptFormatId, formatInputs);
+  const resolvedAudioMode = normalizeCinematicAudioMode(formatInputs?.audioMode);
+  const resolvedFormats = mapShootStyleToFormats(shootStyle, {
+    adaptFormatId,
+    audioMode: resolvedAudioMode,
+    formatInputs,
+  });
 
   const normalizedBlueprint =
     mode === 'adapt_reference' && referenceBlueprint
@@ -3222,9 +3681,10 @@ function normalizeAndPackScriptFromAi(params: {
       : null;
 
   const title = cleanText(rawAi.title, 120) || subjectText.slice(0, 90);
-  const subtitle =
-    cleanText(rawAi.subtitle, 160) ||
-    `${brainCtx.dna.primaryNiche || 'Creator'} · ${durationForGeneration}s Brief`;
+  const subtitle = sanitizeScriptSubtitle(
+    rawAi.subtitle,
+    `${brainCtx.dna.primaryNiche || 'Creator'} · ${durationForGeneration}s Brief`
+  );
   const episodeGoal = cleanText(rawAi.episodeGoal ?? rawAi.goal, 400);
 
   const rawSetup = asRecord(rawAi.studioSetup) || {};
@@ -3278,55 +3738,154 @@ function normalizeAndPackScriptFromAi(params: {
         ? rawAi.sections
         : [];
 
-  // Normalize contiguous word-proportional timestamps summing cleanly to durationForGeneration
-  const clampedCount = Math.max(1, Math.min(8, rawBeats.length));
+  // Normalize contiguous timestamps: visual cut windows for shot lists, word-proportional for spoken scripts
+  const maxBeatsAllowed = isShotList ? 12 : 8;
+  const clampedCount = Math.max(1, Math.min(maxBeatsAllowed, rawBeats.length));
   const slicedRawBeats = rawBeats.slice(0, clampedCount).map((item) => asRecord(item) || {});
-  const beatSpokenWords = slicedRawBeats.map((rec) =>
-    countSpokenWords(cleanText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 1500))
-  );
-  const proportionalWindows = allocateWordProportionalDurations(
-    beatSpokenWords,
-    durationForGeneration
-  );
+  const refNormBreakdown = normalizeReelAiBreakdown(referenceReel?.aiBreakdown);
+  const refCutCadenceSec = refNormBreakdown?.visualBlueprint?.cutCadenceSec ?? null;
 
-  const timeline: TimelineBeat[] = slicedRawBeats.map((rec, idx) => {
-    const win = proportionalWindows[idx];
-    const startSec = win?.startSec ?? 0;
-    const endSec = win?.endSec ?? durationForGeneration;
+  const timeline: TimelineBeat[] = isShotList
+    ? (() => {
+        const visualWindows = allocateVisualCutTimestamps(
+          slicedRawBeats,
+          durationForGeneration,
+          refCutCadenceSec
+        );
+        return slicedRawBeats.map((rec, idx) => {
+          const win = visualWindows[idx];
+          const section =
+            cleanText(rec.label ?? rec.section, 100) ||
+            `Shot ${String(idx + 1).padStart(2, '0')}`;
+          const referenceBeatLabel =
+            cleanText(rec.referenceBeatLabel, 80) ||
+            normalizedBlueprint?.beatSkeleton[idx]?.label ||
+            undefined;
+          const cameraAndFraming = cleanText(
+            rec.cameraAndFraming ?? rec.camera_and_framing ?? rec.visualDirection ?? rec.visualCue,
+            400
+          );
+          const actionAndLighting = cleanText(
+            rec.actionAndLighting ?? rec.action_and_lighting,
+            400
+          );
+          const rawVisualDirection = cleanText(
+            rec.visualDirection ?? rec.visualCue ?? rec.visual_cue,
+            400
+          );
+          const visualCue =
+            rawVisualDirection ||
+            [cameraAndFraming, actionAndLighting].filter(Boolean).join(' — ').slice(0, 400);
+          const audioOrCutCue = cleanText(rec.audioOrCutCue, 260);
+          const notesOrDeliverable = cleanText(
+            rec.notesOrDeliverable ?? rec.notes_or_deliverable,
+            320
+          );
+          const deliveryNote = cleanText(rec.deliveryNote ?? rec.delivery_note, 320);
+          const rawOnScreen = cleanText(rec.onScreenText, 140);
+          const beatOnScreenText =
+            adaptFormatId === 'cinematic_broll' && resolvedAudioMode === 'music_sfx'
+              ? rawOnScreen
+              : rawOnScreen ||
+                (idx === 0 &&
+                ((adaptFormatId === 'cinematic_broll' && resolvedAudioMode === 'minimal_text') ||
+                  adaptFormatId === 'before_after' ||
+                  adaptFormatId === 'pov_day_in_life')
+                  ? activeOnScreenHook
+                  : '');
+          const spokenScript = isSilent
+            ? ''
+            : cleanText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 600);
 
-    const section = cleanText(rec.label ?? rec.section, 80) || `Beat ${idx + 1}`;
-    const referenceBeatLabel =
-      cleanText(rec.referenceBeatLabel, 80) ||
-      normalizedBlueprint?.beatSkeleton[idx]?.label ||
-      undefined;
-    const spokenScript = cleanText(
-      rec.spokenText ?? rec.spokenScript ?? rec.spoken_line,
-      1500
-    );
-    const deliveryNote = cleanText(rec.deliveryNote ?? rec.delivery_note, 320);
-    const visualCue = cleanText(
-      rec.visualDirection ?? rec.visualCue ?? rec.visual_cue,
-      400
-    );
-    const audioOrCutCue = cleanText(rec.audioOrCutCue, 240);
-    const beatOnScreenText =
-      idx === 0
-        ? activeOnScreenHook || cleanText(rec.onScreenText, 120)
-        : cleanText(rec.onScreenText, 120);
+          return {
+            id: `${scriptId}-beat-${idx + 1}`,
+            timeSegment: win?.timeSegment || formatTimeSegment(0, durationForGeneration),
+            section,
+            visualCue,
+            cameraAndFraming,
+            actionAndLighting,
+            notesOrDeliverable,
+            onScreenText: beatOnScreenText,
+            spokenScript,
+            targetDurationSeconds: Math.max(1, Math.round(win?.durationSec ?? 3)),
+            deliveryNote,
+            audioOrCutCue,
+            ...(referenceBeatLabel ? { referenceBeatLabel } : {}),
+          };
+        });
+      })()
+    : (() => {
+        const beatSpokenWords = slicedRawBeats.map((rec) =>
+          countSpokenWords(cleanText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 1500))
+        );
+        const proportionalWindows = allocateWordProportionalDurations(
+          beatSpokenWords,
+          durationForGeneration
+        );
 
-    return {
-      id: `${scriptId}-beat-${idx + 1}`,
-      timeSegment: formatTimeSegment(startSec, endSec),
-      section,
-      visualCue,
-      onScreenText: beatOnScreenText,
-      spokenScript,
-      targetDurationSeconds: Math.max(1, endSec - startSec),
-      deliveryNote,
-      audioOrCutCue,
-      ...(referenceBeatLabel ? { referenceBeatLabel } : {}),
-    };
-  });
+        return slicedRawBeats.map((rec, idx) => {
+          const win = proportionalWindows[idx];
+          const startSec = win?.startSec ?? 0;
+          const endSec = win?.endSec ?? durationForGeneration;
+
+          const section = cleanText(rec.label ?? rec.section, 100) || `Beat ${idx + 1}`;
+          const referenceBeatLabel =
+            cleanText(rec.referenceBeatLabel, 80) ||
+            normalizedBlueprint?.beatSkeleton[idx]?.label ||
+            undefined;
+          const spokenScript = cleanText(
+            rec.spokenText ?? rec.spokenScript ?? rec.spoken_line,
+            1500
+          );
+          const deliveryNote = cleanText(rec.deliveryNote ?? rec.delivery_note, 320);
+          const cameraAndFraming = isHybridStoryboard
+            ? cleanText(
+                rec.cameraAndFraming ?? rec.camera_and_framing ?? rec.visualDirection ?? rec.visualCue,
+                400
+              )
+            : '';
+          const actionAndLighting = isHybridStoryboard
+            ? cleanText(rec.actionAndLighting ?? rec.action_and_lighting, 400)
+            : '';
+          const notesOrDeliverable = isHybridStoryboard
+            ? cleanText(rec.notesOrDeliverable ?? rec.notes_or_deliverable, 320)
+            : '';
+          const rawVisualCue = cleanText(
+            rec.visualDirection ?? rec.visualCue ?? rec.visual_cue,
+            400
+          );
+          const visualCue =
+            rawVisualCue ||
+            (isHybridStoryboard
+              ? [cameraAndFraming, actionAndLighting].filter(Boolean).join(' — ').slice(0, 400)
+              : '');
+          const audioOrCutCue = cleanText(rec.audioOrCutCue, 260);
+          const beatOnScreenText =
+            idx === 0
+              ? activeOnScreenHook || cleanText(rec.onScreenText, 120)
+              : cleanText(rec.onScreenText, 120);
+
+          return {
+            id: `${scriptId}-beat-${idx + 1}`,
+            timeSegment: formatTimeSegment(startSec, endSec),
+            section,
+            visualCue,
+            ...(isHybridStoryboard
+              ? {
+                  cameraAndFraming,
+                  actionAndLighting,
+                  notesOrDeliverable,
+                }
+              : {}),
+            onScreenText: beatOnScreenText,
+            spokenScript,
+            targetDurationSeconds: Math.max(1, endSec - startSec),
+            deliveryNote,
+            audioOrCutCue,
+            ...(referenceBeatLabel ? { referenceBeatLabel } : {}),
+          };
+        });
+      })();
 
   const sections: ScriptSectionItem[] = timeline.map((beat) => ({
     label: beat.section,
@@ -3396,17 +3955,28 @@ function normalizeAndPackScriptFromAi(params: {
     ...(footageReality ? { footageReality } : {}),
     ...(difficultyLevel ? { difficultyLevel } : {}),
     ...(mustIncludeLine ? { mustIncludeLine } : {}),
+    ...(adaptFormatId ? { adaptFormatId } : {}),
+    ...(formatInputs ? { formatInputs } : {}),
     generatedAt: nowIso,
   };
 
-  const resolvedStructureArchetype = inferStructureArchetype({
-    structureArchetype,
-    topic: subjectText,
-    title,
-    category: brainCtx.dna.primaryNiche,
-    format: resolvedFormats.productionFormat,
-    templateId: storyAngleKey,
-  });
+  const resolvedStructureArchetype =
+    adaptFormatId === 'cinematic_broll'
+      ? 'cinematic_visual_montage'
+      : adaptFormatId === 'voiceover_broll'
+        ? 'voiceover_broll_essay'
+        : adaptFormatId === 'before_after'
+          ? 'before_after_transformation'
+          : adaptFormatId === 'pov_day_in_life'
+            ? 'pov_day_in_life_vlog'
+            : inferStructureArchetype({
+                structureArchetype,
+                topic: subjectText,
+                title,
+                category: brainCtx.dna.primaryNiche,
+                format: resolvedFormats.productionFormat,
+                templateId: storyAngleKey,
+              });
 
   const initialAiBeatsSnapshot = timeline.map((b, idx) => ({
     id: b.id,
@@ -3417,7 +3987,7 @@ function normalizeAndPackScriptFromAi(params: {
     visualCue: b.visualCue,
   }));
 
-  return {
+  const packedScript: GeneratedBriefScript = {
     id: scriptId,
     dayNumber: 1,
     seriesTotal: 30,
@@ -3453,6 +4023,9 @@ function normalizeAndPackScriptFromAi(params: {
     structureArchetype: resolvedStructureArchetype,
     ...(appliedRuleIds && appliedRuleIds.length > 0 ? { appliedRuleIds } : {}),
   };
+
+  // Preserve visual cut timestamps intact for shot_list deliverables; only run spoken-word clock normalizer for spoken scripts
+  return isShotList ? packedScript : normalizeScriptClockTimestamps(packedScript);
 }
 
 export async function generateScriptFromBrief(
@@ -3584,7 +4157,10 @@ export async function generateScriptFromBrief(
             userId,
             profileId,
             structureArchetype: resolvedArchetype,
-            format: mapShootStyleToFormats(shootStyle).productionFormat,
+            format: mapShootStyleToFormats(shootStyle, {
+              adaptFormatId: params.adaptFormatId,
+              formatInputs: params.formatInputs,
+            }).productionFormat,
             trackRetrieval: true,
           })
     ).catch(() => null),
@@ -3597,102 +4173,157 @@ export async function generateScriptFromBrief(
     ).catch(() => [] as EpisodicMemoryRow[]),
   ]);
 
-  const staticBasePrompt = buildScriptGenerationPrompt({
-    brainCtx,
-    mode: params.mode,
-    referenceReel: params.referenceReel,
-    referenceBlueprint: normalizedBlueprint,
-    blueprintId: params.blueprintId,
-    blueprintStructure: params.blueprintStructure,
-    structureContract: activeStructureContract,
-    answers: params.answers,
-    hookResolution,
-    dynamicQuestions: sanitizedDynamicQuestions,
-    dynamicAnswers: cleanDynamicAnswers,
-    targetDurationSec,
-    effectiveDurationSec: durationForGeneration,
-    shootStyle,
-    extraDirection,
-    storyAngleKey: resolvedStoryAngleKey,
-    storyAngleLabel: resolvedStoryAngleLabel,
-    storyAngleAnswer: resolvedStoryAngleAnswer,
-    endingStyle: resolvedEndingStyle,
-    deliveryTone: resolvedDeliveryTone,
-    footageReality: resolvedFootageReality,
-    difficultyLevel: resolvedDifficultyLevel,
-    mustIncludeLine: resolvedMustIncludeLine,
-    selectedConcept: params.selectedConcept || null,
-    conceptRefinementNote: cleanText(params.conceptRefinementNote || '', 320) || undefined,
-  });
+  const hasSavedVoiceMemories =
+    (Array.isArray(learningCtx?.goldenExemplars) && learningCtx.goldenExemplars.length > 0) ||
+    (Array.isArray(learningCtx?.learnedRules) && learningCtx.learnedRules.length > 0) ||
+    (Array.isArray(brainCtx.voicePlaybookRules) && brainCtx.voicePlaybookRules.length > 0) ||
+    (Array.isArray(brainCtx.episodicMemories) &&
+      brainCtx.episodicMemories.some(
+        (m) => m.category === 'golden_exemplar' || m.category === 'voice_rule'
+      ));
+
+  const isDeepVisual = isDeepVisualAdaptFormatId(params.adaptFormatId);
+  const resolvedDeliverableType = resolveFormatDeliverableType(
+    params.adaptFormatId,
+    params.formatInputs
+  );
+  const isShotList = resolvedDeliverableType === 'shot_list';
+  const isHybridStoryboard = isDeepVisual && !isShotList;
+  const isSilent = isSilentShotListMode(params.adaptFormatId, params.formatInputs);
+  const resolvedAudioMode = normalizeCinematicAudioMode(params.formatInputs?.audioMode);
+  const refVisualBlueprint =
+    normalizeReelAiBreakdown(params.referenceReel?.aiBreakdown)?.visualBlueprint ?? null;
+
+  const staticBasePrompt =
+    isDeepVisual && params.adaptFormatId
+      ? buildDeepFormatStage1Prompt({
+          adaptFormatId: params.adaptFormatId,
+          brainCtx,
+          rawCreatorDna: creatorDnaInput,
+          referenceReel: params.referenceReel,
+          visualBlueprint: refVisualBlueprint,
+          structureContract: activeStructureContract,
+          primaryInput:
+            cleanText(
+              params.formatInputs?.primaryInput || params.formatInputs?.sceneSubjectLocation || '',
+              1000
+            ) || subject,
+          secondaryInput:
+            cleanText(
+              params.formatInputs?.secondaryInput || params.formatInputs?.moodOrStoryBeat || '',
+              1200
+            ) ||
+            resolvedStoryAngleAnswer ||
+            undefined,
+          formatInputs: params.formatInputs,
+          shootStyle,
+          targetDurationSec: durationForGeneration,
+          videoGoal,
+          referenceCtaDirective: params.referenceCtaDirective,
+        })
+      : buildScriptGenerationPrompt({
+          brainCtx,
+          mode: params.mode,
+          referenceReel: params.referenceReel,
+          referenceBlueprint: normalizedBlueprint,
+          blueprintId: params.blueprintId,
+          blueprintStructure: params.blueprintStructure,
+          structureContract: activeStructureContract,
+          answers: params.answers,
+          hookResolution,
+          dynamicQuestions: sanitizedDynamicQuestions,
+          dynamicAnswers: cleanDynamicAnswers,
+          targetDurationSec,
+          effectiveDurationSec: durationForGeneration,
+          shootStyle,
+          extraDirection,
+          storyAngleKey: resolvedStoryAngleKey,
+          storyAngleLabel: resolvedStoryAngleLabel,
+          storyAngleAnswer: resolvedStoryAngleAnswer,
+          endingStyle: resolvedEndingStyle,
+          deliveryTone: resolvedDeliveryTone,
+          footageReality: resolvedFootageReality,
+          difficultyLevel: resolvedDifficultyLevel,
+          mustIncludeLine: resolvedMustIncludeLine,
+          selectedConcept: params.selectedConcept || null,
+          conceptRefinementNote: cleanText(params.conceptRefinementNote || '', 320) || undefined,
+          hasSavedVoiceMemories,
+          referenceCtaDirective: params.referenceCtaDirective,
+        });
 
   const perfRulesBlock = formatPerformanceRulesPromptBlock(perfRules, 5);
   // Strictly append Hand 4B performance rules & dynamic AI Playbook AFTER the static prefix-cached prompt head
-  const dynamicSuffixes = [perfRulesBlock, learningCtx?.promptBlock]
-    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
+  const dynamicSuffixes = isShotList
+    ? [perfRulesBlock].filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    : [perfRulesBlock, learningCtx?.promptBlock].filter(
+        (s): s is string => typeof s === 'string' && s.trim().length > 0
+      );
   const basePrompt =
     dynamicSuffixes.length > 0
       ? `${staticBasePrompt}\n\n${dynamicSuffixes.join('\n\n')}`
       : staticBasePrompt;
 
-  const responseSchema: Record<string, unknown> = {
-    type: Type.OBJECT,
-    properties: {
-      title: { type: Type.STRING },
-      subtitle: { type: Type.STRING },
-      episodeGoal: { type: Type.STRING },
-      audioDirection: { type: Type.STRING },
-      studioSetup: {
+  const responseSchema: Record<string, unknown> = isDeepVisual
+    ? CINEMATIC_SHOT_LIST_RESPONSE_SCHEMA
+    : {
         type: Type.OBJECT,
         properties: {
-          framingLighting: { type: Type.STRING },
-          bRollNeeded: { type: Type.STRING },
-        },
-        required: ['framingLighting', 'bRollNeeded'],
-      },
-      activeOnScreenHook: { type: Type.STRING },
-      hookAlternatives: {
-        type: Type.ARRAY,
-        items: { type: Type.STRING },
-      },
-      beats: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            label: { type: Type.STRING },
-            referenceBeatLabel: { type: Type.STRING },
-            startSec: { type: Type.INTEGER },
-            endSec: { type: Type.INTEGER },
-            spokenText: { type: Type.STRING },
-            deliveryNote: { type: Type.STRING },
-            visualDirection: { type: Type.STRING },
-            audioOrCutCue: { type: Type.STRING },
-            onScreenText: { type: Type.STRING },
+          title: { type: Type.STRING },
+          subtitle: { type: Type.STRING },
+          episodeGoal: { type: Type.STRING },
+          audioDirection: { type: Type.STRING },
+          studioSetup: {
+            type: Type.OBJECT,
+            properties: {
+              framingLighting: { type: Type.STRING },
+              bRollNeeded: { type: Type.STRING },
+            },
+            required: ['framingLighting', 'bRollNeeded'],
           },
-          required: [
-            'label',
-            'startSec',
-            'endSec',
-            'spokenText',
-            'deliveryNote',
-            'visualDirection',
-            'audioOrCutCue',
-            'onScreenText',
-          ],
+          activeOnScreenHook: { type: Type.STRING },
+          hookAlternatives: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          beats: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                label: { type: Type.STRING },
+                referenceBeatLabel: { type: Type.STRING },
+                startSec: { type: Type.INTEGER },
+                endSec: { type: Type.INTEGER },
+                spokenText: { type: Type.STRING },
+                deliveryNote: { type: Type.STRING },
+                visualDirection: { type: Type.STRING },
+                audioOrCutCue: { type: Type.STRING },
+                onScreenText: { type: Type.STRING },
+              },
+              required: [
+                'label',
+                'startSec',
+                'endSec',
+                'spokenText',
+                'deliveryNote',
+                'visualDirection',
+                'audioOrCutCue',
+                'onScreenText',
+              ],
+            },
+          },
+          socialCaption: { type: Type.STRING },
         },
-      },
-      socialCaption: { type: Type.STRING },
-    },
-    required: [
-      'title',
-      'episodeGoal',
-      'studioSetup',
-      'activeOnScreenHook',
-      'hookAlternatives',
-      'beats',
-      'socialCaption',
-    ],
-  };
+        required: [
+          'title',
+          'episodeGoal',
+          'studioSetup',
+          'activeOnScreenHook',
+          'hookAlternatives',
+          'beats',
+          'socialCaption',
+        ],
+      };
 
   const routeDeadlineMs = Date.now() + SCRIPT_GENERATE_ROUTE_BUDGET_MS;
 
@@ -3730,15 +4361,27 @@ export async function generateScriptFromBrief(
     mustIncludeLine: resolvedMustIncludeLine,
     structureArchetype: resolvedArchetype,
     appliedRuleIds: learningCtx?.appliedRuleIds || [],
+    adaptFormatId: params.adaptFormatId,
+    formatInputs: params.formatInputs,
   });
 
-  let validation = validateGeneratedScriptOutput({
-    script: candidateScript as unknown as Record<string, unknown>,
-    mode: params.mode,
-    referenceReel: params.referenceReel,
-    answers: params.answers,
-    tabooWords: brainCtx.dna.tabooWords,
-  });
+  const validateCandidate = (scriptObj: GeneratedBriefScript) =>
+    isDeepVisual && params.adaptFormatId
+      ? validateDeepFormatOutput({
+          adaptFormatId: params.adaptFormatId,
+          script: scriptObj as unknown as Record<string, unknown>,
+          formatInputs: params.formatInputs,
+          tabooWords: brainCtx.dna.tabooWords,
+        })
+      : validateGeneratedScriptOutput({
+          script: scriptObj as unknown as Record<string, unknown>,
+          mode: params.mode,
+          referenceReel: params.referenceReel,
+          answers: params.answers,
+          tabooWords: brainCtx.dna.tabooWords,
+        });
+
+  let validation = validateCandidate(candidateScript);
 
   let retriedForValidation = false;
 
@@ -3759,10 +4402,18 @@ ${JSON.stringify({
   beats: candidateScript.timeline.map((b) => ({
     label: b.section,
     referenceBeatLabel: b.referenceBeatLabel,
+    ...(isDeepVisual
+      ? {
+          cameraAndFraming: b.cameraAndFraming,
+          actionAndLighting: b.actionAndLighting,
+          notesOrDeliverable: b.notesOrDeliverable,
+        }
+      : {}),
     spokenText: b.spokenScript,
     deliveryNote: b.deliveryNote,
     visualDirection: b.visualCue,
     audioOrCutCue: b.audioOrCutCue,
+    onScreenText: b.onScreenText,
   })),
   socialCaption: candidateScript.caption,
 })}`;
@@ -3809,15 +4460,11 @@ ${JSON.stringify({
       mustIncludeLine: resolvedMustIncludeLine,
       structureArchetype: resolvedArchetype,
       appliedRuleIds: learningCtx?.appliedRuleIds || [],
+      adaptFormatId: params.adaptFormatId,
+      formatInputs: params.formatInputs,
     });
 
-    validation = validateGeneratedScriptOutput({
-      script: candidateScript as unknown as Record<string, unknown>,
-      mode: params.mode,
-      referenceReel: params.referenceReel,
-      answers: params.answers,
-      tabooWords: brainCtx.dna.tabooWords,
-    });
+    validation = validateCandidate(candidateScript);
 
     if (!validation.valid) {
       const err = new Error(
@@ -3830,6 +4477,9 @@ ${JSON.stringify({
   }
 
   // Bounded Stage 2 -> max-1 Stage 3 surgical revision -> score-gate rollback
+  const targetCtaType =
+    normalizedBlueprint?.cta?.type ||
+    (resolvedEndingStyle ? String(resolvedEndingStyle) : null);
   const criticOutcome = await runCriticAndBoundedRevisionGate(
     {
       stage1Script: candidateScript,
@@ -3838,25 +4488,42 @@ ${JSON.stringify({
       tabooWords: brainCtx.dna.tabooWords,
       toneOfVoice: brainCtx.dna.toneOfVoice,
       creatorNiche: brainCtx.dna.primaryNiche,
+      targetCtaType,
+      adaptFormatId: params.adaptFormatId,
+      formatInputs: params.formatInputs,
+      deliverableType: isDeepVisual ? resolvedDeliverableType : undefined,
+      audioMode: isDeepVisual ? resolvedAudioMode : undefined,
+      visualBlueprint: isDeepVisual ? refVisualBlueprint : undefined,
       remainingRouteBudgetMs: Math.max(0, routeDeadlineMs - Date.now()),
       applySurgicalRevisionToScript: (rawRevisionAi, baseScript) =>
-        applySurgicalRevisionToScript(rawRevisionAi, baseScript, durationForGeneration),
-      validateRevisedScript: (candidate) =>
-        validateGeneratedScriptOutput({
-          script: candidate as unknown as Record<string, unknown>,
-          mode: params.mode,
-          referenceReel: params.referenceReel,
-          answers: params.answers,
-          tabooWords: brainCtx.dna.tabooWords,
-        }).valid,
+        applySurgicalRevisionToScript(rawRevisionAi, baseScript, durationForGeneration, {
+          isShotList,
+          isHybridStoryboard,
+          isSilent,
+          audioMode: resolvedAudioMode,
+          adaptFormatId: params.adaptFormatId,
+          formatInputs: params.formatInputs,
+        }),
+      validateRevisedScript: (candidate) => validateCandidate(candidate).valid,
     },
     deps.criticDeps
   );
 
+  const finalArchetype =
+    params.adaptFormatId === 'cinematic_broll'
+      ? 'cinematic_visual_montage'
+      : params.adaptFormatId === 'voiceover_broll'
+        ? 'voiceover_broll_essay'
+        : params.adaptFormatId === 'before_after'
+          ? 'before_after_transformation'
+          : params.adaptFormatId === 'pov_day_in_life'
+            ? 'pov_day_in_life_vlog'
+            : resolvedArchetype;
+
   const finalCandidate: GeneratedBriefScript = {
     ...criticOutcome.finalScript,
     ...(activeStructureContract ? { structureContract: activeStructureContract } : {}),
-    structureArchetype: resolvedArchetype,
+    structureArchetype: finalArchetype,
     qualityAudit: criticOutcome.qualityAudit,
     initialAiBeatsSnapshot: criticOutcome.finalScript.timeline.map((b, idx) => ({
       id: b.id,
@@ -3876,7 +4543,9 @@ ${JSON.stringify({
       ...(params.conceptRefinementNote
         ? { conceptRefinementNote: cleanText(params.conceptRefinementNote, 320) }
         : {}),
-      structureArchetype: resolvedArchetype,
+      ...(params.adaptFormatId ? { adaptFormatId: params.adaptFormatId } : {}),
+      ...(params.formatInputs ? { formatInputs: params.formatInputs } : {}),
+      structureArchetype: finalArchetype,
     },
   };
 
@@ -3934,6 +4603,7 @@ export function buildScriptConceptsPrompt(
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
     skipPerformanceRules: true,
     skipVoicePlaybookRules: true,
+    structuredJsonMode: true,
   });
 
   const normalizedBp =
@@ -4843,6 +5513,8 @@ export interface GenerateExpressAdaptedScriptParams {
   deliveryFormat?: string;
   videoGoal?: string;
   creatorDna?: Record<string, unknown> | null;
+  adaptFormatId?: VideoRadarFormatId;
+  formatInputs?: ExpressFormatInputs;
 }
 
 export interface GenerateExpressAdaptedScriptResult extends GenerateScriptFromBriefResult {
@@ -4916,18 +5588,72 @@ function buildDeterministicExpressBlueprint(params: {
         ];
 
   const hookMechanic =
-    cleanText(normBd?.hookMechanics, 200) ||
+    cleanText(stripQuotedSourcePhrases(normBd?.hookMechanics || ''), 200) ||
     cleanText(contract.beat1HookRule, 200) ||
     'Lead immediately with high-contrast opening tension.';
   const whyItWorked =
-    cleanText(normBd?.whyItOutperformed, 360) ||
+    cleanText(stripQuotedSourcePhrases(normBd?.whyItOutperformed || ''), 360) ||
     cleanText(contract.premiseRule, 280) ||
     'Clear opening tension paired with tight beat-by-beat progression.';
   const visualStyle = cleanText(normBd?.visualLightingEditingStyle, 280);
+  const vb = analysisDepth === 'full_multimodal' ? normBd?.visualBlueprint ?? null : null;
+  const deepSpecs =
+    analysisDepth === 'full_multimodal' ? signals.deepAnalysis?.productionSpecs ?? null : null;
   const honestVisualNote =
     analysisDepth === 'full_multimodal'
-      ? visualStyle || 'Follow reference framing rhythm adapted to your saved gear.'
+      ? vb?.dominantFraming ||
+        deepSpecs?.framing ||
+        visualStyle ||
+        'Follow reference framing rhythm adapted to your saved gear.'
       : 'Visual framing was not directly inspected; match your saved camera gear and clean cut pacing.';
+
+  const openLoops: string[] = [];
+  if (normBd?.openLoopMechanic) {
+    openLoops.push(cleanText(stripQuotedSourcePhrases(normBd.openLoopMechanic), 220));
+  } else if (signals.deepAnalysis?.viralFormula) {
+    openLoops.push(cleanText(stripQuotedSourcePhrases(signals.deepAnalysis.viralFormula), 220));
+  } else if (normBd?.storyStructure) {
+    openLoops.push(cleanText(stripQuotedSourcePhrases(normBd.storyStructure), 200));
+  }
+
+  const patternInterrupts: string[] = [];
+  if (vb && vb.cutCadenceSec > 0) {
+    patternInterrupts.push(
+      `Cut/framing reset every ~${vb.cutCadenceSec}s (${vb.cameraMotionStyle})`
+    );
+  }
+  const distinctTransitions = (contract.beatPlan || [])
+    .slice(0, Math.max(0, (contract.beatPlan || []).length - 1))
+    .map((b) => cleanText(stripQuotedSourcePhrases(b.transitionToNext), 140))
+    .filter(Boolean)
+    .slice(0, 3);
+  patternInterrupts.push(...distinctTransitions);
+  if (patternInterrupts.length === 0 && deepSpecs?.pacing) {
+    patternInterrupts.push(cleanText(deepSpecs.pacing, 160));
+  }
+
+  const inferredTonalRegister =
+    (vb?.audioStyle && cleanText(vb.audioStyle, 140)) ||
+    (deepSpecs?.audioStyle && cleanText(deepSpecs.audioStyle, 140)) ||
+    (normBd?.detectedFormat === 'pov_day_in_life'
+      ? 'Candid first-person POV delivery'
+      : normBd?.detectedFormat === 'cinematic_broll'
+        ? 'Restrained, deliberate visual cadence'
+        : normBd?.storyStructure
+          ? `Direct, punchy cadence aligned to ${cleanText(stripQuotedSourcePhrases(normBd.storyStructure), 90)}`
+          : 'Natural, direct creator voice');
+
+  const extractedCta = normBd?.extractedCtaMechanic ?? null;
+  const resolvedCta = extractedCta
+    ? {
+        type: extractedCta.type,
+        wordingPattern: cleanText(stripQuotedSourcePhrases(extractedCta.description), 220) ||
+          `Deliver a natural ${extractedCta.type} close.`,
+      }
+    : {
+        type: 'hard_cut_none',
+        wordingPattern: 'Land cleanly on peak clarity without tacking on an unsolicited follow CTA.',
+      };
 
   return {
     whyItWorked,
@@ -4938,36 +5664,40 @@ function buildDeterministicExpressBlueprint(params: {
     spokenTranscript:
       analysisDepth === 'metadata_only' ? '' : cleanText(signals.transcript, 4000),
     hook: {
-      openingLine:
-        analysisDepth !== 'metadata_only' && signals.transcript
-          ? cleanText(signals.transcript.split(/[.!?]/)[0] || '', 180)
-          : hookMechanic,
+      openingLine: hookMechanic,
       visualHook: honestVisualNote,
       mechanicType: hookMechanic,
-      firstThreeSecondsAction: cleanText(contract.beat1HookRule, 200) || hookMechanic,
+      firstThreeSecondsAction: cleanText(contract.beat1HookRule, 220) || hookMechanic,
       whyItStopsScroll: whyItWorked,
     },
     beatSkeleton,
     storytellingAndRetention: {
-      techniques: [cleanText(normBd?.storyStructure, 180) || contract.structureName].filter(
-        Boolean
-      ),
-      openLoops: [],
-      patternInterrupts: [],
-      pacingRhythm: `~${effectiveDurationSec}s paced across ${beatSkeleton.length} beats`,
-      tonalRegister: 'Natural, direct creator voice',
+      techniques: [
+        cleanText(stripQuotedSourcePhrases(normBd?.storyStructure || ''), 180) ||
+          contract.structureName,
+      ].filter(Boolean),
+      openLoops: openLoops.filter(Boolean),
+      patternInterrupts: patternInterrupts.filter(Boolean),
+      pacingRhythm:
+        vb && vb.cutCadenceSec > 0
+          ? `~${effectiveDurationSec}s paced across ${beatSkeleton.length} beats (~${vb.cutCadenceSec}s avg cut cadence, ~${vb.shotCountEst} shots)`
+          : `~${effectiveDurationSec}s paced across ${beatSkeleton.length} beats`,
+      tonalRegister: inferredTonalRegister,
     },
     visualGrammar: {
       framingAndBalance: honestVisualNote,
-      cutRhythm: 'Align cuts cleanly to each beat transition.',
-      onScreenTextUsage: 'Concise 2-6 word uppercase hook/label callouts.',
-      lightingAndEnvironment: honestVisualNote,
-      audioSfxMusicCues: 'Clean dialogue priority with subtle transition hits.',
+      cutRhythm:
+        vb && vb.cutCadenceSec > 0
+          ? `~${vb.cutCadenceSec}s cut cadence (${vb.cameraMotionStyle}); align cuts to beat transitions.`
+          : deepSpecs?.pacing || 'Align cuts cleanly to each beat transition.',
+      onScreenTextUsage:
+        vb?.onScreenTextStyle || 'Concise 2-6 word uppercase hook/label callouts.',
+      lightingAndEnvironment:
+        vb?.lightingAndColorMood || deepSpecs?.lighting || honestVisualNote,
+      audioSfxMusicCues:
+        vb?.audioStyle || deepSpecs?.audioStyle || 'Clean dialogue priority with subtle transition hits.',
     },
-    cta: {
-      type: 'Natural close',
-      wordingPattern: 'Match goal without sounding robotic or salesy.',
-    },
+    cta: resolvedCta,
   };
 }
 
@@ -5000,9 +5730,8 @@ export async function generateExpressAdaptedScript(
   }
 
   const cleanOptionalProof = cleanText(params.optionalProof || '', 1200);
-  const cleanDeliveryFormat =
-    cleanText(params.deliveryFormat || '', 120) || 'Talking Head + B-Roll';
-  const cleanVideoGoal = cleanText(params.videoGoal || '', 120) || 'Grow Followers';
+  const requestedDeliveryFormat = cleanText(params.deliveryFormat || '', 120);
+  const requestedVideoGoal = cleanText(params.videoGoal || '', 120);
 
   const explicitDuration =
     typeof params.targetDurationSec === 'number' &&
@@ -5037,6 +5766,10 @@ export async function generateExpressAdaptedScript(
   let compiledContract: StructureContract | null = null;
   let analysisDepth: ReferenceAnalysisDepth = 'metadata_only';
   let effectiveDurationSec = explicitDuration ?? DEFAULT_BRIEF_DURATION_SEC;
+  let resolvedAdaptFormatId: VideoRadarFormatId =
+    params.adaptFormatId && isVideoRadarFormatId(params.adaptFormatId)
+      ? params.adaptFormatId
+      : resolveReelAdaptFormatId(seedReel);
 
   if (seedReel) {
     const lookupFn = deps.lookupReferenceSignalsFn || defaultLookupReferenceSignals;
@@ -5055,6 +5788,9 @@ export async function generateExpressAdaptedScript(
       caption: signals.caption || seedReel.caption,
       transcript: signals.transcript || seedReel.transcript,
       aiBreakdown: signals.aiBreakdown ?? seedReel.aiBreakdown,
+      ...(signals.deepAnalysis || seedReel.deepAnalysis
+        ? { deepAnalysis: signals.deepAnalysis ?? seedReel.deepAnalysis }
+        : {}),
       durationSec: signals.durationSec ?? seedReel.durationSec,
       views: signals.views ?? seedReel.views,
       likes: signals.likes ?? seedReel.likes,
@@ -5064,10 +5800,69 @@ export async function generateExpressAdaptedScript(
       thumbnailUrl: signals.thumbnailUrl || seedReel.thumbnailUrl,
     };
 
+    if (!params.adaptFormatId || !isVideoRadarFormatId(params.adaptFormatId)) {
+      resolvedAdaptFormatId = resolveReelAdaptFormatId(mergedReferenceReel);
+    }
+
+    // Inline R2 Multimodal Hydration for unanalyzed non-talking-head / visual reels:
+    // If the reel lacks a hasVisualFrames: true v3 breakdown AND has an R2 videoUrl,
+    // run Sprint A's R2 multimodal inspection inline (0 cr extra, summed into this single ledger event's USD telemetry,
+    // cached to global_reels.ai_breakdown as v3 DNA-agnostic cache) BEFORE generating the shot list!
+    const currentNormBd = normalizeReelAiBreakdown(mergedReferenceReel.aiBreakdown);
+    const hasVisualFramesAlready =
+      currentNormBd?.hasVisualFrames === true && (currentNormBd.analysisVersion ?? 0) >= 3;
+    const hydrationShortcode = mergedReferenceReel.shortcode || mergedReferenceReel.id || '';
+    const hydrationVideoUrl = mergedReferenceReel.videoUrl || '';
+
     if (
-      signals.aiBreakdown &&
-      (signals.aiBreakdown.analysisVersion ?? 0) >= 2 &&
-      signals.aiBreakdown.analysisDepth === 'full_multimodal'
+      resolvedAdaptFormatId !== 'talking_head' &&
+      !hasVisualFramesAlready &&
+      hydrationShortcode &&
+      hydrationVideoUrl
+    ) {
+      try {
+        let hydratedBreakdown: ReelAiBreakdown | null = null;
+        if (deps.hydrateMultimodalBreakdownFn) {
+          hydratedBreakdown = await deps.hydrateMultimodalBreakdownFn({
+            shortcode: hydrationShortcode,
+            videoUrl: hydrationVideoUrl,
+          });
+        } else {
+          const analyzed = await analyzeReelWithAi(hydrationShortcode, { force: true });
+          hydratedBreakdown = analyzed?.breakdown ?? null;
+        }
+
+        const normalizedHydrated = normalizeReelAiBreakdown(hydratedBreakdown);
+        if (normalizedHydrated) {
+          signals.aiBreakdown = normalizedHydrated;
+          mergedReferenceReel = {
+            ...mergedReferenceReel,
+            aiBreakdown: normalizedHydrated,
+            ...(normalizedHydrated.detectedFormat
+              ? { videoFormat: normalizedHydrated.detectedFormat }
+              : {}),
+            ...(normalizedHydrated.estimatedDurationSec && !mergedReferenceReel.durationSec
+              ? { durationSec: normalizedHydrated.estimatedDurationSec }
+              : {}),
+          };
+          if (normalizedHydrated.estimatedDurationSec && !signals.durationSec) {
+            signals.durationSec = normalizedHydrated.estimatedDurationSec;
+          }
+        }
+      } catch (hydrateErr) {
+        console.warn(
+          `[ExpressAdapt] Non-fatal inline R2 multimodal hydration skipped for ${hydrationShortcode}:`,
+          hydrateErr instanceof Error ? hydrateErr.message : String(hydrateErr)
+        );
+      }
+    }
+
+    if (
+      (signals.aiBreakdown &&
+        (signals.aiBreakdown.analysisVersion ?? 0) >= 2 &&
+        (signals.aiBreakdown.analysisDepth === 'full_multimodal' ||
+          signals.aiBreakdown.hasVisualFrames === true)) ||
+      signals.deepAnalysis?.analysisDepth === 'full_multimodal'
     ) {
       analysisDepth = 'full_multimodal';
     } else {
@@ -5095,6 +5890,7 @@ export async function generateExpressAdaptedScript(
       sourceType: 'vault_reel',
       referenceReel: mergedReferenceReel,
       creatorDna: params.creatorDna,
+      targetDurationSec: effectiveDurationSec,
     });
     compiledContract = compiledResult.structureContract;
 
@@ -5106,10 +5902,97 @@ export async function generateExpressAdaptedScript(
     });
   }
 
+  const adaptProfile = getFormatAdaptProfile(resolvedAdaptFormatId);
+  const cleanDeliveryFormat =
+    requestedDeliveryFormat ||
+    adaptProfile.deliveryPresets[0] ||
+    'Talking Head + B-Roll';
+
+  const normalizedMergedBreakdown = normalizeReelAiBreakdown(mergedReferenceReel?.aiBreakdown);
+  const extractedCtaMechanic = normalizedMergedBreakdown?.extractedCtaMechanic ?? null;
+  const ctaAlignment = resolveExpressCtaAlignment({
+    requestedVideoGoal,
+    extractedCtaType: extractedCtaMechanic?.type || inlineBlueprint?.cta?.type || null,
+    extractedCtaDescription:
+      extractedCtaMechanic?.description || inlineBlueprint?.cta?.wordingPattern || null,
+  });
+
+  const resolvedFormatInputs: ExpressFormatInputs | undefined =
+    resolvedAdaptFormatId === 'cinematic_broll'
+      ? {
+          primaryInput:
+            cleanText(
+              params.formatInputs?.primaryInput || params.formatInputs?.sceneSubjectLocation || '',
+              1000
+            ) || cleanTopic,
+          sceneSubjectLocation:
+            cleanText(
+              params.formatInputs?.sceneSubjectLocation || params.formatInputs?.primaryInput || '',
+              1000
+            ) || cleanTopic,
+          ...(cleanText(
+            params.formatInputs?.moodOrStoryBeat || params.formatInputs?.secondaryInput || '',
+            1200
+          ) || cleanOptionalProof
+            ? {
+                moodOrStoryBeat:
+                  cleanText(
+                    params.formatInputs?.moodOrStoryBeat || params.formatInputs?.secondaryInput || '',
+                    1200
+                  ) || cleanOptionalProof,
+                secondaryInput:
+                  cleanText(
+                    params.formatInputs?.secondaryInput || params.formatInputs?.moodOrStoryBeat || '',
+                    1200
+                  ) || cleanOptionalProof,
+              }
+            : {}),
+          audioMode: normalizeCinematicAudioMode(params.formatInputs?.audioMode),
+        }
+      : resolvedAdaptFormatId === 'voiceover_broll'
+        ? {
+            primaryInput:
+              cleanText(params.formatInputs?.primaryInput || '', 1000) || cleanTopic,
+            ...(cleanText(params.formatInputs?.secondaryInput || '', 1200) || cleanOptionalProof
+              ? {
+                  secondaryInput:
+                    cleanText(params.formatInputs?.secondaryInput || '', 1200) || cleanOptionalProof,
+                }
+              : {}),
+            voTone: normalizeVoiceoverToneMode(params.formatInputs?.voTone),
+          }
+        : resolvedAdaptFormatId === 'before_after'
+          ? {
+              primaryInput:
+                cleanText(params.formatInputs?.primaryInput || '', 1000) || cleanTopic,
+              ...(cleanText(params.formatInputs?.secondaryInput || '', 1200) || cleanOptionalProof
+                ? {
+                    secondaryInput:
+                      cleanText(params.formatInputs?.secondaryInput || '', 1200) ||
+                      cleanOptionalProof,
+                  }
+                : {}),
+              revealMode: normalizeBeforeAfterRevealMode(params.formatInputs?.revealMode),
+            }
+          : resolvedAdaptFormatId === 'pov_day_in_life'
+            ? {
+                primaryInput:
+                  cleanText(params.formatInputs?.primaryInput || '', 1000) || cleanTopic,
+                ...(cleanText(params.formatInputs?.secondaryInput || '', 1200) || cleanOptionalProof
+                  ? {
+                      secondaryInput:
+                        cleanText(params.formatInputs?.secondaryInput || '', 1200) ||
+                        cleanOptionalProof,
+                    }
+                  : {}),
+                povStyle: normalizePovStyleMode(params.formatInputs?.povStyle),
+              }
+            : params.formatInputs;
+
   const answers: Record<string, string> = {
     subject: cleanTopic,
     shoot_style: cleanDeliveryFormat,
-    video_goal: cleanVideoGoal,
+    video_goal: ctaAlignment.videoGoal,
     ...(cleanOptionalProof ? { personal_proof: cleanOptionalProof } : {}),
   };
 
@@ -5128,8 +6011,12 @@ export async function generateExpressAdaptedScript(
       shootStyle: cleanDeliveryFormat,
       storyAngleKey: cleanOptionalProof ? 'visual_proof' : undefined,
       storyAngleAnswer: cleanOptionalProof || undefined,
+      endingStyle: ctaAlignment.endingStyle,
+      referenceCtaDirective: ctaAlignment.referenceCtaDirective || undefined,
       difficultyLevel: 'intermediate',
       creatorDna: params.creatorDna,
+      adaptFormatId: resolvedAdaptFormatId,
+      formatInputs: resolvedFormatInputs,
     },
     deps
   );
@@ -5284,6 +6171,13 @@ export function createGenerateFromBriefRouteHandler(
             ? rawProfileId
             : brainIdentity.profileId || rawProfileId || 'default';
 
+        const rawAdaptFormatId =
+          typeof body.adaptFormatId === 'string' ? body.adaptFormatId.trim().toLowerCase() : '';
+        const adaptFormatId = isVideoRadarFormatId(rawAdaptFormatId)
+          ? rawAdaptFormatId
+          : undefined;
+        const formatInputs = extractExpressFormatInputs(body.formatInputs);
+
         const outcome = await generateExpressAdaptedScript(
           {
             userId: verifiedUserId,
@@ -5297,6 +6191,8 @@ export function createGenerateFromBriefRouteHandler(
             deliveryFormat,
             videoGoal,
             creatorDna,
+            ...(adaptFormatId ? { adaptFormatId } : {}),
+            ...(formatInputs ? { formatInputs } : {}),
           },
           options.serviceDeps
         );

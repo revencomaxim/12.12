@@ -109,10 +109,13 @@ export function deduplicateAdjacentBeatJobs(
     const b2 = nextBeats[1];
     const b1JobTokens = extractContractTokens(b1.structuralJob);
     const b2JobTokens = extractContractTokens(b2.structuralJob);
-    const hookRuleTokens = extractContractTokens(nextHookRule);
+    const hookRulePositiveClause = nextHookRule
+      .replace(/\b(?:stop before entering|do not (?:absorb|enter|preview)|never (?:bundle|absorb|enter)|save\s+["“][^"”]+["”]\s+strictly for)\s+beat\s*2[\s\S]*$/i, '')
+      .trim();
+    const hookRuleTokens = extractContractTokens(hookRulePositiveClause || nextHookRule);
 
     const hookRuleCollidesWithB2 =
-      mentionsDistinctBeatLabel(nextHookRule, b2.label, b1.label) ||
+      mentionsDistinctBeatLabel(hookRulePositiveClause, b2.label, b1.label) ||
       tokenJaccard(hookRuleTokens, b2JobTokens) >= 0.55;
     if (hookRuleCollidesWithB2) {
       nextHookRule = cleanContractText(

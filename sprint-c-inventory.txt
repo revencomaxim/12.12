@@ -1,0 +1,317 @@
+================================================================================
+SPRINT C READ-ONLY INVENTORY (FORMAT-AWARE CINEMATIC SHOT LISTS / STORYBOARDS)
+================================================================================
+
+1. VIDEO FORMAT IDS, DISPLAY LABELS & DETECTION HEURISTICS
+   Sources: src/utils/videoRadarFormats.ts, src/types/reelsFeed.ts
+--------------------------------------------------------------------------------
+
+Types in src/utils/videoRadarFormats.ts:
+- VideoRadarFormatId (11 canonical IDs):
+  'talking_head' | 'cinematic_broll' | 'voiceover_broll' | 'storytelling_minidoc'
+  | 'tutorial_breakdown' | 'pov_day_in_life' | 'split_screen_comparison'
+  | 'street_interview' | 'listicle_tips' | 'skit_character' | 'before_after'
+- VideoRadarStoredFormat: VideoRadarFormatId | 'unclassified'
+- VideoRadarFormatFilter: 'all' | VideoRadarFormatId
+- VideoRadarFormatSource: 'ai_vision' | 'ai_text' | 'heuristic'
+- MIN_STRICT_HEURISTIC_FORMAT_CONFIDENCE = 0.55
+
+Canonical Formats (VIDEO_RADAR_FORMATS):
+1. talking_head
+   - label: "Talking Head"
+   - shortLabel: "Talking Head"
+   - description: "Direct-to-camera commentary, hot takes, and spoken hooks"
+   - strong patterns: talking head, direct to camera, face to camera, sit down video/chat/talk, monologue, camera rant
+   - medium patterns: unpopular opinion, hot take, my honest take, let's talk about
+   - aliases: talking_head, talkinghead, direct_to_camera, face_to_camera
+
+2. cinematic_broll
+   - label: "Cinematic B-Roll / Visual Montage"
+   - shortLabel: "Cinematic B-Roll"
+   - description: "Visual-first sequences, moody shots, transitions, and aesthetic montages"
+   - strong patterns: cinematic b-roll/montage/reel/shots/sequence/footage/transitions, visual montage, aesthetic reel/shots/edits/vibes, color grade/grading, speed ramp, match cut, fpv, drone shots, shot on sony/fx3/red/arri/iphone/canon/fuji, behind the lens, moody edit, behind the scenes, bts, lighting setup, camera setup, gear setup, set design, on set, slow-mo/motion, timelapse, hyperlapse, b-roll, raw footage, making of
+   - medium patterns: cinematic, filmmaker/filmmaking, videography/videographer, lut, cinematography, visuals, process video, film set
+   - aliases: cinematic_broll, cinematic_broll_visual_montage, cinematic_visual_montage, visual_montage, cinematic, broll, music_broll
+
+3. voiceover_broll
+   - label: "Voiceover + B-Roll"
+   - shortLabel: "Voiceover + B-Roll"
+   - description: "Narrated voiceover layered over dynamic lifestyle or process footage"
+   - strong patterns: voiceover, voice-over, narrated/narration, visual essay, vo + b-roll, commentary over
+   - medium patterns: while i film/edit/cook/work/build/paint/shoot, note to self
+   - aliases: voiceover_broll, voice_over_broll, vo_broll, voiceover, voice_over
+
+4. storytelling_minidoc
+   - label: "Storytelling / Mini-Doc"
+   - shortLabel: "Storytelling"
+   - description: "Narrative arcs, case studies, origin stories, and mini-documentaries"
+   - strong patterns: storytime, mini-doc/mini-documentary, case study, true story, wild story, how X went from/built/made/lost/destroyed/changed/became, how it started, how they built, the untold/real/crazy/wild/dark story, once upon, back in 20XX, documentary, story arc, plot twist
+   - medium patterns: story, journey, how i went/built/quit/started, history of
+   - aliases: storytelling_minidoc, storytelling, minidoc, documentary
+
+5. tutorial_breakdown
+   - label: "Tutorial / Breakdown"
+   - shortLabel: "Tutorial / Breakdown"
+   - description: "Step-by-step walkthroughs, workflow breakdowns, and how-to demos"
+   - strong patterns: tutorial, how to <word>, step-by-step, walkthrough, breakdown, workflow, settings i use/for, here's how i/to, secret trick, davinci resolve, premiere pro, capcut, after effects, blender, figma, lighting breakdown, camera settings, editing tutorial
+   - medium patterns: guide, tips for, masterclass, learn how, technique
+   - aliases: tutorial_breakdown, tutorial, breakdown, how_to, walkthrough
+
+6. pov_day_in_life
+   - label: "POV / Day-in-the-Life"
+   - shortLabel: "POV / Day-in-Life"
+   - description: "First-person POV moments, routines, vlogs, and realistic day-in-the-life reels"
+   - strong patterns: pov: / point of view, day in my/the life, spend the/a day/morning/evening with me, mini vlog, morning routine, night routine, a realistic day/routine
+   - medium patterns: vlog, come with me, get ready with me, grwm, spend the day
+   - aliases: pov_day_in_life, pov_day_in_the_life, pov, day_in_life, day_in_the_life, vlog
+
+7. split_screen_comparison
+   - label: "Split-Screen / Reaction / Comparison"
+   - shortLabel: "Split-Screen / Vs"
+   - description: "Side-by-side comparisons, green-screen reactions, and X vs Y breakdowns"
+   - strong patterns: split-screen, side-by-side, green-screen, expectation vs reality, beginner vs pro/expert, amateur vs pro, $X vs $Y, cheap vs expensive, reacting/reaction to, before vs now
+   - medium patterns: compared to, comparison, duet, stitch, you vs them
+   - aliases: split_screen_comparison, split_screen_reaction_comparison, split_screen_vs, split_screen, splitscreen, comparison, reaction
+
+8. street_interview
+   - label: "Street Interview / Conversation"
+   - shortLabel: "Street Interview"
+   - description: "Public mic interviews, podcast clips, and candid 2-person conversations"
+   - strong patterns: street interview, asking strangers/people/millionaires/locals/girls/guys, podcast clip, interviewing a/an/the/strangers/founders/people, mic'd up, public interview, what do you do for a living, strangers answer
+   - medium patterns: conversation with, asked N people, q&a, podcast
+   - aliases: street_interview, street_interview_conversation, interview, podcast_clip
+
+9. listicle_tips
+   - label: "Listicle / Rapid Tips"
+   - shortLabel: "Listicle / Tips"
+   - description: "Numbered tips, rapid mistakes to avoid, and punchy checklists"
+   - strong patterns: 2-15 tips/tricks/mistakes/rules/habits/secrets/signs/things/ways/steps/lessons/reasons/tools/apps/hacks, top 3-10, stop doing these N, things i wish, rules i live by, rapid tips, checklist
+   - medium patterns: number one/1, firstly...secondly, mistakes to avoid
+   - aliases: listicle_tips, listicle_rapid_tips, listicle, rapid_tips, tips
+
+10. skit_character
+    - label: "Skit / Character Hook"
+    - shortLabel: "Skit / Character"
+    - description: "Relatable comedy skits, roleplay dialogues, and acted character hooks"
+    - strong patterns: skit, roleplay, comedy reel/sketch, parody, when your client/boss/friend/mom/dad/boyfriend/girlfriend/editor, me: ... client/boss/friend/brain/therapist:, acting/acted out, character hook, every creator knows
+    - medium patterns: me trying to/explaining, comedy
+    - aliases: skit_character, skit_character_hook, skit, comedy, character
+
+11. before_after
+    - label: "Before & After / Transformation"
+    - shortLabel: "Before & After"
+    - description: "Dramatic makeovers, raw-to-final edits, and measurable transformations"
+    - strong patterns: before &/and/vs/to after, raw vs/to/-> final/edited/graded, transformation, glow up, makeover, day 1 vs/to day N, wait for the result/after/end/final, unedited vs/to edited, log vs/to graded
+    - medium patterns: after vs, unedited, raw footage, color grade reveal, turned this into
+    - aliases: before_after, before_and_after, before_after_transformation, before_and_after_transformation, transformation
+
+Detection Heuristic Logic (classifyReelVideoFormat in src/utils/videoRadarFormats.ts):
+1. Cached precedence (unless options.ignoreCachedFormat):
+   - Preserves stored video_format === 'unclassified' immediately (confidence 0.2).
+   - Preserves explicit valid video_format (+ optional video_format_secondary),
+     defaulting confidence to 0.9 for ai_vision else 0.72.
+   - Falls back to cached search_tags prefixed with 'fmt:' and 'fmt2:' (confidence 0.65).
+2. Field scoring weights:
+   - Strong pattern match: title (+5), caption (+4), transcript (+4), ai_breakdown (+4), tags (+3).
+   - Medium pattern match (over combined text): (+2).
+   - For v2+ ai_breakdown objects (analysisVersion >= 2), also includes reusableTakeaway.
+3. Audio & transcript guardrails:
+   - Licensed/trending music (audio_is_original === false or non-original music title/artist)
+     with transcriptWords < 12 and no explicit talking-head cue: deletes talking_head; deletes
+     voiceover_broll unless explicit VO cue; adds +4 to cinematic_broll if visual/BTS cues match.
+   - Explicit visual/BTS cues with transcriptWords < 15 and no explicit talking-head cue: deletes
+     talking_head; adds +3 to voiceover_broll if explicit VO cue, else +3 to cinematic_broll
+     (unless before_after or tutorial_breakdown already matched).
+   - Explicit direct-to-camera / talking-head declaration: adds +5 to talking_head.
+   - Verified spoken transcript >= 24 words: adds +4 to voiceover_broll if visual/BTS or VO cues
+     present; else +4 to talking_head if not a licensed music track.
+   - Weak talking_head score (1-3) without explicit cue and transcriptWords < 18: deleted.
+4. Unknown/low-signal safeguard:
+   - Never defaults unknown/ambiguous reels to talking_head.
+   - Empty scores or topScore < 3 returns primaryFormat: 'unclassified'.
+5. Secondary format & confidence calibration:
+   - secondaryFormat attached only if second score >= 4 and >= floor(topScore * 0.5).
+   - Confidence buckets: >=9 -> 0.82, >=6 -> 0.72, >=4 -> 0.62, 3 -> 0.52.
+   - reelMatchesVideoFormat() matches primaryFormat only by default (no secondary leakage),
+     excludes 'unclassified', and enforces >= 0.55 for non-ai_vision strict filters.
+
+Reels Feed Format Fields (src/types/reelsFeed.ts - GlobalReelItem):
+- video_format?: VideoRadarStoredFormat | null
+- video_format_secondary?: VideoRadarFormatId | null
+- format_source?: VideoRadarFormatSource | null
+- format_confidence?: number | null
+
+
+2. ACCEPTED deliveryFormat OPTIONS
+   Sources: src/utils/scriptBriefModalUtils.ts,
+            src/components/ScriptBriefInterviewModal.tsx,
+            server/scriptBriefService.ts,
+            src/types/script.ts
+--------------------------------------------------------------------------------
+
+Preset lists (identical across all 3 places):
+- src/utils/scriptBriefModalUtils.ts (lines 41-46, DEFAULT_DELIVERY_PRESETS):
+  1. "Talking Head + B-Roll"
+  2. "Voiceover + B-Roll"
+  3. "POV / Walk & Talk"
+  4. "Raw 1-Take to Camera"
+- src/components/ScriptBriefInterviewModal.tsx (lines 156-161, local DEFAULT_DELIVERY_PRESETS):
+  1. "Talking Head + B-Roll"
+  2. "Voiceover + B-Roll"
+  3. "POV / Walk & Talk"
+  4. "Raw 1-Take to Camera"
+  (Note: shootPresets at lines 2254-2260 prefers shootStyleQuestion.quickOptions if present,
+   otherwise falls back to this local DEFAULT_DELIVERY_PRESETS; Express mode renders
+   DEFAULT_DELIVERY_PRESETS directly at line 2844.)
+- server/scriptBriefService.ts (lines 324-329, SHOOT_STYLE_OPTIONS):
+  1. "Talking Head + B-Roll"
+  2. "Voiceover + B-Roll"
+  3. "POV / Walk & Talk"
+  4. "Raw 1-Take to Camera"
+
+Server acceptance & format mapping (server/scriptBriefService.ts):
+- Accepts any free-form string for deliveryFormat (trimmed, sliced to max 120 chars;
+  defaults to "Talking Head + B-Roll" when empty/omitted; no enum rejection).
+- mapShootStyleToFormats(shootStyle) (lines 2477-2489):
+  * includes 'voiceover' -> { format: 'voiceover_broll', productionFormat: 'voiceover_broll' }
+  * includes 'pov' or 'walk' -> { format: 'hybrid', productionFormat: 'hybrid' }
+  * everything else -> { format: 'talking_head', productionFormat: 'talking_head' }
+  (Gap: never maps to 'cinematic_visual', 'cinematic_shot_list', or 'text_over_broll'.)
+
+Existing format union types already defined in src/types/script.ts (lines 10-22):
+- ProductionFormat:
+  'cinematic_visual' | 'voiceover_broll' | 'talking_head'
+  | 'hybrid' | 'text_over_broll' | 'custom_plan'
+- AgentScriptFormat:
+  'talking_head' | 'voiceover_broll' | 'hybrid' | 'cinematic_shot_list'
+
+
+3. PER-BEAT FIELDS RENDERED IN ScriptStudioView.tsx / ScriptStudioDesktopCanvas.tsx
+   Sources: src/components/ScriptStudioDesktopCanvas.tsx,
+            src/components/ScriptStudioView.tsx,
+            src/utils/scriptStudioUtils.ts,
+            src/types/script.ts
+--------------------------------------------------------------------------------
+
+ScriptStudioView.tsx delegates beat rendering across both desktop and mobile to
+ScriptStudioDesktopCanvas.tsx using SCRIPT_STUDIO_CANVAS_TABS:
+- 'spoken'       -> label: "Write"        (title: "Write Spoken Script")
+- 'two_column'   -> label: "Shoot"        (title: "Shoot Sheet (Production Cues)")
+- 'teleprompter' -> label: "Teleprompter" (title: "Clean Read / Teleprompter")
+
+Tab 1: Write ('spoken')
+- Beat header:
+  * 01-based beat index badge
+  * section (editable input)
+  * timeSegment (editable input)
+  * computed word count + estimatedSeconds + "Slow" indicator when dragging
+  * Quick Rewrite control (Punchier / Shorter / More Raw / Custom)
+  * VoiceDictationButton (appends dictated text to spokenScript)
+  * Remove beat button (when timeline.length > 1)
+- Main body (always visible):
+  * spokenScript || voiceover (editable textarea; edits write to spokenScript)
+  * "Added Rhythm" highlight box when rhythmReviewReport has injected phrases for the beat
+  * Inline custom rewrite drawer (when active)
+- Collapsed "+ Production cues (N)" disclosure drawer:
+  * visualCue || cameraAndFraming (labeled "Visual / Shot"; edits write to visualCue)
+  * deliveryNote (labeled "Delivery")
+  * audioOrCutCue (labeled "SFX / Cut")
+  * onScreenText (labeled "On-Screen")
+
+Tab 2: Shoot ('two_column')
+- Beat header:
+  * 01-based beat index badge
+  * section (editable input)
+  * timeSegment (editable input)
+  * Quick Rewrite control
+  * Remove beat button (when timeline.length > 1)
+- Left column (Spoken Script):
+  * spokenScript || voiceover (editable textarea; edits write to spokenScript)
+- Right column (Shot / Visual / Delivery / SFX / On-Screen):
+  * visualCue || cameraAndFraming (labeled "Visual / Shot"; edits write to visualCue)
+  * deliveryNote (labeled "Delivery")
+  * audioOrCutCue (labeled "SFX / Cut")
+  * onScreenText (labeled "On-Screen")
+- Inline custom rewrite drawer (when active)
+
+Tab 3: Teleprompter ('teleprompter')
+- Read-only view compiled via compileTeleprompterBlocks():
+  * 01-based beat index
+  * timeSegment
+  * section
+  * deliveryNote
+  * spokenText (beat.spokenScript || beat.voiceover) rendered with parsed [cue] and emphasis tokens
+- Controls: Launch Filming Mode, Rehearsal Timer (start/pause/reset), Copy Spoken,
+  optional "Done Filming? Open in Video Editor" footer CTA.
+
+TimelineBeat Fields Defined in src/types/script.ts (lines 33-58) vs UI Coverage:
+- Rendered directly: id, section, timeSegment, spokenScript (fallback voiceover),
+  visualCue, deliveryNote, audioOrCutCue, onScreenText, rhythmPhrases (via report).
+- NOT rendered as dedicated fields in ANY of the 3 tabs:
+  * cameraAndFraming (only shown as read fallback inside visualCue || cameraAndFraming;
+    editing overwrites visualCue)
+  * actionAndLighting (defined on type & seeded when adding cinematic beats in
+    ScriptStudioView.tsx:1721, never rendered in canvas)
+  * notesOrDeliverable (defined on type & indexed in search extraction at
+    ScriptStudioView.tsx:428, never rendered in canvas)
+  * targetDurationSeconds / referenceBeatLabel (metadata only, not rendered)
+
+
+4. SPRINT A TYPING ON global_reels.ai_breakdown (detectedFormat & visualBlueprint)
+   Source: src/types/reelsFeed.ts
+--------------------------------------------------------------------------------
+
+GlobalReelItem.ai_breakdown (line 221):
+  ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
+
+Version constants (lines 37-38):
+  export const CURRENT_REEL_ANALYSIS_VERSION = 2;
+  export const MULTIMODAL_REEL_ANALYSIS_VERSION = 3;
+
+ReelDetectedFormat (lines 40-46, 6 IDs):
+  export type ReelDetectedFormat =
+    | 'talking_head'
+    | 'talking_head_broll'
+    | 'cinematic_broll'
+    | 'text_overlay_loop'
+    | 'vlog_pov'
+    | 'visual_demo';
+
+ReelVisualBlueprint (lines 48-56):
+  export interface ReelVisualBlueprint {
+    shotCountEst: number;
+    dominantFraming: string;
+    cameraMotionStyle: string;
+    lightingAndColorMood: string;
+    cutCadenceSec: number;
+    onScreenTextStyle: string;
+    audioStyle: string;
+  }
+
+Relevant ReelAiBreakdown fields (lines 82-99):
+  analysisVersion?: number;
+  dnaAgnostic?: boolean;
+  hasVisualFrames?: boolean;
+  analysisDepth?: 'full_multimodal' | 'transcript_only' | 'metadata_only';
+  estimatedDurationSec?: number;
+  detectedFormat?: ReelDetectedFormat;
+  visualBlueprint?: ReelVisualBlueprint | null;
+  extractedCtaMechanic?: ReelExtractedCtaMechanic | null;
+  openLoopMechanic?: string | null;
+  hookMechanics: string;
+  pacingAndRetentionBeats: ReelAiBreakdownBeatEntry[];
+  visualLightingEditingStyle: string;
+  storyStructure: string;
+  whyItOutperformed: string;
+  reusableTakeaway: string;
+  generatedAt?: string;
+
+Normalization Invariant (normalizeReelAiBreakdown, lines 389-450):
+- hasVisualFrames is true when obj.hasVisualFrames === true,
+  obj.has_visual_frames === true, OR analysisDepth === 'full_multimodal'.
+- detectedFormat is validated against the 6-value ReelDetectedFormat set
+  (undefined otherwise).
+- visualBlueprint is populated ONLY when hasVisualFrames is true AND raw
+  visualBlueprint has at least one meaningful field or shotCountEst > 0.
+- For v2+ rows (or when raw visualBlueprint is present without frames),
+  visualBlueprint is forced to null so text-only analysis never fabricates visuals.

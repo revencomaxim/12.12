@@ -35,6 +35,32 @@ export interface GlobalCreatorItem {
 }
 
 export const CURRENT_REEL_ANALYSIS_VERSION = 2;
+export const MULTIMODAL_REEL_ANALYSIS_VERSION = 3;
+
+export type ReelDetectedFormat = VideoRadarFormatId;
+
+export interface ReelVisualBlueprint {
+  shotCountEst: number;
+  dominantFraming: string;
+  cameraMotionStyle: string;
+  lightingAndColorMood: string;
+  cutCadenceSec: number;
+  onScreenTextStyle: string;
+  audioStyle: string;
+}
+
+export type ReelExtractedCtaType =
+  | 'self_dm_share'
+  | 'comment_keyword'
+  | 'follow_identity'
+  | 'save_reference'
+  | 'link_bio'
+  | 'hard_cut_none';
+
+export interface ReelExtractedCtaMechanic {
+  type: ReelExtractedCtaType;
+  description: string;
+}
 
 export interface ReelAiBreakdownBeat {
   label: string;
@@ -50,8 +76,13 @@ export type ReelAiBreakdownBeatEntry = string | ReelAiBreakdownBeat;
 export interface ReelAiBreakdown {
   analysisVersion?: number;
   dnaAgnostic?: boolean;
+  hasVisualFrames?: boolean;
   analysisDepth?: 'full_multimodal' | 'transcript_only' | 'metadata_only';
   estimatedDurationSec?: number;
+  detectedFormat?: ReelDetectedFormat;
+  visualBlueprint?: ReelVisualBlueprint | null;
+  extractedCtaMechanic?: ReelExtractedCtaMechanic | null;
+  openLoopMechanic?: string | null;
   hookMechanics: string;
   pacingAndRetentionBeats: ReelAiBreakdownBeatEntry[];
   visualLightingEditingStyle: string;
@@ -196,6 +227,7 @@ export interface GlobalReelItem {
   deep_analysis_status?: VaultAnalysisStatus | null;
   deep_analysis_updated_at?: string | null;
   updated_at?: string | null;
+  breakdownCreditEligible?: boolean;
 }
 
 export interface DissectReelPayload {
@@ -332,11 +364,15 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
   const analysisVersion =
     Number.isFinite(rawVer) && rawVer >= 2 ? Math.floor(rawVer) : undefined;
   const isV2 = analysisVersion !== undefined && analysisVersion >= 2;
-  const dnaAgnostic = isV2
-    ? true
-    : obj.dnaAgnostic === true || obj.dna_agnostic === true
+  const rawDnaAgnostic = obj.dnaAgnostic ?? obj.dna_agnostic;
+  const dnaAgnostic: boolean | undefined =
+    rawDnaAgnostic === true
       ? true
-      : undefined;
+      : rawDnaAgnostic === false
+        ? false
+        : isV2
+          ? true
+          : undefined;
 
   const rawDepth = String(obj.analysisDepth ?? obj.analysis_depth ?? '').trim();
   const analysisDepth =
@@ -344,9 +380,107 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
       ? rawDepth
       : undefined;
 
+  const hasVisualFrames =
+    obj.hasVisualFrames === true ||
+    obj.has_visual_frames === true ||
+    analysisDepth === 'full_multimodal';
+
   const rawDur = Number(obj.estimatedDurationSec ?? obj.estimated_duration_sec ?? 0);
   const estimatedDurationSec =
     Number.isFinite(rawDur) && rawDur > 0 ? Math.round(rawDur) : undefined;
+
+  const VALID_DETECTED_FORMATS = new Set<ReelDetectedFormat>([
+    'talking_head',
+    'cinematic_broll',
+    'voiceover_broll',
+    'storytelling_minidoc',
+    'tutorial_breakdown',
+    'pov_day_in_life',
+    'split_screen_comparison',
+    'street_interview',
+    'listicle_tips',
+    'skit_character',
+    'before_after',
+  ]);
+  const LEGACY_DETECTED_FORMAT_MAP: Record<string, ReelDetectedFormat> = {
+    talking_head_broll: 'talking_head',
+    text_overlay_loop: 'cinematic_broll',
+    vlog_pov: 'pov_day_in_life',
+    visual_demo: 'tutorial_breakdown',
+  };
+  const rawDetectedFormat = String(obj.detectedFormat ?? obj.detected_format ?? '')
+    .trim()
+    .toLowerCase();
+  const mappedLegacyFormat = LEGACY_DETECTED_FORMAT_MAP[rawDetectedFormat];
+  const detectedFormat = VALID_DETECTED_FORMATS.has(rawDetectedFormat as ReelDetectedFormat)
+    ? (rawDetectedFormat as ReelDetectedFormat)
+    : mappedLegacyFormat;
+
+  let visualBlueprint: ReelVisualBlueprint | null | undefined = undefined;
+  const rawVb = obj.visualBlueprint ?? obj.visual_blueprint;
+  if (hasVisualFrames && rawVb && typeof rawVb === 'object' && !Array.isArray(rawVb)) {
+    const vb = rawVb as Record<string, unknown>;
+    const rawShots = Number(vb.shotCountEst ?? vb.shot_count_est ?? 0);
+    const rawCadence = Number(vb.cutCadenceSec ?? vb.cut_cadence_sec ?? 0);
+    const dominantFraming = String(vb.dominantFraming ?? vb.dominant_framing ?? '').trim();
+    const cameraMotionStyle = String(vb.cameraMotionStyle ?? vb.camera_motion_style ?? '').trim();
+    const lightingAndColorMood = String(
+      vb.lightingAndColorMood ?? vb.lighting_and_color_mood ?? ''
+    ).trim();
+    const onScreenTextStyle = String(vb.onScreenTextStyle ?? vb.on_screen_text_style ?? '').trim();
+    const audioStyle = String(vb.audioStyle ?? vb.audio_style ?? '').trim();
+    if (
+      dominantFraming ||
+      cameraMotionStyle ||
+      lightingAndColorMood ||
+      onScreenTextStyle ||
+      audioStyle ||
+      rawShots > 0
+    ) {
+      visualBlueprint = {
+        shotCountEst: Number.isFinite(rawShots) && rawShots > 0 ? Math.round(rawShots) : 4,
+        dominantFraming: dominantFraming || 'Medium chest-up framing',
+        cameraMotionStyle: cameraMotionStyle || 'Static / subtle handheld motion',
+        lightingAndColorMood: lightingAndColorMood || 'Natural directional lighting',
+        cutCadenceSec:
+          Number.isFinite(rawCadence) && rawCadence > 0
+            ? Math.round(rawCadence * 10) / 10
+            : 3.0,
+        onScreenTextStyle: onScreenTextStyle || 'Minimal clean on-screen text',
+        audioStyle: audioStyle || 'Direct spoken audio with subtle background bed',
+      };
+    }
+  } else if (rawVb !== undefined || isV2) {
+    // Strictly null when not multimodal so text-only analysis never fabricates visuals
+    visualBlueprint = null;
+  }
+
+  const VALID_CTA_TYPES = new Set<ReelExtractedCtaType>([
+    'self_dm_share',
+    'comment_keyword',
+    'follow_identity',
+    'save_reference',
+    'link_bio',
+    'hard_cut_none',
+  ]);
+  let extractedCtaMechanic: ReelExtractedCtaMechanic | null | undefined = undefined;
+  const rawCta = obj.extractedCtaMechanic ?? obj.extracted_cta_mechanic;
+  if (rawCta && typeof rawCta === 'object' && !Array.isArray(rawCta)) {
+    const ctaObj = rawCta as Record<string, unknown>;
+    const ctaTypeRaw = String(ctaObj.type ?? '').trim().toLowerCase();
+    const ctaDesc = String(ctaObj.description ?? '').trim();
+    if (VALID_CTA_TYPES.has(ctaTypeRaw as ReelExtractedCtaType) || ctaDesc) {
+      extractedCtaMechanic = {
+        type: VALID_CTA_TYPES.has(ctaTypeRaw as ReelExtractedCtaType)
+          ? (ctaTypeRaw as ReelExtractedCtaType)
+          : 'hard_cut_none',
+        description: ctaDesc || 'Clean ending without forced sales CTA.',
+      };
+    }
+  }
+
+  const rawOpenLoop = String(obj.openLoopMechanic ?? obj.open_loop_mechanic ?? '').trim();
+  const openLoopMechanic = rawOpenLoop || undefined;
 
   const hookMechanics = String(
     obj.hookMechanics || obj.hook_mechanics || obj.hook || ''
@@ -375,9 +509,10 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
     obj.whyItOutperformed || obj.why_it_outperformed || obj.whyItWorked || ''
   ).trim();
   // Legacy Cache Guard: strip/omit legacy v1 polluted reusableTakeaway on read so no user ever sees another account's Brand DNA
-  const reusableTakeaway = isV2
-    ? String(obj.reusableTakeaway || obj.reusable_takeaway || obj.takeaway || '').trim()
-    : '';
+  const reusableTakeaway =
+    isV2 && dnaAgnostic === true
+      ? String(obj.reusableTakeaway || obj.reusable_takeaway || obj.takeaway || '').trim()
+      : '';
 
   if (
     !hookMechanics &&
@@ -393,8 +528,13 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
   return {
     ...(analysisVersion !== undefined ? { analysisVersion } : {}),
     ...(dnaAgnostic !== undefined ? { dnaAgnostic } : {}),
+    ...(isV2 ? { hasVisualFrames } : {}),
     ...(analysisDepth !== undefined ? { analysisDepth } : {}),
     ...(estimatedDurationSec !== undefined ? { estimatedDurationSec } : {}),
+    ...(detectedFormat !== undefined ? { detectedFormat } : {}),
+    ...(visualBlueprint !== undefined ? { visualBlueprint } : {}),
+    ...(extractedCtaMechanic !== undefined ? { extractedCtaMechanic } : {}),
+    ...(openLoopMechanic !== undefined ? { openLoopMechanic } : {}),
     hookMechanics,
     pacingAndRetentionBeats,
     visualLightingEditingStyle,
@@ -403,6 +543,26 @@ export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
     reusableTakeaway,
     ...(typeof obj.generatedAt === 'string' ? { generatedAt: obj.generatedAt } : {}),
   };
+}
+
+/**
+ * Strict cache-validity guard for `global_reels.ai_breakdown`:
+ * Returns the normalized breakdown ONLY when `analysisVersion >= 2`, `dnaAgnostic === true`,
+ * and `pacingAndRetentionBeats` contains structured beat objects.
+ * Any legacy v1 or DNA-polluted row returns `null` so `analyzeReelWithAi` treats it as a
+ * cache miss and read paths never serve another user's Brand DNA.
+ */
+export function isValidCachedReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
+  if (!raw) return null;
+  if (typeof raw !== 'object' && typeof raw !== 'string') return null;
+  if (Array.isArray(raw)) return null;
+  const normalized = normalizeReelAiBreakdown(raw);
+  if (!normalized) return null;
+  if ((normalized.analysisVersion ?? 0) < 2) return null;
+  if (normalized.dnaAgnostic !== true) return null;
+  const structuredBeats = extractStructuredBreakdownBeats(normalized);
+  if (structuredBeats.length === 0) return null;
+  return normalized;
 }
 
 export type RadarBootstrapStatus = 'idle' | 'seeding' | 'ready' | 'error';

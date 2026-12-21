@@ -1807,9 +1807,20 @@ test('computeRuntimeWordBudgetScore & runCriticAndBoundedRevisionGate repair Bea
     'I looked awkward on camera.'
   );
 
-  // 4. Critic failure fails open cleanly without throwing
+  // 4. Critic failure fails open cleanly without throwing when script passes deterministic validators
+  const cleanFailOpenScript = {
+    title: 'Manual Lens Test',
+    timeline: contract.beatPlan.map((beat, idx) => ({
+      section: beat.label,
+      spokenScript:
+        idx === 0
+          ? 'I forced myself to shoot every client reel on a manual lens for 14 days.'
+          : `Beat ${idx + 1} delivers a concrete camera test observation with zero filler words.`,
+      visualCue: `Shot ${idx + 1}`,
+    })),
+  };
   const failOpen = await gradeScriptAgainstContract(
-    { script: baseScript, structureContract: contract, targetDurationSec: 20 },
+    { script: cleanFailOpenScript, structureContract: contract, targetDurationSec: 25 },
     {
       callCriticAiFn: async () => {
         throw new Error('Critic service unavailable');
@@ -2059,8 +2070,18 @@ test('generateScriptFromBrief wires structureContract, qualityAudit, initialAiBe
             onScreenText: 'DAY 5 BREAKDOWN',
           },
           {
-            label: 'Breakout Shift & Verdict',
-            startSec: 25,
+            label: 'Breakout Shift',
+            startSec: 23,
+            endSec: 29,
+            spokenText: 'By day ten I stopped rushing takes and started pre-marking my focal distance before rolling.',
+            deliveryNote: 'Upbeat shift in posture.',
+            visualDirection: 'Tape mark on floor + crisp focus rack.',
+            audioOrCutCue: 'Clean snap cut',
+            onScreenText: 'DAY 10 BREAKTHROUGH',
+          },
+          {
+            label: 'Honest Verdict',
+            startSec: 29,
             endSec: 35,
             spokenText: 'Keep a vintage manual thirty-five for talking heads—skip it when you have to run and gun.',
             deliveryNote: 'Warm direct wrap-up.',
@@ -2090,7 +2111,7 @@ test('generateScriptFromBrief wires structureContract, qualityAudit, initialAiBe
   assert.equal(result.script.qualityAudit.finalScore >= 82, true);
   assert.equal(result.script.qualityAudit.revised, false);
   assert.ok(Array.isArray(result.script.initialAiBeatsSnapshot));
-  assert.equal(result.script.initialAiBeatsSnapshot?.length, 4);
+  assert.equal(result.script.initialAiBeatsSnapshot?.length, 5);
   assert.equal(result.script.initialAiBeatsSnapshot?.[0].label, 'Commitment Hook');
 });
 

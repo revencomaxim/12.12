@@ -9,11 +9,13 @@ import {
   runWithCostAccumulator,
 } from './costTelemetry.ts';
 import {
+  BREAKDOWN_CREDIT_OFFSET_AMOUNT,
   PlanUpgradeRequiredError,
   applyCreditRefundResponseHeaders,
   applyCreditResponseHeaders,
   getCreditStore,
   getUserWallet,
+  hasRecentPaidBreakdownForReel,
   isOwnerUnlimitedEmail,
   refundCredits,
   reserveCredits,
@@ -24,7 +26,7 @@ import {
   type CreditStore,
   type ReserveCreditsResult,
 } from './creditsService.ts';
-import type { CreditActionKey, PlanTier } from './planCatalog.ts';
+import { TOOL_CREDIT_WEIGHTS, type CreditActionKey, type PlanTier } from './planCatalog.ts';
 import {
   assertWithinRefundAbuseLimit,
   recordRefundedFailure,
@@ -502,18 +504,66 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
     }
 
     // 4. Atomic credit reservation BEFORE invoking downstream route handler
+    // Same-reel breakdown offset: if user already paid for a deep breakdown (2 cr)
+    // of this exact reel recently, charge 3 cr instead of 5 cr (zero double-charge).
+    let requiredCreditsOverride: number | undefined;
+    let reservationMetadata: Record<string, unknown> = { route: routeKey };
+    if (routeKey === 'POST /api/scripts/generate-from-brief' && actionKey === 'script_generate') {
+      const rawBody = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const refReelObj =
+        rawBody.referenceReel && typeof rawBody.referenceReel === 'object'
+          ? (rawBody.referenceReel as Record<string, unknown>)
+          : null;
+      const rawShortcode =
+        (typeof refReelObj?.shortcode === 'string' && refReelObj.shortcode.trim()) ||
+        (typeof rawBody.shortcode === 'string' && rawBody.shortcode.trim()) ||
+        (typeof rawBody.referenceReelId === 'string' && rawBody.referenceReelId.trim()) ||
+        (typeof refReelObj?.id === 'string' && refReelObj.id.trim()) ||
+        '';
+      if (rawShortcode && !emailOwnerBypass) {
+        try {
+          const eligible = await hasRecentPaidBreakdownForReel({
+            userId,
+            shortcode: rawShortcode,
+            store,
+          });
+          if (eligible) {
+            const originalCost = TOOL_CREDIT_WEIGHTS[actionKey];
+            const discountedCost = Math.max(1, originalCost - BREAKDOWN_CREDIT_OFFSET_AMOUNT);
+            requiredCreditsOverride = discountedCost;
+            reservationMetadata = {
+              ...reservationMetadata,
+              shortcode: rawShortcode,
+              breakdownCreditApplied: true,
+              originalCost,
+              chargedCredits: discountedCost,
+              breakdownCreditAmount: BREAKDOWN_CREDIT_OFFSET_AMOUNT,
+            };
+          }
+        } catch {
+          // Non-fatal: fall back to standard full cost if ledger lookup fails.
+        }
+      }
+    }
+
     let reservation: ReserveCreditsResult;
     try {
       reservation = await reserveCredits({
         userId,
         email,
         actionKey,
-        metadata: { route: routeKey },
+        requiredCredits: requiredCreditsOverride,
+        metadata: reservationMetadata,
         store,
       });
     } catch (err) {
       if (sendBillingGuardError(res, err)) return;
       return next(err);
+    }
+
+    if (reservationMetadata.breakdownCreditApplied && !res.headersSent) {
+      res.setHeader('X-Breakdown-Credit-Applied', 'true');
+      res.setHeader('X-Breakdown-Credit-Offset', String(BREAKDOWN_CREDIT_OFFSET_AMOUNT));
     }
 
     const isOwner = Boolean(

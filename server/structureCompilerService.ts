@@ -9,6 +9,8 @@ import type {
 import {
   extractStructuredBreakdownBeats,
   formatBreakdownBeatLine,
+  formatClockSec,
+  isValidCachedReelAiBreakdown,
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
   type ReelAiBreakdownBeat,
@@ -76,6 +78,7 @@ export interface CompileStructureContractInput {
   referenceBlueprint?: BriefReferenceBlueprint | null;
   customStructureText?: string;
   creatorDna?: Record<string, unknown> | null;
+  targetDurationSec?: number;
 }
 
 export interface CompileStructureContractDeps {
@@ -120,17 +123,25 @@ function computeCompileSourceKey(input: CompileStructureContractInput): string {
       reel?.shortcode || reel?.id || reel?.url || reel?.title || reel?.caption || '',
       140
     );
-    const normBd = normalizeReelAiBreakdown(reel?.aiBreakdown);
+    const normBd = isValidCachedReelAiBreakdown(reel?.aiBreakdown);
     const bdVer = normBd?.analysisVersion ? `v${normBd.analysisVersion}` : 'v0';
     const hasDeep = reel?.deepAnalysis ? 'da1' : 'da0';
-    return `vault:${reelKey}:${bpHash}:${hasDeep}:${bdVer}`;
+    const durTag =
+      typeof input.targetDurationSec === 'number' && input.targetDurationSec > 0
+        ? `d${Math.round(input.targetDurationSec)}`
+        : 'd0';
+    return `vault:${reelKey}:${bpHash}:${hasDeep}:${bdVer}:${durTag}`;
   }
   const digest = crypto
     .createHash('sha1')
     .update(String(input.customStructureText || '').trim().slice(0, 6000))
     .digest('hex')
     .slice(0, 16);
-  return `custom:${digest}`;
+  const durTag =
+    typeof input.targetDurationSec === 'number' && input.targetDurationSec > 0
+      ? `:d${Math.round(input.targetDurationSec)}`
+      : '';
+  return `custom:${digest}${durTag}`;
 }
 
 async function defaultCallCompilerAi(params: {
@@ -163,45 +174,204 @@ async function defaultCallCompilerAi(params: {
 }
 
 /**
+ * Strips verbatim quoted source transcript snippets and `@handles` so structural
+ * compiler fields carry purely abstract, reusable mechanics without topic contamination.
+ */
+export function stripQuotedSourcePhrases(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\(\s*["“''][^"”'']{3,}["”'']\s*\)/g, '')
+    .replace(/["“][^"”]{4,}["”]/g, '')
+    .replace(/(?:^|\s)'[^']{8,}'(?=\s|[.,;:!?]|$)/g, ' ')
+    .replace(/@[a-zA-Z0-9._]{2,}/g, 'the creator')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
+ * Generates an abstract functional transition bridge between adjacent beats
+ * (NEVER copies `b.hookOrTransitionCue` verbatim, preventing source transcript bleed).
+ */
+export function buildAbstractBeatTransition(
+  currentBeat: Pick<ReelAiBreakdownBeat, 'label' | 'purpose'>,
+  nextBeat: Pick<ReelAiBreakdownBeat, 'label' | 'purpose'> | undefined,
+  isLast: boolean
+): string {
+  const curLabel = cleanCompilerText(stripQuotedSourcePhrases(currentBeat.label), 56) || 'this beat';
+  if (isLast || !nextBeat) {
+    return `Close "${curLabel}" cleanly on peak resolution or loop momentum back to Beat 1.`;
+  }
+  const nextLabel = cleanCompilerText(stripQuotedSourcePhrases(nextBeat.label), 56) || 'the next beat';
+  const nextPurpose = cleanCompilerText(stripQuotedSourcePhrases(nextBeat.purpose), 110);
+  if (nextPurpose) {
+    return `Bridge directly from "${curLabel}" into "${nextLabel}" so viewers immediately see ${nextPurpose.charAt(0).toLowerCase()}${nextPurpose.slice(1).replace(/\.$/, '')}.`;
+  }
+  return `Bridge cleanly from "${curLabel}" directly into "${nextLabel}" with zero filler.`;
+}
+
+/**
+ * Maps a v2/v3 analyzed breakdown + beat sequence to a real canonical `structureArchetype`
+ * slug compatible with `server/scriptPlaybookService.ts` (never hardcoded `'vault_adaptation'`).
+ */
+export function inferCanonicalStructureArchetype(
+  breakdown: ReelAiBreakdown | null | undefined,
+  beats: ReelAiBreakdownBeat[] = []
+): string {
+  const detectedFormat = String(breakdown?.detectedFormat || '').toLowerCase();
+  const combined = [
+    breakdown?.storyStructure || '',
+    breakdown?.hookMechanics || '',
+    breakdown?.openLoopMechanic || '',
+    breakdown?.reusableTakeaway || '',
+    ...beats.map((b) => `${b.label} ${b.purpose}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (
+    detectedFormat === 'cinematic_broll' ||
+    detectedFormat === 'text_overlay_loop' ||
+    /\b(cinematic|b-roll montage|visual montage|aesthetic sequence|silent visual)\b/.test(combined)
+  ) {
+    return 'cinematic_visual_montage';
+  }
+  if (
+    /\b(\d+\s*[- ]?step|countdown|numbered|listicle|\d+\s+ways|\d+\s+rules|\d+\s+signs|\d+\s+things|escalating\s+list)\b/.test(
+      combined
+    )
+  ) {
+    return 'numbered_steps_loop';
+  }
+  if (/\b(paradox|manifesto|counterintuitive truth|philosophy|belief shift|identity reframe)\b/.test(combined)) {
+    return 'paradox_manifesto';
+  }
+  if (/\b(experiment|tested|i tried|challenge|verdict|\d+\s+days?)\b/.test(combined)) {
+    return 'experiment_verdict';
+  }
+  if (/\b(mistake|stop doing|costing you|killing your|wrong way|myth|lie|reframe)\b/.test(combined)) {
+    return 'mistake_reframe';
+  }
+  if (/\b(contrarian|unpopular|nobody tells you|tutorial|how to|step by step|walkthrough|framework|playbook|method)\b/.test(combined)) {
+    return 'contrarian_tutorial';
+  }
+  if (/\b(case study|breakdown|teardown|deconstruct|analyzed)\b/.test(combined)) {
+    return 'case_study_breakdown';
+  }
+  if (/\b(vs\.?|versus|compare|comparison|before and after|before\/after)\b/.test(combined)) {
+    return 'comparison_versus';
+  }
+  if (/\b(story|confession|lesson|journey|turning point|personal|behind the scenes)\b/.test(combined)) {
+    return 'story_lesson';
+  }
+  return 'contrarian_tutorial';
+}
+
+/**
+ * Scales a beatPlan's `timeRange` labels proportionally to `effectiveDurationSec`,
+ * formatting clocks cleanly via `formatClockSec` (e.g. `0:00–1:19`, never `0:79` or 25s for 79s).
+ */
+export function scaleBeatPlanToDuration(
+  beatPlan: StructureBeatPlanItem[],
+  effectiveDurationSec: number
+): StructureBeatPlanItem[] {
+  if (!Array.isArray(beatPlan) || beatPlan.length === 0) return beatPlan;
+  const totalSec = Math.max(15, Math.min(180, Math.round(effectiveDurationSec)));
+  const shares = beatPlan.map((b) =>
+    typeof b.targetWordShare === 'number' && Number.isFinite(b.targetWordShare) && b.targetWordShare > 0
+      ? b.targetWordShare
+      : 1 / beatPlan.length
+  );
+  const shareSum = shares.reduce((acc, s) => acc + s, 0) || 1;
+  const normShares = shares.map((s) => s / shareSum);
+
+  const durations = normShares.map((s) => Math.max(2, Math.round(s * totalSec)));
+  // Adjust the largest beat (or final beat) so sum === totalSec exactly
+  let diff = totalSec - durations.reduce((acc, d) => acc + d, 0);
+  if (diff !== 0) {
+    let targetIdx = durations.length - 1;
+    let maxDur = -1;
+    for (let i = 0; i < durations.length; i++) {
+      if (durations[i] > maxDur) {
+        maxDur = durations[i];
+        targetIdx = i;
+      }
+    }
+    durations[targetIdx] = Math.max(2, durations[targetIdx] + diff);
+    diff = totalSec - durations.reduce((acc, d) => acc + d, 0);
+    if (diff !== 0) {
+      durations[durations.length - 1] = Math.max(1, durations[durations.length - 1] + diff);
+    }
+  }
+
+  let cursor = 0;
+  return beatPlan.map((beat, idx) => {
+    const startSec = cursor;
+    const endSec = idx === beatPlan.length - 1 ? totalSec : Math.min(totalSec, cursor + durations[idx]);
+    cursor = endSec;
+    return {
+      ...beat,
+      timeRange: `${formatClockSec(startSec)}–${formatClockSec(endSec)}`,
+    };
+  });
+}
+
+/**
  * Deterministic <5ms contract compiler for Vault reels that already carry
- * an `analysisVersion: 2` DNA-agnostic breakdown with structured timestamped beats.
+ * an `analysisVersion >= 2` DNA-agnostic breakdown with structured timestamped beats.
  */
 function compileContractFromV2Breakdown(
   reel: BriefReferenceReelInput,
   breakdown: ReelAiBreakdown,
   beats: ReelAiBreakdownBeat[],
-  fallback: StructureContract
+  fallback: StructureContract,
+  targetDurationSec?: number
 ): StructureContract {
   const sliced = beats.slice(0, 6);
-  const weightTotals = sliced.reduce((acc, b) => {
-    const w = b.wordCountEst && b.wordCountEst > 0 ? b.wordCountEst : Math.max(2, b.endSec - b.startSec);
-    return acc + w;
-  }, 0) || 1;
+  const rawMaxEnd = sliced.reduce((mx, b) => Math.max(mx, Math.round(b.endSec || 0)), 0);
+  const resolvedTotalSec =
+    typeof targetDurationSec === 'number' && Number.isFinite(targetDurationSec) && targetDurationSec >= 15
+      ? Math.round(targetDurationSec)
+      : typeof breakdown.estimatedDurationSec === 'number' && breakdown.estimatedDurationSec >= 15
+        ? Math.round(breakdown.estimatedDurationSec)
+        : typeof reel.durationSec === 'number' && reel.durationSec >= 15
+          ? Math.round(reel.durationSec)
+          : Math.max(15, rawMaxEnd || 35);
 
-  const beatPlan: StructureBeatPlanItem[] = sliced.map((b, idx) => {
+  const weightTotals =
+    sliced.reduce((acc, b) => {
+      const w =
+        b.wordCountEst && b.wordCountEst > 0 ? b.wordCountEst : Math.max(2, b.endSec - b.startSec);
+      return acc + w;
+    }, 0) || 1;
+
+  const rawBeatPlan: StructureBeatPlanItem[] = sliced.map((b, idx) => {
     const nextBeat = sliced[idx + 1];
     const weight =
       b.wordCountEst && b.wordCountEst > 0 ? b.wordCountEst : Math.max(2, b.endSec - b.startSec);
-    const label = cleanCompilerText(b.label, 72) || `Beat ${idx + 1}`;
+    const label = cleanCompilerText(stripQuotedSourcePhrases(b.label), 72) || `Beat ${idx + 1}`;
+    const cleanPurpose =
+      cleanCompilerText(stripQuotedSourcePhrases(b.purpose), 240) ||
+      `Execute the structural job of "${label}".`;
     return {
       index: idx + 1,
       label,
-      timeRange: `${Math.max(0, Math.round(b.startSec))}–${Math.max(Math.round(b.startSec) + 1, Math.round(b.endSec))}s`,
-      structuralJob:
-        cleanCompilerText(b.purpose, 240) ||
-        `Execute the structural job of "${label}".`,
-      transitionToNext:
-        cleanCompilerText(b.hookOrTransitionCue, 180) ||
-        (nextBeat
-          ? `Hand momentum smoothly into "${cleanCompilerText(nextBeat.label, 48)}".`
-          : 'Resolve cleanly on peak clarity or loop back to Beat 1.'),
+      timeRange: `${formatClockSec(Math.max(0, Math.round(b.startSec)))}–${formatClockSec(Math.max(Math.round(b.startSec) + 1, Math.round(b.endSec)))}`,
+      structuralJob: cleanPurpose,
+      transitionToNext: buildAbstractBeatTransition(b, nextBeat, idx === sliced.length - 1),
       targetWordShare: weight / weightTotals,
       forbiddenDrift:
         idx === 0 && nextBeat
-          ? `Do not absorb Beat 2's "${cleanCompilerText(nextBeat.label, 48)}" job or add intro greetings.`
+          ? `Do not absorb Beat 2's "${cleanCompilerText(stripQuotedSourcePhrases(nextBeat.label), 48)}" job or add intro greetings.`
           : `Do not repeat Beat ${idx}'s job or wander off "${label}".`,
     };
   });
+
+  // Always scale beatPlan timestamps proportionally to resolvedTotalSec when raw beats don't match it
+  const beatPlan =
+    rawMaxEnd <= 0 || Math.abs(rawMaxEnd - resolvedTotalSec) > 2
+      ? scaleBeatPlanToDuration(rawBeatPlan, resolvedTotalSec)
+      : rawBeatPlan;
 
   const beat1 = beatPlan[0];
   const beat2 = beatPlan[1];
@@ -211,27 +381,28 @@ function compileContractFromV2Breakdown(
       : [Math.min(beatPlan.length, 2)];
   const lastIndex = beatPlan.length;
 
-  const hookMechanicClean =
-    cleanCompilerText(breakdown.hookMechanics, 160) ||
+  const abstractHookMechanic =
+    cleanCompilerText(stripQuotedSourcePhrases(breakdown.hookMechanics), 220) ||
     `Execute the opening "${beat1.label}" hook`;
   const structureName = reel.creatorHandle
     ? `Adapted @${reel.creatorHandle.replace(/^@+/, '')} Pattern`
     : cleanCompilerText(reel.title, 80) || fallback.structureName;
+  const canonicalArchetype = inferCanonicalStructureArchetype(breakdown, sliced);
 
   const draft: StructureContract = {
     contractId: fallback.contractId,
     sourceType: 'vault_reel',
     structureName,
-    structureArchetype: 'vault_adaptation',
+    structureArchetype: canonicalArchetype,
     premiseRule:
-      cleanCompilerText(breakdown.reusableTakeaway, 260) ||
-      cleanCompilerText(breakdown.storyStructure, 260) ||
+      cleanCompilerText(stripQuotedSourcePhrases(breakdown.reusableTakeaway), 260) ||
+      cleanCompilerText(stripQuotedSourcePhrases(breakdown.storyStructure), 260) ||
       fallback.premiseRule,
     premisePromptQuestion: fallback.premisePromptQuestion,
     premisePlaceholder: fallback.premisePlaceholder,
     beat1HookRule: beat2
-      ? `Beat 1 (${beat1.label}) MUST deliver ONLY the immediate opening hook/callout — save "${beat2.label}" strictly for Beat 2.`
-      : `Beat 1 (${beat1.label}) MUST deliver: ${hookMechanicClean}`,
+      ? `Deliver Beat 1 using this hook mechanic: ${abstractHookMechanic}. Stop before entering Beat 2's job (${beat2.label}).`
+      : `Deliver Beat 1 using this hook mechanic: ${abstractHookMechanic}.`,
     requiredSlots: [
       {
         slotId: 'adapted_hook_opening',
@@ -366,23 +537,47 @@ export async function compileStructureContract(
     };
   }
 
-  const fallback = buildFallbackStructureContractFromSource({
+  const rawFallback = buildFallbackStructureContractFromSource({
     sourceType: input.sourceType,
     referenceReel: input.referenceReel,
     referenceBlueprint: input.referenceBlueprint,
     customStructureText: input.customStructureText,
   });
+  const effectiveDurationSec =
+    typeof input.targetDurationSec === 'number' &&
+    Number.isFinite(input.targetDurationSec) &&
+    input.targetDurationSec >= 15
+      ? Math.round(input.targetDurationSec)
+      : typeof input.referenceReel?.durationSec === 'number' &&
+          Number.isFinite(input.referenceReel.durationSec) &&
+          input.referenceReel.durationSec >= 15
+        ? Math.round(input.referenceReel.durationSec)
+        : undefined;
+  const fallback: StructureContract = {
+    ...rawFallback,
+    structureArchetype:
+      rawFallback.structureArchetype === 'vault_adaptation'
+        ? inferCanonicalStructureArchetype(
+            isValidCachedReelAiBreakdown(input.referenceReel?.aiBreakdown),
+            []
+          )
+        : rawFallback.structureArchetype,
+    ...(effectiveDurationSec
+      ? { beatPlan: scaleBeatPlanToDuration(rawFallback.beatPlan, effectiveDurationSec) }
+      : {}),
+  };
 
-  // Deterministic <5ms fast path when reference reel already has analysisVersion: 2 structured beats
+  // Deterministic <5ms fast path when reference reel already has valid v2/v3 DNA-agnostic structured beats
   if (input.sourceType === 'vault_reel' && input.referenceReel?.aiBreakdown) {
-    const normBd = normalizeReelAiBreakdown(input.referenceReel.aiBreakdown);
+    const normBd = isValidCachedReelAiBreakdown(input.referenceReel.aiBreakdown);
     const structuredBeats = extractStructuredBreakdownBeats(normBd);
-    if (normBd && (normBd.analysisVersion ?? 0) >= 2 && structuredBeats.length >= 2) {
+    if (normBd && structuredBeats.length >= 2) {
       const fastCompiled = compileContractFromV2Breakdown(
         input.referenceReel,
         normBd,
         structuredBeats,
-        fallback
+        fallback,
+        effectiveDurationSec
       );
       setCachedStructure(cacheKey, fastCompiled);
       return {
@@ -492,7 +687,7 @@ export async function compileStructureContract(
       systemInstruction,
       timeoutMs: STRUCTURE_COMPILE_TIMEOUT_MS,
     });
-    const compiled = normalizeStructureContract(
+    const normalizedCompiled = normalizeStructureContract(
       {
         ...(rawAi as Partial<StructureContract>),
         contractId: fallback.contractId,
@@ -500,6 +695,16 @@ export async function compileStructureContract(
       },
       fallback
     );
+    const compiled: StructureContract = {
+      ...normalizedCompiled,
+      structureArchetype:
+        normalizedCompiled.structureArchetype === 'vault_adaptation'
+          ? fallback.structureArchetype
+          : normalizedCompiled.structureArchetype,
+      ...(effectiveDurationSec
+        ? { beatPlan: scaleBeatPlanToDuration(normalizedCompiled.beatPlan, effectiveDurationSec) }
+        : {}),
+    };
     setCachedStructure(cacheKey, compiled);
     return {
       structureContract: compiled,

@@ -48,14 +48,17 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
   }, [active, flow]);
 
   const config = getGenerationFlowConfig(flow);
+  const effectiveLongWaitThresholdMs =
+    config.longWaitThresholdMs ?? GENERATION_LONG_WAIT_THRESHOLD_MS;
   const progressPct = computeGenerationProgressPct(elapsedMs, config.estimatedTotalMs);
   const activeStepIndex = computeGenerationStepIndexFromProgress(
     progressPct,
     config.steps,
-    elapsedMs
+    elapsedMs,
+    effectiveLongWaitThresholdMs
   );
   const activeStep = config.steps[activeStepIndex] || config.steps[0];
-  const isLongWait = elapsedMs > GENERATION_LONG_WAIT_THRESHOLD_MS;
+  const isLongWait = elapsedMs > effectiveLongWaitThresholdMs;
   const visualBarWidthPct = Math.max(progressPct, 3);
   const isTeal = config.accent === 'teal';
 

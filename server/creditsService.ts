@@ -290,6 +290,32 @@ export interface CreditStore {
   recordZeroCreditLedgerEvent(params: ZeroCreditLedgerInput): Promise<CreditLedgerEventRecord>;
   listAllWallets(): Promise<CreditWalletSnapshot[]>;
   listLedgerEventsSince(sinceIso: string): Promise<CreditLedgerEventRecord[]>;
+  hasRecentPaidBreakdownForReel(params: HasRecentPaidBreakdownInput): Promise<boolean>;
+}
+
+export const BREAKDOWN_CREDIT_OFFSET_AMOUNT = 2;
+export const BREAKDOWN_CREDIT_WINDOW_DAYS = 7;
+
+export interface HasRecentPaidBreakdownInput {
+  userId: string;
+  shortcode: string;
+  windowDays?: number;
+}
+
+function ledgerEventMatchesBreakdownShortcode(
+  metadata: Record<string, unknown> | null | undefined,
+  normalizedShortcode: string
+): boolean {
+  if (!metadata || !normalizedShortcode) return false;
+  const candidates = [
+    metadata.shortcode,
+    metadata.reelShortcode,
+    metadata.reelId,
+    metadata.referenceReelId,
+  ];
+  return candidates.some(
+    (c) => typeof c === 'string' && c.trim().toLowerCase() === normalizedShortcode
+  );
 }
 
 /**
@@ -1043,6 +1069,24 @@ export class InMemoryCreditStore implements CreditStore {
       .filter((e) => new Date(e.createdAt).getTime() >= cutoffMs)
       .map((e) => ({ ...e, metadataJson: { ...e.metadataJson } }));
   }
+
+  async hasRecentPaidBreakdownForReel(params: HasRecentPaidBreakdownInput): Promise<boolean> {
+    const normalizedShortcode = String(params.shortcode || '').trim().toLowerCase();
+    if (!params.userId || !normalizedShortcode) return false;
+    const windowDays = Math.max(1, params.windowDays ?? BREAKDOWN_CREDIT_WINDOW_DAYS);
+    const cutoffMs = Date.now() - windowDays * 24 * 60 * 60 * 1000;
+    for (const entry of this.ledgerById.values()) {
+      if (entry.userId !== params.userId) continue;
+      if (entry.actionKey !== 'reel_deep_analyze') continue;
+      if (entry.status !== 'settled') continue;
+      if (entry.creditsDelta >= 0) continue;
+      if (new Date(entry.createdAt).getTime() < cutoffMs) continue;
+      if (ledgerEventMatchesBreakdownShortcode(entry.metadataJson, normalizedShortcode)) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 // ============================================================================
@@ -1659,6 +1703,30 @@ class PostgresPoolCreditStore implements CreditStore {
     );
     return res.rows.map((r) => mapLedgerRow(r as Record<string, unknown>));
   }
+
+  async hasRecentPaidBreakdownForReel(params: HasRecentPaidBreakdownInput): Promise<boolean> {
+    const normalizedShortcode = String(params.shortcode || '').trim().toLowerCase();
+    if (!params.userId || !normalizedShortcode) return false;
+    const windowDays = Math.max(1, params.windowDays ?? BREAKDOWN_CREDIT_WINDOW_DAYS);
+    const sinceIso = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
+    const res = await this.pool.query(
+      `SELECT 1 FROM public.credit_ledger_events
+       WHERE user_id = $1
+         AND action_key = 'reel_deep_analyze'
+         AND status = 'settled'
+         AND credits_delta < 0
+         AND created_at >= $2
+         AND (
+           LOWER(COALESCE(metadata_json->>'shortcode', '')) = $3
+           OR LOWER(COALESCE(metadata_json->>'reelShortcode', '')) = $3
+           OR LOWER(COALESCE(metadata_json->>'reelId', '')) = $3
+           OR LOWER(COALESCE(metadata_json->>'referenceReelId', '')) = $3
+         )
+       LIMIT 1`,
+      [params.userId, sinceIso, normalizedShortcode]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
 }
 
 // ============================================================================
@@ -2033,6 +2101,32 @@ export class SupabaseRpcCreditStore implements CreditStore {
     }
     return (data || []).map((row) => mapLedgerRow(row as Record<string, unknown>));
   }
+
+  async hasRecentPaidBreakdownForReel(params: HasRecentPaidBreakdownInput): Promise<boolean> {
+    const normalizedShortcode = String(params.shortcode || '').trim().toLowerCase();
+    if (!params.userId || !normalizedShortcode) return false;
+    const windowDays = Math.max(1, params.windowDays ?? BREAKDOWN_CREDIT_WINDOW_DAYS);
+    const sinceIso = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
+    const client = this.getClient();
+    const { data, error } = await client
+      .from('credit_ledger_events')
+      .select('metadata_json')
+      .eq('user_id', params.userId)
+      .eq('action_key', 'reel_deep_analyze')
+      .eq('status', 'settled')
+      .lt('credits_delta', 0)
+      .gte('created_at', sinceIso)
+      .limit(200);
+    if (error) {
+      throw new Error(`hasRecentPaidBreakdownForReel failed: ${error.message}`);
+    }
+    return (data || []).some((row) =>
+      ledgerEventMatchesBreakdownShortcode(
+        (row as Record<string, unknown>).metadata_json as Record<string, unknown> | null,
+        normalizedShortcode
+      )
+    );
+  }
 }
 
 // ============================================================================
@@ -2278,6 +2372,12 @@ export class ResilientPostgresCreditStore implements CreditStore {
 
   listLedgerEventsSince(sinceIso: string): Promise<CreditLedgerEventRecord[]> {
     return this.runWithFallback('listLedgerEventsSince', (s) => s.listLedgerEventsSince(sinceIso));
+  }
+
+  hasRecentPaidBreakdownForReel(params: HasRecentPaidBreakdownInput): Promise<boolean> {
+    return this.runWithFallback('hasRecentPaidBreakdownForReel', (s) =>
+      s.hasRecentPaidBreakdownForReel(params)
+    );
   }
 }
 
@@ -2948,4 +3048,24 @@ export async function computeAdminBillingTelemetry(params: {
     spendByModel,
     topCostUsers,
   };
+}
+
+/**
+ * Checks whether a user has already paid (settled, negative credits_delta) for a
+ * deep breakdown of the same reel within the last `windowDays` (default 7).
+ */
+export async function hasRecentPaidBreakdownForReel(params: {
+  userId: string;
+  shortcode: string;
+  windowDays?: number;
+  store?: CreditStore;
+}): Promise<boolean> {
+  const normalizedShortcode = String(params.shortcode || '').trim();
+  if (!params.userId || !normalizedShortcode) return false;
+  const store = params.store || getCreditStore();
+  return store.hasRecentPaidBreakdownForReel({
+    userId: params.userId,
+    shortcode: normalizedShortcode,
+    windowDays: params.windowDays ?? BREAKDOWN_CREDIT_WINDOW_DAYS,
+  });
 }

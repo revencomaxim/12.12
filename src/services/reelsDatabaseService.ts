@@ -1,6 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Type } from '@google/genai';
-import { executeRoutedGenerateContent, inspectAiProviderReadiness } from './aiRouter.ts';
+import {
+  executeRoutedGenerateContent,
+  inspectAiProviderReadiness,
+  TIER_2_CREATIVE_MODEL,
+} from './aiRouter.ts';
 import { setBoundedMapEntry } from '../utils/boundedMap.ts';
 import {
   getR2Config,
@@ -88,7 +92,9 @@ import {
 } from '../../server/services/videoRadarQueryPlanner.ts';
 import {
   CURRENT_REEL_ANALYSIS_VERSION,
+  MULTIMODAL_REEL_ANALYSIS_VERSION,
   estimateDurationSecFromTranscript,
+  isValidCachedReelAiBreakdown,
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
   type ReelAiBreakdownBeat,
@@ -258,6 +264,7 @@ export interface GlobalReelRow {
   audio_title?: string | null;
   audio_artist?: string | null;
   audio_is_original?: boolean | null;
+  duration_seconds?: number | null;
   duration_sec?: number | null;
   vault_saved?: boolean;
   saved_from?: string | null;
@@ -439,7 +446,14 @@ export interface ReelsServiceDependencies {
     systemInstruction: string;
     contents: string;
     responseSchema: Record<string, unknown>;
+    hasVisualFrames?: boolean;
+    inlineVideo?: { base64: string; mimeType: string; byteLength: number } | null;
+    modelOverride?: string;
   }) => Promise<Record<string, unknown>>;
+  fetchR2VideoFn?: (
+    videoUrl: string,
+    opts?: { maxBytes?: number; timeoutMs?: number }
+  ) => Promise<{ base64: string; mimeType: string; byteLength: number } | null>;
   skipBackgroundWorkers?: boolean;
   retryDelayMs?: number;
 }
@@ -1525,7 +1539,7 @@ function evaluateGlobalReelRowQuality(
       views: row.views,
       likes: row.likes,
       comments: row.comments,
-      durationSec: row.duration_sec ?? null,
+      durationSec: row.duration_seconds ?? row.duration_sec ?? null,
     },
     normalizeTargetLanguage(targetLanguage),
     filterOpts
@@ -10532,10 +10546,163 @@ export async function loadMoreReelsFromApi(
   }
 }
 
+export const R2_MULTIMODAL_FETCH_TIMEOUT_MS = 12_000;
+export const R2_MULTIMODAL_MAX_BYTES = 14 * 1024 * 1024;
+
+export function resolveReelDurationSeconds(
+  reel: Pick<GlobalReelRow, 'duration_seconds' | 'duration_sec' | 'transcript'>,
+  transcriptOverride?: string | null
+): number | null {
+  if (
+    typeof reel.duration_seconds === 'number' &&
+    Number.isFinite(reel.duration_seconds) &&
+    reel.duration_seconds > 0
+  ) {
+    return Math.round(reel.duration_seconds);
+  }
+  if (
+    typeof reel.duration_sec === 'number' &&
+    Number.isFinite(reel.duration_sec) &&
+    reel.duration_sec > 0
+  ) {
+    return Math.round(reel.duration_sec);
+  }
+  return estimateDurationSecFromTranscript(transcriptOverride ?? reel.transcript);
+}
+
+/**
+ * Safely fetches a cached R2 video for Gemini multimodal visual inspection with a strict
+ * timeout (`12_000ms` default) and strict byte guard (`<= 14 MB` via both `Content-Length`
+ * check and streaming byte counter abort) so Railway memory stays bounded.
+ */
+export async function fetchR2VideoBytesForAnalysis(
+  videoUrl: string | null | undefined,
+  opts?: { maxBytes?: number; timeoutMs?: number; fetchImpl?: typeof fetch }
+): Promise<{ base64: string; mimeType: string; byteLength: number } | null> {
+  const trimmed = String(videoUrl || '').trim();
+  if (!trimmed || !/^https:\/\//i.test(trimmed)) return null;
+
+  const maxBytes =
+    typeof opts?.maxBytes === 'number' && opts.maxBytes > 0
+      ? opts.maxBytes
+      : R2_MULTIMODAL_MAX_BYTES;
+  const timeoutMs =
+    typeof opts?.timeoutMs === 'number' && opts.timeoutMs > 0
+      ? opts.timeoutMs
+      : R2_MULTIMODAL_FETCH_TIMEOUT_MS;
+  const fetchFn = opts?.fetchImpl ?? fetch;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new Error('R2 multimodal video fetch timeout')), timeoutMs);
+
+  try {
+    const res = await fetchFn(trimmed, {
+      method: 'GET',
+      signal: ctrl.signal,
+      redirect: 'follow',
+    });
+    if (!res.ok) return null;
+
+    const contentLengthHeader = res.headers.get('content-length');
+    const contentLength = contentLengthHeader ? Number(contentLengthHeader) : 0;
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      try {
+        await res.body?.cancel();
+      } catch {
+        // ignore
+      }
+      return null;
+    }
+
+    const rawMime = (res.headers.get('content-type') || 'video/mp4')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const mimeType = rawMime.startsWith('video/') ? rawMime : 'video/mp4';
+
+    if (!res.body) {
+      const arr = new Uint8Array(await res.arrayBuffer());
+      if (arr.byteLength === 0 || arr.byteLength > maxBytes) return null;
+      return {
+        base64: Buffer.from(arr).toString('base64'),
+        mimeType,
+        byteLength: arr.byteLength,
+      };
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore
+        }
+        ctrl.abort(new Error('R2 multimodal video exceeded 14 MB limit'));
+        return null;
+      }
+      chunks.push(value);
+    }
+
+    if (total === 0) return null;
+    const buf = Buffer.concat(chunks);
+    return {
+      base64: buf.toString('base64'),
+      mimeType,
+      byteLength: total,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const GLOBAL_REEL_ANALYSIS_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: Type.OBJECT,
   properties: {
+    detectedFormat: {
+      type: Type.STRING,
+      enum: [
+        'talking_head',
+        'cinematic_broll',
+        'voiceover_broll',
+        'storytelling_minidoc',
+        'tutorial_breakdown',
+        'pov_day_in_life',
+        'split_screen_comparison',
+        'street_interview',
+        'listicle_tips',
+        'skit_character',
+        'before_after',
+      ],
+    },
     hookMechanics: { type: Type.STRING },
+    openLoopMechanic: { type: Type.STRING },
+    extractedCtaMechanic: {
+      type: Type.OBJECT,
+      properties: {
+        type: {
+          type: Type.STRING,
+          enum: [
+            'self_dm_share',
+            'comment_keyword',
+            'follow_identity',
+            'save_reference',
+            'link_bio',
+            'hard_cut_none',
+          ],
+        },
+        description: { type: Type.STRING },
+      },
+      required: ['type', 'description'],
+    },
     pacingAndRetentionBeats: {
       type: Type.ARRAY,
       items: {
@@ -10559,12 +10726,37 @@ export const GLOBAL_REEL_ANALYSIS_RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     visualLightingEditingStyle: { type: Type.STRING },
+    visualBlueprint: {
+      type: Type.OBJECT,
+      nullable: true,
+      properties: {
+        shotCountEst: { type: Type.INTEGER },
+        dominantFraming: { type: Type.STRING },
+        cameraMotionStyle: { type: Type.STRING },
+        lightingAndColorMood: { type: Type.STRING },
+        cutCadenceSec: { type: Type.NUMBER },
+        onScreenTextStyle: { type: Type.STRING },
+        audioStyle: { type: Type.STRING },
+      },
+      required: [
+        'shotCountEst',
+        'dominantFraming',
+        'cameraMotionStyle',
+        'lightingAndColorMood',
+        'cutCadenceSec',
+        'onScreenTextStyle',
+        'audioStyle',
+      ],
+    },
     storyStructure: { type: Type.STRING },
     whyItOutperformed: { type: Type.STRING },
     reusableTakeaway: { type: Type.STRING },
   },
   required: [
+    'detectedFormat',
     'hookMechanics',
+    'openLoopMechanic',
+    'extractedCtaMechanic',
     'pacingAndRetentionBeats',
     'visualLightingEditingStyle',
     'storyStructure',
@@ -10607,12 +10799,12 @@ export function buildGlobalReelAnalysisPrompt(input: {
     'Analyze ONLY the provided reference video signals and extract universal structural mechanics.',
     'STRICT TENANT ISOLATION RULE: NEVER reference, inject, or tailor to any external user Brand DNA, creator niche, target audience, product, or offer. Keep reusableTakeaway strictly as a universal fill-in-the-blank structural formula.',
     hasVisualFrames
-      ? 'Visual frames are attached; describe observed framing, lighting, and editing cues accurately.'
-      : 'ANTI-HALLUCINATION VISUAL RULE: NO video frames or video bytes were attached. NEVER invent specific camera framing, lighting setups, lenses, locations, or screencasts from hashtags or assumptions. For visualLightingEditingStyle, concisely describe inferred format/pacing from the transcript/caption and explicitly note that visual framing and lighting were not directly inspected.',
+      ? 'Full video frames and audio are attached; inspect the actual footage and accurately report framing, camera motion, lighting/color mood, shot count, cut cadence, on-screen text, and audio style inside visualBlueprint and visualLightingEditingStyle.'
+      : 'ANTI-HALLUCINATION VISUAL RULE: NO video frames or video bytes were attached. Set visualBlueprint to null. NEVER invent specific camera framing, lighting setups, lenses, locations, or screencasts from hashtags or assumptions. For visualLightingEditingStyle, concisely describe inferred format/pacing from the transcript/caption and explicitly note that visual framing and lighting were not directly inspected.',
   ].join(' ');
 
   const contents = [
-    'Analyze this Instagram Reel and produce a universal, niche-agnostic 6-part structural breakdown explaining why it worked.',
+    'Analyze this Instagram Reel and produce a universal, niche-agnostic structured breakdown explaining why it worked.',
     '',
     'Reel Context:',
     `- Creator: @${input.creatorHandle}`,
@@ -10625,8 +10817,14 @@ export function buildGlobalReelAnalysisPrompt(input: {
     `- Full Caption: ${input.caption || '(No caption)'}`,
     '',
     'Output rules:',
-    '- hookMechanics: 2-3 sharp sentences describing the universal scroll-stop mechanic used in the opening.',
-    `- pacingAndRetentionBeats: Return an ordered array of 3 to 6 crisp timestamped beat objects spanning 0 to ${targetSec}s. Each object MUST have: { label, startSec, endSec, purpose, hookOrTransitionCue, wordCountEst }. Give every adjacent beat a strictly distinct retention job (do NOT duplicate Beat 2's job inside Beat 1).`,
+    '- detectedFormat: Choose the single best match from the 11 canonical formats: talking_head | cinematic_broll | voiceover_broll | storytelling_minidoc | tutorial_breakdown | pov_day_in_life | split_screen_comparison | street_interview | listicle_tips | skit_character | before_after. Use real video frames + spoken density when video frames are attached (use cinematic_broll for visual/music-driven B-roll or atmospheric montages with minimal/no direct talking-head speech; use voiceover_broll when a continuous voiceover narrates mostly B-roll; use talking_head when a speaker delivers primarily direct-to-camera speech with or without supporting B-roll).',
+    '- hookMechanics: 2-3 sharp sentences describing the universal scroll-stop mechanic used in the opening (describe the psychological/structural mechanism, not source-niche nouns).',
+    '- openLoopMechanic: 1 concise abstract sentence describing the retention loop opened early and closed later (e.g., "5-step escalating countdown promised in Beat 1 and closed in Beat 3").',
+    '- extractedCtaMechanic: { type, description } identifying the real closing mechanic (self_dm_share | comment_keyword | follow_identity | save_reference | link_bio | hard_cut_none) and how it lands.',
+    `- pacingAndRetentionBeats: Return an ordered array of 3 to 6 crisp timestamped beat objects spanning 0 to ${targetSec}s. Each object MUST have: { label, startSec, endSec, purpose, hookOrTransitionCue, wordCountEst }. Give every adjacent beat a strictly distinct retention job (do NOT duplicate Beat 2's job inside Beat 1). Ensure Beat 1 startSec/endSec reflects actual spoken/visual timing (e.g., a 3–6 word cold open gets ~2s, NOT 5s). For visual/cinematic_broll reels with no dialogue, set wordCountEst to 0 and describe visual cut/motion progression per beat.`,
+    hasVisualFrames
+      ? '- visualBlueprint: Populate ALL fields from direct video inspection: { shotCountEst, dominantFraming, cameraMotionStyle, lightingAndColorMood, cutCadenceSec, onScreenTextStyle, audioStyle }. On cinematic_broll or visual-heavy reels, be especially precise about dominant shot sizes (wide/medium/macro/close-up mix), camera movements (gimbal push-in, handheld whip-pan, locked tripod, speed-ramp), lighting/color mood, average cut cadence in seconds, audio style (music/SFX-only vs voiceover vs dialogue), and on-screen text pattern (none vs sparse minimal title cards vs kinetic captions).'
+      : '- visualBlueprint: MUST be null because no video frames were attached.',
     hasVisualFrames
       ? '- visualLightingEditingStyle: Concisely describe the directly observed framing, lighting, and editing rhythm.'
       : '- visualLightingEditingStyle: State ONLY inferred format/pacing from the transcript/caption and explicitly note that visual framing and lighting were not directly inspected from video frames. Do NOT invent camera gear, lighting rigs, or screencasts from hashtags.',
@@ -10667,20 +10865,40 @@ function buildDeterministicReelAiBreakdown(input: {
     typeof input.estimatedDurationSec === 'number' && input.estimatedDurationSec > 0
       ? Math.round(input.estimatedDurationSec)
       : estimateDurationSecFromTranscript(input.transcript) ?? 45;
-  const b1End = Math.max(3, Math.round(totalSec * 0.16));
-  const b2End = Math.max(b1End + 4, Math.round(totalSec * 0.72));
+
+  const firstSentence = hasTranscript
+    ? (input.transcript.trim().split(/(?<=[.!?])\s+/)[0] || '').trim()
+    : '';
+  const firstSentenceWords = firstSentence ? firstSentence.split(/\s+/).filter(Boolean).length : 0;
+  const b1End =
+    firstSentenceWords > 0 && firstSentenceWords <= 6
+      ? Math.max(2, Math.min(3, Math.round(firstSentenceWords / 2.2)))
+      : Math.max(2, Math.min(6, Math.round(totalSec * 0.14)));
+  const b2End = Math.max(b1End + 4, Math.round(totalSec * 0.74));
   const totalWords = hasTranscript
     ? input.transcript.trim().split(/\s+/).filter(Boolean).length
     : Math.round(totalSec * 2.4);
-  const w1 = Math.max(6, Math.round(totalWords * 0.16));
-  const w2 = Math.max(12, Math.round(totalWords * 0.56));
+  const w1 =
+    firstSentenceWords > 0 && firstSentenceWords <= 14
+      ? firstSentenceWords
+      : Math.max(4, Math.round(totalWords * 0.14));
+  const w2 = Math.max(12, Math.round((totalWords - w1) * 0.72));
   const w3 = Math.max(6, totalWords - w1 - w2);
 
   return {
     analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
     dnaAgnostic: true,
+    hasVisualFrames: false,
     analysisDepth,
     estimatedDurationSec: totalSec,
+    detectedFormat: hasTranscript ? 'talking_head' : 'cinematic_broll',
+    visualBlueprint: null,
+    openLoopMechanic:
+      'Opens on an unresolved high-curiosity claim in Beat 1 and closes the payoff in the final beat.',
+    extractedCtaMechanic: {
+      type: 'hard_cut_none',
+      description: 'Ends cleanly on the final payoff without a forced sales pitch.',
+    },
     hookMechanics: `Opens immediately on a high-curiosity claim ("${hookLine}") with zero throat-clearing, forcing viewers to stay for the explanation or payoff.`,
     pacingAndRetentionBeats: [
       {
@@ -10721,15 +10939,10 @@ function buildDeterministicReelAiBreakdown(input: {
 }
 
 /**
- * In-Popup AI Video Analysis (`POST /api/reels/:shortcode/analyze`, Outcome 5):
- * - If `reel.ai_breakdown` already exists in Supabase and `!opts?.force`, returns the stored breakdown immediately (0 AI tokens!).
- * - Otherwise gathers real Reel context (transcript via `/v2/instagram/media/transcript`, full caption, outlier metrics, transcript-derived runtime),
- *   generates a 100% DNA-agnostic structured 6-part breakdown via server-side Gemini,
- *   persists it to `global_reels.ai_breakdown` in Supabase (`analysisVersion: 2`), and returns it.
- */
-/**
  * Read-only zero-credit DB cache lookup for `ai_breakdown`.
  * Allows routes to return cached deep analysis at 0 credits before reserving any credits.
+ * Hard-invalidates legacy v1 or DNA-polluted cache rows (`analysisVersion < 2` or `dnaAgnostic !== true`
+ * or missing structured beat objects) so poisoned rows are never served.
  */
 export async function getCachedReelAiBreakdown(
   rawShortcode: string,
@@ -10751,7 +10964,7 @@ export async function getCachedReelAiBreakdown(
       .maybeSingle();
     const reel = (existingRaw as GlobalReelRow | null) ?? null;
     if (!reel || !reel.ai_breakdown) return null;
-    const existingBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
+    const existingBreakdown = isValidCachedReelAiBreakdown(reel.ai_breakdown);
     if (!existingBreakdown) return null;
     return { breakdown: existingBreakdown, reel, cached: true, usedFallback: false };
   } catch {
@@ -10790,9 +11003,10 @@ export async function analyzeReelWithAi(
     reel = ingested.reel;
   }
 
-  // Zero-token fast path if ai_breakdown is already stored in Supabase
+  // Zero-token fast path ONLY when cached ai_breakdown is strictly valid (analysisVersion >= 2,
+  // dnaAgnostic === true, and structured beat objects present). Legacy v1 rows are cache misses.
   if (!opts?.force && reel.ai_breakdown) {
-    const existingBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
+    const existingBreakdown = isValidCachedReelAiBreakdown(reel.ai_breakdown);
     if (existingBreakdown) {
       return {
         breakdown: existingBreakdown,
@@ -10843,10 +11057,40 @@ export async function analyzeReelWithAi(
   }
 
   const storedDurationSec =
-    typeof reel.duration_sec === 'number' && Number.isFinite(reel.duration_sec) && reel.duration_sec > 0
-      ? Math.round(reel.duration_sec)
-      : null;
-  const estimatedDurationSec = storedDurationSec ?? estimateDurationSecFromTranscript(transcriptText);
+    typeof reel.duration_seconds === 'number' &&
+    Number.isFinite(reel.duration_seconds) &&
+    reel.duration_seconds > 0
+      ? Math.round(reel.duration_seconds)
+      : typeof reel.duration_sec === 'number' &&
+          Number.isFinite(reel.duration_sec) &&
+          reel.duration_sec > 0
+        ? Math.round(reel.duration_sec)
+        : null;
+  const estimatedDurationSec = resolveReelDurationSeconds(reel, transcriptText);
+
+  // Attempt real R2 multimodal visual inspection when video_r2_url is cached (<= 14 MB, 12s timeout)
+  let inlineVideo: { base64: string; mimeType: string; byteLength: number } | null = null;
+  const r2VideoUrl = typeof reel.video_r2_url === 'string' ? reel.video_r2_url.trim() : '';
+  if (r2VideoUrl) {
+    const fetchVideo = deps?.fetchR2VideoFn ?? fetchR2VideoBytesForAnalysis;
+    const fetched = await fetchVideo(r2VideoUrl, {
+      maxBytes: R2_MULTIMODAL_MAX_BYTES,
+      timeoutMs: R2_MULTIMODAL_FETCH_TIMEOUT_MS,
+    }).catch(() => null);
+    if (
+      fetched &&
+      fetched.base64 &&
+      fetched.byteLength > 0 &&
+      fetched.byteLength <= R2_MULTIMODAL_MAX_BYTES
+    ) {
+      inlineVideo = fetched;
+    }
+  }
+
+  const hasVisualFrames = Boolean(inlineVideo);
+  const targetAnalysisVersion = hasVisualFrames
+    ? MULTIMODAL_REEL_ANALYSIS_VERSION
+    : CURRENT_REEL_ANALYSIS_VERSION;
 
   const analysisInput = {
     shortcode,
@@ -10867,7 +11111,7 @@ export async function analyzeReelWithAi(
   // so no user's Brand DNA / niche / audience / offer ever pollutes `global_reels.ai_breakdown`.
   const promptPack = buildGlobalReelAnalysisPrompt({
     ...analysisInput,
-    hasVisualFrames: false,
+    hasVisualFrames,
   });
 
   const fallbackBreakdown = buildDeterministicReelAiBreakdown({
@@ -10880,11 +11124,16 @@ export async function analyzeReelWithAi(
 
   if (deps?.analyzeReelBreakdown) {
     const custom = await deps.analyzeReelBreakdown(analysisInput);
+    const customHasVisual = Boolean(custom.hasVisualFrames && hasVisualFrames);
     const normalizedCustom = normalizeReelAiBreakdown({
       ...custom,
-      analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+      analysisVersion: customHasVisual
+        ? MULTIMODAL_REEL_ANALYSIS_VERSION
+        : CURRENT_REEL_ANALYSIS_VERSION,
       dnaAgnostic: true,
-      analysisDepth: custom.analysisDepth || promptPack.analysisDepth,
+      hasVisualFrames: customHasVisual,
+      analysisDepth: customHasVisual ? 'full_multimodal' : custom.analysisDepth || promptPack.analysisDepth,
+      ...(customHasVisual ? {} : { visualBlueprint: null }),
       ...(estimatedDurationSec ? { estimatedDurationSec } : {}),
       generatedAt: custom.generatedAt || nowIso,
     });
@@ -10898,12 +11147,17 @@ export async function analyzeReelWithAi(
         systemInstruction: promptPack.systemInstruction,
         contents: promptPack.contents,
         responseSchema: GLOBAL_REEL_ANALYSIS_RESPONSE_SCHEMA,
+        hasVisualFrames,
+        inlineVideo,
+        ...(hasVisualFrames ? { modelOverride: TIER_2_CREATIVE_MODEL } : {}),
       });
       const normalized = normalizeReelAiBreakdown({
         ...parsed,
-        analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+        analysisVersion: targetAnalysisVersion,
         dnaAgnostic: true,
+        hasVisualFrames,
         analysisDepth: promptPack.analysisDepth,
+        ...(hasVisualFrames ? {} : { visualBlueprint: null }),
         ...(estimatedDurationSec ? { estimatedDurationSec } : {}),
         generatedAt: nowIso,
       });
@@ -10921,10 +11175,30 @@ export async function analyzeReelWithAi(
     const readiness = inspectAiProviderReadiness(env as Record<string, string | undefined>);
     if (readiness.vertexAi.ready || readiness.aiStudio.ready) {
       try {
+        const routedContents = inlineVideo
+          ? [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: inlineVideo.mimeType,
+                      data: inlineVideo.base64,
+                    },
+                  },
+                  { text: promptPack.contents },
+                ],
+              },
+            ]
+          : promptPack.contents;
+
         const routed = await executeRoutedGenerateContent({
           task: 'director-audit',
+          ...(hasVisualFrames
+            ? { modelOverride: TIER_2_CREATIVE_MODEL, highDetailVideo: false }
+            : {}),
           params: {
-            contents: promptPack.contents,
+            contents: routedContents,
             config: {
               systemInstruction: promptPack.systemInstruction,
               responseMimeType: 'application/json',
@@ -10937,9 +11211,11 @@ export async function analyzeReelWithAi(
         const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
         const normalized = normalizeReelAiBreakdown({
           ...parsed,
-          analysisVersion: CURRENT_REEL_ANALYSIS_VERSION,
+          analysisVersion: targetAnalysisVersion,
           dnaAgnostic: true,
+          hasVisualFrames,
           analysisDepth: promptPack.analysisDepth,
+          ...(hasVisualFrames ? {} : { visualBlueprint: null }),
           ...(estimatedDurationSec ? { estimatedDurationSec } : {}),
           generatedAt: nowIso,
         });
@@ -10956,6 +11232,15 @@ export async function analyzeReelWithAi(
     }
   }
 
+  const upgradedFormatFields =
+    hasVisualFrames && breakdown.detectedFormat
+      ? {
+          video_format: breakdown.detectedFormat,
+          format_source: 'ai_vision' as const,
+          format_confidence: 0.92,
+        }
+      : {};
+
   const [updatedReel] = await safeMergeUpsertReels(
     supabase,
     [
@@ -10963,7 +11248,10 @@ export async function analyzeReelWithAi(
         shortcode,
         ai_breakdown: breakdown as unknown as Record<string, unknown>,
         ...(transcriptText ? { transcript: transcriptText } : {}),
-        ...(estimatedDurationSec && !storedDurationSec ? { duration_sec: estimatedDurationSec } : {}),
+        ...(estimatedDurationSec && !storedDurationSec
+          ? { duration_seconds: estimatedDurationSec }
+          : {}),
+        ...upgradedFormatFields,
         updated_at: nowIso,
       },
     ],
@@ -13595,7 +13883,7 @@ export async function purgeFilteredGlobalReels(
     const extendedRes = await supabase
       .from('global_reels')
       .select(
-        'shortcode, creator_handle, title, caption, transcript, views, likes, comments, audio_title, audio_artist, search_tags, trend_keywords, niche_tags, duration_sec'
+        'shortcode, creator_handle, title, caption, transcript, views, likes, comments, audio_title, audio_artist, search_tags, trend_keywords, niche_tags, duration_seconds'
       )
       .range(offset, offset + batchLimit - 1);
 

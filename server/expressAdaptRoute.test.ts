@@ -8,7 +8,12 @@ import {
   recordScrapeCreatorsCallInActiveContext,
 } from './costTelemetry.ts';
 import { createCreditMeterMiddleware } from './creditMeterMiddleware.ts';
-import { InMemoryCreditStore, resetRefundAbuseGuardForTests } from './creditsService.ts';
+import {
+  InMemoryCreditStore,
+  reserveCredits,
+  resetRefundAbuseGuardForTests,
+  settleCredits,
+} from './creditsService.ts';
 import { createGenerateFromBriefRouteHandler } from './scriptBriefService.ts';
 import { setSupabaseTokenVerifierForTests } from '../src/lib/supabaseAdmin.ts';
 import { requireVerifiedUserOrGuest } from '../src/middleware/auth.ts';
@@ -357,6 +362,192 @@ test('POST /api/scripts/generate-from-brief mode=express validates 400 before cr
     const refundWallet = await store.getOrCreateWallet({ userId: 'user_refund' });
     assert.equal(refundWallet.monthlyCredits, 3);
     assert.equal(refundWallet.topupCredits, 30);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Sprint B Part 2 — Express Adapt credits 2 cr recent breakdown (charges 3 cr, 5 cr total) and refunds exact 3 cr on failure', async () => {
+  resetRefundAbuseGuardForTests();
+  const OFFSET_JWT = 'hdr.offset_user_jwt.sig';
+  const NO_OFFSET_JWT = 'hdr.no_offset_user_jwt.sig';
+  setSupabaseTokenVerifierForTests(async (token) => {
+    if (token === OFFSET_JWT) {
+      return {
+        uid: 'user_offset',
+        id: 'user_offset',
+        email: 'offset@youtumax.com',
+        email_verified: true,
+        is_anonymous: false,
+      };
+    }
+    if (token === NO_OFFSET_JWT) {
+      return {
+        uid: 'user_no_offset',
+        id: 'user_no_offset',
+        email: 'nooffset@youtumax.com',
+        email_verified: true,
+        is_anonymous: false,
+      };
+    }
+    return null;
+  });
+
+  const store = new InMemoryCreditStore();
+  // User already paid 2 cr for deep breakdown of REEL_B_01
+  const breakdownRes = await reserveCredits({
+    userId: 'user_offset',
+    actionKey: 'reel_deep_analyze',
+    metadata: { route: 'POST /api/reels/:shortcode/analyze', shortcode: 'REEL_B_01' },
+    store,
+  });
+  await settleCredits({ ledgerId: breakdownRes.ledgerId, store });
+
+  const sampleContract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
+  let failNextAi = false;
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api', requireVerifiedUserOrGuest);
+  app.use('/api', createCreditMeterMiddleware({ store }));
+  app.post(
+    '/api/scripts/generate-from-brief',
+    createGenerateFromBriefRouteHandler({
+      resolveBrainRequestIdentity: (req) => ({
+        userId: req.verifiedActor?.uid || '',
+        profileId: 'prof_express',
+      }),
+      buildBrainDnaInputFromRequest: () => ({ primaryNiche: 'Strength Training' }),
+      formatErrorMessage: (err) => ({
+        status: 500,
+        message: err instanceof Error ? err.message : 'Server error',
+      }),
+      serviceDeps: {
+        buildBrainContextFn: async () => buildMockBrainContext(),
+        lookupReferenceSignalsFn: async (lookupParams) => ({
+          shortcode: lookupParams.referenceReel.shortcode || 'REEL_B_01',
+          creatorHandle: 'benchcoach',
+          title: 'Why fewer sets build bigger presses',
+          caption: 'Full breakdown.',
+          transcript: buildWords(120),
+          durationSec: 45,
+          aiBreakdown: null,
+          viralPatternMechanics: null,
+          hasDissection: false,
+          views: 150_000,
+          likes: 7_000,
+          comments: 140,
+          outlierMultiplier: 5.2,
+          hasVideoBytes: false,
+        }),
+        compileStructureContractFn: async () => ({
+          structureContract: sampleContract,
+          source: 'compiled' as const,
+          cached: false,
+          latencyMs: 10,
+          usedFallback: false,
+        }),
+        callStructuredAiFn: async () => {
+          if (failNextAi) {
+            throw new Error('Upstream Gemini timeout');
+          }
+          return buildExpressScriptFixture(45);
+        },
+        criticDeps: {
+          callCriticAiFn: async () => ({
+            score: 88,
+            verdict: 'pass',
+            violations: [],
+            strengths: ['Clean pacing and matched CTA'],
+          }),
+        },
+      },
+    })
+  );
+
+  const srv = await startTestServer(app);
+  try {
+    // 1. Eligible user adapts SAME reel -> charges 3 cr (total spend = 2 + 3 = 5 cr, never 7 cr)
+    const resOffset = await fetch(`${srv.baseUrl}/api/scripts/generate-from-brief`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${OFFSET_JWT}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        mode: 'express',
+        shortcode: 'reel_b_01', // case-insensitive match
+        topic: 'Why I cut my bench sessions down to 3 hard sets',
+      }),
+    });
+    assert.equal(resOffset.status, 200);
+    assert.equal(resOffset.headers.get('x-breakdown-credit-applied'), 'true');
+    assert.equal(resOffset.headers.get('x-breakdown-credit-offset'), '2');
+    assert.equal(resOffset.headers.get('x-credits-deducted'), '3');
+
+    await new Promise((r) => setTimeout(r, 30));
+    const offsetLedger = await store.listRecentLedgerEvents('user_offset', 10);
+    const settledSpend = offsetLedger
+      .filter((e) => e.status === 'settled' && e.creditsDelta < 0)
+      .reduce((sum, e) => sum + Math.abs(e.creditsDelta), 0);
+    assert.equal(settledSpend, 5, 'Expected total spend of 2 cr breakdown + 3 cr adapt = 5 cr');
+
+    // 2. Different reel for same user -> NO offset, charges full 5 cr
+    const resOther = await fetch(`${srv.baseUrl}/api/scripts/generate-from-brief`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${OFFSET_JWT}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        mode: 'express',
+        shortcode: 'DIFFERENT_REEL_99',
+        topic: 'My 3-step deadlift setup checklist',
+      }),
+    });
+    assert.equal(resOther.status, 200);
+    assert.equal(resOther.headers.get('x-breakdown-credit-applied'), null);
+    assert.equal(resOther.headers.get('x-credits-deducted'), '5');
+
+    // 3. Failure on discounted same-reel request refunds exact 3 cr (no phantom 5 cr refund)
+    const walletBeforeFail = await store.getOrCreateWallet({ userId: 'user_offset' });
+    failNextAi = true;
+    const resFail = await fetch(`${srv.baseUrl}/api/scripts/generate-from-brief`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${OFFSET_JWT}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        mode: 'express',
+        shortcode: 'REEL_B_01',
+        topic: 'Another angle on fewer bench sets',
+      }),
+    });
+    assert.equal(resFail.status, 500);
+    assert.equal(resFail.headers.get('x-credits-refunded'), 'true');
+    assert.equal(Number(resFail.headers.get('x-credits-remaining')), walletBeforeFail.totalCredits);
+
+    await new Promise((r) => setTimeout(r, 30));
+    const walletAfterFail = await store.getOrCreateWallet({ userId: 'user_offset' });
+    assert.equal(walletAfterFail.totalCredits, walletBeforeFail.totalCredits);
+
+    // 4. User without prior breakdown pays standard 5 cr
+    failNextAi = false;
+    const resNoOffset = await fetch(`${srv.baseUrl}/api/scripts/generate-from-brief`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${NO_OFFSET_JWT}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        mode: 'express',
+        shortcode: 'REEL_B_01',
+        topic: 'How rest timers boosted my bench press',
+      }),
+    });
+    assert.equal(resNoOffset.status, 200);
+    assert.equal(resNoOffset.headers.get('x-credits-deducted'), '5');
   } finally {
     await srv.close();
   }

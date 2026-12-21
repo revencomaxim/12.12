@@ -2,7 +2,40 @@ import type {
   ReelDeepAnalysisJson,
   VaultAnalysisStatus,
   VaultDnaAdaptPrepJson,
+  VideoRadarFormatId,
+  VideoRadarFormatSource,
+  VideoRadarStoredFormat,
 } from './reelsFeed.ts';
+
+export type CinematicAudioMode = 'music_sfx' | 'minimal_text' | 'short_vo';
+export type VoiceoverToneMode = 'raw_reflection' | 'tactical_essay' | 'story_narration';
+export type BeforeAfterRevealMode = 'visual_reveal' | 'narrated_vo' | 'split_comparison';
+export type PovStyleMode = 'asmr_text' | 'candid_vo' | 'pov_action';
+export type StorytellingMode = 'narrated_minidoc' | 'direct_storytime' | 'case_study';
+export type TutorialMode = 'step_by_step_vo' | 'camera_demo' | 'silent_text_demo';
+export type ListicleMode = 'rapid_spoken_broll' | 'punchy_camera_list' | 'text_over_visuals';
+export type ExpressFormatModeValue =
+  | CinematicAudioMode
+  | VoiceoverToneMode
+  | BeforeAfterRevealMode
+  | PovStyleMode
+  | StorytellingMode
+  | TutorialMode
+  | ListicleMode;
+
+export interface ExpressFormatInputs {
+  sceneSubjectLocation?: string;
+  moodOrStoryBeat?: string;
+  audioMode?: CinematicAudioMode;
+  voTone?: VoiceoverToneMode;
+  revealMode?: BeforeAfterRevealMode;
+  povStyle?: PovStyleMode;
+  storyMode?: StorytellingMode;
+  tutorialMode?: TutorialMode;
+  listMode?: ListicleMode;
+  primaryInput?: string;
+  secondaryInput?: string;
+}
 
 export type ScriptBriefMode = 'adapt_reference' | 'from_scratch';
 
@@ -90,6 +123,11 @@ export interface BriefReferenceReelInput {
   dnaFingerprint?: string | null;
   dnaAdaptPrep?: VaultDnaAdaptPrepJson | null;
   deepAnalysis?: ReelDeepAnalysisJson | null;
+  breakdownCreditEligible?: boolean;
+  videoFormat?: VideoRadarStoredFormat | null;
+  formatSource?: VideoRadarFormatSource | null;
+  audioTitle?: string | null;
+  audioIsOriginal?: boolean | null;
 }
 
 export interface ReferenceHookBlueprint {
@@ -231,6 +269,7 @@ export interface StructureContract {
 export interface ScriptCriticViolation {
   beatIndex: number;
   code: string;
+  severity?: 'high' | 'medium' | 'low';
   issue: string;
   concreteFix: string;
 }
@@ -243,6 +282,14 @@ export interface ScriptCriticBreakdown {
   runtimeWordBudget: number;
 }
 
+export interface ScriptVisualCriticBreakdown {
+  openingVisualHook: number;
+  shotVarietyAndRhythm: number;
+  dnaGearAndShootability: number;
+  transitionAndAudioSync: number;
+  lightingAndMoodCoherence: number;
+}
+
 export interface ScriptQualityAudit {
   initialScore: number;
   finalScore: number;
@@ -250,6 +297,8 @@ export interface ScriptQualityAudit {
   fixedViolations: string[];
   checkedAt: string;
   breakdown?: ScriptCriticBreakdown;
+  visualBreakdown?: ScriptVisualCriticBreakdown;
+  formatRubricBreakdown?: Record<string, number>;
   remainingViolations?: string[];
 }
 
@@ -407,6 +456,8 @@ export interface ScriptCreativeBrief {
   mustIncludeLine?: string;
   selectedConcept?: BriefScriptConcept | null;
   conceptRefinementNote?: string;
+  adaptFormatId?: VideoRadarFormatId;
+  formatInputs?: ExpressFormatInputs;
   generatedAt: string;
 }
 
@@ -490,6 +541,8 @@ export interface ExpressAdaptRequest {
   deliveryFormat?: string;
   videoGoal?: string;
   creatorDna?: Record<string, unknown> | null;
+  adaptFormatId?: VideoRadarFormatId;
+  formatInputs?: ExpressFormatInputs;
 }
 
 export interface GenerateScriptFromBriefResponse {

@@ -373,6 +373,33 @@ export function isValidDeepAnalysisJson(raw: unknown): raw is ReelDeepAnalysisJs
   return Boolean(hasHook && (hasBeats || hasFormula));
 }
 
+function resolveVaultReelDurationSec(
+  reel: Pick<GlobalReelRow, 'duration_seconds' | 'duration_sec' | 'transcript'>,
+  transcriptOverride?: string | null
+): number | null {
+  if (
+    typeof reel.duration_seconds === 'number' &&
+    Number.isFinite(reel.duration_seconds) &&
+    reel.duration_seconds > 0
+  ) {
+    return Math.round(reel.duration_seconds);
+  }
+  if (
+    typeof reel.duration_sec === 'number' &&
+    Number.isFinite(reel.duration_sec) &&
+    reel.duration_sec > 0
+  ) {
+    return Math.round(reel.duration_sec);
+  }
+  const transcriptText = String(transcriptOverride ?? reel.transcript ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!transcriptText) return null;
+  const spokenWordCount = transcriptText.split(/\s+/).filter(Boolean).length;
+  if (spokenWordCount <= 0) return null;
+  return Math.max(15, Math.min(120, Math.round(spokenWordCount / 2.4)));
+}
+
 export function normalizeDeepAnalysisJson(
   raw: Record<string, unknown> | null | undefined,
   reel: GlobalReelRow,
@@ -392,10 +419,11 @@ export function normalizeDeepAnalysisJson(
       ? (rec.productionSpecs as Record<string, unknown>)
       : {};
 
-  const durationSec = Math.max(15, Math.min(180, Number(reel.duration_sec) || 35));
   const captionExcerpt = cleanStr(reel.caption || reel.title || '', 260);
   const transcript =
     cleanStr(rec.transcript, 5000) || cleanStr(opts.transcriptFallback || reel.transcript || '', 5000);
+  const resolvedDuration = resolveVaultReelDurationSec(reel, transcript);
+  const durationSec = Math.max(15, Math.min(180, resolvedDuration ?? 35));
 
   const firstSpokenSentence =
     transcript
@@ -545,7 +573,9 @@ export function buildDeterministicLayer2Prep(params: {
   const gear = cleanStr(brainCtx.dna.gearFormat, 100);
   const category = normalizeVaultCategory(deepAnalysis.category);
   const tags = normalizeVaultTags(deepAnalysis.tags, 4);
-  const targetLength = snapVaultDurationSec(reel.duration_sec ?? 35);
+  const targetLength = snapVaultDurationSec(
+    resolveVaultReelDurationSec(reel, deepAnalysis.transcript) ?? 35
+  );
 
   const fmtRaw = String(deepAnalysis.productionSpecs?.videoFormat || reel.video_format || '').toLowerCase();
   const deliveryFormat = fmtRaw.includes('voiceover') || fmtRaw.includes('broll')
@@ -759,7 +789,7 @@ async function defaultRunLayer1Ai(params: {
 
 REEL METADATA:
 - Creator Handle: @${reel.creator_handle || 'unknown'}
-- Duration: ${reel.duration_sec ? `${reel.duration_sec}s` : 'unknown'}
+- Duration: ${(() => { const d = resolveVaultReelDurationSec(reel, transcript); return d ? `${d}s` : 'unknown'; })()}
 - Views: ${reel.views ?? 'unknown'} | Outlier Score: ${reel.outlier_score ?? 'N/A'}
 - Caption: """${cleanStr(reel.caption || reel.title || '', 1200)}"""
 - Known Transcript: """${cleanStr(transcript, 3000) || '(extract spoken words if video audio is attached)'}"""
@@ -863,7 +893,7 @@ ACTIVE CREATOR DNA:
 SAVED REEL UNIVERSAL DISSECTION (STRUCTURE ONLY — NEVER COPY REFERENCE @HANDLE):
 - Category: ${deepAnalysis.category}
 - Tags: ${deepAnalysis.tags.join(', ')}
-- Duration: ${reel.duration_sec || 35}s
+- Duration: ${resolveVaultReelDurationSec(reel, deepAnalysis.transcript) ?? 35}s
 - Hook Mechanic: ${deepAnalysis.hookMechanic.type} — ${deepAnalysis.hookMechanic.whyItStopsScroll}
 - Viral Formula: ${deepAnalysis.viralFormula}
 - Beats: ${deepAnalysis.beats.map((b) => `[${b.index}] ${b.label}: ${b.summary}`).join(' | ')}
@@ -1047,8 +1077,9 @@ async function executeLayer1UniversalDissection(
       let inlineVideo: { base64: string; mimeType: string } | null = null;
       let inlineThumb: { base64: string; mimeType: string } | null = null;
 
+      const resolvedVaultDur = resolveVaultReelDurationSec(reel, transcriptText);
       const durationOk =
-        !reel.duration_sec || reel.duration_sec <= VAULT_MAX_VIDEO_DURATION_SEC;
+        !resolvedVaultDur || resolvedVaultDur <= VAULT_MAX_VIDEO_DURATION_SEC;
 
       if (reel.video_r2_url && durationOk) {
         const videoMedia = await fetchMedia(reel.video_r2_url, {
