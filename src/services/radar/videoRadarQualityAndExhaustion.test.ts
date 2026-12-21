@@ -935,3 +935,98 @@ test('5. VideoRadar outlier badge renders bright amber OUTLIER at >= 2.0x, TREND
     assert.equal(badge.footerValueClass, 'text-[#E89D3C]');
   }
 });
+
+// ============================================================================
+// 6. CACHED DB PAGINATION SURVIVES SCRAPECREATORS KEY EXHAUSTION
+// ============================================================================
+
+test('6. keysExhausted keeps hasMore=true while unseen cached DB reels remain, then stops once exhausted', async () => {
+  resetAllRadarState();
+
+  // 14 unseen reels across 2 creators (< 6 unique creators -> triggers cold scout which returns keysExhausted=true)
+  const cachedReels: RadarScoutReelRow[] = Array.from({ length: 14 }, (_, idx) =>
+    makeFitnessReel({
+      shortcode: `EXHAUST_CACHE_${idx + 1}`,
+      creator_handle: `cached_coach_${(idx % 2) + 1}`,
+      views: 40_000 + idx * 1_000,
+    })
+  );
+  // 14 reels, batchSize=6 -> remainingUnseenBuffer=8 > 0
+  const { supabase } = createMockSupabase(cachedReels);
+  const resWithRemaining = await serveVideoRadarV2Feed(
+    {
+      userId: 'user-exhaust-cache',
+      profileId: 'default',
+      primaryNiche: 'Fitness & Strength',
+      batchSize: 6,
+      scope: 'my_niche',
+      formatFilter: 'all',
+      minViews: 0,
+      autoReplenish: true,
+    },
+    {
+      supabase,
+      skipR2Mirror: true,
+      skipFormatBackfill: true,
+      runColdScoutImpl: async () => ({
+        savedReels: [],
+        creatorMatchSavedCount: 0,
+        openDiscoverySavedCount: 0,
+        adjacentCraftSavedCount: 0,
+        filteredOffLanguageCount: 0,
+        filteredMemeSpamCount: 0,
+        apiCallsMade: 0,
+        queriesUsed: [],
+        keysExhausted: true,
+        rateLimited: false,
+        error: 'All ScrapeCreators API keys exhausted',
+      }),
+    }
+  );
+
+  assert.equal(resWithRemaining.keysExhausted, true);
+  assert.ok(resWithRemaining.unseenRemaining > 0, 'Expected unseen cached reels remaining');
+  assert.equal(
+    resWithRemaining.hasMore,
+    true,
+    'hasMore must stay true while cached unseen Supabase reels remain even when ScrapeCreators keys are exhausted'
+  );
+
+  // Now shrink to exactly 2 unseen reels with batchSize=6 -> remainingUnseenBuffer=0
+  const { supabase: tinyDb } = createMockSupabase(cachedReels.slice(0, 2));
+  const resDrained = await serveVideoRadarV2Feed(
+    {
+      userId: 'user-exhaust-drained',
+      profileId: 'default',
+      primaryNiche: 'Fitness & Strength',
+      batchSize: 6,
+      scope: 'my_niche',
+      formatFilter: 'all',
+      minViews: 0,
+      autoReplenish: true,
+    },
+    {
+      supabase: tinyDb,
+      skipR2Mirror: true,
+      skipFormatBackfill: true,
+      runColdScoutImpl: async () => ({
+        savedReels: [],
+        creatorMatchSavedCount: 0,
+        openDiscoverySavedCount: 0,
+        adjacentCraftSavedCount: 0,
+        filteredOffLanguageCount: 0,
+        filteredMemeSpamCount: 0,
+        apiCallsMade: 0,
+        queriesUsed: [],
+        keysExhausted: true,
+        rateLimited: false,
+        error: 'All ScrapeCreators API keys exhausted',
+      }),
+    }
+  );
+
+  assert.equal(resDrained.keysExhausted, true);
+  assert.equal(resDrained.unseenRemaining, 0);
+  assert.equal(resDrained.hasMore, false, 'hasMore must be false once both cache and live keys are exhausted');
+});
+

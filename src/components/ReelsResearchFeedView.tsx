@@ -2035,16 +2035,29 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
         const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
         const responseRateLimited = Boolean(data.rateLimited);
+        const responseUnseenRemaining =
+          typeof data.unseenRemaining === 'number'
+            ? data.unseenRemaining
+            : typeof data.unseen_remaining === 'number'
+              ? data.unseen_remaining
+              : 0;
+        const hasCachedUnseenMore =
+          Boolean(typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted) &&
+          responseUnseenRemaining > 0;
         if (responseExhaustedKeys || responseRateLimited) {
           setLiveFetchError({
             kind: responseExhaustedKeys ? 'exhausted' : 'rate_limited',
             message:
               data.keyError ||
               (responseExhaustedKeys
-                ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+                ? hasCachedUnseenMore
+                  ? 'ScrapeCreators API keys are out of credits. Showing unseen saved reels while live scouting is paused.'
+                  : 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
                 : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and click Try Fresh Pull.'),
           });
-          setCanFetchMoreLive(false);
+          if (!hasCachedUnseenMore) {
+            setCanFetchMoreLive(false);
+          }
         } else {
           setLiveFetchError(null);
         }
@@ -2077,9 +2090,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           });
         }
         const serverHasMore =
-          !responseExhaustedKeys &&
-          !responseRateLimited &&
-          (typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted);
+          hasCachedUnseenMore ||
+          (!responseExhaustedKeys &&
+            !responseRateLimited &&
+            (typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted));
         const allowReplenishOnScroll =
           isPrefetchReq &&
           incomingReels.length === 0 &&
@@ -2098,7 +2112,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           hasMore: serverHasMore,
           allowLiveReplenish: allowReplenishOnScroll,
           scoutingInProgress: Boolean(data.scoutingInProgress),
-          keysExhausted: responseExhaustedKeys || responseRateLimited,
+          keysExhausted: !hasCachedUnseenMore && (responseExhaustedKeys || responseRateLimited),
           nextPage: nextP,
           filterEmptyReason:
             typeof data.filterEmptyReason === 'string' ? data.filterEmptyReason : null,
@@ -2471,19 +2485,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setTotalMatching(totalMatch);
           setNextDbOffset(nextOff);
           setHasMoreLocal(serverLocked && activeTab === 'all' ? false : dbHasMore);
-          const nextCanFetchMoreLive =
-            activeTab !== 'vault' &&
-            !(serverLocked && activeTab === 'all') &&
-            !responseExhaustedKeys &&
-            !responseRateLimited &&
-            (typeof data.hasMore === 'boolean' ? data.hasMore : true);
-          const resolvedNextPage = typeof data.nextPage === 'number' ? data.nextPage : 2;
           const resolvedUnseen =
             typeof data.unseenRemaining === 'number'
               ? data.unseenRemaining
               : typeof data.unseen_remaining === 'number'
                 ? data.unseen_remaining
                 : null;
+          const hasCachedUnseenMore =
+            Boolean(typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted) &&
+            typeof resolvedUnseen === 'number' &&
+            resolvedUnseen > 0;
+          const nextCanFetchMoreLive =
+            activeTab !== 'vault' &&
+            !(serverLocked && activeTab === 'all') &&
+            (hasCachedUnseenMore ||
+              (!responseExhaustedKeys &&
+                !responseRateLimited &&
+                (typeof data.hasMore === 'boolean' ? data.hasMore : true)));
+          const resolvedNextPage = typeof data.nextPage === 'number' ? data.nextPage : 2;
           setCanFetchMoreLive(nextCanFetchMoreLive);
           setLivePage(resolvedNextPage);
           setUnseenRemaining(resolvedUnseen);
@@ -2499,7 +2518,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               loadedReels,
               {
                 hasMore: nextCanFetchMoreLive,
-                keysExhausted: serverLocked || responseExhaustedKeys || responseRateLimited,
+                keysExhausted:
+                  serverLocked || (!hasCachedUnseenMore && (responseExhaustedKeys || responseRateLimited)),
                 nextPage: resolvedNextPage,
                 autoPrefetchBatch1: !serverLocked,
               }
@@ -8794,11 +8814,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {activeMode === 'search'
                       ? searchEmptyNeedsClick
-                        ? `Showing ${filteredReels.length} videos · No new matches in last filtered pass`
-                        : `Showing ${filteredReels.length} videos · Live Instagram waterfall active`
+                        ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · No new matches in last filtered pass`
+                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Live Instagram waterfall active`
                       : hasMoreLocal
-                        ? `Showing ${filteredReels.length} of ${totalMatching || reels.length} videos`
-                        : `Showing ${filteredReels.length} videos · Scrolling loads next batch automatically`}
+                        ? `Showing ${filteredReels.length} of ${totalMatching || reels.length} ${totalMatching === 1 || (totalMatching === 0 && reels.length === 1) ? 'video' : 'videos'}`
+                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Scrolling loads next batch automatically`}
                   </span>
                   {activeMode === 'search' && (
                     <button
@@ -8824,8 +8844,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 >
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {autoScrollGuard.caughtUpMessage
-                      ? `${autoScrollGuard.caughtUpMessage} · Showing ${filteredReels.length} videos`
-                      : `Showing ${filteredReels.length} videos · All caught up for now`}
+                      ? `${autoScrollGuard.caughtUpMessage} · Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'}`
+                      : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · All caught up for now`}
                   </span>
                 </div>
               )}

@@ -97,7 +97,7 @@ export { isDomainMismatchForClusters } from './radarDomainGuard.ts';
 
 export const V2_DEFAULT_BATCH_SIZE = 12;
 export const V2_DB_FETCH_LIMIT = 350;
-export const V2_DEEP_SCAN_MAX_EXTRA_SLICES = 2;
+export const V2_DEEP_SCAN_MAX_EXTRA_SLICES = 5;
 export const V2_COLD_START_MIN_POOL = 6;
 export const V2_REPLENISH_BUFFER_THRESHOLD = LOW_WATERMARK_UNSEEN; // 35
 export const V2_TARGET_RESERVOIR_UNSEEN = TARGET_RESERVOIR_UNSEEN; // 80
@@ -2683,7 +2683,7 @@ async function executeServeVideoRadarV2Feed(
       hasNeedsVisionUpgrade &&
       !deps?.skipFormatBackfill &&
       !deps?.scoutDeps?.skipVisionClassification &&
-      (deps?.triggerFormatBackfillImpl || Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GCP_SERVICE_ACCOUNT_JSON || process.env.VERTEX_AI_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT))
+      (deps?.triggerFormatBackfillImpl || Boolean(process.env.GOOGLE_VERTEX_CREDENTIALS_JSON || process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GCP_SERVICE_ACCOUNT_JSON || process.env.VERTEX_AI_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT))
     ) {
       const triggerBackfill = deps?.triggerFormatBackfillImpl || triggerBackgroundFormatBackfill;
       try {
@@ -2705,7 +2705,8 @@ async function executeServeVideoRadarV2Feed(
     (deps?.triggerNicheBackfillImpl ||
       deps?.nicheClassifierDeps?.modelImpl ||
       Boolean(
-        process.env.GOOGLE_APPLICATION_CREDENTIALS ||
+        process.env.GOOGLE_VERTEX_CREDENTIALS_JSON ||
+          process.env.GOOGLE_APPLICATION_CREDENTIALS ||
           process.env.GCP_SERVICE_ACCOUNT_JSON ||
           process.env.VERTEX_AI_PROJECT_ID ||
           process.env.GOOGLE_CLOUD_PROJECT
@@ -2824,20 +2825,22 @@ async function executeServeVideoRadarV2Feed(
   const dbRatioPercent =
     selectedReels.length > 0 ? Math.round((dbRecycledCount / selectedReels.length) * 100) : 0;
 
+  const hasCachedUnseenMore = selectedReels.length > 0 && remainingUnseenBuffer > 0;
   const hasMore = starterBatchCap
     ? false
-    : manualScoutExhausted
-      ? false
-      : !keysExhausted &&
-        !rateLimited &&
-        (selectedReels.length > 0
-          ? remainingUnseenBuffer > 0 ||
-            scoutingInProgress ||
-            selectedReels.length >= batchSize ||
-            !liveScoutAllowed ||
-            Boolean(params.autoReplenish)
-          : scoutingInProgress ||
-            (Boolean(params.autoReplenish) && !hasStrictFilter && currentPage < 11));
+    : hasCachedUnseenMore
+      ? true
+      : manualScoutExhausted
+        ? false
+        : !keysExhausted &&
+          !rateLimited &&
+          (selectedReels.length > 0
+            ? scoutingInProgress ||
+              selectedReels.length >= batchSize ||
+              !liveScoutAllowed ||
+              Boolean(params.autoReplenish)
+            : scoutingInProgress ||
+              (Boolean(params.autoReplenish) && !hasStrictFilter && currentPage < 11));
 
   return {
     reels: selectedReels,

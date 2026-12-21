@@ -419,6 +419,7 @@ describe('Fix Pass P1 — Fix 5: Instagram API Token Sanitization, Auto-Detectio
     );
     assert.equal(sanitizeInstagramAccessToken('••••8060'), '');
     assert.equal(sanitizeInstagramAccessToken('****8060'), '');
+    assert.equal(sanitizeInstagramAccessToken('17841475114186248'), '');
     assert.equal(isMaskedPlaceholderValue('****8060'), true);
     assert.equal(isMaskedPlaceholderValue('••••8060'), true);
 

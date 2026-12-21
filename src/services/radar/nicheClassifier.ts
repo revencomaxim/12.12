@@ -967,7 +967,8 @@ function parseBatchNicheResponse(
 
 function hasVertexCredentialsConfigured(): boolean {
   return Boolean(
-    process.env.GOOGLE_APPLICATION_CREDENTIALS ||
+    process.env.GOOGLE_VERTEX_CREDENTIALS_JSON ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS ||
       process.env.GCP_SERVICE_ACCOUNT_JSON ||
       process.env.VERTEX_AI_PROJECT_ID ||
       process.env.GOOGLE_CLOUD_PROJECT

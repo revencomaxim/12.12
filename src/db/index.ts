@@ -494,7 +494,7 @@ export function sanitizeInstagramAccessToken(raw: unknown): string {
     return '';
   }
   cleaned = cleaned.replace(/\s+/g, '');
-  if (!cleaned || isMaskedPlaceholderValue(cleaned)) {
+  if (!cleaned || isMaskedPlaceholderValue(cleaned) || /^\d{8,30}$/.test(cleaned)) {
     return '';
   }
   return cleaned;
