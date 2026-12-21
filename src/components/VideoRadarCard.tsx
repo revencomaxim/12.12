@@ -92,7 +92,7 @@ export const INLINE_STALL_WATCHDOG_MS = REEL_COLD_LOAD_DEADLINE_MS;
 export const INLINE_STREAM_UNAVAILABLE_MESSAGE = 'Video stream unavailable';
 
 export const VIDEO_RADAR_CARD_SHELL_CLASS =
-  'w-full max-w-[440px] md:max-w-none mx-auto h-[min(calc(100dvh-10rem),740px)] min-h-[460px] md:h-[660px] lg:h-[640px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C]/70 rounded-xl overflow-hidden flex flex-col transition-colors duration-150';
+  'w-full max-w-[440px] md:max-w-none mx-auto h-[min(calc(100dvh-14rem),640px)] min-h-[420px] md:h-[660px] lg:h-[640px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C]/70 rounded-xl overflow-hidden flex flex-col transition-colors duration-150';
 export const VIDEO_RADAR_MEDIA_STAGE_CLASS =
   'relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden bg-zinc-950';
 export const VIDEO_RADAR_MEDIA_OBJECT_CLASS = 'relative z-10 h-full w-full object-contain';
@@ -390,6 +390,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         }}
         role="button"
         tabIndex={0}
+        data-mobile-card-snap={enableMobileCardSnap ? 'true' : 'false'}
         className={`group ${VIDEO_RADAR_CARD_SHELL_CLASS} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] [overflow-anchor:none] ${
           animateEntrance ? 'ytm-radar-card-enter' : ''
         }`}

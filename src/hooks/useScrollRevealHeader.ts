@@ -111,6 +111,9 @@ export function useScrollRevealHeader({
     const containerEl = scrollContainerRef.current;
     if (!containerEl) return;
 
+    lastScrollTopByElRef.current.set(containerEl, Math.max(0, containerEl.scrollTop));
+    activeScrollerRef.current = containerEl;
+
     const processScrollTarget = (target: HTMLElement) => {
       const primary = scrollContainerRef.current;
       if (!primary) return;
@@ -123,7 +126,10 @@ export function useScrollRevealHeader({
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const currentScrollTop = target.scrollTop;
 
-      if (now < suppressUntilMsRef.current) {
+      if (
+        now < suppressUntilMsRef.current ||
+        primary.getAttribute('data-snap-assisting') === 'true'
+      ) {
         lastScrollTopByElRef.current.set(target, Math.max(0, currentScrollTop));
         activeScrollerRef.current = target;
         accumulatedDeltaRef.current = 0;
@@ -136,14 +142,18 @@ export function useScrollRevealHeader({
         accumulatedDeltaRef.current = 0;
       }
 
-      const prevTracked = lastScrollTopByElRef.current.get(target);
+      let prevTracked = lastScrollTopByElRef.current.get(target);
       if (prevTracked === undefined) {
-        lastScrollTopByElRef.current.set(target, Math.max(0, currentScrollTop));
-        if (currentScrollTop <= 24 && isHiddenRef.current) {
-          isHiddenRef.current = false;
-          applyHeaderHiddenDom(false);
+        if (target === primary && currentScrollTop > 64 && !isHiddenRef.current) {
+          prevTracked = 0;
+        } else {
+          lastScrollTopByElRef.current.set(target, Math.max(0, currentScrollTop));
+          if (currentScrollTop <= 24 && isHiddenRef.current) {
+            isHiddenRef.current = false;
+            applyHeaderHiddenDom(false);
+          }
+          return;
         }
-        return;
       }
 
       const next = evaluateScrollRevealStep({

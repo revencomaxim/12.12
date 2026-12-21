@@ -51,6 +51,7 @@ import {
 import {
   awaitInFlightRadarScoutForCluster,
   executeHybridRadarScout,
+  isNicheAutoReplenishOnCooldown,
   isNicheAutoScoutOnCooldown,
   LOW_WATERMARK_UNSEEN,
   TARGET_RESERVOIR_UNSEEN,
@@ -603,6 +604,8 @@ export interface VideoRadarV2FeedParams {
   allowLiveScout?: boolean;
   /** Allows ONE bounded cold-start scrape ONLY when Supabase returns < 6 unseen matching reels AND the 15-minute niche cooldown is clear (paid users only). */
   allowColdStartScout?: boolean;
+  /** Allows bounded live scroll-replenishment waves (6s burst guard) when a paid user's active scroll hits the warm pool edge. */
+  autoReplenish?: boolean;
   /** When true, reads strictly from the warm Supabase pool (skips synchronous cold-wave scraping) for silent background pre-batching */
   backgroundPrefetch?: boolean;
   /** Hard server-side starter batch cap (e.g. 12 for Free tier). Disables live/cold/background scraping and forces hasMore=false + liveScoutLocked=true. */
@@ -2288,6 +2291,16 @@ async function executeServeVideoRadarV2Feed(
   );
   const liveScoutAllowed = !starterBatchCap && params.allowLiveScout !== false;
   const nicheCooldownClear = !isNicheAutoScoutOnCooldown(plan, nowForColdCooldown);
+  const autoReplenishAllowed =
+    !starterBatchCap &&
+    Boolean(params.autoReplenish) &&
+    liveScoutAllowed &&
+    isAuthenticatedUser &&
+    !params.backgroundPrefetch &&
+    !hasKeywordFilter &&
+    !isNicheAutoReplenishOnCooldown(plan, nowForColdCooldown);
+  const needsAutoReplenishWave =
+    autoReplenishAllowed && unseenCandidates.length < batchSize;
   const trueEmptyCacheColdStart =
     !hasStrictFilter &&
     unseenCandidates.length < V2_COLD_START_MIN_POOL &&
@@ -2305,6 +2318,7 @@ async function executeServeVideoRadarV2Feed(
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     (coldStartAllowed ||
+      needsAutoReplenishWave ||
       (liveScoutAllowed &&
         (isExplicitLivePull ||
           needsManualFreshScout ||
@@ -2325,6 +2339,7 @@ async function executeServeVideoRadarV2Feed(
     manualFreshScoutRan = isExplicitLivePull;
     coldStartSeeding =
       !isExplicitLivePull &&
+      !needsAutoReplenishWave &&
       effectiveUniqueCreatorsBeforeCold === 0;
     const coldStart = performance.now();
     const runColdScout = deps?.runColdScoutImpl || executeHybridRadarScout;
@@ -2337,15 +2352,23 @@ async function executeServeVideoRadarV2Feed(
         Boolean(params.forceFresh) ||
         Boolean(params.explicitPull) ||
         needsManualFreshScout ||
-        needsFilteredColdWave,
+        needsFilteredColdWave ||
+        needsAutoReplenishWave,
       manualTrigger: Boolean(params.manualTrigger || params.forceFresh || params.explicitPull),
       explicitPull: isExplicitLivePull,
+      autoReplenish: needsAutoReplenishWave && !isExplicitLivePull,
       lowPool:
         needsManualFreshScout ||
         needsFilteredColdWave ||
+        needsAutoReplenishWave ||
         effectiveUniqueCreatorsBeforeCold < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
       mode: 'cold_wave',
-      source: isExplicitLivePull ? 'explicit_pull' : 'cold_start',
+      maxApiCalls: needsAutoReplenishWave && !isExplicitLivePull ? 4 : undefined,
+      source: isExplicitLivePull
+        ? 'explicit_pull'
+        : needsAutoReplenishWave
+          ? 'auto_replenish'
+          : 'cold_start',
       requestedPage: currentPage,
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
@@ -2811,8 +2834,10 @@ async function executeServeVideoRadarV2Feed(
           ? remainingUnseenBuffer > 0 ||
             scoutingInProgress ||
             selectedReels.length >= batchSize ||
-            !liveScoutAllowed
-          : scoutingInProgress);
+            !liveScoutAllowed ||
+            Boolean(params.autoReplenish)
+          : scoutingInProgress ||
+            (Boolean(params.autoReplenish) && !hasStrictFilter && currentPage < 11));
 
   return {
     reels: selectedReels,

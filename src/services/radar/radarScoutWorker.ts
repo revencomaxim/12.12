@@ -133,6 +133,7 @@ export interface RadarScoutResult {
 export const LOW_WATERMARK_UNSEEN = 35;
 export const TARGET_RESERVOIR_UNSEEN = 80;
 export const AUTO_REFILL_NICHE_COOLDOWN_MS = 15 * 60_000; // 15-minute niche auto-refill cooldown
+export const AUTO_REPLENISH_SCROLL_COOLDOWN_MS = 6_000; // 6-second burst guard for active paid scroll replenish
 export const CLUSTER_SCOUT_COOLDOWN_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const REFILL_SPACING_LOW_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
@@ -168,6 +169,7 @@ const inFlightClusterScouts = new Map<string, InFlightClusterScoutEntry>();
 const lastClusterScoutAt = new Map<string, number>();
 const inFlightNicheScouts = new Map<string, InFlightClusterScoutEntry>();
 const lastNicheAutoScoutAt = new Map<string, number>();
+const lastNicheAutoReplenishAt = new Map<string, number>();
 const queryPageCursorMap = new Map<string, number>();
 const nicheQueryRotationCursorMap = new Map<string, number>();
 const crawledCreatorAtMap = new Map<string, number>();
@@ -198,6 +200,23 @@ export function recordNicheAutoScoutTimestamp(
 ): void {
   const guardKey = buildNicheLanguageGuardKey(plan);
   setBoundedMapEntry(lastNicheAutoScoutAt, guardKey, nowMs, SCOUT_MAP_MAX_ENTRIES);
+}
+
+export function isNicheAutoReplenishOnCooldown(
+  plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>,
+  nowMs = Date.now()
+): boolean {
+  const guardKey = buildNicheLanguageGuardKey(plan);
+  const lastAt = lastNicheAutoReplenishAt.get(guardKey) ?? 0;
+  return lastAt > 0 && nowMs - lastAt < AUTO_REPLENISH_SCROLL_COOLDOWN_MS;
+}
+
+export function recordNicheAutoReplenishTimestamp(
+  plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>,
+  nowMs = Date.now()
+): void {
+  const guardKey = buildNicheLanguageGuardKey(plan);
+  setBoundedMapEntry(lastNicheAutoReplenishAt, guardKey, nowMs, SCOUT_MAP_MAX_ENTRIES);
 }
 
 export function getNicheScoutGuardStatus(
@@ -243,6 +262,7 @@ export function clearRadarScoutStateForTests(): void {
   lastClusterScoutAt.clear();
   inFlightNicheScouts.clear();
   lastNicheAutoScoutAt.clear();
+  lastNicheAutoReplenishAt.clear();
   queryPageCursorMap.clear();
   nicheQueryRotationCursorMap.clear();
   crawledCreatorAtMap.clear();
@@ -1675,6 +1695,7 @@ export async function executeHybridRadarScout(params: {
   freshPull?: boolean;
   manualTrigger?: boolean;
   explicitPull?: boolean;
+  autoReplenish?: boolean;
   lowPool?: boolean;
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
@@ -1688,13 +1709,16 @@ export async function executeHybridRadarScout(params: {
 }): Promise<RadarScoutResult> {
   const guardKey = buildNicheLanguageGuardKey(params.plan);
   const isExplicitBypass = Boolean(params.explicitPull || params.manualTrigger || params.freshPull);
+  const isScrollAutoReplenish = Boolean(params.autoReplenish) && !isExplicitBypass;
   const telemetrySource =
     params.source ||
     (isExplicitBypass
       ? 'explicit_pull'
-      : params.mode === 'cold_wave'
-        ? 'cold_start'
-        : 'background_refill');
+      : isScrollAutoReplenish
+        ? 'auto_replenish'
+        : params.mode === 'cold_wave'
+          ? 'cold_start'
+          : 'background_refill');
   const nowStartMs = Date.now();
 
   // Single-flight lock keyed by `${nicheKey}:${language}` with hard 90s TTL
@@ -1715,8 +1739,14 @@ export async function executeHybridRadarScout(params: {
   }
 
   // 15-minute niche cooldown blocks automatic background refills & repeated auto cold starts;
-  // explicit "Pull Fresh Videos" bypasses cooldown cleanly.
-  if (!isExplicitBypass && isNicheAutoScoutOnCooldown(params.plan, nowStartMs)) {
+  // explicit "Pull Fresh Videos" bypasses cooldown, and active paid scroll replenishment
+  // (`autoReplenish: true`) uses a bounded 6s anti-burst spacing so scrolling never stalls for 15 minutes.
+  const blockedByCooldown = isExplicitBypass
+    ? false
+    : isScrollAutoReplenish
+      ? isNicheAutoReplenishOnCooldown(params.plan, nowStartMs)
+      : isNicheAutoScoutOnCooldown(params.plan, nowStartMs);
+  if (blockedByCooldown) {
     logScrapeCreatorsBudgetTelemetry({
       source: telemetrySource,
       guardKey,
@@ -1741,7 +1771,9 @@ export async function executeHybridRadarScout(params: {
     };
   }
 
-  if (!isExplicitBypass) {
+  if (isScrollAutoReplenish) {
+    recordNicheAutoReplenishTimestamp(params.plan, nowStartMs);
+  } else if (!isExplicitBypass) {
     recordNicheAutoScoutTimestamp(params.plan, nowStartMs);
   }
 
@@ -1780,6 +1812,7 @@ async function executeHybridRadarScoutInner(params: {
   freshPull?: boolean;
   manualTrigger?: boolean;
   explicitPull?: boolean;
+  autoReplenish?: boolean;
   lowPool?: boolean;
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
@@ -1797,6 +1830,7 @@ async function executeHybridRadarScoutInner(params: {
     scope,
     freshPull = false,
     manualTrigger = false,
+    autoReplenish = false,
     lowPool = false,
     mode,
     deps,
@@ -1821,7 +1855,7 @@ async function executeHybridRadarScoutInner(params: {
       ? COLD_WAVE_TIMEOUT_MS
       : BACKGROUND_CALL_TIMEOUT_MS;
   const perCallTimeoutMs = Math.min(timeoutMs, SCOUT_PER_CALL_TIMEOUT_MS);
-  const bypassCache = freshPull || lowPool || manualTrigger;
+  const bypassCache = freshPull || lowPool || manualTrigger || autoReplenish;
 
   const targetClusters = deriveFallbackClustersFromPlan(plan, scope);
 

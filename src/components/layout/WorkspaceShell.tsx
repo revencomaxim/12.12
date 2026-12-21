@@ -444,7 +444,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     headerRef,
     contentWrapperRef,
     resetKey: headerResetCompositeKey,
-    disabled: isVideoRadarVisible && !fullViewportContent,
+    disabled: false,
   });
 
   // Close Account / Sync popover cleanly on Escape or outside click
@@ -1184,17 +1184,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             />
           )}
 
-          {/* MOBILE UPPER HEADER & SUB-TAB BAR (VideoRadar: normal scroll flow; Other Views: scroll-reveal sticky) */}
+          {/* MOBILE UPPER HEADER & SUB-TAB BAR (scroll-down hide, scroll-up reveal everywhere including VideoRadar) */}
           <div
             ref={headerRef}
             data-testid="workspace-scroll-reveal-header"
             data-header-hidden="false"
             className={`${
-              fullViewportContent
-                ? 'absolute top-0 inset-x-0'
-                : isVideoRadarVisible
-                  ? 'relative'
-                  : 'sticky top-0'
+              fullViewportContent ? 'absolute top-0 inset-x-0' : 'sticky top-0'
             } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/96 border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
           >
             {fullBleedDesktopCanvas ? desktopHeaderBar : null}

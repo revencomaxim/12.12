@@ -21,6 +21,7 @@ export {
 
 export {
   AUTO_REFILL_NICHE_COOLDOWN_MS,
+  AUTO_REPLENISH_SCROLL_COOLDOWN_MS,
   awaitInFlightRadarScoutForCluster,
   buildNicheLanguageGuardKey,
   buildRadarClusterScoutKey,
@@ -40,8 +41,10 @@ export {
   filterAndNormalizeScoutedReel,
   getNicheScoutGuardStatus,
   getRadarScoutStateCountsForTests,
+  isNicheAutoReplenishOnCooldown,
   isNicheAutoScoutOnCooldown,
   LOW_WATERMARK_UNSEEN,
+  recordNicheAutoReplenishTimestamp,
   recordNicheAutoScoutTimestamp,
   REFILL_SPACING_LOW_MS,
   REFILL_SPACING_ZERO_MS,

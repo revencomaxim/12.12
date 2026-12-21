@@ -86,6 +86,7 @@ import {
   resolveAfterLoadMoreOutcome,
   type AutoScrollGuardState,
 } from '../utils/videoRadarScrollGuard';
+import { computeMobileCenterSnapTarget } from '../utils/videoRadarMobileSnap';
 import {
   formatCompactMetric,
   formatEngagementPercent,
@@ -661,6 +662,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const isRestoringScrollRef = useRef<boolean>(false);
   const scrollRestoreUnlockTimerRef = useRef<number | null>(null);
   const scrollRestoreReverifyTimerRef = useRef<number | null>(null);
+  const mobileSnapTimerRef = useRef<number | null>(null);
+  const mobileSnapAssistTimerRef = useRef<number | null>(null);
+  const isTouchActiveOnFeedRef = useRef<boolean>(false);
   const lastActiveScrollTopRef = useRef<number>(0);
   const [unseenDeckCount, setUnseenDeckCount] = useState<number>(0);
   const [unshownUnseenDeckCount, setUnshownUnseenDeckCount] = useState<number>(0);
@@ -3551,14 +3555,31 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             ...next,
             autoScrollPaused: true,
             isScoutingMore: false,
-            showPullFreshButton: true,
-            caughtUpMessage: null,
+            showPullFreshButton: false,
+            caughtUpMessage:
+              'All caught up for now — try widening filters or check back shortly',
           };
           autoScrollGuardRef.current = fallbackGuard;
           setAutoScrollGuard(fallbackGuard);
+          setCanFetchMoreLive(false);
         } else {
           setCanFetchMoreLive(false);
         }
+      } else if (
+        next.showPullFreshButton &&
+        !isFreePlanTier &&
+        activeTab === 'all' &&
+        activeMode === 'feed'
+      ) {
+        const calmPauseGuard: AutoScrollGuardState = {
+          ...next,
+          showPullFreshButton: false,
+          caughtUpMessage:
+            (typeof params.caughtUpReason === 'string' && params.caughtUpReason.trim()) ||
+            'All caught up for now — try widening filters or check back shortly',
+        };
+        autoScrollGuardRef.current = calmPauseGuard;
+        setAutoScrollGuard(calmPauseGuard);
       }
 
       if (scheduleRecheckAfterMs !== null) {
@@ -3570,7 +3591,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }, scheduleRecheckAfterMs);
       }
     },
-    [clearScoutingPollTimer, isFreePlanTier]
+    [activeMode, activeTab, clearScoutingPollTimer, isFreePlanTier]
   );
 
   const loadMore = useCallback(
@@ -3793,6 +3814,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       return;
     }
+    if (isFreshFirstDiscovery && !opts?.freshPull && !opts?.manual && !opts?.isScoutingRecheck) {
+      const drainedBeforeServer = appendUnshownFromDeck(12);
+      if (drainedBeforeServer > 0) {
+        setCanFetchMoreLive(true);
+        applyFeedLoadMoreGuard({
+          netNewAddedCount: drainedBeforeServer,
+          scoutingInProgress: false,
+          hasMore: true,
+          manualTrigger: false,
+          caughtUpReason: null,
+          expectedFeedReqId: feedRequestIdRef.current,
+        });
+        return;
+      }
+    }
     const prefetchCtrl = prefetchControllerRef.current;
     if (isFreshFirstDiscovery && prefetchCtrl) {
       const snap = prefetchCtrl.getSnapshot();
@@ -3835,7 +3871,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 ? sentinelEl.getBoundingClientRect().top -
                   (scrollEl ? scrollEl.getBoundingClientRect().bottom : window.innerHeight)
                 : Infinity;
-              if (currentScrollTop > 40 && sentinelDist <= 800) {
+              if (currentScrollTop > 40 && sentinelDist <= 1400) {
                 finalResult = await prefetchCtrl.attachOrLoadNext();
               } else {
                 setCanFetchMoreLive(true);
@@ -5481,6 +5517,169 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     isRadarLockedForFree,
   ]);
 
+  // Mobile Center-Card Scroll-Snap Settle Assist (< 768px when enableMobileCardSnap is enabled):
+  // Smoothly centers whichever card stopped closest to the usable viewport center above the bottom dock,
+  // while leaving top Stop-0 controls and bottom footer completely free and marking `data-snap-assisting`
+  // so small alignment nudges never fight scroll-up header reveal.
+  useEffect(() => {
+    if (
+      !enableMobileCardSnap ||
+      typeof window === 'undefined' ||
+      activeMode !== 'feed' ||
+      isLoadingInitial ||
+      filteredReels.length === 0 ||
+      Boolean(activeReel) ||
+      showFiltersPanel ||
+      showTrackChannelModal ||
+      showAddUrlModal ||
+      showScoutNicheModal
+    ) {
+      return;
+    }
+
+    const scrollRoot = document.querySelector<HTMLElement>(
+      '[data-workspace-scroll-container="true"]'
+    );
+    if (!scrollRoot) return;
+
+    const clearPendingSnap = () => {
+      if (mobileSnapTimerRef.current !== null) {
+        window.clearTimeout(mobileSnapTimerRef.current);
+        mobileSnapTimerRef.current = null;
+      }
+    };
+
+    const clearAssistFlag = () => {
+      if (mobileSnapAssistTimerRef.current !== null) {
+        window.clearTimeout(mobileSnapAssistTimerRef.current);
+        mobileSnapAssistTimerRef.current = null;
+      }
+      scrollRoot.removeAttribute('data-snap-assisting');
+    };
+
+    const runCenterSnapCheck = () => {
+      if (
+        typeof window === 'undefined' ||
+        window.innerWidth >= 768 ||
+        isTouchActiveOnFeedRef.current ||
+        isRestoringScrollRef.current ||
+        scrollRoot.getAttribute('data-snap-assisting') === 'true'
+      ) {
+        return;
+      }
+      const gridEl = scrollRoot.querySelector<HTMLElement>('[data-testid="videoradar-reels-grid"]');
+      if (!gridEl) return;
+      const cardEls = gridEl.querySelectorAll<HTMLElement>('article[data-shortcode]');
+      if (cardEls.length === 0) return;
+
+      const headerEl = scrollRoot.querySelector<HTMLElement>(
+        '[data-testid="workspace-scroll-reveal-header"]'
+      );
+      const bottomNavEl = document.querySelector<HTMLElement>(
+        '[data-testid="workspace-mobile-bottom-nav"]'
+      );
+      const headerHidden = headerEl?.getAttribute('data-header-hidden') !== 'false';
+      const headerHeightPx = headerEl ? headerEl.getBoundingClientRect().height : 0;
+      const rawBottomDockPx = bottomNavEl ? bottomNavEl.getBoundingClientRect().height : 64;
+      const floatingFiltersEl = document.querySelector<HTMLElement>(
+        '[data-testid="videoradar-floating-filters-pill"]'
+      );
+      const isFloatingFiltersVisible =
+        floatingFiltersEl?.getAttribute('data-visible') === 'true';
+      const bottomDockHeightPx = isFloatingFiltersVisible
+        ? Math.max(rawBottomDockPx, 116)
+        : rawBottomDockPx;
+
+      const cards = Array.from(cardEls).map((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          shortcode: el.getAttribute('data-shortcode') || '',
+          top: rect.top,
+          height: rect.height,
+        };
+      });
+
+      const snapTarget = computeMobileCenterSnapTarget({
+        scrollTop: scrollRoot.scrollTop,
+        viewportHeight: scrollRoot.clientHeight || window.innerHeight,
+        scrollHeight: scrollRoot.scrollHeight,
+        headerHidden,
+        headerHeightPx,
+        bottomDockHeightPx,
+        cards,
+      });
+
+      if (!snapTarget) return;
+
+      scrollRoot.setAttribute('data-snap-assisting', 'true');
+      scrollRoot.scrollTo({ top: snapTarget.nextScrollTop, behavior: 'smooth' });
+      if (mobileSnapAssistTimerRef.current !== null) {
+        window.clearTimeout(mobileSnapAssistTimerRef.current);
+      }
+      mobileSnapAssistTimerRef.current = window.setTimeout(() => {
+        mobileSnapAssistTimerRef.current = null;
+        scrollRoot.removeAttribute('data-snap-assisting');
+      }, 420);
+    };
+
+    const scheduleSnapSettle = (delayMs: number) => {
+      clearPendingSnap();
+      if (typeof window === 'undefined' || window.innerWidth >= 768) return;
+      mobileSnapTimerRef.current = window.setTimeout(() => {
+        mobileSnapTimerRef.current = null;
+        runCenterSnapCheck();
+      }, delayMs);
+    };
+
+    const onTouchStart = () => {
+      isTouchActiveOnFeedRef.current = true;
+      clearPendingSnap();
+      clearAssistFlag();
+    };
+    const onTouchEnd = () => {
+      isTouchActiveOnFeedRef.current = false;
+      scheduleSnapSettle(140);
+    };
+    const onScroll = () => {
+      if (isTouchActiveOnFeedRef.current || scrollRoot.getAttribute('data-snap-assisting') === 'true') {
+        return;
+      }
+      scheduleSnapSettle(180);
+    };
+    const onScrollEnd = () => {
+      if (isTouchActiveOnFeedRef.current || scrollRoot.getAttribute('data-snap-assisting') === 'true') {
+        return;
+      }
+      scheduleSnapSettle(140);
+    };
+
+    scrollRoot.addEventListener('touchstart', onTouchStart, { passive: true });
+    scrollRoot.addEventListener('touchend', onTouchEnd, { passive: true });
+    scrollRoot.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    scrollRoot.addEventListener('scroll', onScroll, { passive: true });
+    scrollRoot.addEventListener('scrollend', onScrollEnd, { passive: true });
+
+    return () => {
+      clearPendingSnap();
+      clearAssistFlag();
+      scrollRoot.removeEventListener('touchstart', onTouchStart);
+      scrollRoot.removeEventListener('touchend', onTouchEnd);
+      scrollRoot.removeEventListener('touchcancel', onTouchEnd);
+      scrollRoot.removeEventListener('scroll', onScroll);
+      scrollRoot.removeEventListener('scrollend', onScrollEnd);
+    };
+  }, [
+    enableMobileCardSnap,
+    activeMode,
+    isLoadingInitial,
+    filteredReels.length,
+    activeReel,
+    showFiltersPanel,
+    showTrackChannelModal,
+    showAddUrlModal,
+    showScoutNicheModal,
+  ]);
+
   useEffect(() => {
     void fetchRadarStatus();
   }, [fetchRadarStatus]);
@@ -6859,16 +7058,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setIsResettingTaste(false);
     }
   }, [activeProfileId, activeTab, activeMode, fetchFeed, onToggleRadarTuned, showToast]);
-
-  const handleLoadMoreUnseen = useCallback(() => {
-    const added = appendUnshownFromDeck(12);
-    if (added > 0) {
-      setCanFetchMoreLive(true);
-      showToast(`Loaded ${added} more unseen ${added === 1 ? 'Reel' : 'Reels'} (0 credits)`);
-      return;
-    }
-    void fetchFeed({ force: false, allowLiveScout: false });
-  }, [appendUnshownFromDeck, fetchFeed, showToast]);
 
   const handleShuffleUnseen = useCallback(() => {
     const filters = getCurrentDeckFilters();
@@ -8584,7 +8773,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-body text-[12px] leading-snug max-w-xl">
                     {liveFetchError.message}
                   </span>
-                  {activeTab !== 'vault' && (
+                  {activeTab !== 'vault' && activeMode === 'search' && (
                     <button
                       type="button"
                       data-testid="videoradar-try-fresh-pull-btn"
@@ -8599,65 +8788,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     </button>
                   )}
                 </div>
-              ) : autoScrollGuard.showPullFreshButton && activeMode !== 'search' && activeTab !== 'vault' ? (
-                <div
-                  data-testid="videoradar-pull-fresh-footer"
-                  className="inline-flex flex-wrap items-center justify-center gap-3"
-                >
-                  <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
-                    {unshownUnseenDeckCount > 0
-                      ? `Showing ${filteredReels.length} videos · ${unshownUnseenDeckCount} more ready`
-                      : `Showing ${filteredReels.length} videos · Ready for a fresh niche pull`}
-                  </span>
-                  {unshownUnseenDeckCount > 0 ? (
-                    <button
-                      type="button"
-                      data-testid="videoradar-footer-load-unseen-btn"
-                      onClick={handleLoadMoreUnseen}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
-                    >
-                      <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                      <span>Load More Unseen ({unshownUnseenDeckCount})</span>
-                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
-                        0 cr
-                      </span>
-                    </button>
-                  ) : unseenDeckCount > 0 ? (
-                    <button
-                      type="button"
-                      data-testid="videoradar-footer-shuffle-unseen-btn"
-                      onClick={handleShuffleUnseen}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
-                    >
-                      <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                      <span>Shuffle Unseen ({unseenDeckCount})</span>
-                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
-                        0 cr
-                      </span>
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    data-testid="videoradar-pull-fresh-btn"
-                    onClick={() => {
-                      const nextPage =
-                        livePageRef.current > 11 || livePageRef.current < 1
-                          ? 1
-                          : livePageRef.current;
-                      void (async () => {
-                        await commitRenderedReelsAsSeen({ flushNow: true });
-                        await loadMore({ manual: true, pageOverride: nextPage, freshPull: true });
-                      })();
-                    }}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#E89D3C]/70 bg-[#13181E] hover:bg-[#E89D3C] hover:text-[#0B0E11] px-3.5 py-1.5 font-body text-[12px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
-                  >
-                    {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
-                    <span>Pull Fresh Videos</span>
-                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
-                      {isRadarLockedForFree ? 'Starter+' : '3 cr'}
-                    </span>
-                  </button>
-                </div>
               ) : hasMoreWindowed ||
                 (activeMode === 'search' ? hasMoreSearch : hasMoreLocal || canFetchMoreLive) ? (
                 <>
@@ -8668,24 +8798,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         : `Showing ${filteredReels.length} videos · Live Instagram waterfall active`
                       : hasMoreLocal
                         ? `Showing ${filteredReels.length} of ${totalMatching || reels.length} videos`
-                        : `Showing ${filteredReels.length} videos · Live Instagram ready`}
+                        : `Showing ${filteredReels.length} videos · Scrolling loads next batch automatically`}
                   </span>
-                  <button
-                    type="button"
-                    data-testid="videoradar-load-more-btn"
-                    onClick={() => {
-                      void loadMore({ manual: true });
-                    }}
-                    className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border px-3.5 py-1.5 font-body text-[12px] font-medium transition-colors cursor-pointer ${
-                      activeMode === 'search' && searchEmptyNeedsClick
-                        ? 'border-[#E89D3C] bg-[#123138] text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11]'
-                        : 'border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] text-[#E89D3C]'
-                    }`}
-                  >
-                    {activeMode === 'search'
-                      ? 'Pull Next Batch from Instagram'
-                      : 'Load More Videos'}
-                  </button>
+                  {activeMode === 'search' && (
+                    <button
+                      type="button"
+                      data-testid="videoradar-load-more-btn"
+                      onClick={() => {
+                        void loadMore({ manual: true });
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border px-3.5 py-1.5 font-body text-[12px] font-medium transition-colors cursor-pointer ${
+                        searchEmptyNeedsClick
+                          ? 'border-[#E89D3C] bg-[#123138] text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11]'
+                          : 'border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] text-[#E89D3C]'
+                      }`}
+                    >
+                      Pull Next Batch from Instagram
+                    </button>
+                  )}
                 </>
               ) : (
                 <div
@@ -8695,53 +8825,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {autoScrollGuard.caughtUpMessage
                       ? `${autoScrollGuard.caughtUpMessage} · Showing ${filteredReels.length} videos`
-                      : unshownUnseenDeckCount > 0
-                        ? `Showing ${filteredReels.length} videos · ${unshownUnseenDeckCount} more ready`
-                        : `Showing ${filteredReels.length} videos · Ready for a fresh pull`}
+                      : `Showing ${filteredReels.length} videos · All caught up for now`}
                   </span>
-                  {activeTab !== 'vault' && (
-                    <>
-                      {unshownUnseenDeckCount > 0 ? (
-                        <button
-                          type="button"
-                          data-testid="videoradar-footer-load-unseen-btn"
-                          onClick={handleLoadMoreUnseen}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
-                        >
-                          <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                          <span>Load More Unseen ({unshownUnseenDeckCount})</span>
-                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
-                            0 cr
-                          </span>
-                        </button>
-                      ) : unseenDeckCount > 0 ? (
-                        <button
-                          type="button"
-                          data-testid="videoradar-footer-shuffle-unseen-btn"
-                          onClick={handleShuffleUnseen}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] hover:bg-[#123138]/60 px-3.5 py-1.5 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
-                        >
-                          <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                          <span>Shuffle Unseen ({unseenDeckCount})</span>
-                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/15 text-[#8D99A6] tabular-nums">
-                            0 cr
-                          </span>
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        data-testid="videoradar-try-fresh-pull-btn"
-                        onClick={handleFreshPullRetry}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] px-3.5 py-1.5 font-body text-[11px] font-medium text-[#E89D3C] transition-colors cursor-pointer"
-                      >
-                        {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
-                        <span>↻ Try Fresh Pull</span>
-                        <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
-                          {isRadarLockedForFree ? 'Starter+' : '3 cr'}
-                        </span>
-                      </button>
-                    </>
-                  )}
                 </div>
               )}
             </footer>

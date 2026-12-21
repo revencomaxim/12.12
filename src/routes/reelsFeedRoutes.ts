@@ -2191,6 +2191,7 @@ export function createReelsFeedRouter(routerOpts?: {
                   !isFreeRestrictedLoadMore && isExplicitManualPull ? isExplicitManualPull : false,
                 allowLiveScout: effectiveLoadMoreAllowLiveScout,
                 allowColdStartScout: isAutoReplenish,
+                autoReplenish: isAutoReplenish,
                 deferSeenTracking:
                   body.deferSeenTracking === true || body.defer_seen_tracking === true,
                 backgroundPrefetch: isBackgroundPrefetch,
