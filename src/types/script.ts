@@ -55,6 +55,14 @@ export interface TimelineBeat {
   deliveryNote?: string;
   /** Optional reference video beat label this generated beat maps back to */
   referenceBeatLabel?: string;
+  /** Optional 9:16 / 16:9 Visual Studio reference frame URL (persisted via R2 URL inside timeline JSON) */
+  storyboardFrameUrl?: string;
+  /** Compiled director prompt used to generate the storyboard reference frame */
+  storyboardFramePrompt?: string;
+  /** Aspect ratio of the generated storyboard reference frame */
+  storyboardFrameAspect?: '9:16' | '16:9';
+  /** ISO timestamp when the storyboard reference frame was generated/updated */
+  storyboardFrameUpdatedAt?: string;
 }
 
 export type GravityPacingPreset =

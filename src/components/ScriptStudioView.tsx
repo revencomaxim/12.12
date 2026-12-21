@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { syncCreditsFromResponse } from '../utils/billingEvents';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
@@ -83,6 +84,7 @@ import {
 } from '../utils/agentScriptPipelineUtils';
 import { ScriptStudioDesktopCanvas } from './ScriptStudioDesktopCanvas';
 import { ScriptStudioDesktopInspector } from './ScriptStudioDesktopInspector';
+import { StoryboardFrameLightbox } from './StoryboardFrameLightbox';
 import { ViralHookAdaptationBar } from './ViralHookAdaptationBar';
 import { applyViralHookToScript } from '../utils/reelToScriptExpressModel';
 import { ScriptReviewShareModal } from './ScriptReviewShareModal';
@@ -98,17 +100,39 @@ import { MobileSheet } from './layout/MobileSheet';
 import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { VisualKitSummary } from './visual-studio/types';
 import {
+  buildStarterProjectForFormat,
+  buildStudioLibraryCardSummary,
+  computeStudioShelfCounts,
+  filterScriptsByShelfAndFormat,
   formatReferenceBlueprintBadge,
   getDualRoleScriptBadgeLabel,
   getHybridStoryboardBadgeLabel,
+  getShelfFormats,
   getShotListBadgeLabel,
+  getStudioShelfConfig,
+  isSafeStoryboardFrameUrl,
   isScriptDraftEmpty,
   isShotListScript,
+  reclassifyScriptFormatAndShelf,
+  resolvePostAdaptShelfRouting,
   resolveStudioCanvasMode,
+  resolveStudioShelf,
   SCRIPT_STUDIO_CANVAS_TABS,
+  STORYBOARD_FRAME_CREDIT_COST,
+  STUDIO_SHELF_ORDER,
+  supportsStoryboardReferenceFrames,
   type DesktopInspectorTab,
   type DesktopScriptCanvasMode,
+  type StoryboardFrameErrorState,
+  type StoryboardFrameStylePreset,
+  type StudioShelfFilter,
+  type StudioShelfId,
 } from '../utils/scriptStudioUtils';
+import { StudioNewProjectPicker } from './StudioNewProjectPicker';
+import {
+  VIDEO_RADAR_FORMAT_BY_ID,
+  type VideoRadarFormatId,
+} from '../utils/videoRadarFormats';
 import {
   analyzeScriptPacing,
   applyDirectorPolishTimelineUpdates,
@@ -315,6 +339,17 @@ interface ScriptStudioViewProps {
   userId?: string;
   nicheHint?: string;
   onRunDirectorNudge?: (nudge: ProactiveNudgeChip) => void;
+  onCreateProjectForFormat?: (
+    formatId: VideoRadarFormatId,
+    options?: { shelfId?: StudioShelfId }
+  ) => ScriptBlueprint | void;
+  postAdaptToast?: {
+    id: string;
+    message: string;
+    shelfId: StudioShelfId;
+  } | null;
+  onDismissPostAdaptToast?: () => void;
+  autoSelectShelfForScriptId?: string | null;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -385,6 +420,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   userId,
   nicheHint,
   onRunDirectorNudge,
+  onCreateProjectForFormat,
+  postAdaptToast = null,
+  onDismissPostAdaptToast,
+  autoSelectShelfForScriptId = null,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -402,6 +441,50 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       null,
     [scripts, activeScriptId]
   );
+
+  // Sprint D2 — Per-beat Storyboard Reference Frame state (Shot Lists & Storyboards only)
+  const [storyboardFrameCreditCost, setStoryboardFrameCreditCost] = useState<number>(
+    STORYBOARD_FRAME_CREDIT_COST
+  );
+  const [generatingFrameBeatIds, setGeneratingFrameBeatIds] = useState<Record<string, boolean>>({});
+  const [frameErrorByBeatId, setFrameErrorByBeatId] = useState<
+    Record<string, StoryboardFrameErrorState | undefined>
+  >({});
+  const [frameStyleByBeatId, setFrameStyleByBeatId] = useState<
+    Record<string, StoryboardFrameStylePreset | undefined>
+  >({});
+  const [storyboardLightboxBeatId, setStoryboardLightboxBeatId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStoryboardLightboxBeatId(null);
+  }, [activeScript?.id]);
+
+  // Keep storyboard frame credit badge synced with server planCatalog when on visual shelves
+  const activeSupportsFrames = activeScript
+    ? supportsStoryboardReferenceFrames(resolveStudioShelf(activeScript))
+    : false;
+  useEffect(() => {
+    if (!activeSupportsFrames) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/scripts/storyboard-frame/config', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          creditCost?: unknown;
+        };
+        const serverCost = Number(data?.creditCost);
+        if (!cancelled && Number.isFinite(serverCost) && serverCost > 0) {
+          setStoryboardFrameCreditCost(Math.floor(serverCost));
+        }
+      } catch {
+        // Silent fallback to STORYBOARD_FRAME_CREDIT_COST
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSupportsFrames]);
   const matchedSfxInput = useMemo(() => {
     if (!activeScript) {
       return { contentText: '', explicitCues: [] as string[], packTitle: '' };
@@ -458,6 +541,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   );
   const [newScriptMenuOpen, setNewScriptMenuOpen] = useState(false);
   const [mobileNewScriptSheetOpen, setMobileNewScriptSheetOpen] = useState(false);
+  const [newProjectPickerOpen, setNewProjectPickerOpen] = useState(false);
   const [mobileAiSheetOpen, setMobileAiSheetOpen] = useState(false);
   const [mobileExportSheetOpen, setMobileExportSheetOpen] = useState(false);
   const [mobileMoreSheetOpen, setMobileMoreSheetOpen] = useState(false);
@@ -466,6 +550,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [voiceBrainstormOpen, setVoiceBrainstormOpen] = useState(false);
   const [voiceBrainstormText, setVoiceBrainstormText] = useState('');
   const [voiceBrainstormError, setVoiceBrainstormError] = useState<string | null>(null);
+  const [localShelfToast, setLocalShelfToast] = useState<{
+    id: string;
+    message: string;
+    shelfId: StudioShelfId;
+  } | null>(null);
+  const shelfToastTimerRef = useRef<number | null>(null);
   const [dismissedStarterScriptIds, setDismissedStarterScriptIds] = useState<Record<string, boolean>>({});
   const [clientReviewModalOpen, setClientReviewModalOpen] = useState(false);
   const [clientReviewPreviewConfig, setClientReviewPreviewConfig] =
@@ -830,6 +920,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [libraryView, setLibraryView] = useState<ScriptLibraryView>('active');
   const [librarySearch, setLibrarySearch] = useState('');
   const [stageFilter, setStageFilter] = useState<ProductionStage | 'all'>('all');
+  const [activeShelfFilter, setActiveShelfFilter] = useState<StudioShelfFilter>('all');
+  const [activeFormatFilter, setActiveFormatFilter] = useState<VideoRadarFormatId | 'all'>('all');
   const [archiveNotice, setArchiveNotice] = useState<{
     scriptId: string;
     title: string;
@@ -841,15 +933,117 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     [scripts]
   );
 
-  const filteredScripts = useMemo(
+  // Base pool respects Active / Favorites / Archive tab for shelf live counts
+  const libraryViewPool = useMemo(
     () =>
-      filterScriptLibrary(scripts, {
-        view: libraryView,
-        stageFilter,
-        searchQuery: librarySearch,
-      }),
-    [scripts, libraryView, stageFilter, librarySearch]
+      libraryView === 'archive'
+        ? archivedScripts
+        : libraryView === 'favorites'
+          ? favoriteScripts
+          : activeScripts,
+    [libraryView, activeScripts, favoriteScripts, archivedScripts]
   );
+
+  const shelfCounts = useMemo(
+    () => computeStudioShelfCounts(libraryViewPool),
+    [libraryViewPool]
+  );
+
+  const filteredScripts = useMemo(() => {
+    const base = filterScriptLibrary(scripts, {
+      view: libraryView,
+      stageFilter,
+      searchQuery: librarySearch,
+    });
+    return filterScriptsByShelfAndFormat(base, activeShelfFilter, activeFormatFilter);
+  }, [scripts, libraryView, stageFilter, librarySearch, activeShelfFilter, activeFormatFilter]);
+
+  const showShelfConfirmationToast = (message: string, shelfId: StudioShelfId) => {
+    setLocalShelfToast({ id: `${Date.now()}`, message, shelfId });
+    if (shelfToastTimerRef.current) {
+      window.clearTimeout(shelfToastTimerRef.current);
+    }
+    shelfToastTimerRef.current = window.setTimeout(() => {
+      setLocalShelfToast(null);
+      shelfToastTimerRef.current = null;
+    }, 4500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (shelfToastTimerRef.current) {
+        window.clearTimeout(shelfToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Auto-route shelf filter when Express Adapt or external redirect lands on a project
+  const lastAutoRoutedScriptIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoSelectShelfForScriptId) return;
+    if (lastAutoRoutedScriptIdRef.current === autoSelectShelfForScriptId) return;
+    const target = scripts.find((s) => s.id === autoSelectShelfForScriptId);
+    if (!target) return;
+    lastAutoRoutedScriptIdRef.current = autoSelectShelfForScriptId;
+    const targetShelf = resolveStudioShelf(target);
+    setActiveShelfFilter((prev) => (prev === 'all' || prev === targetShelf ? prev : targetShelf));
+    setActiveFormatFilter('all');
+    setLibraryView('active');
+    setDesktopCanvasMode('spoken');
+  }, [autoSelectShelfForScriptId, scripts]);
+
+  const handleSelectShelfFilter = (nextShelf: StudioShelfFilter) => {
+    setActiveShelfFilter(nextShelf);
+    setActiveFormatFilter('all');
+  };
+
+  const handleCreateFromFormatPicker = (
+    formatId: VideoRadarFormatId,
+    shelfId?: StudioShelfId
+  ) => {
+    setNewProjectPickerOpen(false);
+    setNewScriptMenuOpen(false);
+    setMobileNewScriptSheetOpen(false);
+    const resolvedShelf = shelfId || getStudioShelfConfig(
+      formatId === 'talking_head'
+        ? 'scripts'
+        : formatId === 'cinematic_broll' || formatId === 'before_after' || formatId === 'pov_day_in_life'
+          ? 'shot_lists'
+          : formatId === 'street_interview' || formatId === 'skit_character'
+            ? 'dialogue_skits'
+            : 'storyboards'
+    ).id;
+
+    let created: ScriptBlueprint | void = undefined;
+    if (onCreateProjectForFormat) {
+      created = onCreateProjectForFormat(formatId, { shelfId: resolvedShelf });
+    } else if (onSaveBriefScript) {
+      const starter = buildStarterProjectForFormat(formatId, {
+        dayNumber: activeScripts.length + 1,
+        seriesTotal: productionSettings.seriesTotal || 30,
+        targetDurationSeconds: defaultTargetDurationSeconds || undefined,
+      });
+      onSaveBriefScript(starter, null);
+      created = starter;
+    } else {
+      onCreateBlankScript();
+    }
+
+    const nextShelf = created ? resolveStudioShelf(created) : resolvedShelf;
+    setActiveShelfFilter((prev) => (prev === 'all' ? 'all' : nextShelf));
+    setActiveFormatFilter('all');
+    setLibraryView('active');
+    setDesktopCanvasMode('spoken');
+    onChangeMobileScreen?.('editor');
+    if (created) {
+      setDismissedStarterScriptIds((prev) => ({ ...prev, [created.id]: true }));
+      const routing = resolvePostAdaptShelfRouting(created);
+      showShelfConfirmationToast(routing.toastMessage, routing.shelfId);
+    } else {
+      const shelfCfg = getStudioShelfConfig(nextShelf);
+      showShelfConfirmationToast(`Created in ${shelfCfg.label}`, nextShelf);
+    }
+  };
 
   const handleFavoriteAction = (targetScript: ScriptBlueprint, nextFavorite: boolean) => {
     onUpdateScript(setScriptFavoriteState(targetScript, nextFavorite));
@@ -1183,9 +1377,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const wordCount = activeScript ? countSpokenWords(activeScript.timeline) : 0;
   const estSeconds = estimateDurationSeconds(wordCount, speakingPaceWpm);
   const activeCanvasLayoutMode = resolveStudioCanvasMode(activeScript);
+  const activeShelfId = resolveStudioShelf(activeScript);
+  const activeShelfConfig = getStudioShelfConfig(activeShelfId);
   const activeIsShotList = activeCanvasLayoutMode === 'shot_list';
   const activeIsHybridStoryboard = activeCanvasLayoutMode === 'hybrid_storyboard';
   const activeIsDualRoleScript = activeCanvasLayoutMode === 'dual_role_script';
+  const activeCanvasTabs = activeScript ? activeShelfConfig.tabs : SCRIPT_STUDIO_CANVAS_TABS;
   const shotListTimelineSeconds =
     activeIsShotList && activeScript?.timeline?.length
       ? Math.round(
@@ -1531,16 +1728,38 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     value: ScriptBlueprint[K]
   ) => {
     if (!activeScript) return;
-    const extraFields: Partial<ScriptBlueprint> =
-      field === 'targetLength'
-        ? { targetDurationSeconds: parsePitchDurationSeconds(String(value)) ?? undefined }
-        : {};
-    const updatedScript: ScriptBlueprint = {
-      ...activeScript,
-      [field]: value,
-      ...extraFields,
-      updatedAt: new Date().toISOString(),
-    };
+    let updatedScript: ScriptBlueprint;
+    if (field === 'productionFormat') {
+      const nextProd = value as ProductionFormat;
+      const formatMap: Record<ProductionFormat, VideoRadarFormatId> = {
+        talking_head: 'talking_head',
+        cinematic_visual: 'cinematic_broll',
+        text_over_broll: 'pov_day_in_life',
+        voiceover_broll: 'voiceover_broll',
+        hybrid:
+          activeScript.creativeBrief?.adaptFormatId === 'street_interview' ||
+          activeScript.creativeBrief?.adaptFormatId === 'skit_character' ||
+          activeScript.creativeBrief?.adaptFormatId === 'split_screen_comparison'
+            ? activeScript.creativeBrief.adaptFormatId
+            : 'split_screen_comparison',
+        custom_plan: 'talking_head',
+      };
+      updatedScript = {
+        ...reclassifyScriptFormatAndShelf(activeScript, formatMap[nextProd] || 'talking_head'),
+        productionFormat: nextProd,
+      };
+    } else {
+      const extraFields: Partial<ScriptBlueprint> =
+        field === 'targetLength'
+          ? { targetDurationSeconds: parsePitchDurationSeconds(String(value)) ?? undefined }
+          : {};
+      updatedScript = {
+        ...activeScript,
+        [field]: value,
+        ...extraFields,
+        updatedAt: new Date().toISOString(),
+      };
+    }
     onUpdateScript(updatedScript);
     if (
       field === 'productionStage' &&
@@ -1905,6 +2124,168 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       setRewriteError(err instanceof Error ? err.message : 'Beat rewrite failed.');
     } finally {
       setIsRewriting(false);
+    }
+  };
+
+  const handleChangeFrameStylePreset = (
+    beatId: string,
+    preset: StoryboardFrameStylePreset
+  ) => {
+    setFrameStyleByBeatId((prev) => ({ ...prev, [beatId]: preset }));
+  };
+
+  const handleGenerateStoryboardFrame = async (
+    beatId: string,
+    preset: StoryboardFrameStylePreset = 'photoreal_frame'
+  ) => {
+    const currentScript = activeScriptRef.current;
+    if (!currentScript) return;
+    const targetBeat = currentScript.timeline.find((b) => b.id === beatId);
+    if (!targetBeat) return;
+
+    const scriptIdAtStart = currentScript.id;
+    setFrameStyleByBeatId((prev) => ({ ...prev, [beatId]: preset }));
+    setFrameErrorByBeatId((prev) => {
+      if (!prev[beatId]) return prev;
+      const next = { ...prev };
+      delete next[beatId];
+      return next;
+    });
+    setGeneratingFrameBeatIds((prev) => ({ ...prev, [beatId]: true }));
+
+    try {
+      const res = await aiFetch('/api/scripts/storyboard-frame', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scriptId: currentScript.id,
+          beatId,
+          section: targetBeat.section || '',
+          cameraAndFraming: targetBeat.cameraAndFraming || '',
+          actionAndLighting: targetBeat.actionAndLighting || '',
+          visualCue: targetBeat.visualCue || '',
+          studioFramingAndLighting: currentScript.studioSetup?.framingAndLighting || '',
+          cameraGear: productionSettings.cameraGear || '',
+          formatId: currentScript.creativeBrief?.adaptFormatId || currentScript.format || '',
+          aspectRatio: '9:16',
+          stylePreset: preset,
+          creatorVisualStyle: [activeStyle?.visualSignature, activeStyle?.defaultFraming]
+            .map((v) => String(v || '').trim())
+            .filter(Boolean)
+            .join(' · '),
+        }),
+      });
+      await syncCreditsFromResponse(res);
+
+      let data: Record<string, unknown> = {};
+      try {
+        data = (await res.json()) as Record<string, unknown>;
+      } catch {
+        data = {};
+      }
+
+      const refunded =
+        res.headers.get('X-Credits-Refunded')?.trim().toLowerCase() === 'true' ||
+        Boolean(data.refunded);
+
+      if (!res.ok) {
+        const message =
+          (typeof data.error === 'string' && data.error.trim()) ||
+          (typeof data.message === 'string' && data.message.trim()) ||
+          'Could not generate reference frame.';
+        setFrameErrorByBeatId((prev) => ({
+          ...prev,
+          [beatId]: { message, refunded },
+        }));
+        return;
+      }
+
+      const imageUrl = typeof data.imageUrl === 'string' ? data.imageUrl.trim() : '';
+      if (!isSafeStoryboardFrameUrl(imageUrl)) {
+        setFrameErrorByBeatId((prev) => ({
+          ...prev,
+          [beatId]: {
+            message: 'Received an invalid reference frame URL from the server.',
+            refunded,
+          },
+        }));
+        return;
+      }
+
+      const latestScript = activeScriptRef.current;
+      if (!latestScript || latestScript.id !== scriptIdAtStart) return;
+
+      const compiledPrompt =
+        typeof data.compiledPrompt === 'string' ? data.compiledPrompt : undefined;
+      const aspectRatio = data.aspectRatio === '16:9' ? '16:9' : '9:16';
+      const nowIso = new Date().toISOString();
+
+      const nextTimeline = latestScript.timeline.map((b) =>
+        b.id === beatId
+          ? {
+              ...b,
+              storyboardFrameUrl: imageUrl,
+              storyboardFramePrompt: compiledPrompt,
+              storyboardFrameAspect: aspectRatio as '9:16' | '16:9',
+              storyboardFrameUpdatedAt: nowIso,
+            }
+          : b
+      );
+      const updatedScript: ScriptBlueprint = {
+        ...latestScript,
+        timeline: nextTimeline,
+        updatedAt: nowIso,
+      };
+      activeScriptRef.current = updatedScript;
+      onUpdateScript(updatedScript);
+    } catch (err) {
+      setFrameErrorByBeatId((prev) => ({
+        ...prev,
+        [beatId]: {
+          message:
+            err instanceof Error && err.message
+              ? err.message
+              : 'Network error while generating reference frame.',
+          refunded: false,
+        },
+      }));
+    } finally {
+      setGeneratingFrameBeatIds((prev) => {
+        const next = { ...prev };
+        delete next[beatId];
+        return next;
+      });
+    }
+  };
+
+  const handleRemoveStoryboardFrame = (beatId: string) => {
+    const latestScript = activeScriptRef.current;
+    if (!latestScript) return;
+    const nowIso = new Date().toISOString();
+    const nextTimeline = latestScript.timeline.map((b) => {
+      if (b.id !== beatId) return b;
+      const nextBeat: TimelineBeat = { ...b };
+      delete nextBeat.storyboardFrameUrl;
+      delete nextBeat.storyboardFramePrompt;
+      delete nextBeat.storyboardFrameAspect;
+      delete nextBeat.storyboardFrameUpdatedAt;
+      return nextBeat;
+    });
+    const updatedScript: ScriptBlueprint = {
+      ...latestScript,
+      timeline: nextTimeline,
+      updatedAt: nowIso,
+    };
+    activeScriptRef.current = updatedScript;
+    onUpdateScript(updatedScript);
+    setFrameErrorByBeatId((prev) => {
+      if (!prev[beatId]) return prev;
+      const next = { ...prev };
+      delete next[beatId];
+      return next;
+    });
+    if (storyboardLightboxBeatId === beatId) {
+      setStoryboardLightboxBeatId(null);
     }
   };
 
@@ -2386,21 +2767,82 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         ) : (
           filteredScripts.map((item) => {
             const isSelected = activeScript?.id === item.id;
-            const words = countSpokenWords(item.timeline);
+            const summary = buildStudioLibraryCardSummary(item, speakingPaceWpm);
+            const shelfCfg = getStudioShelfConfig(summary.shelfId);
             const stageLabel = getStageMeta(getScriptStage(item)).shortLabel;
             const archived = isScriptArchived(item);
             const favorited = isScriptFavorite(item);
             return (
               <div
                 key={item.id}
-                className={`py-2.5 flex items-center justify-between gap-1.5 ${
+                data-testid={`studio-library-card-${item.id}`}
+                data-shelf={summary.shelfId}
+                className={`py-2.5 pl-2.5 border-l-2 flex flex-col gap-1 transition-colors ${shelfCfg.accent.cardBorder} ${
                   isSelected
                     ? inMobileSheet
-                      ? 'bg-[#121E25] px-2 rounded-lg'
-                      : 'bg-[#121E25] -mx-4 px-4'
-                    : ''
+                      ? 'bg-[#121E25] pr-2 rounded-r-lg'
+                      : 'bg-[#121E25] -mr-4 pr-4'
+                    : 'hover:bg-white/[0.02]'
                 }`}
               >
+                <div className="flex items-center justify-between gap-1.5 min-w-0">
+                  <span
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[9.5px] font-semibold uppercase tracking-wide whitespace-nowrap ${shelfCfg.accent.badge}`}
+                  >
+                    {summary.formatLabel}
+                  </span>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {!archived && (
+                      <button
+                        type="button"
+                        data-testid={`script-favorite-btn-${item.id}`}
+                        aria-pressed={favorited}
+                        title={favorited ? 'Remove from Favorites' : 'Add to Favorites'}
+                        aria-label={
+                          favorited
+                            ? `Remove ${item.title} from favorites`
+                            : `Favorite script ${item.title}`
+                        }
+                        onClick={() => handleFavoriteAction(item, !favorited)}
+                        className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 rounded-md transition-colors cursor-pointer ${
+                          favorited
+                            ? 'text-[#FBBF24] hover:text-[#FCD34D]'
+                            : 'text-[#6D828D] hover:text-[#FBBF24]'
+                        }`}
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${favorited ? 'fill-[#FBBF24]' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      title={archived ? 'Restore script to Active' : 'Move script to Archive Library'}
+                      aria-label={
+                        archived
+                          ? `Restore script ${item.title} to active`
+                          : `Archive script ${item.title}`
+                      }
+                      onClick={() => handleArchiveAction(item, !archived)}
+                      className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 text-[#6D828D] hover:text-[#2BB3C0] rounded-md transition-colors cursor-pointer"
+                    >
+                      {archived ? (
+                        <ArchiveRestore className="w-3.5 h-3.5" />
+                      ) : (
+                        <Archive className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete script ${item.title}`}
+                      onClick={() => setPendingDeleteScript(item)}
+                      className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 text-[#6D828D] hover:text-[#F87171] rounded-md transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
                 <button
                   type="button"
                   data-testid={`script-library-item-${item.id}`}
@@ -2409,73 +2851,51 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     if (inMobileSheet) setMobileLibrarySheetOpen(false);
                     onChangeMobileScreen?.('editor');
                   }}
-                  className="flex-1 min-w-0 min-h-[44px] md:min-h-0 flex flex-col justify-center text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F28C28]"
+                  className="w-full min-w-0 min-h-[44px] md:min-h-0 flex flex-col justify-center text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F28C28] gap-1"
                 >
-                  <div className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                    {seriesModeEnabled
-                      ? `Day ${item.dayNumber}/${item.seriesTotal} · `
-                      : `${item.targetLength || '~40s'} · `}
-                    {words}w · <span className="text-[#8CA0AB]">{stageLabel}</span>
-                  </div>
                   <div
-                    className={`mt-0.5 text-sm leading-snug truncate ${
-                      isSelected ? 'font-semibold text-[#F1F5F6]' : 'font-medium text-[#A2B3BC]'
+                    className={`text-[13.5px] leading-snug line-clamp-2 ${
+                      isSelected ? 'font-semibold text-[#F1F5F6]' : 'font-medium text-[#CBD5E1]'
                     }`}
                   >
-                    {item.title || 'Untitled Script'}
+                    {item.title || `Untitled ${shelfCfg.singular}`}
                   </div>
-                </button>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  {!archived && (
-                    <button
-                      type="button"
-                      data-testid={`script-favorite-btn-${item.id}`}
-                      aria-pressed={favorited}
-                      title={favorited ? 'Remove from Favorites' : 'Add to Favorites'}
-                      aria-label={
-                        favorited
-                          ? `Remove ${item.title} from favorites`
-                          : `Favorite script ${item.title}`
-                      }
-                      onClick={() => handleFavoriteAction(item, !favorited)}
-                      className={`inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-md transition-colors cursor-pointer ${
-                        favorited
-                          ? 'text-[#FBBF24] hover:text-[#FCD34D]'
-                          : 'text-[#6D828D] hover:text-[#FBBF24]'
-                      }`}
-                    >
-                      <Star
-                        className={`w-3.5 h-3.5 ${favorited ? 'fill-[#FBBF24]' : ''}`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    title={archived ? 'Restore script to Active' : 'Move script to Archive Library'}
-                    aria-label={
-                      archived
-                        ? `Restore script ${item.title} to active`
-                        : `Archive script ${item.title}`
-                    }
-                    onClick={() => handleArchiveAction(item, !archived)}
-                    className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 text-[#6D828D] hover:text-[#2BB3C0] rounded-md transition-colors cursor-pointer"
-                  >
-                    {archived ? (
-                      <ArchiveRestore className="w-3.5 h-3.5" />
-                    ) : (
-                      <Archive className="w-3.5 h-3.5" />
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[10.5px] tabular-nums text-[#8CA0AB]">
+                    <span className="text-[#9EB1BC]">{stageLabel}</span>
+                    <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                    {seriesModeEnabled && summary.shelfId === 'scripts' && (
+                      <span className="text-[#2BB3C0]">
+                        D{item.dayNumber}/{item.seriesTotal}
+                      </span>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete script ${item.title}`}
-                    onClick={() => setPendingDeleteScript(item)}
-                    className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 text-[#6D828D] hover:text-[#F87171] rounded-md transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    <span className="text-[#CBD5E1]">{summary.primaryStat}</span>
+                    <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                    <span>{summary.secondaryStat}</span>
+                    {summary.tagLabel && (
+                      <>
+                        <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                        <span className={`whitespace-nowrap ${shelfCfg.accent.text}`}>{summary.tagLabel}</span>
+                      </>
+                    )}
+                  </div>
+                  {summary.speakerRoles.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      {summary.speakerRoles.slice(0, 3).map((role) => (
+                        <span
+                          key={role}
+                          className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-400/30 font-mono text-[9.5px] font-bold uppercase text-[#6EE7B7]"
+                        >
+                          {role}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {summary.previewText && (
+                    <div className="text-[11px] text-[#6D828D] line-clamp-1 leading-tight">
+                      “{summary.previewText}”
+                    </div>
+                  )}
+                </button>
               </div>
             );
           })
@@ -3229,6 +3649,152 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         />
       )}
 
+      {/* Post-Adapt / Project Created Toast Pill */}
+      {(postAdaptToast || localShelfToast) && (() => {
+        const toast = postAdaptToast || localShelfToast!;
+        const toastShelfCfg = getStudioShelfConfig(toast.shelfId);
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="studio-shelf-toast"
+            className="flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-xl border border-white/[0.12] bg-[#0D1418] text-xs shadow-lg"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${toastShelfCfg.accent.cardDot}`} aria-hidden="true" />
+              <span className="font-semibold text-[#F1F5F6] truncate">{toast.message}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => {
+                if (postAdaptToast) onDismissPostAdaptToast?.();
+                setLocalShelfToast(null);
+              }}
+              className="p-1 text-[#7D939E] hover:text-[#F1F5F6] rounded cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Unified 4-Shelf Production Studio Filter Bar */}
+      {!isEditorFullscreen && studioViewMode !== 'pipeline' && (
+        <div className="space-y-2 min-w-0">
+          <div
+            role="tablist"
+            aria-label="Production Studio shelves"
+            data-testid="studio-shelf-filter-bar"
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 max-w-full"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeShelfFilter === 'all'}
+              data-testid="studio-shelf-tab-all"
+              onClick={() => handleSelectShelfFilter('all')}
+              className={`shrink-0 inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 md:px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                activeShelfFilter === 'all'
+                  ? 'bg-[#F1F5F6] text-[#070B0E] border-[#F1F5F6]'
+                  : 'bg-[#0D1418] text-[#9EB1BC] border-white/[0.1] hover:text-[#F1F5F6] hover:border-white/[0.22]'
+              }`}
+            >
+              <span>All</span>
+              <span className="font-mono text-[11px] tabular-nums opacity-80">
+                ({shelfCounts.all})
+              </span>
+            </button>
+            {STUDIO_SHELF_ORDER.map((shelfId) => {
+              const cfg = getStudioShelfConfig(shelfId);
+              const isActive = activeShelfFilter === shelfId;
+              return (
+                <button
+                  key={shelfId}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-testid={`studio-shelf-tab-${shelfId}`}
+                  onClick={() => handleSelectShelfFilter(shelfId)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 md:px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    isActive
+                      ? cfg.accent.activePill
+                      : 'bg-[#0D1418] text-[#9EB1BC] border-white/[0.1] hover:text-[#F1F5F6] hover:border-white/[0.22]'
+                  }`}
+                >
+                  {!isActive && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.accent.cardDot}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{cfg.label}</span>
+                  <span className="font-mono text-[11px] tabular-nums opacity-80">
+                    ({shelfCounts[shelfId]})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Optional Secondary Format Filter when inside a multi-format shelf */}
+          {activeShelfFilter !== 'all' && getShelfFormats(activeShelfFilter).length > 1 && (
+            <div
+              role="group"
+              aria-label={`Filter ${getStudioShelfConfig(activeShelfFilter).label} by format`}
+              data-testid="studio-shelf-format-filter-bar"
+              className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
+            >
+              <button
+                type="button"
+                aria-pressed={activeFormatFilter === 'all'}
+                onClick={() => setActiveFormatFilter('all')}
+                className={`shrink-0 inline-flex items-center min-h-[36px] md:min-h-[26px] px-2.5 py-1 rounded-md border font-mono text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                  activeFormatFilter === 'all'
+                    ? 'bg-white/[0.14] text-[#F1F5F6] border-white/[0.28] font-semibold'
+                    : 'bg-[#090F13] text-[#7D939E] border-white/[0.08] hover:text-[#CBD5E1]'
+                }`}
+              >
+                All Formats
+              </button>
+              {getShelfFormats(activeShelfFilter).map((fmtId) => {
+                const isFmtActive = activeFormatFilter === fmtId;
+                const label =
+                  fmtId === 'voiceover_broll'
+                    ? 'VO + B-Roll'
+                    : fmtId === 'storytelling_minidoc'
+                      ? 'Mini-Doc'
+                      : fmtId === 'tutorial_breakdown'
+                        ? 'Tutorial'
+                        : fmtId === 'listicle_tips'
+                          ? 'Listicle'
+                          : fmtId === 'split_screen_comparison'
+                            ? 'Split-Screen'
+                            : fmtId === 'before_after'
+                              ? 'Before & After'
+                              : VIDEO_RADAR_FORMAT_BY_ID[fmtId]?.shortLabel || fmtId;
+                return (
+                  <button
+                    key={fmtId}
+                    type="button"
+                    aria-pressed={isFmtActive}
+                    data-testid={`studio-format-filter-${fmtId}`}
+                    onClick={() => setActiveFormatFilter(fmtId)}
+                    className={`shrink-0 inline-flex items-center min-h-[36px] md:min-h-[26px] px-2.5 py-1 rounded-md border font-mono text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                      isFmtActive
+                        ? `${getStudioShelfConfig(activeShelfFilter).accent.badge} font-semibold`
+                        : 'bg-[#090F13] text-[#7D939E] border-white/[0.08] hover:text-[#CBD5E1]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {studioViewMode === 'pipeline' ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -3325,36 +3891,20 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               <button
                 type="button"
                 data-testid="studio-new-script-btn"
-                aria-haspopup="menu"
-                aria-expanded={newScriptMenuOpen || mobileNewScriptSheetOpen}
+                aria-haspopup="dialog"
+                aria-expanded={newProjectPickerOpen}
                 onClick={() => {
                   setAiEnhanceMenuOpen(false);
                   setMoreMenuOpen(false);
-                  if (isMobileViewport) {
-                    setMobileNewScriptSheetOpen(true);
-                  } else {
-                    setNewScriptMenuOpen((prev) => !prev);
-                  }
+                  setNewScriptMenuOpen(false);
+                  setMobileNewScriptSheetOpen(false);
+                  setNewProjectPickerOpen(true);
                 }}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-bold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F3AD4E] rounded-xl shadow-[0_6px_18px_rgba(232,157,60,0.28)] transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
                 <span>New</span>
               </button>
-
-              {newScriptMenuOpen && (
-                <div
-                  role="menu"
-                  data-testid="studio-new-script-menu"
-                  aria-label="Create New Script"
-                  className={`hidden md:block absolute right-0 mt-2 w-72 bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-2 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
-                >
-                  <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
-                    Create New Script
-                  </div>
-                  {renderNewScriptOptions()}
-                </div>
-              )}
             </div>
           </div>
 
@@ -3461,7 +4011,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           onChange={(e) =>
                             handleFieldChange('productionStage', e.target.value as ProductionStage)
                           }
-                          className="bg-[#090F13] border border-white/[0.1] hover:border-[#2BB3C0]/60 focus:border-[#2BB3C0] rounded px-2 py-0.5 text-[11px] font-mono text-[#7DE3ED] focus:outline-none cursor-pointer"
+                          className="bg-[#090F13] border border-white/[0.1] hover:border-[#2BB3C0]/60 focus:border-[#2BB3C0] rounded px-2.5 md:px-2 py-1 md:py-0.5 min-h-[44px] md:min-h-0 text-base md:text-[11px] font-mono text-[#7DE3ED] focus:outline-none cursor-pointer"
                         >
                           {PRODUCTION_STAGES.map((st) => (
                             <option key={st.id} value={st.id}>
@@ -3604,7 +4154,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     data-testid="studio-mode-tablist"
                     className="flex flex-nowrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 min-w-0 w-full sm:w-auto sm:flex-none overflow-hidden"
                   >
-                    {SCRIPT_STUDIO_CANVAS_TABS.map((modeOption) => {
+                    {activeCanvasTabs.map((modeOption) => {
                       const isActive = desktopCanvasMode === modeOption.id;
                       return (
                         <button
@@ -3616,7 +4166,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           aria-selected={isActive}
                           data-testid={`desktop-view-tab-${modeOption.id}`}
                           onClick={() => setDesktopCanvasMode(modeOption.id)}
-                          className={`flex-1 sm:flex-none min-h-[44px] md:min-h-[32px] px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                          className={`flex-1 sm:flex-none min-h-[44px] md:min-h-[32px] px-2 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
                             isActive
                               ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
                               : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
@@ -4433,6 +4983,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       onStartFilmingMode={
                         onStartFilmingMode ? () => onStartFilmingMode(activeScript.id) : undefined
                       }
+                      storyboardFrameCreditCost={storyboardFrameCreditCost}
+                      generatingFrameBeatIds={generatingFrameBeatIds}
+                      frameErrorByBeatId={frameErrorByBeatId}
+                      frameStyleByBeatId={frameStyleByBeatId}
+                      onChangeFrameStylePreset={handleChangeFrameStylePreset}
+                      onGenerateStoryboardFrame={(beatId, preset) => {
+                        void handleGenerateStoryboardFrame(beatId, preset);
+                      }}
+                      onRemoveStoryboardFrame={handleRemoveStoryboardFrame}
+                      onOpenStoryboardLightbox={(beatId) => setStoryboardLightboxBeatId(beatId)}
                     />
                     </div>
                   )}
@@ -4667,6 +5227,39 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           />
         )}
       </MobileSheet>
+
+      {/* Sprint D2 — Storyboard Reference Frame Lightbox (OverlayPortal desktop / MobileSheet < md) */}
+      {(() => {
+        const lightboxIdx =
+          activeScript && storyboardLightboxBeatId
+            ? activeScript.timeline.findIndex((b) => b.id === storyboardLightboxBeatId)
+            : -1;
+        const lightboxBeat =
+          activeScript && lightboxIdx >= 0 ? activeScript.timeline[lightboxIdx] : null;
+        return (
+          <StoryboardFrameLightbox
+            open={Boolean(lightboxBeat)}
+            beat={lightboxBeat}
+            beatIndex={Math.max(0, lightboxIdx)}
+            creditCost={storyboardFrameCreditCost}
+            isGenerating={Boolean(lightboxBeat && generatingFrameBeatIds[lightboxBeat.id])}
+            error={lightboxBeat ? (frameErrorByBeatId[lightboxBeat.id] ?? null) : null}
+            stylePreset={
+              (lightboxBeat && frameStyleByBeatId[lightboxBeat.id]) || 'photoreal_frame'
+            }
+            onChangeStylePreset={(preset) => {
+              if (lightboxBeat) handleChangeFrameStylePreset(lightboxBeat.id, preset);
+            }}
+            onRegenerate={(preset) => {
+              if (lightboxBeat) void handleGenerateStoryboardFrame(lightboxBeat.id, preset);
+            }}
+            onRemove={() => {
+              if (lightboxBeat) handleRemoveStoryboardFrame(lightboxBeat.id);
+            }}
+            onClose={() => setStoryboardLightboxBeatId(null)}
+          />
+        );
+      })()}
 
       {/* One-Shoot Campaign Multiplier Modal */}
       {showMultiplierModal && (
@@ -4927,18 +5520,21 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           setPendingDeleteScript(null);
         }}
       />
-      {/* Mobile Create New Script Bottom Sheet (< md) */}
-      <MobileSheet
-        open={mobileNewScriptSheetOpen}
-        onClose={() => setMobileNewScriptSheetOpen(false)}
-        title="Create New Script"
-        subtitle="Pick a fast starting path"
-        overlayId="mobile-new-script-sheet"
-        testId="mobile-new-script-sheet"
-        heightMode="auto"
-      >
-        {renderNewScriptOptions()}
-      </MobileSheet>
+      {/* Format-First "+ New Project" Picker (Desktop Modal >= md, MobileSheet < md) */}
+      <StudioNewProjectPicker
+        open={newProjectPickerOpen || mobileNewScriptSheetOpen}
+        isMobileViewport={isMobileViewport}
+        onClose={() => {
+          setNewProjectPickerOpen(false);
+          setMobileNewScriptSheetOpen(false);
+        }}
+        onSelectFormat={(formatId, shelfId) => handleCreateFromFormatPicker(formatId, shelfId)}
+        onSelectQuickPath={(path) => {
+          setNewProjectPickerOpen(false);
+          setMobileNewScriptSheetOpen(false);
+          openNewScriptAction(path);
+        }}
+      />
 
       {/* Mobile ✦ AI Actions Bottom Sheet (< md) */}
       <MobileSheet

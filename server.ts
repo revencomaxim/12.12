@@ -114,6 +114,7 @@ import { createMediaProxyRouter } from './src/routes/mediaProxyRoutes.ts';
 import { createInstagramBotRouter, type RawBodyRequest } from './src/routes/instagramBotRoutes.ts';
 import { createReelsFeedRouter } from './src/routes/reelsFeedRoutes.ts';
 import { createVisualStudioRouter } from './src/routes/visualStudioRoutes.ts';
+import { createStoryboardFrameRouter } from './server/storyboardFrameService.ts';
 import { createAudioLibraryRouter } from './src/routes/audioLibraryRoutes.ts';
 import {
   ensureScrapeCreatorsPoolSynced,
@@ -1515,6 +1516,9 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
   if (p === '/api/instagram/videos/metrics') {
     return true; // cache-only read endpoint (never triggers Bright Data or Gemini)
   }
+  if (p === '/api/scripts/storyboard-frame/config') {
+    return true; // static read-only storyboard_frame credit-weight catalog (0 DB/API cost)
+  }
   if (
     p === '/api/billing/webhook' ||
     p === '/api/billing/status' ||
@@ -2175,6 +2179,7 @@ async function createServer() {
   app.use('/api/admin/sfx', createAdminSfxRouter());
   app.use('/api/image-notes', createImageNotesRouter());
   app.use('/api/visual-studio', createVisualStudioRouter());
+  app.use('/api/scripts', createStoryboardFrameRouter());
   app.use('/api/billing', createStripeBillingRouter());
   app.get('/api/admin/billing-telemetry', requireAuth, createAdminBillingTelemetryHandler());
 

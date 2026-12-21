@@ -74,6 +74,7 @@ export interface MeteredAuthRequest extends AuthRequest {
  * - POST /api/reels/feed, /load-more, /batch-more, /scout-niche, /:shortcode/analyze,
  *   /vault/:shortcode/reanalyze, /ingest-url (VideoRadar Free-tier guard + Smart Cache Guard)
  * - POST /api/visual-studio/generate-image & /art-direct (Visual Studio Router)
+ * - POST /api/scripts/storyboard-frame (Storyboard Frame Router — validates 400 before reserving credits + withCredits('storyboard_frame'))
  */
 export const ROUTE_CREDIT_POLICY_TABLE: Readonly<Record<string, RouteCreditPolicy>> = Object.freeze({
   // --------------------------------------------------------------------------

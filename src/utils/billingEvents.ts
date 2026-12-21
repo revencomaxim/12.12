@@ -202,6 +202,7 @@ export function formatActionDisplayLabel(actionKey: string): string {
     brain_turn: 'Brain V2 AI Turn',
     script_generate: 'Full Script Generation',
     visual_image_1k: 'Visual Studio Image (1K)',
+    storyboard_frame: 'Storyboard Reference Frame',
     visual_image_2k: 'Visual Studio Pro Image (2K)',
   };
   return map[actionKey] || actionKey.replace(/_/g, ' ');

@@ -88,6 +88,7 @@ test('planCatalog resolves EUR SKUs strictly from env vars and enforces exact we
     brain_turn: 3,
     script_generate: 5,
     visual_image_1k: 5,
+    storyboard_frame: 5,
     visual_image_2k: 15,
   });
 

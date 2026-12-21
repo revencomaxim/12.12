@@ -360,6 +360,12 @@ import {
   VideoAnalysisResult,
 } from './types/script';
 import { readyProjectToScriptBlueprint } from './utils/productionFormatUtils';
+import {
+  buildStarterProjectForFormat,
+  resolvePostAdaptShelfRouting,
+  type StudioShelfId,
+} from './utils/scriptStudioUtils';
+import type { VideoRadarFormatId } from './utils/videoRadarFormats';
 import { pickNextVisibleScriptId, setScriptArchiveState } from './utils/scriptArchiveUtils';
 import {
   buildReferenceSummaryWithBangers,
@@ -1281,6 +1287,19 @@ export default function App() {
   const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('vault');
   const [studioMobileScreen, setStudioMobileScreen] = useState<StudioMobileScreen>('overview');
   const [studioViewMode, setStudioViewMode] = useState<StudioViewMode>('editor');
+  const [postAdaptStudioToast, setPostAdaptStudioToast] = useState<{
+    id: string;
+    message: string;
+    shelfId: StudioShelfId;
+  } | null>(null);
+  const [autoSelectShelfScriptId, setAutoSelectShelfScriptId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!postAdaptStudioToast) return;
+    const timer = window.setTimeout(() => {
+      setPostAdaptStudioToast((prev) => (prev?.id === postAdaptStudioToast.id ? null : prev));
+    }, 5200);
+    return () => window.clearTimeout(timer);
+  }, [postAdaptStudioToast]);
   const [carouselWorkspaceMode, setCarouselWorkspaceMode] =
     useState<CarouselWorkspaceMode>('photo-designer');
   const [analyzerMode, setAnalyzerMode] = useState<'video' | 'script-learning'>('video');
@@ -6220,6 +6239,45 @@ export default function App() {
         'Failed to save new script to cloud.'
       );
     }
+  };
+
+  const handleCreateProjectForFormat = (
+    formatId: VideoRadarFormatId,
+    _options?: { shelfId?: StudioShelfId }
+  ): ScriptBlueprint => {
+    const maxDay = savedScriptsRef.current.reduce((m, s) => Math.max(m, s.dayNumber), 30);
+    const nextDay = productionSettings.seriesModeEnabled ? maxDay + 1 : 1;
+    const gear = activePersonalization.gearFormat;
+    const gearFramingParts = [
+      gear.lightingStyle?.trim(),
+      [gear.cameraBody?.trim(), gear.primaryLens?.trim()].filter(Boolean).join(' · '),
+      gear.microphone?.trim() ? `Audio: ${gear.microphone.trim()}` : '',
+    ].filter(Boolean);
+    const personalizedFraming =
+      gearFramingParts.length > 0 ? gearFramingParts.join(' | ') : activeStyle.defaultFraming;
+    const created = buildStarterProjectForFormat(formatId, {
+      dayNumber: nextDay,
+      seriesTotal: productionSettings.seriesTotal || 30,
+      defaultFraming: personalizedFraming,
+      targetDurationSeconds: gear.defaultRuntimeSec,
+      seriesModeEnabled: productionSettings.seriesModeEnabled,
+    });
+    const nextScripts = [created, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
+    handleSelectScript(created.id, true);
+    setDocsSelectedScriptId(created.id);
+    setStudioViewMode('editor');
+    navigateTab('studio', { studioScreen: 'editor' });
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        created.id,
+        saveScriptToCloud(googleUser.uid, created),
+        'Failed to save new project to cloud.'
+      );
+    }
+    return created;
   };
 
   const handleUpdateScript = (updated: ScriptBlueprint) => {
@@ -14493,6 +14551,13 @@ export default function App() {
     if (options?.openInVideoEditor) {
       handleOpenVideoEditor(finalScript.id);
     } else {
+      const routing = resolvePostAdaptShelfRouting(finalScript);
+      setAutoSelectShelfScriptId(finalScript.id);
+      setPostAdaptStudioToast({
+        id: finalScript.id,
+        message: routing.toastMessage,
+        shelfId: routing.shelfId,
+      });
       setStudioViewMode('editor');
       handleSelectWorkspaceSubTab('studio', 'scripts');
     }
@@ -16404,6 +16469,10 @@ export default function App() {
                 onSelectScript={(id) => handleSelectScript(id, true)}
                 onUpdateScript={handleUpdateScript}
                 onCreateBlankScript={handleCreateBlankScript}
+                onCreateProjectForFormat={handleCreateProjectForFormat}
+                postAdaptToast={postAdaptStudioToast}
+                onDismissPostAdaptToast={() => setPostAdaptStudioToast(null)}
+                autoSelectShelfForScriptId={autoSelectShelfScriptId}
                 onDeleteScript={handleDeleteScript}
                 onQuickGenerateScript={handleQuickGenerateScript}
                 onOpenGoogleDocsExport={(scriptId) => {

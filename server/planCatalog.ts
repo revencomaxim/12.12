@@ -33,6 +33,7 @@ export type CreditActionKey =
   | 'brain_turn'
   | 'script_generate'
   | 'visual_image_1k'
+  | 'storyboard_frame'
   | 'visual_image_2k';
 
 export const FREE_STARTER_LIFETIME_CREDITS = 30;
@@ -46,6 +47,7 @@ export const TOOL_CREDIT_WEIGHTS: Readonly<Record<CreditActionKey, number>> = Ob
   brain_turn: 3,
   script_generate: 5,
   visual_image_1k: 5,
+  storyboard_frame: 5,
   visual_image_2k: 15,
 });
 

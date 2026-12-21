@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  LayoutGrid,
   Loader2,
   Play,
   Plus,
@@ -13,6 +14,7 @@ import {
   Scissors,
   Sparkles,
   Square,
+  Table2,
   Trash2,
   Video,
   Wand2,
@@ -25,19 +27,25 @@ import type {
 import type { ScriptPaceReport } from '../utils/scriptUtils';
 import {
   BEAT_QUICK_REWRITE_PRESETS,
+  beatContainsSpeakerRole,
   compileTeleprompterBlocks,
   computeBeatWordCount,
+  extractScriptSpeakerRoles,
   extractUniqueDialogueSpeakers,
   formatDualRoleScriptCopyText,
   formatFullSpokenCopyText,
   formatHybridStoryboardCopyText,
   formatShotListCopyText,
+  formatStoryboardVoCopyText,
   getDualRoleScriptBadgeLabel,
   getHybridStoryboardBadgeLabel,
   getShotListBadgeLabel,
   parseDialogueSpeakerLines,
   resolveStudioCanvasMode,
+  STORYBOARD_FRAME_CREDIT_COST,
   type DesktopScriptCanvasMode,
+  type StoryboardFrameErrorState,
+  type StoryboardFrameStylePreset,
 } from '../utils/scriptStudioUtils';
 import {
   segmentTextWithRhythmHighlights,
@@ -45,6 +53,7 @@ import {
 } from '../utils/scriptRhythmUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { StoryboardFrameSlot } from './StoryboardFrameSlot';
 import {
   formatDurationClock,
   parseSpokenDeliveryTokens,
@@ -84,6 +93,14 @@ interface ScriptStudioDesktopCanvasProps {
   onFocusBeatIndex?: (index: number) => void;
   onOpenVideoEditor?: () => void;
   onStartFilmingMode?: () => void;
+  storyboardFrameCreditCost?: number;
+  generatingFrameBeatIds?: Record<string, boolean>;
+  frameErrorByBeatId?: Record<string, StoryboardFrameErrorState | undefined>;
+  frameStyleByBeatId?: Record<string, StoryboardFrameStylePreset | undefined>;
+  onChangeFrameStylePreset?: (beatId: string, preset: StoryboardFrameStylePreset) => void;
+  onGenerateStoryboardFrame?: (beatId: string, preset: StoryboardFrameStylePreset) => void;
+  onRemoveStoryboardFrame?: (beatId: string) => void;
+  onOpenStoryboardLightbox?: (beatId: string) => void;
 }
 
 function countFilledProductionCues(beat: TimelineBeat): number {
@@ -161,6 +178,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   onFocusBeatIndex,
   onOpenVideoEditor,
   onStartFilmingMode,
+  storyboardFrameCreditCost = STORYBOARD_FRAME_CREDIT_COST,
+  generatingFrameBeatIds,
+  frameErrorByBeatId,
+  frameStyleByBeatId,
+  onChangeFrameStylePreset,
+  onGenerateStoryboardFrame,
+  onRemoveStoryboardFrame,
+  onOpenStoryboardLightbox,
 }) => {
   const [openRewriteMenuBeatId, setOpenRewriteMenuBeatId] = useState<string | null>(null);
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
@@ -170,6 +195,38 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   const [expandedCuesByBeatId, setExpandedCuesByBeatId] = useState<Record<string, boolean>>({});
   const [expandedVoiceoverByBeatId, setExpandedVoiceoverByBeatId] = useState<Record<string, boolean>>({});
   const [filmedShotById, setFilmedShotById] = useState<Record<string, boolean>>({});
+  const [activeDialogueRoleFilter, setActiveDialogueRoleFilter] = useState<string>('all');
+  const [shotListViewMode, setShotListViewMode] = useState<'cards' | 'table'>(() => {
+    try {
+      const saved = window.localStorage.getItem('ytm_shot_list_view_mode_v1');
+      return saved === 'table' ? 'table' : 'cards';
+    } catch {
+      return 'cards';
+    }
+  });
+
+  React.useEffect(() => {
+    setActiveDialogueRoleFilter('all');
+  }, [script.id]);
+
+  const changeShotListViewMode = (nextMode: 'cards' | 'table') => {
+    setShotListViewMode(nextMode);
+    try {
+      window.localStorage.setItem('ytm_shot_list_view_mode_v1', nextMode);
+    } catch {
+      // ignore storage restrictions
+    }
+  };
+
+  const resetFilmedForCurrentScript = () => {
+    setFilmedShotById((prev) => {
+      const next = { ...prev };
+      for (const b of script.timeline) {
+        delete next[b.id];
+      }
+      return next;
+    });
+  };
 
   const studioCanvasMode = resolveStudioCanvasMode(script);
   const isShotList = studioCanvasMode === 'shot_list';
@@ -231,6 +288,18 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       await navigator.clipboard.writeText(text);
       setCopiedStoryboard(true);
       window.setTimeout(() => setCopiedStoryboard(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const handleCopyStoryboardVo = async () => {
+    const text = formatStoryboardVoCopyText(script);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedFullSpoken(true);
+      window.setTimeout(() => setCopiedFullSpoken(false), 1800);
     } catch {
       // ignore clipboard restrictions
     }
@@ -375,14 +444,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-semibold text-[#F1F5F6]">
-                    On-Set Shot Sequence Run-Through
+                    Cue Sheet
                   </h2>
                   <span className="font-mono text-[10.5px] text-[#7DE3ED] tabular-nums">
                     {totalShots} {totalShots === 1 ? 'shot' : 'shots'} · ~{formatDurationClock(scriptTargetSeconds)}
                   </span>
                 </div>
                 <p className="text-xs text-[#7D939E]">
-                  Scannable director cue sheet for fast on-location shooting and pacing rehearsal.
+                  On-set run-through sequence with pacing timer and one-tap copy for your notes app.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -475,16 +544,28 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       )}
                     </div>
 
-                    {framing && (
-                      <p className="text-base sm:text-lg leading-snug text-[#F4F6F8] font-medium">
-                        {framing}
-                      </p>
-                    )}
-                    {action && (
-                      <p className="text-sm leading-relaxed text-[#CBD5E1]">
-                        {action}
-                      </p>
-                    )}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <StoryboardFrameSlot
+                        beat={beat}
+                        beatIndex={idx}
+                        variant="reference"
+                        referenceSize="compact"
+                        referenceContext="cuesheet"
+                        onOpenLightbox={() => onOpenStoryboardLightbox?.(beat.id)}
+                      />
+                      <div className="flex-1 min-w-0 space-y-2">
+                        {framing && (
+                          <p className="text-base sm:text-lg leading-snug text-[#F4F6F8] font-medium">
+                            {framing}
+                          </p>
+                        )}
+                        {action && (
+                          <p className="text-sm leading-relaxed text-[#CBD5E1]">
+                            {action}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
                     {(audio || onScreen) && (
                       <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-white/[0.06] text-xs">
@@ -533,34 +614,62 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     if (canvasMode === 'two_column') {
       return (
         <div data-testid="desktop-canvas-shot-list-shoot" className="space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#090F13] border border-white/[0.08]">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
-                Field Production Checklist
-              </span>
-              <span aria-hidden="true" className="text-[#2C404C]">·</span>
-              <span data-testid="shot-list-filmed-progress" className="font-mono text-xs tabular-nums text-[#CBD5E1]">
-                {filmedCount} / {totalShots} {totalShots === 1 ? 'shot' : 'shots'} filmed
-              </span>
+          <div className="rounded-lg bg-[#090F13] border border-white/[0.08] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
+                  On-Set Checklist
+                </span>
+                <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                <span data-testid="shot-list-filmed-progress" className="font-mono text-xs tabular-nums text-[#CBD5E1]">
+                  {filmedCount} / {totalShots} {totalShots === 1 ? 'shot' : 'shots'} filmed
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {filmedCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="shot-list-reset-filmed-btn"
+                    onClick={resetFilmedForCurrentScript}
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#9EB1BC] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-white/[0.25] rounded-md transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    <span>Reset Filmed</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="shot-list-shoot-copy-btn"
+                  onClick={() => void handleCopyShotList()}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+                >
+                  {copiedShotList ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copy Shot List</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              data-testid="shot-list-shoot-copy-btn"
-              onClick={() => void handleCopyShotList()}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            <div
+              className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden"
+              role="progressbar"
+              aria-valuenow={filmedCount}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(1, totalShots)}
+              aria-label="Shots filmed progress"
             >
-              {copiedShotList ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Copy Shot List</span>
-                </>
-              )}
-            </button>
+              <div
+                className="h-full bg-emerald-400 transition-all duration-300"
+                style={{ width: `${totalShots > 0 ? Math.round((filmedCount / totalShots) * 100) : 0}%` }}
+              />
+            </div>
           </div>
 
           <div
@@ -634,40 +743,50 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start min-w-0">
-                  <div className="md:col-span-6 space-y-2.5 min-w-0">
-                    <div className="space-y-1">
-                      <label
-                        htmlFor={`shot-shoot-framing-${beat.id}`}
-                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
-                      >
-                        Framing &amp; Movement
-                      </label>
-                      <AutoResizeTextarea
-                        id={`shot-shoot-framing-${beat.id}`}
-                        rows={2}
-                        aria-label={`Framing and movement for ${beat.section}`}
-                        value={framingVal}
-                        placeholder="Shot size, lens focal feel, camera move..."
-                        onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
-                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label
-                        htmlFor={`shot-shoot-action-${beat.id}`}
-                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#94A3B8]"
-                      >
-                        Action &amp; Lighting
-                      </label>
-                      <AutoResizeTextarea
-                        id={`shot-shoot-action-${beat.id}`}
-                        rows={2}
-                        aria-label={`Action and lighting for ${beat.section}`}
-                        value={beat.actionAndLighting || ''}
-                        placeholder="Subject movement, practical lights, color mood..."
-                        onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
-                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
-                      />
+                  <div className="md:col-span-6 flex items-start gap-3 min-w-0">
+                    <StoryboardFrameSlot
+                      beat={beat}
+                      beatIndex={idx}
+                      variant="reference"
+                      referenceSize="medium"
+                      referenceContext="onset"
+                      onOpenLightbox={() => onOpenStoryboardLightbox?.(beat.id)}
+                    />
+                    <div className="flex-1 space-y-2.5 min-w-0">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`shot-shoot-framing-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                        >
+                          Framing &amp; Movement
+                        </label>
+                        <AutoResizeTextarea
+                          id={`shot-shoot-framing-${beat.id}`}
+                          rows={2}
+                          aria-label={`Framing and movement for ${beat.section}`}
+                          value={framingVal}
+                          placeholder="Shot size, lens focal feel, camera move..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                          className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`shot-shoot-action-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#94A3B8]"
+                        >
+                          Action &amp; Lighting
+                        </label>
+                        <AutoResizeTextarea
+                          id={`shot-shoot-action-${beat.id}`}
+                          rows={2}
+                          aria-label={`Action and lighting for ${beat.section}`}
+                          value={beat.actionAndLighting || ''}
+                          placeholder="Subject movement, practical lights, color mood..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                          className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -789,26 +908,212 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 </>
               )}
             </div>
-            <button
-              type="button"
-              data-testid="shot-list-write-copy-btn"
-              onClick={() => void handleCopyShotList()}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
-            >
-              {copiedShotList ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Copied Shot List</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Copy Shot List</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2">
+              {/* Desktop-only Cards | Shot Table toggle */}
+              <div
+                role="group"
+                aria-label="Shot list view mode"
+                data-testid="shot-list-view-toggle"
+                className="hidden md:inline-flex items-center rounded-md bg-[#0D1418] border border-white/[0.1] p-0.5 gap-0.5"
+              >
+                <button
+                  type="button"
+                  data-testid="shot-list-view-cards-btn"
+                  aria-pressed={shotListViewMode === 'cards'}
+                  onClick={() => changeShotListViewMode('cards')}
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded cursor-pointer transition-colors ${
+                    shotListViewMode === 'cards'
+                      ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                      : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3 h-3" aria-hidden="true" />
+                  <span>Cards</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="shot-list-view-table-btn"
+                  aria-pressed={shotListViewMode === 'table'}
+                  onClick={() => changeShotListViewMode('table')}
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded cursor-pointer transition-colors ${
+                    shotListViewMode === 'table'
+                      ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                      : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                  }`}
+                >
+                  <Table2 className="w-3 h-3" aria-hidden="true" />
+                  <span>Shot Table</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                data-testid="shot-list-write-copy-btn"
+                onClick={() => void handleCopyShotList()}
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+              >
+                {copiedShotList ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                    <span>Copied Shot List</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copy Shot List</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
+          {/* Desktop High-Density Director's Shot Table (hidden on mobile < md) */}
+          {shotListViewMode === 'table' && (
+            <div
+              data-testid="shot-list-desktop-table"
+              className="hidden md:block rounded-xl border border-white/[0.1] bg-[#090F13] overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#0D1418] border-b border-white/[0.08] font-mono text-[10px] uppercase tracking-[0.1em] text-[#8CA0AB]">
+                      <th className="py-2.5 px-2 w-10 text-center">#</th>
+                      <th className="py-2.5 px-1.5 w-[76px] text-center text-[#7DE3ED]">Frame</th>
+                      <th className="py-2.5 px-2 w-[108px] min-w-[108px]">Time</th>
+                      <th className="py-2.5 px-2.5 min-w-[196px] text-[#7DE3ED]">Shot &amp; Framing</th>
+                      <th className="py-2.5 px-2.5 min-w-[176px]">Action &amp; Lighting</th>
+                      <th className="py-2.5 px-2.5 min-w-[140px] text-[#7DE3ED]">Cut / SFX</th>
+                      <th className="py-2.5 px-2.5 min-w-[128px] text-[#F5B153]">On-Screen Text</th>
+                      <th className="py-2.5 px-2.5 min-w-[128px] text-[#6EE7B7]">Notes</th>
+                      <th className="py-2.5 px-2 w-10" aria-label="Row actions" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {script.timeline.map((beat, idx) => (
+                      <tr
+                        key={beat.id}
+                        data-testid={`shot-table-row-${idx}`}
+                        className="align-top hover:bg-white/[0.02] transition-colors"
+                      >
+                        <td className="py-2.5 px-2 text-center">
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-[#2BB3C0]/12 border border-[#2BB3C0]/30 font-mono text-[11px] font-semibold text-[#7DE3ED] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                        </td>
+                        <td className="py-2 px-1.5 w-[76px] text-center align-top">
+                          <StoryboardFrameSlot
+                            beat={beat}
+                            beatIndex={idx}
+                            variant="table"
+                            creditCost={storyboardFrameCreditCost}
+                            isGenerating={Boolean(generatingFrameBeatIds?.[beat.id])}
+                            error={frameErrorByBeatId?.[beat.id] ?? null}
+                            stylePreset={frameStyleByBeatId?.[beat.id] ?? 'photoreal_frame'}
+                            onGenerate={(preset) => onGenerateStoryboardFrame?.(beat.id, preset)}
+                            onOpenLightbox={() => onOpenStoryboardLightbox?.(beat.id)}
+                          />
+                        </td>
+                        <td className="py-2 px-2 w-[108px] min-w-[108px]">
+                          <input
+                            type="text"
+                            aria-label={`Time for shot ${idx + 1}`}
+                            value={beat.timeSegment}
+                            onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
+                            className="w-[96px] px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-[#F28C28]/70 font-mono text-[11px] tabular-nums text-[#F5B153] focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5 space-y-1">
+                          <input
+                            type="text"
+                            aria-label={`Title for shot ${idx + 1}`}
+                            value={beat.section}
+                            onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
+                            className="w-full px-1.5 py-0.5 bg-transparent border-b border-transparent focus:border-[#2BB3C0] text-xs font-semibold text-[#F1F5F6] focus:outline-none"
+                          />
+                          <AutoResizeTextarea
+                            rows={2}
+                            aria-label={`Framing for shot ${idx + 1}`}
+                            value={beat.cameraAndFraming || beat.visualCue || ''}
+                            placeholder="Shot size, lens, move..."
+                            onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                            className="w-full px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-[#2BB3C0]/70 text-xs leading-snug text-[#E2EBEE] placeholder:text-[#4B606B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5">
+                          <AutoResizeTextarea
+                            rows={3}
+                            aria-label={`Action and lighting for shot ${idx + 1}`}
+                            value={beat.actionAndLighting || ''}
+                            placeholder="Blocking & light..."
+                            onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                            className="w-full px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-[#2BB3C0]/70 text-xs leading-snug text-[#CBD5E1] placeholder:text-[#4B606B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5">
+                          <AutoResizeTextarea
+                            rows={3}
+                            aria-label={`Cut or SFX for shot ${idx + 1}`}
+                            value={beat.audioOrCutCue || ''}
+                            placeholder="Beat / SFX..."
+                            onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                            className="w-full px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-[#2BB3C0]/60 font-mono text-[11px] leading-snug text-[#7DE3ED] placeholder:text-[#4B606B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5">
+                          <AutoResizeTextarea
+                            rows={3}
+                            aria-label={`On-screen text for shot ${idx + 1}`}
+                            value={beat.onScreenText || ''}
+                            placeholder="Optional text..."
+                            onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                            className="w-full px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-[#F28C28]/60 font-mono text-[11px] leading-snug text-[#FDE68A] placeholder:text-[#4B606B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5">
+                          <AutoResizeTextarea
+                            rows={3}
+                            aria-label={`Notes for shot ${idx + 1}`}
+                            value={beat.notesOrDeliverable || ''}
+                            placeholder="FPS, ND, gear..."
+                            onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
+                            className="w-full px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-emerald-400/60 text-[11px] leading-snug text-[#A7F3D0] placeholder:text-[#4B606B] focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-2 px-2 text-center">
+                          {script.timeline.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${beat.section}`}
+                              onClick={() => onRemoveBeat(beat.id)}
+                              className="inline-flex items-center justify-center p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="px-3 py-2.5 border-t border-white/[0.08] bg-[#0D1418]/60 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  data-testid="shot-table-add-shot-btn"
+                  onClick={onAddBeat}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7DE3ED] hover:text-white bg-[#2BB3C0]/12 hover:bg-[#2BB3C0]/22 border border-[#2BB3C0]/40 rounded-lg cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Add Shot</span>
+                </button>
+                <span className="font-mono text-[10px] text-[#6D828D] whitespace-nowrap">
+                  Scroll table horizontally for Cut / Text / Notes →
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Vertical Shot Cards (Always shown on mobile < md, shown on desktop when Cards mode is selected) */}
+          <div className={shotListViewMode === 'table' ? 'space-y-3.5 md:hidden' : 'space-y-3.5'}>
           {script.timeline.map((beat, idx) => {
             const isFocused = focusedBeatId === beat.id;
             const framingVal = beat.cameraAndFraming || beat.visualCue || '';
@@ -910,6 +1215,21 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     />
                   </div>
                 </div>
+
+                {/* Optional 1-Click 9:16 Reference Frame Slot (Explicit User Trigger Only) */}
+                <StoryboardFrameSlot
+                  beat={beat}
+                  beatIndex={idx}
+                  variant="editor"
+                  creditCost={storyboardFrameCreditCost}
+                  isGenerating={Boolean(generatingFrameBeatIds?.[beat.id])}
+                  error={frameErrorByBeatId?.[beat.id] ?? null}
+                  stylePreset={frameStyleByBeatId?.[beat.id] ?? 'photoreal_frame'}
+                  onChangeStylePreset={(preset) => onChangeFrameStylePreset?.(beat.id, preset)}
+                  onGenerate={(preset) => onGenerateStoryboardFrame?.(beat.id, preset)}
+                  onRemove={() => onRemoveStoryboardFrame?.(beat.id)}
+                  onOpenLightbox={() => onOpenStoryboardLightbox?.(beat.id)}
+                />
 
                 {/* Production & Edit Row: Cut / SFX / Music · On-Screen Text · Director / Edit Note */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
@@ -1039,6 +1359,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <span>{addButtonLabel}</span>
             </button>
           </div>
+          </div>
         </div>
       );
     }
@@ -1066,14 +1387,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-[#F1F5F6]">
-                  Voiceover Teleprompter
+                  VO Booth
                 </h2>
-                <span className="font-mono text-[10.5px] text-[#7DE3ED] tabular-nums">
+                <span className="font-mono text-[10.5px] text-[#C4B5FD] tabular-nums">
                   {totalVoWords}w · ~{formatDurationClock(scriptTargetSeconds)}
                 </span>
               </div>
               <p className="text-xs text-[#7D939E]">
-                Clean voiceover read anchored with subtle B-roll beat tags so your pacing stays visual.
+                Audio-first voiceover recording view with subtle [B-ROLL] visual beat tags.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -1104,7 +1425,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <button
                 type="button"
                 data-testid="hybrid-copy-vo-btn"
-                onClick={() => void handleCopyFullSpoken()}
+                onClick={() => void handleCopyStoryboardVo()}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:border-[#2BB3C0]/55 border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedFullSpoken ? (
@@ -1229,37 +1550,65 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     if (canvasMode === 'two_column') {
       return (
         <div data-testid="desktop-canvas-hybrid-storyboard-shoot" className="space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#090F13] border border-white/[0.08]">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
-                B-Roll Shoot Checklist
-              </span>
-              <span aria-hidden="true" className="text-[#2C404C]">·</span>
-              <span
-                data-testid="hybrid-filmed-progress"
-                className="font-mono text-xs tabular-nums text-[#CBD5E1]"
-              >
-                {filmedCount} / {totalBeats} {totalBeats === 1 ? 'beat' : 'beats'} filmed
-              </span>
+          <div className="rounded-lg bg-[#090F13] border border-white/[0.08] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#C4B5FD] font-semibold">
+                  B-Roll Shoot Checklist
+                </span>
+                <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                <span
+                  data-testid="hybrid-filmed-progress"
+                  className="font-mono text-xs tabular-nums text-[#CBD5E1]"
+                >
+                  {filmedCount} / {totalBeats} {totalBeats === 1 ? 'beat' : 'beats'} filmed
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {filmedCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="hybrid-reset-filmed-btn"
+                    onClick={resetFilmedForCurrentScript}
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#9EB1BC] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-white/[0.25] rounded-md transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    <span>Reset Filmed</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="hybrid-shoot-copy-btn"
+                  onClick={() => void handleCopyHybridStoryboard()}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+                >
+                  {copiedStoryboard ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copy Storyboard</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              data-testid="hybrid-shoot-copy-btn"
-              onClick={() => void handleCopyHybridStoryboard()}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            <div
+              className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden"
+              role="progressbar"
+              aria-valuenow={filmedCount}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(1, totalBeats)}
+              aria-label="Storyboard scenes filmed progress"
             >
-              {copiedStoryboard ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Copy Storyboard</span>
-                </>
-              )}
-            </button>
+              <div
+                className="h-full bg-violet-400 transition-all duration-300"
+                style={{ width: `${totalBeats > 0 ? Math.round((filmedCount / totalBeats) * 100) : 0}%` }}
+              />
+            </div>
           </div>
 
           <div
@@ -1333,40 +1682,50 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start min-w-0">
-                  <div className="md:col-span-6 space-y-2.5 min-w-0">
-                    <div className="space-y-1">
-                      <label
-                        htmlFor={`hybrid-shoot-framing-${beat.id}`}
-                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
-                      >
-                        B-Roll Framing &amp; Movement
-                      </label>
-                      <AutoResizeTextarea
-                        id={`hybrid-shoot-framing-${beat.id}`}
-                        rows={2}
-                        aria-label={`B-roll framing for ${beat.section}`}
-                        value={framingVal}
-                        placeholder="Shot size, lens feel, camera movement..."
-                        onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
-                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label
-                        htmlFor={`hybrid-shoot-action-${beat.id}`}
-                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#94A3B8]"
-                      >
-                        Action &amp; Lighting
-                      </label>
-                      <AutoResizeTextarea
-                        id={`hybrid-shoot-action-${beat.id}`}
-                        rows={2}
-                        aria-label={`Action and lighting for ${beat.section}`}
-                        value={beat.actionAndLighting || ''}
-                        placeholder="Physical action unfolding + practical/natural light..."
-                        onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
-                        className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
-                      />
+                  <div className="md:col-span-6 flex items-start gap-3 min-w-0">
+                    <StoryboardFrameSlot
+                      beat={beat}
+                      beatIndex={idx}
+                      variant="reference"
+                      referenceSize="medium"
+                      referenceContext="shoot"
+                      onOpenLightbox={() => onOpenStoryboardLightbox?.(beat.id)}
+                    />
+                    <div className="flex-1 space-y-2.5 min-w-0">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`hybrid-shoot-framing-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                        >
+                          B-Roll Framing &amp; Movement
+                        </label>
+                        <AutoResizeTextarea
+                          id={`hybrid-shoot-framing-${beat.id}`}
+                          rows={2}
+                          aria-label={`B-roll framing for ${beat.section}`}
+                          value={framingVal}
+                          placeholder="Shot size, lens feel, camera movement..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
+                          className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`hybrid-shoot-action-${beat.id}`}
+                          className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#94A3B8]"
+                        >
+                          Action &amp; Lighting
+                        </label>
+                        <AutoResizeTextarea
+                          id={`hybrid-shoot-action-${beat.id}`}
+                          rows={2}
+                          aria-label={`Action and lighting for ${beat.section}`}
+                          value={beat.actionAndLighting || ''}
+                          placeholder="Physical action unfolding + practical/natural light..."
+                          onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
+                          className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1633,6 +1992,21 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#E2EBEE] placeholder:text-[#4B606B] focus:outline-none"
                     />
                   </div>
+
+                  {/* Optional 1-Click 9:16 Reference Frame Slot (Explicit User Trigger Only) */}
+                  <StoryboardFrameSlot
+                    beat={beat}
+                    beatIndex={idx}
+                    variant="editor"
+                    creditCost={storyboardFrameCreditCost}
+                    isGenerating={Boolean(generatingFrameBeatIds?.[beat.id])}
+                    error={frameErrorByBeatId?.[beat.id] ?? null}
+                    stylePreset={frameStyleByBeatId?.[beat.id] ?? 'photoreal_frame'}
+                    onChangeStylePreset={(preset) => onChangeFrameStylePreset?.(beat.id, preset)}
+                    onGenerate={(preset) => onGenerateStoryboardFrame?.(beat.id, preset)}
+                    onRemove={() => onRemoveStoryboardFrame?.(beat.id)}
+                    onOpenLightbox={() => onOpenStoryboardLightbox?.(beat.id)}
+                  />
                 </div>
               </div>
 
@@ -1728,6 +2102,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     const totalDialogueWords = script.timeline.reduce((sum, b) => sum + computeBeatWordCount(b), 0);
     const filmedCount = script.timeline.filter((b) => Boolean(filmedShotById[b.id])).length;
     const uniqueSpeakers = extractUniqueDialogueSpeakers(script.timeline);
+    const batchSpeakerRoles = extractScriptSpeakerRoles(script);
     const isInterviewFormat = script.creativeBrief?.adaptFormatId === 'street_interview';
     const badgeLabel = getDualRoleScriptBadgeLabel(script);
     const cameraFieldLabel = isInterviewFormat
@@ -1751,9 +2126,9 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-[#F1F5F6]">
-                  Dialogue Teleprompter
+                  Cue Cards
                 </h2>
-                <span className="font-mono text-[10.5px] text-[#7DE3ED] tabular-nums">
+                <span className="font-mono text-[10.5px] text-[#6EE7B7] tabular-nums">
                   {totalDialogueWords}w · ~{formatDurationClock(scriptTargetSeconds)}
                 </span>
                 {uniqueSpeakers.length > 0 && (
@@ -1964,45 +2339,132 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       );
     }
 
-    // Tab 2 (Shoot): On-set filming & solo batching checklist with filmed checkboxes
+    // Tab 2 (Shoot): On-set filming & solo batch-shoot role filter with filmed checkboxes
     if (canvasMode === 'two_column') {
+      const normalizedRoleFilter =
+        activeDialogueRoleFilter !== 'all' &&
+        batchSpeakerRoles.includes(activeDialogueRoleFilter)
+          ? activeDialogueRoleFilter
+          : 'all';
+      const visibleBeats =
+        normalizedRoleFilter === 'all'
+          ? script.timeline
+          : script.timeline.filter((b) => beatContainsSpeakerRole(b, normalizedRoleFilter));
+
       return (
         <div data-testid="desktop-canvas-dual-role-shoot" className="space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#090F13] border border-white/[0.08]">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#99F6E4] font-semibold">
-                {badgeLabel} — Shoot Checklist
-              </span>
-              <span aria-hidden="true" className="text-[#2C404C]">·</span>
-              <span
-                data-testid="dual-role-filmed-counter"
-                className="font-mono text-xs tabular-nums text-[#E2EBEE]"
-              >
-                {filmedCount}/{totalBeats} filmed
-              </span>
-              <span aria-hidden="true" className="text-[#2C404C]">·</span>
-              <span className="font-mono text-xs tabular-nums text-[#9EB1BC]">
-                ~{scriptTargetSeconds}s
-              </span>
+          <div className="rounded-lg bg-[#090F13] border border-white/[0.08] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 text-xs min-w-0 truncate">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#6EE7B7] font-semibold truncate">
+                  {badgeLabel}
+                </span>
+                <span aria-hidden="true" className="text-[#2C404C] shrink-0">·</span>
+                <span
+                  data-testid="dual-role-filmed-counter"
+                  className="font-mono text-xs tabular-nums text-[#E2EBEE] whitespace-nowrap shrink-0"
+                >
+                  {filmedCount}/{totalBeats} filmed
+                </span>
+                <span aria-hidden="true" className="text-[#2C404C] shrink-0">·</span>
+                <span className="font-mono text-xs tabular-nums text-[#9EB1BC] whitespace-nowrap shrink-0">
+                  ~{scriptTargetSeconds}s
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {filmedCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="dual-role-reset-filmed-btn"
+                    onClick={resetFilmedForCurrentScript}
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#9EB1BC] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-white/[0.25] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    <span>Reset</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="dual-role-shoot-copy-btn"
+                  onClick={() => void handleCopyDualRoleScript()}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {copiedDualRole ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copy Sheet</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              data-testid="dual-role-shoot-copy-btn"
-              onClick={() => void handleCopyDualRoleScript()}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer"
+            <div
+              className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden"
+              role="progressbar"
+              aria-valuenow={filmedCount}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(1, totalBeats)}
+              aria-label="Dialogue beats filmed progress"
             >
-              {copiedDualRole ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Copy Sheet</span>
-                </>
-              )}
-            </button>
+              <div
+                className="h-full bg-emerald-400 transition-all duration-300"
+                style={{ width: `${totalBeats > 0 ? Math.round((filmedCount / totalBeats) * 100) : 0}%` }}
+              />
+            </div>
+
+            {batchSpeakerRoles.length >= 2 && (
+              <div
+                role="group"
+                aria-label="Batch-shoot speaker role filter"
+                data-testid="dual-role-batch-filter-bar"
+                className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]"
+              >
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#7D939E] mr-1">
+                  Batch-shoot:
+                </span>
+                <button
+                  type="button"
+                  data-testid="dual-role-filter-all"
+                  aria-pressed={normalizedRoleFilter === 'all'}
+                  onClick={() => setActiveDialogueRoleFilter('all')}
+                  className={`inline-flex items-center min-h-[44px] md:min-h-[28px] px-3 md:px-2.5 py-1 rounded-full border font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    normalizedRoleFilter === 'all'
+                      ? 'bg-[#E2EBEE] text-[#070B0E] border-[#E2EBEE]'
+                      : 'bg-[#0D1418] text-[#9EB1BC] border-white/[0.1] hover:text-[#F1F5F6]'
+                  }`}
+                >
+                  All Beats ({totalBeats})
+                </button>
+                {batchSpeakerRoles.map((role) => {
+                  const roleCount = script.timeline.filter((b) =>
+                    beatContainsSpeakerRole(b, role)
+                  ).length;
+                  const isActive = normalizedRoleFilter === role;
+                  const palette = getSpeakerPaletteStyle(role, uniqueSpeakers);
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      data-testid={`dual-role-filter-${role.toLowerCase().replace(/\s+/g, '-')}`}
+                      aria-pressed={isActive}
+                      onClick={() => setActiveDialogueRoleFilter(role)}
+                      className={`inline-flex items-center min-h-[44px] md:min-h-[28px] px-3 md:px-2.5 py-1 rounded-full border font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? `${palette.tagBg} ${palette.tagBorder} ${palette.tagText} ring-1 ring-current/40`
+                          : 'bg-[#0D1418] text-[#9EB1BC] border-white/[0.1] hover:text-[#F1F5F6]'
+                      }`}
+                    >
+                      {role} only ({roleCount})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div
@@ -2013,7 +2475,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             <div className="col-span-6 text-[#F5B153]">Dialogue Cue, Timing &amp; {tipFieldLabel}</div>
           </div>
 
-          {script.timeline.map((beat, idx) => {
+          {visibleBeats.map((beat) => {
+            const idx = script.timeline.findIndex((b) => b.id === beat.id);
             const isFilmed = Boolean(filmedShotById[beat.id]);
             const isFocused = focusedBeatId === beat.id;
             const framingVal = beat.cameraAndFraming || beat.visualCue || '';
@@ -2104,7 +2567,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <div className="md:col-span-6 space-y-2.5 min-w-0">
                     <div className="rounded-lg bg-[#0D1418] border border-white/[0.08] px-3 py-2 space-y-1.5">
                       <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F5B153]">
-                        Dialogue Cue
+                        {normalizedRoleFilter === 'all' ? 'Dialogue Cue' : `${normalizedRoleFilter} Lines`}
                       </span>
                       {turns.length > 0 ? (
                         <div className="space-y-1">
@@ -2112,10 +2575,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                             const palette = turn.speaker
                               ? getSpeakerPaletteStyle(turn.speaker, uniqueSpeakers)
                               : null;
+                            const isOtherRole =
+                              normalizedRoleFilter !== 'all' &&
+                              turn.speaker?.toUpperCase() !== normalizedRoleFilter.toUpperCase();
                             return (
                               <p
                                 key={`${beat.id}-shoot-turn-${tIdx}`}
-                                className="text-xs leading-relaxed text-[#E2EBEE]"
+                                className={`text-xs leading-relaxed transition-opacity ${
+                                  isOtherRole ? 'opacity-40 text-[#9EB1BC]' : 'text-[#F4F6F8] font-medium'
+                                }`}
                               >
                                 {turn.speaker && palette && (
                                   <span className={`font-mono font-bold mr-1.5 ${palette.tagText}`}>
