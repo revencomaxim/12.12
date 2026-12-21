@@ -898,25 +898,38 @@ test('4b. Warm serveVideoRadarV2Feed triggers fire-and-forget format backfill wh
 });
 
 // ============================================================================
-// 5. OUTLIER BADGE THRESHOLD (>= 1.5x ONLY)
+// 5. HONEST OUTLIER & TREND BADGE THRESHOLDS (>= 2.0x OUTLIER, 1.2x-1.99x TREND, < 1.2x CLEAN)
 // ============================================================================
 
-test('5. VideoRadar outlier badge renders bright amber OUTLIER only at >= 1.5x and neutral TREND below 1.5x', () => {
-  assert.equal(OUTLIER_BADGE_MIN_MULTIPLIER, 1.5);
+test('5. VideoRadar outlier badge renders bright amber OUTLIER at >= 2.0x, TREND at 1.2x-1.99x, and clean no-hype below 1.2x', () => {
+  assert.equal(OUTLIER_BADGE_MIN_MULTIPLIER, 2.0);
 
-  for (const lowScore of [0.4, 0.5, 0.9, 1.0, 1.4, 1.49, 0, null, undefined]) {
+  for (const lowScore of [0.2, 0.4, 0.5, 0.6, 0.9, 1.0, 1.19, 0, null, undefined]) {
     assert.equal(isTrueOutlierScore(lowScore), false, `${String(lowScore)} must NOT be marked as true outlier`);
     const badge = getVideoRadarOutlierBadgeState(lowScore);
     assert.equal(badge.isOutlier, false);
-    assert.equal(badge.label, 'TREND');
-    assert.ok(!badge.pillClass.includes('bg-[#E89D3C]'), `Sub-1.5x score ${String(lowScore)} must not use bright amber pill`);
+    assert.equal(badge.isTrend, false);
+    assert.equal(badge.showBadge, false);
+    assert.equal(badge.label, '');
+    assert.ok(!badge.pillClass.includes('bg-[#E89D3C]'), `Sub-2.0x score ${String(lowScore)} must not use bright amber pill`);
     assert.equal(badge.footerValueClass, 'text-[#8D99A6]');
   }
 
-  for (const highScore of [1.5, 1.8, 2.4, 5.2]) {
+  for (const trendScore of [1.2, 1.5, 1.8, 1.99]) {
+    assert.equal(isTrueOutlierScore(trendScore), false, `${trendScore} must NOT be marked as true outlier`);
+    const badge = getVideoRadarOutlierBadgeState(trendScore, { engagementRate: 3.1, likes: 500 });
+    assert.equal(badge.isOutlier, false);
+    assert.equal(badge.isTrend, true);
+    assert.equal(badge.showBadge, true);
+    assert.equal(badge.label, 'TREND');
+    assert.equal(badge.footerValueClass, 'text-[#8D99A6]');
+  }
+
+  for (const highScore of [2.0, 2.4, 5.2]) {
     assert.equal(isTrueOutlierScore(highScore), true, `${highScore} must be marked as true outlier`);
-    const badge = getVideoRadarOutlierBadgeState(highScore);
+    const badge = getVideoRadarOutlierBadgeState(highScore, { engagementRate: 4.5, likes: 1000 });
     assert.equal(badge.isOutlier, true);
+    assert.equal(badge.showBadge, true);
     assert.equal(badge.label, `${highScore.toFixed(1)}x OUTLIER`);
     assert.ok(badge.pillClass.includes('bg-[#E89D3C]'));
     assert.equal(badge.footerValueClass, 'text-[#E89D3C]');

@@ -61,6 +61,10 @@ import {
   isRawShortcodeTitle,
 } from '../utils/reelOutlierUtils.ts';
 import {
+  interleaveCreatorsWindow,
+  passesReadPathTriageFilter,
+} from '../../server/videoRadarTriageService.ts';
+import {
   normalizeNicheKey,
   unionDedupeTags,
 } from '../utils/nicheKeyUtils.ts';
@@ -7233,25 +7237,20 @@ async function resolveReelStreamSourceInternal(
     existing = { ...existing, shortcode };
   }
 
-  if (options?.forceFresh) {
-    clearResolvedStreamCacheEntry(shortcode);
-    clearEphemeralMediaVideoUrl(shortcode);
-  }
-
-  // 1. Fast R2 short-circuit from Supabase `global_reels.video_r2_url` (only when valid https:// R2 URL)
-  if (
-    !options?.forceFresh &&
-    existing &&
-    existing.video_cached !== false &&
-    existing.video_r2_url &&
-    isValidDirectR2VideoUrl(existing.video_r2_url)
-  ) {
+  // 1. Fast R2 short-circuit from Supabase `global_reels.video_r2_url` (always prefer confirmed R2 URL
+  //    so R2-backed playback NEVER calls ScrapeCreators or triggers SC_KEYS_EXHAUSTED).
+  if (existing && existing.video_r2_url && isValidDirectR2VideoUrl(existing.video_r2_url)) {
     rememberResolvedStreamUrl(shortcode, { url: existing.video_r2_url, isR2: true }, nowMs);
     return {
       mode: 'redirect',
       redirectUrl: existing.video_r2_url,
       reel: existing,
     };
+  }
+
+  if (options?.forceFresh) {
+    clearResolvedStreamCacheEntry(shortcode);
+    clearEphemeralMediaVideoUrl(shortcode);
   }
 
   // 2. Fast in-memory resolved URL cache check (by resolved canonical shortcode)
@@ -8752,6 +8751,33 @@ export async function queryReelsFeed(
           }
           return false;
         }
+        const triageReadCheck = passesReadPathTriageFilter(
+          {
+            shortcode: r.shortcode,
+            username: r.creator_handle,
+            creatorFullName: creatorNameByHandle.get(handleKey) || null,
+            title: r.title,
+            caption: r.caption,
+            transcriptSnippet: r.transcript ?? null,
+            views: r.views,
+            likes: r.likes,
+            comments: r.comments,
+            search_tags: r.search_tags,
+          },
+          {
+            targetNichePillars: [primaryNicheInput, ...secondaryNichesClean].filter(Boolean),
+            targetLanguage: effectiveTargetLanguage,
+            strictNichePillarCheck: false,
+          }
+        );
+        if (!triageReadCheck.allowed) {
+          if (triageReadCheck.rejectReason === 'language_mismatch') {
+            filteredOffLanguageCount += 1;
+          } else if (triageReadCheck.rejectReason === 'spam_or_bait') {
+            filteredMemeSpamCount += 1;
+          }
+          return false;
+        }
       }
       return true;
     })
@@ -8989,6 +9015,12 @@ export async function queryReelsFeed(
       reels,
       sort: params.sortBy,
     });
+  }
+
+  // Interleave creator handles (max 1 card per creator per 4-card window when other creators exist)
+  // on discovery feeds without explicit channel scoping.
+  if (effectiveTab === 'all' && explicitChannels.length === 0 && reels.length > 1) {
+    reels = interleaveCreatorsWindow(reels, 4);
   }
 
   const totalMatchingCount = reels.length;

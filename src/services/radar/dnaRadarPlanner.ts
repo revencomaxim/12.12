@@ -13,6 +13,7 @@ import {
   type VideoRadarFormatFilter,
 } from '../../utils/videoRadarFormats.ts';
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../../utils/boundedMap.ts';
+import { splitMultiPillarNiches } from '../../../server/videoRadarTriageService.ts';
 
 export type VideoRadarScope = 'my_niche' | 'adjacent_craft';
 
@@ -30,6 +31,8 @@ export function normalizeVideoRadarScope(raw: unknown): VideoRadarScope {
 export interface DnaRadarPlan {
   dnaSignature: string;
   primaryNiche: string;
+  /** Distinct niche pillars split on `+`, `|`, `/`, `,`, `&` (e.g. "Filmmaking + Fitness" -> ["Filmmaking", "Fitness"]) */
+  nichePillars: string[];
   nicheKey: string;
   nicheClusters: string[];
   adjacentClusters: string[];
@@ -37,7 +40,7 @@ export interface DnaRadarPlan {
   targetLanguageCode: string;
   targetLanguageLabel: string;
   marketRegions: string[];
-  /** Natural spoken/caption-style multi-angle open-discovery queries (never literal meta-labels) */
+  /** Natural spoken/caption-style multi-angle open-discovery queries (never literal meta-labels or bare 1-word tags) */
   openDiscoveryQueries: string[];
   /** Queries designed to discover high-craft DNA-matched creators */
   creatorDiscoveryQueries: string[];
@@ -83,14 +86,14 @@ export const CANONICAL_NICHE_CLUSTERS: readonly CanonicalClusterSpec[] = [
       'solo filmmaker',
     ],
     discoveryQueries: [
-      'cinematography',
-      'filmmaking tips',
-      'color grading',
-      'videography',
-      'broll tutorial',
-      'camera lighting',
-      'davinci resolve',
-      'filmmaker',
+      'cinematography lighting breakdown',
+      'filmmaking lighting tips',
+      'color grading workflow',
+      'videography camera setup',
+      'broll tutorial breakdown',
+      'camera lighting setup',
+      'davinci resolve grading',
+      'filmmaker behind the scenes',
     ],
     creatorQueries: ['solo filmmaker', 'cinematographer', 'colorist', 'commercial director'],
     adjacentIds: ['cinematic-storytelling', 'visual-essays', 'sound-music-craft', 'mini-documentary'],
@@ -433,6 +436,44 @@ function slugifyCluster(raw: string): string {
     .slice(0, 48);
 }
 
+const BARE_AMBIGUOUS_SINGLE_WORD_SET = new Set([
+  'blackmagic',
+  'viral',
+  'reels',
+  'reel',
+  'camera',
+  'fitness',
+  'settings',
+  'seo',
+  'gym',
+  'food',
+  'tech',
+  'business',
+  'travel',
+  'cooking',
+  'lighting',
+  'editing',
+  'marketing',
+  'sales',
+  'saas',
+  'startup',
+  'cinematography',
+  'videography',
+  'filmmaker',
+  'filmmaking',
+  'chef',
+  'coach',
+  'creator',
+  'tips',
+  'tutorial',
+  'video',
+  'content',
+  'music',
+  'design',
+  'fashion',
+  'finance',
+]);
+
 function sanitizeNaturalQuery(raw: string): string {
   let out = String(raw || '');
   for (const re of LITERAL_META_LABEL_BLOCKLIST) {
@@ -445,6 +486,24 @@ function sanitizeNaturalQuery(raw: string): string {
     .trim();
   const words = out.split(' ').filter(Boolean);
   return words.slice(0, 5).join(' ');
+}
+
+function ensureMultiWordCraftQuery(raw: string, fallbackModifier = 'workflow breakdown'): string {
+  const clean = sanitizeNaturalQuery(raw);
+  if (!clean) return '';
+  const words = clean.split(' ').filter(Boolean);
+  if (words.length >= 2) return clean;
+  const single = words[0].toLowerCase();
+  if (single === 'blackmagic') return 'blackmagic camera grading';
+  if (single === 'camera') return 'camera lighting setup';
+  if (single === 'fitness' || single === 'gym') return 'strength training form';
+  if (single === 'cooking' || single === 'food' || single === 'chef') return 'chef cooking technique';
+  if (single === 'saas' || single === 'startup' || single === 'business') return 'b2b saas workflow';
+  if (single === 'viral' || single === 'reels' || single === 'settings' || single === 'seo') return '';
+  if (BARE_AMBIGUOUS_SINGLE_WORD_SET.has(single) || words.length === 1) {
+    return sanitizeNaturalQuery(`${clean} ${fallbackModifier}`);
+  }
+  return clean;
 }
 
 function dedupeStrings(items: Iterable<string>, maxItems: number): string[] {
@@ -605,16 +664,29 @@ export function buildDnaRadarPlan(params: {
   }
   const adjacentClusters = dedupeStrings(rawAdjacent, 4);
 
-  // Build natural multi-angle Open Discovery queries (NEVER literal meta-labels like "talking head")
-  const primaryAnchor = dnaSignals.primaryNiche.split(/\s+/).slice(0, 2).join(' ').trim();
+  // Split compound multi-pillar niches ("Filmmaking + Fitness", "B2B SaaS / Sales & GTM")
+  // cleanly so EVERY pillar receives dedicated 2-3 word craft queries & creator discovery terms.
+  const nichePillars = splitMultiPillarNiches([
+    params.primaryNiche,
+    dnaSignals.primaryNiche,
+    ...(Array.isArray(params.secondaryNiches) ? params.secondaryNiches : []),
+    ...dnaSignals.secondaryNiches,
+  ]);
+
+  // Build natural multi-angle Open Discovery queries (NEVER literal meta-labels or bare 1-word tags)
+  const primaryAnchor = (nichePillars[0] || dnaSignals.primaryNiche)
+    .split(/\s+/)
+    .slice(0, 2)
+    .join(' ')
+    .trim();
   const openSeedPool: string[] = [];
 
   if (formatFilter !== 'all') {
     const fmtMeta = VIDEO_RADAR_FORMAT_BY_ID[formatFilter];
     const anchors = dedupeStrings(
       [
+        ...nichePillars.slice(0, 3),
         primaryAnchor,
-        dnaSignals.secondaryNiches[0] || '',
         dnaSignals.occupationsSkills[0] || '',
         dnaSignals.interestTags[0] || '',
       ],
@@ -623,58 +695,66 @@ export function buildDnaRadarPlan(params: {
     for (let i = 0; i < fmtMeta.queryModifiers.length; i += 1) {
       const mod = fmtMeta.queryModifiers[i];
       const anchor = anchors[i % Math.max(1, anchors.length)] || primaryAnchor;
-      const combined = sanitizeNaturalQuery(`${anchor} ${mod}`);
+      const combined = ensureMultiWordCraftQuery(`${anchor} ${mod}`);
       if (combined.length >= 4) openSeedPool.push(combined);
     }
   }
 
   for (const spec of matchedSpecs) {
     for (const q of spec.discoveryQueries) {
-      openSeedPool.push(sanitizeNaturalQuery(q));
+      openSeedPool.push(ensureMultiWordCraftQuery(q, 'breakdown'));
     }
   }
 
-  // Combine DNA attributes + unambiguous craft angles (never vague single-word / generic lifestyle phrases)
+  // Generate 2-3 word craft/practitioner queries for EVERY split niche pillar
   const craftAngles = [
     'tutorial',
     'workflow breakdown',
-    'tips',
     'setup breakdown',
     'behind the scenes',
     'techniques',
   ];
-  if (primaryAnchor) {
-    for (const angle of craftAngles) {
-      openSeedPool.push(sanitizeNaturalQuery(`${primaryAnchor} ${angle}`));
+  for (const pillar of nichePillars.slice(0, 4)) {
+    const pillarAnchor = pillar.split(/\s+/).slice(0, 3).join(' ').trim();
+    if (!pillarAnchor) continue;
+    for (const angle of craftAngles.slice(0, nichePillars.length > 1 ? 3 : 5)) {
+      openSeedPool.push(ensureMultiWordCraftQuery(`${pillarAnchor} ${angle}`));
     }
   }
   for (const sec of dnaSignals.secondaryNiches.slice(0, 3)) {
-    openSeedPool.push(sanitizeNaturalQuery(`${sec} breakdown`));
-    openSeedPool.push(sanitizeNaturalQuery(`${sec} process`));
+    openSeedPool.push(ensureMultiWordCraftQuery(`${sec} breakdown`));
+    openSeedPool.push(ensureMultiWordCraftQuery(`${sec} workflow`));
   }
   for (const pillar of dnaSignals.contentPillars.slice(0, 3)) {
-    openSeedPool.push(sanitizeNaturalQuery(`${pillar} explained`));
+    openSeedPool.push(ensureMultiWordCraftQuery(`${pillar} explained`));
   }
   for (const skill of dnaSignals.occupationsSkills.slice(0, 2)) {
-    openSeedPool.push(sanitizeNaturalQuery(`${skill} workflow`));
+    openSeedPool.push(ensureMultiWordCraftQuery(`${skill} workflow`));
   }
   for (const tag of dnaSignals.interestTags.slice(0, 3)) {
-    openSeedPool.push(sanitizeNaturalQuery(`${tag} breakdown`));
+    openSeedPool.push(ensureMultiWordCraftQuery(`${tag} breakdown`));
   }
 
   const openDiscoveryQueries = dedupeStrings(
-    openSeedPool.filter((q) => q.length >= 4),
+    openSeedPool.filter((q) => q.length >= 4 && q.split(' ').length >= 2),
     16
   );
 
-  // Build Track A Creator Discovery queries
+  // Build Track A Creator Discovery queries (multi-pillar practitioner queries)
   const creatorSeedPool: string[] = [];
   for (const spec of matchedSpecs) {
     for (const q of spec.creatorQueries) {
       creatorSeedPool.push(sanitizeNaturalQuery(q));
     }
   }
-  if (primaryAnchor) creatorSeedPool.push(sanitizeNaturalQuery(primaryAnchor));
+  for (const pillar of nichePillars.slice(0, 4)) {
+    const cleanPillar = sanitizeNaturalQuery(pillar);
+    if (cleanPillar) {
+      creatorSeedPool.push(
+        cleanPillar.split(' ').length >= 2 ? cleanPillar : `${cleanPillar} creator`
+      );
+    }
+  }
   for (const role of dnaSignals.occupationsSkills.slice(0, 3)) {
     creatorSeedPool.push(sanitizeNaturalQuery(role));
   }
@@ -722,6 +802,7 @@ export function buildDnaRadarPlan(params: {
   return {
     dnaSignature,
     primaryNiche: dnaSignals.primaryNiche,
+    nichePillars: nichePillars.length > 0 ? nichePillars : [dnaSignals.primaryNiche],
     nicheKey: primarySlug.replace(/-/g, '_') || 'creator_storytelling',
     nicheClusters: finalNicheClusters,
     adjacentClusters,

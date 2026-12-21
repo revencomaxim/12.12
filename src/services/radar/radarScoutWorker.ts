@@ -13,6 +13,13 @@ import {
 import {
   evaluateReelLanguageAndQuality,
 } from '../../../server/reelLanguageQualityFilter.ts';
+import {
+  applyTriageDecisionToReel,
+  splitMultiPillarNiches,
+  triageReelsBatch,
+  verifyCandidateCreatorsBatch,
+  type TriageReelsBatchOptions,
+} from '../../../server/videoRadarTriageService.ts';
 import { SCRAPECREATORS_SEARCH_MAX_PAGE } from '../../../server/services/videoRadarQueryPlanner.ts';
 import {
   attachCachedFormatsToSearchTags,
@@ -97,6 +104,8 @@ export interface RadarScoutDependencies {
   visionDeps?: VisionClassifierDependencies;
   /** Optional override for single-call batch Vertex AI niche & shock classifier */
   nicheClassifierDeps?: NicheClassifierDependencies;
+  /** Optional override for universal gemini-3.1-flash-lite batch triage gate */
+  triageDeps?: Pick<TriageReelsBatchOptions, 'modelCaller' | 'deterministicOnly' | 'forceRetriage'>;
   /** Override ScrapeCreators HTTP JSON fetcher for deterministic unit tests */
   scrapeJsonImpl?: (pathAndQuery: string, opts: { signal?: AbortSignal; timeoutMs: number }) => Promise<unknown>;
 }
@@ -123,12 +132,13 @@ export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = 45_000; // 45 seconds when eff
 export const REFILL_SPACING_ZERO_MS = 15_000; // 15 seconds when unseen pool is empty
 export const CREATOR_SNOWBALL_REELS_PER_HANDLE = 20;
 export const CREATOR_SNOWBALL_CRAWL_TTL_MS = 24 * 60 * 60_000; // 24h TTL per crawled creator handle
-export const SCOUT_PER_CALL_TIMEOUT_MS = 10_000;
+export const SCOUT_PER_CALL_TIMEOUT_MS = 35_000;
+export const SCOUT_BOUNDED_CONCURRENCY = 5;
 const CLUSTER_SCOUT_LOCK_TTL_MS = 60_000;
 const SCOUT_MAP_MAX_ENTRIES = 500;
-const COLD_WAVE_TIMEOUT_MS = 7_000;
-export const COLD_WAVE_MANUAL_TIMEOUT_MS = 12_000;
-const BACKGROUND_CALL_TIMEOUT_MS = 10_000;
+const COLD_WAVE_TIMEOUT_MS = 32_000;
+export const COLD_WAVE_MANUAL_TIMEOUT_MS = 38_000;
+const BACKGROUND_CALL_TIMEOUT_MS = 35_000;
 export const THUMB_R2_MIRROR_CONCURRENCY = 4;
 
 export const INGEST_FLOP_MIN_VIEWS_AFTER_48H = 1_500;
@@ -310,18 +320,40 @@ const VAGUE_AMBIGUOUS_SINGLE_WORD_QUERIES = new Set([
   'content',
   'life',
   'creator',
+  'blackmagic',
+  'camera',
+  'fitness',
+  'settings',
+  'seo',
+  'gym',
+  'food',
+  'tech',
+  'business',
+  'travel',
+  'cooking',
+  'lighting',
+  'editing',
+  'marketing',
+  'sales',
+  'saas',
+  'startup',
+  'cinematography',
+  'videography',
+  'filmmaker',
+  'filmmaking',
+  'chef',
 ]);
 
 const UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE: Record<string, readonly string[]> = {
   filmmaking: [
-    'cinematography',
-    'filmmaking tips',
-    'color grading',
-    'videography',
-    'broll tutorial',
-    'camera lighting',
-    'davinci resolve',
-    'filmmaker',
+    'cinematography lighting breakdown',
+    'filmmaking lighting tips',
+    'color grading workflow',
+    'videography camera setup',
+    'broll tutorial breakdown',
+    'camera lighting setup',
+    'davinci resolve grading',
+    'filmmaker behind the scenes',
   ],
   fitness: [
     'hypertrophy workout',
@@ -356,8 +388,9 @@ const UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE: Record<string, readonly string[]> = {
 };
 
 /**
- * Rewrites vague single-word or ambiguous search terms (like "cinematic", "project", "story",
- * "viral", "lifting") into concrete, unambiguous niche craft queries before calling ScrapeCreators.
+ * Rewrites bare 1-word or ambiguous search terms (like "blackmagic", "viral", "reels",
+ * "camera", "fitness", "settings", "seo") into concrete 2-3 word practitioner/craft queries
+ * before calling ScrapeCreators.
  */
 export function enforceUnambiguousCraftSearchQuery(
   rawQuery: string,
@@ -371,7 +404,7 @@ export function enforceUnambiguousCraftSearchQuery(
   const words = lower.split(' ').filter(Boolean);
   const isVague =
     words.length === 0 ||
-    (words.length === 1 && VAGUE_AMBIGUOUS_SINGLE_WORD_QUERIES.has(words[0])) ||
+    words.length === 1 ||
     (words.length <= 2 && words.every((w) => VAGUE_AMBIGUOUS_SINGLE_WORD_QUERIES.has(w)));
 
   if (!isVague) return cleaned;
@@ -380,7 +413,7 @@ export function enforceUnambiguousCraftSearchQuery(
   const craftPool =
     (canonical && UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE[canonical]) ||
     UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE.filmmaking;
-  return craftPool[Math.abs(seedIdx) % craftPool.length] || 'cinematography';
+  return craftPool[Math.abs(seedIdx) % craftPool.length] || 'cinematography lighting breakdown';
 }
 
 const OPTIONAL_V2_CREATOR_COLUMNS = [
@@ -1115,10 +1148,12 @@ export async function selectSnowballCreators(
 
 function extractHandlesFromProfileSearch(
   payload: unknown,
-  targetClusters?: string[]
+  targetClusters?: string[],
+  targetLanguageLabel = 'English'
 ): Array<{
   handle: string;
   fullName: string | null;
+  bio: string;
   followersCount: number;
 }> {
   if (!payload || typeof payload !== 'object') return [];
@@ -1133,7 +1168,12 @@ function extractHandlesFromProfileSearch(
           : []
   ) as Array<Record<string, unknown>>;
 
-  const out: Array<{ handle: string; fullName: string | null; followersCount: number }> = [];
+  const out: Array<{
+    handle: string;
+    fullName: string | null;
+    bio: string;
+    followersCount: number;
+  }> = [];
   for (const item of rawList) {
     const u = (item?.user && typeof item.user === 'object' ? item.user : item) as Record<
       string,
@@ -1144,7 +1184,7 @@ function extractHandlesFromProfileSearch(
     );
     if (!handle) continue;
     const fullName = typeof u.full_name === 'string' ? u.full_name.trim() : null;
-    const bio = typeof u.biography === 'string' ? u.biography : '';
+    const bio = typeof u.biography === 'string' ? u.biography.trim() : '';
     const quality = evaluateReelLanguageAndQuality(
       {
         caption: `${fullName || ''} ${bio}`.trim(),
@@ -1152,7 +1192,7 @@ function extractHandlesFromProfileSearch(
         creatorName: fullName,
         creatorBio: bio,
       },
-      'English',
+      targetLanguageLabel,
       { requireNarrativeSubstance: false }
     );
     if (!quality.allowed) continue;
@@ -1175,11 +1215,33 @@ function extractHandlesFromProfileSearch(
     out.push({
       handle,
       fullName,
+      bio,
       followersCount: Number.isFinite(followers) ? followers : 0,
     });
-    if (out.length >= 6) break;
+    if (out.length >= 10) break;
   }
   return out;
+}
+
+async function runTasksWithBoundedConcurrency(
+  taskFns: Array<() => Promise<void>>,
+  concurrency = SCOUT_BOUNDED_CONCURRENCY
+): Promise<void> {
+  if (taskFns.length === 0) return;
+  const maxWorkers = Math.max(1, Math.min(concurrency, taskFns.length));
+  let cursor = 0;
+  const workers = Array.from({ length: maxWorkers }, async () => {
+    while (cursor < taskFns.length) {
+      const idx = cursor;
+      cursor += 1;
+      try {
+        await taskFns[idx]();
+      } catch {
+        // Task-level errors are already handled by handleCallError
+      }
+    }
+  });
+  await Promise.allSettled(workers);
 }
 
 /**
@@ -1385,14 +1447,21 @@ export async function executeHybridRadarScout(params: {
         })
       );
     } else {
-      // MY NICHE: DEEP-RESERVOIR HYBRID SOURCING + CREATOR-GRAPH SNOWBALLING
-      // Wave 1 (cold_wave): up to 2 Creator Snowball handles + 2 Open Discovery queries in parallel
-      // Background refill: up to 3 Creator Snowball handles + 2–3 Open Discovery queries in parallel
+      // MY NICHE: CREATOR-FIRST VERIFICATION LOOP + TARGETED MULTI-PILLAR CRAFT QUERIES
+      // Bounded concurrency (4-6 requests), `trim=true`, >= 30s ScrapeCreators timeout.
+      const targetNichePillars =
+        Array.isArray(plan.nichePillars) && plan.nichePillars.length > 0
+          ? plan.nichePillars
+          : splitMultiPillarNiches([
+              plan.primaryNiche,
+              ...(plan.dnaSignals?.secondaryNiches || []),
+            ]);
+
       const snowballCreators = await selectSnowballCreators(
         supabase,
         targetClusters,
         plan.targetLanguageCode,
-        mode === 'cold_wave' ? 2 : 3
+        mode === 'cold_wave' ? 4 : 5
       );
 
       const openQueryCount = 2;
@@ -1422,85 +1491,104 @@ export async function executeHybridRadarScout(params: {
         }
       }
 
-      const tasks: Array<Promise<void>> = [];
+      const taskFns: Array<() => Promise<void>> = [];
 
-      // Track A — Creator-Graph Snowballing (~40–45% supply, 20 strongest reels per handle, 24h TTL per handle)
+      // Track A — Creator-First Discovery & Verified Creator Pulls (bounded concurrency, trim=true)
       if (snowballCreators.length > 0) {
         for (const creator of snowballCreators) {
-          tasks.push(
-            (async () => {
-              if (controller.signal.aborted || keysExhausted || rateLimited) return;
-              if (isDomainMismatchForClusters({ creator_handle: creator.handle }, targetClusters)) {
-                return;
-              }
-              markCreatorCrawled(creator.handle);
-              const qs = new URLSearchParams();
-              qs.set('handle', creator.handle);
-              if (!bypassCache) qs.set('cache_max_age', '12h');
-              queriesUsed.push(`@${creator.handle}`);
-              try {
-                apiCallsMade += 1;
-                const payload = await fetchScoutJson(`/v1/instagram/user/reels?${qs.toString()}`, {
-                  timeoutMs: perCallTimeoutMs,
-                  signal: controller.signal,
-                  deps,
+          taskFns.push(async () => {
+            if (controller.signal.aborted || keysExhausted || rateLimited) return;
+            if (isDomainMismatchForClusters({ creator_handle: creator.handle }, targetClusters)) {
+              return;
+            }
+            markCreatorCrawled(creator.handle);
+            const qs = new URLSearchParams();
+            qs.set('handle', creator.handle);
+            qs.set('trim', 'true');
+            if (!bypassCache) qs.set('cache_max_age', '12h');
+            queriesUsed.push(`@${creator.handle}`);
+            try {
+              apiCallsMade += 1;
+              const payload = await fetchScoutJson(`/v1/instagram/user/reels?${qs.toString()}`, {
+                timeoutMs: perCallTimeoutMs,
+                signal: controller.signal,
+                deps,
+              });
+              const parsedReels = parseScrapeCreatorsUserReelsPayload(payload, creator.handle);
+              const median =
+                creator.median_views > 0
+                  ? creator.median_views
+                  : computeMedianViews(
+                      parsedReels
+                        .map((r) => r.views)
+                        .filter((v): v is number => typeof v === 'number' && v > 0)
+                    );
+              const strongestReels = selectStrongestRecentCreatorReels(
+                parsedReels,
+                CREATOR_SNOWBALL_REELS_PER_HANDLE
+              );
+              const acceptedReels = recordParsedReels(
+                strongestReels,
+                'creator_match',
+                `@${creator.handle}`,
+                median
+              );
+              if (acceptedReels.length > 0) {
+                candidateCreatorMeta.set(normalizeInstagramHandle(creator.handle), {
+                  handle: creator.handle,
+                  medianViews: median,
+                  pulledReelsNow: true,
                 });
-                const parsedReels = parseScrapeCreatorsUserReelsPayload(payload, creator.handle);
-                const median =
-                  creator.median_views > 0
-                    ? creator.median_views
-                    : computeMedianViews(
-                        parsedReels
-                          .map((r) => r.views)
-                          .filter((v): v is number => typeof v === 'number' && v > 0)
-                      );
-                const strongestReels = selectStrongestRecentCreatorReels(
-                  parsedReels,
-                  CREATOR_SNOWBALL_REELS_PER_HANDLE
-                );
-                const acceptedReels = recordParsedReels(
-                  strongestReels,
-                  'creator_match',
-                  `@${creator.handle}`,
-                  median
-                );
-                if (acceptedReels.length > 0) {
-                  candidateCreatorMeta.set(normalizeInstagramHandle(creator.handle), {
-                    handle: creator.handle,
-                    medianViews: median,
-                    pulledReelsNow: true,
-                  });
-                }
-              } catch (err) {
-                handleCallError(err);
               }
-            })()
-          );
+            } catch (err) {
+              handleCallError(err);
+            }
+          });
         }
       } else {
-        // Discover matching creators first, pull lead creator's strongest reels, and verify niche before saving to global_creators
+        // Creator-First cold start: discover candidate creators via profile search, verify their bio/handle/language
+        // through the triage gate BEFORE pulling recent reels with `trim=true` to compute real creator-median outliers!
         const creatorSeed =
           plan.creatorDiscoveryQueries[rotationOffset % Math.max(1, plan.creatorDiscoveryQueries.length)] ||
           plan.primaryNiche;
-        tasks.push(
-          (async () => {
-            if (controller.signal.aborted || keysExhausted || rateLimited) return;
-            const qs = new URLSearchParams();
-            qs.set('query', creatorSeed);
-            if (!bypassCache) qs.set('cache_max_age', '24h');
-            queriesUsed.push(`creator:${creatorSeed}`);
-            try {
-              apiCallsMade += 1;
-              const profilePayload = await fetchScoutJson(
-                `/v1/instagram/search/profiles?${qs.toString()}`,
-                { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps }
+        taskFns.push(async () => {
+          if (controller.signal.aborted || keysExhausted || rateLimited) return;
+          const qs = new URLSearchParams();
+          qs.set('query', creatorSeed);
+          if (!bypassCache) qs.set('cache_max_age', '24h');
+          queriesUsed.push(`creator:${creatorSeed}`);
+          try {
+            apiCallsMade += 1;
+            const profilePayload = await fetchScoutJson(
+              `/v1/instagram/search/profiles?${qs.toString()}`,
+              { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps }
+            );
+            const discovered = extractHandlesFromProfileSearch(
+              profilePayload,
+              targetClusters,
+              plan.targetLanguageLabel
+            );
+            if (discovered.length > 0) {
+              const verificationResults = await verifyCandidateCreatorsBatch(discovered, {
+                targetNichePillars,
+                targetLanguage: plan.targetLanguageCode,
+                modelCaller: deps?.triageDeps?.modelCaller,
+                deterministicOnly:
+                  deps?.triageDeps?.deterministicOnly ?? Boolean(deps?.scrapeJsonImpl && !deps?.triageDeps?.modelCaller),
+              });
+              const admittedSet = new Set(
+                verificationResults.filter((v) => v.admitted).map((v) => v.handle)
               );
-              const discovered = extractHandlesFromProfileSearch(profilePayload, targetClusters);
-              if (discovered.length > 0) {
-                const lead = discovered[0];
-                if (!controller.signal.aborted && !keysExhausted && !rateLimited) {
+              const verifiedLeads = discovered
+                .filter((d) => admittedSet.has(d.handle))
+                .slice(0, 3);
+              const leadsToPull = verifiedLeads.length > 0 ? verifiedLeads : discovered.slice(0, 1);
+
+              await runTasksWithBoundedConcurrency(
+                leadsToPull.map((lead) => async () => {
+                  if (controller.signal.aborted || keysExhausted || rateLimited) return;
                   markCreatorCrawled(lead.handle);
-                  const reelQs = new URLSearchParams({ handle: lead.handle });
+                  const reelQs = new URLSearchParams({ handle: lead.handle, trim: 'true' });
                   if (!bypassCache) reelQs.set('cache_max_age', '12h');
                   apiCallsMade += 1;
                   const reelPayload = await fetchScoutJson(
@@ -1532,53 +1620,52 @@ export async function executeHybridRadarScout(params: {
                       pulledReelsNow: true,
                     });
                   }
-                }
-              }
-            } catch (err) {
-              handleCallError(err);
+                }),
+                3
+              );
             }
-          })()
-        );
+          } catch (err) {
+            handleCallError(err);
+          }
+        });
       }
 
-      // Track B — Open DNA Discovery Scouting (~55–60% supply from new / untracked creators)
+      // Track B — Focused 2-3 Word Craft Discovery Scouting (bounded concurrency)
       for (let i = 0; i < selectedOpenQueries.length; i += 1) {
         const q = selectedOpenQueries[i];
-        tasks.push(
-          (async () => {
-            if (controller.signal.aborted || keysExhausted || rateLimited) return;
-            const { path, cleanQuery } = buildSearchPath(q, i);
-            queriesUsed.push(cleanQuery);
-            try {
-              apiCallsMade += 1;
-              const payload = await fetchScoutJson(path, {
-                timeoutMs: perCallTimeoutMs,
-                signal: controller.signal,
-                deps,
-              });
-              const parsed = parseScrapeCreatorsPopularSearchPayload(payload);
-              recordParsedReels(parsed.reels, 'open_discovery', q);
-            } catch (err) {
-              handleCallError(err);
-            }
-          })()
-        );
+        taskFns.push(async () => {
+          if (controller.signal.aborted || keysExhausted || rateLimited) return;
+          const { path, cleanQuery } = buildSearchPath(q, i);
+          queriesUsed.push(cleanQuery);
+          try {
+            apiCallsMade += 1;
+            const payload = await fetchScoutJson(path, {
+              timeoutMs: perCallTimeoutMs,
+              signal: controller.signal,
+              deps,
+            });
+            const parsed = parseScrapeCreatorsPopularSearchPayload(payload);
+            recordParsedReels(parsed.reels, 'open_discovery', q);
+          } catch (err) {
+            handleCallError(err);
+          }
+        });
       }
 
-      await Promise.allSettled(tasks);
+      await runTasksWithBoundedConcurrency(taskFns, SCOUT_BOUNDED_CONCURRENCY);
     }
 
     // =========================================================================
-    // POSITIVE NICHE & SHOCK BATCH VERIFICATION BEFORE STAMPING CLUSTERS OR CREATORS
+    // UNIVERSAL GEMINI-3.1-FLASH-LITE BATCH TRIAGE + NICHE/SHOCK VERIFICATION
     // =========================================================================
-    const rawCandidateRows = [...openDiscoveryRows, ...creatorMatchRows, ...adjacentCraftRows];
+    const rawCandidateRows = [...creatorMatchRows, ...openDiscoveryRows, ...adjacentCraftRows];
     const verifiedTargetRows: RadarScoutReelRow[] = [];
     const allRowsToPersist: RadarScoutReelRow[] = [];
     let verifiedCreatorMatchCount = 0;
     let verifiedOpenDiscoveryCount = 0;
     let verifiedAdjacentCraftCount = 0;
 
-    // Pre-AI DB shortcode deduplication: never burn Vertex AI batch slots on shortcodes already stored in global_reels
+    // Pre-AI DB shortcode deduplication: never burn triage/classifier slots on shortcodes already stored in global_reels
     const existingCodes = await queryExistingGlobalReelShortcodes(
       supabase,
       rawCandidateRows.map((r) => r.shortcode)
@@ -1589,37 +1676,107 @@ export async function executeHybridRadarScout(params: {
         : rawCandidateRows;
 
     if (netNewCandidateRows.length > 0) {
-      const classifiedList = await classifyReelsNicheBatch(netNewCandidateRows, {
-        ...deps?.nicheClassifierDeps,
-        supabase,
-        persistToDb: false,
-        targetClusters,
-      });
+      const targetNichePillars =
+        scope === 'adjacent_craft'
+          ? []
+          : Array.isArray(plan.nichePillars) && plan.nichePillars.length > 0
+            ? plan.nichePillars
+            : splitMultiPillarNiches([
+                plan.primaryNiche,
+                ...(plan.dnaSignals?.secondaryNiches || []),
+              ]);
+
+      const useDeterministicTriageOnly =
+        deps?.triageDeps?.deterministicOnly ??
+        Boolean(deps?.scrapeJsonImpl && !deps?.triageDeps?.modelCaller);
+
+      const [triageRes, classifiedList] = await Promise.all([
+        triageReelsBatch(
+          netNewCandidateRows.map((row) => ({
+            shortcode: row.shortcode,
+            username: row.creator_handle,
+            creatorFullName: candidateCreatorMeta.get(normalizeInstagramHandle(row.creator_handle))?.fullName ?? null,
+            caption: row.caption,
+            title: row.title,
+            transcriptSnippet: row.transcript,
+            views: row.views,
+            likes: row.likes,
+            comments: row.comments,
+            search_tags: row.search_tags,
+            niche_tags: row.niche_tags,
+            trend_keywords: row.trend_keywords,
+            video_format: row.video_format,
+            format_source: row.format_source,
+            audio_title: row.audio_title,
+            audio_artist: row.audio_artist,
+            audio_is_original: row.audio_is_original,
+            duration_sec: row.duration_sec,
+          })),
+          {
+            targetNichePillars,
+            targetLanguage: plan.targetLanguageCode,
+            modelCaller: deps?.triageDeps?.modelCaller,
+            deterministicOnly: useDeterministicTriageOnly,
+            forceRetriage: deps?.triageDeps?.forceRetriage,
+          }
+        ),
+        classifyReelsNicheBatch(netNewCandidateRows, {
+          ...deps?.nicheClassifierDeps,
+          supabase,
+          persistToDb: false,
+          targetClusters,
+        }),
+      ]);
+
       const classifiedByCode = new Map(classifiedList.map((c) => [c.shortcode, c]));
       const hasCanonicalTarget = mapClustersToCanonicalNiches(targetClusters).length > 0;
       const verifiedCreatorHandles = new Set<string>();
 
       for (const row of netNewCandidateRows) {
         const cls = classifiedByCode.get(row.shortcode);
-        const isShock = Boolean(cls?.is_shock_or_graphic) || isShockOrGraphicReel(row);
-        const isLowCraft = Boolean(cls?.is_low_craft) || Boolean(row.is_low_craft);
+        const triageDecision = triageRes.decisions.get(row.shortcode);
+        const stampedTriageRow: RadarScoutReelRow = triageDecision
+          ? applyTriageDecisionToReel(row, triageDecision)
+          : row;
+
+        if (triageDecision && !triageDecision.admitted) {
+          if (triageDecision.rejectReason === 'language_mismatch') {
+            filteredOffLanguageCount += 1;
+          } else if (triageDecision.rejectReason === 'spam_or_bait') {
+            filteredMemeSpamCount += 1;
+          }
+        }
+
+        const isShock = Boolean(cls?.is_shock_or_graphic) || isShockOrGraphicReel(stampedTriageRow);
+        const isLowCraft =
+          Boolean(cls?.is_low_craft) ||
+          Boolean(stampedTriageRow.is_low_craft) ||
+          Boolean(triageDecision?.isSpamOrBait);
         const verifiedNiche = isShock ? 'medical_shock' : cls?.verified_niche ?? 'other';
         const confidence = cls?.confidence ?? 0;
 
+        const passesTriageGate = triageDecision ? triageDecision.admitted : true;
+        const passesNicheCheck = hasCanonicalTarget
+          ? confidence >= NICHE_VERIFIED_MIN_CONFIDENCE &&
+            doesVerifiedNicheMatchClusters(verifiedNiche, targetClusters, scope)
+          : hasPositiveNicheEvidence(stampedTriageRow, targetClusters) ||
+            (triageDecision ? triageDecision.admitted && triageDecision.relevanceScore >= 65 : false);
+
         const matchesTarget =
+          passesTriageGate &&
           !isShock &&
           !isLowCraft &&
-          !isDomainMismatchForClusters(row, targetClusters) &&
-          (hasCanonicalTarget
-            ? confidence >= NICHE_VERIFIED_MIN_CONFIDENCE &&
-              doesVerifiedNicheMatchClusters(verifiedNiche, targetClusters, scope)
-            : hasPositiveNicheEvidence(row, targetClusters));
+          !isDomainMismatchForClusters(stampedTriageRow, targetClusters) &&
+          (deps?.nicheClassifierDeps ? passesNicheCheck : passesNicheCheck || (triageDecision?.source === 'ai_flash_lite' && triageDecision.admitted));
 
         if (matchesTarget) {
           const stampedRow: RadarScoutReelRow = {
-            ...row,
+            ...stampedTriageRow,
             verified_niche: verifiedNiche,
-            niche_confidence: confidence,
+            niche_confidence: Math.max(
+              confidence,
+              triageDecision ? Math.round((triageDecision.relevanceScore / 100) * 100) / 100 : 0
+            ),
             is_shock_or_graphic: false,
             is_low_craft: false,
             niche_clusters: targetClusters,
@@ -1635,15 +1792,16 @@ export async function executeHybridRadarScout(params: {
           const h = normalizeInstagramHandle(row.creator_handle);
           if (h) verifiedCreatorHandles.add(h);
         } else {
-          // Off-niche, low-craft, OR shock reel: save under its REAL verified_niche (NEVER user's targetClusters!)
-          // and NEVER add the creator to global_creators under targetClusters.
+          // Off-niche, spam, wrong-language, low-craft, OR shock reel:
+          // persist triage tags (`lang:`, `rel:`, `spam:true`) under its REAL non-target cluster
+          // (NEVER user's targetClusters!) and NEVER add the creator to global_creators under targetClusters.
           const realClusters = isShock
             ? ['medical-shock']
             : cls && cls.fits_clusters.length > 0
               ? cls.fits_clusters
               : mapCanonicalNicheToDefaultClusters(verifiedNiche);
           allRowsToPersist.push({
-            ...row,
+            ...stampedTriageRow,
             verified_niche: verifiedNiche,
             niche_confidence: confidence,
             is_shock_or_graphic: isShock,

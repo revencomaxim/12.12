@@ -1350,7 +1350,9 @@ export class ScrapeCreatorsKeyPool {
     const force = options?.force === true;
     const resetExhausted = options?.resetExhausted === true;
     const verifyCredits = options?.verifyCredits !== false;
-    const autoPruneDead = options?.autoPruneDead !== false;
+    // NEVER auto-delete ScrapeCreators keys from Doppler by default — reserve deletion strictly
+    // for explicit owner action (`pruneDeadKeys()` / explicit `autoPruneDead: true`).
+    const autoPruneDead = options?.autoPruneDead === true;
 
     if (this.inFlightDopplerSync && !resetExhausted) {
       return this.inFlightDopplerSync;
@@ -1810,7 +1812,7 @@ export class ScrapeCreatorsKeyPool {
             force: true,
             resetExhausted: false,
             verifyCredits: true,
-            autoPruneDead: true,
+            autoPruneDead: false,
             env: targetEnv,
             fetchImpl: fetchFn,
             nowMs,
@@ -1971,6 +1973,14 @@ export class ScrapeCreatorsKeyPool {
       dopplerToken,
     ];
 
+    const TRANSIENT_BACKOFF_DELAYS_MS = [200, 500];
+    let transientRetryCount = 0;
+    const sleepBackoff = async (ms: number): Promise<void> => {
+      // Skip real wall-clock sleep when caller injects a deterministic mock clock
+      if (init?.nowMs) return;
+      await new Promise<void>((resolve) => setTimeout(resolve, ms));
+    };
+
     while (true) {
       const currentNow = getNowMs();
       let candidate = this.pickNextHealthyKey(currentNow, triedKeys);
@@ -2003,6 +2013,29 @@ export class ScrapeCreatorsKeyPool {
       }
 
       if (!candidate) {
+        // Retry transient 5xx / timeout / network errors with short backoff before giving up
+        // (NEVER mark exhausted or delete keys on transient errors).
+        const hasTransientFailure = Boolean(lastTransientResponse || lastTransientError);
+        const canRetryTransient =
+          hasTransientFailure &&
+          !init?.nowMs &&
+          transientRetryCount < TRANSIENT_BACKOFF_DELAYS_MS.length &&
+          !init?.signal?.aborted &&
+          !(lastTransientError && (lastTransientError as { name?: string }).name === 'TimeoutError' && init?.noRetryOnTimeout);
+        if (canRetryTransient) {
+          const retryableKey = this.entries.find((e) => e.status !== 'exhausted');
+          if (retryableKey) {
+            const delayMs = TRANSIENT_BACKOFF_DELAYS_MS[transientRetryCount] ?? 500;
+            transientRetryCount += 1;
+            await sleepBackoff(delayMs);
+            if (!init?.signal?.aborted) {
+              retryableKey.status = 'active';
+              retryableKey.cooldownUntil = null;
+              triedKeys.delete(retryableKey.key);
+              continue;
+            }
+          }
+        }
         if (lastTransientResponse) {
           return lastTransientResponse;
         }
@@ -2182,7 +2215,11 @@ export class ScrapeCreatorsKeyPool {
           if (explicitCreditError) {
             const failNow = getNowMs();
             candidate.failCount += 1;
-            void this.evictDeadKey(candidate, explicitCreditError, targetEnv, fetchFn, failNow);
+            candidate.status = 'exhausted';
+            candidate.exhaustedAt = candidate.exhaustedAt ?? new Date(failNow).toISOString();
+            candidate.cooldownUntil = failNow + EXHAUSTED_COOLDOWN_MS;
+            candidate.remainingCredits = 0;
+            candidate.lastError = explicitCreditError;
             await response.body?.cancel().catch(() => undefined);
             continue;
           }
@@ -2213,14 +2250,19 @@ export class ScrapeCreatorsKeyPool {
       const cleanPreview = redactSecretsFromText(bodyPreview, allSecretsForRedaction());
 
       // 3. CONFIRMED DEAD / EXHAUSTED KEY (HTTP 402, 401/403 invalid/revoked/exhausted key, or ANY 4xx
-      //    including 429 whose body explicitly states out/insufficient/exhausted credits, invalid key, or suspended account):
-      //    Immediately EVICT from active memory pool, tombstone in `deadKeyValues`, strip from env,
-      //    fire background Doppler deletion/update, and continue the rotation loop to the next untried key!
+      //    whose body explicitly states out/insufficient/exhausted credits, invalid key, or suspended account):
+      //    Mark exhausted in memory and rotate immediately to the next untried key.
+      //    NEVER auto-delete keys from Doppler during runtime requests (reserve Doppler deletion
+      //    strictly for explicit owner action via `POST /api/system/scrapecreators/prune-dead-keys`).
       if (isPermanentDeadKeyResponse(status, bodyPreview)) {
         const failNow = getNowMs();
         candidate.failCount += 1;
         const deadReason = cleanPreview || `HTTP ${status} (key exhausted or invalid)`;
-        void this.evictDeadKey(candidate, deadReason, targetEnv, fetchFn, failNow);
+        candidate.status = 'exhausted';
+        candidate.exhaustedAt = candidate.exhaustedAt ?? new Date(failNow).toISOString();
+        candidate.cooldownUntil = failNow + EXHAUSTED_COOLDOWN_MS;
+        candidate.remainingCredits = 0;
+        candidate.lastError = deadReason;
         await response.body?.cancel().catch(() => undefined);
         continue;
       }
@@ -2418,7 +2460,7 @@ export function startScrapeCreatorsBackgroundSync(intervalMs = SYNC_INTERVAL_MS)
         force: true,
         resetExhausted: false,
         verifyCredits: true,
-        autoPruneDead: true,
+        autoPruneDead: false,
       })
       .catch(() => undefined);
   }, safeInterval);
@@ -2440,7 +2482,7 @@ export function initScrapeCreatorsPoolOnBoot(): Promise<ScrapeCreatorsPoolSyncRe
       force: true,
       resetExhausted: false,
       verifyCredits: true,
-      autoPruneDead: true,
+      autoPruneDead: false,
     })
     .then((res) => {
       const dopplerScope =

@@ -1184,11 +1184,21 @@ export function createReelsFeedRouter(routerOpts?: {
         const result =
           isExplicitManualLivePull && radarTierCtx.userId
             ? (
-                await withCredits(req, 'radar_manual_pull', async () => executeFeedCall(), {
-                  res,
-                  store: resolveCreditStore(),
-                  metadata: { route: 'POST /api/reels/feed', trigger: 'manual', scope },
-                })
+                await withCredits(
+                  req,
+                  'radar_manual_pull',
+                  async () => {
+                    const out = await executeFeedCall();
+                    return !Array.isArray(out.reels) || out.reels.length === 0
+                      ? { ...out, usedFallback: true }
+                      : out;
+                  },
+                  {
+                    res,
+                    store: resolveCreditStore(),
+                    metadata: { route: 'POST /api/reels/feed', trigger: 'manual', scope },
+                  }
+                )
               ).result
             : await (async () => {
                 res.setHeader('X-Credits-Deducted', '0');
@@ -1893,11 +1903,21 @@ export function createReelsFeedRouter(routerOpts?: {
           const v2Result =
             isExplicitManualPull && loadMoreTierCtx.userId
               ? (
-                  await withCredits(req, 'radar_manual_pull', async () => executeLoadMoreV2(), {
-                    res,
-                    store: resolveCreditStore(),
-                    metadata: { route: 'POST /api/reels/load-more', trigger: 'manual', scope },
-                  })
+                  await withCredits(
+                    req,
+                    'radar_manual_pull',
+                    async () => {
+                      const out = await executeLoadMoreV2();
+                      return !Array.isArray(out.reels) || out.reels.length === 0
+                        ? { ...out, usedFallback: true }
+                        : out;
+                    },
+                    {
+                      res,
+                      store: resolveCreditStore(),
+                      metadata: { route: 'POST /api/reels/load-more', trigger: 'manual', scope },
+                    }
+                  )
                 ).result
               : await executeLoadMoreV2();
           const timings = finalizeVideoRadarTimings(
@@ -2136,8 +2156,8 @@ export function createReelsFeedRouter(routerOpts?: {
         const { result: v2Result } = await withCredits(
           req,
           'radar_manual_pull',
-          async () =>
-            serveFeedV2(
+          async () => {
+            const out = await serveFeedV2(
               {
                 userId,
                 profileId,
@@ -2172,7 +2192,11 @@ export function createReelsFeedRouter(routerOpts?: {
                 targetLanguage,
               },
               routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
-            ),
+            );
+            return !Array.isArray(out.reels) || out.reels.length === 0
+              ? { ...out, usedFallback: true }
+              : out;
+          },
           {
             res,
             store: resolveCreditStore(),

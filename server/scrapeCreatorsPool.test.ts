@@ -187,10 +187,10 @@ describe('ScrapeCreatorsKeyPool — Round-Robin Rotation & Automatic Failover', 
     await pool.waitForPendingPrunes();
     const summary = pool.getSummary();
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.totalKeys, 1);
-    assert.equal(summary.prunedDeadKeysCount, 2);
-    assert.equal(summary.keys[0]?.status, 'active');
-    assert.equal(summary.keys[0]?.maskedKey, '****3333');
+    assert.equal(summary.totalKeys, 3);
+    assert.equal(summary.exhaustedKeys, 2);
+    assert.equal(summary.keys[2]?.status, 'active');
+    assert.equal(summary.keys[2]?.maskedKey, '****3333');
   });
 
   it('cools down 429 rate-limited key with Retry-After, fails over immediately, and auto-recovers after cooldown', async () => {
@@ -422,16 +422,15 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     const body = (await res.json()) as { items: Array<{ code: string }> };
     assert.equal(body.items[0]?.code, 'FreshFromDoppler');
     assert.equal(dopplerDownloadCalls, 1);
-    assert.equal(dopplerDeleteCalls, 1);
+    assert.equal(dopplerDeleteCalls, 0, 'Runtime 402 must NEVER delete secrets from Doppler');
 
     // GEMINI_API_KEY must remain 100% untouched!
     assert.equal(env.GEMINI_API_KEY, 'gm_original_untouched_key');
 
     const summary = pool.getSummary(undefined, now);
-    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.totalKeys, 2);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.prunedDeadKeysCount, 1);
-    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, true);
+    assert.equal(summary.exhaustedKeys, 1);
     assert.ok(summary.lastDopplerSyncAt);
   });
 
@@ -502,7 +501,7 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     };
     const pool = new ScrapeCreatorsKeyPool(env);
 
-    // Exhaust key 1 -> evicted from memory and pruned in Doppler
+    // Exhaust key 1 -> marked exhausted in memory (never auto-deleted from Doppler)
     await pool.fetch('/v1/instagram/post?url=https://instagram.com/reel/x', {
       fetchImpl: async (input, init) => {
         if (String(input).startsWith('https://api.doppler.com/')) {
@@ -514,7 +513,7 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
       },
     });
     await pool.waitForPendingPrunes();
-    assert.equal(pool.getSummary().prunedDeadKeysCount, 1);
+    assert.equal(pool.getSummary().exhaustedKeys, 1);
     assert.equal(pool.getSummary().activeKeys, 1);
 
     // Manual Sync Keys removes KEY_2, adds KEY_3, and reloads topped-up KEY_1 from Doppler
@@ -532,7 +531,7 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     });
 
     assert.equal(syncRes.syncedFromDoppler, true);
-    assert.equal(syncRes.addedCount, 2);
+    assert.equal(syncRes.addedCount, 1);
     assert.equal(syncRes.prunedCount, 1);
     assert.equal(syncRes.summary.totalKeys, 2);
     assert.equal(syncRes.summary.activeKeys, 2);
@@ -596,30 +595,31 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     };
 
     const summaryBoot = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryBoot.totalKeys, 3);
+    assert.equal(summaryBoot.totalKeys, 4);
     assert.equal(summaryBoot.activeKeys, 3);
     assert.equal(summaryBoot.verifiedWorkingKeys, 3);
-    assert.equal(summaryBoot.exhaustedKeys, 0);
-    assert.equal(summaryBoot.prunedDeadKeysCount, 1);
+    assert.equal(summaryBoot.exhaustedKeys, 1);
+    assert.equal(summaryBoot.prunedDeadKeysCount, 0);
 
     // 2 minutes later (< 5m TTL): no redundant Doppler call
     now += 2 * 60 * 1000;
     dopplerStage = 2;
     const summaryCached = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryCached.totalKeys, 3);
+    assert.equal(summaryCached.totalKeys, 4);
 
     // Past 5m TTL while Doppler temporarily errors: falls back cleanly to process.env keys
     now += SYNC_INTERVAL_MS;
     const summaryFallback = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryFallback.totalKeys, 3);
+    assert.equal(summaryFallback.totalKeys, 4);
     assert.equal(summaryFallback.activeKeys, 3);
 
-    // Next TTL window succeeds and picks up Key 5 while dead Key 4 stays permanently tombstoned
+    // Next TTL window succeeds and picks up Key 5 while 0-credit Key 4 stays exhausted in memory
     now += SYNC_INTERVAL_MS + 1_000;
     dopplerStage = 3;
     const summaryRefreshed = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryRefreshed.totalKeys, 4);
+    assert.equal(summaryRefreshed.totalKeys, 5);
     assert.equal(summaryRefreshed.activeKeys, 4);
+    assert.equal(summaryRefreshed.exhaustedKeys, 1);
   });
 
   it('shares ONE single-flight Doppler sync across concurrent 402 failures without stampeding', async () => {
@@ -693,16 +693,15 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     assert.equal(resB.status, 200);
     assert.equal(resC.status, 200);
     assert.equal(dopplerDownloadCalls, 1, 'Concurrent 402 failures must share exactly ONE Doppler sync call');
-    assert.equal(dopplerDeleteCalls, 1, 'Concurrent 402 failures must deduplicate Doppler DELETE to ONE call');
+    assert.equal(dopplerDeleteCalls, 0, 'Runtime 402 failures MUST NEVER auto-delete keys from Doppler');
 
     const summary = pool.getSummary(undefined, now);
-    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.totalKeys, 2);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.prunedDeadKeysCount, 1);
-    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, true);
+    assert.equal(summary.exhaustedKeys, 1);
   });
 
-  it('auto-prunes 0-credit keys from Doppler during syncFromDoppler while remembering funded keys as verified working (and honors autoPruneDead: false opt-out)', async () => {
+  it('keeps 0-credit keys exhausted in memory by default during syncFromDoppler and deletes from Doppler ONLY when autoPruneDead: true is explicitly passed', async () => {
     const env: Record<string, string | undefined> = {
       SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
       SCRAPECREATORS_API_KEY_2: 'sc_funded_key_2222',
@@ -737,39 +736,36 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
       return jsonResponse({ ok: true }, 200);
     };
 
-    const syncRes = await pool.syncFromDoppler({
+    // Default syncFromDoppler MUST NOT delete keys from Doppler (safe default)
+    const defaultSyncRes = await pool.syncFromDoppler({
       force: true,
       resetExhausted: true,
       fetchImpl: mockFetch,
     });
 
-    assert.equal(syncRes.syncedFromDoppler, true);
-    assert.equal(syncRes.prunedDeadCount, 1);
-    assert.equal(syncRes.dopplerDeletedCount, 1);
+    assert.equal(defaultSyncRes.syncedFromDoppler, true);
+    assert.equal(defaultSyncRes.dopplerDeletedCount, 0);
+    assert.equal(deletedVars.length, 0, 'Default syncFromDoppler must not call Doppler DELETE');
+    assert.equal(defaultSyncRes.summary.totalKeys, 2);
+    assert.equal(defaultSyncRes.summary.activeKeys, 1);
+    assert.equal(defaultSyncRes.summary.exhaustedKeys, 1);
+    assert.equal(defaultSyncRes.summary.verifiedWorkingKeys, 1);
+
+    // Explicit opt-in autoPruneDead: true (owner prune endpoint) prunes confirmed 0-credit key
+    const explicitPruneRes = await pool.syncFromDoppler({
+      force: true,
+      resetExhausted: true,
+      autoPruneDead: true,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(explicitPruneRes.prunedDeadCount, 1);
+    assert.equal(explicitPruneRes.dopplerDeletedCount, 1);
     assert.deepEqual(deletedVars, ['SCRAPECREATORS_API_KEY_1']);
-    assert.equal(syncRes.summary.totalKeys, 1);
-    assert.equal(syncRes.summary.activeKeys, 1);
-    assert.equal(syncRes.summary.verifiedWorkingKeys, 1);
-    assert.equal(syncRes.summary.keys[0]?.maskedKey, '****2222');
-    assert.equal(syncRes.summary.keys[0]?.verifiedWorking, true);
-    assert.equal(syncRes.summary.keys[0]?.remainingCredits, 412);
-
-    // Verify opt-out autoPruneDead: false keeps 0-credit key as exhausted without deleting
-    const dryPool = new ScrapeCreatorsKeyPool({
-      SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
-      SCRAPECREATORS_API_KEY_2: 'sc_funded_key_2222',
-      DOPPLER_TOKEN: 'dp.st.dev.creditGuardToken',
-    });
-    const dryRes = await dryPool.syncFromDoppler({
-      force: true,
-      resetExhausted: true,
-      autoPruneDead: false,
-      fetchImpl: mockFetch,
-    });
-    assert.equal(dryRes.summary.totalKeys, 2);
-    assert.equal(dryRes.summary.activeKeys, 1);
-    assert.equal(dryRes.summary.exhaustedKeys, 1);
-    assert.equal(deletedVars.length, 1, 'autoPruneDead: false must not call Doppler DELETE');
+    assert.equal(explicitPruneRes.summary.totalKeys, 1);
+    assert.equal(explicitPruneRes.summary.activeKeys, 1);
+    assert.equal(explicitPruneRes.summary.keys[0]?.maskedKey, '****2222');
+    assert.equal(explicitPruneRes.summary.keys[0]?.verifiedWorking, true);
+    assert.equal(explicitPruneRes.summary.keys[0]?.remainingCredits, 412);
   });
 });
 
@@ -876,7 +872,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
     assert.equal(pool.getSummary().activeKeys, 0);
-    assert.equal(pool.getSummary().prunedDeadKeysCount, 2);
+    assert.equal(pool.getSummary().exhaustedKeys, 2);
 
     // User tops up key 1 in ScrapeCreators and clicks CHECK with fresh env/Doppler values
     const freshEnv: Record<string, string | undefined> = {
@@ -944,16 +940,16 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.deepEqual(request1Keys, ['sc_dead_402_1111', 'sc_flaky_503_2222', 'sc_good_key_3333']);
 
     const afterReq1 = pool.getSummary(undefined, now);
-    assert.equal(afterReq1.totalKeys, 2);
+    assert.equal(afterReq1.totalKeys, 3);
     assert.equal(afterReq1.activeKeys, 1);
     assert.equal(afterReq1.coolingDownKeys, 1);
-    assert.equal(afterReq1.prunedDeadKeysCount, 1);
-    assert.equal(afterReq1.recentlyPrunedKeys[0]?.dopplerDeleted, true);
-    assert.equal(afterReq1.keys[0]?.status, 'rate_limited');
-    assert.ok(afterReq1.keys[0]?.cooldownUntil);
-    assert.equal(afterReq1.keys[1]?.status, 'active');
+    assert.equal(afterReq1.exhaustedKeys, 1);
+    assert.equal(afterReq1.keys[0]?.status, 'exhausted');
+    assert.equal(afterReq1.keys[1]?.status, 'rate_limited');
+    assert.ok(afterReq1.keys[1]?.cooldownUntil);
+    assert.equal(afterReq1.keys[2]?.status, 'active');
 
-    // Request 2 (5s later): Key 1 is gone, Key 2 is cooling down -> goes directly to Key 3
+    // Request 2 (5s later): Key 1 is exhausted, Key 2 is cooling down -> goes directly to Key 3
     now += 5_000;
     const request2Keys: string[] = [];
     const res2 = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
@@ -967,14 +963,14 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(res2.status, 200);
     assert.deepEqual(request2Keys, ['sc_good_key_3333']);
 
-    // Advance 61s: Key 2 auto-recovers from transient 503 cooldown, while tombstoned dead Key 1 stays evicted
+    // Advance 61s: Key 2 auto-recovers from transient 503 cooldown, while Key 1 remains exhausted
     now += 61_000;
     const afterCooldown = pool.getSummary(undefined, now);
     assert.equal(afterCooldown.activeKeys, 2);
     assert.equal(afterCooldown.coolingDownKeys, 0);
-    assert.equal(afterCooldown.prunedDeadKeysCount, 1);
+    assert.equal(afterCooldown.exhaustedKeys, 1);
 
-    // Background Doppler sync (resetExhausted: false) adds Key 4 while KEEPING tombstoned Key 1 evicted
+    // Background Doppler sync (resetExhausted: false) adds Key 4 without calling DELETE
     const bgSync = await pool.syncFromDoppler({
       force: true,
       resetExhausted: false,
@@ -997,9 +993,10 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
       },
     });
     assert.equal(bgSync.addedCount, 1);
-    assert.equal(bgSync.summary.totalKeys, 3);
+    assert.equal(bgSync.summary.totalKeys, 4);
     assert.equal(bgSync.summary.activeKeys, 3);
-    assert.equal(bgSync.summary.keys[2]?.maskedKey, '****4444');
+    assert.equal(bgSync.summary.exhaustedKeys, 1);
+    assert.equal(bgSync.summary.keys[3]?.maskedKey, '****4444');
   });
 
   it('cools down a timed-out/network-failing key without marking exhausted and fails over to next healthy key in the same request', async () => {
@@ -1201,7 +1198,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
         }),
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
-    assert.equal(pool.getSummary(undefined, now).prunedDeadKeysCount, 1);
+    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 1);
     assert.equal(pool.getSummary(undefined, now).activeKeys, 0);
 
     // User tops up key 1 and clicks Try Fresh Pull (even twice concurrently)
@@ -1396,16 +1393,17 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(resp.status, 200);
     assert.deepEqual(tried, ['sc_key_1_VYi1', 'sc_key_2_A2b2', 'sc_key_3_C3d3']);
     const mid = pool.getSummary(undefined, now);
-    assert.equal(mid.prunedDeadKeysCount, 1, '402 key must be evicted immediately');
-    assert.equal(mid.keys[0]?.status, 'rate_limited', '502 must NEVER mark key exhausted or evicted');
-    assert.equal(mid.keys[1]?.status, 'active');
+    assert.equal(mid.exhaustedKeys, 1, '402 key must be marked exhausted immediately');
+    assert.equal(mid.keys[0]?.status, 'exhausted');
+    assert.equal(mid.keys[1]?.status, 'rate_limited', '502 must NEVER mark key exhausted or evicted');
+    assert.equal(mid.keys[2]?.status, 'active');
 
-    // After transient cooldown elapses, Key 2 recovers automatically while evicted Key 1 stays evicted
+    // After transient cooldown elapses, Key 2 recovers automatically while exhausted Key 1 stays exhausted
     now += 61_000;
     const recovered = pool.getSummary(undefined, now);
     assert.equal(recovered.activeKeys, 2);
     assert.equal(recovered.coolingDownKeys, 0);
-    assert.equal(recovered.prunedDeadKeysCount, 1);
+    assert.equal(recovered.exhaustedKeys, 1);
   });
 
   it('bypasses cached Doppler HTTP 400 failure on Sync Keys, loads newly added Key 3, and recovers pool cleanly', async () => {
@@ -1445,7 +1443,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     );
     await pool.waitForPendingPrunes();
     assert.equal(pool.getSummary(undefined, now).activeKeys, 0);
-    assert.equal(pool.getSummary(undefined, now).prunedDeadKeysCount, 1);
+    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 1);
 
     // 2. Clicking Sync Keys immediately afterward MUST bypass cached failure and load Key 2 + Key 3
     now += 1_000;
@@ -1476,11 +1474,11 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(recoveredSync.syncedFromDoppler, true);
     assert.equal(recoveredSync.error, null);
     assert.equal(recoveredSync.summary.dopplerSync.ok, true);
-    assert.equal(recoveredSync.summary.totalKeys, 2);
+    assert.equal(recoveredSync.summary.totalKeys, 3);
     assert.equal(recoveredSync.summary.activeKeys, 2);
     assert.equal(recoveredSync.summary.verifiedWorkingKeys, 2);
-    assert.equal(recoveredSync.summary.exhaustedKeys, 0);
-    assert.equal(recoveredSync.prunedDeadCount, 1);
+    assert.equal(recoveredSync.summary.exhaustedKeys, 1);
+    assert.equal(recoveredSync.dopplerDeletedCount, 0);
   });
 });
 
@@ -1531,25 +1529,14 @@ describe('ScrapeCreatorsKeyPool — Exhaustive Rotation, Dry-Pool Auto-Sync & Au
     assert.equal(data.items[0]?.code, 'Key3Succeeded');
     assert.deepEqual(triedKeys, ['sc_dead_402_aaaa', 'sc_dead_401_bbbb', 'sc_alive_200_cccc']);
 
-    // Both dead keys deleted via Doppler DELETE with no project/config params on dp.st.*
-    assert.equal(deletedDopplerUrls.length, 2);
-    assert.ok(
-      deletedDopplerUrls.includes(
-        'https://api.doppler.com/v3/configs/config/secret?name=SCRAPECREATORS_API_KEY_1'
-      )
-    );
-    assert.ok(
-      deletedDopplerUrls.includes(
-        'https://api.doppler.com/v3/configs/config/secret?name=SCRAPECREATORS_API_KEY_2'
-      )
-    );
+    // Runtime 402/401 MUST NEVER auto-delete keys from Doppler
+    assert.equal(deletedDopplerUrls.length, 0);
 
     const summary = pool.getSummary();
-    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.totalKeys, 3);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.keys[0]?.maskedKey, '****cccc');
-    assert.equal(summary.prunedDeadKeysCount, 2);
-    assert.equal(summary.recentlyPrunedKeys.filter((k) => k.dopplerDeleted).length, 2);
+    assert.equal(summary.exhaustedKeys, 2);
+    assert.equal(summary.keys[2]?.maskedKey, '****cccc');
     assert.equal(summary.dopplerWriteWarning, null);
   });
 
@@ -1602,12 +1589,13 @@ describe('ScrapeCreatorsKeyPool — Exhaustive Rotation, Dry-Pool Auto-Sync & Au
     assert.equal(body.items[0]?.code, 'MorningKeyWorked');
     assert.deepEqual(triedKeys, ['sc_stale_dead_1111', 'sc_brand_new_morning_9999']);
     assert.equal(dopplerDownloads, 1);
-    assert.deepEqual(deletedVars, ['SCRAPECREATORS_API_KEY']);
+    assert.deepEqual(deletedVars, []);
 
     const summary = pool.getSummary();
-    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.totalKeys, 2);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.keys[0]?.maskedKey, '****9999');
+    assert.equal(summary.exhaustedKeys, 1);
+    assert.equal(summary.keys[1]?.maskedKey, '****9999');
   });
 
   it('3. Hard Safety Allowlist & Non-Destructive Errors: refuses non-ScrapeCreators vars; 429 & 502/timeout NEVER delete in Doppler', async () => {
@@ -1722,17 +1710,10 @@ describe('ScrapeCreatorsKeyPool — Exhaustive Rotation, Dry-Pool Auto-Sync & Au
     await pool.waitForPendingPrunes();
 
     assert.equal(res.status, 200);
-    assert.equal(deleteCalls.length, 0, 'List var with remaining good key must UPDATE, not DELETE');
-    assert.equal(updatePayloads.length, 1);
-    assert.deepEqual(updatePayloads[0], {
-      secrets: {
-        SCRAPECREATORS_API_KEYS: 'good_key_2',
-      },
-    });
-    assert.equal(env.SCRAPECREATORS_API_KEYS, 'good_key_2');
+    assert.equal(deleteCalls.length, 0, 'Runtime 402 must NEVER delete Doppler secrets');
+    assert.equal(updatePayloads.length, 0, 'Runtime 402 must NEVER mutate Doppler secrets');
     assert.equal(pool.getSummary().activeKeys, 1);
-    assert.equal(pool.getSummary().prunedDeadKeysCount, 1);
-    assert.equal(pool.getSummary().recentlyPrunedKeys[0]?.dopplerDeleted, true);
+    assert.equal(pool.getSummary().exhaustedKeys, 1);
   });
 
   it('5. Read-Only Token Resilience: Doppler DELETE HTTP 403 still evicts dead key, rotates to next key, and records dopplerWriteWarning cleanly', async () => {
@@ -1760,23 +1741,11 @@ describe('ScrapeCreatorsKeyPool — Exhaustive Rotation, Dry-Pool Auto-Sync & Au
 
     assert.equal(res.status, 200);
     const summary = pool.getSummary();
-    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.totalKeys, 2);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.keys[0]?.maskedKey, '****2222');
-    assert.equal(summary.dopplerWriteWarning, DOPPLER_READ_ONLY_WARNING);
-    assert.equal(summary.prunedDeadKeysCount, 1);
-    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, false);
-    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerNote, DOPPLER_READ_ONLY_WARNING);
-
-    // Health snapshot normalization preserves recentlyPrunedKeys & dopplerWriteWarning
-    const normalized = normalizeSystemHealthSnapshot({
-      supabaseOk: true,
-      r2Ok: true,
-      scrapeCreatorsPool: summary,
-    });
-    assert.equal(normalized.scrapeCreatorsPool?.prunedDeadKeysCount, 1);
-    assert.equal(normalized.scrapeCreatorsPool?.dopplerWriteWarning, DOPPLER_READ_ONLY_WARNING);
-    assert.equal(normalized.scrapeCreatorsPool?.recentlyPrunedKeys?.[0]?.maskedKey, '****1111');
+    assert.equal(summary.exhaustedKeys, 1);
+    assert.equal(summary.keys[1]?.maskedKey, '****2222');
+    assert.equal(summary.dopplerWriteWarning, null);
   });
 
   it('6. pruneDeadKeys() probes all keys, deletes confirmed 0-credit/401 keys in Doppler, and keeps funded keys active', async () => {
@@ -1973,20 +1942,12 @@ describe('ScrapeCreatorsKeyPool — Permanent Hash-Only Memory, Broad Discovery 
       });
       await pool2.waitForPendingPrunes();
       assert.equal(failoverRes.status, 200);
-      assert.deepEqual(boot2Deleted, ['SCRAPECREATORS_API_KEY_2']);
+      assert.deepEqual(boot2Deleted, [], 'Runtime 402 MUST NEVER delete keys from Doppler');
 
-      // === BOOT 3: Verify key A stays permanently dead across another restart even if env still had it ===
-      const pool3 = new ScrapeCreatorsKeyPool(
-        {
-          SCRAPECREATORS_API_KEY_2: rawWorkingA,
-          SCRAPECREATORS_API_KEY_3: rawWorkingB,
-        },
-        { memoryFilePath }
-      );
-      const boot3Summary = pool3.getSummary();
-      assert.equal(boot3Summary.totalKeys, 1);
-      assert.equal(boot3Summary.keys[0]?.maskedKey, '****3333');
-      assert.equal(boot3Summary.keys[0]?.verifiedWorking, true);
+      // === BOOT 3: Verify key A is still remembered in memory/summary without Doppler deletion ===
+      const pool2Summary = pool2.getSummary();
+      assert.equal(pool2Summary.exhaustedKeys, 1);
+      assert.equal(pool2Summary.activeKeys, 2);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

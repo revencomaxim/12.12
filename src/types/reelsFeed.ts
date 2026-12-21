@@ -647,7 +647,8 @@ export function formatCompactMetric(n: number | null | undefined): string {
   return String(Math.round(value));
 }
 
-export const OUTLIER_BADGE_MIN_MULTIPLIER = 1.5;
+export const OUTLIER_BADGE_MIN_MULTIPLIER = 2.0;
+export const TREND_BADGE_MIN_MULTIPLIER = 1.2;
 
 export function isTrendOnlyOutlier(score: number | null | undefined): boolean {
   return typeof score !== 'number' || !Number.isFinite(score) || score <= 0;
@@ -662,37 +663,75 @@ export function isTrueOutlierScore(score: number | null | undefined): boolean {
 }
 
 export function formatOutlierMultiplier(score: number | null | undefined): string {
-  if (isTrendOnlyOutlier(score)) return 'Trend';
+  if (isTrendOnlyOutlier(score)) return '—';
   return `${(score as number).toFixed(1)}x`;
 }
 
 export interface VideoRadarOutlierBadgeState {
   isOutlier: boolean;
+  isTrend: boolean;
+  showBadge: boolean;
   label: string;
   pillClass: string;
   footerValueClass: string;
 }
 
+export interface VideoRadarBadgeEngagementContext {
+  engagementRate?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+}
+
+function hasValidBadgeEngagement(ctx?: VideoRadarBadgeEngagementContext): boolean {
+  if (!ctx) return true;
+  const rate = typeof ctx.engagementRate === 'number' && Number.isFinite(ctx.engagementRate) ? ctx.engagementRate : 0;
+  const likes = typeof ctx.likes === 'number' && Number.isFinite(ctx.likes) ? ctx.likes : 0;
+  const comments = typeof ctx.comments === 'number' && Number.isFinite(ctx.comments) ? ctx.comments : 0;
+  return rate > 0 || likes > 0 || comments > 0;
+}
+
 /**
- * Only reels with `outlier_score >= 1.5` earn the bright amber `X.Xx OUTLIER` badge and
- * amber footer highlight. Sub-1.5x (e.g. `0.4x`, `0.5x`, `1.2x`) or missing scores render
- * a neutral `TREND` pill and muted footer metric so underperformers are never mislabeled.
+ * Honest VideoRadar performance badges:
+ * - `>= 2.0x`: bright amber `X.Xx OUTLIER` badge and amber footer metric.
+ * - `1.2x–1.99x` with valid engagement: calm `TREND` pill and neutral footer metric.
+ * - `< 1.2x` (`0.2x`, `0.4x`, `0.6x`, `1.0x`, `1.1x`), missing score, or missing engagement:
+ *   no hype badge (`showBadge: false`, `label: ''`) and muted footer metric.
  */
 export function getVideoRadarOutlierBadgeState(
-  score: number | null | undefined
+  score: number | null | undefined,
+  engagement?: VideoRadarBadgeEngagementContext
 ): VideoRadarOutlierBadgeState {
   if (isTrueOutlierScore(score)) {
     return {
       isOutlier: true,
+      isTrend: false,
+      showBadge: true,
       label: `${formatOutlierMultiplier(score)} OUTLIER`,
       pillClass: 'bg-[#E89D3C] text-[#0B0E11]',
       footerValueClass: 'text-[#E89D3C]',
     };
   }
+  if (
+    typeof score === 'number' &&
+    Number.isFinite(score) &&
+    score >= TREND_BADGE_MIN_MULTIPLIER &&
+    hasValidBadgeEngagement(engagement)
+  ) {
+    return {
+      isOutlier: false,
+      isTrend: true,
+      showBadge: true,
+      label: 'TREND',
+      pillClass: 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]',
+      footerValueClass: 'text-[#8D99A6]',
+    };
+  }
   return {
     isOutlier: false,
-    label: 'TREND',
-    pillClass: 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]',
+    isTrend: false,
+    showBadge: false,
+    label: '',
+    pillClass: '',
     footerValueClass: 'text-[#8D99A6]',
   };
 }

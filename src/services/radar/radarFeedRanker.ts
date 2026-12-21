@@ -25,6 +25,12 @@ import {
   evaluateReelLanguageAndQuality,
 } from '../../../server/reelLanguageQualityFilter.ts';
 import {
+  extractTriageMetadataFromTags,
+  interleaveCreatorsWindow,
+  passesReadPathTriageFilter,
+} from '../../../server/videoRadarTriageService.ts';
+export { interleaveCreatorsWindow };
+import {
   normalizeLanguageCode,
   normalizeVideoRadarScope,
   resolveAndCacheDnaRadarPlan,
@@ -219,6 +225,7 @@ export interface StrictRadarFilterCriteria {
   postedWithinDays?: number;
   keyword?: string;
   targetClusters?: string[];
+  targetNichePillars?: string[];
   scope?: VideoRadarScope;
   languageCode?: string | null;
   targetLanguageLabel?: string | null;
@@ -309,6 +316,32 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       if (!langCheck.allowed && langCheck.category === 'off_language') {
         return false;
       }
+    }
+
+    // 0c. Universal read-path triage & cache-poisoning cleanup guard:
+    //     Immediately hides Hinglish/non-Latin disguised captions, IG-SEO/reach spam,
+    //     occult homonyms, and previously triaged `spam:true` / `rel:<65` rows without re-scraping.
+    const triageReadCheck = passesReadPathTriageFilter(
+      {
+        shortcode: row.shortcode,
+        username: row.creator_handle,
+        title: row.title,
+        caption: row.caption,
+        transcriptSnippet: row.transcript ?? null,
+        views: row.views,
+        likes: row.likes,
+        comments: row.comments,
+        search_tags: row.search_tags,
+      },
+      {
+        targetNichePillars: criteria.targetNichePillars,
+        targetLanguage:
+          targetLangCode && targetLangCode !== 'auto' ? targetLangCode : 'all',
+        strictNichePillarCheck: false,
+      }
+    );
+    if (!triageReadCheck.allowed) {
+      return false;
     }
 
     const viewsNum = typeof row.views === 'number' ? row.views : Number(row.views);
@@ -539,9 +572,11 @@ export interface RadarFeedRankerDependencies {
 }
 
 /**
- * Pure outlier ranking boost:
- * - Underperformers (`outlier_score < 1.0`) MUST receive `0` (never a positive boost like `+4.68`).
- * - True performers (`>= 1.0x`) scale logarithmically up to 42.
+ * Pure outlier ranking boost (relevance-first era):
+ * - Underperformers (`outlier_score < 1.0`) MUST receive `0` (never a positive boost).
+ * - True outliers (`>= 2.0x`) scale strongly up to `48`; mild performers (`1.0x–1.99x`) scale up to `18`.
+ * - Missing `outlier_score` fallback based on raw views is strictly capped low (`<= 8`)
+ *   so raw vanity views NEVER overpower relevance + true outlier multiplier + engagement completeness.
  */
 export function computeRadarOutlierBoost(
   outlierScore: number | null | undefined,
@@ -551,10 +586,13 @@ export function computeRadarOutlierBoost(
   const viewsNum = typeof views === 'number' ? views : Number(views);
   if (Number.isFinite(outlier) && outlier > 0) {
     if (outlier < 1.0) return 0;
-    return Math.min(42, Math.log10(outlier + 1) * 32);
+    if (outlier >= 2.0) {
+      return Math.min(48, Math.log10(outlier + 1) * 38);
+    }
+    return Math.min(18, Math.log10(outlier + 1) * 28);
   }
   if (Number.isFinite(viewsNum) && viewsNum >= V2_DISCOVERY_DEFAULT_MIN_VIEWS) {
-    return Math.min(26, Math.log10(viewsNum + 1) * 4.2);
+    return Math.min(8, Math.log10(viewsNum + 1) * 1.1);
   }
   return 0;
 }
@@ -767,6 +805,25 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const isAiVisionFormat = reel.format_source === 'ai_vision';
     const wasRecentCreator = Boolean(creator && recentCreatorSet.has(creator));
 
+    // Relevance-first triage score boost (persisted `rel:NN` or `niche_confidence * 100`)
+    const triageMeta = extractTriageMetadataFromTags(reel.search_tags);
+    const derivedRelevance =
+      triageMeta.relevanceScore !== null
+        ? triageMeta.relevanceScore
+        : typeof reel.niche_confidence === 'number' && Number.isFinite(reel.niche_confidence)
+          ? Math.round(
+              reel.niche_confidence <= 1
+                ? reel.niche_confidence * 100
+                : Math.min(100, reel.niche_confidence)
+            )
+          : null;
+    const relevanceRankBoost =
+      derivedRelevance === null
+        ? 0
+        : derivedRelevance >= 65
+          ? 12 + ((derivedRelevance - 65) / 35) * 36
+          : -40;
+
     // DNA cluster overlap boost
     const rowClusters = getRowClusters(reel);
     let overlapHits = 0;
@@ -775,8 +832,23 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     }
     const dnaClusterOverlapBoost = Math.min(36, overlapHits * 14);
 
-    // Outlier & performance boost (underperformers < 1.0x receive 0, never positive boost)
+    // Outlier & performance boost (underperformers < 1.0x receive 0; raw-view fallback capped low)
     const outlierBoost = computeRadarOutlierBoost(reel.outlier_score, reel.views);
+
+    // Engagement completeness boost / missing-ENG penalty:
+    // Ensures a 50K-view 6x niche outlier with valid ENG decisively outranks a 1.7M-view missing-ENG reel.
+    const engRate =
+      typeof reel.engagement_rate === 'number' && Number.isFinite(reel.engagement_rate)
+        ? reel.engagement_rate
+        : 0;
+    const likesCount =
+      typeof reel.likes === 'number' && Number.isFinite(reel.likes) ? reel.likes : 0;
+    const commentsCount =
+      typeof reel.comments === 'number' && Number.isFinite(reel.comments) ? reel.comments : 0;
+    const hasValidEngagement = engRate > 0 || likesCount > 0 || commentsCount > 0;
+    const engagementCompletenessBoost = hasValidEngagement
+      ? 14 + (engRate >= 2 ? Math.min(8, engRate * 1.2) : 0)
+      : -22;
 
     // Recency score (decays smoothly over 30 days)
     const postedTs = reel.posted_at ? Date.parse(reel.posted_at) : NaN;
@@ -808,8 +880,10 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const jitter = deterministicUnitJitter(sessionSeed, reel.shortcode) * 5.5;
 
     const baseScore =
+      relevanceRankBoost +
       dnaClusterOverlapBoost +
       outlierBoost +
+      engagementCompletenessBoost +
       recencyScore +
       aiVisionPriorityBoost +
       verifiedR2ThumbBoost -
@@ -1559,6 +1633,7 @@ async function executeServeVideoRadarV2Feed(
     postedWithinDays: params.postedWithinDays,
     keyword: params.keyword,
     targetClusters,
+    targetNichePillars: params.scope === 'adjacent_craft' ? [] : plan.nichePillars,
     scope: params.scope,
     languageCode: plan.targetLanguageCode,
     targetLanguageLabel: plan.targetLanguageLabel,

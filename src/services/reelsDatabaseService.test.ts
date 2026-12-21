@@ -414,9 +414,9 @@ describe('Fix 2 & Fix 4: Canonical niche_key matching + niche_trend outlier scor
     );
     assert.equal(feedRes.reels.length, 2);
 
-    // Null outlier formats as crisp "Trend" pill instead of "0.0x"
-    assert.equal(formatOutlierMultiplier(null), 'Trend');
-    assert.equal(formatOutlierMultiplier(0), 'Trend');
+    // Null/zero outlier formats cleanly as "—" instead of a fake "Trend" hype pill
+    assert.equal(formatOutlierMultiplier(null), '—');
+    assert.equal(formatOutlierMultiplier(0), '—');
     assert.equal(formatOutlierMultiplier(3.4), '3.4x');
   });
 });

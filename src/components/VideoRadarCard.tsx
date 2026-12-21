@@ -327,7 +327,11 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     );
 
     const safeThumb = activeThumbUrl && !thumbFailed ? activeThumbUrl : null;
-    const outlierBadge = getVideoRadarOutlierBadgeState(reel.outlier_score);
+    const outlierBadge = getVideoRadarOutlierBadgeState(reel.outlier_score, {
+      engagementRate: reel.engagement_rate,
+      likes: reel.likes,
+      comments: reel.comments,
+    });
     const instagramPermalink =
       reel.permalink || `https://www.instagram.com/reel/${reel.shortcode}/`;
 
@@ -692,14 +696,16 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
 
           {/* Full-Width Top Overlay Controls */}
           <div className="absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-2.5 pt-2.5 pointer-events-none">
-            {/* Top-left Outlier Badge + NEW Live Pull Badge */}
+            {/* Top-left Outlier / Trend Badge (hidden below 1.2x) + NEW Live Pull Badge */}
             <div className="flex flex-wrap items-center gap-1 min-w-0 pointer-events-auto">
-              <span
-                data-testid={`videoradar-outlier-badge-${reel.shortcode}`}
-                className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums max-w-full truncate shrink-0 md:shrink ${outlierBadge.pillClass}`}
-              >
-                {outlierBadge.label}
-              </span>
+              {outlierBadge.showBadge && outlierBadge.label && (
+                <span
+                  data-testid={`videoradar-outlier-badge-${reel.shortcode}`}
+                  className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums max-w-full truncate shrink-0 md:shrink ${outlierBadge.pillClass}`}
+                >
+                  {outlierBadge.label}
+                </span>
+              )}
               {isNew && (
                 <span
                   data-testid={`videoradar-new-badge-${reel.shortcode}`}
