@@ -641,6 +641,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const inFlightLoadMoreRef = useRef<Promise<void> | null>(null);
   const lastCompletedFeedRef = useRef<{ key: string; at: number } | null>(null);
   const isSentinelIntersectingRef = useRef<boolean>(false);
+  const shortPageAutoFillCountRef = useRef<number>(0);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const gridContainerRef = useRef<HTMLDivElement | null>(null);
   const failedThumbCodesRef = useRef<Set<string>>(new Set());
@@ -713,6 +714,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const resetAutoScrollGuard = useCallback(() => {
     clearScoutingPollTimer();
     consecutiveEmptyLoadMoreRef.current = 0;
+    shortPageAutoFillCountRef.current = 0;
     const fresh = createInitialAutoScrollGuardState();
     autoScrollGuardRef.current = fresh;
     setAutoScrollGuard(fresh);
@@ -1287,6 +1289,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (debouncedKeyword) qs.set('keyword', debouncedKeyword);
       if (selectedFormat !== 'all') {
         qs.set('format', selectedFormat);
+        qs.set('videoFormat', selectedFormat);
       }
       qs.set('sort', sortBy);
       qs.set('sortBy', sortBy);
@@ -1878,6 +1881,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     radarNicheLabel: radarStatus?.nicheLabel || '',
     defaultNicheLabel,
     minViews,
+    minOutlier,
+    minEngagement,
     postedWithinDays,
     debouncedKeyword,
     sortBy,
@@ -1905,6 +1910,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     radarNicheLabel: radarStatus?.nicheLabel || '',
     defaultNicheLabel,
     minViews,
+    minOutlier,
+    minEngagement,
     postedWithinDays,
     debouncedKeyword,
     sortBy,
@@ -1959,6 +1966,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             tab: ctx.activeTab,
             scope: ctx.radarScope,
             format: ctx.selectedFormat,
+            videoFormat: ctx.selectedFormat,
             profileId: ctx.activeProfileId || 'default',
             nicheSignature: ctx.activeNicheSignature || undefined,
             nicheLabel: effectiveNiche || undefined,
@@ -1978,6 +1986,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             batchSize: 12,
             sort: ctx.sortBy,
             minViews: parseNumericMinViews(ctx.minViews),
+            minOutlier:
+              Number.isFinite(Number(ctx.minOutlier)) && Number(ctx.minOutlier) > 0
+                ? Number(ctx.minOutlier)
+                : undefined,
+            minEngagement:
+              Number.isFinite(Number(ctx.minEngagement)) && Number(ctx.minEngagement) > 0
+                ? Number(ctx.minEngagement)
+                : undefined,
             postedWithinDays:
               ctx.postedWithinDays !== '' ? Number(ctx.postedWithinDays) : undefined,
             keyword: ctx.debouncedKeyword || undefined,
@@ -2302,6 +2318,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               body: JSON.stringify({
                 scope: targetScope,
                 format: selectedFormat,
+                videoFormat: selectedFormat,
                 profileId: activeProfileId || 'default',
                 nicheSignature: activeNicheSignature || undefined,
                 nicheLabel: effectiveNiche || undefined,
@@ -2318,6 +2335,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 tunedEnabled: effectiveTuned,
                 memoryEnabled: effectiveTuned,
                 minViews: parseNumericMinViews(minViews),
+                minOutlier:
+                  Number.isFinite(Number(minOutlier)) && Number(minOutlier) > 0
+                    ? Number(minOutlier)
+                    : undefined,
+                minEngagement:
+                  Number.isFinite(Number(minEngagement)) && Number(minEngagement) > 0
+                    ? Number(minEngagement)
+                    : undefined,
                 postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
                 keyword: debouncedKeyword || undefined,
                 sort: sortBy,
@@ -3572,37 +3597,20 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       autoScrollGuardRef.current = next;
       setAutoScrollGuard(next);
 
-      if (!params.hasMore) {
-        if (!params.manualTrigger && !params.caughtUpReason && !isFreePlanTier) {
-          const fallbackGuard: AutoScrollGuardState = {
-            ...next,
-            autoScrollPaused: true,
-            isScoutingMore: false,
-            showPullFreshButton: false,
-            caughtUpMessage:
-              'All caught up for now — try widening filters or check back shortly',
-          };
-          autoScrollGuardRef.current = fallbackGuard;
-          setAutoScrollGuard(fallbackGuard);
-          setCanFetchMoreLive(false);
-        } else {
-          setCanFetchMoreLive(false);
-        }
-      } else if (
-        next.showPullFreshButton &&
-        !isFreePlanTier &&
-        activeTab === 'all' &&
-        activeMode === 'feed'
-      ) {
-        const calmPauseGuard: AutoScrollGuardState = {
+      if (!params.hasMore || next.autoScrollPaused) {
+        const pausedGuard: AutoScrollGuardState = {
           ...next,
-          showPullFreshButton: false,
+          autoScrollPaused: true,
+          isScoutingMore: false,
+          showPullFreshButton: !isFreePlanTier,
           caughtUpMessage:
             (typeof params.caughtUpReason === 'string' && params.caughtUpReason.trim()) ||
+            next.caughtUpMessage ||
             'All caught up for now — try widening filters or check back shortly',
         };
-        autoScrollGuardRef.current = calmPauseGuard;
-        setAutoScrollGuard(calmPauseGuard);
+        autoScrollGuardRef.current = pausedGuard;
+        setAutoScrollGuard(pausedGuard);
+        setCanFetchMoreLive(false);
       }
 
       if (scheduleRecheckAfterMs !== null) {
@@ -3889,13 +3897,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 typeof document !== 'undefined'
                   ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
                   : null;
-              const currentScrollTop = scrollEl ? scrollEl.scrollTop : window.scrollY;
               const sentinelEl = loadMoreSentinelRef.current;
               const sentinelDist = sentinelEl
                 ? sentinelEl.getBoundingClientRect().top -
                   (scrollEl ? scrollEl.getBoundingClientRect().bottom : window.innerHeight)
                 : Infinity;
-              if (currentScrollTop > 40 && sentinelDist <= 1400) {
+              if (sentinelDist <= 1400 || reelsRef.current.length < 12) {
                 finalResult = await prefetchCtrl.attachOrLoadNext();
               } else {
                 setCanFetchMoreLive(true);
@@ -3911,12 +3918,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 clearScoutingPollTimer();
                 setCanFetchMoreLive(false);
               } else if (netNewAdded > 0) {
+                const stillHasMore =
+                  Boolean(finalResult.hasMore) ||
+                  countMatchingUnseenInDeck(activeDeckKeyRef.current, getCurrentDeckFilters(), {
+                    excludeShortcodes: reelsRef.current.map((r) => r.shortcode),
+                  }) > 0;
                 applyFeedLoadMoreGuard({
                   netNewAddedCount: netNewAdded,
-                  scoutingInProgress: false,
-                  hasMore: true,
+                  scoutingInProgress: Boolean(finalResult.scoutingInProgress),
+                  hasMore: stillHasMore,
                   manualTrigger: Boolean(opts?.manual || opts?.freshPull),
-                  caughtUpReason: null,
+                  caughtUpReason: stillHasMore
+                    ? null
+                    : finalResult.filterEmptyReason || finalResult.warning || null,
                   expectedFeedReqId: expectedReqId,
                 });
               } else {
@@ -4043,6 +4057,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           tab: activeTab,
           scope: loadMoreScope,
           format: selectedFormat,
+          videoFormat: selectedFormat,
           profileId: activeProfileId || 'default',
           nicheSignature: activeNicheSignature || undefined,
           nicheLabel: effectiveNiche || undefined,
@@ -4063,6 +4078,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           batchSize: 12,
           sort: sortBy,
           minViews: effectiveDiscoveryMinViews,
+          minOutlier:
+            Number.isFinite(Number(minOutlier)) && Number(minOutlier) > 0
+              ? Number(minOutlier)
+              : undefined,
+          minEngagement:
+            Number.isFinite(Number(minEngagement)) && Number(minEngagement) > 0
+              ? Number(minEngagement)
+              : undefined,
           postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
           keyword: debouncedKeyword || undefined,
           excludeIds,
@@ -5520,7 +5543,40 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     const scrollTarget: HTMLElement | Window = effectiveRoot || window;
     scrollTarget.addEventListener('scroll', handleScrollProximity, { passive: true });
 
+    // Bounded short-page / already-visible-sentinel continuation (max 2 auto-fills per filter/user action):
+    // Prevents short filtered feeds (e.g. 4 videos where the footer is already on-screen with no scroll room)
+    // from stalling when `hasMore` is true.
+    let shortPageAutoFillTimer: number | null = null;
+    if (
+      activeMode === 'feed' &&
+      reels.length > 0 &&
+      shortPageAutoFillCountRef.current < 2
+    ) {
+      const rect = sentinel.getBoundingClientRect();
+      const viewportBottom = effectiveRoot
+        ? effectiveRoot.getBoundingClientRect().bottom
+        : window.innerHeight;
+      const sentinelAlreadyNearViewport = rect.top - viewportBottom <= sentinelMarginPx;
+      if (sentinelAlreadyNearViewport || reels.length < 12) {
+        shortPageAutoFillTimer = window.setTimeout(() => {
+          shortPageAutoFillTimer = null;
+          if (shortPageAutoFillCountRef.current >= 2) return;
+          const liveRect = sentinel.getBoundingClientRect();
+          const liveBottom = effectiveRoot
+            ? effectiveRoot.getBoundingClientRect().bottom
+            : window.innerHeight;
+          if (liveRect.top - liveBottom <= sentinelMarginPx || reelsRef.current.length < 12) {
+            shortPageAutoFillCountRef.current += 1;
+            tryAutoLoadMore();
+          }
+        }, 180);
+      }
+    }
+
     return () => {
+      if (shortPageAutoFillTimer !== null) {
+        window.clearTimeout(shortPageAutoFillTimer);
+      }
       observer.disconnect();
       scrollTarget.removeEventListener('scroll', handleScrollProximity);
     };
@@ -5844,6 +5900,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       scopeCoordinatorRef.current.invalidateAll();
       isLoadingMoreRef.current = false;
       setIsLoadingMore(false);
+      resetAutoScrollGuard();
       setPlayingReelId(null);
 
       if (activeMode === 'search' && activeSearchQuery) {
@@ -5905,6 +5962,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setFilterEmptyReason(null);
     setEmptyReason(null);
     setBatchEnterDelays({});
+    isLoadingMoreRef.current = false;
+    setIsLoadingMore(false);
+    resetAutoScrollGuard();
+    setCanFetchMoreLive(activeTab !== 'vault');
     setIsLoadingInitial(true);
     activeScopeRef.current = defaults.radarScope;
     setRadarScope(defaults.radarScope);
@@ -6153,6 +6214,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const requestBody = {
         scope: batchScope,
         format: selectedFormat,
+        videoFormat: selectedFormat,
         profileId: activeProfileId || 'default',
         nicheSignature: activeNicheSignature || undefined,
         nicheLabel: effectiveNiche,
@@ -6171,6 +6233,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         page: requestPage,
         batchSize: 12,
         minViews: effectiveMinViews,
+        minOutlier:
+          Number.isFinite(Number(minOutlier)) && Number(minOutlier) > 0
+            ? Number(minOutlier)
+            : undefined,
+        minEngagement:
+          Number.isFinite(Number(minEngagement)) && Number(minEngagement) > 0
+            ? Number(minEngagement)
+            : undefined,
         postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
         keyword: debouncedKeyword || undefined,
         sort: sortBy,
@@ -8723,11 +8793,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             <footer
               ref={loadMoreSentinelRef}
               data-testid="videoradar-infinite-scroll-sentinel"
-              className={`min-h-12 pt-4 flex flex-wrap items-center justify-center gap-3 text-center [overflow-anchor:none] ${
-                enableMobileCardSnap
-                  ? 'pb-[calc(112px+env(safe-area-inset-bottom))] md:pb-6'
-                  : 'pb-20 md:pb-6'
-              }`}
+              className="min-h-12 pt-4 pb-[calc(132px+env(safe-area-inset-bottom))] md:pb-8 flex flex-col items-center justify-center gap-3 text-center [overflow-anchor:none]"
             >
               {isRadarLockedForFree && activeTab === 'all' && !isSearchActive ? (
                 <div
@@ -8816,7 +8882,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </div>
               ) : hasMoreWindowed ||
                 (activeMode === 'search' ? hasMoreSearch : hasMoreLocal || canFetchMoreLive) ? (
-                <>
+                <div className="flex flex-col items-center justify-center gap-2.5 w-full max-w-2xl px-2">
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {activeMode === 'search'
                       ? searchEmptyNeedsClick
@@ -8824,35 +8890,130 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Live Instagram waterfall active`
                       : hasMoreLocal
                         ? `Showing ${filteredReels.length} of ${totalMatching || reels.length} ${totalMatching === 1 || (totalMatching === 0 && reels.length === 1) ? 'video' : 'videos'}`
-                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Scrolling loads next batch automatically`}
+                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Scroll or tap below to load next batch`}
                   </span>
-                  {activeMode === 'search' && (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
                       data-testid="videoradar-load-more-btn"
                       onClick={() => {
-                        void loadMore({ manual: true });
+                        shortPageAutoFillCountRef.current = 0;
+                        void loadMore({ manual: activeMode === 'search' });
                       }}
-                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border px-3.5 py-1.5 font-body text-[12px] font-medium transition-colors cursor-pointer ${
-                        searchEmptyNeedsClick
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border px-4 py-2 font-body text-[12px] font-semibold transition-colors cursor-pointer ${
+                        activeMode === 'search' && searchEmptyNeedsClick
                           ? 'border-[#E89D3C] bg-[#123138] text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11]'
-                          : 'border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] text-[#E89D3C]'
+                          : 'border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] text-[#F3F5F7] hover:text-[#E89D3C]'
                       }`}
                     >
-                      Pull Next Batch from Instagram
+                      <span>
+                        {activeMode === 'search'
+                          ? 'Pull Next Batch from Instagram'
+                          : 'Load More Videos'}
+                      </span>
                     </button>
-                  )}
-                </>
+                    {activeTab !== 'vault' &&
+                      activeMode === 'feed' &&
+                      hasActiveFilters &&
+                      filteredReels.length < 12 && (
+                        <>
+                          {isRadarLockedForFree ? (
+                            <button
+                              type="button"
+                              data-testid="videoradar-footer-unlock-starter-btn"
+                              onClick={openStarterRadarUpgrade}
+                              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#F59E0B]/55 bg-[#1C140A] hover:bg-[#F59E0B]/15 px-4 py-2 font-body text-[12px] font-semibold text-[#FDE68A] transition-colors cursor-pointer"
+                            >
+                              <Lock className="h-3.5 w-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
+                              <span>Unlock Fresh Pulls (Starter)</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid="videoradar-footer-pull-fresh-btn"
+                              onClick={() => void handleBatchNewVideos()}
+                              disabled={isBatchingMore}
+                              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] bg-[#E89D3C] hover:opacity-90 disabled:opacity-60 px-4 py-2 font-body text-[12px] font-semibold text-[#0B0E11] transition-colors cursor-pointer"
+                            >
+                              {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+                              <span>Pull Fresh for This Filter (3 cr)</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            data-testid="videoradar-footer-clear-filters-btn"
+                            onClick={handleResetFilters}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#222B35] bg-[#0B0E11] hover:border-[#1D4D57] px-4 py-2 font-body text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] transition-colors cursor-pointer"
+                          >
+                            <span>Clear Filters</span>
+                          </button>
+                        </>
+                      )}
+                  </div>
+                </div>
               ) : (
                 <div
                   data-testid="videoradar-caught-up-footer"
-                  className="inline-flex flex-wrap items-center justify-center gap-3"
+                  className="flex flex-col items-center justify-center gap-2.5 w-full max-w-2xl px-2"
                 >
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
-                    {autoScrollGuard.caughtUpMessage
-                      ? `${autoScrollGuard.caughtUpMessage} · Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'}`
-                      : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · All caught up for now`}
+                    {hasActiveFilters
+                      ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached matches for this filter`
+                      : autoScrollGuard.caughtUpMessage
+                        ? `${autoScrollGuard.caughtUpMessage} · Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'}`
+                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · All caught up for now`}
                   </span>
+                  {activeTab !== 'vault' && activeMode === 'feed' && (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {isRadarLockedForFree ? (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-unlock-starter-btn"
+                          onClick={openStarterRadarUpgrade}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#F59E0B]/55 bg-[#1C140A] hover:bg-[#F59E0B]/15 px-4 py-2 font-body text-[12px] font-semibold text-[#FDE68A] transition-colors cursor-pointer"
+                        >
+                          <Lock className="h-3.5 w-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
+                          <span>Unlock Fresh Pulls (Starter)</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-pull-fresh-btn"
+                          onClick={() => void handleBatchNewVideos()}
+                          disabled={isBatchingMore}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] bg-[#E89D3C] hover:opacity-90 disabled:opacity-60 px-4 py-2 font-body text-[12px] font-semibold text-[#0B0E11] transition-colors cursor-pointer"
+                        >
+                          {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+                          <span>
+                            {hasActiveFilters
+                              ? 'Pull Fresh for This Filter (3 cr)'
+                              : 'Pull Fresh Videos (3 cr)'}
+                          </span>
+                        </button>
+                      )}
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-clear-filters-btn"
+                          onClick={handleResetFilters}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] px-4 py-2 font-body text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] transition-colors cursor-pointer"
+                        >
+                          <span>Clear Filters</span>
+                        </button>
+                      )}
+                      {(unshownUnseenDeckCount > 0 || unseenDeckCount > 0) && (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-shuffle-unseen-btn"
+                          onClick={handleShuffleUnseen}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] px-4 py-2 font-body text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+                        >
+                          <Shuffle className="h-3.5 w-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                          <span>Shuffle Unseen (0 cr)</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </footer>

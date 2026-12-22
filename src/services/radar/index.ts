@@ -105,6 +105,7 @@ export {
   computeRadarOutlierBoost,
   expandTargetClustersForQuery,
   MAX_SQL_EXCLUDE_SHORTCODES,
+  queryIndexedRadarCandidates,
   rankAndComposeHybridBatch,
   sanitizeReelForClient,
   serveVideoRadarV2Feed,

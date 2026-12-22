@@ -12,9 +12,18 @@ import {
 } from '../../../server/scrapeCreatorsPool.ts';
 import {
   AllIgProvidersExhaustedError,
+  createSupabaseCreatorPkHooks,
   hasNonScIgProviderConfigured,
+  heraScrapeAdapter,
+  igGetSimilarCreators,
   IgProviderError,
+  isNumericPkString,
   routeLegacyInstagramPath,
+  seedHeraScrapeUserIdCache,
+  toCleanIdString,
+  type IgProviderCallOptions,
+  type NormalizedIgPage,
+  type NormalizedIgSearchUser,
 } from '../../../server/services/igProviders/index.ts';
 import {
   evaluateReelLanguageAndQuality,
@@ -46,13 +55,16 @@ import {
   computeMedianViews,
   computeOutlierScore,
   deriveHumanReadableReelTitle,
-  enqueueReelsForBackgroundR2Mirror,
   getEphemeralMediaUrls,
   getSupabaseAdminClient,
+  mergeCreatorRow,
+  mergeReelRow,
   normalizeInstagramHandle,
   parseScrapeCreatorsPopularSearchPayload,
   parseScrapeCreatorsUserReelsPayload,
   rememberEphemeralMediaUrls,
+  sanitizeGlobalReelRowForDb,
+  type GlobalCreatorRow,
   type GlobalReelRow,
   type ParsedScrapeCreatorsReel,
 } from '../reelsDatabaseService.ts';
@@ -1175,10 +1187,11 @@ export function filterAndNormalizeScoutedReel(params: {
   return { accepted: true, row };
 }
 
-async function upsertScoutedCreators(
+export async function upsertScoutedCreators(
   supabase: SupabaseClient | null,
   creators: Array<{
     handle: string;
+    creatorPk?: string | null;
     fullName?: string | null;
     followersCount?: number;
     medianViews?: number;
@@ -1195,24 +1208,72 @@ async function upsertScoutedCreators(
   for (const c of creators) {
     const h = normalizeInstagramHandle(c.handle);
     if (!h) continue;
-    if (!deduped.has(h)) deduped.set(h, { ...c, handle: h });
+    const prev = deduped.get(h);
+    if (!prev) {
+      deduped.set(h, { ...c, handle: h });
+    } else {
+      deduped.set(h, {
+        ...prev,
+        creatorPk: c.creatorPk || prev.creatorPk,
+        fullName: c.fullName || prev.fullName,
+        followersCount: Math.max(prev.followersCount || 0, c.followersCount || 0),
+        medianViews: Math.max(prev.medianViews || 0, c.medianViews || 0),
+        nicheClusters: Array.from(new Set([...prev.nicheClusters, ...c.nicheClusters])),
+        archetypes: Array.from(new Set([...prev.archetypes, ...c.archetypes])),
+        pulledReelsNow: Boolean(prev.pulledReelsNow || c.pulledReelsNow),
+      });
+    }
   }
 
-  let payload: Array<Record<string, unknown>> = Array.from(deduped.values()).map((c) => ({
-    handle: c.handle,
-    full_name: c.fullName || null,
-    followers_count: Math.max(0, Math.round(c.followersCount || 0)),
-    median_views: Math.max(0, Math.round(c.medianViews || 0)),
-    niche_tags: c.nicheClusters,
-    niche_clusters: c.nicheClusters,
-    dna_archetypes: c.archetypes,
-    language: c.language,
-    creator_quality_score: 0.8,
-    ...(c.pulledReelsNow ? { last_reels_pulled_at: nowIso, last_synced_at: nowIso } : {}),
-    updated_at: nowIso,
-  }));
+  const handles = Array.from(deduped.keys());
+  let existingRaw: unknown[] = [];
+  if (handles.length > 0) {
+    try {
+      const table = supabase.from('global_creators');
+      const sel = typeof table.select === 'function' ? table.select('*') : null;
+      if (sel && typeof sel.in === 'function') {
+        const res = await sel.in('handle', handles);
+        if (Array.isArray(res?.data)) {
+          existingRaw = res.data;
+        }
+      }
+    } catch {
+      existingRaw = [];
+    }
+  }
+  const existingMap = new Map<string, GlobalCreatorRow>(
+    (existingRaw as GlobalCreatorRow[]).map((row) => [row.handle, row])
+  );
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  let payload: Array<Record<string, unknown>> = Array.from(deduped.values()).map((c) => {
+    const existing = existingMap.get(c.handle);
+    const merged = mergeCreatorRow(
+      existing,
+      {
+        handle: c.handle,
+        full_name: c.fullName || null,
+        followers_count: Math.max(0, Math.round(c.followersCount || 0)),
+        median_views: Math.max(0, Math.round(c.medianViews || 0)),
+        ...(c.creatorPk && isNumericPkString(c.creatorPk) ? { creator_pk: c.creatorPk } : {}),
+        niche_tags: c.nicheClusters,
+        niche_clusters: c.nicheClusters,
+        dna_archetypes: c.archetypes,
+        language: c.language,
+        ...(c.pulledReelsNow ? { last_reels_pulled_at: nowIso, last_synced_at: nowIso } : {}),
+        updated_at: nowIso,
+      },
+      { nowIso }
+    );
+    const clean: Record<string, unknown> = {
+      ...(merged as unknown as Record<string, unknown>),
+      creator_quality_score: 0.8,
+    };
+    delete clean.creator_pk; // Stored inside niche_tags (`ig_pk:<digits>`)
+    delete clean.is_tracked;
+    return clean;
+  });
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
     const { error } = await supabase
       .from('global_creators')
       .upsert(payload, { onConflict: 'handle' });
@@ -1279,7 +1340,7 @@ async function markCreatorsPulledInDb(
   }
 }
 
-async function bulkUpsertScoutedReels(
+export async function bulkUpsertScoutedReels(
   supabase: SupabaseClient | null,
   reels: RadarScoutReelRow[]
 ): Promise<void> {
@@ -1291,53 +1352,78 @@ async function bulkUpsertScoutedReels(
     if (code && !byCode.has(code)) byCode.set(code, r);
   }
 
+  const codes = Array.from(byCode.keys());
+  let existingRaw: unknown[] = [];
+  if (codes.length > 0) {
+    try {
+      const table = supabase.from('global_reels');
+      const sel = typeof table.select === 'function' ? table.select('*') : null;
+      if (sel && typeof sel.in === 'function') {
+        const res = await sel.in('shortcode', codes);
+        if (Array.isArray(res?.data)) {
+          existingRaw = res.data;
+        }
+      }
+    } catch {
+      existingRaw = [];
+    }
+  }
+  const existingMap = new Map<string, GlobalReelRow>(
+    (existingRaw as GlobalReelRow[]).map((row) => [row.shortcode, row])
+  );
+
   let payload: Array<Record<string, unknown>> = Array.from(byCode.values()).map((r) => {
-    const rec: Record<string, unknown> = {
-      shortcode: r.shortcode,
-      permalink: r.permalink,
-      creator_handle: r.creator_handle,
-      title: r.title,
-      caption: r.caption,
-      thumb_r2_url: r.thumb_r2_url,
-      video_r2_url: r.video_r2_url,
-      video_cached: Boolean(r.video_cached),
-      media_unavailable: false,
-      views: r.views,
-      likes: r.likes,
-      comments: r.comments,
-      outlier_score: r.outlier_score,
-      outlier_basis: r.outlier_basis || 'niche',
-      source_type: r.source_type || 'niche_trend',
-      engagement_rate: r.engagement_rate,
-      posted_at: r.posted_at,
-      last_stats_refresh_at: r.last_stats_refresh_at,
-      niche_tags: r.niche_tags || r.niche_clusters || [],
-      niche_clusters: r.niche_clusters || r.niche_tags || [],
-      trend_keywords: r.trend_keywords || [],
-      search_tags: r.search_tags || [],
-      video_format: r.video_format || 'unclassified',
-      video_format_secondary: r.video_format_secondary || null,
-      format_source: r.format_source || 'heuristic',
-      format_confidence: typeof r.format_confidence === 'number' ? r.format_confidence : 0.2,
-      ...(r.verified_niche !== undefined ? { verified_niche: r.verified_niche } : {}),
-      ...(typeof r.niche_confidence === 'number' ? { niche_confidence: r.niche_confidence } : {}),
-      is_shock_or_graphic: Boolean(r.is_shock_or_graphic),
-      ...(typeof r.duration_sec === 'number' ? { duration_sec: r.duration_sec } : {}),
-      ...(r.audio_id ? { audio_id: r.audio_id } : {}),
-      ...(r.audio_title ? { audio_title: r.audio_title } : {}),
-      ...(r.audio_artist ? { audio_artist: r.audio_artist } : {}),
-      ...(typeof r.audio_is_original === 'boolean'
-        ? { audio_is_original: r.audio_is_original }
-        : {}),
-      language: r.language || 'en',
-      scout_channel: r.scout_channel || 'open_discovery',
-      is_low_craft: Boolean(r.is_low_craft),
-      updated_at: r.updated_at || new Date().toISOString(),
-    };
-    return rec;
+    const nowIso = r.updated_at || new Date().toISOString();
+    const merged = mergeReelRow(
+      existingMap.get(r.shortcode.trim()),
+      {
+        shortcode: r.shortcode,
+        permalink: r.permalink,
+        creator_handle: r.creator_handle,
+        title: r.title,
+        caption: r.caption,
+        thumb_r2_url: r.thumb_r2_url,
+        video_r2_url: r.video_r2_url,
+        video_cached: Boolean(r.video_cached),
+        media_unavailable: false,
+        views: r.views,
+        likes: r.likes,
+        comments: r.comments,
+        outlier_score: r.outlier_score,
+        outlier_basis: r.outlier_basis || 'niche',
+        source_type: r.source_type || 'niche_trend',
+        engagement_rate: r.engagement_rate,
+        posted_at: r.posted_at,
+        last_stats_refresh_at: r.last_stats_refresh_at,
+        niche_tags: r.niche_tags || r.niche_clusters || [],
+        niche_clusters: r.niche_clusters || r.niche_tags || [],
+        trend_keywords: r.trend_keywords || [],
+        search_tags: r.search_tags || [],
+        video_format: r.video_format || 'unclassified',
+        video_format_secondary: r.video_format_secondary || null,
+        format_source: r.format_source || 'heuristic',
+        format_confidence: typeof r.format_confidence === 'number' ? r.format_confidence : 0.2,
+        ...(r.verified_niche !== undefined ? { verified_niche: r.verified_niche } : {}),
+        ...(typeof r.niche_confidence === 'number' ? { niche_confidence: r.niche_confidence } : {}),
+        is_shock_or_graphic: Boolean(r.is_shock_or_graphic),
+        ...(typeof r.duration_sec === 'number' ? { duration_sec: r.duration_sec } : {}),
+        ...(r.audio_id ? { audio_id: r.audio_id } : {}),
+        ...(r.audio_title ? { audio_title: r.audio_title } : {}),
+        ...(r.audio_artist ? { audio_artist: r.audio_artist } : {}),
+        ...(typeof r.audio_is_original === 'boolean'
+          ? { audio_is_original: r.audio_is_original }
+          : {}),
+        language: r.language || 'en',
+        scout_channel: r.scout_channel || 'open_discovery',
+        is_low_craft: Boolean(r.is_low_craft),
+        updated_at: nowIso,
+      },
+      { nowIso }
+    );
+    return sanitizeGlobalReelRowForDb(merged as unknown as Record<string, unknown>);
   });
 
-  for (let attempt = 0; attempt < 6; attempt += 1) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     const { error } = await supabase
       .from('global_reels')
       .upsert(payload, { onConflict: 'shortcode' });
@@ -1360,6 +1446,122 @@ async function bulkUpsertScoutedReels(
     }
     payload = stripped;
   }
+}
+
+/**
+ * Path 4 Snowballing: fetches similar creators via Herascrape (`getSimilarCreators`) for
+ * a verified niche creator and persists public, on-niche, target-language accounts + numeric
+ * `pk` (`ig_pk:<digits>`) into `global_creators` so future scouting cycles pull them for free.
+ */
+export async function persistSimilarCreatorsFromHerascrape(params: {
+  seedHandleOrPk: string;
+  targetClusters: string[];
+  targetLanguageLabel?: string;
+  targetLanguageCode?: string;
+  archetypes?: string[];
+  supabase?: SupabaseClient | null;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+  getSimilarCreatorsImpl?: (
+    userIdOrUsername: string,
+    opts?: IgProviderCallOptions
+  ) => Promise<NormalizedIgPage<NormalizedIgSearchUser>>;
+  nowIso?: string;
+}): Promise<{ discoveredCount: number; persistedHandles: string[] }> {
+  const supabase = params.supabase !== undefined ? params.supabase : getSupabaseAdminClient(params.env);
+  if (!supabase) return { discoveredCount: 0, persistedHandles: [] };
+  if (!params.getSimilarCreatorsImpl && !heraScrapeAdapter.isConfigured(params.env)) {
+    return { discoveredCount: 0, persistedHandles: [] };
+  }
+
+  const seed = String(params.seedHandleOrPk || '').trim();
+  if (!seed) return { discoveredCount: 0, persistedHandles: [] };
+
+  const callOpts: IgProviderCallOptions = {
+    env: params.env,
+    fetchImpl: params.fetchImpl,
+    signal: params.signal,
+    ...createSupabaseCreatorPkHooks(supabase),
+  };
+
+  let page: NormalizedIgPage<NormalizedIgSearchUser>;
+  try {
+    page = params.getSimilarCreatorsImpl
+      ? await params.getSimilarCreatorsImpl(seed, callOpts)
+      : await igGetSimilarCreators(seed, callOpts);
+  } catch {
+    return { discoveredCount: 0, persistedHandles: [] };
+  }
+
+  const targetLanguageLabel = params.targetLanguageLabel || 'English';
+  const targetLanguageCode = params.targetLanguageCode || 'en';
+  const nowIso = params.nowIso || new Date().toISOString();
+  const toPersist: Array<{
+    handle: string;
+    creatorPk?: string | null;
+    fullName?: string | null;
+    followersCount?: number;
+    nicheClusters: string[];
+    archetypes: string[];
+    language: string;
+    pulledReelsNow?: boolean;
+  }> = [];
+
+  for (const user of page.items || []) {
+    if (user.isPrivate) continue;
+    const handle = normalizeInstagramHandle(user.username);
+    if (!handle) continue;
+    const fullName = user.fullName?.trim() || null;
+    const quality = evaluateReelLanguageAndQuality(
+      {
+        caption: fullName || handle,
+        creatorHandle: handle,
+        creatorName: fullName,
+      },
+      targetLanguageLabel,
+      { requireNarrativeSubstance: false }
+    );
+    if (!quality.allowed) continue;
+    if (
+      params.targetClusters.length > 0 &&
+      isDomainMismatchForClusters(
+        {
+          title: fullName,
+          caption: fullName,
+          creator_handle: handle,
+        },
+        params.targetClusters
+      )
+    ) {
+      continue;
+    }
+
+    const cleanPk = isNumericPkString(user.userId) ? user.userId : null;
+    if (cleanPk) {
+      seedHeraScrapeUserIdCache(handle, cleanPk);
+    }
+    toPersist.push({
+      handle,
+      creatorPk: cleanPk,
+      fullName,
+      followersCount: user.followersCount || 0,
+      nicheClusters: params.targetClusters,
+      archetypes: params.archetypes || [],
+      language: targetLanguageCode,
+      pulledReelsNow: false,
+    });
+    if (toPersist.length >= 12) break;
+  }
+
+  if (toPersist.length > 0) {
+    await upsertScoutedCreators(supabase, toPersist, nowIso);
+  }
+
+  return {
+    discoveredCount: page.items?.length ?? 0,
+    persistedHandles: toPersist.map((c) => c.handle),
+  };
 }
 
 /**
@@ -1756,6 +1958,7 @@ function extractHandlesFromProfileSearch(
   targetLanguageLabel = 'English'
 ): Array<{
   handle: string;
+  userId: string | null;
   fullName: string | null;
   bio: string;
   followersCount: number;
@@ -1774,6 +1977,7 @@ function extractHandlesFromProfileSearch(
 
   const out: Array<{
     handle: string;
+    userId: string | null;
     fullName: string | null;
     bio: string;
     followersCount: number;
@@ -1787,6 +1991,8 @@ function extractHandlesFromProfileSearch(
       String(u.username || u.handle || '')
     );
     if (!handle) continue;
+    const rawUserId = toCleanIdString(u.pk ?? u.id ?? u.user_id);
+    const userId = isNumericPkString(rawUserId) ? rawUserId : null;
     const fullName = typeof u.full_name === 'string' ? u.full_name.trim() : null;
     const bio = typeof u.biography === 'string' ? u.biography.trim() : '';
     const quality = evaluateReelLanguageAndQuality(
@@ -1816,8 +2022,12 @@ function extractHandlesFromProfileSearch(
     }
 
     const followers = Number(u.follower_count ?? u.followers_count ?? 0);
+    if (userId) {
+      seedHeraScrapeUserIdCache(handle, userId);
+    }
     out.push({
       handle,
+      userId,
       fullName,
       bio,
       followersCount: Number.isFinite(followers) ? followers : 0,
@@ -2088,6 +2298,7 @@ async function executeHybridRadarScoutInner(params: {
     string,
     {
       handle: string;
+      creatorPk?: string | null;
       fullName?: string | null;
       followersCount?: number;
       medianViews?: number;
@@ -2112,6 +2323,21 @@ async function executeHybridRadarScoutInner(params: {
     for (const parsed of parsedList) {
       const code = String(parsed.shortcode || '').trim();
       if (!code) continue;
+      if (parsed.creatorUserId && isNumericPkString(parsed.creatorUserId)) {
+        const cleanH = normalizeInstagramHandle(parsed.creatorHandle);
+        if (cleanH) {
+          seedHeraScrapeUserIdCache(cleanH, parsed.creatorUserId);
+          const prevMeta = candidateCreatorMeta.get(cleanH);
+          candidateCreatorMeta.set(cleanH, {
+            handle: cleanH,
+            fullName: prevMeta?.fullName ?? parsed.creatorFullName ?? null,
+            followersCount: prevMeta?.followersCount,
+            medianViews: prevMeta?.medianViews,
+            pulledReelsNow: prevMeta?.pulledReelsNow,
+            creatorPk: parsed.creatorUserId,
+          });
+        }
+      }
       if (seenCodesInRun.has(code)) {
         dedupedSkipped += 1;
         continue;
@@ -2463,8 +2689,12 @@ async function executeHybridRadarScoutInner(params: {
                 median
               );
               if (acceptedReels.length > 0) {
+                const prevMeta = candidateCreatorMeta.get(normHandle);
                 candidateCreatorMeta.set(normHandle, {
                   handle: normHandle,
+                  creatorPk: prevMeta?.creatorPk ?? null,
+                  fullName: prevMeta?.fullName ?? null,
+                  followersCount: prevMeta?.followersCount,
                   medianViews: median,
                   pulledReelsNow: true,
                 });
@@ -2568,9 +2798,12 @@ async function executeHybridRadarScoutInner(params: {
                     median
                   );
                   if (acceptedReels.length > 0) {
-                    candidateCreatorMeta.set(normalizeInstagramHandle(lead.handle), {
+                    const normLeadMeta = normalizeInstagramHandle(lead.handle);
+                    const prevMeta = candidateCreatorMeta.get(normLeadMeta);
+                    candidateCreatorMeta.set(normLeadMeta, {
                       handle: lead.handle,
-                      fullName: lead.fullName,
+                      creatorPk: lead.userId || prevMeta?.creatorPk || null,
+                      fullName: lead.fullName || prevMeta?.fullName,
                       followersCount: lead.followersCount,
                       medianViews: median,
                       pulledReelsNow: true,
@@ -2791,22 +3024,49 @@ async function executeHybridRadarScoutInner(params: {
 
       // ONLY stamp verified target-niche creators into `global_creators` under `targetClusters`
       if (verifiedCreatorHandles.size > 0 && scope === 'my_niche') {
-        const creatorsToUpsert = Array.from(verifiedCreatorHandles)
-          .slice(0, 12)
-          .map((handle) => {
-            const meta = candidateCreatorMeta.get(handle);
-            return {
-              handle,
-              fullName: meta?.fullName ?? null,
-              followersCount: meta?.followersCount,
-              medianViews: meta?.medianViews,
-              nicheClusters: targetClusters,
-              archetypes: plan.archetypes,
-              language: plan.targetLanguageCode,
-              pulledReelsNow: Boolean(meta?.pulledReelsNow || executedHandlesInWave.has(handle)),
-            };
-          });
+        const verifiedList = Array.from(verifiedCreatorHandles).slice(0, 12);
+        const creatorsToUpsert = verifiedList.map((handle) => {
+          const meta = candidateCreatorMeta.get(handle);
+          return {
+            handle,
+            creatorPk: meta?.creatorPk ?? null,
+            fullName: meta?.fullName ?? null,
+            followersCount: meta?.followersCount,
+            medianViews: meta?.medianViews,
+            nicheClusters: targetClusters,
+            archetypes: plan.archetypes,
+            language: plan.targetLanguageCode,
+            pulledReelsNow: Boolean(meta?.pulledReelsNow || executedHandlesInWave.has(handle)),
+          };
+        });
         await upsertScoutedCreators(supabase, creatorsToUpsert, nowIso).catch(() => undefined);
+
+        // Path 4 Snowballing: opportunistically expand creator graph via Herascrape getSimilarCreators (max 1 seed/wave)
+        if (
+          !controller.signal.aborted &&
+          !keysExhausted &&
+          !rateLimited &&
+          heraScrapeAdapter.isConfigured(deps?.env) &&
+          !deps?.scrapeJsonImpl
+        ) {
+          const seedHandle =
+            verifiedList.find((h) => candidateCreatorMeta.get(h)?.creatorPk) || verifiedList[0];
+          const seedPk = candidateCreatorMeta.get(seedHandle)?.creatorPk;
+          if (seedHandle) {
+            void persistSimilarCreatorsFromHerascrape({
+              seedHandleOrPk: seedPk || seedHandle,
+              targetClusters,
+              targetLanguageLabel: plan.targetLanguageLabel,
+              targetLanguageCode: plan.targetLanguageCode,
+              archetypes: plan.archetypes,
+              supabase,
+              env: deps?.env,
+              fetchImpl: deps?.fetchImpl,
+              signal: controller.signal,
+              nowIso,
+            }).catch(() => undefined);
+          }
+        }
       }
 
       if (verifiedTargetRows.length > 0) {
@@ -2822,10 +3082,7 @@ async function executeHybridRadarScoutInner(params: {
               concurrency: RADAR_THUMB_MIRROR_CONCURRENCY,
             }
           );
-          enqueueReelsForBackgroundR2Mirror(verifiedTargetRows, {
-            maxItems: Math.min(24, verifiedTargetRows.length),
-            resolveIfMissing: false,
-          });
+          // Full MP4 mirroring remains strictly on-demand (Play / Breakdown / Adapt).
         }
         // Tier B: strictly asynchronous Vertex AI Vision classification (NEVER blocks feed reads)
         if (!deps?.skipVisionClassification) {

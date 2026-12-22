@@ -19,6 +19,7 @@ import type {
 } from '../hooks/useSystemHealth';
 import { AdminAiLearningLab } from './AdminAiLearningLab';
 import { AdminBillingTelemetryCard } from './AdminBillingTelemetryCard';
+import { AdminVaultGrowthCard } from './AdminVaultGrowthCard';
 
 interface SystemStatusViewProps {
   health: SystemHealthSnapshot | null;
@@ -624,6 +625,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
           {health.r2PublicBaseUrl ? ` · CDN: ${health.r2PublicBaseUrl}` : ''}
         </div>
       )}
+
+      <AdminVaultGrowthCard />
 
       <AdminBillingTelemetryCard />
 

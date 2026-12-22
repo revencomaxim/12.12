@@ -232,8 +232,13 @@ export interface GlobalCreatorRow {
   followers_count: number;
   median_views: number;
   last_synced_at: string | null;
+  last_reels_pulled_at?: string | null;
+  creator_pk?: string | null;
   niche_tags?: string[] | null;
+  niche_clusters?: string[] | null;
+  dna_archetypes?: string[] | null;
   trend_keywords?: string[] | null;
+  language?: string | null;
   is_tracked?: boolean;
   updated_at?: string | null;
 }
@@ -259,6 +264,7 @@ export interface GlobalReelRow {
   posted_at: string | null;
   last_stats_refresh_at: string | null;
   niche_tags?: string[] | null;
+  niche_clusters?: string[] | null;
   trend_keywords?: string[] | null;
   search_tags?: string[] | null;
   video_format?: VideoRadarStoredFormat | null;
@@ -268,6 +274,9 @@ export interface GlobalReelRow {
   verified_niche?: string | null;
   niche_confidence?: number | null;
   is_shock_or_graphic?: boolean | null;
+  is_low_craft?: boolean | null;
+  language?: string | null;
+  scout_channel?: 'creator_match' | 'open_discovery' | 'adjacent_craft' | null;
   transcript?: string | null;
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   audio_id?: string | null;
@@ -1023,6 +1032,8 @@ export function computeMedianViews(
   return Math.round((valid[mid - 1] + valid[mid]) / 2);
 }
 
+export const DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS = 25_000;
+
 export function computeOutlierScore(
   views: number | null | undefined,
   medianViews: number | null | undefined,
@@ -1035,6 +1046,26 @@ export function computeOutlierScore(
     return opts?.allowNullWhenNoMedian ? null : 1.0;
   }
   return Number((views / medianViews).toFixed(1));
+}
+
+export function resolveEffectiveOutlierScore(
+  views: number | null | undefined,
+  storedOutlier: number | null | undefined,
+  creatorMedianViews?: number | null
+): number | null {
+  if (typeof storedOutlier === 'number' && Number.isFinite(storedOutlier) && storedOutlier > 0) {
+    return Number(storedOutlier.toFixed(1));
+  }
+  if (typeof views !== 'number' || !Number.isFinite(views) || views <= 0) {
+    return null;
+  }
+  const basisMedian =
+    typeof creatorMedianViews === 'number' &&
+    Number.isFinite(creatorMedianViews) &&
+    creatorMedianViews > 0
+      ? creatorMedianViews
+      : DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS;
+  return computeOutlierScore(views, basisMedian);
 }
 
 export function computeEngagementRate(
@@ -1083,10 +1114,89 @@ export function isReelEligibleForBackgroundRefresh(
   return nowMs - lastRefreshMs > REEL_BACKGROUND_REFRESH_STALE_MS;
 }
 
+const OVERSIZED_RAW_REEL_KEYS = [
+  'raw',
+  'raw_json',
+  'raw_payload',
+  'rawPayload',
+  'rawItem',
+  'rawData',
+  'xdt_shortcode_media',
+  'shortcode_media',
+  'edge_sidecar_to_children',
+  'edge_media_to_comment',
+  'edge_media_to_caption',
+  'edge_liked_by',
+  'edge_media_preview_like',
+  'dash_info',
+  'video_dash_manifest',
+  'video_versions',
+  'image_versions2',
+  'clips_metadata',
+  'saved_from',
+  'thumb_proxy_url',
+  'thumb_source_url',
+] as const;
+
+const MAX_DB_CAPTION_LEN = 8_000;
+const MAX_DB_TITLE_LEN = 300;
+const MAX_DB_TRANSCRIPT_LEN = 24_000;
+const MAX_DB_TAGS_PER_COL = 48;
+
+function isClassifiedVideoFormat(value: unknown): value is VideoRadarStoredFormat {
+  if (typeof value !== 'string') return false;
+  const norm = value.trim().toLowerCase();
+  return Boolean(norm && norm !== 'unclassified' && norm !== 'other');
+}
+
+function pickLatestIsoTimestamp(
+  a?: string | null,
+  b?: string | null
+): string | null {
+  const aTrim = typeof a === 'string' && a.trim() ? a.trim() : null;
+  const bTrim = typeof b === 'string' && b.trim() ? b.trim() : null;
+  if (!aTrim) return bTrim;
+  if (!bTrim) return aTrim;
+  const aMs = Date.parse(aTrim);
+  const bMs = Date.parse(bTrim);
+  if (!Number.isFinite(aMs)) return bTrim;
+  if (!Number.isFinite(bMs)) return aTrim;
+  return aMs >= bMs ? aTrim : bTrim;
+}
+
+/**
+ * Strips oversized raw Instagram API payloads and transient client-only keys before
+ * persisting into `public.global_reels` so rows remain lean (~2-3 KB/row at 100k+ scale).
+ */
+export function sanitizeGlobalReelRowForDb(
+  row: Record<string, unknown>
+): Record<string, unknown> {
+  const clean: Record<string, unknown> = { ...row };
+  for (const key of OVERSIZED_RAW_REEL_KEYS) {
+    delete clean[key];
+  }
+  if (typeof clean.caption === 'string' && clean.caption.length > MAX_DB_CAPTION_LEN) {
+    clean.caption = clean.caption.slice(0, MAX_DB_CAPTION_LEN);
+  }
+  if (typeof clean.title === 'string' && clean.title.length > MAX_DB_TITLE_LEN) {
+    clean.title = clean.title.slice(0, MAX_DB_TITLE_LEN);
+  }
+  if (typeof clean.transcript === 'string' && clean.transcript.length > MAX_DB_TRANSCRIPT_LEN) {
+    clean.transcript = clean.transcript.slice(0, MAX_DB_TRANSCRIPT_LEN);
+  }
+  for (const tagCol of ['niche_tags', 'niche_clusters', 'trend_keywords', 'search_tags'] as const) {
+    const val = clean[tagCol];
+    if (Array.isArray(val) && val.length > MAX_DB_TAGS_PER_COL) {
+      clean[tagCol] = val.slice(0, MAX_DB_TAGS_PER_COL);
+    }
+  }
+  return clean;
+}
+
 /**
  * Safe Merge-Upsert helper for `global_creators`:
- * - Unions & deduplicates `niche_tags` and `trend_keywords`
- * - Never wipes existing `avatar_r2_url`, `full_name`, `followers_count`, or `median_views`
+ * - Unions & deduplicates `niche_tags` (preserving `ig_pk:<digits>`), `niche_clusters`, and `trend_keywords`
+ * - Never wipes existing `avatar_r2_url`, `full_name`, `followers_count`, `median_views`, or `last_reels_pulled_at`
  */
 export function mergeCreatorRow(
   existing: GlobalCreatorRow | null | undefined,
@@ -1095,14 +1205,30 @@ export function mergeCreatorRow(
 ): GlobalCreatorRow {
   const nowIso = opts?.nowIso || new Date().toISOString();
   const handle = normalizeInstagramHandle(incoming.handle) || existing?.handle || incoming.handle;
+  const rawCreatorPk =
+    typeof incoming.creator_pk === 'string' && /^\d{4,24}$/.test(incoming.creator_pk.trim())
+      ? incoming.creator_pk.trim()
+      : typeof existing?.creator_pk === 'string' && /^\d{4,24}$/.test(existing.creator_pk.trim())
+        ? existing.creator_pk.trim()
+        : null;
+  const pkTags = rawCreatorPk ? [`ig_pk:${rawCreatorPk}`] : [];
   const mergedNicheTags = unionDedupeTags(
     existing?.niche_tags,
-    incoming.niche_tags,
+    [...(incoming.niche_tags || []), ...pkTags],
+    opts?.priorityNicheKey
+  );
+  const mergedNicheClusters = unionDedupeTags(
+    existing?.niche_clusters,
+    incoming.niche_clusters,
     opts?.priorityNicheKey
   );
   const mergedTrendKeywords = unionDedupeTags(
     existing?.trend_keywords,
     incoming.trend_keywords
+  );
+  const mergedArchetypes = unionDedupeTags(
+    existing?.dna_archetypes,
+    incoming.dna_archetypes
   );
 
   const incomingFullName = (incoming.display_name || incoming.full_name || '').trim();
@@ -1120,27 +1246,52 @@ export function mergeCreatorRow(
     typeof incoming.median_views === 'number' && Number.isFinite(incoming.median_views)
       ? incoming.median_views
       : 0;
+  const existingAvatar =
+    typeof existing?.avatar_r2_url === 'string' && existing.avatar_r2_url.trim()
+      ? existing.avatar_r2_url.trim()
+      : null;
+  const incomingAvatar =
+    typeof incoming.avatar_r2_url === 'string' && incoming.avatar_r2_url.trim()
+      ? incoming.avatar_r2_url.trim()
+      : null;
+  const lastPulledAt = pickLatestIsoTimestamp(
+    existing?.last_reels_pulled_at,
+    incoming.last_reels_pulled_at
+  );
+  const lastSyncedAt = pickLatestIsoTimestamp(
+    existing?.last_synced_at,
+    incoming.last_synced_at
+  );
+  const language =
+    (typeof incoming.language === 'string' && incoming.language.trim()) ||
+    (typeof existing?.language === 'string' && existing.language.trim()) ||
+    null;
 
   return {
     handle,
     display_name: fullName,
     full_name: fullName,
-    avatar_r2_url: incoming.avatar_r2_url || existing?.avatar_r2_url || null,
+    avatar_r2_url: incomingAvatar || existingAvatar || null,
     followers_count: incomingFollowers > 0 ? incomingFollowers : existing?.followers_count || 0,
     median_views: incomingMedian > 0 ? incomingMedian : existing?.median_views || 0,
-    last_synced_at: incoming.last_synced_at ?? existing?.last_synced_at ?? null,
+    last_synced_at: lastSyncedAt,
+    ...(lastPulledAt ? { last_reels_pulled_at: lastPulledAt } : {}),
+    ...(rawCreatorPk ? { creator_pk: rawCreatorPk } : {}),
     ...(mergedNicheTags.length > 0 ? { niche_tags: mergedNicheTags } : {}),
+    ...(mergedNicheClusters.length > 0 ? { niche_clusters: mergedNicheClusters } : {}),
+    ...(mergedArchetypes.length > 0 ? { dna_archetypes: mergedArchetypes } : {}),
     ...(mergedTrendKeywords.length > 0 ? { trend_keywords: mergedTrendKeywords } : {}),
+    ...(language ? { language } : {}),
     updated_at: incoming.updated_at || nowIso,
   };
 }
 
 /**
  * Safe Merge-Upsert helper for `global_reels`:
- * - Unions & deduplicates `niche_tags` and `trend_keywords` (never overwrites other users' niches)
+ * - Unions & deduplicates `niche_tags`, `niche_clusters`, `trend_keywords`, and `search_tags` (incl. `presenter:*`)
  * - Preserves existing non-empty `caption`, `title`, `video_r2_url`, `video_cached`, `thumb_r2_url`,
- *   `transcript`, and `ai_breakdown` whenever an incoming payload omits them
- * - Only overwrites `views`, `likes`, `comments` if incoming numbers are valid (> 0)
+ *   `transcript`, `ai_breakdown`, and classified `video_format` whenever an incoming payload omits them
+ * - Never overwrites a higher existing `views` count with `0`, `null`, or a smaller partial count
  */
 export function mergeReelRow(
   existing: GlobalReelRow | null | undefined,
@@ -1166,22 +1317,38 @@ export function mergeReelRow(
       ? incoming.comments
       : 0;
 
-  // Never overwrite an existing positive views count with null or 0; keep missing counts as null (never fake as 0)
+  // Never overwrite an existing positive views count with null, 0, or a lower partial count
   const views: number | null =
-    incomingViews !== null && incomingViews > 0
-      ? incomingViews
-      : existingViews !== null && existingViews > 0
-        ? existingViews
-        : incomingViews ?? existingViews ?? null;
-  const likes = incomingLikes > 0 ? incomingLikes : existing?.likes || 0;
-  const comments = incomingComments > 0 ? incomingComments : existing?.comments || 0;
+    incomingViews !== null && incomingViews > 0 && existingViews !== null && existingViews > 0
+      ? Math.max(existingViews, incomingViews)
+      : incomingViews !== null && incomingViews > 0
+        ? incomingViews
+        : existingViews !== null && existingViews > 0
+          ? existingViews
+          : incomingViews ?? existingViews ?? null;
+  const likes =
+    incomingLikes > 0 && (existing?.likes || 0) > 0
+      ? Math.max(existing?.likes || 0, incomingLikes)
+      : incomingLikes > 0
+        ? incomingLikes
+        : existing?.likes || 0;
+  const comments =
+    incomingComments > 0 && (existing?.comments || 0) > 0
+      ? Math.max(existing?.comments || 0, incomingComments)
+      : incomingComments > 0
+        ? incomingComments
+        : existing?.comments || 0;
 
   const incomingCaption = typeof incoming.caption === 'string' ? incoming.caption.trim() : '';
   const existingCaption = typeof existing?.caption === 'string' ? existing.caption.trim() : '';
-  const caption =
+  const rawCaption =
     incomingCaption && incomingCaption.length >= existingCaption.length
       ? incomingCaption
       : existingCaption || incomingCaption || null;
+  const caption =
+    rawCaption && rawCaption.length > MAX_DB_CAPTION_LEN
+      ? rawCaption.slice(0, MAX_DB_CAPTION_LEN)
+      : rawCaption;
 
   const postedAt = incoming.posted_at || existing?.posted_at || null;
 
@@ -1189,16 +1356,34 @@ export function mergeReelRow(
     existing?.title && !isPlaceholderTitle(existing.title, shortcode) ? existing.title.trim() : '';
   const incomingTitleValid =
     incoming.title && !isPlaceholderTitle(incoming.title, shortcode) ? incoming.title.trim() : '';
-  const title =
+  const rawTitle =
     existingTitleValid ||
     incomingTitleValid ||
     deriveHumanReadableReelTitle(caption, postedAt, shortcode);
+  const title = rawTitle.slice(0, MAX_DB_TITLE_LEN);
 
-  const thumbR2Url = incoming.thumb_r2_url || existing?.thumb_r2_url || null;
-  const videoR2Url = incoming.video_r2_url || existing?.video_r2_url || null;
+  const incomingThumbR2 =
+    typeof incoming.thumb_r2_url === 'string' && incoming.thumb_r2_url.trim()
+      ? incoming.thumb_r2_url.trim()
+      : null;
+  const existingThumbR2 =
+    typeof existing?.thumb_r2_url === 'string' && existing.thumb_r2_url.trim()
+      ? existing.thumb_r2_url.trim()
+      : null;
+  const thumbR2Url = incomingThumbR2 || existingThumbR2 || null;
+
+  const incomingVideoR2 =
+    typeof incoming.video_r2_url === 'string' && incoming.video_r2_url.trim()
+      ? incoming.video_r2_url.trim()
+      : null;
+  const existingVideoR2 =
+    typeof existing?.video_r2_url === 'string' && existing.video_r2_url.trim()
+      ? existing.video_r2_url.trim()
+      : null;
+  const videoR2Url = incomingVideoR2 || existingVideoR2 || null;
   const videoCached = Boolean(
-    (incoming.video_cached && incoming.video_r2_url) ||
-      (existing?.video_cached && existing?.video_r2_url) ||
+    (incoming.video_cached && incomingVideoR2) ||
+      (existing?.video_cached && existingVideoR2) ||
       videoR2Url
   );
 
@@ -1214,6 +1399,11 @@ export function mergeReelRow(
     incoming.niche_tags,
     opts?.priorityNicheKey
   );
+  const mergedNicheClusters = unionDedupeTags(
+    existing?.niche_clusters,
+    incoming.niche_clusters,
+    opts?.priorityNicheKey
+  );
   const mergedTrendKeywords = unionDedupeTags(
     existing?.trend_keywords,
     incoming.trend_keywords
@@ -1227,6 +1417,62 @@ export function mergeReelRow(
     }
   }
 
+  // Non-destructive format preservation: never overwrite classified format with null/unclassified/other
+  const existingClassifiedFmt = isClassifiedVideoFormat(existing?.video_format)
+    ? existing!.video_format!
+    : null;
+  const incomingClassifiedFmt = isClassifiedVideoFormat(incoming.video_format)
+    ? incoming.video_format!
+    : null;
+  const keepExistingVisionFormat = Boolean(
+    existingClassifiedFmt &&
+      existing?.format_source === 'ai_vision' &&
+      incoming.format_source !== 'ai_vision'
+  );
+  const resolvedVideoFormat = keepExistingVisionFormat
+    ? existingClassifiedFmt
+    : incomingClassifiedFmt ??
+      existingClassifiedFmt ??
+      incoming.video_format ??
+      existing?.video_format ??
+      undefined;
+  const resolvedVideoFormatSecondary = keepExistingVisionFormat
+    ? existing?.video_format_secondary ?? incoming.video_format_secondary ?? null
+    : incoming.video_format_secondary ?? existing?.video_format_secondary ?? undefined;
+  const resolvedFormatSource = keepExistingVisionFormat
+    ? existing?.format_source
+    : incomingClassifiedFmt
+      ? incoming.format_source ?? existing?.format_source
+      : existingClassifiedFmt
+        ? existing?.format_source
+        : incoming.format_source ?? existing?.format_source;
+  const resolvedFormatConfidence = keepExistingVisionFormat
+    ? existing?.format_confidence
+    : incomingClassifiedFmt
+      ? incoming.format_confidence ?? existing?.format_confidence
+      : existingClassifiedFmt
+        ? existing?.format_confidence
+        : incoming.format_confidence ?? existing?.format_confidence;
+
+  const existingVerifiedNiche =
+    typeof existing?.verified_niche === 'string' &&
+    existing.verified_niche.trim() &&
+    existing.verified_niche !== 'other'
+      ? existing.verified_niche.trim()
+      : null;
+  const incomingVerifiedNiche =
+    typeof incoming.verified_niche === 'string' &&
+    incoming.verified_niche.trim() &&
+    incoming.verified_niche !== 'other'
+      ? incoming.verified_niche.trim()
+      : null;
+  const resolvedVerifiedNiche =
+    incomingVerifiedNiche ??
+    existingVerifiedNiche ??
+    incoming.verified_niche ??
+    existing?.verified_niche ??
+    undefined;
+
   const creatorHandle =
     (incoming.creator_handle && incoming.creator_handle !== 'unknown'
       ? incoming.creator_handle
@@ -1235,10 +1481,24 @@ export function mergeReelRow(
     incoming.creator_handle ||
     'unknown';
 
+  const incomingOutlier =
+    typeof incoming.outlier_score === 'number' &&
+    Number.isFinite(incoming.outlier_score) &&
+    incoming.outlier_score > 0
+      ? Number(incoming.outlier_score.toFixed(1))
+      : null;
+  const existingOutlier =
+    typeof existing?.outlier_score === 'number' &&
+    Number.isFinite(existing.outlier_score) &&
+    existing.outlier_score > 0
+      ? Number(existing.outlier_score.toFixed(1))
+      : null;
   const outlierScore =
-    incoming.outlier_score !== undefined
-      ? incoming.outlier_score
-      : existing?.outlier_score ?? null;
+    incomingOutlier ??
+    existingOutlier ??
+    (views !== null && views > 0
+      ? computeOutlierScore(views, DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS)
+      : null);
 
   const outlierBasis: OutlierBasis | null =
     incoming.outlier_basis ?? existing?.outlier_basis ?? (outlierScore !== null ? 'creator' : 'niche');
@@ -1268,6 +1528,14 @@ export function mergeReelRow(
         ? incomingValidEng
         : existingValidEng ?? computedEng ?? 0;
 
+  const durationSec =
+    (typeof incoming.duration_sec === 'number' && Number.isFinite(incoming.duration_sec) && incoming.duration_sec > 0
+      ? incoming.duration_sec
+      : null) ??
+    (typeof existing?.duration_sec === 'number' && Number.isFinite(existing.duration_sec) && existing.duration_sec > 0
+      ? existing.duration_sec
+      : null);
+
   return {
     shortcode,
     permalink,
@@ -1288,12 +1556,49 @@ export function mergeReelRow(
     last_stats_refresh_at:
       incoming.last_stats_refresh_at || existing?.last_stats_refresh_at || nowIso,
     ...(mergedNicheTags.length > 0 ? { niche_tags: mergedNicheTags } : {}),
+    ...(mergedNicheClusters.length > 0 ? { niche_clusters: mergedNicheClusters } : {}),
     ...(mergedTrendKeywords.length > 0 ? { trend_keywords: mergedTrendKeywords } : {}),
     ...(mergedSearchTags.length > 0 ? { search_tags: mergedSearchTags } : {}),
+    ...(resolvedVideoFormat !== undefined ? { video_format: resolvedVideoFormat } : {}),
+    ...(resolvedVideoFormatSecondary !== undefined
+      ? { video_format_secondary: resolvedVideoFormatSecondary }
+      : {}),
+    ...(resolvedFormatSource !== undefined ? { format_source: resolvedFormatSource } : {}),
+    ...(resolvedFormatConfidence !== undefined ? { format_confidence: resolvedFormatConfidence } : {}),
+    ...(resolvedVerifiedNiche !== undefined ? { verified_niche: resolvedVerifiedNiche } : {}),
+    ...(incoming.niche_confidence !== undefined || existing?.niche_confidence !== undefined
+      ? { niche_confidence: incoming.niche_confidence ?? existing?.niche_confidence }
+      : {}),
+    ...(incoming.is_shock_or_graphic !== undefined || existing?.is_shock_or_graphic !== undefined
+      ? {
+          is_shock_or_graphic: Boolean(
+            incoming.is_shock_or_graphic || existing?.is_shock_or_graphic
+          ),
+        }
+      : {}),
+    ...(incoming.is_low_craft !== undefined || existing?.is_low_craft !== undefined
+      ? { is_low_craft: incoming.is_low_craft ?? existing?.is_low_craft }
+      : {}),
+    ...(incoming.language || existing?.language
+      ? { language: incoming.language || existing?.language || null }
+      : {}),
+    ...(incoming.scout_channel || existing?.scout_channel
+      ? { scout_channel: incoming.scout_channel || existing?.scout_channel || null }
+      : {}),
+    ...(durationSec !== null ? { duration_sec: durationSec } : {}),
     ...(transcript !== null ? { transcript } : {}),
     ...(aiBreakdown !== null ? { ai_breakdown: aiBreakdown } : {}),
     ...(incoming.audio_id || existing?.audio_id
       ? { audio_id: incoming.audio_id || existing?.audio_id || null }
+      : {}),
+    ...(incoming.audio_title || existing?.audio_title
+      ? { audio_title: incoming.audio_title || existing?.audio_title || null }
+      : {}),
+    ...(incoming.audio_artist || existing?.audio_artist
+      ? { audio_artist: incoming.audio_artist || existing?.audio_artist || null }
+      : {}),
+    ...(incoming.audio_is_original !== undefined || existing?.audio_is_original !== undefined
+      ? { audio_is_original: incoming.audio_is_original ?? existing?.audio_is_original ?? null }
       : {}),
     ...(incoming.media_unavailable !== undefined || existing?.media_unavailable !== undefined
       ? { media_unavailable: incoming.media_unavailable ?? existing?.media_unavailable ?? false }
@@ -2544,8 +2849,14 @@ function requireSupabase(deps?: ReelsServiceDependencies): SupabaseClient {
 const OPTIONAL_CREATOR_COLUMNS = [
   'display_name',
   'full_name',
+  'creator_pk',
+  'last_reels_pulled_at',
   'niche_tags',
+  'niche_clusters',
+  'dna_archetypes',
   'trend_keywords',
+  'language',
+  'creator_quality_score',
   'updated_at',
 ];
 const OPTIONAL_REEL_COLUMNS = [
@@ -2554,9 +2865,24 @@ const OPTIONAL_REEL_COLUMNS = [
   'transcript',
   'ai_breakdown',
   'audio_id',
+  'audio_title',
+  'audio_artist',
+  'audio_is_original',
+  'duration_sec',
   'niche_tags',
+  'niche_clusters',
   'trend_keywords',
   'search_tags',
+  'video_format',
+  'video_format_secondary',
+  'format_source',
+  'format_confidence',
+  'verified_niche',
+  'niche_confidence',
+  'is_shock_or_graphic',
+  'is_low_craft',
+  'language',
+  'scout_channel',
   'outlier_basis',
   'source_type',
   'engagement_rate',
@@ -2676,7 +3002,7 @@ function stripUnknownColumnFromRows(
  * Always fetches existing creator rows first, merges tags/metadata in TypeScript,
  * and gracefully strips optional columns if absent from the live schema.
  */
-async function safeMergeUpsertCreators(
+export async function safeMergeUpsertCreators(
   supabase: SupabaseClient,
   incomingRows: Array<Partial<GlobalCreatorRow> & { handle: string }>,
   opts?: { priorityNicheKey?: string | null; nowIso?: string }
@@ -2685,12 +3011,23 @@ async function safeMergeUpsertCreators(
   const handles = Array.from(
     new Set(incomingRows.map((r) => normalizeInstagramHandle(r.handle)).filter(Boolean))
   );
-  const { data: existingRaw } = await supabase
-    .from('global_creators')
-    .select('*')
-    .in('handle', handles);
+  let existingRaw: unknown[] = [];
+  if (handles.length > 0) {
+    try {
+      const table = supabase.from('global_creators');
+      const sel = typeof table.select === 'function' ? table.select('*') : null;
+      if (sel && typeof sel.in === 'function') {
+        const res = await sel.in('handle', handles);
+        if (Array.isArray(res?.data)) {
+          existingRaw = res.data;
+        }
+      }
+    } catch {
+      existingRaw = [];
+    }
+  }
   const existingMap = new Map<string, GlobalCreatorRow>(
-    ((existingRaw || []) as GlobalCreatorRow[]).map((c) => [c.handle, c])
+    (existingRaw as GlobalCreatorRow[]).map((c) => [c.handle, c])
   );
 
   const merged = incomingRows.map((inc) =>
@@ -2700,10 +3037,11 @@ async function safeMergeUpsertCreators(
   let payload = merged.map((row) => {
     const clean = { ...(row as unknown as Record<string, unknown>) };
     delete clean.is_tracked;
+    delete clean.creator_pk; // Persisted inside niche_tags (`ig_pk:<digits>`) unless explicit column exists
     return clean;
   });
 
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     const { error } = await supabase
       .from('global_creators')
       .upsert(payload, { onConflict: 'handle' });
@@ -2811,7 +3149,7 @@ async function mirrorThumbnailsWithFastBudget(
   return result;
 }
 
-async function safeMergeUpsertReels(
+export async function safeMergeUpsertReels(
   supabase: SupabaseClient,
   incomingRows: Array<Partial<GlobalReelRow> & { shortcode: string }>,
   opts?: {
@@ -2826,36 +3164,35 @@ async function safeMergeUpsertReels(
   if (opts?.preloadedExistingByCode) {
     existingMap = opts.preloadedExistingByCode;
   } else {
-    const { data: existingRaw } = await supabase
-      .from('global_reels')
-      .select('*')
-      .in('shortcode', codes);
+    let existingRaw: unknown[] = [];
+    if (codes.length > 0) {
+      try {
+        const table = supabase.from('global_reels');
+        const sel = typeof table.select === 'function' ? table.select('*') : null;
+        if (sel && typeof sel.in === 'function') {
+          const res = await sel.in('shortcode', codes);
+          if (Array.isArray(res?.data)) {
+            existingRaw = res.data;
+          }
+        }
+      } catch {
+        existingRaw = [];
+      }
+    }
     existingMap = new Map<string, GlobalReelRow>(
-      ((existingRaw || []) as GlobalReelRow[]).map((r) => [r.shortcode, r])
+      (existingRaw as GlobalReelRow[]).map((r) => [r.shortcode, r])
     );
   }
 
-  const merged = incomingRows.map((inc) => {
-    const row = mergeReelRow(existingMap.get(inc.shortcode.trim()), inc, opts);
-    return {
-      ...row,
-      ...(inc.video_format ? { video_format: inc.video_format } : {}),
-      ...(inc.video_format_secondary
-        ? { video_format_secondary: inc.video_format_secondary }
-        : {}),
-    };
-  });
+  const merged = incomingRows.map((inc) =>
+    mergeReelRow(existingMap.get(inc.shortcode.trim()), inc, opts)
+  );
 
-  let payload = merged.map((row) => {
-    const clean = { ...(row as unknown as Record<string, unknown>) };
-    delete clean.saved_from;
-    delete clean.thumb_proxy_url;
-    delete clean.video_format;
-    delete clean.video_format_secondary;
-    return clean;
-  });
+  let payload = merged.map((row) =>
+    sanitizeGlobalReelRowForDb(row as unknown as Record<string, unknown>)
+  );
 
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const { error } = await supabase
       .from('global_reels')
       .upsert(payload, { onConflict: 'shortcode' });
@@ -3062,6 +3399,75 @@ export async function checkReelsServiceHealth(
     scrapeCreatorsConfigured,
     scrapeCreatorsOk,
     scrapeCreatorsPool,
+  };
+}
+
+export interface GlobalVaultGrowthStats {
+  totalCachedReels: number;
+  totalTrackedCreators: number;
+  thumbCachedReels: number;
+  r2ThumbnailCoveragePct: number;
+  newReelsLast24h: number;
+  checkedAt: string;
+}
+
+/**
+ * Lightweight exact-count read-only telemetry for Admin Panel (`global_reels` & `global_creators`).
+ * Uses `{ head: true, count: 'exact' }` so zero row data is transferred over the wire.
+ */
+export async function getGlobalVaultGrowthStats(
+  deps?: ReelsServiceDependencies
+): Promise<GlobalVaultGrowthStats> {
+  const env = deps?.env ?? process.env;
+  const client =
+    deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(env);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const checkedAt = new Date(nowMs).toISOString();
+  if (!client) {
+    throw new Error('Supabase admin client is not configured.');
+  }
+  const since24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+
+  const [totalReelsRes, totalCreatorsRes, thumbReelsRes, new24hRes] = await Promise.all([
+    client.from('global_reels').select('shortcode', { count: 'exact', head: true }),
+    client.from('global_creators').select('handle', { count: 'exact', head: true }),
+    client
+      .from('global_reels')
+      .select('shortcode', { count: 'exact', head: true })
+      .not('thumb_r2_url', 'is', null),
+    client
+      .from('global_reels')
+      .select('shortcode', { count: 'exact', head: true })
+      .gte('created_at', since24hIso),
+  ]);
+
+  if (totalReelsRes.error) {
+    throw new Error(`Failed to count global_reels: ${totalReelsRes.error.message}`);
+  }
+  if (totalCreatorsRes.error) {
+    throw new Error(`Failed to count global_creators: ${totalCreatorsRes.error.message}`);
+  }
+
+  const totalCachedReels = Math.max(0, Number(totalReelsRes.count ?? 0) || 0);
+  const totalTrackedCreators = Math.max(0, Number(totalCreatorsRes.count ?? 0) || 0);
+  const thumbCachedReels = thumbReelsRes.error
+    ? 0
+    : Math.max(0, Number(thumbReelsRes.count ?? 0) || 0);
+  const newReelsLast24h = new24hRes.error
+    ? 0
+    : Math.max(0, Number(new24hRes.count ?? 0) || 0);
+  const r2ThumbnailCoveragePct =
+    totalCachedReels > 0
+      ? Math.min(100, Math.round((thumbCachedReels / totalCachedReels) * 1000) / 10)
+      : 0;
+
+  return {
+    totalCachedReels,
+    totalTrackedCreators,
+    thumbCachedReels,
+    r2ThumbnailCoveragePct,
+    newReelsLast24h,
+    checkedAt,
   };
 }
 
@@ -3348,8 +3754,7 @@ export async function syncCreatorChannel(
 
     const outputReels = (finalReels || mergedReels) as GlobalReelRow[];
 
-    // Immediately enqueue non-blocking background R2 mirroring for ALL freshly synced reels with hot MP4 URLs
-    enqueueFreshIngestedReelsForR2Mirror(fetchedReels, outputReels, supabase, deps, nowMs);
+    // MP4 mirroring remains strictly on-demand (Play / Deep Breakdown / Express Adapt).
 
     return {
       creator: savedCreator,
@@ -5335,10 +5740,12 @@ export async function runHighViewNicheDiscoveryBatch(
           0;
         const hasCreatorMedian = resolvedCreatorMedian > 0;
         const outlierBasis: OutlierBasis = hasCreatorMedian ? 'creator' : 'niche';
-        const basisMedian = hasCreatorMedian ? resolvedCreatorMedian : nicheMedianViews;
-        const outlierScore = computeOutlierScore(parsed.views, basisMedian, {
-          allowNullWhenNoMedian: !hasCreatorMedian,
-        });
+        const basisMedian = hasCreatorMedian
+          ? resolvedCreatorMedian
+          : nicheMedianViews > 0
+            ? nicheMedianViews
+            : DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS;
+        const outlierScore = computeOutlierScore(parsed.views, basisMedian);
         const engagementRate = computeEngagementRate(parsed.views, parsed.likes, parsed.comments);
 
         const formatCls = classifyReelVideoFormat({
@@ -5424,15 +5831,7 @@ export async function runHighViewNicheDiscoveryBatch(
           ...(params.profileId ? { profileId: params.profileId } : {}),
         });
       }
-
-      // Immediately enqueue non-blocking background R2 mirroring for EVERY newly batched Reel with a fresh video_url
-      enqueueFreshIngestedReelsForR2Mirror(
-        qualifyingList.map((d) => d.parsed),
-        savedReels,
-        supabase,
-        deps,
-        nowMs
-      );
+      // Thumbnails mirror cleanly above; full MP4 mirroring remains strictly on-demand (Play / Breakdown / Adapt).
     }
   }
 
@@ -6545,20 +6944,23 @@ export async function ingestReelByUrl(
     const creatorRow = creatorRaw as GlobalCreatorRow | null;
     creatorMedianViews = creatorRow?.median_views || 0;
 
-    if (!creatorRow) {
-      const avatarR2 = parsed.creatorAvatarUrl
-        ? await mirrorImg(parsed.creatorAvatarUrl, `avatars/${creatorHandle}.jpg`, deps?.r2Options)
-        : null;
+    if (!creatorRow || parsed.creatorUserId) {
+      const avatarR2 = creatorRow?.avatar_r2_url
+        ? creatorRow.avatar_r2_url
+        : parsed.creatorAvatarUrl
+          ? await mirrorImg(parsed.creatorAvatarUrl, `avatars/${creatorHandle}.jpg`, deps?.r2Options)
+          : null;
       await safeMergeUpsertCreators(
         supabase,
         [
           {
             handle: creatorHandle,
-            full_name: parsed.creatorFullName || creatorHandle,
+            full_name: parsed.creatorFullName || creatorRow?.full_name || creatorHandle,
             avatar_r2_url: avatarR2,
-            followers_count: 0,
-            median_views: parsed.views ?? 0,
-            last_synced_at: null,
+            followers_count: creatorRow?.followers_count || 0,
+            median_views: creatorRow?.median_views || (parsed.views ?? 0),
+            ...(parsed.creatorUserId ? { creator_pk: parsed.creatorUserId } : {}),
+            last_synced_at: creatorRow?.last_synced_at ?? null,
             updated_at: nowIso,
           },
         ],
@@ -6591,14 +6993,21 @@ export async function ingestReelByUrl(
         views: parsed.views,
         likes: parsed.likes,
         comments: parsed.comments,
-        outlier_score: computeOutlierScore(effectiveViews, creatorMedianViews, {
-          allowNullWhenNoMedian: creatorMedianViews <= 0,
-        }),
+        outlier_score: computeOutlierScore(
+          effectiveViews,
+          creatorMedianViews > 0 ? creatorMedianViews : DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS
+        ),
         outlier_basis: creatorMedianViews > 0 ? 'creator' : 'niche',
         source_type: sourceType,
         posted_at: parsed.postedAt,
         last_stats_refresh_at: nowIso,
         ...(parsed.audioId ? { audio_id: parsed.audioId } : {}),
+        ...(parsed.audioTitle ? { audio_title: parsed.audioTitle } : {}),
+        ...(parsed.audioArtist ? { audio_artist: parsed.audioArtist } : {}),
+        ...(typeof parsed.isOriginalAudio === 'boolean'
+          ? { audio_is_original: parsed.isOriginalAudio }
+          : {}),
+        ...(typeof parsed.durationSec === 'number' ? { duration_sec: parsed.durationSec } : {}),
         vault_saved: params.markVaultSaved ? true : existing?.vault_saved,
         updated_at: nowIso,
       },
@@ -7033,58 +7442,8 @@ async function persistMirroredR2VideoUrlToSupabase(
   }
 }
 
-/**
- * Immediately enqueues non-blocking background R2 video mirroring (deduped by shortcode,
- * max 3 concurrent uploads) for EVERY freshly ingested Reel that already has a hot
- * Instagram CDN MP4 URL from `batch-more`, `universal-search`, `load-more`, or `syncCreatorChannel`.
- * Costs ZERO extra ScrapeCreators credits and runs while the CDN URLs are brand new.
- */
-function enqueueFreshIngestedReelsForR2Mirror(
-  parsedItems: ReadonlyArray<Pick<ParsedScrapeCreatorsReel, 'shortcode' | 'videoSourceUrl'>>,
-  savedReels: ReadonlyArray<Pick<GlobalReelRow, 'shortcode' | 'video_r2_url' | 'video_cached'>>,
-  supabase: SupabaseClient,
-  deps?: ReelsServiceDependencies,
-  nowMs = Date.now()
-): string[] {
-  if (deps?.skipBackgroundWorkers) return [];
-  const env = deps?.env ?? process.env;
-  const r2Cfg = getR2Config(env);
-  if (
-    !r2Cfg.configured ||
-    (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)
-  ) {
-    return [];
-  }
-
-  const alreadyMirrored = new Set<string>();
-  for (const row of savedReels) {
-    if (row.shortcode && row.video_r2_url && row.video_cached !== false) {
-      alreadyMirrored.add(row.shortcode);
-    }
-  }
-
-  const enqueued: string[] = [];
-  const seen = new Set<string>();
-  for (const item of parsedItems) {
-    const code = extractCanonicalInstagramShortcode(item.shortcode);
-    if (!code || seen.has(code) || alreadyMirrored.has(code)) continue;
-    const freshVideoUrl = unescapeInstagramMediaUrl(item.videoSourceUrl);
-    if (!freshVideoUrl || !/^https?:\/\//i.test(freshVideoUrl)) continue;
-    seen.add(code);
-    rememberResolvedStreamUrl(code, { url: freshVideoUrl, isR2: false }, nowMs);
-    enqueued.push(code);
-    void enqueueReelVideoMirrorToR2(code, {
-      sourceUrl: freshVideoUrl,
-      env,
-      fetchImpl: deps?.fetchImpl,
-      dnsLookup: deps?.dnsLookup,
-      onMirrored: async (mirroredCode, r2Url) => {
-        await persistMirroredR2VideoUrlToSupabase(supabase, mirroredCode, r2Url);
-      },
-    });
-  }
-  return enqueued;
-}
+// On-demand R2 MP4 mirroring is handled strictly via `resolveReelStreamSource`,
+// `ingestReelByUrl` (+ Add URL), and `ensureReelVideoCached` (Deep Breakdown / Express Adapt).
 
 /**
  * Non-blocking helper hooked into `/api/reels/feed`, `/api/reels/batch-more`,
@@ -7630,32 +7989,8 @@ async function resolveReelStreamSourceInternal(
             }
           }
 
-          // Opportunistically enqueue background R2 mirroring for DB-known sibling reels without video_r2_url
-          if (peerReelsToMirror.length > 0 && !deps?.skipBackgroundWorkers) {
-            const peerCodes = peerReelsToMirror.map((p) => p.shortcode).slice(0, 24);
-            void Promise.resolve(
-              supabase
-                .from('global_reels')
-                .select('shortcode, video_r2_url, video_cached')
-                .in('shortcode', peerCodes)
-            )
-              .then(({ data: dbPeers }) => {
-                const knownDbRows = (dbPeers || []) as Array<
-                  Pick<GlobalReelRow, 'shortcode' | 'video_r2_url' | 'video_cached'>
-                >;
-                if (knownDbRows.length === 0) return;
-                const knownSet = new Set(knownDbRows.map((r) => r.shortcode));
-                const matchingPeers = peerReelsToMirror.filter((p) => knownSet.has(p.shortcode));
-                enqueueFreshIngestedReelsForR2Mirror(
-                  matchingPeers,
-                  knownDbRows,
-                  supabase,
-                  deps,
-                  nowMs
-                );
-              })
-              .catch(() => undefined);
-          }
+          // Sibling stream URLs remain cached in ephemeral memory for instant on-demand playback
+          // without bulk-uploading unplayed MP4s into R2.
 
           // Also scan raw `items[]` directly in case a node didn't pass strict reel parsing
           if (!extractedMp4Url) {
@@ -10451,7 +10786,7 @@ export async function loadMoreReelsFromApi(
             );
             trackedDbMs += performance.now() - writeDbStart;
 
-            enqueueFreshIngestedReelsForR2Mirror(unseenItems, saved, supabase, deps, nowMs);
+            // MP4 mirroring remains strictly on-demand (Play / Breakdown / Adapt).
 
             if (!isLiveProductionRun) {
               await Promise.race([audioPromise, new Promise((resolve) => setTimeout(resolve, 150))]);
@@ -13778,8 +14113,7 @@ export async function runUniversalReelSearch(
       )
     ).map(formatReelRow);
 
-    // Immediately enqueue background R2 video mirroring for EVERY live search Reel with a fresh video_url
-    enqueueFreshIngestedReelsForR2Mirror(parsedList, liveSavedReels, supabase, deps, nowMs);
+    // Thumbnails mirror cleanly below; full MP4 mirroring remains strictly on-demand.
 
     // Non-blocking background R2 thumbnail mirroring
     void mirrorImagesInBatches(

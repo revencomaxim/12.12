@@ -15,9 +15,9 @@ import {
 } from '../../utils/videoRadarFormats.ts';
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../../utils/boundedMap.ts';
 import {
-  enqueueReelsForBackgroundR2Mirror,
   getSupabaseAdminClient,
   normalizeInstagramHandle,
+  resolveEffectiveOutlierScore,
   type GlobalReelRow,
   type ReelsFeedSortBy,
 } from '../reelsDatabaseService.ts';
@@ -97,7 +97,7 @@ export { isDomainMismatchForClusters } from './radarDomainGuard.ts';
 
 export const V2_DEFAULT_BATCH_SIZE = 12;
 export const V2_DB_FETCH_LIMIT = 350;
-export const V2_DEEP_SCAN_MAX_EXTRA_SLICES = 5;
+export const V2_DEEP_SCAN_MAX_EXTRA_SLICES = 4;
 export const V2_COLD_START_MIN_POOL = 6;
 export const V2_REPLENISH_BUFFER_THRESHOLD = LOW_WATERMARK_UNSEEN; // 35
 export const V2_TARGET_RESERVOIR_UNSEEN = TARGET_RESERVOIR_UNSEEN; // 80
@@ -258,6 +258,8 @@ export function buildUserFeedLockKey(params: {
 
 export interface StrictRadarFilterCriteria {
   minViews?: number;
+  minOutlier?: number;
+  minEngagement?: number;
   formatFilter?: VideoRadarFormatFilter | string | null;
   postedWithinDays?: number;
   keyword?: string;
@@ -283,6 +285,18 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
   const minViews =
     typeof criteria.minViews === 'number' && Number.isFinite(criteria.minViews) && criteria.minViews > 0
       ? Math.round(criteria.minViews)
+      : 0;
+  const minOutlier =
+    typeof criteria.minOutlier === 'number' &&
+    Number.isFinite(criteria.minOutlier) &&
+    criteria.minOutlier > 0
+      ? criteria.minOutlier
+      : 0;
+  const minEngagement =
+    typeof criteria.minEngagement === 'number' &&
+    Number.isFinite(criteria.minEngagement) &&
+    criteria.minEngagement > 0
+      ? criteria.minEngagement
       : 0;
   const enforceDiscoveryFloor = criteria.enforceDiscoveryQualityFloor !== false;
   const canonicalFormat = normalizeVideoRadarFormat(criteria.formatFilter);
@@ -442,7 +456,32 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       }
     }
 
-    // 4. Hard keyword check
+    // 4. Hard minOutlier / minEngagement checks (using effective outlier fallback when stored value is null)
+    if (minOutlier > 0) {
+      const effectiveOutlier = resolveEffectiveOutlierScore(viewsNum, row.outlier_score);
+      if (effectiveOutlier === null || effectiveOutlier < minOutlier) {
+        return false;
+      }
+    }
+    if (minEngagement > 0) {
+      const rawEng =
+        typeof row.engagement_rate === 'number'
+          ? row.engagement_rate
+          : Number(row.engagement_rate);
+      const computedEng =
+        Number.isFinite(rawEng) && rawEng > 0
+          ? rawEng
+          : hasFiniteViews && viewsNum > 0
+            ? ((Math.max(0, Number(row.likes || 0)) + Math.max(0, Number(row.comments || 0))) /
+                viewsNum) *
+              100
+            : NaN;
+      if (!Number.isFinite(computedEng) || computedEng < minEngagement) {
+        return false;
+      }
+    }
+
+    // 5. Hard keyword check
     if (kw) {
       const hay = `${row.title || ''} ${row.caption || ''} ${row.creator_handle || ''}`.toLowerCase();
       if (!hay.includes(kw)) return false;
@@ -584,6 +623,8 @@ export interface VideoRadarV2FeedParams {
   memoryEnabled?: boolean;
   targetLanguage?: string | null;
   minViews?: number;
+  minOutlier?: number;
+  minEngagement?: number;
   postedWithinDays?: number;
   keyword?: string;
   sortBy?: ReelsFeedSortBy;
@@ -1372,7 +1413,7 @@ export function expandTargetClustersForQuery(
  * nullable-safe `is_low_craft` / `is_shock_or_graphic` / `language` handling, `media_unavailable IS NOT TRUE`,
  * strict `views >= minViews`, and strict canonical `video_format`.
  */
-async function queryIndexedRadarCandidates(params: {
+export async function queryIndexedRadarCandidates(params: {
   supabase: SupabaseClient | null;
   targetClusters: string[];
   scope: VideoRadarScope;
@@ -1380,6 +1421,8 @@ async function queryIndexedRadarCandidates(params: {
   targetLanguageLabel?: string;
   formatFilter: VideoRadarFormatFilter;
   minViews?: number;
+  minOutlier?: number;
+  minEngagement?: number;
   postedWithinDays?: number;
   keyword?: string;
   sortBy?: ReelsFeedSortBy;
@@ -1404,6 +1447,18 @@ async function queryIndexedRadarCandidates(params: {
   const minViews =
     typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews > 0
       ? Math.round(params.minViews)
+      : 0;
+  const minOutlier =
+    typeof params.minOutlier === 'number' &&
+    Number.isFinite(params.minOutlier) &&
+    params.minOutlier > 0
+      ? params.minOutlier
+      : 0;
+  const minEngagement =
+    typeof params.minEngagement === 'number' &&
+    Number.isFinite(params.minEngagement) &&
+    params.minEngagement > 0
+      ? params.minEngagement
       : 0;
   const enforceDiscoveryQualityFloor = params.enforceDiscoveryQualityFloor !== false;
   // Push baseline view floor into Postgres so 122/236/822-view duds never consume fetch slots
@@ -1442,6 +1497,8 @@ async function queryIndexedRadarCandidates(params: {
   const filterCandidates = (rows: RadarScoutReelRow[]): RadarScoutReelRow[] =>
     applyStrictRadarFilters(rows, {
       minViews,
+      minOutlier,
+      minEngagement,
       formatFilter,
       postedWithinDays: params.postedWithinDays,
       keyword: params.keyword,
@@ -1479,6 +1536,18 @@ async function queryIndexedRadarCandidates(params: {
     }
     if (dbMinViews > 0 && typeof (q as { gte?: unknown }).gte === 'function') {
       q = (q as unknown as { gte: (col: string, val: unknown) => Q }).gte('views', dbMinViews);
+    }
+    if (minOutlier > 0 && typeof (q as { gte?: unknown }).gte === 'function') {
+      q = (q as unknown as { gte: (col: string, val: unknown) => Q }).gte(
+        'outlier_score',
+        minOutlier
+      );
+    }
+    if (minEngagement > 0 && typeof (q as { gte?: unknown }).gte === 'function') {
+      q = (q as unknown as { gte: (col: string, val: unknown) => Q }).gte(
+        'engagement_rate',
+        minEngagement
+      );
     }
     if (postedSinceIso && typeof (q as { gte?: unknown }).gte === 'function') {
       q = (q as unknown as { gte: (col: string, val: unknown) => Q }).gte(
@@ -1622,8 +1691,17 @@ async function queryIndexedRadarCandidates(params: {
       .overlaps('niche_tags', expandedClusters)
       .or('media_unavailable.is.null,media_unavailable.eq.false');
 
+    if (formatFilter !== 'all' && typeof (q as { eq?: unknown }).eq === 'function') {
+      q = q.eq('video_format', formatFilter);
+    }
     if (dbMinViews > 0) {
       q = q.gte('views', dbMinViews);
+    }
+    if (minOutlier > 0) {
+      q = q.gte('outlier_score', minOutlier);
+    }
+    if (minEngagement > 0) {
+      q = q.gte('engagement_rate', minEngagement);
     }
     if (postedSinceIso) {
       q = q.gte('posted_at', postedSinceIso);
@@ -1778,8 +1856,17 @@ export function sanitizeReelForClient(row: RadarScoutReelRow): GlobalReelRow {
     typeof row.thumb_r2_url === 'string' && /^https?:\/\//i.test(row.thumb_r2_url.trim())
       ? row.thumb_r2_url.trim()
       : null;
+  const effectiveOutlierScore = resolveEffectiveOutlierScore(row.views, row.outlier_score);
+  const effectiveOutlierBasis =
+    row.outlier_basis ||
+    (effectiveOutlierScore !== null &&
+    !(typeof row.outlier_score === 'number' && Number.isFinite(row.outlier_score) && row.outlier_score > 0)
+      ? 'niche'
+      : row.outlier_basis ?? null);
   return {
     ...row,
+    outlier_score: effectiveOutlierScore,
+    outlier_basis: effectiveOutlierBasis,
     thumb_r2_url: directThumbR2Url,
     thumb_proxy_url:
       row.thumb_proxy_url || `/api/reels/${encodeURIComponent(row.shortcode)}/thumb`,
@@ -1944,6 +2031,8 @@ async function executeServeVideoRadarV2Feed(
 
   const strictFilterCriteria: StrictRadarFilterCriteria = {
     minViews: params.minViews,
+    minOutlier: params.minOutlier,
+    minEngagement: params.minEngagement,
     formatFilter: params.formatFilter,
     postedWithinDays: params.postedWithinDays,
     keyword: params.keyword,
@@ -1997,6 +2086,8 @@ async function executeServeVideoRadarV2Feed(
       targetLanguageLabel: plan.targetLanguageLabel,
       formatFilter: params.formatFilter,
       minViews: params.minViews,
+      minOutlier: params.minOutlier,
+      minEngagement: params.minEngagement,
       postedWithinDays: params.postedWithinDays,
       keyword: params.keyword,
       sortBy: params.sortBy,
@@ -2052,11 +2143,13 @@ async function executeServeVideoRadarV2Feed(
 
   // Step 1b: Deep Unseen DB Multi-Slice Scan!
   // Active users can easily see the newest 350 rows in `global_reels`. Instead of declaring
-  // the warm DB empty when Slice 0 (0..349) was mostly seen, scan up to 2 additional indexed
-  // slices (350..699, 700..1049) AND union `verified_niche` rows if needed — all strictly filtered.
+  // the warm DB empty when Slice 0 (0..349) was mostly seen, scan up to 4 additional indexed
+  // slices (350..699, 700..1049, 1050..1399, 1400..1749) AND union `verified_niche` rows if needed — all strictly filtered.
   const deepScanTargetUnseen = Math.max(batchSize * 2, 24);
+  let dbMayHaveMoreBeyondScan = dbQueryResult.rawRowCount >= V2_DB_FETCH_LIMIT;
   if (supabase && unseenCandidates.length < deepScanTargetUnseen) {
     if (dbQueryResult.rawRowCount >= V2_DB_FETCH_LIMIT) {
+      let lastSliceWasFull = true;
       for (let sliceIdx = 1; sliceIdx <= V2_DEEP_SCAN_MAX_EXTRA_SLICES; sliceIdx += 1) {
         if (unseenCandidates.length >= deepScanTargetUnseen) break;
         const deeperSlice = await queryIndexedRadarCandidates({
@@ -2067,6 +2160,8 @@ async function executeServeVideoRadarV2Feed(
           targetLanguageLabel: plan.targetLanguageLabel,
           formatFilter: params.formatFilter,
           minViews: params.minViews,
+          minOutlier: params.minOutlier,
+          minEngagement: params.minEngagement,
           postedWithinDays: params.postedWithinDays,
           keyword: params.keyword,
           sortBy: params.sortBy,
@@ -2083,10 +2178,12 @@ async function executeServeVideoRadarV2Feed(
           unseenCandidates = mergedDeep.unseen;
           excludedSeenCount += mergedDeep.excludedCount;
         }
-        if (deeperSlice.rawRowCount < V2_DB_FETCH_LIMIT) {
+        lastSliceWasFull = deeperSlice.rawRowCount >= V2_DB_FETCH_LIMIT;
+        if (!lastSliceWasFull) {
           break;
         }
       }
+      dbMayHaveMoreBeyondScan = lastSliceWasFull;
     }
 
     // If Attempt 1 (`niche_clusters`) yielded < batchSize unseen reels (including sparse strict-filter
@@ -2105,6 +2202,8 @@ async function executeServeVideoRadarV2Feed(
         targetLanguageLabel: plan.targetLanguageLabel,
         formatFilter: params.formatFilter,
         minViews: params.minViews,
+        minOutlier: params.minOutlier,
+        minEngagement: params.minEngagement,
         postedWithinDays: params.postedWithinDays,
         keyword: params.keyword,
         sortBy: params.sortBy,
@@ -2120,6 +2219,9 @@ async function executeServeVideoRadarV2Feed(
         const mergedVerified = filterUnseen([...unseenCandidates, ...verifiedStrict]);
         unseenCandidates = mergedVerified.unseen;
         excludedSeenCount += mergedVerified.excludedCount;
+      }
+      if (verifiedSlice.rawRowCount >= V2_DB_FETCH_LIMIT) {
+        dbMayHaveMoreBeyondScan = true;
       }
     }
 
@@ -2667,10 +2769,7 @@ async function executeServeVideoRadarV2Feed(
           }
         );
       }
-      enqueueReelsForBackgroundR2Mirror(selectedReels, {
-        maxItems: Math.min(12, selectedReels.length),
-        resolveIfMissing: false,
-      });
+      // Full MP4 mirroring remains strictly on-demand (Play / Deep Breakdown / Express Adapt).
     }
 
     // Fire-and-forget format backfill on warm reads whenever delivered cards still have unclassified/heuristic labels
@@ -2827,7 +2926,12 @@ async function executeServeVideoRadarV2Feed(
   const dbRatioPercent =
     selectedReels.length > 0 ? Math.round((dbRecycledCount / selectedReels.length) * 100) : 0;
 
-  const hasCachedUnseenMore = selectedReels.length > 0 && remainingUnseenBuffer > 0;
+  const hasCachedUnseenMore =
+    selectedReels.length > 0 && (remainingUnseenBuffer > 0 || dbMayHaveMoreBeyondScan);
+  const hasActiveStrictFilter =
+    hasStrictFilter ||
+    (typeof params.minOutlier === 'number' && params.minOutlier > 0) ||
+    (typeof params.minEngagement === 'number' && params.minEngagement > 0);
   const hasMore = starterBatchCap
     ? false
     : hasCachedUnseenMore
@@ -2838,11 +2942,15 @@ async function executeServeVideoRadarV2Feed(
           !rateLimited &&
           (selectedReels.length > 0
             ? scoutingInProgress ||
-              selectedReels.length >= batchSize ||
-              !liveScoutAllowed ||
-              Boolean(params.autoReplenish)
+              (!hasActiveStrictFilter &&
+                (selectedReels.length >= batchSize ||
+                  !liveScoutAllowed ||
+                  Boolean(params.autoReplenish))) ||
+              (hasActiveStrictFilter &&
+                Boolean(params.autoReplenish) &&
+                selectedReels.length >= batchSize)
             : scoutingInProgress ||
-              (Boolean(params.autoReplenish) && !hasStrictFilter && currentPage < 11));
+              (Boolean(params.autoReplenish) && !hasActiveStrictFilter && currentPage < 11));
 
   return {
     reels: selectedReels,

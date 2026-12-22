@@ -43,9 +43,24 @@ import {
   normalizedProfileToLegacyPayload,
   normalizedReelToLegacyRawItem,
   seedHeraScrapeUserIdCache,
+  toCleanIdString,
   type IgProviderCallOptions,
 } from './services/igProviders/index.ts';
-import { getSupabaseAdminClient } from '../src/services/reelsDatabaseService.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  buildCanonicalReelPermalink,
+  computeMedianViews,
+  computeOutlierScore,
+  DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS,
+  getSupabaseAdminClient,
+  rememberEphemeralMediaUrls,
+  safeMergeUpsertCreators,
+  safeMergeUpsertReels,
+} from '../src/services/reelsDatabaseService.ts';
+import {
+  enqueueRadarThumbnailsForR2Mirror,
+  RADAR_THUMB_MIRROR_CONCURRENCY,
+} from '../src/services/radar/thumbnailMirrorService.ts';
 
 export const CHANNEL_PULSE_SC_TIMEOUT_MS = 30_000;
 export const CHANNEL_PULSE_CACHE_MAX_AGE = '1d';
@@ -106,6 +121,13 @@ export interface ChannelPulseFetchDeps {
   /** Optional env & fetch overrides for provider router tests. */
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  /** Optional Supabase override for deterministic Vault persistence tests (pass null to skip). */
+  supabase?: SupabaseClient | null;
+  /** Skip Vault persistence or R2 thumbnail mirroring in isolated tests. */
+  skipVaultPersist?: boolean;
+  skipR2Mirror?: boolean;
+  /** Await Vault persistence inline (useful in deterministic unit tests). */
+  awaitVaultPersist?: boolean;
 }
 
 interface EndpointCallOutcome {
@@ -497,6 +519,134 @@ export function buildChannelPulseScPaths(
   };
 }
 
+function extractCreatorPkFromLegacyObj(userObj: Record<string, unknown> | null): string | null {
+  if (!userObj) return null;
+  const raw = toCleanIdString(userObj.pk ?? userObj.id ?? userObj.user_id);
+  return isNumericPkString(raw) ? raw : null;
+}
+
+/**
+ * Path 2 Vault Persistence: persists public Channel Pulse synced creator profile + public
+ * video/reel posts into Supabase `global_creators` and `global_reels` using non-destructive
+ * merge upserts and thumbnail-only R2 mirroring (zero bulk MP4 uploads).
+ */
+export async function persistChannelPulseToVault(params: {
+  result: ChannelPulseProfileResult;
+  numericCreatorPk?: string | null;
+  supabase?: SupabaseClient | null;
+  env?: Record<string, string | undefined>;
+  skipR2Mirror?: boolean;
+  nowIso?: string;
+}): Promise<{ creatorSaved: boolean; reelsSavedCount: number }> {
+  const { result } = params;
+  if (!result || result.isPrivate) {
+    return { creatorSaved: false, reelsSavedCount: 0 };
+  }
+  const supabase =
+    params.supabase !== undefined
+      ? params.supabase
+      : getSupabaseAdminClient(params.env ?? process.env);
+  if (!supabase) {
+    return { creatorSaved: false, reelsSavedCount: 0 };
+  }
+
+  const sanitized = sanitizeInstagramHandleInput(result.username);
+  const handle = sanitized.ok ? sanitized.handle : result.username.replace(/^@+/, '').toLowerCase().trim();
+  if (!handle) {
+    return { creatorSaved: false, reelsSavedCount: 0 };
+  }
+
+  const nowIso = params.nowIso || result.fetchedAt || new Date().toISOString();
+  const publicVideoPosts = result.recentPosts.filter(
+    (p) => Boolean(p.shortcode) && (p.isVideo || (typeof p.viewCount === 'number' && p.viewCount > 0))
+  );
+
+  const medianViews = computeMedianViews(
+    publicVideoPosts.map((p) => (typeof p.viewCount === 'number' && p.viewCount > 0 ? p.viewCount : null))
+  );
+  const cleanPk =
+    typeof params.numericCreatorPk === 'string' && isNumericPkString(params.numericCreatorPk.trim())
+      ? params.numericCreatorPk.trim()
+      : null;
+  if (cleanPk) {
+    seedHeraScrapeUserIdCache(handle, cleanPk);
+  }
+
+  await safeMergeUpsertCreators(
+    supabase,
+    [
+      {
+        handle,
+        display_name: result.fullName || handle,
+        full_name: result.fullName || handle,
+        followers_count: Math.max(0, Math.round(result.followersCount || 0)),
+        median_views: medianViews,
+        ...(cleanPk ? { creator_pk: cleanPk, niche_tags: [`ig_pk:${cleanPk}`] } : {}),
+        last_synced_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    { nowIso }
+  );
+
+  if (publicVideoPosts.length === 0) {
+    return { creatorSaved: true, reelsSavedCount: 0 };
+  }
+
+  const incomingReels = publicVideoPosts.map((p) => {
+    const postedAt =
+      typeof p.takenAt === 'number' && Number.isFinite(p.takenAt) && p.takenAt > 0
+        ? new Date(p.takenAt * 1000).toISOString()
+        : null;
+    if (p.rawThumbnailUrl || p.rawVideoUrl) {
+      rememberEphemeralMediaUrls(p.shortcode, {
+        thumbUrl: p.rawThumbnailUrl || null,
+        videoUrl: p.rawVideoUrl || null,
+      });
+    }
+    return {
+      shortcode: p.shortcode,
+      permalink: buildCanonicalReelPermalink(p.shortcode),
+      creator_handle: handle,
+      title: p.title,
+      caption: p.caption || null,
+      views: p.viewCount,
+      likes: Math.max(0, Math.round(p.likeCount || 0)),
+      comments: Math.max(0, Math.round(p.commentCount || 0)),
+      outlier_score: computeOutlierScore(
+        p.viewCount,
+        medianViews > 0 ? medianViews : DEFAULT_OUTLIER_NICHE_BASELINE_VIEWS
+      ),
+      outlier_basis: (medianViews > 0 ? 'creator' : 'niche') as 'creator' | 'niche',
+      source_type: 'channel_sync' as const,
+      posted_at: postedAt,
+      last_stats_refresh_at: nowIso,
+      updated_at: nowIso,
+    };
+  });
+
+  const savedReels = await safeMergeUpsertReels(supabase, incomingReels, { nowIso });
+
+  if (!params.skipR2Mirror && savedReels.length > 0) {
+    const rawThumbByCode = new Map(
+      publicVideoPosts.map((p) => [p.shortcode, p.rawThumbnailUrl] as const)
+    );
+    enqueueRadarThumbnailsForR2Mirror(
+      savedReels.map((r) => ({
+        shortcode: r.shortcode,
+        thumb_r2_url: r.thumb_r2_url,
+        thumb_source_url: rawThumbByCode.get(r.shortcode) || null,
+      })),
+      {
+        supabase,
+        concurrency: RADAR_THUMB_MIRROR_CONCURRENCY,
+      }
+    );
+  }
+
+  return { creatorSaved: true, reelsSavedCount: savedReels.length };
+}
+
 /**
  * Fetches Instagram profile + reels (with real play_counts) + posts in PARALLEL via
  * ScrapeCreators with per-handle in-flight deduplication and partial-failure resilience.
@@ -595,6 +745,7 @@ export async function fetchChannelPulseFast(
     let reelsOut: EndpointCallOutcome;
     let postsOut: EndpointCallOutcome;
     let usedUnifiedRouter = false;
+    let resolvedCreatorPk: string | null = null;
 
     if (!deps?.fetchScPath && hasNonScIgProviderConfigured(deps?.env)) {
       usedUnifiedRouter = true;
@@ -622,6 +773,7 @@ export async function fetchChannelPulseFast(
         const p = profileSettled.value;
         if (p.username && isNumericPkString(p.userId)) {
           seedHeraScrapeUserIdCache(p.username, p.userId);
+          resolvedCreatorPk = p.userId;
         }
         profileOut = {
           endpoint: 'profile',
@@ -793,6 +945,23 @@ export async function fetchChannelPulseFast(
       const writer =
         deps?.writeCache ?? ((b, h, r) => writeCachedChannelPulseSnapshot(b, h, r, nowMsFn()));
       await writer(deps?.cacheBucketUid || '', handle, result).catch(() => undefined);
+    }
+
+    if (!result.isPrivate && !deps?.skipVaultPersist) {
+      const pkFromUser = resolvedCreatorPk || extractCreatorPkFromLegacyObj(userObj);
+      const vaultTask = persistChannelPulseToVault({
+        result,
+        numericCreatorPk: pkFromUser,
+        supabase: deps?.supabase,
+        env: deps?.env,
+        skipR2Mirror: deps?.skipR2Mirror,
+        nowIso: result.fetchedAt,
+      }).catch(() => undefined);
+      if (deps?.awaitVaultPersist) {
+        await vaultTask;
+      } else {
+        void vaultTask;
+      }
     }
 
     return result;

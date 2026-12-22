@@ -88,6 +88,22 @@ export function resolveAfterLoadMoreOutcome(params: {
     params;
 
   if (netNewAddedCount > 0) {
+    if (!hasMore) {
+      return {
+        next: {
+          ...prev,
+          consecutiveEmptyLoadMore: 0,
+          autoScrollPaused: true,
+          scoutingRecheckCount: 0,
+          isScoutingMore: false,
+          showPullFreshButton: true,
+          caughtUpMessage:
+            (typeof caughtUpReason === 'string' && caughtUpReason.trim()) ||
+            DEFAULT_CAUGHT_UP_MESSAGE,
+        },
+        scheduleRecheckAfterMs: null,
+      };
+    }
     return {
       next: {
         ...prev,

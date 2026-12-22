@@ -39,12 +39,12 @@ import {
   checkReelsServiceHealth,
   clearResolvedStreamCacheEntry,
   DEFAULT_DISCOVERY_MIN_VIEWS,
-  enqueueReelsForBackgroundR2Mirror,
   ensureReelTranscript,
   ensureReelVideoCached,
   extractExactInstagramShortcode,
   fetchFreshFirstVideoRadarFeed,
   getDashboardOutlierWinner,
+  getGlobalVaultGrowthStats,
   getNicheScoutCooldownStatus,
   getScrapeCreatorsTelemetrySnapshot,
   getSupabaseConfig,
@@ -658,6 +658,26 @@ export function createReelsFeedRouter(routerOpts?: {
   );
 
   /**
+   * GET /api/system/vault-stats
+   * Admin-only exact Supabase counts (`head: true, count: 'exact'`) for shared Vault Growth telemetry.
+   */
+  router.get(
+    '/api/system/vault-stats',
+    requireVerifiedAdmin,
+    async (_req: AuthRequest, res: Response) => {
+      try {
+        const stats = await getGlobalVaultGrowthStats();
+        return res.json({ ok: true, ...stats });
+      } catch (err) {
+        return res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to load Vault growth stats.',
+        });
+      }
+    }
+  );
+
+  /**
    * POST /api/system/scrapecreators/check-keys
    * Syncs Doppler (if configured) and probes EVERY key in the pool (including exhausted keys)
    * against ScrapeCreators' credit-balance endpoint so refilled/replaced keys recover cleanly.
@@ -1023,13 +1043,6 @@ export function createReelsFeedRouter(routerOpts?: {
         isFreeDiscoveryRestricted && Array.isArray(result.reels)
           ? result.reels.slice(0, FREE_STARTER_BATCH_CAP)
           : result.reels;
-      if (Array.isArray(responseReels) && responseReels.length > 0) {
-        // Mirror up to 8 unmirrored Reels on EVERY returned page (Page 1, Page 2+, offset > 0)
-        enqueueReelsForBackgroundR2Mirror(responseReels, {
-          maxItems: 8,
-          resolveIfMissing: true,
-        });
-      }
       if (isFreeDiscoveryRestricted) {
         res.setHeader('X-Credits-Deducted', '0');
         res.setHeader('X-Plan-Tier', radarTierCtx.planTier);
@@ -1324,6 +1337,14 @@ export function createReelsFeedRouter(routerOpts?: {
               targetAudience,
               dnaKeywords,
               minViews,
+              minOutlier: parseOptionalNumber(body.minOutlier ?? body.min_outlier, {
+                min: 0,
+                max: 1000,
+              }),
+              minEngagement: parseOptionalNumber(body.minEngagement ?? body.min_engagement, {
+                min: 0,
+                max: 100,
+              }),
               postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
               keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
               sortBy: parseSortBy(body.sort ?? body.sortBy),
@@ -1915,12 +1936,6 @@ export function createReelsFeedRouter(routerOpts?: {
           laneState,
           targetLanguage,
         });
-        if (Array.isArray(result.reels) && result.reels.length > 0) {
-          enqueueReelsForBackgroundR2Mirror(result.reels, {
-            maxItems: Math.min(32, result.reels.length),
-            resolveIfMissing: false,
-          });
-        }
         return res.json(result);
       } catch (err) {
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
@@ -2237,6 +2252,14 @@ export function createReelsFeedRouter(routerOpts?: {
                 targetAudience,
                 dnaKeywords,
                 minViews: loadMoreMinViews,
+                minOutlier: parseOptionalNumber(body.minOutlier ?? body.min_outlier, {
+                  min: 0,
+                  max: 1000,
+                }),
+                minEngagement: parseOptionalNumber(body.minEngagement ?? body.min_engagement, {
+                  min: 0,
+                  max: 100,
+                }),
                 postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
                 keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
                 sortBy: parseSortBy(body.sort ?? body.sortBy),
@@ -2343,12 +2366,6 @@ export function createReelsFeedRouter(routerOpts?: {
           batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }),
           targetLanguage,
         });
-        if (Array.isArray(result.reels) && result.reels.length > 0) {
-          enqueueReelsForBackgroundR2Mirror(result.reels, {
-            maxItems: Math.min(32, result.reels.length),
-            resolveIfMissing: false,
-          });
-        }
         const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'live_parallel');
         logVideoRadarFeedTiming(
           'POST',
@@ -2584,6 +2601,14 @@ export function createReelsFeedRouter(routerOpts?: {
                 targetAudience,
                 dnaKeywords,
                 minViews,
+                minOutlier: parseOptionalNumber(body.minOutlier ?? body.min_outlier, {
+                  min: 0,
+                  max: 1000,
+                }),
+                minEngagement: parseOptionalNumber(body.minEngagement ?? body.min_engagement, {
+                  min: 0,
+                  max: 100,
+                }),
                 postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
                 keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
                 sortBy: parseSortBy(body.sort ?? body.sortBy),
