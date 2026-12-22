@@ -423,6 +423,28 @@ export class InstagramProviderRouter {
     return this.execute('userReels', (a) => a.getUserReels(usernameOrId, cursor, opts), opts);
   }
 
+  getUserPosts(
+    usernameOrId: string,
+    cursor?: string | null,
+    opts?: IgProviderCallOptions
+  ): Promise<NormalizedIgPage<NormalizedIgReel>> {
+    return this.execute(
+      'userPosts',
+      (a) => {
+        if (!a.getUserPosts) {
+          throw new IgProviderError({
+            provider: a.name,
+            code: 'UNSUPPORTED_CAPABILITY',
+            statusCode: 501,
+            message: `${a.name} does not support userPosts.`,
+          });
+        }
+        return a.getUserPosts(usernameOrId, cursor, opts);
+      },
+      opts
+    );
+  }
+
   getPost(shortcodeOrUrl: string, opts?: IgProviderCallOptions): Promise<NormalizedIgReel> {
     return this.execute('post', (a) => a.getPost(shortcodeOrUrl, opts), opts);
   }
@@ -666,6 +688,11 @@ export const igGetUserReels = (
   cursor?: string | null,
   opts?: IgProviderCallOptions
 ) => defaultRouter.getUserReels(usernameOrId, cursor, opts);
+export const igGetUserPosts = (
+  usernameOrId: string,
+  cursor?: string | null,
+  opts?: IgProviderCallOptions
+) => defaultRouter.getUserPosts(usernameOrId, cursor, opts);
 export const igGetPost = (shortcodeOrUrl: string, opts?: IgProviderCallOptions) =>
   defaultRouter.getPost(shortcodeOrUrl, opts);
 export const igSearchUsers = (

@@ -854,6 +854,7 @@ export function formatChannelPulseErrorMessage(
   switch (code) {
     case 'PROFILE_PRIVATE_OR_NOT_FOUND':
       return `This Instagram profile appears private or could not be found. Check the @handle and ensure it is public.${refundSuffix}${keptSuffix}`;
+    case 'ALL_IG_PROVIDERS_EXHAUSTED':
     case 'SC_KEYS_EXHAUSTED':
       return `Public Instagram data quota is temporarily exhausted. Please try again later or import exact views manually.${refundSuffix}${keptSuffix}`;
     case 'CHANNEL_SYNC_TIMEOUT':

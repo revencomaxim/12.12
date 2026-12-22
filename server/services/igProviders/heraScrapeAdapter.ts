@@ -57,6 +57,7 @@ export const HERASCRAPE_ENV_KEY_NAME = 'HERASCRAPE_API_KEY';
 export const HERASCRAPE_CAPABILITIES: Readonly<IgProviderCapabilities> = {
   profile: true,
   userReels: true,
+  userPosts: true,
   post: true,
   searchUsers: true,
   hashtagTop: true,
@@ -846,6 +847,14 @@ export const heraScrapeAdapter: IgProviderAdapter = {
       hasMore: extractHeraHasMore(data, nextCursor),
       provider: 'herascrape',
     };
+  },
+
+  async getUserPosts(
+    usernameOrId: string,
+    cursor?: string | null,
+    opts?: IgProviderCallOptions
+  ): Promise<NormalizedIgPage<NormalizedIgReel>> {
+    return getHeraScrapeUserPosts(usernameOrId, cursor, opts);
   },
 
   async getPost(shortcodeOrId: string, opts?: IgProviderCallOptions): Promise<NormalizedIgReel> {

@@ -15,6 +15,7 @@ export type IgProviderName = 'shortvidapi' | 'herascrape' | 'scrapecreators';
 export type IgProviderOperation =
   | 'profile'
   | 'userReels'
+  | 'userPosts'
   | 'post'
   | 'searchUsers'
   | 'hashtagTop'
@@ -188,6 +189,11 @@ export interface IgProviderAdapter {
     cursor?: string | null,
     opts?: IgProviderCallOptions
   ): Promise<NormalizedIgPage<NormalizedIgReel>>;
+  getUserPosts?(
+    usernameOrId: string,
+    cursor?: string | null,
+    opts?: IgProviderCallOptions
+  ): Promise<NormalizedIgPage<NormalizedIgReel>>;
   getPost(shortcodeOrUrl: string, opts?: IgProviderCallOptions): Promise<NormalizedIgReel>;
   searchUsers?(
     query: string,
@@ -296,6 +302,7 @@ export function extractNormalizedPlayCount(
     'play_count',
     'video_play_count',
     'ig_play_count',
+    'fb_play_count',
     'playCount',
     'videoPlayCount',
     'igPlayCount',
@@ -308,31 +315,35 @@ export function extractNormalizedPlayCount(
     'views',
   ] as const;
 
-  let firstExplicitZero: number | null = null;
+  let maxPrimaryPositive = 0;
+  let maxFallbackPositive = 0;
+  let sawExplicitZero = false;
 
   for (const key of playKeys) {
     for (const rec of records) {
       if (!rec) continue;
       const n = toNullableCount(rec[key]);
       if (n !== null) {
-        if (n > 0) return n;
-        if (firstExplicitZero === null) firstExplicitZero = n;
+        if (n > maxPrimaryPositive) maxPrimaryPositive = n;
+        else if (n === 0) sawExplicitZero = true;
       }
     }
   }
+  if (maxPrimaryPositive > 0) return maxPrimaryPositive;
 
   for (const key of fallbackKeys) {
     for (const rec of records) {
       if (!rec) continue;
       const n = toNullableCount(rec[key]);
       if (n !== null) {
-        if (n > 0) return n;
-        if (firstExplicitZero === null) firstExplicitZero = n;
+        if (n > maxFallbackPositive) maxFallbackPositive = n;
+        else if (n === 0) sawExplicitZero = true;
       }
     }
   }
+  if (maxFallbackPositive > 0) return maxFallbackPositive;
 
-  return firstExplicitZero;
+  return sawExplicitZero ? 0 : null;
 }
 
 /**

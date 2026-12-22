@@ -591,6 +591,7 @@ export interface VideoRadarV2FeedResult {
   hasMore: boolean;
   starterBatchCap?: number;
   liveScoutLocked?: boolean;
+  starterBatchLocked?: boolean;
   scoutingInProgress?: boolean;
   nextPage: number;
   unseenRemaining: number;
@@ -3225,7 +3226,9 @@ async function executeServeVideoRadarV2Feed(
     reels: selectedReels,
     total: starterBatchCap ? selectedReels.length : totalEligibleMatchingVault,
     hasMore,
-    ...(starterBatchCap ? { starterBatchCap, liveScoutLocked: true } : {}),
+    ...(starterBatchCap
+      ? { starterBatchCap, liveScoutLocked: true, starterBatchLocked: true }
+      : {}),
     scoutingInProgress: starterBatchCap ? false : scoutingInProgress,
     nextPage: starterBatchCap ? 1 : currentPage >= 11 ? 1 : currentPage + 1,
     unseenRemaining: remainingUnseenBuffer,

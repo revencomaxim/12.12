@@ -868,8 +868,14 @@ export function buildPulseReelGlobalItem(
   const views = typeof post.viewCount === 'number' && post.viewCount > 0 ? post.viewCount : null;
   const likes = post.likeCount || 0;
   const comments = post.commentCount || 0;
-  const engagementRate =
-    views && views > 0 ? Number((((likes + comments) / views) * 100).toFixed(2)) : 0;
+  const safeEngagement = computeSafeEngagementRate({
+    likes,
+    comments,
+    views,
+    followersCount: 0,
+    isVideo: post.isVideo !== false,
+  });
+  const engagementRate = safeEngagement.rate ?? 0;
 
   return {
     shortcode,

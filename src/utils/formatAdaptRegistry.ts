@@ -419,7 +419,7 @@ export const FORMAT_ADAPT_REGISTRY: Record<VideoRadarFormatId, FormatAdaptProfil
     },
     secondaryField: {
       label: 'Mood, feeling, or story beat (optional)',
-      placeholder: 'e.g., Quiet discipline before the city wakes up, warm tungsten into blue hour...',
+      placeholder: 'e.g. Quiet discipline at 4 AM...',
       optional: true,
     },
     modeSelector: {

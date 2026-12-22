@@ -1751,9 +1751,9 @@ export async function selectSnowballCreators(
 
     const staleTracked = normalizedTrackedHandles
       .filter((h) => {
-        if (wasCreatorRecentlyCrawled(h, nowMs)) return false;
+        if (wasLikedCreatorRecentlyCrawled(h, nowMs)) return false;
         const lastPulledMs = trackedPullMeta.get(h)?.lastPulledMs ?? 0;
-        return !(lastPulledMs > 0 && nowMs - lastPulledMs < CREATOR_REFRESH_COOLDOWN_MS);
+        return !(lastPulledMs > 0 && nowMs - lastPulledMs < CREATOR_SNOWBALL_LIKED_COOLDOWN_MS);
       })
       .sort((a, b) => {
         const aTs = trackedPullMeta.get(a)?.lastPulledMs ?? 0;
@@ -1763,7 +1763,7 @@ export async function selectSnowballCreators(
     const trackedCap = Math.min(limit, Math.max(1, Math.ceil(limit * 0.5)));
     for (const handle of staleTracked) {
       if (picked.length >= trackedCap) break;
-      addIfEligible(handle, trackedPullMeta.get(handle)?.medianViews ?? 0, false);
+      addIfEligible(handle, trackedPullMeta.get(handle)?.medianViews ?? 0, true);
     }
   }
 

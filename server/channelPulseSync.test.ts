@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   PUBLIC_IG_PLAYS_NOTE,
   computeAverageViews,
@@ -11,6 +12,7 @@ import {
   mergeChannelPulseMediaSources,
   sanitizeInstagramHandleInput,
 } from '../src/utils/channelPulseViewMath.ts';
+import { buildPulseReelGlobalItem } from '../src/utils/pulseAnalytics.ts';
 import {
   CHANNEL_PULSE_CACHE_MAX_AGE,
   CHANNEL_PULSE_LOCAL_CACHE_TTL_MS,
@@ -21,8 +23,15 @@ import {
   __getActiveChannelPulseLockCountForTests,
   buildChannelPulseScPaths,
   fetchChannelPulseFast,
+  persistChannelPulseToVault,
   type ChannelPulseProfileResult,
 } from './channelPulseSyncService.ts';
+import {
+  clearHeraScrapeUserIdCacheForTests,
+  HERASCRAPE_IG_BASE_URL,
+  resetProviderCircuitBreakers,
+  SHORTVID_BASE_URL,
+} from './services/igProviders/index.ts';
 
 test('sanitizeInstagramHandleInput strips URLs, @, whitespace and rejects invalid/reserved handles', () => {
   assert.deepEqual(sanitizeInstagramHandleInput('  @Creator_Studio.99  '), {
@@ -700,4 +709,412 @@ test('Sprint CP-SYNC: 60s TTL allows a stale in-flight lock to be replaced clean
   await p1;
   assert.equal(profileCalls, 2);
   assert.equal(__getActiveChannelPulseLockCountForTests(), 0);
+});
+
+function cpJsonRes(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function createCpMockVaultSupabase(seed?: {
+  reels?: Array<Record<string, unknown>>;
+  creators?: Array<Record<string, unknown>>;
+}) {
+  const reels = new Map<string, Record<string, unknown>>();
+  const creators = new Map<string, Record<string, unknown>>();
+  for (const r of seed?.reels || []) {
+    if (typeof r.shortcode === 'string') reels.set(r.shortcode, { ...r });
+  }
+  for (const c of seed?.creators || []) {
+    if (typeof c.handle === 'string') creators.set(c.handle, { ...c });
+  }
+  const getStore = (table: string) =>
+    table === 'global_reels' ? reels : table === 'global_creators' ? creators : null;
+
+  const client = {
+    from(table: string) {
+      const store = getStore(table);
+      const pk = table === 'global_reels' ? 'shortcode' : 'handle';
+      return {
+        select() {
+          const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+          const run = () =>
+            (store ? Array.from(store.values()) : []).filter((row) =>
+              filters.every((fn) => fn(row))
+            );
+          const api = {
+            eq(col: string, val: unknown) {
+              filters.push((row) => row[col] === val);
+              return api;
+            },
+            in(col: string, vals: unknown[]) {
+              const s = new Set(vals);
+              filters.push((row) => s.has(row[col]));
+              return api;
+            },
+            then(
+              resolve: (val: { data: Array<Record<string, unknown>>; error: null }) => unknown
+            ) {
+              return Promise.resolve({ data: run().map((r) => ({ ...r })), error: null }).then(
+                resolve
+              );
+            },
+          };
+          return api;
+        },
+        upsert(payload: Array<Record<string, unknown>> | Record<string, unknown>) {
+          const rows = Array.isArray(payload) ? payload : [payload];
+          const saved: Array<Record<string, unknown>> = [];
+          for (const row of rows) {
+            const key = String(row[pk] || '');
+            if (!key || !store) continue;
+            const merged = { ...(store.get(key) || {}), ...row };
+            store.set(key, merged);
+            saved.push({ ...merged });
+          }
+          return {
+            select() {
+              return Promise.resolve({ data: saved, error: null });
+            },
+            then(resolve: (val: { data: Array<Record<string, unknown>>; error: null }) => unknown) {
+              return Promise.resolve({ data: saved, error: null }).then(resolve);
+            },
+          };
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  return { client, reels, creators };
+}
+
+test('Sprint CP-SYNC router: ShortVidAPI 402 fails over to Herascrape, merges posts captions with reels play_count, and persists non-destructively to global_reels', async () => {
+  clearHeraScrapeUserIdCacheForTests();
+  resetProviderCircuitBreakers();
+
+  const env = {
+    SHORTVID_API_KEY: 'sv_test_cp_01',
+    HERASCRAPE_API_KEY: 'hs_test_cp_02',
+  };
+  let postsCalls = 0;
+
+  const fetchImpl: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.startsWith(`${SHORTVID_BASE_URL}/v1/instagram/profile`)) {
+      return cpJsonRes({
+        code: 0,
+        status: 'ok',
+        data: {
+          id: '777888',
+          username: 'router_cp_creator',
+          full_name: 'Router CP Creator',
+          follower_count: 180_000,
+        },
+      });
+    }
+    if (url.startsWith(`${SHORTVID_BASE_URL}/v1/instagram/reels`)) {
+      return cpJsonRes({ error: 'quota exhausted' }, 402);
+    }
+    if (url === `${HERASCRAPE_IG_BASE_URL}/users/username/router_cp_creator`) {
+      return cpJsonRes({
+        status: 'success',
+        data: { user: { pk: '777888', username: 'router_cp_creator', full_name: 'Router CP Creator' } },
+      });
+    }
+    if (url.startsWith(`${HERASCRAPE_IG_BASE_URL}/users/777888/reels`)) {
+      return cpJsonRes({
+        status: 'success',
+        data: {
+          items: [
+            {
+              code: 'CpMerge01',
+              play_count: 88_500,
+              like_count: 3_200,
+              comment_count: 140,
+              taken_at: 1_760_100_000,
+              video_duration: 19,
+              product_type: 'clips',
+              thumbnail_url: 'https://cdn.example.com/fresh_thumb.jpg',
+              user: { pk: '777888', username: 'router_cp_creator' },
+            },
+          ],
+        },
+      });
+    }
+    if (url.startsWith(`${HERASCRAPE_IG_BASE_URL}/users/777888/posts`)) {
+      postsCalls += 1;
+      return cpJsonRes({
+        status: 'success',
+        data: {
+          items: [
+            {
+              code: 'CpMerge01',
+              video_view_count: 12_000,
+              like_count: 3_150,
+              comment_count: 138,
+              taken_at: 1_760_100_000,
+              caption: { text: 'How we turned 19-second hooks into 88K real plays' },
+              user: { pk: '777888', username: 'router_cp_creator' },
+            },
+          ],
+        },
+      });
+    }
+    throw new Error(`Unexpected router test URL: ${url}`);
+  };
+
+  const db = createCpMockVaultSupabase({
+    reels: [
+      {
+        shortcode: 'CpMerge01',
+        creator_handle: 'router_cp_creator',
+        views: 95_000, // higher existing play_count MUST be preserved
+        thumb_r2_url: 'https://cdn.youtumax.com/thumbs/CpMerge01.jpg', // existing R2 thumb MUST be preserved
+      },
+    ],
+  });
+
+  const res = await fetchChannelPulseFast(
+    '@router_cp_creator',
+    { forceRefresh: true },
+    {
+      env,
+      fetchImpl,
+      supabase: db.client,
+      skipR2Mirror: true,
+      awaitVaultPersist: true,
+      disableInFlightLock: true,
+    }
+  );
+
+  assert.equal(postsCalls, 1, 'getUserPosts should enrich missing captions');
+  assert.equal(res.recentPosts.length, 1);
+  assert.equal(res.recentPosts[0].shortcode, 'CpMerge01');
+  assert.equal(res.recentPosts[0].viewCount, 88_500, 'play_count must beat lower video_view_count');
+  assert.equal(
+    res.recentPosts[0].caption,
+    'How we turned 19-second hooks into 88K real plays'
+  );
+
+  const stored = db.reels.get('CpMerge01');
+  assert.ok(stored, 'global_reels row must exist');
+  assert.equal(stored.views, 95_000, 'non-destructive upsert must preserve higher existing views');
+  assert.equal(
+    stored.thumb_r2_url,
+    'https://cdn.youtumax.com/thumbs/CpMerge01.jpg',
+    'non-destructive upsert must preserve existing R2 thumbnail'
+  );
+  assert.equal(
+    stored.caption,
+    'How we turned 19-second hooks into 88K real plays',
+    'non-destructive upsert must persist enriched caption'
+  );
+
+  // Confirm direct persistChannelPulseToVault also inserts new reels cleanly
+  const extraDb = createCpMockVaultSupabase();
+  const saved = await persistChannelPulseToVault({
+    result: res,
+    numericCreatorPk: '777888',
+    supabase: extraDb.client,
+    skipR2Mirror: true,
+  });
+  assert.equal(saved.creatorSaved, true);
+  assert.equal(saved.reelsSavedCount, 1);
+  assert.equal(extraDb.reels.get('CpMerge01')?.views, 88_500);
+
+  resetProviderCircuitBreakers();
+});
+
+test('Sprint CP-SYNC router: skips getUserPosts when all reels already have captions', async () => {
+  clearHeraScrapeUserIdCacheForTests();
+  resetProviderCircuitBreakers();
+
+  let postsCalls = 0;
+  const res = await fetchChannelPulseFast(
+    'complete_caption_creator',
+    { forceRefresh: true },
+    {
+      env: { SHORTVID_API_KEY: 'sv_full_01', HERASCRAPE_API_KEY: 'hs_full_02' },
+      disableInFlightLock: true,
+      skipVaultPersist: true,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.startsWith(`${SHORTVID_BASE_URL}/v1/instagram/profile`)) {
+          return cpJsonRes({
+            code: 0,
+            data: { id: '555111', username: 'complete_caption_creator', follower_count: 10_000 },
+          });
+        }
+        if (url.startsWith(`${SHORTVID_BASE_URL}/v1/instagram/reels`)) {
+          return cpJsonRes({
+            code: 0,
+            data: {
+              items: [
+                {
+                  code: 'HasCap01',
+                  play_count: 42_000,
+                  like_count: 1_200,
+                  comment_count: 40,
+                  caption: { text: 'Already complete caption from reels endpoint' },
+                  taken_at: 1_760_000_000,
+                },
+              ],
+            },
+          });
+        }
+        if (url.includes('/posts')) {
+          postsCalls += 1;
+          return cpJsonRes({ status: 'success', data: { items: [] } });
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      },
+    }
+  );
+
+  assert.equal(postsCalls, 0, 'Must NOT call getUserPosts when captions are already present');
+  assert.equal(res.recentPosts[0].viewCount, 42_000);
+  resetProviderCircuitBreakers();
+});
+
+test('Sprint CP-SYNC router: partial getUserPosts timeout succeeds; 404 reports NOT_FOUND; all-402 throws ALL_IG_PROVIDERS_EXHAUSTED', async () => {
+  clearHeraScrapeUserIdCacheForTests();
+  resetProviderCircuitBreakers();
+
+  const env = { SHORTVID_API_KEY: 'sv_err_01', HERASCRAPE_API_KEY: 'hs_err_02' };
+
+  // 1) Partial timeout on getUserPosts while profile + reels succeed -> completes cleanly
+  const partialRes = await fetchChannelPulseFast(
+    'partial_posts_timeout',
+    { forceRefresh: true },
+    {
+      env,
+      disableInFlightLock: true,
+      skipVaultPersist: true,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.startsWith(`${SHORTVID_BASE_URL}/v1/instagram/profile`)) {
+          return cpJsonRes({
+            code: 0,
+            data: { id: '333444', username: 'partial_posts_timeout', follower_count: 5_000 },
+          });
+        }
+        if (url.startsWith(`${SHORTVID_BASE_URL}/v1/instagram/reels`)) {
+          return cpJsonRes({
+            code: 0,
+            data: { items: [{ code: 'ReelsOk1', play_count: 31_400, taken_at: 1_760_000_000 }] },
+          });
+        }
+        if (url.startsWith(`${HERASCRAPE_IG_BASE_URL}/users/333444/posts`)) {
+          const err = new Error('The operation was aborted due to timeout');
+          err.name = 'AbortError';
+          throw err;
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      },
+    }
+  );
+  assert.equal(partialRes.recentPosts[0].viewCount, 31_400);
+  assert.deepEqual(partialRes.sourcesSucceeded.sort(), ['profile', 'reels']);
+  assert.equal(partialRes.partialWarnings.length, 1);
+
+  // 2) 404 private/missing account reports PROFILE_PRIVATE_OR_NOT_FOUND (not timeout)
+  resetProviderCircuitBreakers();
+  await assert.rejects(
+    () =>
+      fetchChannelPulseFast(
+        'missing_router_user',
+        { forceRefresh: true },
+        {
+          env,
+          disableInFlightLock: true,
+          skipVaultPersist: true,
+          fetchImpl: async () => cpJsonRes({ error: 'not found' }, 404),
+        }
+      ),
+    (err: unknown) =>
+      err instanceof ChannelPulseSyncError &&
+      err.code === 'PROFILE_PRIVATE_OR_NOT_FOUND' &&
+      err.statusCode === 404
+  );
+
+  // 3) 402 across all configured providers throws ALL_IG_PROVIDERS_EXHAUSTED (503)
+  resetProviderCircuitBreakers();
+  await assert.rejects(
+    () =>
+      fetchChannelPulseFast(
+        'exhausted_router_user',
+        { forceRefresh: true },
+        {
+          env,
+          disableInFlightLock: true,
+          skipVaultPersist: true,
+          fetchImpl: async () => cpJsonRes({ error: 'out of credits' }, 402),
+        }
+      ),
+    (err: unknown) =>
+      err instanceof ChannelPulseSyncError &&
+      err.code === 'ALL_IG_PROVIDERS_EXHAUSTED' &&
+      err.statusCode === 503
+  );
+
+  assert.match(
+    formatChannelPulseErrorMessage('ALL_IG_PROVIDERS_EXHAUSTED', null, { refunded: true }),
+    /quota is temporarily exhausted.*No credits were charged/i
+  );
+
+  resetProviderCircuitBreakers();
+});
+
+test('Sprint CP-SYNC: buildPulseReelGlobalItem clamps/suppresses anomalous >100% engagement', () => {
+  const anomalous = buildPulseReelGlobalItem(
+    {
+      shortcode: 'AnomReel1',
+      url: 'https://www.instagram.com/reel/AnomReel1/',
+      isVideo: true,
+      title: 'Anomalous Likes',
+      caption: 'likes > views',
+      viewCount: 1_000,
+      likeCount: 1_890,
+      commentCount: 50,
+      viewDelta: 0,
+      likeDelta: 0,
+      commentDelta: 0,
+      isPastWeek: true,
+      durationLabel: '0:20',
+      takenAt: 1_760_000_000,
+      publishedLabel: '1d ago',
+      thumbnailUrl: '',
+      videoUrl: '',
+    },
+    'anom_creator',
+    1.2
+  );
+  assert.equal(anomalous.engagement_rate, 0, 'likes + comments > views must never exceed 100%');
+
+  const valid = buildPulseReelGlobalItem(
+    {
+      shortcode: 'ValidReel1',
+      url: 'https://www.instagram.com/reel/ValidReel1/',
+      isVideo: true,
+      title: 'Healthy Engagement',
+      caption: 'valid',
+      viewCount: 100_000,
+      likeCount: 4_200,
+      commentCount: 300,
+      viewDelta: 0,
+      likeDelta: 0,
+      commentDelta: 0,
+      isPastWeek: true,
+      durationLabel: '0:25',
+      takenAt: 1_760_000_000,
+      publishedLabel: '1d ago',
+      thumbnailUrl: '',
+      videoUrl: '',
+    },
+    'valid_creator',
+    2.1
+  );
+  assert.equal(valid.engagement_rate, 4.5);
 });

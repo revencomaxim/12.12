@@ -81,6 +81,7 @@ import {
   type ReelsFeedQueryParams,
   type ReelsFeedSortBy,
   type ReelsFeedTab,
+  type ReelsServiceDependencies,
   type UniversalSearchLaneState,
   type UniversalSearchScope,
   type VideoRadarFeedTimings,
@@ -462,10 +463,19 @@ export function createReelsFeedRouter(routerOpts?: {
   analyzeReelWithAiImpl?: typeof analyzeReelWithAi;
   getCachedReelAiBreakdownImpl?: typeof getCachedReelAiBreakdown;
   triggerBackgroundRadarScoutImpl?: typeof triggerBackgroundRadarScout;
+  reelsServiceDeps?: ReelsServiceDependencies;
 }) {
   const router = express.Router();
   const resolveSupabase = () =>
     routerOpts?.getSupabaseClient ? routerOpts.getSupabaseClient() : getSupabaseAdminClient();
+  const resolveReelsServiceDeps = (): ReelsServiceDependencies | undefined => {
+    if (routerOpts?.reelsServiceDeps) {
+      return routerOpts.getSupabaseClient && !routerOpts.reelsServiceDeps.supabase
+        ? { ...routerOpts.reelsServiceDeps, supabase: resolveSupabase() }
+        : routerOpts.reelsServiceDeps;
+    }
+    return routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined;
+  };
   const resolveCreditStore = () => routerOpts?.creditStore ?? getCreditStore();
   const serveFeedV2 = routerOpts?.serveVideoRadarV2FeedImpl ?? serveVideoRadarV2Feed;
   const runScoutNiche = routerOpts?.scoutNicheReelsImpl ?? scoutNicheReels;
@@ -1062,6 +1072,8 @@ export function createReelsFeedRouter(routerOpts?: {
               hasMoreInDb: false,
               starterBatchCap: FREE_STARTER_BATCH_CAP,
               liveScoutLocked: true,
+              starterBatchLocked: true,
+              planTier: 'free' as const,
             }
           : {}),
         timings,
@@ -1439,6 +1451,8 @@ export function createReelsFeedRouter(routerOpts?: {
                 scoutingInProgress: false,
                 starterBatchCap: FREE_STARTER_BATCH_CAP,
                 liveScoutLocked: true,
+                starterBatchLocked: true,
+                planTier: 'free' as const,
               }
             : {}),
           timings,
@@ -3105,12 +3119,15 @@ export function createReelsFeedRouter(routerOpts?: {
         }
         const tierCtx = await resolveRadarTierContext(req);
         const allowLiveSync = tierCtx.planTier !== 'free' || tierCtx.isUnlimitedOwner;
-        const result = await trackUserChannel({
-          userId,
-          handle,
-          force: false,
-          allowLiveSync,
-        });
+        const result = await trackUserChannel(
+          {
+            userId,
+            handle,
+            force: false,
+            allowLiveSync,
+          },
+          resolveReelsServiceDeps()
+        );
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -3178,8 +3195,11 @@ export function createReelsFeedRouter(routerOpts?: {
           return sendFreeTierVideoRadarLocked(res);
         }
         const result = userId
-          ? await trackUserChannel({ userId, handle, force: false, allowLiveSync })
-          : await syncCreatorChannel({ handle, force: false });
+          ? await trackUserChannel(
+              { userId, handle, force: false, allowLiveSync },
+              resolveReelsServiceDeps()
+            )
+          : await syncCreatorChannel({ handle, force: false }, resolveReelsServiceDeps());
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);

@@ -1018,22 +1018,22 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                             value={viewsDraftInput}
                             onChange={(e) => setViewsDraftInput(e.target.value)}
                             placeholder={t('igPulseRealViewsPlaceholder')}
-                            className="w-full min-w-0 px-1.5 py-1 text-[11px] font-mono text-white bg-[#070B0E] border border-[#2BB3C0] rounded focus:outline-none"
+                            className="w-full min-w-0 min-h-[44px] sm:min-h-0 sm:h-7 px-2 py-1 text-base sm:text-[11px] font-mono text-white bg-[#070B0E] border border-[#2BB3C0] rounded focus:outline-none"
                           />
                           <button
                             type="submit"
                             aria-label={t('igPulseSaveViews')}
-                            className="p-1 rounded bg-[#F28C28] text-[#070B0E] cursor-pointer shrink-0"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 inline-flex items-center justify-center rounded bg-[#F28C28] text-[#070B0E] cursor-pointer shrink-0"
                           >
-                            <Check className="w-3 h-3" />
+                            <Check className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                           </button>
                           <button
                             type="button"
                             aria-label={t('igPulseCancelViews')}
                             onClick={() => setEditingViewsShortcode(null)}
-                            className="p-1 rounded bg-[#15222A] text-[#9BB0BC] cursor-pointer shrink-0"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 inline-flex items-center justify-center rounded bg-[#15222A] text-[#9BB0BC] cursor-pointer shrink-0"
                           >
-                            <X className="w-3 h-3" />
+                            <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                           </button>
                         </form>
                       ) : (
@@ -1137,9 +1137,9 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   <p className="text-xs text-[#E3EDF1] leading-relaxed">
                     {analysis.executiveSummary}
                   </p>
-                  {analysis.weeklyPatterns.length > 0 && (
+                  {(analysis.weeklyPatterns || []).length > 0 && (
                     <ul className="space-y-1 pt-1">
-                      {analysis.weeklyPatterns.map((pat, i) => (
+                      {(analysis.weeklyPatterns || []).map((pat, i) => (
                         <li key={i} className="text-[11px] text-[#9EB2BE] flex items-start gap-1.5">
                           <span className="text-[#F28C28] font-bold">•</span>
                           <span>{pat}</span>
@@ -1152,7 +1152,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 <div className="pt-2.5 border-t border-[#18252E] space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
-                      {t('igPulseReminders')} ({analysis.reminders.length})
+                      {t('igPulseReminders')} ({(analysis.reminders || []).length})
                     </span>
                     {unscheduledReminders.length > 0 && (
                       <button
@@ -1166,7 +1166,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    {analysis.reminders.map((rem) => {
+                    {(analysis.reminders || []).map((rem) => {
                       const done = scheduledSet.has(rem.id);
                       return (
                         <div
@@ -1215,7 +1215,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
-                      {t('igPulseBoardSuggestions')} ({analysis.boardSuggestions.length})
+                      {t('igPulseBoardSuggestions')} ({(analysis.boardSuggestions || []).length})
                     </div>
                     <p className="text-[11px] text-[#7E96A3]">
                       {t('igPulseBoardSuggestionsDesc')}
@@ -1246,7 +1246,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {analysis.boardSuggestions.map((sug) => {
+                  {(analysis.boardSuggestions || []).map((sug) => {
                     const dropped = droppedSet.has(sug.id);
                     return (
                       <div

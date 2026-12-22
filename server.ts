@@ -479,6 +479,7 @@ import {
   createStripeWebhookHandler,
 } from './server/stripeBillingService.ts';
 import { createCreditMeterMiddleware } from './server/creditMeterMiddleware.ts';
+import { handleBriefCopilotRequest } from './server/briefCopilotService.ts';
 import {
   accumulatorToCreditTelemetry,
   runWithCostAccumulator,
@@ -5066,6 +5067,11 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       const { status, message, code } = formatErrorMessage(err);
       return res.status(status).json({ ok: false, error: message, code, retryable: true });
     }
+  });
+
+  // 3-brief-copilot. Zero-credit interactive "Ask AI" Brief Co-Pilot (gemini-3.1-flash-lite)
+  app.post('/api/scripts/brief-copilot', requireVerifiedUserOrGuest, (req: AuthRequest, res) => {
+    void handleBriefCopilotRequest(req, res);
   });
 
   // 3-brief-hook-rank. Real-time context-aware Hook Bank ranking for Q4 ("Opening Hook Angle")
@@ -19110,7 +19116,8 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
       //   and never blocks on transcripts, MP4-to-R2 mirroring, or slow AI calibration.
       let profile: InstagramProfileData | null = null;
       let cacheHit = false;
-      if (isChannelPulseScrapeCreatorsAvailable()) {
+      const usedFastRouterSync = isChannelPulseScrapeCreatorsAvailable();
+      if (usedFastRouterSync) {
         try {
           const fast = await fetchChannelPulseFast(
             handleInput,
@@ -19167,6 +19174,7 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
           };
         } catch (syncErr) {
           if (syncErr instanceof ChannelPulseSyncError) {
+            res.setHeader('X-Credits-Refunded', 'true');
             return res.status(syncErr.statusCode).json({
               code: syncErr.code,
               error: syncErr.message,
@@ -19182,6 +19190,7 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
       }
 
       if (!profile) {
+        res.setHeader('X-Credits-Refunded', 'true');
         return res.status(404).json({
           code: 'PROFILE_PRIVATE_OR_NOT_FOUND',
           error: `Could not read public Instagram profile data for "@${handleInput}". Verify the handle is public and try again.`,
@@ -19269,6 +19278,8 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
         if (missingVideoViewsCount > 0) {
           void ingestAndScheduleInstagramVideos(ingestPayload).catch(() => {});
         }
+      } else if (usedFastRouterSync) {
+        void ingestAndScheduleInstagramVideos(ingestPayload).catch(() => {});
       } else {
         const ingested = await ingestAndScheduleInstagramVideos(ingestPayload);
         cachedRecords = ingested.records;

@@ -178,6 +178,7 @@ test('both shortvidapi and herascrape 402 fails over to scrapecreators if config
     supports: {
       profile: true,
       userReels: true,
+      userPosts: false,
       post: true,
       searchUsers: true,
       hashtagTop: false,
@@ -848,19 +849,39 @@ test('fetchChannelPulseFast routes through ShortVidAPI primary and auto-fails ov
         },
       });
     }
+    if (url.startsWith(`${HERASCRAPE_IG_BASE_URL}/users/424242/posts`)) {
+      return jsonRes({
+        status: 'success',
+        data: {
+          items: [
+            {
+              code: 'CP_REEL_1',
+              video_view_count: 14_200,
+              like_count: 4_500,
+              comment_count: 200,
+              taken_at: 1_700_000_000,
+              caption: { text: 'Enriched full caption from posts endpoint' },
+              user: { pk: '424242', username: 'pulse_creator' },
+              thumbnail_url: 'https://cdn.example.com/cp_thumb.jpg',
+            },
+          ],
+        },
+      });
+    }
     throw new Error(`Unexpected Channel Pulse fetch URL: ${url}`);
   };
 
   const res = await fetchChannelPulseFast(
     '@pulse_creator',
     { forceRefresh: true },
-    { env, fetchImpl, disableInFlightLock: true }
+    { env, fetchImpl, disableInFlightLock: true, skipVaultPersist: true }
   );
   assert.equal(res.username, 'pulse_creator');
   assert.equal(res.followersCount, 250_000);
   assert.equal(res.recentPosts.length, 1);
   assert.equal(res.recentPosts[0].shortcode, 'CP_REEL_1');
   assert.equal(res.recentPosts[0].viewCount, 90_000);
+  assert.equal(res.recentPosts[0].caption, 'Enriched full caption from posts endpoint');
 
   resetProviderCircuitBreakers();
 });

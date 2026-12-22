@@ -14,9 +14,11 @@ import {
   Info,
   Layers,
   Loader2,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Undo2,
   X,
 } from 'lucide-react';
 import {
@@ -30,6 +32,11 @@ import { OverlayPortal } from './OverlayPortal';
 import { MobileSheet } from './layout/MobileSheet';
 import { syncCreditsFromResponse } from '../utils/billingEvents';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
+import {
+  ScriptBriefCopilotPanel,
+  type BriefCopilotMessage,
+  type BriefCopilotPatch,
+} from './ScriptBriefCopilotPanel';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { GenerationStepProgress } from './GenerationStepProgress';
 import type {
@@ -303,6 +310,41 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   );
   const [generateRefundNotice, setGenerateRefundNotice] = useState<string | null>(null);
   const advancedBriefHydratedRef = useRef(false);
+
+  // Ask AI Co-Pilot session state (lives in modal state — zero DB schema changes)
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [mobilePanelTab, setMobilePanelTab] = useState<'brief' | 'copilot'>('brief');
+  const [copilotMessages, setCopilotMessages] = useState<BriefCopilotMessage[]>([]);
+  const [copilotInput, setCopilotInput] = useState('');
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [copilotUndoStack, setCopilotUndoStack] = useState<
+    Array<{
+      messageId: string;
+      expressTopic: string;
+      expressProof: string;
+      expressVideoGoal: string;
+      expressDeliveryFormat: string;
+      expressDurationMode: 'match_reel' | BriefDurationSec;
+      answers: Record<string, string>;
+      angleDrafts: Record<StoryAngleKey, string>;
+      storyAngleKey: StoryAngleKey;
+      mustIncludeLine: string;
+      targetDurationSec: BriefDurationSec;
+      shootStyle: string;
+    }>
+  >([]);
+  const [copilotAppliedToast, setCopilotAppliedToast] = useState<{
+    text: string;
+    messageId: string;
+  } | null>(null);
+  const [highlightedCopilotFields, setHighlightedCopilotFields] = useState<Record<string, boolean>>(
+    {}
+  );
+  const copilotAbortRef = useRef<AbortController | null>(null);
+  const copilotLastSentRef = useRef<string>('');
+  const copilotHighlightTimerRef = useRef<number | null>(null);
+  const copilotToastTimerRef = useRef<number | null>(null);
 
   const [questions, setQuestions] = useState<BriefInterviewQuestion[]>(() =>
     buildDefaultBriefQuestions(mode, referenceReel)
@@ -1277,6 +1319,26 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setIsGenerating(false);
     setGenerateStageIndex(0);
     setModalStage('brief');
+    copilotAbortRef.current?.abort();
+    copilotAbortRef.current = null;
+    if (copilotHighlightTimerRef.current !== null) {
+      window.clearTimeout(copilotHighlightTimerRef.current);
+      copilotHighlightTimerRef.current = null;
+    }
+    if (copilotToastTimerRef.current !== null) {
+      window.clearTimeout(copilotToastTimerRef.current);
+      copilotToastTimerRef.current = null;
+    }
+    setCopilotOpen(false);
+    setMobilePanelTab('brief');
+    setCopilotMessages([]);
+    setCopilotInput('');
+    setCopilotLoading(false);
+    setCopilotError(null);
+    setCopilotUndoStack([]);
+    setCopilotAppliedToast(null);
+    setHighlightedCopilotFields({});
+    copilotLastSentRef.current = '';
 
     const defaultAngle =
       initialState.storyAngleKey ||
@@ -2585,6 +2647,350 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           ? 'bg-[#1A1610] border-[#F28C28]/35 text-[#FDE68A]'
           : 'bg-[#131C24] border-[#293B47] text-[#B8C7CF]';
 
+  const getCopilotFieldHighlightClass = (fieldKey: string) =>
+    highlightedCopilotFields[fieldKey]
+      ? 'ring-2 ring-[#2BB3C0]/80 border-[#2BB3C0] bg-[#0B1C22] transition-all duration-300'
+      : 'transition-colors duration-300';
+
+  const buildCopilotRequestPayload = (userMessage: string) => {
+    const rawDna = resolveLiveCreatorDnaPayload();
+    const readDnaStr = (...keys: string[]) => {
+      for (const k of keys) {
+        const v = rawDna[k];
+        if (typeof v === 'string' && v.trim()) return v.trim();
+      }
+      return undefined;
+    };
+
+    const hookFromDeepAnalysis =
+      referenceReel?.deepAnalysis &&
+      typeof referenceReel.deepAnalysis === 'object' &&
+      'hook_analysis' in referenceReel.deepAnalysis &&
+      referenceReel.deepAnalysis.hook_analysis &&
+      typeof referenceReel.deepAnalysis.hook_analysis === 'object' &&
+      typeof (referenceReel.deepAnalysis.hook_analysis as Record<string, unknown>).opening_line ===
+        'string'
+        ? String((referenceReel.deepAnalysis.hook_analysis as Record<string, unknown>).opening_line)
+        : undefined;
+
+    const sourceReel = referenceReel
+      ? {
+          ...(referenceReel.title ? { title: referenceReel.title } : {}),
+          ...(referenceReel.caption ? { caption: referenceReel.caption } : {}),
+          ...(referenceReel.creatorHandle ? { creatorHandle: referenceReel.creatorHandle } : {}),
+          ...(referenceReel.videoFormat ? { videoFormat: referenceReel.videoFormat } : {}),
+          ...(typeof referenceReel.views === 'number' && referenceReel.views > 0
+            ? { views: referenceReel.views }
+            : {}),
+          ...(typeof referenceReel.outlierMultiplier === 'number' &&
+          referenceReel.outlierMultiplier > 0
+            ? { outlierScore: referenceReel.outlierMultiplier }
+            : {}),
+          ...(hookFromDeepAnalysis ? { hook: hookFromDeepAnalysis } : {}),
+          ...(referenceReel.transcript
+            ? { transcriptSnippet: referenceReel.transcript.slice(0, 900) }
+            : {}),
+        }
+      : null;
+
+    const creatorDnaPayload = {
+      ...(readDnaStr('primaryNiche', 'niche') ? { niche: readDnaStr('primaryNiche', 'niche') } : {}),
+      ...(readDnaStr('targetAudience', 'audience')
+        ? { audience: readDnaStr('targetAudience', 'audience') }
+        : {}),
+      ...(readDnaStr('toneOfVoice', 'tone') ? { tone: readDnaStr('toneOfVoice', 'tone') } : {}),
+      ...(readDnaStr('visualVibe', 'voice') ? { voice: readDnaStr('visualVibe', 'voice') } : {}),
+      ...(expressVideoGoal ? { goal: expressVideoGoal } : {}),
+    };
+
+    const currentBrief: Record<string, string | number> = {
+      ...(expressTopic.trim() ? { expressTopic: expressTopic.trim() } : {}),
+      ...(expressProof.trim() ? { expressProof: expressProof.trim() } : {}),
+      ...(expressVideoGoal.trim() ? { expressVideoGoal: expressVideoGoal.trim() } : {}),
+      ...(expressDeliveryFormat.trim()
+        ? { expressDeliveryFormat: expressDeliveryFormat.trim() }
+        : {}),
+      ...(answers.subject?.trim() ? { subject: answers.subject.trim() } : {}),
+      ...(answers.hook_angle?.trim() ? { hook_angle: answers.hook_angle.trim() } : {}),
+      ...(answers.personal_proof?.trim() ? { personal_proof: answers.personal_proof.trim() } : {}),
+      ...(answers.video_goal?.trim() ? { video_goal: answers.video_goal.trim() } : {}),
+      ...(answers.shoot_style?.trim() || shootStyle.trim()
+        ? { shoot_style: (answers.shoot_style || shootStyle).trim() }
+        : {}),
+      ...((angleDrafts[storyAngleKey] || answers.story_angle || '').trim()
+        ? { storyAngleAnswer: (angleDrafts[storyAngleKey] || answers.story_angle || '').trim() }
+        : {}),
+      ...(mustIncludeLine.trim() ? { mustIncludeLine: mustIncludeLine.trim() } : {}),
+      targetDurationSec:
+        adaptViewMode === 'express' && expressDurationMode !== 'match_reel'
+          ? expressDurationMode
+          : targetDurationSec,
+    };
+
+    return {
+      userMessage,
+      history: copilotMessages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
+      mode: adaptViewMode,
+      sourceReel,
+      creatorDna: Object.keys(creatorDnaPayload).length > 0 ? creatorDnaPayload : null,
+      currentBrief,
+    };
+  };
+
+  const handleSendCopilotMessage = async (overrideText?: string) => {
+    const trimmed = (overrideText ?? copilotInput).trim().slice(0, 800);
+    if (!trimmed || copilotLoading) return;
+
+    copilotAbortRef.current?.abort();
+    const controller = new AbortController();
+    copilotAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
+
+    copilotLastSentRef.current = trimmed;
+    setCopilotError(null);
+    setCopilotLoading(true);
+    if (overrideText === undefined) {
+      setCopilotInput('');
+    }
+
+    const userMsgId = `u-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setCopilotMessages((prev) => [...prev, { id: userMsgId, role: 'user', text: trimmed }]);
+
+    try {
+      const response = await aiFetch('/api/scripts/brief-copilot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildCopilotRequestPayload(trimmed)),
+        signal: controller.signal,
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        reply?: string;
+        suggestedPatch?: BriefCopilotPatch | null;
+        followUpChips?: string[];
+        error?: string;
+        message?: string;
+      };
+
+      if (!response.ok || payload.ok === false) {
+        const msg =
+          response.status === 429
+            ? payload.error ||
+              payload.message ||
+              'Rate limit reached (20 messages / 10 min). Try again shortly.'
+            : response.status === 401
+              ? 'Please sign in to use Ask AI.'
+              : payload.error ||
+                payload.message ||
+                'Ask AI is temporarily unavailable. Your brief is safe — try again.';
+        setCopilotError(msg);
+        return;
+      }
+
+      const assistantMsgId = `a-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setCopilotMessages((prev) => [
+        ...prev,
+        {
+          id: assistantMsgId,
+          role: 'assistant',
+          text:
+            typeof payload.reply === 'string' && payload.reply.trim()
+              ? payload.reply.trim()
+              : 'Here is a sharper angle you can apply straight to your brief.',
+          suggestedPatch: payload.suggestedPatch ?? null,
+          followUpChips: Array.isArray(payload.followUpChips)
+            ? payload.followUpChips.filter((c): c is string => typeof c === 'string' && c.trim().length > 0).slice(0, 3)
+            : [],
+          applied: false,
+          undone: false,
+        },
+      ]);
+    } catch (err) {
+      const aborted = err instanceof DOMException && err.name === 'AbortError';
+      setCopilotError(
+        aborted
+          ? 'Ask AI timed out. Your brief is safe — tap Retry.'
+          : 'Could not reach Ask AI right now. Your brief is safe — tap Retry.'
+      );
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (copilotAbortRef.current === controller) {
+        copilotAbortRef.current = null;
+      }
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleApplyCopilotPatch = (messageId: string, patch: BriefCopilotPatch) => {
+    // Capture exact pre-patch state for instant 1-click Undo
+    setCopilotUndoStack((prev) => [
+      ...prev,
+      {
+        messageId,
+        expressTopic,
+        expressProof,
+        expressVideoGoal,
+        expressDeliveryFormat,
+        expressDurationMode,
+        answers: { ...answers },
+        angleDrafts: { ...angleDrafts },
+        storyAngleKey,
+        mustIncludeLine,
+        targetDurationSec,
+        shootStyle,
+      },
+    ]);
+
+    const changedHighlights: Record<string, boolean> = {};
+    const nextAnswers: Record<string, string> = { ...answers };
+    let answersChanged = false;
+
+    if (typeof patch.expressTopic === 'string' && patch.expressTopic.trim()) {
+      setExpressTopic(patch.expressTopic.trim());
+      changedHighlights.expressTopic = true;
+    }
+    if (typeof patch.expressProof === 'string' && patch.expressProof.trim()) {
+      setExpressProof(patch.expressProof.trim());
+      changedHighlights.expressProof = true;
+    }
+    if (typeof patch.expressVideoGoal === 'string' && patch.expressVideoGoal.trim()) {
+      setExpressVideoGoal(patch.expressVideoGoal.trim());
+      changedHighlights.expressVideoGoal = true;
+    }
+    if (typeof patch.expressDeliveryFormat === 'string' && patch.expressDeliveryFormat.trim()) {
+      setExpressDeliveryFormat(patch.expressDeliveryFormat.trim());
+      changedHighlights.expressDeliveryFormat = true;
+    }
+    if (typeof patch.subject === 'string' && patch.subject.trim()) {
+      nextAnswers.subject = patch.subject.trim();
+      answersChanged = true;
+      changedHighlights.subject = true;
+    }
+    if (typeof patch.hook_angle === 'string' && patch.hook_angle.trim()) {
+      nextAnswers.hook_angle = patch.hook_angle.trim();
+      answersChanged = true;
+      changedHighlights.hook_angle = true;
+    }
+    if (typeof patch.personal_proof === 'string' && patch.personal_proof.trim()) {
+      nextAnswers.personal_proof = patch.personal_proof.trim();
+      answersChanged = true;
+      changedHighlights.personal_proof = true;
+    }
+    if (typeof patch.video_goal === 'string' && patch.video_goal.trim()) {
+      nextAnswers.video_goal = patch.video_goal.trim();
+      answersChanged = true;
+      changedHighlights.video_goal = true;
+    }
+    if (typeof patch.shoot_style === 'string' && patch.shoot_style.trim()) {
+      const styleVal = patch.shoot_style.trim();
+      nextAnswers.shoot_style = styleVal;
+      setShootStyle(styleVal);
+      answersChanged = true;
+      changedHighlights.shoot_style = true;
+    }
+    if (typeof patch.storyAngleAnswer === 'string' && patch.storyAngleAnswer.trim()) {
+      const angleVal = patch.storyAngleAnswer.trim();
+      nextAnswers.story_angle = angleVal;
+      setAngleDrafts((prev) => ({ ...prev, [storyAngleKey]: angleVal }));
+      answersChanged = true;
+      changedHighlights.storyAngleAnswer = true;
+    }
+    if (answersChanged) {
+      setAnswers(nextAnswers);
+    }
+    if (typeof patch.mustIncludeLine === 'string' && patch.mustIncludeLine.trim()) {
+      setMustIncludeLine(patch.mustIncludeLine.trim());
+      changedHighlights.mustIncludeLine = true;
+    }
+    if (typeof patch.targetDurationSec === 'number') {
+      const snapped = snapBriefDurationSec(patch.targetDurationSec);
+      setTargetDurationSec(snapped);
+      setExpressDurationMode(snapped);
+      changedHighlights.targetDurationSec = true;
+    }
+
+    setGenerateError(null);
+    setGenerateRefundNotice(null);
+    setCopilotMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, applied: true, undone: false } : m))
+    );
+
+    if (copilotHighlightTimerRef.current !== null) {
+      window.clearTimeout(copilotHighlightTimerRef.current);
+    }
+    setHighlightedCopilotFields(changedHighlights);
+    copilotHighlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedCopilotFields({});
+      copilotHighlightTimerRef.current = null;
+    }, 1800);
+
+    if (copilotToastTimerRef.current !== null) {
+      window.clearTimeout(copilotToastTimerRef.current);
+    }
+    setCopilotAppliedToast({ text: 'Applied to Brief', messageId });
+    copilotToastTimerRef.current = window.setTimeout(() => {
+      setCopilotAppliedToast(null);
+      copilotToastTimerRef.current = null;
+    }, 5000);
+  };
+
+  const handleUndoCopilotPatch = (messageId?: string) => {
+    setCopilotUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      let targetIdx = prev.length - 1;
+      if (messageId) {
+        const foundIdx = [...prev].reverse().findIndex((s) => s.messageId === messageId);
+        if (foundIdx >= 0) targetIdx = prev.length - 1 - foundIdx;
+      }
+      const snapshot = prev[targetIdx];
+      setExpressTopic(snapshot.expressTopic);
+      setExpressProof(snapshot.expressProof);
+      setExpressVideoGoal(snapshot.expressVideoGoal);
+      setExpressDeliveryFormat(snapshot.expressDeliveryFormat);
+      setExpressDurationMode(snapshot.expressDurationMode);
+      setAnswers(snapshot.answers);
+      setAngleDrafts(snapshot.angleDrafts);
+      setStoryAngleKey(snapshot.storyAngleKey);
+      setMustIncludeLine(snapshot.mustIncludeLine);
+      setTargetDurationSec(snapshot.targetDurationSec);
+      setShootStyle(snapshot.shootStyle);
+      setHighlightedCopilotFields({});
+      setCopilotMessages((msgs) =>
+        msgs.map((m) => (m.id === snapshot.messageId ? { ...m, undone: true } : m))
+      );
+      return prev.slice(0, targetIdx);
+    });
+    if (copilotToastTimerRef.current !== null) {
+      window.clearTimeout(copilotToastTimerRef.current);
+      copilotToastTimerRef.current = null;
+    }
+    setCopilotAppliedToast(null);
+  };
+
+  const copilotPanelNode = (
+    <ScriptBriefCopilotPanel
+      messages={copilotMessages}
+      inputValue={copilotInput}
+      isLoading={copilotLoading}
+      errorMessage={copilotError}
+      canUndo={copilotUndoStack.length > 0}
+      mode={adaptViewMode}
+      sourceReelHandle={referenceReel?.creatorHandle ?? null}
+      onChangeInput={setCopilotInput}
+      onSendMessage={handleSendCopilotMessage}
+      onApplyPatch={handleApplyCopilotPatch}
+      onUndoPatch={handleUndoCopilotPatch}
+      onRetryLast={
+        copilotLastSentRef.current
+          ? () => handleSendCopilotMessage(copilotLastSentRef.current)
+          : undefined
+      }
+      onCloseDesktop={() => setCopilotOpen(false)}
+      isMobile={isMobileViewport}
+    />
+  );
+
   const modalHeaderNode = (
     <div className="space-y-2.5 min-w-0">
       <div className="flex items-center justify-between gap-2.5 min-w-0">
@@ -2598,6 +3004,27 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="brief-ask-ai-toggle-btn"
+            aria-expanded={copilotOpen}
+            onClick={() => setCopilotOpen((prev) => !prev)}
+            className={`hidden md:inline-flex items-center gap-1.5 min-h-[30px] px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              copilotOpen
+                ? 'bg-[#122B33] border-[#2BB3C0] text-[#E6FAFC]'
+                : 'bg-[#0E181F] border-[#2A3D49] text-[#B8CBD4] hover:border-[#2BB3C0]/70 hover:text-[#E6FAFC]'
+            }`}
+          >
+            <MessageSquare className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+            <span>Ask AI</span>
+            {copilotMessages.length > 0 && !copilotOpen && (
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[#2BB3C0]"
+              />
+            )}
+          </button>
+
           {dnaSnapshot && (
             <button
               type="button"
@@ -2932,13 +3359,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               ? 'e.g. Why most creators lose viewers in the first 3 seconds (and the 1 fix I use)'
               : expressAdaptProfile.primaryField.placeholder
           }
-          className="w-full px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+          className={`w-full px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug ${getCopilotFieldHighlightClass('expressTopic')}`}
         />
 
         {/* 3 lightweight structure-aware + DNA-derived placeholder chips */}
         <div
           data-testid="express-topic-chips"
-          className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-x-visible pb-1 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0 scrollbar-none max-w-full"
+          className="flex flex-wrap gap-1.5 pr-1 max-w-full"
         >
           {expressTopicChips.map((chip, idx) => {
             const isSelected = expressTopic.trim() === chip;
@@ -2954,7 +3381,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   setGenerateRefundNotice(null);
                   setExpressTopic(chip);
                 }}
-                className={`inline-flex items-center shrink-0 sm:shrink min-h-[44px] md:min-h-[30px] px-3 py-2 md:py-1 rounded-lg border text-[12px] md:text-[11.5px] leading-snug text-left whitespace-nowrap sm:whitespace-normal sm:break-words transition-colors cursor-pointer disabled:opacity-50 max-w-full ${
+                className={`inline-flex items-center min-h-[44px] md:min-h-[30px] px-3 py-2 md:py-1 rounded-lg border text-[12px] md:text-[11.5px] leading-snug text-left whitespace-normal break-words transition-colors cursor-pointer disabled:opacity-50 max-w-full ${
                   isSelected
                     ? 'border-[#F28C28]/80 bg-[#1D160D] text-[#FEF3C7] font-medium'
                     : 'border-[#1E2E38] bg-[#0E151B] hover:border-[#F28C28]/60 text-[#C6D4DB] hover:text-[#FEF3C7]'
@@ -3005,7 +3432,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               ? 'e.g. Added 25 lb in 8 weeks'
               : expressAdaptProfile.secondaryField.placeholder
           }
-          className="w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+          className={`w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 ${getCopilotFieldHighlightClass('expressProof')}`}
         />
       </section>
 
@@ -4277,7 +4704,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               structureContract?.premisePlaceholder ||
                               'Describe the specific moment, realization, or mistake...'
                             }
-                            className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+                            className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug ${getCopilotFieldHighlightClass('subject')}`}
                           />
                         </div>
                       </section>
@@ -5107,7 +5534,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               onKeyDown={preventEnterSubmit}
                               onChange={(e) => handleTextAnswerChange('hook_angle', e.target.value)}
                               placeholder="Pick a hook above or write yours..."
-                              className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                              className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 ${getCopilotFieldHighlightClass('hook_angle')}`}
                             />
                           </section>
                         );
@@ -5794,7 +6221,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         onKeyDown={preventEnterSubmit}
                         onChange={(e) => setMustIncludeLine(e.target.value)}
                         placeholder="Must-include line or detail (optional)"
-                        className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                        className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 ${getCopilotFieldHighlightClass('mustIncludeLine')}`}
                       />
                     </div>
                   </section>
@@ -6074,7 +6501,67 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           headerContent={
             <>
               {modalHeaderNode}
-              {(dnaDrawerNode || advancedNavOrStageBar) && (
+              {/* Mobile segmented top tabs: Brief | Ask AI (>= 44px touch targets) */}
+              <div
+                role="tablist"
+                aria-label="Brief and Ask AI tabs"
+                data-testid="mobile-brief-copilot-tabs"
+                className="grid grid-cols-2 p-1 mt-2.5 rounded-xl border border-[#1E2C35] bg-[#070B0E] gap-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobilePanelTab === 'brief'}
+                  data-testid="mobile-brief-tab-btn"
+                  onClick={() => setMobilePanelTab('brief')}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    mobilePanelTab === 'brief'
+                      ? 'bg-[#172129] border border-[#2F4654] text-[#F1F5F6]'
+                      : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+                  }`}
+                >
+                  <span>Brief</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobilePanelTab === 'copilot'}
+                  data-testid="mobile-ask-ai-tab-btn"
+                  onClick={() => setMobilePanelTab('copilot')}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    mobilePanelTab === 'copilot'
+                      ? 'bg-[#10242A] border border-[#2BB3C0]/70 text-[#E6FAFC]'
+                      : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                  <span>Ask AI</span>
+                  <span className="rounded px-1 py-0.5 font-mono text-[9.5px] bg-emerald-500/15 text-emerald-300 tabular-nums">
+                    0 cr
+                  </span>
+                </button>
+              </div>
+              {copilotAppliedToast && (
+                <div
+                  data-testid="copilot-applied-toast"
+                  className="mt-2 rounded-lg border border-emerald-500/40 bg-[#0B1915] px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-emerald-100"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                    <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+                    <span>{copilotAppliedToast.text}</span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="copilot-toast-undo-btn"
+                    onClick={() => handleUndoCopilotPatch(copilotAppliedToast.messageId)}
+                    className="inline-flex items-center gap-1 min-h-[44px] -my-1.5 px-2.5 text-xs font-semibold text-[#FDE68A] hover:text-white cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Undo</span>
+                  </button>
+                </div>
+              )}
+              {mobilePanelTab === 'brief' && (dnaDrawerNode || advancedNavOrStageBar) && (
                 <div className="-mx-4 -mb-3 mt-2.5 border-t border-[#18242C] overflow-hidden">
                   {dnaDrawerNode}
                   {advancedNavOrStageBar}
@@ -6083,13 +6570,21 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             </>
           }
           footerContent={
-            <div className="space-y-2">
-              {errorOrHintBannerNode ? <div className="-mx-1">{errorOrHintBannerNode}</div> : null}
-              <div className="flex items-center justify-between gap-2">{modalFooterInnerNode}</div>
-            </div>
+            mobilePanelTab === 'brief' ? (
+              <div className="space-y-2">
+                {errorOrHintBannerNode ? <div className="-mx-1">{errorOrHintBannerNode}</div> : null}
+                <div className="flex items-center justify-between gap-2">{modalFooterInnerNode}</div>
+              </div>
+            ) : undefined
           }
         >
-          {innerContentNode}
+          {mobilePanelTab === 'copilot' ? (
+            <div className="h-[58dvh] min-h-[340px] flex flex-col -mx-4 -my-3.5 overflow-hidden">
+              {copilotPanelNode}
+            </div>
+          ) : (
+            innerContentNode
+          )}
         </MobileSheet>
       ) : (
         <OverlayPortal
@@ -6113,14 +6608,29 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[680px] max-h-[88dvh] rounded-2xl border border-[#1E2C35] bg-[#0B1014] shadow-2xl flex flex-col overflow-hidden"
+              className={`w-full ${
+                copilotOpen ? 'max-w-[1120px]' : 'max-w-[680px]'
+              } max-h-[88dvh] rounded-2xl border border-[#1E2C35] bg-[#0B1014] shadow-2xl flex flex-col overflow-hidden transition-[max-width] duration-200`}
             >
               <header className="px-5 py-3.5 border-b border-[#18242C] bg-[#090D11] shrink-0">
                 {modalHeaderNode}
               </header>
-              {dnaDrawerNode}
-              {advancedNavOrStageBar}
-              {innerContentNode}
+              {copilotOpen ? (
+                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_380px] flex-1 min-h-0 overflow-hidden">
+                  <div className="flex flex-col min-h-0 overflow-hidden">
+                    {dnaDrawerNode}
+                    {advancedNavOrStageBar}
+                    {innerContentNode}
+                  </div>
+                  {copilotPanelNode}
+                </div>
+              ) : (
+                <>
+                  {dnaDrawerNode}
+                  {advancedNavOrStageBar}
+                  {innerContentNode}
+                </>
+              )}
               {errorOrHintBannerNode && (
                 <div className="px-4 sm:px-5 py-2 border-t border-[#18242C] bg-[#0A0F14] shrink-0">
                   {errorOrHintBannerNode}

@@ -47,6 +47,7 @@ export const SHORTVID_ENV_KEY_NAME = 'SHORTVID_API_KEY';
 export const SHORTVID_CAPABILITIES: Readonly<IgProviderCapabilities> = {
   profile: true,
   userReels: true,
+  userPosts: false,
   post: true,
   searchUsers: false,
   hashtagTop: false,

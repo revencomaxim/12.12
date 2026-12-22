@@ -3664,6 +3664,7 @@ export async function syncCreatorChannel(
           followers_count: profileInfo.followersCount || existingCreator?.followers_count || 0,
           median_views: medianViews,
           last_synced_at: nowIso,
+          last_reels_pulled_at: nowIso,
           niche_tags: params.nicheTags,
           updated_at: nowIso,
         },

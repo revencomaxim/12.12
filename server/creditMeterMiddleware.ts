@@ -87,6 +87,7 @@ export const ROUTE_CREDIT_POLICY_TABLE: Readonly<Record<string, RouteCreditPolic
   'POST /api/scripts/brief-questions': { mode: 'zero_credit_fair_use', actionKey: 'ux_brief_questions' },
   'POST /api/scripts/compile-structure': { mode: 'zero_credit_fair_use', actionKey: 'ux_compile_structure' },
   'POST /api/scripts/brief-sparks': { mode: 'zero_credit_fair_use', actionKey: 'ux_brief_sparks' },
+  'POST /api/scripts/brief-copilot': { mode: 'zero_credit_fair_use', actionKey: 'ux_brief_copilot' },
   'POST /api/scripts/slot-suggestions': { mode: 'zero_credit_fair_use', actionKey: 'ux_slot_suggestions' },
   'POST /api/scripts/learn-from-edits': { mode: 'zero_credit_fair_use', actionKey: 'ux_edit_diff_distillation' },
   'POST /api/copilot/threads/title': { mode: 'zero_credit_fair_use', actionKey: 'ux_thread_title' },

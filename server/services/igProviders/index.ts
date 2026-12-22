@@ -82,6 +82,7 @@ export {
   igGetProfile,
   igGetSimilarCreators,
   igGetTrendingAudio,
+  igGetUserPosts,
   igGetUserReels,
   igSearchHashtagTop,
   igSearchUsers,

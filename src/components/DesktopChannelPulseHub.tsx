@@ -546,7 +546,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   }
                 }}
                 placeholder="e.g. @yourhandle or https://instagram.com/yourhandle/"
-                className={`w-full h-11 px-4 rounded-xl bg-[#0B0D10] border text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none transition-colors ${
+                className={`w-full h-11 px-4 rounded-xl bg-[#0B0D10] border text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none transition-colors ${
                   handleValidationError
                     ? 'border-rose-500/70 focus:border-rose-400'
                     : 'border-white/[0.10] focus:border-[#F59E0B]'
@@ -562,9 +562,19 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2.5 flex-wrap"
               >
-                {error}
+                <span className="min-w-0 flex-1">{error}</span>
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  data-testid="desktop-pulse-setup-retry-btn"
+                  onClick={() => submitHandleAndSync(handleDraft || initialHandle, { forceRefresh: true })}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-0 px-3 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-semibold text-rose-100 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Retry</span>
+                </button>
               </div>
             )}
 
@@ -804,7 +814,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               aria-label="More channel options"
               data-testid="desktop-pulse-overflow-btn"
               onClick={() => setOverflowMenuOpen((v) => !v)}
-              className="h-9 w-9 rounded-xl border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.18] text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center justify-center cursor-pointer transition-colors"
+              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-xl border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.18] text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center justify-center cursor-pointer transition-colors"
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -1344,7 +1354,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               disabled={isSyncing}
               data-testid="desktop-pulse-reanalyze-inline-btn"
               onClick={() => submitHandleAndSync(cleanHandle || handleDraft, { forceRefresh: true })}
-              className="h-8 px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#F59E0B]/45 text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#F59E0B]/45 text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
             >
               <RefreshCw className={`w-3 h-3 text-[#F59E0B] ${isSyncing ? 'animate-spin' : ''}`} />
               <span>Re-analyze</span>
@@ -1461,9 +1471,9 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <p className="text-[13px] text-[#E4E4E7] leading-relaxed max-w-4xl">
               {analysis.executiveSummary}
             </p>
-            {analysis.weeklyPatterns.length > 0 && (
+            {(analysis.weeklyPatterns || []).length > 0 && (
               <ul className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                {analysis.weeklyPatterns.map((pattern, idx) => (
+                {(analysis.weeklyPatterns || []).map((pattern, idx) => (
                   <li
                     key={idx}
                     className="text-xs text-[#A1A1AA] leading-relaxed flex items-start gap-2"
@@ -1684,12 +1694,12 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                           value={viewsDraftInput}
                           onChange={(e) => setViewsDraftInput(e.target.value)}
                           placeholder="e.g. 14200"
-                          className="w-full min-w-0 h-7 px-2 rounded-md bg-[#0B0D10] border border-[#F59E0B] text-xs font-mono text-[#F8FAFC] focus:outline-none"
+                          className="w-full min-w-0 min-h-[44px] sm:min-h-0 sm:h-7 px-2 rounded-md bg-[#0B0D10] border border-[#F59E0B] text-base sm:text-xs font-mono text-[#F8FAFC] focus:outline-none"
                         />
                         <button
                           type="submit"
                           aria-label="Save verified views"
-                          className="h-7 w-7 rounded-md bg-[#F59E0B] text-[#0B0D10] inline-flex items-center justify-center cursor-pointer shrink-0"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md bg-[#F59E0B] text-[#0B0D10] inline-flex items-center justify-center cursor-pointer shrink-0"
                         >
                           <Check className="w-3.5 h-3.5" />
                         </button>
@@ -1697,7 +1707,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                           type="button"
                           aria-label="Cancel view edit"
                           onClick={() => setEditingViewsShortcode(null)}
-                          className="h-7 w-7 rounded-md border border-white/[0.10] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md border border-white/[0.10] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>

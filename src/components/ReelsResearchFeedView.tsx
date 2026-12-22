@@ -2392,9 +2392,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 ? data.hasMoreInDb
                 : nextOff < totalMatch;
 
-          const serverLocked = Boolean(data.liveScoutLocked) || isFreePlanTier;
+          const serverLocked =
+            Boolean(data.liveScoutLocked || data.starterBatchLocked) || isFreePlanTier;
           if (serverLocked && activeTab === 'all') {
             setLiveScoutLocked(true);
+            setLiveFetchError(null);
+            setFeedError(null);
           } else if (!isFreePlanTier) {
             setLiveScoutLocked(false);
           }
@@ -3899,6 +3902,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setCanFetchMoreLive(false);
           setHasMoreLocal(false);
           setLiveFetchError(null);
+          setFeedError(null);
+          if (opts?.manual || opts?.freshPull) {
+            openStarterRadarUpgrade();
+          }
           return;
         }
         const isExhausted =
@@ -6051,6 +6058,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setCanFetchMoreLive(false);
           setHasMoreLocal(false);
           setLiveFetchError(null);
+          setFeedError(null);
+          openStarterRadarUpgrade();
           return;
         }
         const isExhausted =
@@ -8176,15 +8185,30 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               })()}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                data-testid={activeTab !== 'vault' ? 'videoradar-try-fresh-pull-btn' : undefined}
-                onClick={() => void fetchFeed(activeTab !== 'vault' ? { force: true } : undefined)}
-                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Try again
-              </button>
+              {isRadarLockedForFree && activeTab === 'all' && !isSearchActive ? (
+                <button
+                  type="button"
+                  data-testid="videoradar-error-unlock-starter-btn"
+                  onClick={openStarterRadarUpgrade}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#F59E0B] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:bg-amber-400 cursor-pointer"
+                >
+                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Upgrade to Starter</span>
+                  <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 tabular-nums">
+                    Starter+
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid={activeTab !== 'vault' ? 'videoradar-try-fresh-pull-btn' : undefined}
+                  onClick={() => void fetchFeed(activeTab !== 'vault' ? { force: true } : undefined)}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Try again
+                </button>
+              )}
             </div>
           </div>
         ) : filteredReels.length === 0 ? (
@@ -8494,10 +8518,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     <Lock className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <h3 className="text-[16px] font-semibold text-[#F8FAFC]">
-                    That&apos;s your 12-video Free starter batch
+                    You&apos;ve reached the 12-video Free preview
                   </h3>
                   <p className="mt-2 mx-auto max-w-lg text-[13px] leading-relaxed text-[#94A3B8]">
-                    Adapt any of these reels with your 30 free credits (5 cr each), or create from scratch. Upgrade to Starter (€9.99/mo) for unlimited Radar scrolling and live daily niche pulls.
+                    Upgrade to Starter (€9.99/mo) for unlimited scroll &amp; fresh pulls, or adapt any of these 12 reels right now with your 30 free credits.
                   </p>
                   <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
                     <button
@@ -8507,7 +8531,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[13px] font-semibold transition-colors cursor-pointer"
                     >
                       <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Unlock Full VideoRadar (Starter €9.99/mo)</span>
+                      <span>Upgrade to Starter (€9.99/mo)</span>
                     </button>
                     {onStartBlankInStudio && (
                       <button
@@ -8612,7 +8636,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#F59E0B]/55 bg-[#1C140A] hover:bg-[#F59E0B]/15 px-4 py-2 font-body text-[12px] font-semibold text-[#FDE68A] transition-colors cursor-pointer"
                           >
                             <Lock className="h-3.5 w-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
-                            <span>Unlock Fresh Pulls (Starter)</span>
+                            <span>Pull Fresh Videos</span>
+                            <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#F59E0B]/40 text-[#FDE68A]/90 tabular-nums">
+                              Starter+
+                            </span>
                           </button>
                         ) : (
                           <button
@@ -8625,9 +8652,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
                             <span>
                               {hasActiveFilters
-                                ? 'Pull Fresh for This Filter (3 cr)'
-                                : 'Pull Fresh Videos (3 cr)'}
+                                ? 'Pull Fresh for This Filter'
+                                : 'Pull Fresh Videos'}
                             </span>
+                            {!isBatchingMore && (
+                              <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
+                                3 cr
+                              </span>
+                            )}
                           </button>
                         )}
                         {hasActiveFilters && (
@@ -8664,7 +8696,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#F59E0B]/55 bg-[#1C140A] hover:bg-[#F59E0B]/15 px-4 py-2 font-body text-[12px] font-semibold text-[#FDE68A] transition-colors cursor-pointer"
                         >
                           <Lock className="h-3.5 w-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
-                          <span>Unlock Fresh Pulls (Starter)</span>
+                          <span>Pull Fresh Videos</span>
+                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#F59E0B]/40 text-[#FDE68A]/90 tabular-nums">
+                            Starter+
+                          </span>
                         </button>
                       ) : (
                         <button
@@ -8677,9 +8712,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
                           <span>
                             {hasActiveFilters
-                              ? 'Pull Fresh for This Filter (3 cr)'
-                              : 'Pull Fresh Videos (3 cr)'}
+                              ? 'Pull Fresh for This Filter'
+                              : 'Pull Fresh Videos'}
                           </span>
+                          {!isBatchingMore && (
+                            <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
+                              3 cr
+                            </span>
+                          )}
                         </button>
                       )}
                       {hasActiveFilters && (

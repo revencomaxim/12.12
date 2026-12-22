@@ -16,7 +16,7 @@
  * 5. Never blocks on `/v2/instagram/media/transcript`, MP4-to-R2 mirroring, or slow AI calibration.
  * 6. Deduplicates concurrent in-flight syncs for the same handle with 60s TTL & `try/finally` cleanup.
  * 7. Distinguishes failure causes cleanly: `PROFILE_PRIVATE_OR_NOT_FOUND` (404),
- *    `SC_KEYS_EXHAUSTED` (402/exhausted pool), and `CHANNEL_SYNC_TIMEOUT` (504/abort).
+ *    `ALL_IG_PROVIDERS_EXHAUSTED` / `SC_KEYS_EXHAUSTED` (402/exhausted pool), and `CHANNEL_SYNC_TIMEOUT` (504/abort).
  */
 
 import { isStudioSyncBackendConfigured } from '../src/db/index.ts';
@@ -73,6 +73,7 @@ const MAX_CHANNEL_PULSE_CACHE_ENTRIES = 200;
 export type ChannelPulseSyncErrorCode =
   | 'INVALID_HANDLE'
   | 'PROFILE_PRIVATE_OR_NOT_FOUND'
+  | 'ALL_IG_PROVIDERS_EXHAUSTED'
   | 'SC_KEYS_EXHAUSTED'
   | 'CHANNEL_SYNC_TIMEOUT'
   | 'UPSTREAM_ERROR';
@@ -694,7 +695,7 @@ export async function fetchChannelPulseFast(
         ok: false,
         status: 402,
         data: null,
-        errorCode: 'SC_KEYS_EXHAUSTED',
+        errorCode: 'ALL_IG_PROVIDERS_EXHAUSTED',
         errorMessage: err.message,
       };
     }
@@ -715,7 +716,7 @@ export async function fetchChannelPulseFast(
           ok: false,
           status: 402,
           data: null,
-          errorCode: 'SC_KEYS_EXHAUSTED',
+          errorCode: 'ALL_IG_PROVIDERS_EXHAUSTED',
           errorMessage: err.message,
         };
       }
@@ -746,6 +747,8 @@ export async function fetchChannelPulseFast(
     let postsOut: EndpointCallOutcome;
     let usedUnifiedRouter = false;
     let resolvedCreatorPk: string | null = null;
+
+    let didCallPosts = false;
 
     if (!deps?.fetchScPath && hasNonScIgProviderConfigured(deps?.env)) {
       usedUnifiedRouter = true;
@@ -785,14 +788,17 @@ export async function fetchChannelPulseFast(
         profileOut = mapRouterErrorToOutcome('profile', profileSettled.reason);
       }
 
+      let reelsPageItems: ReturnType<typeof normalizedReelToLegacyRawItem>[] = [];
+      let reelsSucceeded = reelsSettled.status === 'fulfilled';
       if (reelsSettled.status === 'fulfilled') {
         const page = reelsSettled.value;
+        reelsPageItems = page.items.map(normalizedReelToLegacyRawItem);
         reelsOut = {
           endpoint: 'reels',
           ok: true,
           status: 200,
           data: {
-            items: page.items.map(normalizedReelToLegacyRawItem),
+            items: reelsPageItems,
             next_cursor: page.nextCursor,
             has_more: page.hasMore,
           },
@@ -801,12 +807,74 @@ export async function fetchChannelPulseFast(
         reelsOut = mapRouterErrorToOutcome('reels', reelsSettled.reason);
       }
 
-      postsOut = {
-        endpoint: 'posts',
-        ok: false,
-        status: 204,
-        data: null,
-      };
+      const isPrivateProfile =
+        profileSettled.status === 'fulfilled' && Boolean(profileSettled.value.isPrivate);
+
+      // If parallel getUserReels failed before getProfile resolved the numeric creator pk,
+      // retry once with the resolved pk so real play_count reels are not lost on cold failover.
+      if (
+        !reelsSucceeded &&
+        !isPrivateProfile &&
+        resolvedCreatorPk &&
+        reelsOut.errorCode !== 'PROFILE_PRIVATE_OR_NOT_FOUND' &&
+        reelsOut.errorCode !== 'ALL_IG_PROVIDERS_EXHAUSTED'
+      ) {
+        try {
+          const retryPage = await router.getUserReels(resolvedCreatorPk, null, callOpts);
+          reelsSucceeded = true;
+          reelsPageItems = retryPage.items.map(normalizedReelToLegacyRawItem);
+          reelsOut = {
+            endpoint: 'reels',
+            ok: true,
+            status: 200,
+            data: {
+              items: reelsPageItems,
+              next_cursor: retryPage.nextCursor,
+              has_more: retryPage.hasMore,
+            },
+          };
+        } catch (retryErr) {
+          reelsOut = mapRouterErrorToOutcome('reels', retryErr);
+        }
+      }
+
+      const canTryPosts =
+        !isPrivateProfile &&
+        (profileSettled.status === 'fulfilled' || reelsSucceeded);
+      const needsPostsForCaptions =
+        !reelsSucceeded ||
+        reelsPageItems.length === 0 ||
+        reelsPageItems.some((item) => !String(item.caption || '').trim());
+
+      if (canTryPosts && needsPostsForCaptions && typeof router.getUserPosts === 'function') {
+        didCallPosts = true;
+        try {
+          const postsPage = await router.getUserPosts(
+            resolvedCreatorPk || handle,
+            null,
+            callOpts
+          );
+          postsOut = {
+            endpoint: 'posts',
+            ok: true,
+            status: 200,
+            data: {
+              items: postsPage.items.map(normalizedReelToLegacyRawItem),
+              next_cursor: postsPage.nextCursor,
+              has_more: postsPage.hasMore,
+            },
+          };
+        } catch (postsErr) {
+          postsOut = mapRouterErrorToOutcome('posts', postsErr);
+        }
+      } else {
+        postsOut = {
+          endpoint: 'posts',
+          ok: false,
+          status: 204,
+          data: null,
+        };
+      }
     } else {
       const { profilePath, reelsPath, postsPath } = buildChannelPulseScPaths(handle, {
         forceRefresh,
@@ -836,9 +904,10 @@ export async function fetchChannelPulseFast(
       postsOut = outcomes[2];
     }
 
-    const activeOutcomes = usedUnifiedRouter
-      ? [profileOut, reelsOut]
-      : [profileOut, reelsOut, postsOut];
+    const activeOutcomes =
+      usedUnifiedRouter && !didCallPosts
+        ? [profileOut, reelsOut]
+        : [profileOut, reelsOut, postsOut];
     const partialWarnings: string[] = [];
     const sourcesSucceeded: Array<'profile' | 'reels' | 'posts'> = [];
 
@@ -875,10 +944,12 @@ export async function fetchChannelPulseFast(
 
     // If NO endpoint succeeded OR we got 0 profile info and 0 media, classify exact root cause
     if (sourcesSucceeded.length === 0 || (!userObj && mergedPosts.length === 0)) {
-      const hasExhausted = activeOutcomes.some((o) => o.errorCode === 'SC_KEYS_EXHAUSTED');
+      const hasExhausted = activeOutcomes.some(
+        (o) => o.errorCode === 'ALL_IG_PROVIDERS_EXHAUSTED' || o.errorCode === 'SC_KEYS_EXHAUSTED'
+      );
       if (hasExhausted) {
         throw new ChannelPulseSyncError(
-          'SC_KEYS_EXHAUSTED',
+          usedUnifiedRouter ? 'ALL_IG_PROVIDERS_EXHAUSTED' : 'SC_KEYS_EXHAUSTED',
           503,
           'Public Instagram data quota is temporarily exhausted.'
         );

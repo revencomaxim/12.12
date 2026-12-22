@@ -42,6 +42,7 @@ import {
 export const SCRAPECREATORS_FALLBACK_CAPABILITIES: Readonly<IgProviderCapabilities> = {
   profile: true,
   userReels: true,
+  userPosts: false,
   post: true,
   searchUsers: true,
   hashtagTop: false,
