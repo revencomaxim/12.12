@@ -255,9 +255,14 @@ test('VideoRadar layout contracts enforce zero footer dead-end retry buttons, st
     false,
     'Normal discovery footer must not render manual Pull Fresh Videos dead-end bar'
   );
+  assert.equal(
+    feedSrc.includes('appendUnshownFromDeck('),
+    false,
+    'Discovery loadMore must not use competing client-side unseenDeck pagination'
+  );
   assert.ok(
-    feedSrc.includes('appendUnshownFromDeck(12)'),
-    'Scrolling discovery loadMore must automatically drain local unseen deck items'
+    feedSrc.includes('sessionShownShortcodes') && feedSrc.includes('Load More (0 cr)'),
+    'Discovery pagination must pass sessionShownShortcodes and keep tappable Load More (0 cr) fallback'
   );
 
   assert.equal(

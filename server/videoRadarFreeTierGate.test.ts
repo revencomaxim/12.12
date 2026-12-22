@@ -181,6 +181,11 @@ test('Free-tier VideoRadar server gate caps feed at <= 12 cached reels and perma
         scoutingInProgress: false,
         nextPage: params.starterBatchCap ? 1 : (params.page ?? 1) + 1,
         unseenRemaining: params.starterBatchCap ? 0 : 8,
+        feedTierBreakdown: {
+          tier1Unseen: count,
+          tier2Adjacent: 0,
+          tier3Recycled: 0,
+        },
         coldStartSeeding: false,
         keysExhausted: false,
         rateLimited: false,
@@ -243,6 +248,11 @@ test('Free-tier VideoRadar server gate caps feed at <= 12 cached reels and perma
           filteredMemeSpamCount: 0,
           firstSlotSource: params.allowLiveScout ? 'live_new' : 'db_fallback',
           queriesUsed: [],
+          feedTierBreakdown: {
+            tier1Unseen: count,
+            tier2Adjacent: 0,
+            tier3Recycled: 0,
+          },
         },
       };
     },

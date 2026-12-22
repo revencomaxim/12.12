@@ -1239,14 +1239,24 @@ export function createReelsFeedRouter(routerOpts?: {
               }
             : null;
 
-        const excludeIds = normalizeExcludeVideoIds(
+        const sessionShownShortcodes = normalizeExcludeVideoIds(
           [
-            ...(Array.isArray(body.excludeIds) ? body.excludeIds : []),
+            ...(Array.isArray(body.sessionShownShortcodes) ? body.sessionShownShortcodes : []),
+            ...(Array.isArray(body.session_shown_shortcodes) ? body.session_shown_shortcodes : []),
             ...(Array.isArray(body.excludeShortcodes) ? body.excludeShortcodes : []),
             ...(Array.isArray(body.exclude_shortcodes) ? body.exclude_shortcodes : []),
+            ...(Array.isArray(body.excludeIds) ? body.excludeIds : []),
           ],
           VIDEO_RADAR_SEEN_MAX_IDS
         );
+        const hiddenShortcodes = normalizeExcludeVideoIds(
+          [
+            ...(Array.isArray(body.hiddenShortcodes) ? body.hiddenShortcodes : []),
+            ...(Array.isArray(body.hidden_shortcodes) ? body.hidden_shortcodes : []),
+          ],
+          VIDEO_RADAR_SEEN_MAX_IDS
+        );
+        const excludeIds = sessionShownShortcodes;
         const excludeHandles = parseStringListParam(
           body.excludeHandles ?? body.exclude_handles,
           30
@@ -1351,6 +1361,8 @@ export function createReelsFeedRouter(routerOpts?: {
               page: effectivePage,
               batchSize: effectiveBatchSize,
               excludeIds: isFreeRestricted ? [] : excludeIds,
+              sessionShownShortcodes: isFreeRestricted ? [] : sessionShownShortcodes,
+              hiddenShortcodes: isFreeRestricted ? [] : hiddenShortcodes,
               excludeHandles: isFreeRestricted ? [] : excludeHandles,
               freshPull: effectiveAllowLiveScout ? isFreshPull : false,
               forceFresh: effectiveAllowLiveScout ? isForceFresh : false,
@@ -2163,14 +2175,24 @@ export function createReelsFeedRouter(routerOpts?: {
               }
             : null;
 
-        const excludeIds = normalizeExcludeVideoIds(
+        const sessionShownShortcodes = normalizeExcludeVideoIds(
           [
-            ...(Array.isArray(body.excludeIds) ? body.excludeIds : []),
+            ...(Array.isArray(body.sessionShownShortcodes) ? body.sessionShownShortcodes : []),
+            ...(Array.isArray(body.session_shown_shortcodes) ? body.session_shown_shortcodes : []),
             ...(Array.isArray(body.excludeShortcodes) ? body.excludeShortcodes : []),
             ...(Array.isArray(body.exclude_shortcodes) ? body.exclude_shortcodes : []),
+            ...(Array.isArray(body.excludeIds) ? body.excludeIds : []),
           ],
           VIDEO_RADAR_SEEN_MAX_IDS
         );
+        const hiddenShortcodes = normalizeExcludeVideoIds(
+          [
+            ...(Array.isArray(body.hiddenShortcodes) ? body.hiddenShortcodes : []),
+            ...(Array.isArray(body.hidden_shortcodes) ? body.hidden_shortcodes : []),
+          ],
+          VIDEO_RADAR_SEEN_MAX_IDS
+        );
+        const excludeIds = sessionShownShortcodes;
         const excludeShortcodes = excludeIds.length > 0 ? excludeIds : undefined;
         const excludeHandles = parseStringListParam(
           body.excludeHandles ?? body.exclude_handles,
@@ -2268,6 +2290,8 @@ export function createReelsFeedRouter(routerOpts?: {
                   parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
                   V2_DEFAULT_BATCH_SIZE,
                 excludeIds,
+                sessionShownShortcodes,
+                hiddenShortcodes,
                 excludeHandles,
                 freshPull:
                   !isFreeRestrictedLoadMore && isExplicitManualPull ? isFreshPull : false,

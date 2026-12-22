@@ -44,7 +44,7 @@ import {
   type VideoRadarScope,
 } from './dnaRadarPlanner.ts';
 import {
-  loadUserSeenVideoIds,
+  loadUserSoftSeenMap,
   normalizeRadarVideoId,
   recordUserSeenVideoIds,
 } from './radarSeenService.ts';
@@ -552,6 +552,12 @@ export interface VideoRadarV2Timings {
   parallelCalls: number;
 }
 
+export interface VideoRadarFeedTierBreakdown {
+  tier1Unseen: number;
+  tier2Adjacent: number;
+  tier3Recycled: number;
+}
+
 export interface VideoRadarV2Composition {
   totalReturned: number;
   creatorMatchCount: number;
@@ -564,6 +570,7 @@ export interface VideoRadarV2Composition {
   scope: VideoRadarScope;
   activeFormat: VideoRadarFormatFilter;
   nicheClusters: string[];
+  feedTierBreakdown: VideoRadarFeedTierBreakdown;
   // Backward-compatible diagnostic fields
   freshLiveNewCount: number;
   dbRecycledCount: number;
@@ -590,6 +597,7 @@ export interface VideoRadarV2FeedResult {
   coldStartSeeding: boolean;
   keysExhausted: boolean;
   rateLimited: boolean;
+  feedTierBreakdown: VideoRadarFeedTierBreakdown;
   filterEmptyReason?: string | null;
   emptyReason?: 'filters_too_strict' | 'scout_exhausted' | 'upstream_error' | null;
   plan: {
@@ -631,6 +639,10 @@ export interface VideoRadarV2FeedParams {
   batchSize?: number;
   page?: number;
   excludeIds?: string[];
+  /** Active-session rendered shortcodes (hard-excluded from current scroll session so zero duplicates appear) */
+  sessionShownShortcodes?: string[];
+  /** Explicitly hidden/skipped (`less_like_this`) shortcodes (always hard-excluded) */
+  hiddenShortcodes?: string[];
   /** Rolling window of recently rendered normalized lowercase @creator_handle values to exclude from adjacent batches */
   excludeHandles?: string[];
   freshPull?: boolean;
@@ -690,6 +702,7 @@ export function computeRadarOutlierBoost(
   const outlier = typeof outlierScore === 'number' ? outlierScore : Number(outlierScore);
   const viewsNum = typeof views === 'number' ? views : Number(views);
   if (Number.isFinite(outlier) && outlier > 0) {
+    if (outlier < 0.5) return -60;
     if (outlier < 0.7) return -24;
     if (outlier < 1.0) return 0;
     if (outlier >= 2.0) {
@@ -2077,7 +2090,7 @@ async function executeServeVideoRadarV2Feed(
 
   // Step 1: Parallel fast indexed DB read (up to 350 rows) + single-source seen set read + taste profile + tracked handles read
   const dbStart = performance.now();
-  const [dbQueryResult, seenSet, tasteProfile, trackedHandles] = await Promise.all([
+  const [dbQueryResult, softSeenMap, tasteProfile, trackedHandles] = await Promise.all([
     queryIndexedRadarCandidates({
       supabase,
       targetClusters,
@@ -2094,9 +2107,8 @@ async function executeServeVideoRadarV2Feed(
       enforceDiscoveryQualityFloor,
       limit: V2_DB_FETCH_LIMIT,
     }),
-    loadUserSeenVideoIds({
+    loadUserSoftSeenMap({
       userId,
-      clientExcludeIds: params.excludeIds,
       supabase,
     }),
     getRadarTasteProfile({
@@ -2117,34 +2129,97 @@ async function executeServeVideoRadarV2Feed(
       ? explicitMemoryToggle
       : tasteProfile.memoryEnabled !== false;
 
-  const filterUnseen = (
-    rows: RadarScoutReelRow[]
-  ): { unseen: RadarScoutReelRow[]; excludedCount: number } => {
-    const unseen: RadarScoutReelRow[] = [];
-    const dedupe = new Set<string>();
-    let excludedCount = 0;
+  // Separate HARD EXCLUDES (currently rendered in active session + explicitly hidden/less_like_this)
+  // from SOFT SEEN (`user_seen_videos` from prior sessions — never permanently dead-ends the feed!).
+  const sessionShownInput =
+    Array.isArray(params.sessionShownShortcodes) && params.sessionShownShortcodes.length > 0
+      ? params.sessionShownShortcodes
+      : Array.isArray(params.excludeIds)
+        ? params.excludeIds
+        : [];
+  const hardExcludeSet = new Set<string>();
+  const addHardExclude = (raw: unknown): void => {
+    const norm = normalizeRadarVideoId(raw);
+    if (norm) hardExcludeSet.add(norm);
+  };
+  for (const id of sessionShownInput) addHardExclude(id);
+  if (Array.isArray(params.excludeIds)) {
+    for (const id of params.excludeIds) addHardExclude(id);
+  }
+  if (Array.isArray(params.hiddenShortcodes)) {
+    for (const id of params.hiddenShortcodes) addHardExclude(id);
+  }
+  if (Array.isArray(tasteProfile.dislikedVideoIds)) {
+    for (const id of tasteProfile.dislikedVideoIds) addHardExclude(id);
+  }
+
+  const isHardExcluded = (row: RadarScoutReelRow): boolean => {
+    const normCode = normalizeRadarVideoId(row.shortcode);
+    if (!normCode) return true;
+    if (hardExcludeSet.has(normCode)) return true;
+    const normLink = row.permalink ? normalizeRadarVideoId(row.permalink) : null;
+    if (normLink && hardExcludeSet.has(normLink)) return true;
+    return false;
+  };
+
+  const getSoftSeenAtMs = (row: RadarScoutReelRow): number | null => {
+    const normCode = normalizeRadarVideoId(row.shortcode);
+    if (normCode && softSeenMap.has(normCode)) {
+      return softSeenMap.get(normCode) ?? 0;
+    }
+    const normLink = row.permalink ? normalizeRadarVideoId(row.permalink) : null;
+    if (normLink && softSeenMap.has(normLink)) {
+      return softSeenMap.get(normLink) ?? 0;
+    }
+    return null;
+  };
+
+  // Track ALL strict-matching primary-niche rows across slices (minus hardExcludeSet only),
+  // cleanly partitioned into Tier 1 (unseen) and Tier 3 (soft-seen from prior sessions).
+  const primaryPoolByCode = new Map<string, RadarScoutReelRow>();
+  let excludedSeenCount = 0;
+
+  const absorbPrimaryCandidates = (rows: RadarScoutReelRow[]): void => {
     for (const row of rows) {
       const normCode = normalizeRadarVideoId(row.shortcode);
-      const normLink = row.permalink ? normalizeRadarVideoId(row.permalink) : null;
       if (!normCode) continue;
-      if (seenSet.has(normCode) || (normLink && seenSet.has(normLink))) {
-        excludedCount += 1;
+      if (isHardExcluded(row)) {
+        excludedSeenCount += 1;
         continue;
       }
-      if (dedupe.has(normCode)) continue;
-      dedupe.add(normCode);
-      unseen.push(row);
+      if (!primaryPoolByCode.has(normCode)) {
+        primaryPoolByCode.set(normCode, row);
+        if (getSoftSeenAtMs(row) !== null) {
+          excludedSeenCount += 1;
+        }
+      }
     }
-    return { unseen, excludedCount };
+  };
+
+  const getPrimaryPartition = (): {
+    unseen: RadarScoutReelRow[];
+    softSeen: Array<{ row: RadarScoutReelRow; seenAtMs: number }>;
+  } => {
+    const unseen: RadarScoutReelRow[] = [];
+    const softSeen: Array<{ row: RadarScoutReelRow; seenAtMs: number }> = [];
+    for (const row of primaryPoolByCode.values()) {
+      const seenAtMs = getSoftSeenAtMs(row);
+      if (seenAtMs === null) {
+        unseen.push(row);
+      } else {
+        softSeen.push({ row, seenAtMs });
+      }
+    }
+    return { unseen, softSeen };
   };
 
   const strictDbCandidates = applyStrictRadarFilters(rawCandidates, strictFilterCriteria);
-  let { unseen: unseenCandidates, excludedCount: excludedSeenCount } = filterUnseen(strictDbCandidates);
+  absorbPrimaryCandidates(strictDbCandidates);
+  let { unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } = getPrimaryPartition();
 
-  // Step 1b: Deep Unseen DB Multi-Slice Scan!
-  // Active users can easily see the newest 350 rows in `global_reels`. Instead of declaring
-  // the warm DB empty when Slice 0 (0..349) was mostly seen, scan up to 4 additional indexed
-  // slices (350..699, 700..1049, 1050..1399, 1400..1749) AND union `verified_niche` rows if needed — all strictly filtered.
+  // Step 1b: Deep Multi-Slice Scan (SQL filter pushdown already applied in queryIndexedRadarCandidates).
+  // Scans up to 4 additional indexed slices when Tier 1 unseen < 24 so deeper unseen reels AND
+  // deeper vault rows beyond row 350 are always discovered without any live API spend.
   const deepScanTargetUnseen = Math.max(batchSize * 2, 24);
   let dbMayHaveMoreBeyondScan = dbQueryResult.rawRowCount >= V2_DB_FETCH_LIMIT;
   if (supabase && unseenCandidates.length < deepScanTargetUnseen) {
@@ -2174,9 +2249,9 @@ async function executeServeVideoRadarV2Feed(
             deeperSlice.candidates,
             strictFilterCriteria
           );
-          const mergedDeep = filterUnseen([...unseenCandidates, ...deeperStrict]);
-          unseenCandidates = mergedDeep.unseen;
-          excludedSeenCount += mergedDeep.excludedCount;
+          absorbPrimaryCandidates(deeperStrict);
+          ({ unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } =
+            getPrimaryPartition());
         }
         lastSliceWasFull = deeperSlice.rawRowCount >= V2_DB_FETCH_LIMIT;
         if (!lastSliceWasFull) {
@@ -2186,9 +2261,8 @@ async function executeServeVideoRadarV2Feed(
       dbMayHaveMoreBeyondScan = lastSliceWasFull;
     }
 
-    // If Attempt 1 (`niche_clusters`) yielded < batchSize unseen reels (including sparse strict-filter
-    // queries like 100K+ Talking Head), also union canonical `verified_niche` rows so valid verified
-    // reels missing compound slugs are always recovered from warm DB before any live scrape.
+    // Union canonical `verified_niche` rows so valid verified reels missing compound slugs
+    // are always recovered from warm DB before any live scrape.
     if (
       unseenCandidates.length < batchSize &&
       dbQueryResult.sourceAttempt === 'niche_clusters' &&
@@ -2216,68 +2290,74 @@ async function executeServeVideoRadarV2Feed(
           verifiedSlice.candidates,
           strictFilterCriteria
         );
-        const mergedVerified = filterUnseen([...unseenCandidates, ...verifiedStrict]);
-        unseenCandidates = mergedVerified.unseen;
-        excludedSeenCount += mergedVerified.excludedCount;
+        absorbPrimaryCandidates(verifiedStrict);
+        ({ unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } = getPrimaryPartition());
       }
       if (verifiedSlice.rawRowCount >= V2_DB_FETCH_LIMIT) {
         dbMayHaveMoreBeyondScan = true;
       }
     }
+  }
 
-    // Step 1c: Placeholder/generic primary niche ("Custom Niche", "My Niche", "General", empty)
-    // OR 0-match recovery on `my_niche`: broaden cached DB read to `plan.adjacentClusters` while
-    // keeping strict minViews, videoFormat, language, shock/graphic, and quality filters 100% intact.
-    const primaryLower = String(plan.primaryNiche || '').trim().toLowerCase();
-    const isGenericPlaceholderNiche =
-      !primaryLower ||
-      primaryLower === 'custom niche' ||
-      primaryLower === 'my niche' ||
-      primaryLower === 'general' ||
-      primaryLower === 'default' ||
-      primaryLower === 'all';
-    const hasStrictFilter =
-      params.formatFilter !== 'all' ||
-      params.minViews > 0 ||
-      Boolean(params.postedWithinDays && params.postedWithinDays > 0) ||
-      Boolean(params.keyword && params.keyword.trim());
-    if (
-      params.scope === 'my_niche' &&
-      unseenCandidates.length < batchSize &&
-      (isGenericPlaceholderNiche || (dbQueryResult.rawRowCount === 0 && !hasStrictFilter)) &&
-      Array.isArray(plan.adjacentClusters) &&
-      plan.adjacentClusters.length > 0
-    ) {
-      const broadenedClusters = Array.from(
-        new Set([...plan.adjacentClusters, 'visual-essays', 'creator-education'])
-      ).slice(0, 6);
-      const broadenedSlice = await queryIndexedRadarCandidates({
-        supabase,
-        targetClusters: broadenedClusters,
+  // Step 1c (Tier 2 candidate pool — Adjacent Unseen):
+  // If Tier 1 unseen < batchSize and no strict format/keyword filter contradicts adjacent craft,
+  // query unseen high-outlier `adjacent_craft` reels from Supabase cache (strictly enforcing
+  // adjacent niche purity, minViews, language, low-craft, and shock/graphic filters — ZERO global leaks).
+  const hasKeywordFilterEarly = Boolean(params.keyword && params.keyword.trim());
+  const hasStrictFormatOrSearchFilter = params.formatFilter !== 'all' || hasKeywordFilterEarly;
+  const adjacentUnseenByCode = new Map<string, RadarScoutReelRow>();
+  if (
+    !starterBatchCap &&
+    supabase &&
+    params.scope === 'my_niche' &&
+    unseenCandidates.length < batchSize &&
+    !hasStrictFormatOrSearchFilter &&
+    Array.isArray(plan.adjacentClusters) &&
+    plan.adjacentClusters.length > 0
+  ) {
+    const adjacentClustersForTier2 = Array.from(new Set(plan.adjacentClusters)).slice(0, 6);
+    const adjacentSlice = await queryIndexedRadarCandidates({
+      supabase,
+      targetClusters: adjacentClustersForTier2,
+      scope: 'adjacent_craft',
+      languageCode: plan.targetLanguageCode,
+      targetLanguageLabel: plan.targetLanguageLabel,
+      formatFilter: params.formatFilter,
+      minViews: params.minViews,
+      minOutlier: params.minOutlier,
+      minEngagement: params.minEngagement,
+      postedWithinDays: params.postedWithinDays,
+      keyword: params.keyword,
+      sortBy: params.sortBy,
+      enforceDiscoveryQualityFloor,
+      limit: V2_DB_FETCH_LIMIT,
+    });
+    if (adjacentSlice.candidates.length > 0) {
+      const adjacentStrict = applyStrictRadarFilters(adjacentSlice.candidates, {
+        ...strictFilterCriteria,
+        targetClusters: adjacentClustersForTier2,
+        targetNichePillars: [],
         scope: 'adjacent_craft',
-        languageCode: plan.targetLanguageCode,
-        targetLanguageLabel: plan.targetLanguageLabel,
-        formatFilter: params.formatFilter,
-        minViews: params.minViews,
-        postedWithinDays: params.postedWithinDays,
-        keyword: params.keyword,
-        sortBy: params.sortBy,
-        enforceDiscoveryQualityFloor,
-        limit: V2_DB_FETCH_LIMIT,
       });
-      if (broadenedSlice.candidates.length > 0) {
-        const broadenedStrict = applyStrictRadarFilters(broadenedSlice.candidates, {
-          ...strictFilterCriteria,
-          targetClusters: broadenedClusters,
-          targetNichePillars: [],
-          scope: 'adjacent_craft',
-        });
-        const mergedBroadened = filterUnseen([...unseenCandidates, ...broadenedStrict]);
-        unseenCandidates = mergedBroadened.unseen;
-        excludedSeenCount += mergedBroadened.excludedCount;
+      for (const row of adjacentStrict) {
+        const normCode = normalizeRadarVideoId(row.shortcode);
+        if (!normCode) continue;
+        // Tier 2 adjacent-craft backfill inside My Niche strictly requires a positively verified
+        // adjacent niche so legacy unverified (`verified_niche: null`) off-niche rows can never leak.
+        if (!row.verified_niche) continue;
+        if (isHardExcluded(row)) continue;
+        if (primaryPoolByCode.has(normCode)) continue;
+        if (getSoftSeenAtMs(row) !== null) continue; // Tier 2 is strictly UNSEEN adjacent craft
+        if (!adjacentUnseenByCode.has(normCode)) {
+          adjacentUnseenByCode.set(normCode, row);
+        }
       }
     }
+    if (adjacentSlice.rawRowCount >= V2_DB_FETCH_LIMIT) {
+      dbMayHaveMoreBeyondScan = true;
+    }
   }
+  const tier2AdjacentUnseenCandidates = Array.from(adjacentUnseenByCode.values());
 
   // Compute effective post-dedup unique-creator candidates (using the minimum 5-handle adjacent guard window)
   const minExcludeWindow = normalizedExcludeHandles.slice(0, 5);
@@ -2308,11 +2388,18 @@ async function executeServeVideoRadarV2Feed(
       !/^guest[:_-]/i.test(userId)
   );
 
-  // Step 2a: If warm DB is empty or sparse (< 4 unseen reels) AND a background scout for this exact cluster is
-  // ALREADY in-flight, piggyback on that existing promise (zero extra ScrapeCreators spend!) before
-  // spawning a separate cold scout or returning a sparse/empty response.
+  // Step 2a: If warm DB is empty or sparse (< 4 total cached candidates across tiers) AND a background
+  // scout for this exact cluster is ALREADY in-flight, piggyback on that existing promise (zero extra spend).
+  const totalCachedEligibleBeforeCold =
+    unseenCandidates.length +
+    tier2AdjacentUnseenCandidates.length +
+    softSeenPrimaryCandidates.length;
   const piggybackTargetUnseen = Math.min(batchSize, 4);
-  if (isAuthenticatedUser && unseenCandidates.length < piggybackTargetUnseen && !deps?.runColdScoutImpl) {
+  if (
+    isAuthenticatedUser &&
+    totalCachedEligibleBeforeCold < piggybackTargetUnseen &&
+    !deps?.runColdScoutImpl
+  ) {
     const piggybackStart = performance.now();
     const inFlightWait = await awaitInFlightRadarScoutForCluster({
       plan,
@@ -2332,13 +2419,12 @@ async function executeServeVideoRadarV2Feed(
             strictFilterCriteria
           );
           if (strictPiggyback.length > 0) {
-            const merged = filterUnseen([...strictPiggyback, ...unseenCandidates]);
-            unseenCandidates = merged.unseen;
-            excludedSeenCount += merged.excludedCount;
+            absorbPrimaryCandidates(strictPiggyback);
+            ({ unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } =
+              getPrimaryPartition());
           }
         }
       }
-      // If the in-flight scout completed and saved rows to DB, refresh once if still empty
       if (inFlightWait.completed && unseenCandidates.length === 0 && supabase) {
         const refreshedAfterWait = await queryIndexedRadarCandidates({
           supabase,
@@ -2348,6 +2434,8 @@ async function executeServeVideoRadarV2Feed(
           targetLanguageLabel: plan.targetLanguageLabel,
           formatFilter: params.formatFilter,
           minViews: params.minViews,
+          minOutlier: params.minOutlier,
+          minEngagement: params.minEngagement,
           postedWithinDays: params.postedWithinDays,
           keyword: params.keyword,
           sortBy: params.sortBy,
@@ -2359,8 +2447,9 @@ async function executeServeVideoRadarV2Feed(
             refreshedAfterWait.candidates,
             strictFilterCriteria
           );
-          const merged = filterUnseen([...unseenCandidates, ...strictRefreshed]);
-          unseenCandidates = merged.unseen;
+          absorbPrimaryCandidates(strictRefreshed);
+          ({ unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } =
+            getPrimaryPartition());
         }
       }
       effectiveUniqueCreatorsBeforeCold = countEffectiveUniqueCreators(
@@ -2382,9 +2471,14 @@ async function executeServeVideoRadarV2Feed(
   const filteredColdWaveAllowed =
     !lastFilteredColdWaveAt ||
     nowForColdCooldown - lastFilteredColdWaveAt >= FILTERED_COLD_WAVE_COOLDOWN_MS;
+  const totalCachedEligibleNow =
+    unseenCandidates.length +
+    tier2AdjacentUnseenCandidates.length +
+    softSeenPrimaryCandidates.length;
   const needsFilteredColdWave =
     hasStrictFilter &&
     !hasKeywordFilter &&
+    totalCachedEligibleNow < filteredColdWaveMinCreators &&
     effectiveUniqueCreatorsBeforeCold < filteredColdWaveMinCreators &&
     filteredColdWaveAllowed;
   const needsManualFreshScout =
@@ -2396,6 +2490,8 @@ async function executeServeVideoRadarV2Feed(
   );
   const liveScoutAllowed = !starterBatchCap && params.allowLiveScout !== false;
   const nicheCooldownClear = !isNicheAutoScoutOnCooldown(plan, nowForColdCooldown);
+  // Only allow autoReplenish when ALL 3 cache tiers combined cannot fill a batch
+  // (guarantees $0 live API spend while cached Tier 1 / Tier 2 / Tier 3 reels exist!).
   const autoReplenishAllowed =
     !starterBatchCap &&
     Boolean(params.autoReplenish) &&
@@ -2405,10 +2501,11 @@ async function executeServeVideoRadarV2Feed(
     !hasKeywordFilter &&
     !isNicheAutoReplenishOnCooldown(plan, nowForColdCooldown);
   const needsAutoReplenishWave =
-    autoReplenishAllowed && unseenCandidates.length < batchSize;
+    autoReplenishAllowed &&
+    (totalCachedEligibleNow < batchSize || effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators);
   const trueEmptyCacheColdStart =
     !hasStrictFilter &&
-    unseenCandidates.length < V2_COLD_START_MIN_POOL &&
+    totalCachedEligibleNow < V2_COLD_START_MIN_POOL &&
     effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators &&
     nicheCooldownClear;
   const coldStartAllowed =
@@ -2429,6 +2526,7 @@ async function executeServeVideoRadarV2Feed(
           needsManualFreshScout ||
           needsFilteredColdWave ||
           (!hasStrictFilter &&
+            totalCachedEligibleNow < V2_COLD_START_MIN_POOL &&
             effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators &&
             nicheCooldownClear))));
   let manualFreshScoutRan = false;
@@ -2456,7 +2554,8 @@ async function executeServeVideoRadarV2Feed(
         params.freshPull ||
         Boolean(params.forceFresh) ||
         Boolean(params.explicitPull) ||
-        needsManualFreshScout,
+        needsManualFreshScout ||
+        needsFilteredColdWave,
       manualTrigger: Boolean(params.manualTrigger || params.forceFresh || params.explicitPull),
       explicitPull: isExplicitLivePull,
       autoReplenish: needsAutoReplenishWave && !isExplicitLivePull,
@@ -2497,14 +2596,11 @@ async function executeServeVideoRadarV2Feed(
         strictFilterCriteria
       );
       if (strictColdReels.length > 0) {
-        const merged = filterUnseen([...strictColdReels, ...unseenCandidates]);
-        unseenCandidates = merged.unseen;
-        excludedSeenCount += merged.excludedCount;
+        absorbPrimaryCandidates(strictColdReels);
+        ({ unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } = getPrimaryPartition());
       }
     }
 
-    // When manualTrigger/forceFresh ran (or an auto cold-wave still has 0 candidates while DB might have
-    // received concurrently scouted rows), re-query the DB ONCE before responding.
     if ((needsManualFreshScout || unseenCandidates.length === 0) && supabase) {
       const refreshedQuery = await queryIndexedRadarCandidates({
         supabase,
@@ -2514,6 +2610,8 @@ async function executeServeVideoRadarV2Feed(
         targetLanguageLabel: plan.targetLanguageLabel,
         formatFilter: params.formatFilter,
         minViews: params.minViews,
+        minOutlier: params.minOutlier,
+        minEngagement: params.minEngagement,
         postedWithinDays: params.postedWithinDays,
         keyword: params.keyword,
         sortBy: params.sortBy,
@@ -2525,8 +2623,8 @@ async function executeServeVideoRadarV2Feed(
           refreshedQuery.candidates,
           strictFilterCriteria
         );
-        const mergedRefreshed = filterUnseen([...unseenCandidates, ...refreshedStrict]);
-        unseenCandidates = mergedRefreshed.unseen;
+        absorbPrimaryCandidates(refreshedStrict);
+        ({ unseen: unseenCandidates, softSeen: softSeenPrimaryCandidates } = getPrimaryPartition());
       }
     }
 
@@ -2536,7 +2634,11 @@ async function executeServeVideoRadarV2Feed(
     );
 
     // NEVER silently return HTTP 200 with [] when ScrapeCreators hit 429 or key exhaustion!
-    if (unseenCandidates.length === 0) {
+    if (
+      unseenCandidates.length === 0 &&
+      (isExplicitLivePull ||
+        (tier2AdjacentUnseenCandidates.length === 0 && softSeenPrimaryCandidates.length === 0))
+    ) {
       if (rateLimited) {
         throw new AllScrapeCreatorsKeysRateLimitedError(
           warning ||
@@ -2552,9 +2654,9 @@ async function executeServeVideoRadarV2Feed(
     }
   }
 
-  // Step 3: Hybrid mix & diversity re-ranking with progressive `excludeHandles` relaxation (30 -> 12 -> 5 -> 0).
-  // Steps 30 -> 12 -> 5 fill the batch whenever possible; final step -> 0 runs ONLY when 0 candidates remain,
-  // while user_seen_videos, max 1 reel per creator per batch, minViews, videoFormat, and niche purity stay 100% strict!
+  // Step 3: Clean 3-Tier Endless Cache Waterfall (Tier 1 Primary Unseen -> Tier 2 Adjacent Unseen -> Tier 3 Soft-Recycled Vault).
+  // Automatically relaxes `excludeHandles` (30 -> 12 -> 5 -> 0) whenever `< batchSize` while keeping
+  // hardExclude (`sessionShownShortcodes` + `less_like_this`), strict filters, and niche purity intact.
   const rankStart = performance.now();
   const recentKey = `${userId || 'anon'}:${profileId}:${params.scope}`;
   const recentCreators = touchBoundedMapEntry(recentCreatorsByUserScope, recentKey) || [];
@@ -2613,40 +2715,197 @@ async function executeServeVideoRadarV2Feed(
     }
   }
 
-  // Final progressive relaxation step (5 -> 0 recent handles) when batch is empty OR a saturated
-  // recent-creator exclusion window (>= 5 handles) left the batch underfilled (< batchSize), while
-  // honoring explicit small exclude lists (< 5 handles) and always keeping user_seen_videos, strict
-  // filters, and max 1 reel per creator inside this returned batch intact.
+  // Hard final assertion on Tier 1 primary unseen (keeping activeExcludeHandles respected first;
+  // full 0-handle relaxation runs only after Tier 1 + Tier 2 + Tier 3 non-excluded pools are exhausted).
+  const tier1SelectedRows = applyStrictRadarFilters(ranked.selected, strictFilterCriteria);
+  const combinedSelectedRows: RadarScoutReelRow[] = [...tier1SelectedRows];
+  const selectedNormCodes = new Set<string>(
+    combinedSelectedRows
+      .map((r) => normalizeRadarVideoId(r.shortcode))
+      .filter((c): c is string => Boolean(c))
+  );
+  const selectedHandlesInBatch = new Set<string>(
+    combinedSelectedRows
+      .map((r) => normalizeInstagramHandle(r.creator_handle || ''))
+      .filter(Boolean)
+  );
+  const activeExcludeHandleSet = new Set<string>(activeExcludeHandles);
+
+  // Tier 2 (Adjacent Unseen): If Tier 1 < batchSize and !starterBatchCap, top up from unseen
+  // high-outlier `adjacent_craft` reels NOT in hardExclude and NOT in softSeen.
+  let tier2AddedCount = 0;
   if (
-    ranked.selected.length < batchSize &&
-    (ranked.selected.length === 0 || activeExcludeHandles.length >= 5) &&
-    activeExcludeHandles.length > 0 &&
-    unseenCandidates.length > 0
+    !starterBatchCap &&
+    combinedSelectedRows.length < batchSize &&
+    tier2AdjacentUnseenCandidates.length > 0
   ) {
-    const zeroExcludeRanked = rankAndComposeHybridBatch({
-      candidates: unseenCandidates,
-      targetClusters,
-      scope: params.scope,
-      formatFilter: params.formatFilter,
-      batchSize,
-      sortBy: params.sortBy,
-      recentCreatorHandles: recentCreators,
-      excludeCreatorHandles: [],
-      trackedCreatorHandles: trackedHandles,
-      sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
-      tasteProfile,
-      creatorPersona: resolvedCreatorPersona,
-      tunedEnabled,
+    const remainingSlots = batchSize - combinedSelectedRows.length;
+    const tier2Pool = tier2AdjacentUnseenCandidates.filter((r) => {
+      const code = normalizeRadarVideoId(r.shortcode);
+      return Boolean(code && !selectedNormCodes.has(code));
     });
-    if (zeroExcludeRanked.selected.length > ranked.selected.length) {
-      ranked = zeroExcludeRanked;
-      activeExcludeHandles = [];
+    if (tier2Pool.length > 0) {
+      const tier2Ranked = rankAndComposeHybridBatch({
+        candidates: tier2Pool,
+        targetClusters: plan.adjacentClusters,
+        scope: 'adjacent_craft',
+        formatFilter: params.formatFilter,
+        batchSize: remainingSlots,
+        sortBy: params.sortBy,
+        recentCreatorHandles: recentCreators,
+        excludeCreatorHandles: [],
+        trackedCreatorHandles: trackedHandles,
+        sessionSeed: `${params.sessionSeed || plan.dnaSignature}:tier2:${currentPage}`,
+        tasteProfile,
+        creatorPersona: resolvedCreatorPersona,
+        tunedEnabled,
+      });
+      for (const row of tier2Ranked.selected) {
+        if (combinedSelectedRows.length >= batchSize) break;
+        const code = normalizeRadarVideoId(row.shortcode);
+        if (!code || selectedNormCodes.has(code)) continue;
+        selectedNormCodes.add(code);
+        const handle = normalizeInstagramHandle(row.creator_handle || '');
+        if (handle) selectedHandlesInBatch.add(handle);
+        combinedSelectedRows.push(row);
+        tier2AddedCount += 1;
+      }
     }
   }
-  const rankMs = Math.max(0, Math.round(performance.now() - rankStart));
 
-  // Hard final assertion: guarantee ZERO reels violating minViews / videoFormat / postedWithinDays / keyword / quality floor ever leave the server
-  const strictlyVerifiedSelected = applyStrictRadarFilters(ranked.selected, strictFilterCriteria);
+  // Tier 3 (Soft-Recycled Vault): If Tier 1 + Tier 2 < batchSize and !starterBatchCap,
+  // smoothly fill remaining slots with highest-outlier (`>= 1.0x` first) `softSeen` reels
+  // in the user's niche NOT in `hardExclude`, ordered oldest-seen first (`seenAtMs ASC`).
+  let tier3AddedCount = 0;
+  if (
+    !starterBatchCap &&
+    combinedSelectedRows.length < batchSize &&
+    softSeenPrimaryCandidates.length > 0
+  ) {
+    const scoreTier3Outlier = (row: RadarScoutReelRow): number => {
+      const eff = resolveEffectiveOutlierScore(row.views, row.outlier_score);
+      return typeof eff === 'number' && Number.isFinite(eff) ? eff : 0;
+    };
+    const compareTier3 = (
+      a: { row: RadarScoutReelRow; seenAtMs: number; outlier: number },
+      b: { row: RadarScoutReelRow; seenAtMs: number; outlier: number }
+    ): number => {
+      // Stratum priority: >= 1.0x first, then 0.5–0.99x, then < 0.5x junk last
+      const stratumA = a.outlier >= 1.0 ? 0 : a.outlier >= 0.5 ? 1 : 2;
+      const stratumB = b.outlier >= 1.0 ? 0 : b.outlier >= 0.5 ? 1 : 2;
+      if (stratumA !== stratumB) return stratumA - stratumB;
+      // Within each quality stratum: oldest-seen first (`seenAtMs ASC`), tie-break highest outlier & views
+      if (a.seenAtMs !== b.seenAtMs) return a.seenAtMs - b.seenAtMs;
+      if (b.outlier !== a.outlier) return b.outlier - a.outlier;
+      return (b.row.views || 0) - (a.row.views || 0);
+    };
+
+    const sortedTier3 = softSeenPrimaryCandidates
+      .filter((entry) => {
+        const code = normalizeRadarVideoId(entry.row.shortcode);
+        return Boolean(code && !selectedNormCodes.has(code));
+      })
+      .map((entry) => ({
+        ...entry,
+        outlier: scoreTier3Outlier(entry.row),
+      }))
+      .sort(compareTier3);
+
+    // Pass 1: Prefer unique creators not already in this batch AND not in activeExcludeHandles
+    for (const entry of sortedTier3) {
+      if (combinedSelectedRows.length >= batchSize) break;
+      const code = normalizeRadarVideoId(entry.row.shortcode);
+      if (!code || selectedNormCodes.has(code)) continue;
+      const handle = normalizeInstagramHandle(entry.row.creator_handle || '');
+      if (handle && (selectedHandlesInBatch.has(handle) || activeExcludeHandleSet.has(handle))) {
+        continue;
+      }
+      selectedNormCodes.add(code);
+      if (handle) selectedHandlesInBatch.add(handle);
+      combinedSelectedRows.push(entry.row);
+      tier3AddedCount += 1;
+    }
+
+    // Pass 2: Allow additional unique shortcodes from non-excluded creators in Tier 3
+    if (combinedSelectedRows.length < batchSize) {
+      for (const entry of sortedTier3) {
+        if (combinedSelectedRows.length >= batchSize) break;
+        const code = normalizeRadarVideoId(entry.row.shortcode);
+        if (!code || selectedNormCodes.has(code)) continue;
+        const handle = normalizeInstagramHandle(entry.row.creator_handle || '');
+        if (handle && activeExcludeHandleSet.has(handle)) continue;
+        selectedNormCodes.add(code);
+        if (handle) selectedHandlesInBatch.add(handle);
+        combinedSelectedRows.push(entry.row);
+        tier3AddedCount += 1;
+      }
+    }
+  }
+
+  // Final progressive excludeHandles relaxation (5 -> 0): ONLY if Tier 1 + Tier 2 + Tier 3
+  // non-excluded pools yield ZERO cards (e.g., niche has <=5 creators total), relax excludeHandles
+  // (Tier 1 unseen first, then Tier 3 soft-recycled) so the endless feed never dead-ends.
+  if (!starterBatchCap && combinedSelectedRows.length === 0 && activeExcludeHandleSet.size > 0) {
+    const relaxedTier1Pool = unseenCandidates.filter((r) => {
+      const code = normalizeRadarVideoId(r.shortcode);
+      return Boolean(code && !selectedNormCodes.has(code));
+    });
+    if (relaxedTier1Pool.length > 0) {
+      const relaxedTier1 = rankAndComposeHybridBatch({
+        candidates: relaxedTier1Pool,
+        targetClusters,
+        scope: params.scope,
+        formatFilter: params.formatFilter,
+        batchSize: batchSize - combinedSelectedRows.length,
+        sortBy: params.sortBy,
+        recentCreatorHandles: recentCreators,
+        excludeCreatorHandles: [],
+        trackedCreatorHandles: trackedHandles,
+        sessionSeed: `${params.sessionSeed || plan.dnaSignature}:relax:${currentPage}`,
+        tasteProfile,
+        creatorPersona: resolvedCreatorPersona,
+        tunedEnabled,
+      });
+      for (const row of applyStrictRadarFilters(relaxedTier1.selected, strictFilterCriteria)) {
+        if (combinedSelectedRows.length >= batchSize) break;
+        const code = normalizeRadarVideoId(row.shortcode);
+        if (!code || selectedNormCodes.has(code)) continue;
+        selectedNormCodes.add(code);
+        combinedSelectedRows.push(row);
+        tier1SelectedRows.push(row);
+      }
+    }
+    if (combinedSelectedRows.length < batchSize && softSeenPrimaryCandidates.length > 0) {
+      const scoreTier3Outlier = (row: RadarScoutReelRow): number => {
+        const eff = resolveEffectiveOutlierScore(row.views, row.outlier_score);
+        return typeof eff === 'number' && Number.isFinite(eff) ? eff : 0;
+      };
+      const relaxedTier3 = softSeenPrimaryCandidates
+        .filter((entry) => {
+          const code = normalizeRadarVideoId(entry.row.shortcode);
+          return Boolean(code && !selectedNormCodes.has(code));
+        })
+        .map((entry) => ({ ...entry, outlier: scoreTier3Outlier(entry.row) }))
+        .sort((a, b) => {
+          const sA = a.outlier >= 1.0 ? 0 : a.outlier >= 0.5 ? 1 : 2;
+          const sB = b.outlier >= 1.0 ? 0 : b.outlier >= 0.5 ? 1 : 2;
+          if (sA !== sB) return sA - sB;
+          if (a.seenAtMs !== b.seenAtMs) return a.seenAtMs - b.seenAtMs;
+          return b.outlier - a.outlier;
+        });
+      for (const entry of relaxedTier3) {
+        if (combinedSelectedRows.length >= batchSize) break;
+        const code = normalizeRadarVideoId(entry.row.shortcode);
+        if (!code || selectedNormCodes.has(code)) continue;
+        selectedNormCodes.add(code);
+        combinedSelectedRows.push(entry.row);
+        tier3AddedCount += 1;
+      }
+    }
+  }
+
+  const rankMs = Math.max(0, Math.round(performance.now() - rankStart));
+  const strictlyVerifiedSelected = combinedSelectedRows;
   let selectedReels = strictlyVerifiedSelected.map(sanitizeReelForClient);
 
   // Free starter-batch cached fallback: if a new Free user's niche has `< starterBatchCap` cached reels,
@@ -2691,19 +2950,19 @@ async function executeServeVideoRadarV2Feed(
         for (const row of cleanFallback) {
           if (selectedReels.length >= starterBatchCap) break;
           const code = normalizeRadarVideoId(row.shortcode);
-          if (!code || existingCodes.has(code) || seenSet.has(code)) continue;
+          if (!code || existingCodes.has(code) || hardExcludeSet.has(code) || softSeenMap.has(code)) continue;
           const handle = normalizeInstagramHandle(row.creator_handle || '');
           if (handle && usedHandles.has(handle)) continue;
           existingCodes.add(code);
           if (handle) usedHandles.add(handle);
           selectedReels.push(sanitizeReelForClient(row));
         }
-        // Second pass allowing repeat creators only if still < starterBatchCap
+        // Second pass allowing repeat creators or soft-seen only if still < starterBatchCap
         if (selectedReels.length < starterBatchCap) {
           for (const row of cleanFallback) {
             if (selectedReels.length >= starterBatchCap) break;
             const code = normalizeRadarVideoId(row.shortcode);
-            if (!code || existingCodes.has(code) || seenSet.has(code)) continue;
+            if (!code || existingCodes.has(code) || hardExcludeSet.has(code)) continue;
             existingCodes.add(code);
             selectedReels.push(sanitizeReelForClient(row));
           }
@@ -2718,9 +2977,31 @@ async function executeServeVideoRadarV2Feed(
     selectedReels = selectedReels.slice(0, starterBatchCap);
   }
 
-  const selectedCodeSet = new Set(selectedReels.map((r) => r.shortcode));
-  const remainingUnseenRows = unseenCandidates.filter((r) => !selectedCodeSet.has(r.shortcode));
+  const tier1FinalCount = starterBatchCap
+    ? selectedReels.length
+    : Math.min(tier1SelectedRows.length, selectedReels.length);
+  const feedTierBreakdown: VideoRadarFeedTierBreakdown = {
+    tier1Unseen: tier1FinalCount,
+    tier2Adjacent: starterBatchCap ? 0 : tier2AddedCount,
+    tier3Recycled: starterBatchCap ? 0 : tier3AddedCount,
+  };
+
+  const selectedCodeSet = new Set(selectedReels.map((r) => normalizeRadarVideoId(r.shortcode)));
+  const remainingUnseenRows = unseenCandidates.filter(
+    (r) => !selectedCodeSet.has(normalizeRadarVideoId(r.shortcode))
+  );
+  const remainingTier2Rows = tier2AdjacentUnseenCandidates.filter(
+    (r) => !selectedCodeSet.has(normalizeRadarVideoId(r.shortcode))
+  );
+  const remainingTier3Rows = softSeenPrimaryCandidates.filter(
+    (e) => !selectedCodeSet.has(normalizeRadarVideoId(e.row.shortcode))
+  );
   const remainingUnseenBuffer = starterBatchCap ? 0 : remainingUnseenRows.length;
+  const totalEligibleRemainingAfterBatch = starterBatchCap
+    ? 0
+    : remainingUnseenRows.length + remainingTier2Rows.length + remainingTier3Rows.length;
+  const totalEligibleMatchingVault =
+    primaryPoolByCode.size + adjacentUnseenByCode.size;
   const effectiveRemainingUniqueCreators = countEffectiveUniqueCreators(
     remainingUnseenRows,
     activeExcludeHandles.slice(0, 5)
@@ -2926,35 +3207,23 @@ async function executeServeVideoRadarV2Feed(
   const dbRatioPercent =
     selectedReels.length > 0 ? Math.round((dbRecycledCount / selectedReels.length) * 100) : 0;
 
-  const hasCachedUnseenMore =
-    selectedReels.length > 0 && (remainingUnseenBuffer > 0 || dbMayHaveMoreBeyondScan);
-  const hasActiveStrictFilter =
-    hasStrictFilter ||
-    (typeof params.minOutlier === 'number' && params.minOutlier > 0) ||
-    (typeof params.minEngagement === 'number' && params.minEngagement > 0);
+  const hasCachedEligibleMore =
+    selectedReels.length > 0 &&
+    (totalEligibleRemainingAfterBatch > 0 || dbMayHaveMoreBeyondScan);
   const hasMore = starterBatchCap
     ? false
-    : hasCachedUnseenMore
+    : hasCachedEligibleMore
       ? true
       : manualScoutExhausted
         ? false
         : !keysExhausted &&
           !rateLimited &&
-          (selectedReels.length > 0
-            ? scoutingInProgress ||
-              (!hasActiveStrictFilter &&
-                (selectedReels.length >= batchSize ||
-                  !liveScoutAllowed ||
-                  Boolean(params.autoReplenish))) ||
-              (hasActiveStrictFilter &&
-                Boolean(params.autoReplenish) &&
-                selectedReels.length >= batchSize)
-            : scoutingInProgress ||
-              (Boolean(params.autoReplenish) && !hasActiveStrictFilter && currentPage < 11));
+          (scoutingInProgress ||
+            (Boolean(params.autoReplenish) && !hasStrictFilter && selectedReels.length > 0));
 
   return {
     reels: selectedReels,
-    total: starterBatchCap ? selectedReels.length : unseenCandidates.length,
+    total: starterBatchCap ? selectedReels.length : totalEligibleMatchingVault,
     hasMore,
     ...(starterBatchCap ? { starterBatchCap, liveScoutLocked: true } : {}),
     scoutingInProgress: starterBatchCap ? false : scoutingInProgress,
@@ -2963,6 +3232,7 @@ async function executeServeVideoRadarV2Feed(
     coldStartSeeding: coldStartSeeding && selectedReels.length === 0,
     keysExhausted,
     rateLimited,
+    feedTierBreakdown,
     ...(filterEmptyReason ? { filterEmptyReason } : {}),
     ...(emptyReason ? { emptyReason } : {}),
     plan: {
@@ -3015,14 +3285,15 @@ async function executeServeVideoRadarV2Feed(
       totalReturned: selectedReels.length,
       creatorMatchCount: ranked.creatorMatchCount,
       openDiscoveryCount: ranked.openDiscoveryCount,
-      adjacentCraftCount: ranked.adjacentCraftCount,
-      uniqueCreatorsCount: ranked.uniqueCreatorsCount,
+      adjacentCraftCount: ranked.adjacentCraftCount + tier2AddedCount,
+      uniqueCreatorsCount: selectedHandlesInBatch.size || ranked.uniqueCreatorsCount,
       remainingUnseenBuffer,
       backgroundScoutTriggered,
       scoutingInProgress,
       scope: params.scope,
       activeFormat: params.formatFilter,
       nicheClusters: targetClusters,
+      feedTierBreakdown,
       freshLiveNewCount,
       dbRecycledCount,
       dbRatioPercent,

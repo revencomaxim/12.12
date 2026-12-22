@@ -559,8 +559,8 @@ test('2b. Ingestion quality floor rejects low-view/underperforming flops, Track 
   assert.ok(picked.some((r) => r.shortcode === 'HIT_2'));
   assert.ok(!picked.some((r) => r.shortcode.startsWith('DUD_')), 'Low-view duds must be rejected by Track A selector');
 
-  // Underperforming outlier_score < 1.0 MUST get 0 boost (never +4.68!)
-  assert.equal(computeRadarOutlierBoost(0.4, 2_500), -24);
+  // Underperforming outlier_score < 1.0 MUST get 0 or negative boost (never +4.68!)
+  assert.equal(computeRadarOutlierBoost(0.4, 2_500), -60);
   assert.equal(computeRadarOutlierBoost(0.5, 50_000), -24);
   assert.equal(computeRadarOutlierBoost(0.99, 10_000), 0);
   assert.ok(computeRadarOutlierBoost(2.4, 45_000) > 10);

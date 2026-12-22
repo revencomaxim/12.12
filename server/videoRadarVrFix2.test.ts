@@ -157,7 +157,7 @@ test('syncCreatorChannel honors 12h last_reels_pulled_at cooldown even with null
 });
 
 test('computeRadarOutlierBoost demotes < 0.7x underperformers and preserves neutral 0.7x-0.99x band', () => {
-  assert.equal(computeRadarOutlierBoost(0.4, 50000), -24);
+  assert.equal(computeRadarOutlierBoost(0.4, 50000), -60);
   assert.equal(computeRadarOutlierBoost(0.69, 50000), -24);
   assert.equal(computeRadarOutlierBoost(0.7, 50000), 0);
   assert.equal(computeRadarOutlierBoost(0.95, 50000), 0);

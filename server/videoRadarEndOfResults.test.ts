@@ -104,8 +104,8 @@ test('mergeIncomingBatchWithRelaxFallback keeps all 12 unique shortcodes instead
   }
 });
 
-test('serveVideoRadarV2Feed keeps hasMore=true on passive read for paid user with 7 (<12) reels', async () => {
-  const sevenRows = Array.from({ length: 7 }, (_, i) => makeMockReelRow(i + 1));
+test('serveVideoRadarV2Feed reports honest hasMore=true while eligible vault reels remain and hasMore=false only when all matching reels are rendered', async () => {
+  const eighteenRows = Array.from({ length: 18 }, (_, i) => makeMockReelRow(i + 1));
 
   const makeQuery = () => {
     const q: Record<string, any> = {
@@ -117,8 +117,8 @@ test('serveVideoRadarV2Feed keeps hasMore=true on passive read for paid user wit
       eq: () => q,
       gte: () => q,
       order: () => q,
-      range: async () => ({ data: sevenRows, error: null }),
-      limit: async () => ({ data: sevenRows, error: null }),
+      range: async () => ({ data: eighteenRows, error: null }),
+      limit: async () => ({ data: eighteenRows, error: null }),
       upsert: async () => ({ data: null, error: null }),
     };
     return q;
@@ -133,7 +133,7 @@ test('serveVideoRadarV2Feed keeps hasMore=true on passive read for paid user wit
     },
   } as any;
 
-  const result = await serveVideoRadarV2Feed(
+  const page1 = await serveVideoRadarV2Feed(
     {
       userId: 'paid_user_eor',
       profileId: 'default',
@@ -152,12 +152,39 @@ test('serveVideoRadarV2Feed keeps hasMore=true on passive read for paid user wit
     }
   );
 
-  assert.equal(result.reels.length, 7);
-  assert.equal(result.scoutingInProgress, false);
+  assert.equal(page1.reels.length, 12);
+  assert.equal(page1.scoutingInProgress, false);
   assert.equal(
-    result.hasMore,
+    page1.hasMore,
     true,
-    'Paid passive cache-only read with 7 (<12) reels must not falsely return hasMore=false'
+    'Paid passive cache-only read must return hasMore=true while 6 eligible vault reels remain'
+  );
+
+  const page2 = await serveVideoRadarV2Feed(
+    {
+      userId: 'paid_user_eor',
+      profileId: 'default',
+      scope: 'discover',
+      primaryNiche: 'Storytelling & Editing',
+      batchSize: 12,
+      page: 2,
+      sessionShownShortcodes: page1.reels.map((r) => r.shortcode),
+      allowLiveScout: false,
+      allowColdStartScout: false,
+    },
+    {
+      supabase: mockSupabase,
+      skipFormatBackfill: true,
+      skipNicheBackfill: true,
+      skipR2Mirror: true,
+    }
+  );
+
+  assert.equal(page2.reels.length, 6);
+  assert.equal(
+    page2.hasMore,
+    false,
+    'Once all 18/18 matching vault reels are rendered in session, hasMore must honestly report false'
   );
 });
 
