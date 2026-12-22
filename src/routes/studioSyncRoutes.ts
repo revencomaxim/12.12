@@ -24,6 +24,7 @@ import {
   buildDnaRadarPlan,
   triggerBackgroundRadarScout,
 } from '../services/radar/index.ts';
+import { getSupabaseAdminClient } from '../services/reelsDatabaseService.ts';
 import { invalidateBrainCache } from '../../server/creatorBrain.ts';
 
 interface ConnectedSyncSocket {
@@ -326,29 +327,44 @@ export function createStudioSyncRouter() {
         profile: saved,
       });
 
-      // Proactively warm VideoRadar V2 shared niche clusters asynchronously on DNA create/edit
-      try {
-        const plan = buildDnaRadarPlan({
-          creatorDna: saved as unknown as Record<string, unknown>,
-          primaryNiche: saved?.niche || saved?.aiContext?.nicheLabel || undefined,
-          secondaryNiches: saved?.niches || undefined,
-          targetAudience:
-            saved?.brandIdentity?.targetAudience ||
-            saved?.brandVoiceStyle?.targetAudience ||
-            undefined,
-          targetLanguage:
-            typeof (payload as Record<string, unknown>).contentOutputLanguage === 'string'
-              ? String((payload as Record<string, unknown>).contentOutputLanguage)
-              : undefined,
-        });
-        triggerBackgroundRadarScout({
-          plan,
-          scope: 'my_niche',
-          formatFilter: 'all',
-        });
-      } catch {
-        // Non-fatal background warm
-      }
+      // Warm-DB-first: only trigger a background VideoRadar scout on DNA save when
+      // the shared niche pool actually has < 18 matching reels in Supabase.
+      void (async () => {
+        try {
+          const nicheLabel = String(saved?.niche || saved?.aiContext?.nicheLabel || '').trim();
+          if (!nicheLabel) return;
+          const adminClient = getSupabaseAdminClient();
+          if (!adminClient) return;
+          const plan = buildDnaRadarPlan({
+            creatorDna: saved as unknown as Record<string, unknown>,
+            primaryNiche: nicheLabel,
+            secondaryNiches: saved?.niches || undefined,
+            targetAudience:
+              saved?.brandIdentity?.targetAudience ||
+              saved?.brandVoiceStyle?.targetAudience ||
+              undefined,
+            targetLanguage:
+              typeof (payload as Record<string, unknown>).contentOutputLanguage === 'string'
+                ? String((payload as Record<string, unknown>).contentOutputLanguage)
+                : undefined,
+          });
+          if (!Array.isArray(plan.nicheClusters) || plan.nicheClusters.length === 0) return;
+          const { count, error } = await adminClient
+            .from('global_reels')
+            .select('shortcode', { count: 'exact', head: true })
+            .overlaps('niche_clusters', plan.nicheClusters)
+            .eq('media_unavailable', false);
+          if (error) return;
+          if ((count ?? 0) >= 18) return;
+          triggerBackgroundRadarScout({
+            plan,
+            scope: 'my_niche',
+            formatFilter: 'all',
+          });
+        } catch {
+          // Non-fatal background warm
+        }
+      })();
 
       return res.json({ ok: true, profile: saved });
     } catch (err) {

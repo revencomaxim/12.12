@@ -3408,6 +3408,7 @@ export default function App() {
   const igPulseStateRef = useRef<InstagramDailyPulseState>(igPulseState);
   igPulseStateRef.current = igPulseState;
   const [isSyncingIgPulse, setIsSyncingIgPulse] = useState(false);
+  const isSyncingIgPulseRef = useRef(false);
   const [igPulseError, setIgPulseError] = useState<string | null>(null);
   const [lastHeartAutoSyncSummary, setLastHeartAutoSyncSummary] = useState<string | null>(null);
   const igAutoSyncAttemptedRef = useRef(false);
@@ -8831,13 +8832,14 @@ export default function App() {
     overrideUrl?: string,
     options?: { forceRefresh?: boolean }
   ) => {
-    if (isSyncingIgPulse) return;
+    if (isSyncingIgPulse || isSyncingIgPulseRef.current) return;
     const targetUrl = (overrideUrl || igPulseState.instagramUrlOrHandle || '').trim();
     if (!targetUrl) return;
     if (igMetricsPollTimerRef.current) {
       window.clearTimeout(igMetricsPollTimerRef.current);
       igMetricsPollTimerRef.current = null;
     }
+    isSyncingIgPulseRef.current = true;
     setIsSyncingIgPulse(true);
     setIgPulseError(null);
     try {
@@ -9061,6 +9063,7 @@ export default function App() {
     } catch (err) {
       setIgPulseError(err instanceof Error ? err.message : 'Instagram sync failed.');
     } finally {
+      isSyncingIgPulseRef.current = false;
       setIsSyncingIgPulse(false);
     }
   };
@@ -15800,7 +15803,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDiscoverTrackedMode('creators')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   discoverTrackedMode === 'creators'
                     ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
@@ -15811,7 +15814,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDiscoverTrackedMode('my-channel')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   discoverTrackedMode === 'my-channel'
                     ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'

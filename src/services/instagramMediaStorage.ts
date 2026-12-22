@@ -15,6 +15,12 @@ import {
   hasAnyScrapeCreatorsKey,
   scrapeCreatorsFetch,
 } from '../../server/scrapeCreatorsPool.ts';
+import {
+  hasAnyIgProviderKey,
+  hasNonScIgProviderConfigured,
+  igGetPost,
+  IgProviderError,
+} from '../../server/services/igProviders/index.ts';
 
 export const MAX_KEYFRAME_THUMBNAIL_BYTES = 50 * 1024; // Strictly <= 50 KB for inline data URLs
 export const EPHEMERAL_CLIP_DELETE_AFTER_HOURS = 24;
@@ -225,7 +231,7 @@ export async function resolveAndMirrorDmReelThumbnail(params: {
     return null;
   }
 
-  if (!hasAnyScrapeCreatorsKey()) {
+  if (!hasAnyIgProviderKey() && !hasAnyScrapeCreatorsKey()) {
     return null;
   }
 
@@ -237,18 +243,32 @@ export async function resolveAndMirrorDmReelThumbnail(params: {
       fetchImpl
     );
 
-    const scPath = buildScrapeCreatorsPostPath(canonicalUrl);
-    const scRes = await scrapeCreatorsFetch(scPath, {
-      fetchImpl,
-      timeoutMs: 12000,
-    });
+    let coverUrl: string | null = null;
+    if (hasNonScIgProviderConfigured()) {
+      try {
+        const post = await igGetPost(canonicalUrl, { fetchImpl, timeoutMs: 12000 });
+        coverUrl = post.thumbnailUrl ? unescapeInstagramMediaUrl(post.thumbnailUrl) : null;
+      } catch (providerErr) {
+        if (providerErr instanceof IgProviderError && providerErr.code === 'NOT_FOUND_OR_PRIVATE') {
+          return null;
+        }
+        throw providerErr;
+      }
+    } else {
+      const scPath = buildScrapeCreatorsPostPath(canonicalUrl);
+      const scRes = await scrapeCreatorsFetch(scPath, {
+        fetchImpl,
+        timeoutMs: 12000,
+      });
 
-    if (!scRes.ok) {
-      return null;
+      if (!scRes.ok) {
+        return null;
+      }
+
+      const payload = await scRes.json().catch(() => null);
+      coverUrl = extractReelCoverUrlFromPayload(payload);
     }
 
-    const payload = await scRes.json().catch(() => null);
-    const coverUrl = extractReelCoverUrlFromPayload(payload);
     if (!coverUrl) {
       return null;
     }

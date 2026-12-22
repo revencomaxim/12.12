@@ -12,11 +12,16 @@ import {
   sanitizeInstagramHandleInput,
 } from '../src/utils/channelPulseViewMath.ts';
 import {
+  CHANNEL_PULSE_CACHE_MAX_AGE,
+  CHANNEL_PULSE_LOCAL_CACHE_TTL_MS,
+  CHANNEL_PULSE_LOCK_TTL_MS,
   CHANNEL_PULSE_SC_TIMEOUT_MS,
   ChannelPulseSyncError,
+  __clearChannelPulseCacheForTests,
   __getActiveChannelPulseLockCountForTests,
   buildChannelPulseScPaths,
   fetchChannelPulseFast,
+  type ChannelPulseProfileResult,
 } from './channelPulseSyncService.ts';
 
 test('sanitizeInstagramHandleInput strips URLs, @, whitespace and rejects invalid/reserved handles', () => {
@@ -261,20 +266,27 @@ test('computeSafeEngagementRate & aggregate math guard against double-*100 and a
   assert.ok(PUBLIC_IG_PLAYS_NOTE.includes('excludes cross-posted Facebook views'));
 });
 
-test('buildChannelPulseScPaths sets trim=true on profile/reels and omits cache_max_age on forceRefresh', () => {
+test('buildChannelPulseScPaths sets trim=true on profile/reels/posts, cache_max_age=1d when non-forced, and never sends download_media', () => {
   const cached = buildChannelPulseScPaths('maxstudio', { forceRefresh: false });
+  assert.equal(CHANNEL_PULSE_CACHE_MAX_AGE, '1d');
   assert.ok(cached.profilePath.includes('/v1/instagram/profile?handle=maxstudio&trim=true'));
-  assert.ok(cached.profilePath.includes('cache_max_age=6h'));
+  assert.ok(cached.profilePath.includes('cache_max_age=1d'));
   assert.ok(cached.reelsPath.includes('/v1/instagram/user/reels?handle=maxstudio&require_play_counts=true&trim=true'));
-  assert.ok(cached.reelsPath.includes('cache_max_age=6h'));
-  assert.ok(cached.postsPath.includes('/v2/instagram/user/posts?handle=maxstudio'));
-  assert.ok(cached.postsPath.includes('cache_max_age=6h'));
+  assert.ok(cached.reelsPath.includes('cache_max_age=1d'));
+  assert.ok(cached.postsPath.includes('/v2/instagram/user/posts?handle=maxstudio&trim=true'));
+  assert.ok(cached.postsPath.includes('cache_max_age=1d'));
+  assert.ok(!cached.profilePath.includes('download_media'));
+  assert.ok(!cached.reelsPath.includes('download_media'));
+  assert.ok(!cached.postsPath.includes('download_media'));
 
   const live = buildChannelPulseScPaths('maxstudio', { forceRefresh: true });
+  assert.ok(live.postsPath.includes('&trim=true'));
   assert.ok(!live.profilePath.includes('cache_max_age='));
   assert.ok(!live.reelsPath.includes('cache_max_age='));
   assert.ok(!live.postsPath.includes('cache_max_age='));
   assert.equal(CHANNEL_PULSE_SC_TIMEOUT_MS, 30_000);
+  assert.equal(CHANNEL_PULSE_LOCK_TTL_MS, 60_000);
+  assert.equal(CHANNEL_PULSE_LOCAL_CACHE_TTL_MS, 6 * 60 * 60 * 1000);
 });
 
 test('fetchChannelPulseFast tolerates partial upstream failure (posts 503) and retries transient 503 ONCE', async () => {
@@ -444,4 +456,248 @@ test('fetchChannelPulseFast deduplicates concurrent in-flight syncs for the same
   assert.equal(a.username, 'dedupe_user');
   assert.equal(b.username, 'dedupe_user');
   assert.equal(__getActiveChannelPulseLockCountForTests(), 0, 'In-flight lock must clear in finally');
+});
+
+test('Sprint CP-SYNC: 6h local cache returns 0 ScrapeCreators calls, forceRefresh bypasses cache, and posts+reels merge preserves full caption + play_count 88500', async () => {
+  __clearChannelPulseCacheForTests();
+  let scCalls = 0;
+  let now = 1_760_000_000_000;
+
+  const mockFetch = async (path: string) => {
+    scCalls += 1;
+    assert.ok(path.includes('trim=true'), `Every SC path must include trim=true: ${path}`);
+    assert.ok(!path.includes('download_media'), `Must never send download_media: ${path}`);
+
+    if (path.includes('/v1/instagram/profile')) {
+      return new Response(
+        JSON.stringify({
+          data: { user: { username: 'cp_sync_demo', edge_followed_by: { count: 25_000 } } },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (path.includes('/v2/instagram/user/posts')) {
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              shortcode: 'MergeCode88',
+              pk: '9988776655',
+              is_video: true,
+              video_view_count: 12_000,
+              caption: 'Full storytelling caption from posts endpoint #growth',
+              like_count: 900,
+              comment_count: 45,
+              taken_at: 1_760_000_000,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        items: [
+          {
+            media: {
+              code: 'MergeCode88',
+              pk: '9988776655',
+              play_count: 88_500,
+              caption: '',
+              like_count: 850,
+              comment_count: 40,
+              taken_at: 1_760_000_000,
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  };
+
+  // Use isolated in-memory cache map so test never writes to live Postgres
+  const memCache = new Map<string, { data: ChannelPulseProfileResult; cachedAt: number }>();
+  const readCache = async (b: string, h: string) => {
+    const entry = memCache.get(`${b}:${h}`);
+    if (entry && now - entry.cachedAt < CHANNEL_PULSE_LOCAL_CACHE_TTL_MS) {
+      return { ...entry.data, cacheHit: true };
+    }
+    return null;
+  };
+  const writeCache = async (b: string, h: string, data: ChannelPulseProfileResult) => {
+    memCache.set(`${b}:${h}`, { data, cachedAt: now });
+  };
+
+  // 1. Cold fetch hits ScrapeCreators (3 parallel calls) and populates 6h cache
+  const first = await fetchChannelPulseFast(
+    'cp_sync_demo',
+    { forceRefresh: false },
+    {
+      cacheBucketUid: 'user_cp_test',
+      nowMs: () => now,
+      retryDelayMs: 0,
+      readCache,
+      writeCache,
+      fetchScPath: mockFetch,
+    }
+  );
+  assert.equal(scCalls, 3);
+  assert.equal(first.cacheHit, false);
+  assert.equal(first.recentPosts.length, 1);
+  assert.equal(first.recentPosts[0].viewCount, 88_500);
+  assert.ok(first.recentPosts[0].caption.includes('Full storytelling caption from posts endpoint'));
+
+  // 2. Non-forced sync within 6h uses local cache -> 0 ScrapeCreators calls
+  now += 2 * 60 * 60 * 1000;
+  const cached = await fetchChannelPulseFast(
+    'cp_sync_demo',
+    { forceRefresh: false },
+    {
+      cacheBucketUid: 'user_cp_test',
+      nowMs: () => now,
+      retryDelayMs: 0,
+      readCache,
+      writeCache,
+      fetchScPath: mockFetch,
+    }
+  );
+  assert.equal(scCalls, 3, 'Fresh 6h cache hit must make 0 ScrapeCreators calls');
+  assert.equal(cached.cacheHit, true);
+  assert.equal(cached.recentPosts[0].viewCount, 88_500);
+
+  // 3. Explicit Force Refresh bypasses local cache AND omits cache_max_age
+  let sawCacheMaxAgeOnForce = false;
+  await fetchChannelPulseFast(
+    'cp_sync_demo',
+    { forceRefresh: true },
+    {
+      cacheBucketUid: 'user_cp_test',
+      nowMs: () => now,
+      retryDelayMs: 0,
+      readCache,
+      writeCache,
+      fetchScPath: async (path) => {
+        if (path.includes('cache_max_age=')) sawCacheMaxAgeOnForce = true;
+        return mockFetch(path);
+      },
+    }
+  );
+  assert.equal(scCalls, 6);
+  assert.equal(sawCacheMaxAgeOnForce, false, 'forceRefresh must omit cache_max_age');
+  __clearChannelPulseCacheForTests();
+});
+
+test('Sprint CP-SYNC: partial upstream timeout (user/posts aborts) completes cleanly and NEVER retries timeouts', async () => {
+  const seenPaths: string[] = [];
+  const result = await fetchChannelPulseFast(
+    'timeout_partial_user',
+    { forceRefresh: false },
+    {
+      retryDelayMs: 0,
+      disableInFlightLock: true,
+      fetchScPath: async (path) => {
+        seenPaths.push(path);
+        if (path.includes('/v2/instagram/user/posts')) {
+          const err = new Error('The operation was aborted due to timeout');
+          err.name = 'AbortError';
+          throw err;
+        }
+        if (path.includes('/v1/instagram/profile')) {
+          return new Response(
+            JSON.stringify({
+              data: { user: { username: 'timeout_partial_user', edge_followed_by: { count: 14_000 } } },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                media: {
+                  code: 'LiveReel885',
+                  play_count: 88_500,
+                  like_count: 2_100,
+                  comment_count: 80,
+                  taken_at: 1_760_000_000,
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      },
+    }
+  );
+
+  assert.equal(result.username, 'timeout_partial_user');
+  assert.equal(result.recentPosts[0].viewCount, 88_500);
+  assert.deepEqual(result.sourcesSucceeded.sort(), ['profile', 'reels']);
+  assert.equal(
+    seenPaths.filter((p) => p.includes('/v2/instagram/user/posts')).length,
+    1,
+    'Timeouts/aborts must NEVER retry (prevents 60s stalls & wasted credits)'
+  );
+  assert.equal(result.partialWarnings.length, 1);
+});
+
+test('Sprint CP-SYNC: 60s TTL allows a stale in-flight lock to be replaced cleanly', async () => {
+  let now = 1_760_000_000_000;
+  let releaseFirst!: () => void;
+  let firstCallStarted!: () => void;
+  const firstStartedPromise = new Promise<void>((r) => {
+    firstCallStarted = r;
+  });
+  let profileCalls = 0;
+
+  const makeResp = () =>
+    new Response(
+      JSON.stringify({ data: { user: { username: 'ttl_lock_user', edge_followed_by: { count: 500 } } } }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+
+  const p1 = fetchChannelPulseFast(
+    'ttl_lock_user',
+    { forceRefresh: true },
+    {
+      nowMs: () => now,
+      retryDelayMs: 0,
+      fetchScPath: async (path) => {
+        if (path.includes('/v1/instagram/profile')) {
+          profileCalls += 1;
+          firstCallStarted();
+          await new Promise<void>((r) => {
+            releaseFirst = r;
+          });
+          return makeResp();
+        }
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      },
+    }
+  );
+  await firstStartedPromise;
+
+  // Advance clock past 60s TTL -> new sync replaces stale lock rather than hanging on it
+  now += CHANNEL_PULSE_LOCK_TTL_MS + 1_000;
+  const p2 = fetchChannelPulseFast(
+    'ttl_lock_user',
+    { forceRefresh: true },
+    {
+      nowMs: () => now,
+      retryDelayMs: 0,
+      fetchScPath: async (path) => {
+        if (path.includes('/v1/instagram/profile')) {
+          profileCalls += 1;
+          return makeResp();
+        }
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      },
+    }
+  );
+
+  await p2;
+  releaseFirst();
+  await p1;
+  assert.equal(profileCalls, 2);
+  assert.equal(__getActiveChannelPulseLockCountForTests(), 0);
 });

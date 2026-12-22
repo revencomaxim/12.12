@@ -11,6 +11,12 @@ import {
   scrapeCreatorsFetch,
 } from '../../../server/scrapeCreatorsPool.ts';
 import {
+  AllIgProvidersExhaustedError,
+  hasNonScIgProviderConfigured,
+  IgProviderError,
+  routeLegacyInstagramPath,
+} from '../../../server/services/igProviders/index.ts';
+import {
   evaluateReelLanguageAndQuality,
 } from '../../../server/reelLanguageQualityFilter.ts';
 import {
@@ -122,6 +128,8 @@ export interface RadarScoutResult {
   filteredOffLanguageCount: number;
   filteredMemeSpamCount: number;
   apiCallsMade: number;
+  cacheHitsFree?: number;
+  creditsCharged?: number;
   queriesUsed: string[];
   keysExhausted: boolean;
   rateLimited: boolean;
@@ -133,20 +141,25 @@ export interface RadarScoutResult {
 export const LOW_WATERMARK_UNSEEN = 35;
 export const TARGET_RESERVOIR_UNSEEN = 80;
 export const AUTO_REFILL_NICHE_COOLDOWN_MS = 15 * 60_000; // 15-minute niche auto-refill cooldown
-export const AUTO_REPLENISH_SCROLL_COOLDOWN_MS = 6_000; // 6-second burst guard for active paid scroll replenish
+export const BACKGROUND_REFILL_COOLDOWN_MS = 30 * 60_000; // 30-minute passive background refill spacing
+export const AUTO_REPLENISH_SCROLL_COOLDOWN_MS = 120_000; // 2-minute anti-burst guard for active paid scroll replenish
 export const CLUSTER_SCOUT_COOLDOWN_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const REFILL_SPACING_LOW_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const REFILL_SPACING_ZERO_MS = AUTO_REFILL_NICHE_COOLDOWN_MS;
 export const CREATOR_SNOWBALL_REELS_PER_HANDLE = 20;
-export const CREATOR_REFRESH_COOLDOWN_MS = 12 * 60 * 60_000; // 12h creator refresh cooldown
-export const CREATOR_SNOWBALL_CRAWL_TTL_MS = 24 * 60 * 60_000; // 24h TTL per crawled creator handle
+export const CREATOR_REFRESH_COOLDOWN_MS = 48 * 60 * 60_000; // 48h creator refresh cooldown
+export const CREATOR_SNOWBALL_CRAWL_TTL_MS = 48 * 60 * 60_000; // 48h TTL per crawled creator handle
 export const SCOUT_PER_CALL_TIMEOUT_MS = 35_000;
 export const SCOUT_BOUNDED_CONCURRENCY = 5;
 export const SCOUT_SINGLE_FLIGHT_LOCK_TTL_MS = 90_000; // Hard 90s single-flight lock TTL
 const CLUSTER_SCOUT_LOCK_TTL_MS = SCOUT_SINGLE_FLIGHT_LOCK_TTL_MS;
-export const DEFAULT_MAX_SCOUT_API_CALLS_COLD = 6;
-export const DEFAULT_MAX_SCOUT_API_CALLS_BG = 7;
+export const DEFAULT_MAX_SCOUT_API_CALLS_COLD = 3;
+export const DEFAULT_MAX_SCOUT_API_CALLS_BG = 3;
+export const DEFAULT_MAX_AUTO_SCOUT_CALLS_PER_NICHE_DAY = 24;
+export const DEFAULT_MAX_GLOBAL_AUTO_SCOUT_CALLS_PER_DAY = 90;
+export const ROUTINE_SCOUT_CACHE_MAX_AGE = '48h';
+export const PROFILE_SEARCH_CACHE_MAX_AGE = '7d';
 const SCOUT_MAP_MAX_ENTRIES = 500;
 const COLD_WAVE_TIMEOUT_MS = 32_000;
 export const COLD_WAVE_MANUAL_TIMEOUT_MS = 38_000;
@@ -174,6 +187,78 @@ const queryPageCursorMap = new Map<string, number>();
 const nicheQueryRotationCursorMap = new Map<string, number>();
 const crawledCreatorAtMap = new Map<string, number>();
 const inFlightThumbR2Mirrors = new Set<string>();
+const dailyAutoScoutCallsByNiche = new Map<string, number>();
+let dailyAutoScoutDayKey = '';
+let dailyGlobalAutoScoutCalls = 0;
+
+function getUtcDayKey(nowMs = Date.now()): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+function rollDailyAutoScoutWindow(nowMs = Date.now()): string {
+  const key = getUtcDayKey(nowMs);
+  if (dailyAutoScoutDayKey !== key) {
+    dailyAutoScoutDayKey = key;
+    dailyGlobalAutoScoutCalls = 0;
+    dailyAutoScoutCallsByNiche.clear();
+  }
+  return key;
+}
+
+function resolveEnvPositiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+export function getDailyAutoScoutBudgetLimits(
+  env: Record<string, string | undefined> = process.env
+): { perNicheDay: number; globalDay: number } {
+  return {
+    perNicheDay: resolveEnvPositiveInt(
+      env.RADAR_MAX_AUTO_SCOUT_CALLS_PER_NICHE_DAY,
+      DEFAULT_MAX_AUTO_SCOUT_CALLS_PER_NICHE_DAY
+    ),
+    globalDay: resolveEnvPositiveInt(
+      env.RADAR_MAX_GLOBAL_AUTO_SCOUT_CALLS_PER_DAY,
+      DEFAULT_MAX_GLOBAL_AUTO_SCOUT_CALLS_PER_DAY
+    ),
+  };
+}
+
+export function getDailyAutoScoutBudgetStatus(
+  plan?: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>,
+  nowMs = Date.now(),
+  env: Record<string, string | undefined> = process.env
+): {
+  dayKey: string;
+  globalUsed: number;
+  globalLimit: number;
+  nicheUsed: number;
+  nicheLimit: number;
+  exhausted: boolean;
+} {
+  const dayKey = rollDailyAutoScoutWindow(nowMs);
+  const { perNicheDay, globalDay } = getDailyAutoScoutBudgetLimits(env);
+  const guardKey = plan ? buildNicheLanguageGuardKey(plan) : '';
+  const nicheUsed = guardKey ? (dailyAutoScoutCallsByNiche.get(guardKey) ?? 0) : 0;
+  const exhausted =
+    dailyGlobalAutoScoutCalls >= globalDay || (Boolean(guardKey) && nicheUsed >= perNicheDay);
+  return {
+    dayKey,
+    globalUsed: dailyGlobalAutoScoutCalls,
+    globalLimit: globalDay,
+    nicheUsed,
+    nicheLimit: perNicheDay,
+    exhausted,
+  };
+}
+
+function recordDailyAutoScoutCall(guardKey: string, nowMs = Date.now()): void {
+  rollDailyAutoScoutWindow(nowMs);
+  dailyGlobalAutoScoutCalls += 1;
+  const next = (dailyAutoScoutCallsByNiche.get(guardKey) ?? 0) + 1;
+  setBoundedMapEntry(dailyAutoScoutCallsByNiche, guardKey, next, SCOUT_MAP_MAX_ENTRIES);
+}
 
 export function buildNicheLanguageGuardKey(plan: Pick<DnaRadarPlan, 'nicheKey' | 'primaryNiche' | 'targetLanguageCode'>): string {
   const niche = String(plan.nicheKey || plan.primaryNiche || 'general')
@@ -241,6 +326,8 @@ function logScrapeCreatorsBudgetTelemetry(entry: {
   source: string;
   guardKey: string;
   callsUsed: number;
+  cacheHitsFree?: number;
+  creditsCharged?: number;
   newReelsInserted: number;
   dedupedSkipped: number;
   cooldownBlocked: boolean;
@@ -250,6 +337,8 @@ function logScrapeCreatorsBudgetTelemetry(entry: {
       source: entry.source,
       guardKey: entry.guardKey,
       callsUsed: entry.callsUsed,
+      cacheHitsFree: entry.cacheHitsFree ?? 0,
+      creditsCharged: entry.creditsCharged ?? entry.callsUsed,
       newReelsInserted: entry.newReelsInserted,
       dedupedSkipped: entry.dedupedSkipped,
       cooldownBlocked: entry.cooldownBlocked,
@@ -267,6 +356,9 @@ export function clearRadarScoutStateForTests(): void {
   nicheQueryRotationCursorMap.clear();
   crawledCreatorAtMap.clear();
   inFlightThumbR2Mirrors.clear();
+  dailyAutoScoutCallsByNiche.clear();
+  dailyAutoScoutDayKey = '';
+  dailyGlobalAutoScoutCalls = 0;
 }
 
 export function getRadarScoutStateCountsForTests(): {
@@ -705,13 +797,47 @@ async function fetchScoutJson(
     timeoutMs: number;
     signal?: AbortSignal;
     deps?: RadarScoutDependencies;
+    onResponseMeta?: (meta: { cached: boolean; creditsCharged: number }) => void;
   }
 ): Promise<unknown> {
+  const reportMeta = (payload: unknown) => {
+    if (!opts.onResponseMeta) return;
+    if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+      const rec = payload as Record<string, unknown>;
+      const cached = rec.cached === true;
+      const creditsCharged =
+        typeof rec.credits_charged === 'number' && Number.isFinite(rec.credits_charged)
+          ? Math.max(0, rec.credits_charged)
+          : cached
+            ? 0
+            : 1;
+      opts.onResponseMeta({ cached, creditsCharged });
+    } else {
+      opts.onResponseMeta({ cached: false, creditsCharged: 1 });
+    }
+  };
+
   if (opts.deps?.scrapeJsonImpl) {
-    return opts.deps.scrapeJsonImpl(pathAndQuery, {
+    const res = await opts.deps.scrapeJsonImpl(pathAndQuery, {
       signal: opts.signal,
       timeoutMs: opts.timeoutMs,
     });
+    reportMeta(res);
+    return res;
+  }
+
+  if (hasNonScIgProviderConfigured(opts.deps?.env)) {
+    const bridged = await routeLegacyInstagramPath(pathAndQuery, {
+      env: opts.deps?.env,
+      fetchImpl: opts.deps?.fetchImpl,
+      signal: opts.signal,
+      timeoutMs: opts.timeoutMs,
+      supabase: opts.deps?.supabase,
+    });
+    if (bridged.handled) {
+      reportMeta(bridged.payload);
+      return bridged.payload;
+    }
   }
 
   const resp = await scrapeCreatorsFetch(pathAndQuery, {
@@ -743,6 +869,7 @@ async function fetchScoutJson(
         : `HTTP ${resp.status}`;
     throw new Error(`ScrapeCreators API error (${resp.status}): ${msg}`);
   }
+  reportMeta(json);
   return json;
 }
 
@@ -1310,7 +1437,7 @@ export async function selectSnowballCreators(
     return true;
   };
 
-  // Phase 0 (65% Feed Memory track): Prioritize user-pinned creators then liked creator handles (strictly excluding suppressed creators)
+  // Phase 0 (65% Feed Memory track): Prioritize user-pinned creators then liked creator handles (strictly excluding suppressed creators & checking DB 12h cooldown)
   if (tunedEnabled && options?.tasteProfile) {
     const pinnedHandles =
       options.tasteProfile.pinned?.creator ||
@@ -1320,10 +1447,52 @@ export async function selectSnowballCreators(
       .filter(([, weight]) => typeof weight === 'number' && weight > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([handle]) => handle);
-    const prioritizedHandles = Array.from(new Set([...pinnedHandles, ...likedHandles]));
+    const prioritizedHandles = Array.from(
+      new Set(
+        [...pinnedHandles, ...likedHandles]
+          .map((h) => normalizeInstagramHandle(h))
+          .filter((h) => h && !suppressedCreators.has(h))
+      )
+    );
+    const likedDbPulledAt = new Map<string, number>();
+    if (supabase && prioritizedHandles.length > 0) {
+      try {
+        const gcBase = supabase
+          .from('global_creators')
+          .select('handle, last_reels_pulled_at, last_synced_at');
+        if (typeof (gcBase as unknown as { in?: unknown }).in === 'function') {
+          const { data: gcRows, error: gcErr } = await (
+            gcBase as unknown as {
+              in: (col: string, vals: string[]) => Promise<{
+                data: Array<{
+                  handle?: string;
+                  last_reels_pulled_at?: string | null;
+                  last_synced_at?: string | null;
+                }> | null;
+                error: unknown;
+              }>;
+            }
+          ).in('handle', prioritizedHandles);
+          if (!gcErr && Array.isArray(gcRows)) {
+            for (const gc of gcRows) {
+              const h = normalizeInstagramHandle(gc.handle || '');
+              if (!h) continue;
+              const ts = Date.parse(gc.last_reels_pulled_at || gc.last_synced_at || '');
+              if (Number.isFinite(ts)) likedDbPulledAt.set(h, ts);
+            }
+          }
+        }
+      } catch {
+        // Non-fatal: continue with RAM cooldown map
+      }
+    }
     const likedCap = Math.min(2, Math.max(1, Math.floor(limit * 0.5)));
     for (const handle of prioritizedHandles) {
       if (picked.length >= likedCap) break;
+      const dbLast = likedDbPulledAt.get(handle);
+      if (typeof dbLast === 'number' && nowMs - dbLast < CREATOR_SNOWBALL_LIKED_COOLDOWN_MS) {
+        continue;
+      }
       addIfEligible(handle, 0, true);
     }
   }
@@ -1740,15 +1909,19 @@ export async function executeHybridRadarScout(params: {
 
   // 15-minute niche cooldown blocks automatic background refills & repeated auto cold starts;
   // explicit "Pull Fresh Videos" bypasses cooldown, and active paid scroll replenishment
-  // (`autoReplenish: true`) uses a bounded 6s anti-burst spacing so scrolling never stalls for 15 minutes.
+  // (`autoReplenish: true`) uses a bounded 2-minute anti-burst spacing plus daily auto-scout budget caps.
+  const budgetStatus = isExplicitBypass
+    ? null
+    : getDailyAutoScoutBudgetStatus(params.plan, nowStartMs, params.deps?.env);
   const blockedByCooldown = isExplicitBypass
     ? false
-    : isScrollAutoReplenish
-      ? isNicheAutoReplenishOnCooldown(params.plan, nowStartMs)
-      : isNicheAutoScoutOnCooldown(params.plan, nowStartMs);
+    : Boolean(budgetStatus?.exhausted) ||
+      (isScrollAutoReplenish
+        ? isNicheAutoReplenishOnCooldown(params.plan, nowStartMs)
+        : isNicheAutoScoutOnCooldown(params.plan, nowStartMs));
   if (blockedByCooldown) {
     logScrapeCreatorsBudgetTelemetry({
-      source: telemetrySource,
+      source: budgetStatus?.exhausted ? `${telemetrySource}:daily_budget_cap` : telemetrySource,
       guardKey,
       callsUsed: 0,
       newReelsInserted: 0,
@@ -1855,7 +2028,8 @@ async function executeHybridRadarScoutInner(params: {
       ? COLD_WAVE_TIMEOUT_MS
       : BACKGROUND_CALL_TIMEOUT_MS;
   const perCallTimeoutMs = Math.min(timeoutMs, SCOUT_PER_CALL_TIMEOUT_MS);
-  const bypassCache = freshPull || lowPool || manualTrigger || autoReplenish;
+  const isExplicitBypass = Boolean(params.explicitPull || manualTrigger || freshPull);
+  const bypassCache = isExplicitBypass;
 
   const targetClusters = deriveFallbackClustersFromPlan(plan, scope);
 
@@ -1869,6 +2043,8 @@ async function executeHybridRadarScoutInner(params: {
   }, timeoutMs);
 
   let apiCallsMade = 0;
+  let cacheHitsFree = 0;
+  let creditsCharged = 0;
   let dedupedSkipped = 0;
   let filteredOffLanguageCount = 0;
   let filteredMemeSpamCount = 0;
@@ -1879,10 +2055,25 @@ async function executeHybridRadarScoutInner(params: {
   const executedQueryKeysInWave = new Set<string>();
   const executedHandlesInWave = new Set<string>();
 
+  const onResponseMeta = (meta: { cached: boolean; creditsCharged: number }) => {
+    if (meta.cached || meta.creditsCharged === 0) {
+      cacheHitsFree += 1;
+    }
+    creditsCharged += meta.creditsCharged;
+  };
+
   const claimApiCallBudget = (): boolean => {
     if (apiCallsMade >= maxApiCalls) {
       dedupedSkipped += 1;
       return false;
+    }
+    if (!isExplicitBypass) {
+      const budget = getDailyAutoScoutBudgetStatus(plan, Date.now(), deps?.env);
+      if (budget.exhausted) {
+        dedupedSkipped += 1;
+        return false;
+      }
+      recordDailyAutoScoutCall(guardKey, Date.now());
     }
     apiCallsMade += 1;
     return true;
@@ -1961,11 +2152,10 @@ async function executeHybridRadarScoutInner(params: {
     qs.set('page', String(page));
     qs.set('region', region);
     qs.set('trim', 'true');
-    // Routine healthy-buffer background scouts use cache_max_age=12h; omit on explicit freshPull
-    // OR low-pool replenishment so scouts rotate queries/pages and return net-new shortcodes.
+    // Routine automatic scouts ALWAYS use cache_max_age=48h; only explicit user pulls omit it.
     // NEVER combine date_posted with start_date/end_date.
     if (!bypassCache) {
-      qs.set('cache_max_age', '12h');
+      qs.set('cache_max_age', ROUTINE_SCOUT_CACHE_MAX_AGE);
     }
     return {
       path: `/v2/instagram/reels/search?${qs.toString()}`,
@@ -1974,7 +2164,11 @@ async function executeHybridRadarScoutInner(params: {
   };
 
   const handleCallError = (err: unknown) => {
-    if (err instanceof AllScrapeCreatorsKeysExhaustedError) {
+    if (
+      err instanceof AllScrapeCreatorsKeysExhaustedError ||
+      err instanceof AllIgProvidersExhaustedError ||
+      (err instanceof IgProviderError && err.code === 'CREDIT_EXHAUSTED')
+    ) {
       keysExhausted = true;
       lastError = err.message;
       try {
@@ -2007,8 +2201,8 @@ async function executeHybridRadarScoutInner(params: {
 
   try {
     if (scope === 'adjacent_craft') {
-      // Track C: Adjacent high-craft creative storytelling searches (2 parallel queries in cold_wave, 3 in background)
-      const adjCount = mode === 'cold_wave' ? 2 : 3;
+      // Track C: Adjacent high-craft creative storytelling searches (1 query in cold_wave, 2 in background)
+      const adjCount = mode === 'cold_wave' ? 1 : 2;
       const adjRotationKey = `adjacent_craft:${plan.targetLanguageCode}:${[...targetClusters].sort().join(',')}`;
       const rotationOffset = advanceNicheQueryRotationCursor(
         adjRotationKey,
@@ -2037,6 +2231,7 @@ async function executeHybridRadarScoutInner(params: {
               timeoutMs: perCallTimeoutMs,
               signal: controller.signal,
               deps,
+              onResponseMeta,
             });
             const parsed = parseScrapeCreatorsPopularSearchPayload(payload);
             recordParsedReels(parsed.reels, 'adjacent_craft', q);
@@ -2057,7 +2252,7 @@ async function executeHybridRadarScoutInner(params: {
             ]);
 
       const isExplicitDiscoveryWave = Boolean(params.explicitPull || manualTrigger || freshPull);
-      const snowballLimit = isExplicitDiscoveryWave ? 2 : mode === 'cold_wave' ? 4 : 5;
+      const snowballLimit = isExplicitDiscoveryWave ? 1 : 2;
       const snowballCreators = await selectSnowballCreators(
         supabase,
         targetClusters,
@@ -2100,7 +2295,7 @@ async function executeHybridRadarScoutInner(params: {
         : 0;
       const hasTunedScoutingSignals =
         tunedEnabled && (effectivePersona !== 'any' || positiveSignals > 0 || hasPinnedTopics);
-      const openQueryCount = isExplicitDiscoveryWave ? 4 : hasTunedScoutingSignals ? 3 : 2;
+      const openQueryCount = isExplicitDiscoveryWave ? 3 : 2;
       const rotationKey = `${scope}:${plan.targetLanguageCode}:${[...targetClusters].sort().join(',')}`;
       const rotationOffset =
         (advanceNicheQueryRotationCursor(rotationKey, plan.openDiscoveryQueries.length, openQueryCount) +
@@ -2239,13 +2434,14 @@ async function executeHybridRadarScoutInner(params: {
             const qs = new URLSearchParams();
             qs.set('handle', normHandle);
             qs.set('trim', 'true');
-            if (!bypassCache) qs.set('cache_max_age', '12h');
+            if (!bypassCache) qs.set('cache_max_age', ROUTINE_SCOUT_CACHE_MAX_AGE);
             queriesUsed.push(`@${normHandle}`);
             try {
               const payload = await fetchScoutJson(`/v1/instagram/user/reels?${qs.toString()}`, {
                 timeoutMs: perCallTimeoutMs,
                 signal: controller.signal,
                 deps,
+                onResponseMeta,
               });
               const parsedReels = parseScrapeCreatorsUserReelsPayload(payload, normHandle);
               const median =
@@ -2289,12 +2485,12 @@ async function executeHybridRadarScoutInner(params: {
           if (!claimApiCallBudget()) return;
           const qs = new URLSearchParams();
           qs.set('query', creatorSeed);
-          if (!bypassCache) qs.set('cache_max_age', '24h');
+          if (!bypassCache) qs.set('cache_max_age', PROFILE_SEARCH_CACHE_MAX_AGE);
           queriesUsed.push(`creator:${creatorSeed}`);
           try {
             const profilePayload = await fetchScoutJson(
               `/v1/instagram/search/profiles?${qs.toString()}`,
-              { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps }
+              { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps, onResponseMeta }
             );
             const discovered = extractHandlesFromProfileSearch(
               profilePayload,
@@ -2334,8 +2530,8 @@ async function executeHybridRadarScoutInner(params: {
               );
               const verifiedLeads =
                 tunedEnabled && effectivePersona !== 'any' && matchedLeads.length > 0
-                  ? [...matchedLeads.slice(0, 2), ...broadLeads.slice(0, 1)].slice(0, 3)
-                  : sortedAdmitted.slice(0, 3);
+                  ? [...matchedLeads.slice(0, 1), ...broadLeads.slice(0, 1)].slice(0, 2)
+                  : sortedAdmitted.slice(0, 2);
               const leadsToPull = verifiedLeads.length > 0 ? verifiedLeads : discovered.slice(0, 1);
 
               await runTasksWithBoundedConcurrency(
@@ -2350,10 +2546,10 @@ async function executeHybridRadarScoutInner(params: {
                   if (!claimApiCallBudget()) return;
                   markCreatorCrawled(normLead);
                   const reelQs = new URLSearchParams({ handle: normLead, trim: 'true' });
-                  if (!bypassCache) reelQs.set('cache_max_age', '12h');
+                  if (!bypassCache) reelQs.set('cache_max_age', ROUTINE_SCOUT_CACHE_MAX_AGE);
                   const reelPayload = await fetchScoutJson(
                     `/v1/instagram/user/reels?${reelQs.toString()}`,
-                    { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps }
+                    { timeoutMs: perCallTimeoutMs, signal: controller.signal, deps, onResponseMeta }
                   );
                   const parsedReels = parseScrapeCreatorsUserReelsPayload(reelPayload, lead.handle);
                   const median = computeMedianViews(
@@ -2409,6 +2605,7 @@ async function executeHybridRadarScoutInner(params: {
               timeoutMs: perCallTimeoutMs,
               signal: controller.signal,
               deps,
+              onResponseMeta,
             });
             const parsed = parseScrapeCreatorsPopularSearchPayload(payload);
             recordParsedReels(parsed.reels, 'open_discovery', q);
@@ -2418,10 +2615,19 @@ async function executeHybridRadarScoutInner(params: {
         });
       }
 
-      const taskFns = isExplicitDiscoveryWave
-        ? [...trackBTaskFns, ...trackATaskFns]
-        : [...trackATaskFns, ...trackBTaskFns];
-      await runTasksWithBoundedConcurrency(taskFns, SCOUT_BOUNDED_CONCURRENCY);
+      if (!isExplicitDiscoveryWave && snowballCreators.length === 0 && trackATaskFns.length > 0) {
+        // Reserve Track A creator-first discovery (/search/profiles -> verified /user/reels)
+        // before Track B runs so lean 3-call cold waves never starve median-calibrated creator pulls.
+        await runTasksWithBoundedConcurrency(trackATaskFns, SCOUT_BOUNDED_CONCURRENCY);
+        if (trackBTaskFns.length > 0 && !controller.signal.aborted && !keysExhausted && !rateLimited) {
+          await runTasksWithBoundedConcurrency(trackBTaskFns, SCOUT_BOUNDED_CONCURRENCY);
+        }
+      } else {
+        const taskFns = isExplicitDiscoveryWave
+          ? [...trackBTaskFns, ...trackATaskFns]
+          : [...trackATaskFns, ...trackBTaskFns];
+        await runTasksWithBoundedConcurrency(taskFns, SCOUT_BOUNDED_CONCURRENCY);
+      }
     }
 
     // =========================================================================
@@ -2603,11 +2809,6 @@ async function executeHybridRadarScoutInner(params: {
         await upsertScoutedCreators(supabase, creatorsToUpsert, nowIso).catch(() => undefined);
       }
 
-      // Persist last_reels_pulled_at for ALL pulled handles (even when 0 net-new reels passed) so 12h cooldown holds across restarts
-      if (executedHandlesInWave.size > 0) {
-        await markCreatorsPulledInDb(supabase, executedHandlesInWave, nowIso).catch(() => undefined);
-      }
-
       if (verifiedTargetRows.length > 0) {
         if (!deps?.skipR2Mirror) {
           enqueueRadarThumbnailsForR2Mirror(
@@ -2637,6 +2838,12 @@ async function executeHybridRadarScoutInner(params: {
       }
     }
 
+    // ALWAYS persist last_reels_pulled_at for ALL pulled handles — even when 0 net-new reels
+    // arrived — so the DB cooldown holds across restarts and prevents duplicate snowball loops.
+    if (executedHandlesInWave.size > 0) {
+      await markCreatorsPulledInDb(supabase, executedHandlesInWave, nowIso).catch(() => undefined);
+    }
+
     // Bounded background backfill for older heuristic/unclassified rows on routine background cycles
     if (mode === 'background_refill' && !deps?.skipVisionClassification) {
       triggerBackgroundFormatBackfill({
@@ -2650,6 +2857,8 @@ async function executeHybridRadarScoutInner(params: {
       source: telemetrySource,
       guardKey,
       callsUsed: apiCallsMade,
+      cacheHitsFree,
+      creditsCharged,
       newReelsInserted: verifiedTargetRows.length,
       dedupedSkipped,
       cooldownBlocked: false,
@@ -2663,6 +2872,8 @@ async function executeHybridRadarScoutInner(params: {
       filteredOffLanguageCount,
       filteredMemeSpamCount,
       apiCallsMade,
+      cacheHitsFree,
+      creditsCharged,
       queriesUsed,
       keysExhausted,
       rateLimited,
@@ -2760,12 +2971,16 @@ export function triggerBackgroundRadarScout(params: {
     inFlightClusterScouts.delete(clusterKey);
   }
 
-  const effectiveCooldownMs = AUTO_REFILL_NICHE_COOLDOWN_MS;
+  const effectiveCooldownMs = BACKGROUND_REFILL_COOLDOWN_MS;
   const lastAt = Math.max(
     lastClusterScoutAt.get(clusterKey) ?? 0,
     lastNicheAutoScoutAt.get(guardKey) ?? 0
   );
-  if (!params.forceBypassCooldown && lastAt > 0 && now - lastAt < effectiveCooldownMs) {
+  if (
+    !params.forceBypassCooldown &&
+    (getDailyAutoScoutBudgetStatus(params.plan, now, params.deps?.env).exhausted ||
+      (lastAt > 0 && now - lastAt < effectiveCooldownMs))
+  ) {
     logScrapeCreatorsBudgetTelemetry({
       source: 'background_refill',
       guardKey,
@@ -2829,7 +3044,9 @@ export function triggerBackgroundRadarScout(params: {
       filteredMemeSpamCount: 0,
       apiCallsMade: 0,
       queriesUsed: [],
-      keysExhausted: err instanceof AllScrapeCreatorsKeysExhaustedError,
+      keysExhausted:
+        err instanceof AllScrapeCreatorsKeysExhaustedError ||
+        err instanceof AllIgProvidersExhaustedError,
       rateLimited: err instanceof AllScrapeCreatorsKeysRateLimitedError,
       error: err instanceof Error ? err.message : String(err),
     }))

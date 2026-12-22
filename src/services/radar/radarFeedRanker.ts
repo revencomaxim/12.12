@@ -104,6 +104,9 @@ export const V2_TARGET_RESERVOIR_UNSEEN = TARGET_RESERVOIR_UNSEEN; // 80
 export const V2_R2_VERIFIED_THUMB_BOOST = 6;
 export const V2_CHANNEL_LOW_THRESHOLD = 10;
 export const V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD = 12;
+export const V2_AUTO_BG_UNSEEN_THRESHOLD = 18;
+export const V2_AUTO_BG_LOW_POOL_CREATORS = 6;
+export const V2_AUTO_BG_CHANNEL_LOW_THRESHOLD = 5;
 export const V2_MAX_CREATOR_MATCH_RATIO = 0.45; // Max 40–45% creator_match -> min 55–60% open_discovery
 export const V2_MAX_SINGLE_FORMAT_RATIO = 0.35; // Max 30–35% of any single format on All Formats
 export const V2_DISCOVERY_DEFAULT_MIN_VIEWS = 2_500;
@@ -2351,9 +2354,7 @@ async function executeServeVideoRadarV2Feed(
         params.freshPull ||
         Boolean(params.forceFresh) ||
         Boolean(params.explicitPull) ||
-        needsManualFreshScout ||
-        needsFilteredColdWave ||
-        needsAutoReplenishWave,
+        needsManualFreshScout,
       manualTrigger: Boolean(params.manualTrigger || params.forceFresh || params.explicitPull),
       explicitPull: isExplicitLivePull,
       autoReplenish: needsAutoReplenishWave && !isExplicitLivePull,
@@ -2363,7 +2364,7 @@ async function executeServeVideoRadarV2Feed(
         needsAutoReplenishWave ||
         effectiveUniqueCreatorsBeforeCold < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
       mode: 'cold_wave',
-      maxApiCalls: needsAutoReplenishWave && !isExplicitLivePull ? 4 : undefined,
+      maxApiCalls: needsAutoReplenishWave && !isExplicitLivePull ? 2 : undefined,
       source: isExplicitLivePull
         ? 'explicit_pull'
         : needsAutoReplenishWave
@@ -2737,20 +2738,21 @@ async function executeServeVideoRadarV2Feed(
   let backgroundScoutTriggered = false;
   let backgroundScoutInFlight = false;
   let backgroundScoutOnCooldown = false;
-  const isLowPool = effectiveRemainingUniqueCreators < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD;
+  const isLowPool = effectiveRemainingUniqueCreators < V2_AUTO_BG_LOW_POOL_CREATORS;
   const channelRunningLow =
     params.scope === 'my_niche' &&
-    (ranked.remainingCreatorMatchCount < V2_CHANNEL_LOW_THRESHOLD ||
-      ranked.remainingOpenDiscoveryCount < V2_CHANNEL_LOW_THRESHOLD);
+    (ranked.remainingCreatorMatchCount < V2_AUTO_BG_CHANNEL_LOW_THRESHOLD ||
+      ranked.remainingOpenDiscoveryCount < V2_AUTO_BG_CHANNEL_LOW_THRESHOLD);
   const shouldTriggerBackground =
     !starterBatchCap &&
     liveScoutAllowed &&
     isAuthenticatedUser &&
     !manualFreshScoutRan &&
+    !params.freshPull &&
     !manualScoutExhausted &&
     !keysExhausted &&
     !rateLimited &&
-    (remainingUnseenBuffer < V2_REPLENISH_BUFFER_THRESHOLD || isLowPool || channelRunningLow);
+    (remainingUnseenBuffer < V2_AUTO_BG_UNSEEN_THRESHOLD || isLowPool || channelRunningLow);
 
   if (shouldTriggerBackground) {
     const triggerBg = deps?.triggerBackgroundScoutImpl || triggerBackgroundRadarScout;

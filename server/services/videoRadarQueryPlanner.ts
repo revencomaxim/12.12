@@ -12,11 +12,6 @@ export const SCRAPECREATORS_SEARCH_MAX_PAGE = 11;
 export const CORE_ENGLISH_CREATOR_REGIONS = ['US', 'GB', 'CA', 'AU'] as const;
 export const CORE_GERMAN_CREATOR_REGIONS = ['DE', 'AT', 'CH'] as const;
 
-const DEFAULT_UPSTREAM_NEGATIVE_EXCLUSIONS =
-  '-meme -memes -funny -prank -comedy -bollywood -cricket -status -whatsapp';
-const SKIT_FORMAT_UPSTREAM_NEGATIVE_EXCLUSIONS =
-  '-meme -memes -prank -bollywood -cricket -status -whatsapp';
-
 /**
  * Resolves strict target creator-market regions from the user's Creator DNA language.
  * Defaults to core English-language creator markets (`US`, `GB`, `CA`, `AU`),
@@ -43,23 +38,22 @@ export function getTargetMarketRegionsForLanguage(
 }
 
 /**
- * Appends concise ScrapeCreators `-exclude` operators to suppress meme/prank/comedy/regional spam
- * upstream while keeping query strings clean and high-recall.
+ * Normalizes upstream Instagram Reels search queries cleanly.
+ * Note: Google negative operators (`-meme`, `-bollywood`, etc.) are rejected by Instagram search
+ * and waste ScrapeCreators credits with 0 usable results. Spam/off-topic filtering runs post-fetch.
  */
 export function appendUpstreamNegativeExclusions(
   rawQuery: string,
-  opts?: { selectedFormat?: VideoRadarFormatFilter }
+  _opts?: { selectedFormat?: VideoRadarFormatFilter }
 ): string {
   const cleaned = String(rawQuery || '')
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned) return '';
-  if (/\s-meme\b/i.test(cleaned)) return cleaned;
-  const suffix =
-    opts?.selectedFormat === 'skit_character'
-      ? SKIT_FORMAT_UPSTREAM_NEGATIVE_EXCLUSIONS
-      : DEFAULT_UPSTREAM_NEGATIVE_EXCLUSIONS;
-  return `${cleaned} ${suffix}`;
+  return cleaned
+    .replace(/\s+-(?:meme|memes|funny|prank|comedy|bollywood|cricket|status|whatsapp)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export interface CreatorDnaRadarInput {

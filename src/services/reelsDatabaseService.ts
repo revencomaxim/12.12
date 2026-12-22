@@ -57,6 +57,12 @@ import {
   type ScrapeCreatorsPoolSummary,
 } from '../../server/scrapeCreatorsPool.ts';
 import {
+  AllIgProvidersExhaustedError,
+  hasAnyIgProviderKey,
+  hasNonScIgProviderConfigured,
+  routeLegacyInstagramPath,
+} from '../../server/services/igProviders/index.ts';
+import {
   cleanCaptionHookLine,
   isRawShortcodeTitle,
 } from '../utils/reelOutlierUtils.ts';
@@ -2433,14 +2439,31 @@ async function fetchScrapeCreatorsJson(
 ): Promise<unknown> {
   const env = deps?.env;
   const normalizedPath = ensureRequiredScrapeCreatorsParams(pathAndQuery);
-  const retryDelayMs =
-    typeof deps?.retryDelayMs === 'number' && Number.isFinite(deps.retryDelayMs) && deps.retryDelayMs >= 0
-      ? deps.retryDelayMs
-      : 600;
   const timeoutMs =
     typeof deps?.scrapeTimeoutMs === 'number' && Number.isFinite(deps.scrapeTimeoutMs) && deps.scrapeTimeoutMs > 0
       ? Math.max(200, Math.round(deps.scrapeTimeoutMs))
       : 35_000;
+
+  if (hasNonScIgProviderConfigured(env)) {
+    const supabaseClient =
+      deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(env ?? process.env);
+    const bridged = await routeLegacyInstagramPath(normalizedPath, {
+      env,
+      fetchImpl: deps?.fetchImpl,
+      signal: deps?.signal,
+      timeoutMs,
+      supabase: supabaseClient,
+    });
+    if (bridged.handled) {
+      scrapeCreatorsTelemetry.api_calls_made += 1;
+      return bridged.payload;
+    }
+  }
+
+  const retryDelayMs =
+    typeof deps?.retryDelayMs === 'number' && Number.isFinite(deps.retryDelayMs) && deps.retryDelayMs >= 0
+      ? deps.retryDelayMs
+      : 600;
   const maxAttempts =
     typeof deps?.scrapeMaxAttempts === 'number' && Number.isFinite(deps.scrapeMaxAttempts) && deps.scrapeMaxAttempts >= 1
       ? Math.min(3, Math.round(deps.scrapeMaxAttempts))
@@ -2541,11 +2564,19 @@ const OPTIONAL_REEL_COLUMNS = [
   'updated_at',
 ];
 
+function hasAnyIgProviderConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return hasAnyIgProviderKey(env) || hasAnyScrapeCreatorsKey(env);
+}
+
 function isScrapeCreatorsKeyOrConfigError(
   err: unknown
-): err is AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError {
+): err is
+  | AllScrapeCreatorsKeysExhaustedError
+  | AllIgProvidersExhaustedError
+  | ScrapeCreatorsNotConfiguredError {
   return (
     err instanceof AllScrapeCreatorsKeysExhaustedError ||
+    err instanceof AllIgProvidersExhaustedError ||
     err instanceof ScrapeCreatorsNotConfiguredError
   );
 }
@@ -2997,10 +3028,11 @@ export async function checkReelsServiceHealth(
   const r2Cfg = getR2Config(env);
   const r2Configured = r2Cfg.configured;
   const scrapeCreatorsPool = getScrapeCreatorsPoolSummary(env);
-  const scrapeCreatorsConfigured = hasAnyScrapeCreatorsKey(env);
+  const scrapeCreatorsConfigured = hasAnyIgProviderConfigured(env);
   const scrapeCreatorsOk =
-    scrapeCreatorsPool.totalKeys > 0 &&
-    (scrapeCreatorsPool.activeKeys > 0 || scrapeCreatorsPool.rateLimitedKeys > 0);
+    hasNonScIgProviderConfigured(env) ||
+    (scrapeCreatorsPool.totalKeys > 0 &&
+      (scrapeCreatorsPool.activeKeys > 0 || scrapeCreatorsPool.rateLimitedKeys > 0));
 
   let supabaseOk = false;
   try {
@@ -3131,7 +3163,7 @@ export async function syncCreatorChannel(
     if (needsProfileFetch) {
       try {
         const profilePayload = await fetchScrapeCreatorsJson(
-          `/v1/instagram/profile?handle=${encodeURIComponent(handle)}`,
+          `/v1/instagram/profile?handle=${encodeURIComponent(handle)}&trim=true&cache_max_age=7d`,
           deps
         );
         creditsUsed += 1;
@@ -3145,7 +3177,7 @@ export async function syncCreatorChannel(
     }
 
     const reelsPayload = await fetchScrapeCreatorsJson(
-      `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true`,
+      `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true&trim=true&cache_max_age=1d`,
       deps
     );
     creditsUsed += 1;
@@ -4269,6 +4301,7 @@ export async function runHighViewNicheDiscoveryBatch(
   let batchKeyError:
     | AllScrapeCreatorsKeysExhaustedError
     | AllScrapeCreatorsKeysRateLimitedError
+    | AllIgProvidersExhaustedError
     | ScrapeCreatorsNotConfiguredError
     | null = null;
 
@@ -4560,7 +4593,7 @@ export async function runHighViewNicheDiscoveryBatch(
       usedCreatorSnowball = true;
       try {
         const reelsPayloadById = await fetchScrapeCreatorsJson(
-          `/v1/instagram/user/reels?user_id=${encodeURIComponent(nextLead.userId)}&require_play_counts=true${cacheMaxAgeParam}`,
+          `/v1/instagram/user/reels?user_id=${encodeURIComponent(nextLead.userId)}&require_play_counts=true&trim=true${cacheMaxAgeParam}`,
           feedScrapeDeps
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadById));
@@ -4585,7 +4618,7 @@ export async function runHighViewNicheDiscoveryBatch(
       usedCreatorSnowball = true;
       try {
         const reelsPayloadByHandle = await fetchScrapeCreatorsJson(
-          `/v1/instagram/user/reels?handle=${encodeURIComponent(nextLead.handle)}&require_play_counts=true${cacheMaxAgeParam}`,
+          `/v1/instagram/user/reels?handle=${encodeURIComponent(nextLead.handle)}&require_play_counts=true&trim=true${cacheMaxAgeParam}`,
           feedScrapeDeps
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadByHandle));
@@ -4724,7 +4757,7 @@ export async function runHighViewNicheDiscoveryBatch(
 
     try {
       const reelsPayload = await fetchScrapeCreatorsJson(
-        `/v1/instagram/user/reels?handle=${encodeURIComponent(nextHandle)}&require_play_counts=true${cacheMaxAgeParam}`,
+        `/v1/instagram/user/reels?handle=${encodeURIComponent(nextHandle)}&require_play_counts=true&trim=true${cacheMaxAgeParam}`,
         feedScrapeDeps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayload));
@@ -4765,7 +4798,7 @@ export async function runHighViewNicheDiscoveryBatch(
         apiCallsUsed += 1;
         try {
           const profilePayload = await fetchScrapeCreatorsJson(
-            `/v1/instagram/profile?handle=${encodeURIComponent(nextHandle)}${cacheMaxAgeParam}`,
+            `/v1/instagram/profile?handle=${encodeURIComponent(nextHandle)}&trim=true${cacheMaxAgeParam}`,
             feedScrapeDeps
           );
           const parsedProfile = parseScrapeCreatorsProfilePayload(profilePayload, nextHandle);
@@ -4865,7 +4898,7 @@ export async function runHighViewNicheDiscoveryBatch(
 
     try {
       const fallbackPayload = await fetchScrapeCreatorsJson(
-        `/v2/instagram/reels/search?query=${encodeURIComponent(upstreamQuery)}${paginationParam}${regionParam}${cacheMaxAgeParam}`,
+        `/v2/instagram/reels/search?query=${encodeURIComponent(upstreamQuery)}&trim=true${paginationParam}${regionParam}${cacheMaxAgeParam}`,
         feedScrapeDeps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(fallbackPayload));
@@ -5464,9 +5497,12 @@ export async function runHighViewNicheDiscoveryBatch(
   const finalBatchKeyError = batchKeyError as
     | AllScrapeCreatorsKeysExhaustedError
     | AllScrapeCreatorsKeysRateLimitedError
+    | AllIgProvidersExhaustedError
     | ScrapeCreatorsNotConfiguredError
     | null;
-  const keysExhausted = finalBatchKeyError instanceof AllScrapeCreatorsKeysExhaustedError;
+  const keysExhausted =
+    finalBatchKeyError instanceof AllScrapeCreatorsKeysExhaustedError ||
+    finalBatchKeyError instanceof AllIgProvidersExhaustedError;
   const rateLimited = finalBatchKeyError instanceof AllScrapeCreatorsKeysRateLimitedError;
   const hasMore =
     !finalBatchKeyError &&
@@ -5644,7 +5680,9 @@ export async function scoutNicheReels(
       );
     } catch (err) {
       if (isScrapeCreatorsKeyOrConfigError(err) && cachedReels.length > 0) {
-        const isExhausted = err instanceof AllScrapeCreatorsKeysExhaustedError;
+        const isExhausted =
+          err instanceof AllScrapeCreatorsKeysExhaustedError ||
+          err instanceof AllIgProvidersExhaustedError;
         return {
           nicheKey,
           nicheLabel: existingLog?.niche_label || nicheLabel,
@@ -5721,7 +5759,7 @@ function scheduleDebouncedBackgroundPrewarm(
   deps?: ReelsServiceDependencies
 ): boolean {
   const env = deps?.env ?? process.env;
-  if (!hasAnyScrapeCreatorsKey(env)) return false;
+  if (!hasAnyIgProviderConfigured(env)) return false;
   if (deps?.skipBackgroundWorkers && !deps?.allowBackgroundPrewarmInTests) return false;
 
   const nowMs = (deps?.nowMs ?? Date.now)();
@@ -5926,7 +5964,9 @@ export async function batchMoreNicheReels(
     );
   } catch (err) {
     if (isScrapeCreatorsKeyOrConfigError(err) && cachedUnseen.length > 0) {
-      const isExhausted = err instanceof AllScrapeCreatorsKeysExhaustedError;
+      const isExhausted =
+        err instanceof AllScrapeCreatorsKeysExhaustedError ||
+        err instanceof AllIgProvidersExhaustedError;
       const isRateLimited = err instanceof AllScrapeCreatorsKeysRateLimitedError;
       return {
         nicheKey: effectiveNicheKey,
@@ -7499,6 +7539,7 @@ async function resolveReelStreamSourceInternal(
         lastLookupErr = lookupErr;
         if (
           lookupErr instanceof AllScrapeCreatorsKeysExhaustedError ||
+          lookupErr instanceof AllIgProvidersExhaustedError ||
           lookupErr instanceof ScrapeCreatorsNotConfiguredError
         ) {
           fatalPoolError = true;
@@ -7515,7 +7556,7 @@ async function resolveReelStreamSourceInternal(
     }
 
     // Fallback B (Creator Reels Lookup): if `/reel/` & `/p/` returned no video URL and we know
-    // `creator_handle`, fetch `/v1/instagram/user/reels?handle=...` via W6's `scrapeCreatorsFetch`,
+    // `creator_handle`, fetch `/v1/instagram/user/reels?handle=...` via unified IG providers or SC,
     // match `media.code === shortcode`, AND opportunistically refresh sibling reels in RAM/R2!
     const creatorHandleForFallback =
       existing?.creator_handle ||
@@ -7528,22 +7569,38 @@ async function resolveReelStreamSourceInternal(
 
     if (userReelsFallbackPath) {
       try {
-        const userReelsResp = await scrapeCreatorsFetch(userReelsFallbackPath, {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          timeoutMs: boundedTimeoutMs,
-          env,
-          fetchImpl: deps?.fetchImpl,
-        });
-        const userReelsText = await userReelsResp.text();
+        let userReelsOk = false;
         let userReelsJson: unknown = null;
-        try {
-          userReelsJson = userReelsText ? JSON.parse(userReelsText) : null;
-        } catch {
-          userReelsJson = null;
+        if (hasNonScIgProviderConfigured(env)) {
+          const bridged = await routeLegacyInstagramPath(userReelsFallbackPath, {
+            env,
+            fetchImpl: deps?.fetchImpl,
+            timeoutMs: boundedTimeoutMs,
+            supabase,
+          });
+          if (bridged.handled) {
+            userReelsOk = true;
+            userReelsJson = bridged.payload;
+          }
+        }
+        if (!userReelsOk) {
+          const userReelsResp = await scrapeCreatorsFetch(userReelsFallbackPath, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            timeoutMs: boundedTimeoutMs,
+            env,
+            fetchImpl: deps?.fetchImpl,
+          });
+          const userReelsText = await userReelsResp.text();
+          try {
+            userReelsJson = userReelsText ? JSON.parse(userReelsText) : null;
+          } catch {
+            userReelsJson = null;
+          }
+          userReelsOk = userReelsResp.ok;
         }
 
-        if (userReelsResp.ok && userReelsJson && typeof userReelsJson === 'object') {
+        if (userReelsOk && userReelsJson && typeof userReelsJson === 'object') {
           const parsedCreatorReels = parseScrapeCreatorsUserReelsPayload(
             userReelsJson,
             creatorHandleForFallback
@@ -7627,6 +7684,7 @@ async function resolveReelStreamSourceInternal(
       } catch (fallbackErr) {
         if (
           fallbackErr instanceof AllScrapeCreatorsKeysExhaustedError ||
+          fallbackErr instanceof AllIgProvidersExhaustedError ||
           fallbackErr instanceof ScrapeCreatorsNotConfiguredError
         ) {
           lastLookupErr = fallbackErr;
@@ -7853,7 +7911,7 @@ export async function resolveReelThumbSource(
     }
   }
 
-  if (!hasAnyScrapeCreatorsKey(env)) {
+  if (!hasAnyIgProviderConfigured(env)) {
     return null;
   }
 
@@ -8017,7 +8075,7 @@ export async function repairMissingThumbnails(
     return { attemptedCount: 0, repairedCount: 0, reels: [], unavailableShortcodes: [] };
   }
 
-  if (!getR2Config(env).configured || !hasAnyScrapeCreatorsKey(env)) {
+  if (!getR2Config(env).configured || !hasAnyIgProviderConfigured(env)) {
     return { attemptedCount: 0, repairedCount: 0, reels: [], unavailableShortcodes: [] };
   }
 
@@ -8125,7 +8183,7 @@ export function scheduleMissingThumbnailsBackfill(
 ): string[] {
   if (deps?.skipBackgroundWorkers) return [];
   const env = deps?.env ?? process.env;
-  if (!getR2Config(env).configured || !hasAnyScrapeCreatorsKey(env)) return [];
+  if (!getR2Config(env).configured || !hasAnyIgProviderConfigured(env)) return [];
 
   const nowMs = (deps?.nowMs ?? Date.now)();
   const missingCodes: string[] = [];
@@ -9116,7 +9174,7 @@ export async function queryReelsFeed(
     (params.sortBy === 'fresh_mix' || isForYouPerspective || isDiscoverPerspective) &&
     effectiveTab === 'all' &&
     unseenRemaining < 12 &&
-    hasAnyScrapeCreatorsKey(deps?.env ?? process.env)
+    hasAnyIgProviderConfigured(deps?.env ?? process.env)
   ) {
     const rotationScopeSuffix = `${
       isDiscoverPerspective
@@ -9771,10 +9829,11 @@ export async function fetchFreshFirstVideoRadarFeed(
     liveKeyError:
       | AllScrapeCreatorsKeysExhaustedError
       | AllScrapeCreatorsKeysRateLimitedError
+      | AllIgProvidersExhaustedError
       | ScrapeCreatorsNotConfiguredError
       | null;
   }> => {
-    if (!hasAnyScrapeCreatorsKey(env)) {
+    if (!hasAnyIgProviderConfigured(env)) {
       return { liveBatchRes: null, liveKeyError: new ScrapeCreatorsNotConfiguredError() };
     }
     try {
@@ -9879,6 +9938,7 @@ export async function fetchFreshFirstVideoRadarFeed(
 
   const isKeysExhausted =
     liveKeyError instanceof AllScrapeCreatorsKeysExhaustedError ||
+    liveKeyError instanceof AllIgProvidersExhaustedError ||
     Boolean(liveBatchRes?.keysExhausted);
   const isRateLimited =
     liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError ||
@@ -10171,7 +10231,7 @@ export async function loadMoreReelsFromApi(
     const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
     const isLiveProductionRun = !deps?.skipBackgroundWorkers && !deps?.supabase;
 
-    if (!hasAnyScrapeCreatorsKey(env)) {
+    if (!hasAnyIgProviderConfigured(env)) {
       throw new ScrapeCreatorsNotConfiguredError();
     }
 
@@ -10237,6 +10297,7 @@ export async function loadMoreReelsFromApi(
       let trackedKeyError:
         | AllScrapeCreatorsKeysExhaustedError
         | AllScrapeCreatorsKeysRateLimitedError
+        | AllIgProvidersExhaustedError
         | ScrapeCreatorsNotConfiguredError
         | null = null;
       let trackedDbMs = 0;
@@ -10258,6 +10319,7 @@ export async function loadMoreReelsFromApi(
               keyError: null as
                 | AllScrapeCreatorsKeysExhaustedError
                 | AllScrapeCreatorsKeysRateLimitedError
+                | AllIgProvidersExhaustedError
                 | ScrapeCreatorsNotConfiguredError
                 | null,
             };
@@ -10271,7 +10333,7 @@ export async function loadMoreReelsFromApi(
           try {
             const [payload, existingCreatorReelsRes] = await Promise.all([
               fetchScrapeCreatorsJson(
-                `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true${trackedCacheParam}${querySuffix}`,
+                `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true&trim=true${trackedCacheParam}${querySuffix}`,
                 trackedScrapeDeps
               ),
               supabase
@@ -10528,7 +10590,9 @@ export async function loadMoreReelsFromApi(
       );
     } catch (err) {
       if (isScrapeCreatorsKeyOrConfigError(err) && cachedUnseen.length > 0) {
-        const isExhausted = err instanceof AllScrapeCreatorsKeysExhaustedError;
+        const isExhausted =
+          err instanceof AllScrapeCreatorsKeysExhaustedError ||
+          err instanceof AllIgProvidersExhaustedError;
         const isRateLimited = err instanceof AllScrapeCreatorsKeysRateLimitedError;
         return {
           reels: cachedUnseen,
@@ -11130,7 +11194,7 @@ export async function analyzeReelWithAi(
   }
 
   // Self-heal missing/zero stats from `/v1/instagram/post?include_play_count=true` before running AI analysis
-  if ((reel.views === null || reel.views <= 0) && hasAnyScrapeCreatorsKey(env)) {
+  if ((reel.views === null || reel.views <= 0) && hasAnyIgProviderConfigured(env)) {
     try {
       const permalink = reel.permalink || buildCanonicalReelPermalink(shortcode);
       const postPayload = await fetchScrapeCreatorsJson(
@@ -13106,7 +13170,7 @@ export async function runUniversalReelSearch(
   }
 
   const cachedCount = localMatches.length;
-  const hasScrapeKey = hasAnyScrapeCreatorsKey(env);
+  const hasScrapeKey = hasAnyIgProviderConfigured(env);
   const explicitLocalOnly =
     params.localOnly === true || params.live === false || params.forceLive === false;
 
@@ -13224,8 +13288,11 @@ export async function runUniversalReelSearch(
 
   const TARGET_NEW_LIVE_REELS = 14;
   let creditsUsed = 0;
-  let liveKeyError: AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError | null =
-    null;
+  let liveKeyError:
+    | AllScrapeCreatorsKeysExhaustedError
+    | AllIgProvidersExhaustedError
+    | ScrapeCreatorsNotConfiguredError
+    | null = null;
   const discoveredParsedReels = new Map<string, ParsedScrapeCreatorsReel>();
   const liveCreatorsMap = new Map<string, UniversalSearchCreatorMatch>(
     localCreatorMatches.map((c) => [c.handle.toLowerCase(), c])
@@ -13436,7 +13503,7 @@ export async function runUniversalReelSearch(
       creditsUsed += 1;
       try {
         const searchPayload = await fetchScrapeCreatorsJson(
-          `/v2/instagram/reels/search?query=${encodeURIComponent(cleanQuery)}&page=${safePage}&cache_max_age=7d`,
+          `/v2/instagram/reels/search?query=${encodeURIComponent(cleanQuery)}&page=${safePage}&trim=true&cache_max_age=7d`,
           getSearchLaneDeps()
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(searchPayload));
@@ -13540,7 +13607,7 @@ export async function runUniversalReelSearch(
       creditsUsed += 1;
       try {
         const userReelsPayload = await fetchScrapeCreatorsJson(
-          `/v1/instagram/user/reels?handle=${encodeURIComponent(currentHandle)}&cache_max_age=7d${cCursorParam}`,
+          `/v1/instagram/user/reels?handle=${encodeURIComponent(currentHandle)}&trim=true&cache_max_age=7d${cCursorParam}`,
           getSearchLaneDeps()
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(userReelsPayload));
@@ -13627,7 +13694,7 @@ export async function runUniversalReelSearch(
       creditsUsed += 1;
       try {
         const expSearchPayload = await fetchScrapeCreatorsJson(
-          `/v2/instagram/reels/search?query=${encodeURIComponent(nextTerm)}&page=1&cache_max_age=7d`,
+          `/v2/instagram/reels/search?query=${encodeURIComponent(nextTerm)}&page=1&trim=true&cache_max_age=7d`,
           getSearchLaneDeps()
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(expSearchPayload));
@@ -13811,7 +13878,8 @@ export async function runUniversalReelSearch(
     ...(liveKeyError && !hasLiveResults
       ? {
           keyExhausted:
-            liveKeyError instanceof AllScrapeCreatorsKeysExhaustedError &&
+            (liveKeyError instanceof AllScrapeCreatorsKeysExhaustedError ||
+              liveKeyError instanceof AllIgProvidersExhaustedError) &&
             !(liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError),
           rateLimited: liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError,
           keyError: liveKeyError.message,
@@ -13896,7 +13964,7 @@ export async function previewCreatorReels(
   }
 
   const payload = await fetchScrapeCreatorsJson(
-    `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true&cache_max_age=7d`,
+    `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true&trim=true&cache_max_age=7d`,
     deps
   );
   const parsed = parseScrapeCreatorsUserReelsPayload(payload, handle).filter(

@@ -2013,7 +2013,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             res.status === 402 ||
             Boolean(data.keyExhausted) ||
             Boolean(data.keysExhausted) ||
-            data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+            data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
+            data.code === 'ALL_IG_PROVIDERS_EXHAUSTED';
           const isRateLimited =
             res.status === 429 ||
             Boolean(data.rateLimited) ||
@@ -2364,7 +2365,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               res.status === 402 ||
               Boolean(data.keyExhausted) ||
               Boolean(data.keysExhausted) ||
-              data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+              data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
+            data.code === 'ALL_IG_PROVIDERS_EXHAUSTED';
             const isRateLimited =
               res.status === 429 ||
               Boolean(data.rateLimited) ||
@@ -2961,7 +2963,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           const isExhausted =
             res.status === 402 ||
             Boolean(data.keyExhausted) ||
-            data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+            data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
+            data.code === 'ALL_IG_PROVIDERS_EXHAUSTED';
           const isRateLimited =
             res.status === 429 ||
             Boolean(data.rateLimited) ||
@@ -3689,7 +3692,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             const isExhausted =
               res.status === 402 ||
               Boolean(data.keyExhausted) ||
-              data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+              data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
+            data.code === 'ALL_IG_PROVIDERS_EXHAUSTED';
             const isRateLimited =
               res.status === 429 ||
               Boolean(data.rateLimited) ||
@@ -4099,7 +4103,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           res.status === 402 ||
           Boolean(data.keyExhausted) ||
           Boolean(data.keysExhausted) ||
-          data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+          data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
+            data.code === 'ALL_IG_PROVIDERS_EXHAUSTED';
         const isRateLimited =
           res.status === 429 ||
           Boolean(data.rateLimited) ||
@@ -6209,7 +6214,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           res.status === 402 ||
           Boolean(data.keyExhausted) ||
           Boolean(data.keysExhausted) ||
-          data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+          data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
+            data.code === 'ALL_IG_PROVIDERS_EXHAUSTED';
         const isRateLimited =
           res.status === 429 ||
           Boolean(data.rateLimited) ||

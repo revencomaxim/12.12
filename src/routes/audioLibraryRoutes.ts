@@ -25,6 +25,7 @@ import {
   AllScrapeCreatorsKeysExhaustedError,
   AllScrapeCreatorsKeysRateLimitedError,
 } from '../../server/scrapeCreatorsPool.ts';
+import { AllIgProvidersExhaustedError } from '../../server/services/igProviders/types.ts';
 
 import { setBoundedMapEntry } from '../utils/boundedMap.ts';
 
@@ -75,6 +76,13 @@ function classifyAudioRouteError(err: unknown): { status: number; error: string;
   if (err instanceof AllScrapeCreatorsKeysRateLimitedError) {
     return {
       status: 429,
+      error: err.message,
+      code: err.code,
+    };
+  }
+  if (err instanceof AllIgProvidersExhaustedError) {
+    return {
+      status: 402,
       error: err.message,
       code: err.code,
     };

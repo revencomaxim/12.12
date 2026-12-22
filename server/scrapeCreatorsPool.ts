@@ -280,6 +280,7 @@ export function isScrapeCreatorsEnvKeyName(envName: string): boolean {
   const upper = String(envName || '').trim().toUpperCase();
   if (!upper) return false;
   if (/^(VITE_|NEXT_PUBLIC_|PUBLIC_)/.test(upper)) return false;
+  if (upper.includes('HERASCRAPE') || upper.includes('SHORTVID')) return false;
 
   const isScPrefixAlias = /^SC_API_KEYS?(?:_[A-Z0-9_]+)?$/.test(upper);
   if (!isScPrefixAlias) {

@@ -2,6 +2,12 @@ import { Router, type Response } from 'express';
 import { Type } from '@google/genai';
 import { scrapeCreatorsFetch } from './scrapeCreatorsPool.ts';
 import {
+  hasNonScIgProviderConfigured,
+  igGetProfile,
+  igGetUserReels,
+  IgProviderError,
+} from './services/igProviders/index.ts';
+import {
   requireVerifiedUserOrGuest,
   type AuthRequest,
 } from '../src/middleware/auth.ts';
@@ -514,75 +520,112 @@ async function fetchPublicCreatorSignals(params: {
     };
 
     try {
-      const [profileRes, reelsRes] = await Promise.allSettled([
-        scrapeCreatorsFetch(
-          `/v1/instagram/profile?handle=${encodeURIComponent(cleanHandle)}&cache_max_age=7d`,
-          { timeoutMs: 9_000 }
-        ),
-        scrapeCreatorsFetch(
-          `/v1/instagram/user/reels?handle=${encodeURIComponent(cleanHandle)}&cache_max_age=7d`,
-          { timeoutMs: 11_000 }
-        ),
-      ]);
+      if (hasNonScIgProviderConfigured()) {
+        const [profileRes, reelsRes] = await Promise.allSettled([
+          igGetProfile(cleanHandle, { timeoutMs: 9_000 }),
+          igGetUserReels(cleanHandle, null, { timeoutMs: 11_000 }),
+        ]);
 
-      if (profileRes.status === 'fulfilled' && profileRes.value.ok) {
-        const json = (await profileRes.value.json().catch(() => null)) as Record<
-          string,
-          unknown
-        > | null;
-        const userObj =
-          (json?.data &&
-          typeof json.data === 'object' &&
-          (json.data as Record<string, unknown>).user &&
-          typeof (json.data as Record<string, unknown>).user === 'object'
-            ? ((json.data as Record<string, unknown>).user as Record<string, unknown>)
-            : null) ||
-          (json?.user && typeof json.user === 'object'
-            ? (json.user as Record<string, unknown>)
-            : null) ||
-          json;
-
-        if (userObj) {
-          if (userObj.is_private === true) {
-            result.isPrivate = true;
+        if (profileRes.status === 'fulfilled') {
+          const prof = profileRes.value;
+          result.isPrivate = Boolean(prof.isPrivate);
+          result.displayName = cleanStr(prof.fullName || prof.username || cleanHandle, 120);
+          result.bio = cleanStr(prof.bio || '', 500);
+          if (typeof prof.followersCount === 'number' && Number.isFinite(prof.followersCount)) {
+            result.followers = Math.max(0, Math.round(prof.followersCount));
           }
-          result.displayName = cleanStr(
-            userObj.full_name || userObj.name || userObj.username || cleanHandle,
-            120
-          );
-          result.bio = cleanStr(
-            userObj.biography || userObj.bio || userObj.description || '',
-            500
-          );
-          const followerRaw =
-            (userObj.edge_followed_by && typeof userObj.edge_followed_by === 'object'
-              ? (userObj.edge_followed_by as Record<string, unknown>).count
-              : undefined) ??
-            userObj.follower_count ??
-            userObj.followers;
-          const followerNum = Number(followerRaw);
-          if (Number.isFinite(followerNum) && followerNum >= 0) {
-            result.followers = Math.round(followerNum);
+        } else if (
+          profileRes.reason instanceof IgProviderError &&
+          profileRes.reason.code === 'NOT_FOUND_OR_PRIVATE' &&
+          profileRes.reason.message.toLowerCase().includes('private')
+        ) {
+          result.isPrivate = true;
+        }
+
+        if (!result.isPrivate && reelsRes.status === 'fulfilled') {
+          const sortedReels = [...reelsRes.value.items]
+            .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
+            .slice(0, 12);
+
+          result.posts = sortedReels.map((r) => ({
+            caption: cleanStr(r.caption || '', 360),
+            views: typeof r.views === 'number' && Number.isFinite(r.views) ? r.views : null,
+            likes: typeof r.likes === 'number' && Number.isFinite(r.likes) ? r.likes : 0,
+            comments: typeof r.comments === 'number' && Number.isFinite(r.comments) ? r.comments : 0,
+            shortcode: r.shortcode,
+          }));
+        }
+      } else {
+        const [profileRes, reelsRes] = await Promise.allSettled([
+          scrapeCreatorsFetch(
+            `/v1/instagram/profile?handle=${encodeURIComponent(cleanHandle)}&cache_max_age=7d`,
+            { timeoutMs: 9_000 }
+          ),
+          scrapeCreatorsFetch(
+            `/v1/instagram/user/reels?handle=${encodeURIComponent(cleanHandle)}&cache_max_age=7d`,
+            { timeoutMs: 11_000 }
+          ),
+        ]);
+
+        if (profileRes.status === 'fulfilled' && profileRes.value.ok) {
+          const json = (await profileRes.value.json().catch(() => null)) as Record<
+            string,
+            unknown
+          > | null;
+          const userObj =
+            (json?.data &&
+            typeof json.data === 'object' &&
+            (json.data as Record<string, unknown>).user &&
+            typeof (json.data as Record<string, unknown>).user === 'object'
+              ? ((json.data as Record<string, unknown>).user as Record<string, unknown>)
+              : null) ||
+            (json?.user && typeof json.user === 'object'
+              ? (json.user as Record<string, unknown>)
+              : null) ||
+            json;
+
+          if (userObj) {
+            if (userObj.is_private === true) {
+              result.isPrivate = true;
+            }
+            result.displayName = cleanStr(
+              userObj.full_name || userObj.name || userObj.username || cleanHandle,
+              120
+            );
+            result.bio = cleanStr(
+              userObj.biography || userObj.bio || userObj.description || '',
+              500
+            );
+            const followerRaw =
+              (userObj.edge_followed_by && typeof userObj.edge_followed_by === 'object'
+                ? (userObj.edge_followed_by as Record<string, unknown>).count
+                : undefined) ??
+              userObj.follower_count ??
+              userObj.followers;
+            const followerNum = Number(followerRaw);
+            if (Number.isFinite(followerNum) && followerNum >= 0) {
+              result.followers = Math.round(followerNum);
+            }
           }
         }
-      }
 
-      if (!result.isPrivate && reelsRes.status === 'fulfilled' && reelsRes.value.ok) {
-        const reelsJson = await reelsRes.value.json().catch(() => null);
-        const parsedReels: ParsedScrapeCreatorsReel[] = reelsJson
-          ? parseScrapeCreatorsUserReelsPayload(reelsJson, cleanHandle)
-          : [];
-        const sortedReels = [...parsedReels]
-          .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
-          .slice(0, 12);
+        if (!result.isPrivate && reelsRes.status === 'fulfilled' && reelsRes.value.ok) {
+          const reelsJson = await reelsRes.value.json().catch(() => null);
+          const parsedReels: ParsedScrapeCreatorsReel[] = reelsJson
+            ? parseScrapeCreatorsUserReelsPayload(reelsJson, cleanHandle)
+            : [];
+          const sortedReels = [...parsedReels]
+            .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
+            .slice(0, 12);
 
-        result.posts = sortedReels.map((r) => ({
-          caption: cleanStr(r.caption || r.title || '', 360),
-          views: typeof r.views === 'number' && Number.isFinite(r.views) ? r.views : null,
-          likes: typeof r.likes === 'number' && Number.isFinite(r.likes) ? r.likes : 0,
-          comments: typeof r.comments === 'number' && Number.isFinite(r.comments) ? r.comments : 0,
-          shortcode: r.shortcode,
-        }));
+          result.posts = sortedReels.map((r) => ({
+            caption: cleanStr(r.caption || r.title || '', 360),
+            views: typeof r.views === 'number' && Number.isFinite(r.views) ? r.views : null,
+            likes: typeof r.likes === 'number' && Number.isFinite(r.likes) ? r.likes : 0,
+            comments: typeof r.comments === 'number' && Number.isFinite(r.comments) ? r.comments : 0,
+            shortcode: r.shortcode,
+          }));
+        }
       }
     } catch {
       // Fall through cleanly to insufficient_data check

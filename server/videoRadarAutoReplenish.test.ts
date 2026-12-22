@@ -3,14 +3,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  AUTO_REPLENISH_SCROLL_COOLDOWN_MS,
+  BACKGROUND_REFILL_COOLDOWN_MS,
   buildDnaRadarPlan,
   clearDnaRadarPlanCacheForTests,
   clearRadarFeedRankerCachesForTests,
   clearRadarScoutStateForTests,
   clearRadarSeenMemoryForTests,
   clearRadarTasteCachesForTests,
+  CREATOR_REFRESH_COOLDOWN_MS,
+  DEFAULT_MAX_SCOUT_API_CALLS_BG,
+  DEFAULT_MAX_SCOUT_API_CALLS_COLD,
   executeHybridRadarScout,
+  getDailyAutoScoutBudgetStatus,
   recordNicheAutoScoutTimestamp,
+  ROUTINE_SCOUT_CACHE_MAX_AGE,
   serveVideoRadarV2Feed,
 } from '../src/services/radar/index.ts';
 
@@ -272,3 +279,120 @@ test('VideoRadar layout contracts enforce zero footer dead-end retry buttons, st
     'useScrollRevealHeader must ignore micro center-snap assist deltas'
   );
 });
+
+test('ScrapeCreators burn guardrails enforce lean wave caps, 2m autoReplenish spacing, cache_max_age=48h on auto waves, and daily auto-scout budget caps', async () => {
+  clearDnaRadarPlanCacheForTests();
+  clearRadarFeedRankerCachesForTests();
+  clearRadarScoutStateForTests();
+  clearRadarSeenMemoryForTests();
+  clearRadarTasteCachesForTests();
+
+  assert.ok(AUTO_REPLENISH_SCROLL_COOLDOWN_MS >= 120_000, 'autoReplenish cooldown must be >= 2m');
+  assert.ok(BACKGROUND_REFILL_COOLDOWN_MS >= 30 * 60_000, 'background refill cooldown must be >= 30m');
+  assert.ok(DEFAULT_MAX_SCOUT_API_CALLS_COLD <= 3, 'cold wave default cap must be <= 3');
+  assert.ok(DEFAULT_MAX_SCOUT_API_CALLS_BG <= 3, 'background refill default cap must be <= 3');
+  assert.ok(CREATOR_REFRESH_COOLDOWN_MS >= 48 * 60 * 60_000, 'creator refresh cooldown must be >= 48h');
+  assert.equal(ROUTINE_SCOUT_CACHE_MAX_AGE, '48h');
+
+  const plan = buildDnaRadarPlan({
+    primaryNiche: 'Filmmaking & Lighting',
+    targetLanguage: 'English',
+  });
+  const emptyChain: Record<string, any> = {
+    select: () => emptyChain,
+    overlaps: () => emptyChain,
+    in: () => emptyChain,
+    or: () => emptyChain,
+    not: () => emptyChain,
+    eq: () => emptyChain,
+    gte: () => emptyChain,
+    order: () => emptyChain,
+    range: async () => ({ data: [], error: null }),
+    limit: async () => ({ data: [], error: null }),
+    maybeSingle: async () => ({ data: null, error: null }),
+    upsert: async () => ({ data: null, error: null }),
+  };
+  const mockSupabase = { from: () => emptyChain } as any;
+
+  const seenPaths: string[] = [];
+  const env = {
+    RADAR_MAX_AUTO_SCOUT_CALLS_PER_NICHE_DAY: '2',
+    RADAR_MAX_GLOBAL_AUTO_SCOUT_CALLS_PER_DAY: '4',
+  };
+
+  // Auto-replenish + lowPool MUST keep cache_max_age=48h (never bypass ScrapeCreators cache on auto waves)
+  const autoRes = await executeHybridRadarScout({
+    plan,
+    scope: 'my_niche',
+    mode: 'cold_wave',
+    autoReplenish: true,
+    lowPool: true,
+    maxApiCalls: 2,
+    deps: {
+      supabase: mockSupabase,
+      env,
+      skipR2Mirror: true,
+      skipVisionClassification: true,
+      scrapeJsonImpl: async (pathAndQuery: string) => {
+        seenPaths.push(pathAndQuery);
+        return { reels: [], profiles: [] };
+      },
+    },
+  });
+
+  assert.ok(autoRes.apiCallsMade > 0 && autoRes.apiCallsMade <= 2);
+  assert.ok(seenPaths.length > 0);
+  for (const p of seenPaths) {
+    if (p.includes('/v1/instagram/search/profiles')) {
+      assert.ok(p.includes('cache_max_age=7d'), `Expected cache_max_age=7d on profile search: ${p}`);
+    } else {
+      assert.ok(p.includes('cache_max_age=48h'), `Expected cache_max_age=48h on auto wave call: ${p}`);
+    }
+  }
+
+  // Daily per-niche budget (2/2) is now exhausted -> next automatic call is blocked with 0 credits burned
+  const budgetAfter = getDailyAutoScoutBudgetStatus(plan, Date.now(), env);
+  assert.equal(budgetAfter.exhausted, true);
+  assert.equal(budgetAfter.nicheUsed, 2);
+
+  const blockedRes = await executeHybridRadarScout({
+    plan,
+    scope: 'my_niche',
+    mode: 'cold_wave',
+    autoReplenish: true,
+    deps: {
+      supabase: mockSupabase,
+      env,
+      skipR2Mirror: true,
+      scrapeJsonImpl: async () => {
+        throw new Error('Daily auto-scout budget cap must block further automatic calls');
+      },
+    },
+  });
+  assert.equal(blockedRes.cooldownBlocked, true);
+  assert.equal(blockedRes.apiCallsMade, 0);
+
+  // Explicit manual user pull still works even when auto-scout budget cap is reached
+  const manualPaths: string[] = [];
+  const manualRes = await executeHybridRadarScout({
+    plan,
+    scope: 'my_niche',
+    mode: 'cold_wave',
+    explicitPull: true,
+    maxApiCalls: 1,
+    deps: {
+      supabase: mockSupabase,
+      env,
+      skipR2Mirror: true,
+      skipVisionClassification: true,
+      scrapeJsonImpl: async (pathAndQuery: string) => {
+        manualPaths.push(pathAndQuery);
+        return { reels: [], profiles: [] };
+      },
+    },
+  });
+  assert.equal(manualRes.cooldownBlocked, false);
+  assert.equal(manualRes.apiCallsMade, 1);
+  assert.ok(!manualPaths[0].includes('cache_max_age='), 'Explicit manual pull may omit cache_max_age');
+});
+

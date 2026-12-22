@@ -151,6 +151,14 @@ import {
   ScrapeCreatorsNotConfiguredError,
   syncScrapeCreatorsKeysFromDoppler,
 } from '../../server/scrapeCreatorsPool.ts';
+import {
+  AllIgProvidersExhaustedError,
+  getProviderHealthSnapshot,
+  getProviderHealthSnapshotWithBalances,
+  hasAnyIgProviderKey,
+  refreshIgProviderKeysFromDoppler,
+  resetProviderCircuitBreakers,
+} from '../../server/services/igProviders/index.ts';
 
 import { setBoundedMapEntry } from '../utils/boundedMap.ts';
 import { handleReelDownloadRequest } from '../../server/reelDownloadService.ts';
@@ -377,6 +385,15 @@ function classifyReelsRouteError(err: unknown): {
       rateLimited: true,
     };
   }
+  if (err instanceof AllIgProvidersExhaustedError) {
+    return {
+      status: 402,
+      error: err.message,
+      code: err.code,
+      keyExhausted: true,
+      rateLimited: false,
+    };
+  }
   if (err instanceof AllScrapeCreatorsKeysExhaustedError) {
     return {
       status: 402,
@@ -522,11 +539,15 @@ export function createReelsFeedRouter(routerOpts?: {
             loaded_count: doppler.loadedCount,
           },
           scrapeCreatorsTelemetry: getScrapeCreatorsTelemetrySnapshot(),
+          igProviders: getProviderHealthSnapshot(),
         });
       } catch (err) {
         const r2Cfg = getR2Config();
         const doppler = getDopplerStatus();
         const pool = getScrapeCreatorsPoolSummary();
+        const igSnap = getProviderHealthSnapshot();
+        const igConfigured = igSnap.providers.some((p) => p.configured);
+        const igHealthy = igSnap.providers.some((p) => p.configured && p.state === 'healthy');
         return res.json({
           supabaseOk: false,
           r2Ok: false,
@@ -534,10 +555,12 @@ export function createReelsFeedRouter(routerOpts?: {
           r2Bucket: r2Cfg.bucketName,
           r2Error: err instanceof Error ? err.message : 'Health check failed.',
           r2Configured: r2Cfg.configured,
-          scrapeCreatorsConfigured: hasAnyScrapeCreatorsKey(),
+          scrapeCreatorsConfigured: igConfigured || hasAnyScrapeCreatorsKey(),
           scrapeCreatorsOk:
-            pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0),
+            igHealthy ||
+            (pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0)),
           scrapeCreatorsPool: pool,
+          igProviders: igSnap,
           doppler: {
             status: doppler.status,
             loaded_count: doppler.loadedCount,
@@ -565,6 +588,9 @@ export function createReelsFeedRouter(routerOpts?: {
           force: true,
           resetExhausted,
         });
+        await refreshIgProviderKeysFromDoppler().catch(() => {
+          resetProviderCircuitBreakers();
+        });
         return res.json({
           ok: true,
           syncedFromDoppler: result.syncedFromDoppler,
@@ -585,6 +611,7 @@ export function createReelsFeedRouter(routerOpts?: {
             result.summary.totalKeys > 0 &&
             (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0),
           scrapeCreatorsPool: result.summary,
+          igProviders: getProviderHealthSnapshot(),
         });
       } catch (err) {
         const pool = getScrapeCreatorsPoolSummary();
@@ -601,6 +628,30 @@ export function createReelsFeedRouter(routerOpts?: {
           matchedEnvVarNames: pool.matchedEnvVarNames,
           dopplerSync: pool.dopplerSync,
           scrapeCreatorsPool: pool,
+        });
+      }
+    }
+  );
+
+  /**
+   * GET /api/system/ig-providers/health
+   * Admin readout for unified Instagram provider router (ShortVidAPI + Herascrape + ScrapeCreators).
+   * Supports `?includeBalance=1` to include live $0 Herascrape balance lookup.
+   */
+  router.get(
+    '/api/system/ig-providers/health',
+    requireVerifiedAdmin,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const includeBalance = String(req.query?.includeBalance ?? '') === '1';
+        const snapshot = includeBalance
+          ? await getProviderHealthSnapshotWithBalances()
+          : getProviderHealthSnapshot();
+        return res.json({ ok: true, ...snapshot });
+      } catch (err) {
+        return res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to inspect IG provider health.',
         });
       }
     }
@@ -720,12 +771,16 @@ export function createReelsFeedRouter(routerOpts?: {
     await ensureScrapeCreatorsPoolSynced();
     const supabaseCfg = getSupabaseConfig();
     const r2Cfg = getR2Config();
-    const scrapeConfigured = hasAnyScrapeCreatorsKey();
+    const igSnap = getProviderHealthSnapshot();
+    const igConfigured = igSnap.providers.some((p) => p.configured);
+    const igHealthy = igSnap.providers.some((p) => p.configured && p.state === 'healthy');
+    const scrapeConfigured = igConfigured || hasAnyScrapeCreatorsKey();
     const pool = getScrapeCreatorsPoolSummary();
+    const scHealthy = pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0);
     return res.json({
       supabaseConfigured: supabaseCfg.configured,
       scrapeCreatorsConfigured: scrapeConfigured,
-      scrapeCreatorsOk: pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0),
+      scrapeCreatorsOk: igHealthy || scHealthy,
       totalKeys: pool.totalKeys,
       activeKeys: pool.activeKeys,
       exhaustedKeys: pool.exhaustedKeys,
@@ -736,11 +791,12 @@ export function createReelsFeedRouter(routerOpts?: {
       matchedEnvVarNames: pool.matchedEnvVarNames,
       dopplerSync: pool.dopplerSync,
       scrapeCreatorsPool: pool,
+      igProviders: igSnap,
       r2Configured: r2Cfg.configured,
       ready:
         supabaseCfg.configured &&
         scrapeConfigured &&
-        pool.activeKeys > 0 &&
+        (igHealthy || pool.activeKeys > 0) &&
         r2Cfg.configured,
     });
   });
@@ -1226,10 +1282,14 @@ export function createReelsFeedRouter(routerOpts?: {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (
           (effectiveAllowLiveScout || effectiveAllowColdStartScout) &&
+          !hasAnyIgProviderKey() &&
           !hasAnyScrapeCreatorsKey() &&
           resolveDopplerToken(process.env as Record<string, string | undefined>)
         ) {
-          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+          await Promise.allSettled([
+            ensureScrapeCreatorsPoolSynced(),
+            refreshIgProviderKeysFromDoppler(),
+          ]);
         }
 
         const scope = resolveScopeFromBody(body);
@@ -1827,8 +1887,11 @@ export function createReelsFeedRouter(routerOpts?: {
 
         if (!isFreeSearchRestricted && isFreshPull) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
-        } else if (!effectiveLocalOnly && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
-          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+        } else if (!effectiveLocalOnly && !hasAnyIgProviderKey() && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+          await Promise.allSettled([
+            ensureScrapeCreatorsPoolSynced(),
+            refreshIgProviderKeysFromDoppler(),
+          ]);
         }
 
         const result = await runUniversalReelSearch({
@@ -2140,10 +2203,14 @@ export function createReelsFeedRouter(routerOpts?: {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (
           effectiveLoadMoreAllowLiveScout &&
+          !hasAnyIgProviderKey() &&
           !hasAnyScrapeCreatorsKey() &&
           process.env.DOPPLER_TOKEN
         ) {
-          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+          await Promise.allSettled([
+            ensureScrapeCreatorsPoolSynced(),
+            refreshIgProviderKeysFromDoppler(),
+          ]);
         }
 
         // Route discovery VideoRadar (`tab === 'all'` without explicit channel filter) through V2 ranker
@@ -2493,8 +2560,11 @@ export function createReelsFeedRouter(routerOpts?: {
 
         if (isFreshPull || isForceFresh) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
-        } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
-          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+        } else if (!hasAnyIgProviderKey() && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+          await Promise.allSettled([
+            ensureScrapeCreatorsPoolSynced(),
+            refreshIgProviderKeysFromDoppler(),
+          ]);
         }
 
         const scope = resolveScopeFromBody(body);

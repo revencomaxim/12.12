@@ -3,20 +3,24 @@
  *
  * Design rules (Sprint CP-SYNC):
  * 1. Per-request HTTP timeout: 30_000ms.
- * 2. Exactly 1 automatic backoff retry ONLY on transient 500/502/503 or network/abort errors.
- *    NEVER retries 401, 402, or 404.
+ * 2. Exactly 1 automatic backoff retry ONLY on transient HTTP 500/502/503.
+ *    NEVER retries 401, 402, 404, or timeouts/aborts (prevents 60s stalls & wasted credits).
  * 3. Fetches `GET /v1/instagram/profile?handle=...&trim=true`,
  *    `GET /v1/instagram/user/reels?handle=...&require_play_counts=true&trim=true`, and
- *    `GET /v2/instagram/user/posts?handle=...` in PARALLEL via `Promise.allSettled` so partial
- *    upstream hiccups still succeed cleanly.
- * 4. Supports `cache_max_age=6h` on non-forced syncs; omits `cache_max_age` on `forceRefresh`.
- *    (Note: `trim=true` is strictly scoped to Channel Pulse profile/reels endpoints, NEVER `/v1/instagram/post`.)
+ *    `GET /v2/instagram/user/posts?handle=...&trim=true` in PARALLEL via `Promise.allSettled`
+ *    so partial upstream hiccups still succeed cleanly.
+ * 4. Checks our 6h Supabase/memory snapshot cache FIRST on non-forced syncs (0 ScrapeCreators calls),
+ *    and sends `cache_max_age=1d` to ScrapeCreators on cache-eligible live fetches; omits
+ *    `cache_max_age` ONLY on explicit `forceRefresh`. Never sends `download_media=true`.
+ *    (Note: `trim=true` is strictly scoped to Channel Pulse profile/reels/posts endpoints, NEVER `/v1/instagram/post`.)
  * 5. Never blocks on `/v2/instagram/media/transcript`, MP4-to-R2 mirroring, or slow AI calibration.
- * 6. Deduplicates concurrent in-flight syncs for the same handle with `try/finally` cleanup.
+ * 6. Deduplicates concurrent in-flight syncs for the same handle with 60s TTL & `try/finally` cleanup.
  * 7. Distinguishes failure causes cleanly: `PROFILE_PRIVATE_OR_NOT_FOUND` (404),
  *    `SC_KEYS_EXHAUSTED` (402/exhausted pool), and `CHANNEL_SYNC_TIMEOUT` (504/abort).
  */
 
+import { isStudioSyncBackendConfigured } from '../src/db/index.ts';
+import { getStudioRecordPayload, upsertStudioRecord } from '../src/db/studioSyncRepo.ts';
 import {
   mergeChannelPulseMediaSources,
   sanitizeInstagramHandleInput,
@@ -28,10 +32,28 @@ import {
   getScrapeCreatorsKeyPool,
   hasAnyScrapeCreatorsKey,
 } from './scrapeCreatorsPool.ts';
+import {
+  AllIgProvidersExhaustedError,
+  IgProviderError,
+  createSupabaseCreatorPkHooks,
+  getInstagramProviderRouter,
+  hasAnyIgProviderKey,
+  hasNonScIgProviderConfigured,
+  isNumericPkString,
+  normalizedProfileToLegacyPayload,
+  normalizedReelToLegacyRawItem,
+  seedHeraScrapeUserIdCache,
+  type IgProviderCallOptions,
+} from './services/igProviders/index.ts';
+import { getSupabaseAdminClient } from '../src/services/reelsDatabaseService.ts';
 
 export const CHANNEL_PULSE_SC_TIMEOUT_MS = 30_000;
-export const CHANNEL_PULSE_CACHE_MAX_AGE = '6h';
+export const CHANNEL_PULSE_CACHE_MAX_AGE = '1d';
+export const CHANNEL_PULSE_LOCAL_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+export const CHANNEL_PULSE_LOCK_TTL_MS = 60_000;
 export const CHANNEL_PULSE_RETRY_DELAY_MS = 450;
+const CHANNEL_PULSE_CACHE_COLLECTION = 'instagram_pulse_cache';
+const MAX_CHANNEL_PULSE_CACHE_ENTRIES = 200;
 
 export type ChannelPulseSyncErrorCode =
   | 'INVALID_HANDLE'
@@ -64,6 +86,7 @@ export interface ChannelPulseProfileResult {
   recentPosts: MergedChannelPulsePost[];
   partialWarnings: string[];
   sourcesSucceeded: Array<'profile' | 'reels' | 'posts'>;
+  cacheHit?: boolean;
 }
 
 export interface ChannelPulseFetchDeps {
@@ -73,6 +96,16 @@ export interface ChannelPulseFetchDeps {
   retryDelayMs?: number;
   /** Disable module-level in-flight deduplication when running isolated tests. */
   disableInFlightLock?: boolean;
+  /** Optional clock override for TTL tests. */
+  nowMs?: () => number;
+  /** Optional bucket UID for 6h Supabase/memory cache lookup on non-forced syncs. */
+  cacheBucketUid?: string;
+  /** Override cache reader/writer for isolated unit tests. */
+  readCache?: (bucketUid: string, handle: string) => Promise<ChannelPulseProfileResult | null>;
+  writeCache?: (bucketUid: string, handle: string, result: ChannelPulseProfileResult) => Promise<void>;
+  /** Optional env & fetch overrides for provider router tests. */
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
 }
 
 interface EndpointCallOutcome {
@@ -84,7 +117,130 @@ interface EndpointCallOutcome {
   errorMessage?: string;
 }
 
-const inFlightChannelSyncs = new Map<string, Promise<ChannelPulseProfileResult>>();
+interface InFlightChannelSyncEntry {
+  promise: Promise<ChannelPulseProfileResult>;
+  startedAt: number;
+}
+
+const inFlightChannelSyncs = new Map<string, InFlightChannelSyncEntry>();
+const channelPulseCacheMemory = new Map<string, { result: ChannelPulseProfileResult; cachedAtMs: number }>();
+
+function makeCacheKey(bucketUid: string, handle: string): string {
+  return `${bucketUid || 'default'}::${handle.toLowerCase()}`;
+}
+
+function setChannelPulseMemoryCache(key: string, result: ChannelPulseProfileResult, cachedAtMs: number): void {
+  if (channelPulseCacheMemory.has(key)) {
+    channelPulseCacheMemory.delete(key);
+  }
+  channelPulseCacheMemory.set(key, { result, cachedAtMs });
+  while (channelPulseCacheMemory.size > MAX_CHANNEL_PULSE_CACHE_ENTRIES) {
+    const oldest = channelPulseCacheMemory.keys().next().value;
+    if (oldest === undefined) break;
+    channelPulseCacheMemory.delete(oldest);
+  }
+}
+
+export async function readCachedChannelPulseSnapshot(
+  bucketUid: string,
+  rawHandle: string,
+  nowMs = Date.now(),
+  ttlMs = CHANNEL_PULSE_LOCAL_CACHE_TTL_MS
+): Promise<ChannelPulseProfileResult | null> {
+  const sanitized = sanitizeInstagramHandleInput(rawHandle);
+  if (!sanitized.ok) return null;
+  const handle = sanitized.handle;
+  const key = makeCacheKey(bucketUid, handle);
+
+  const inMem = channelPulseCacheMemory.get(key);
+  if (inMem && nowMs - inMem.cachedAtMs < ttlMs && inMem.result.recentPosts.length > 0) {
+    return { ...inMem.result, cacheHit: true };
+  }
+
+  if (
+    bucketUid &&
+    bucketUid !== '__public_ig_metrics__' &&
+    isStudioSyncBackendConfigured()
+  ) {
+    try {
+      const stored = (await getStudioRecordPayload(
+        bucketUid,
+        CHANNEL_PULSE_CACHE_COLLECTION,
+        handle
+      )) as (ChannelPulseProfileResult & { cachedAtMs?: number }) | null;
+      const fetchedAtMs = stored?.cachedAtMs || (stored?.fetchedAt ? Date.parse(stored.fetchedAt) : 0);
+      if (
+        stored &&
+        Array.isArray(stored.recentPosts) &&
+        stored.recentPosts.length > 0 &&
+        Number.isFinite(fetchedAtMs) &&
+        fetchedAtMs > 0 &&
+        nowMs - fetchedAtMs < ttlMs
+      ) {
+        const cleanResult: ChannelPulseProfileResult = {
+          username: stored.username,
+          fullName: stored.fullName,
+          profileUrl: stored.profileUrl,
+          followersCount: stored.followersCount,
+          postsCount: stored.postsCount,
+          rawProfilePicUrl: stored.rawProfilePicUrl || '',
+          isPrivate: Boolean(stored.isPrivate),
+          fetchedAt: stored.fetchedAt,
+          recentPosts: stored.recentPosts,
+          partialWarnings: Array.isArray(stored.partialWarnings) ? stored.partialWarnings : [],
+          sourcesSucceeded: Array.isArray(stored.sourcesSucceeded) ? stored.sourcesSucceeded : [],
+          cacheHit: true,
+        };
+        setChannelPulseMemoryCache(key, cleanResult, fetchedAtMs);
+        return cleanResult;
+      }
+    } catch {
+      // Non-fatal: fall through to live ScrapeCreators sync
+    }
+  }
+
+  return null;
+}
+
+export async function writeCachedChannelPulseSnapshot(
+  bucketUid: string,
+  rawHandle: string,
+  result: ChannelPulseProfileResult,
+  nowMs = Date.now()
+): Promise<void> {
+  const sanitized = sanitizeInstagramHandleInput(rawHandle);
+  if (!sanitized.ok || !result || result.recentPosts.length === 0) return;
+  const handle = sanitized.handle;
+  const key = makeCacheKey(bucketUid, handle);
+  const storedPayload: ChannelPulseProfileResult & { cachedAtMs: number; updatedAt: string } = {
+    ...result,
+    cacheHit: false,
+    cachedAtMs: nowMs,
+    updatedAt: new Date(nowMs).toISOString(),
+  };
+  setChannelPulseMemoryCache(key, { ...result, cacheHit: false }, nowMs);
+
+  if (
+    bucketUid &&
+    bucketUid !== '__public_ig_metrics__' &&
+    isStudioSyncBackendConfigured()
+  ) {
+    try {
+      await upsertStudioRecord(
+        bucketUid,
+        CHANNEL_PULSE_CACHE_COLLECTION,
+        handle,
+        storedPayload as unknown as Record<string, unknown>
+      );
+    } catch {
+      // Non-fatal: in-memory cache remains warm
+    }
+  }
+}
+
+export function __clearChannelPulseCacheForTests(): void {
+  channelPulseCacheMemory.clear();
+}
 
 function isTransientRetryableStatus(status: number): boolean {
   return status === 500 || status === 502 || status === 503;
@@ -215,10 +371,7 @@ async function callScEndpointWithOneTransientRetry(
         };
       }
       const isTimeoutOrNet = isAbortOrNetworkError(err);
-      if (isTimeoutOrNet && attempt < maxAttempts) {
-        await sleepMs(retryDelay);
-        continue;
-      }
+      // NEVER retry timeouts/aborts (prevents 60s stalls and double ScrapeCreators credit burn)
       return {
         endpoint,
         ok: false,
@@ -340,7 +493,7 @@ export function buildChannelPulseScPaths(
   return {
     profilePath: `/v1/instagram/profile?handle=${encoded}&trim=true${cacheParam}`,
     reelsPath: `/v1/instagram/user/reels?handle=${encoded}&require_play_counts=true&trim=true${cacheParam}`,
-    postsPath: `/v2/instagram/user/posts?handle=${encoded}${cacheParam}`,
+    postsPath: `/v2/instagram/user/posts?handle=${encoded}&trim=true${cacheParam}`,
   };
 }
 
@@ -359,45 +512,185 @@ export async function fetchChannelPulseFast(
   }
   const handle = sanitized.handle;
   const forceRefresh = Boolean(options?.forceRefresh);
+  const nowMsFn = deps?.nowMs ?? Date.now;
   const lockKey = `${handle}:${forceRefresh ? 'live' : 'cached'}`;
+
+  // 0-credit local Supabase/memory cache check on standard (non-forced) syncs
+  if (!forceRefresh && (deps?.cacheBucketUid || deps?.readCache)) {
+    const reader = deps?.readCache ?? ((b, h) => readCachedChannelPulseSnapshot(b, h, nowMsFn()));
+    const cached = await reader(deps?.cacheBucketUid || '', handle);
+    if (cached && cached.recentPosts.length > 0) {
+      return { ...cached, cacheHit: true };
+    }
+  }
 
   if (!deps?.disableInFlightLock) {
     const existing = inFlightChannelSyncs.get(lockKey);
-    if (existing) return existing;
+    if (existing && nowMsFn() - existing.startedAt < CHANNEL_PULSE_LOCK_TTL_MS) {
+      return existing.promise;
+    }
+    if (existing) {
+      inFlightChannelSyncs.delete(lockKey);
+    }
   }
 
-  const execute = async (): Promise<ChannelPulseProfileResult> => {
-    const { profilePath, reelsPath, postsPath } = buildChannelPulseScPaths(handle, {
-      forceRefresh,
-    });
-
-    const settled = await Promise.allSettled([
-      callScEndpointWithOneTransientRetry('profile', profilePath, deps),
-      callScEndpointWithOneTransientRetry('reels', reelsPath, deps),
-      callScEndpointWithOneTransientRetry('posts', postsPath, deps),
-    ]);
-
-    const outcomes: EndpointCallOutcome[] = settled.map((s, idx) => {
-      const endpoint = (['profile', 'reels', 'posts'] as const)[idx];
-      if (s.status === 'fulfilled') return s.value;
+  const mapRouterErrorToOutcome = (
+    endpoint: 'profile' | 'reels' | 'posts',
+    err: unknown
+  ): EndpointCallOutcome => {
+    if (err instanceof AllIgProvidersExhaustedError) {
       return {
         endpoint,
         ok: false,
-        status: 502,
+        status: 402,
         data: null,
-        errorCode: 'UPSTREAM_ERROR',
-        errorMessage: s.reason instanceof Error ? s.reason.message : String(s.reason),
+        errorCode: 'SC_KEYS_EXHAUSTED',
+        errorMessage: err.message,
       };
-    });
+    }
+    if (err instanceof IgProviderError) {
+      if (err.code === 'NOT_FOUND_OR_PRIVATE') {
+        return {
+          endpoint,
+          ok: false,
+          status: 404,
+          data: null,
+          errorCode: 'PROFILE_PRIVATE_OR_NOT_FOUND',
+          errorMessage: err.message,
+        };
+      }
+      if (err.code === 'CREDIT_EXHAUSTED') {
+        return {
+          endpoint,
+          ok: false,
+          status: 402,
+          data: null,
+          errorCode: 'SC_KEYS_EXHAUSTED',
+          errorMessage: err.message,
+        };
+      }
+      const isTimeout = err.statusCode === 504 || isAbortOrNetworkError(err);
+      return {
+        endpoint,
+        ok: false,
+        status: err.statusCode || 502,
+        data: null,
+        errorCode: isTimeout ? 'CHANNEL_SYNC_TIMEOUT' : 'UPSTREAM_ERROR',
+        errorMessage: err.message,
+      };
+    }
+    const isTimeoutOrNet = isAbortOrNetworkError(err);
+    return {
+      endpoint,
+      ok: false,
+      status: isTimeoutOrNet ? 504 : 502,
+      data: null,
+      errorCode: isTimeoutOrNet ? 'CHANNEL_SYNC_TIMEOUT' : 'UPSTREAM_ERROR',
+      errorMessage: err instanceof Error ? err.message : String(err),
+    };
+  };
 
-    const profileOut = outcomes[0];
-    const reelsOut = outcomes[1];
-    const postsOut = outcomes[2];
+  const execute = async (): Promise<ChannelPulseProfileResult> => {
+    let profileOut: EndpointCallOutcome;
+    let reelsOut: EndpointCallOutcome;
+    let postsOut: EndpointCallOutcome;
+    let usedUnifiedRouter = false;
 
+    if (!deps?.fetchScPath && hasNonScIgProviderConfigured(deps?.env)) {
+      usedUnifiedRouter = true;
+      const router = getInstagramProviderRouter();
+      let pkHooks: Pick<IgProviderCallOptions, 'lookupCreatorUserId' | 'persistCreatorUserId'> = {};
+      try {
+        const supabase = getSupabaseAdminClient(deps?.env);
+        pkHooks = createSupabaseCreatorPkHooks(supabase);
+      } catch {
+        // Non-fatal: in-memory LRU cache still works
+      }
+      const callOpts: IgProviderCallOptions = {
+        timeoutMs: CHANNEL_PULSE_SC_TIMEOUT_MS,
+        env: deps?.env,
+        fetchImpl: deps?.fetchImpl,
+        ...pkHooks,
+      };
+
+      const [profileSettled, reelsSettled] = await Promise.allSettled([
+        router.getProfile(handle, callOpts),
+        router.getUserReels(handle, null, callOpts),
+      ]);
+
+      if (profileSettled.status === 'fulfilled') {
+        const p = profileSettled.value;
+        if (p.username && isNumericPkString(p.userId)) {
+          seedHeraScrapeUserIdCache(p.username, p.userId);
+        }
+        profileOut = {
+          endpoint: 'profile',
+          ok: true,
+          status: 200,
+          data: normalizedProfileToLegacyPayload(p),
+        };
+      } else {
+        profileOut = mapRouterErrorToOutcome('profile', profileSettled.reason);
+      }
+
+      if (reelsSettled.status === 'fulfilled') {
+        const page = reelsSettled.value;
+        reelsOut = {
+          endpoint: 'reels',
+          ok: true,
+          status: 200,
+          data: {
+            items: page.items.map(normalizedReelToLegacyRawItem),
+            next_cursor: page.nextCursor,
+            has_more: page.hasMore,
+          },
+        };
+      } else {
+        reelsOut = mapRouterErrorToOutcome('reels', reelsSettled.reason);
+      }
+
+      postsOut = {
+        endpoint: 'posts',
+        ok: false,
+        status: 204,
+        data: null,
+      };
+    } else {
+      const { profilePath, reelsPath, postsPath } = buildChannelPulseScPaths(handle, {
+        forceRefresh,
+      });
+
+      const settled = await Promise.allSettled([
+        callScEndpointWithOneTransientRetry('profile', profilePath, deps),
+        callScEndpointWithOneTransientRetry('reels', reelsPath, deps),
+        callScEndpointWithOneTransientRetry('posts', postsPath, deps),
+      ]);
+
+      const outcomes: EndpointCallOutcome[] = settled.map((s, idx) => {
+        const endpoint = (['profile', 'reels', 'posts'] as const)[idx];
+        if (s.status === 'fulfilled') return s.value;
+        return {
+          endpoint,
+          ok: false,
+          status: 502,
+          data: null,
+          errorCode: 'UPSTREAM_ERROR',
+          errorMessage: s.reason instanceof Error ? s.reason.message : String(s.reason),
+        };
+      });
+
+      profileOut = outcomes[0];
+      reelsOut = outcomes[1];
+      postsOut = outcomes[2];
+    }
+
+    const activeOutcomes = usedUnifiedRouter
+      ? [profileOut, reelsOut]
+      : [profileOut, reelsOut, postsOut];
     const partialWarnings: string[] = [];
     const sourcesSucceeded: Array<'profile' | 'reels' | 'posts'> = [];
 
-    for (const o of outcomes) {
+    for (const o of activeOutcomes) {
       if (o.ok) {
         sourcesSucceeded.push(o.endpoint);
       } else {
@@ -430,7 +723,7 @@ export async function fetchChannelPulseFast(
 
     // If NO endpoint succeeded OR we got 0 profile info and 0 media, classify exact root cause
     if (sourcesSucceeded.length === 0 || (!userObj && mergedPosts.length === 0)) {
-      const hasExhausted = outcomes.some((o) => o.errorCode === 'SC_KEYS_EXHAUSTED');
+      const hasExhausted = activeOutcomes.some((o) => o.errorCode === 'SC_KEYS_EXHAUSTED');
       if (hasExhausted) {
         throw new ChannelPulseSyncError(
           'SC_KEYS_EXHAUSTED',
@@ -439,14 +732,17 @@ export async function fetchChannelPulseFast(
         );
       }
       const profileNotFound = profileOut.errorCode === 'PROFILE_PRIVATE_OR_NOT_FOUND';
-      if (profileNotFound || outcomes.every((o) => o.errorCode === 'PROFILE_PRIVATE_OR_NOT_FOUND')) {
+      if (
+        profileNotFound ||
+        activeOutcomes.every((o) => o.errorCode === 'PROFILE_PRIVATE_OR_NOT_FOUND')
+      ) {
         throw new ChannelPulseSyncError(
           'PROFILE_PRIVATE_OR_NOT_FOUND',
           404,
           `Could not find public Instagram profile "@${handle}".`
         );
       }
-      const hasTimeout = outcomes.some((o) => o.errorCode === 'CHANNEL_SYNC_TIMEOUT');
+      const hasTimeout = activeOutcomes.some((o) => o.errorCode === 'CHANNEL_SYNC_TIMEOUT');
       if (hasTimeout) {
         throw new ChannelPulseSyncError(
           'CHANNEL_SYNC_TIMEOUT',
@@ -478,7 +774,7 @@ export async function fetchChannelPulseFast(
     const followersCount = extractFollowersCount(userObj);
     const postsCount = extractPostsCount(userObj, mergedPosts.length);
 
-    return {
+    const result: ChannelPulseProfileResult = {
       username: resolvedUsername,
       fullName,
       profileUrl: `https://www.instagram.com/${encodeURIComponent(resolvedUsername)}/`,
@@ -486,26 +782,42 @@ export async function fetchChannelPulseFast(
       postsCount,
       rawProfilePicUrl,
       isPrivate,
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: new Date(nowMsFn()).toISOString(),
       recentPosts: mergedPosts,
       partialWarnings,
       sourcesSucceeded,
+      cacheHit: false,
     };
+
+    if ((deps?.cacheBucketUid || deps?.writeCache) && mergedPosts.length > 0) {
+      const writer =
+        deps?.writeCache ?? ((b, h, r) => writeCachedChannelPulseSnapshot(b, h, r, nowMsFn()));
+      await writer(deps?.cacheBucketUid || '', handle, result).catch(() => undefined);
+    }
+
+    return result;
   };
 
   if (deps?.disableInFlightLock) {
     return execute();
   }
 
+  const entry: InFlightChannelSyncEntry = {
+    promise: null as unknown as Promise<ChannelPulseProfileResult>,
+    startedAt: nowMsFn(),
+  };
   const promise = execute().finally(() => {
-    inFlightChannelSyncs.delete(lockKey);
+    if (inFlightChannelSyncs.get(lockKey) === entry) {
+      inFlightChannelSyncs.delete(lockKey);
+    }
   });
-  inFlightChannelSyncs.set(lockKey, promise);
+  entry.promise = promise;
+  inFlightChannelSyncs.set(lockKey, entry);
   return promise;
 }
 
 export function isChannelPulseScrapeCreatorsAvailable(): boolean {
-  return hasAnyScrapeCreatorsKey();
+  return hasAnyIgProviderKey() || hasAnyScrapeCreatorsKey();
 }
 
 export function __getActiveChannelPulseLockCountForTests(): number {

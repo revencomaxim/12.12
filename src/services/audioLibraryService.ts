@@ -304,11 +304,17 @@ export interface ResolvedAudioStreamSource {
 }
 
 function isScrapeCreators503Error(err: unknown): boolean {
+  if (err && typeof err === 'object' && (err as { name?: string }).name === 'AllIgProvidersExhaustedError') {
+    return false;
+  }
   const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
   return msg.includes('(503)') || msg.includes('http 503') || msg.includes(' 503');
 }
 
 function isScrapeCreatorsTimeoutError(err: unknown): boolean {
+  if (err && typeof err === 'object' && (err as { name?: string }).name === 'AllIgProvidersExhaustedError') {
+    return false;
+  }
   if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
     return true;
   }
@@ -317,6 +323,9 @@ function isScrapeCreatorsTimeoutError(err: unknown): boolean {
 }
 
 function isScrapeCreatorsSoftEmptyOr404Error(err: unknown): boolean {
+  if (err && typeof err === 'object' && (err as { name?: string }).name === 'AllIgProvidersExhaustedError') {
+    return false;
+  }
   const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
   return (
     msg.includes('(404)') ||

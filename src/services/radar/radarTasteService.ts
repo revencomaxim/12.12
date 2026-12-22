@@ -841,6 +841,7 @@ function extractNormalizedClusters(reel: ReelTasteMetadataInput): string[] {
 
   for (const raw of sources) {
     if (typeof raw !== 'string') continue;
+    if (raw.trim().startsWith('@')) continue;
     const topics = splitCompoundClusterToAtomicTopics(raw, effectiveHandle);
     for (const cleaned of topics) {
       if (suppressFitnessClusters && /\b(fitness|gym|workout|weightlifting|lifting|bodybuilding|strength)\b/i.test(cleaned)) {

@@ -260,6 +260,8 @@ export function computePulseWindowMetrics(
   totalLikes: number;
   totalComments: number;
   avgEngagementRate: number;
+  engagementRateDisplay: string;
+  engagementAnomalous: boolean;
 } {
   const filteredPosts = filterPulsePostsByTimeline(snapshot.recentPosts || [], timelineWindow, nowMs);
   const verifiedPosts = filteredPosts.filter(
@@ -272,6 +274,7 @@ export function computePulseWindowMetrics(
   const totalComments = filteredPosts.reduce((sum, p) => sum + (p.commentCount || 0), 0);
   const safeEng = computeSafeAggregateEngagementRate(filteredPosts, snapshot.followersCount);
   const avgEngagementRate = safeEng.rate ?? 0;
+  const engagementRateDisplay = safeEng.rate !== null ? `${safeEng.rate}%` : '—';
 
   return {
     filteredPosts,
@@ -280,6 +283,8 @@ export function computePulseWindowMetrics(
     totalLikes,
     totalComments,
     avgEngagementRate,
+    engagementRateDisplay,
+    engagementAnomalous: safeEng.anomalous,
   };
 }
 

@@ -389,14 +389,14 @@ test('2. Single-Flight Lock (90s TTL + try/finally release), 15-Minute Cooldown,
   assert.ok(explicitRes.apiCallsMade > 0 && explicitRes.apiCallsMade <= 2, `Expected strict maxApiCalls <= 2, got ${explicitRes.apiCallsMade}`);
 });
 
-test('3. Single-Flight Lock Always Releases on Error & 12h Creator Refresh Cooldown Skips Fresh Creators', async () => {
+test('3. Single-Flight Lock Always Releases on Error & 48h Creator Refresh Cooldown Skips Fresh Creators', async () => {
   const plan = buildDnaRadarPlan({
     primaryNiche: 'Beauty & Skincare',
     targetLanguage: 'English',
   });
   const now = Date.now();
-  const recentIso = new Date(now - 2 * 60 * 60_000).toISOString(); // 2h ago (< 12h cooldown)
-  const staleIso = new Date(now - 18 * 60 * 60_000).toISOString(); // 18h ago (> 12h cooldown)
+  const recentIso = new Date(now - 24 * 60 * 60_000).toISOString(); // 24h ago (< 48h cooldown)
+  const staleIso = new Date(now - 50 * 60 * 60_000).toISOString(); // 50h ago (> 48h cooldown)
 
   const db = createFirewallMockSupabase([], [
     {
@@ -421,8 +421,8 @@ test('3. Single-Flight Lock Always Releases on Error & 12h Creator Refresh Coold
 
   const picked = await selectSnowballCreators(db.client, ['beauty-skincare'], 'en', 5, now);
   const handles = picked.map((p) => p.handle);
-  assert.ok(!handles.includes('recently_refreshed_creator'), 'Creator refreshed <12h ago must be skipped');
-  assert.ok(handles.includes('stale_ready_creator'), 'Stale creator (>12h ago) should be eligible');
+  assert.ok(!handles.includes('recently_refreshed_creator'), 'Creator refreshed <48h ago must be skipped');
+  assert.ok(handles.includes('stale_ready_creator'), 'Stale creator (>48h ago) should be eligible');
 
   // Lock release verification even if scrapeJsonImpl throws unexpectedly
   await executeHybridRadarScout({

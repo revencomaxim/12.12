@@ -19103,16 +19103,26 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
       }
       const handleInput = sanitizedHandle.handle;
       const forceRefresh = Boolean(req.body?.forceRefresh || getActiveAiRouterContext().forceRefresh);
+      const { bucketUid } = await resolveEnrichmentBucket(req);
 
       // Fast parallel ScrapeCreators path (profile + user/reels w/ play_count + user/posts)
-      // — never blocks on transcripts, MP4-to-R2 mirroring, or slow AI calibration.
+      // — checks 6h Supabase/memory cache FIRST on non-forced syncs (0 ScrapeCreators calls),
+      //   and never blocks on transcripts, MP4-to-R2 mirroring, or slow AI calibration.
       let profile: InstagramProfileData | null = null;
+      let cacheHit = false;
       if (isChannelPulseScrapeCreatorsAvailable()) {
         try {
-          const fast = await fetchChannelPulseFast(handleInput, {
-            forceRefresh,
-            maxItems: 30,
-          });
+          const fast = await fetchChannelPulseFast(
+            handleInput,
+            {
+              forceRefresh,
+              maxItems: 30,
+            },
+            {
+              cacheBucketUid: bucketUid,
+            }
+          );
+          cacheHit = Boolean(fast.cacheHit);
           const nowIso = fast.fetchedAt || new Date().toISOString();
           profile = {
             username: fast.username,
@@ -19191,8 +19201,6 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
           }
         }
       }
-
-      const { bucketUid } = await resolveEnrichmentBucket(req);
 
       // Persist real view counts returned by ScrapeCreators / Bright Data in PARALLEL (never sequential await!)
       const postsWithRealViews = profile.recentPosts.filter(
@@ -19891,6 +19899,7 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
         snapshot,
         enrichmentQueuedCount,
         aiPending,
+        cacheHit,
         analysis: {
           executiveSummary: sanitizePulseHypothesisText(String(aiResult?.executiveSummary || '')).slice(0, 900),
           weeklyPatterns: Array.isArray(aiResult?.weeklyPatterns)

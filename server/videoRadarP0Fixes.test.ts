@@ -492,7 +492,7 @@ test('3. Fresh Pull yield guards: clean IG queries, src_handle: prefix, 12h DB c
   // 12h DB last_reels_pulled_at cooldown in Phase 1 snowballing
   const nowMs = Date.now();
   const recentIso = new Date(nowMs - 2 * 3600_000).toISOString();
-  const staleIso = new Date(nowMs - 24 * 3600_000).toISOString();
+  const staleIso = new Date(nowMs - 50 * 3600_000).toISOString();
   const cooldownMock = makeProdSlimMockSupabase({
     globalReels: [
       makeReel(1, { creator_handle: 'fresh_pulled', outlier_score: 9.0 }),

@@ -303,17 +303,18 @@ describe('VideoRadar Language, Anti-Meme, Query Hygiene, Latency & Prefetching',
     assert.deepEqual([...getTargetMarketRegionsForLanguage('German')], [...CORE_GERMAN_CREATOR_REGIONS]);
 
     const excludedDefault = appendUpstreamNegativeExclusions('cinematic storytelling breakdown');
-    assert.ok(excludedDefault.includes('-meme'));
-    assert.ok(excludedDefault.includes('-prank'));
-    assert.ok(excludedDefault.includes('-comedy'));
-    assert.ok(excludedDefault.includes('-bollywood'));
-    assert.ok(excludedDefault.includes('-cricket'));
+    assert.equal(excludedDefault, 'cinematic storytelling breakdown');
+    assert.ok(!excludedDefault.includes('-meme'));
+    assert.ok(!excludedDefault.includes('-prank'));
+    assert.ok(!excludedDefault.includes('-comedy'));
+    assert.ok(!excludedDefault.includes('-bollywood'));
+    assert.ok(!excludedDefault.includes('-cricket'));
 
-    const excludedSkit = appendUpstreamNegativeExclusions('founder skit dialogue', {
-      selectedFormat: 'skit_character',
-    });
-    assert.ok(excludedSkit.includes('-meme'));
-    assert.ok(!excludedSkit.includes('-comedy'), 'skit_character filter should not append -comedy');
+    const strippedOperators = appendUpstreamNegativeExclusions(
+      'founder skit dialogue -meme -bollywood -whatsapp',
+      { selectedFormat: 'skit_character' }
+    );
+    assert.equal(strippedOperators, 'founder skit dialogue');
 
     // Run live Discover batch with German DNA and verify URLs + opaque cursor handling
     clearReelsServiceCachesForTests();
@@ -330,7 +331,10 @@ describe('VideoRadar Language, Anti-Meme, Query Hygiene, Latency & Prefetching',
         (CORE_GERMAN_CREATOR_REGIONS as readonly string[]).includes(region),
         `Expected German target region in DE/AT/CH, got "${region}" for ${url}`
       );
-      assert.ok(q.includes('-meme') && q.includes('-bollywood'), `Expected negative exclusions in query: "${q}"`);
+      assert.ok(
+        !/(?:^|\s)-(?:meme|memes|funny|prank|comedy|bollywood|cricket|status|whatsapp)\b/i.test(q),
+        `Unexpected Google negative operator in IG query: "${q}"`
+      );
 
       return new Response(
         JSON.stringify({

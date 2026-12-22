@@ -4,7 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import { createPartFromUri, Type } from '@google/genai';
-import { scrapeCreatorsFetch } from './scrapeCreatorsPool.ts';
+import { hasAnyScrapeCreatorsKey, scrapeCreatorsFetch } from './scrapeCreatorsPool.ts';
+import {
+  AllIgProvidersExhaustedError,
+  hasNonScIgProviderConfigured,
+  igGetPost,
+  igGetUserReels,
+  IgProviderError,
+  normalizedReelToLegacyRawItem,
+} from './services/igProviders/index.ts';
 import {
   createDailyQuotaMiddleware,
   requireVerifiedUserOrGuest,
@@ -950,31 +958,44 @@ async function fetchInstagramPostWinnerEvidence(rawUrl: string): Promise<{
   let durationSec: number | null = null;
 
   try {
-    const resp = await scrapeCreatorsFetch(
-      `/v1/instagram/post?url=${encodeURIComponent(canonicalUrl)}`,
-      {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        timeoutMs: 12_000,
-      }
-    );
-    if (resp.ok) {
-      const json = (await resp.json().catch(() => null)) as Record<string, unknown> | null;
-      if (json) {
-        const parsed = parseScrapeCreatorsUserReelsPayload({ items: [json] });
-        const first: ParsedScrapeCreatorsReel | undefined = parsed[0];
-        if (first) {
-          title = first.title || '';
-          caption = first.caption || '';
-          thumbnailUrl = buildProxiedInstagramThumbnailUrl(first.thumbSourceUrl);
-          rawVideoUrl = first.videoSourceUrl || null;
-          views = first.views;
-          likes = first.likes;
-          comments = first.comments;
+    if (hasNonScIgProviderConfigured()) {
+      const post = await igGetPost(canonicalUrl, { timeoutMs: 12_000 });
+      const firstLine = (post.caption || '').split(/\r?\n/)[0]?.trim() || '';
+      title = firstLine.slice(0, 140);
+      caption = post.caption || '';
+      thumbnailUrl = buildProxiedInstagramThumbnailUrl(post.thumbnailUrl);
+      rawVideoUrl = post.videoUrl || null;
+      views = post.views;
+      likes = post.likes;
+      comments = post.comments;
+      durationSec = post.durationSec;
+    } else {
+      const resp = await scrapeCreatorsFetch(
+        `/v1/instagram/post?url=${encodeURIComponent(canonicalUrl)}`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          timeoutMs: 12_000,
         }
-        const durationMap = extractDurationMapFromScrapeCreatorsPayload({ items: [json] });
-        if (shortcode && durationMap.has(shortcode)) {
-          durationSec = durationMap.get(shortcode) ?? null;
+      );
+      if (resp.ok) {
+        const json = (await resp.json().catch(() => null)) as Record<string, unknown> | null;
+        if (json) {
+          const parsed = parseScrapeCreatorsUserReelsPayload({ items: [json] });
+          const first: ParsedScrapeCreatorsReel | undefined = parsed[0];
+          if (first) {
+            title = first.title || '';
+            caption = first.caption || '';
+            thumbnailUrl = buildProxiedInstagramThumbnailUrl(first.thumbSourceUrl);
+            rawVideoUrl = first.videoSourceUrl || null;
+            views = first.views;
+            likes = first.likes;
+            comments = first.comments;
+          }
+          const durationMap = extractDurationMapFromScrapeCreatorsPayload({ items: [json] });
+          if (shortcode && durationMap.has(shortcode)) {
+            durationSec = durationMap.get(shortcode) ?? null;
+          }
         }
       }
     }
@@ -982,38 +1003,40 @@ async function fetchInstagramPostWinnerEvidence(rawUrl: string): Promise<{
     // post endpoint optional; try transcript endpoint below
   }
 
-  try {
-    const trResp = await scrapeCreatorsFetch(
-      `/v2/instagram/media/transcript?url=${encodeURIComponent(canonicalUrl)}`,
-      {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        timeoutMs: 10_000,
+  if (hasAnyScrapeCreatorsKey()) {
+    try {
+      const trResp = await scrapeCreatorsFetch(
+        `/v2/instagram/media/transcript?url=${encodeURIComponent(canonicalUrl)}`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          timeoutMs: 10_000,
+        }
+      );
+      if (trResp.ok) {
+        const trJson = (await trResp.json().catch(() => null)) as Record<string, unknown> | null;
+        const candidateText =
+          (typeof trJson?.transcript === 'string' && trJson.transcript) ||
+          (typeof trJson?.text === 'string' && trJson.text) ||
+          (Array.isArray(trJson?.transcripts)
+            ? trJson.transcripts
+                .map((entry) =>
+                  typeof entry === 'string'
+                    ? entry
+                    : entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>).text === 'string'
+                      ? String((entry as Record<string, unknown>).text)
+                      : ''
+                )
+                .filter(Boolean)
+                .join(' ')
+            : '');
+        if (candidateText.trim()) {
+          transcript = candidateText.trim().slice(0, 5000);
+        }
       }
-    );
-    if (trResp.ok) {
-      const trJson = (await trResp.json().catch(() => null)) as Record<string, unknown> | null;
-      const candidateText =
-        (typeof trJson?.transcript === 'string' && trJson.transcript) ||
-        (typeof trJson?.text === 'string' && trJson.text) ||
-        (Array.isArray(trJson?.transcripts)
-          ? trJson.transcripts
-              .map((entry) =>
-                typeof entry === 'string'
-                  ? entry
-                  : entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>).text === 'string'
-                    ? String((entry as Record<string, unknown>).text)
-                    : ''
-              )
-              .filter(Boolean)
-              .join(' ')
-          : '');
-      if (candidateText.trim()) {
-        transcript = candidateText.trim().slice(0, 5000);
-      }
+    } catch {
+      // transcript endpoint optional
     }
-  } catch {
-    // transcript endpoint optional
   }
 
   return {
@@ -1208,50 +1231,83 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
     }
 
     try {
-      const apiPath = `/v1/instagram/user/reels?handle=${encodeURIComponent(cleanHandle)}&require_play_counts=true`;
-      const scResp = await scFetch(apiPath, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        timeoutMs: 18_000,
-      });
-
-      const bodyText = await scResp.text();
       let parsedJson: Record<string, unknown> | null = null;
-      try {
-        parsedJson = bodyText ? (JSON.parse(bodyText) as Record<string, unknown>) : null;
-      } catch {
-        parsedJson = null;
-      }
-
-      if (!scResp.ok) {
-        const failure = classifyInstagramScanFailure({
-          status: scResp.status,
-          bodyText,
-          parsedJson,
-          handle: `@${cleanHandle}`,
+      if (!deps.scrapeFetch && hasNonScIgProviderConfigured()) {
+        try {
+          const page = await igGetUserReels(cleanHandle, null, { timeoutMs: 18_000 });
+          parsedJson = {
+            items: page.items.map(normalizedReelToLegacyRawItem),
+            cursor: page.nextCursor,
+            next_max_id: page.nextCursor,
+          };
+        } catch (providerErr) {
+          if (providerErr instanceof IgProviderError && providerErr.code === 'NOT_FOUND_OR_PRIVATE') {
+            return res.status(200).json(
+              classifyInstagramScanFailure({
+                status: providerErr.statusCode || 404,
+                bodyText: providerErr.message,
+                parsedJson: { message: providerErr.message },
+                handle: `@${cleanHandle}`,
+              })
+            );
+          }
+          if (providerErr instanceof AllIgProvidersExhaustedError) {
+            return res.status(200).json(
+              classifyInstagramScanFailure({
+                status: 402,
+                bodyText: providerErr.message,
+                parsedJson: { message: providerErr.message },
+                handle: `@${cleanHandle}`,
+              })
+            );
+          }
+          throw providerErr;
+        }
+      } else {
+        const apiPath = `/v1/instagram/user/reels?handle=${encodeURIComponent(cleanHandle)}&require_play_counts=true`;
+        const scResp = await scFetch(apiPath, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          timeoutMs: 18_000,
         });
-        return res.status(failure.code === 'upstream_timeout' ? 200 : 200).json(failure);
-      }
 
-      // Check explicit private flags even on HTTP 200 payloads
-      if (
-        parsedJson &&
-        (parsedJson.is_private === true ||
-          (parsedJson.user &&
-            typeof parsedJson.user === 'object' &&
-            (parsedJson.user as Record<string, unknown>).is_private === true) ||
-          String(parsedJson.message || parsedJson.error || '')
-            .toLowerCase()
-            .includes('private'))
-      ) {
-        return res.status(200).json(
-          classifyInstagramScanFailure({
-            status: 200,
+        const bodyText = await scResp.text();
+        try {
+          parsedJson = bodyText ? (JSON.parse(bodyText) as Record<string, unknown>) : null;
+        } catch {
+          parsedJson = null;
+        }
+
+        if (!scResp.ok) {
+          const failure = classifyInstagramScanFailure({
+            status: scResp.status,
             bodyText,
             parsedJson,
             handle: `@${cleanHandle}`,
-          })
-        );
+          });
+          return res.status(failure.code === 'upstream_timeout' ? 200 : 200).json(failure);
+        }
+
+        // Check explicit private flags even on HTTP 200 payloads
+        if (
+          parsedJson &&
+          (parsedJson.is_private === true ||
+            (parsedJson.user &&
+              typeof parsedJson.user === 'object' &&
+              (parsedJson.user as Record<string, unknown>).is_private === true) ||
+            String(parsedJson.message || parsedJson.error || '')
+              .toLowerCase()
+              .includes('private'))
+        ) {
+          return res.status(200).json(
+            classifyInstagramScanFailure({
+              status: 200,
+              bodyText,
+              parsedJson,
+              handle: `@${cleanHandle}`,
+            })
+          );
+        }
       }
 
       const parsedReels = parseScrapeCreatorsUserReelsPayload(parsedJson, cleanHandle, {

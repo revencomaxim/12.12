@@ -417,7 +417,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
               aria-checked={pulseState.autoSyncDaily}
               data-testid="ig-pulse-auto-sync-toggle"
               onClick={() => onToggleAutoSyncDaily(!pulseState.autoSyncDaily)}
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl border inline-flex items-center gap-2.5 text-xs font-medium cursor-pointer select-none transition-colors shrink-0 ${
+              className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border inline-flex items-center gap-2.5 text-xs font-medium cursor-pointer select-none transition-colors shrink-0 ${
                 pulseState.autoSyncDaily
                   ? 'border-[#F28C28]/45 bg-[#12191E] text-[#F1F5F6]'
                   : 'border-[#24353F] bg-[#070C10] text-[#8FA5B2] hover:border-[#2E4452]'
@@ -447,7 +447,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 type="submit"
                 data-testid="ig-pulse-sync-btn"
                 disabled={isSyncing}
-                className="min-h-[38px] pl-3.5 pr-3 py-1.5 rounded-l-xl bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap transition-colors"
+                className="min-h-[44px] sm:min-h-[38px] pl-3.5 pr-3 py-1.5 rounded-l-xl bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap transition-colors"
               >
                 {isSyncing ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -464,7 +464,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 aria-expanded={syncMenuOpen}
                 aria-label="More sync options"
                 onClick={() => setSyncMenuOpen((prev) => !prev)}
-                className="min-h-[38px] px-2.5 py-1.5 rounded-r-xl bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] inline-flex items-center justify-center cursor-pointer transition-colors"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-2.5 py-1.5 rounded-r-xl bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] inline-flex items-center justify-center cursor-pointer transition-colors"
               >
                 <MoreVertical className="w-4 h-4" />
               </button>
@@ -513,7 +513,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   onChangeInstagramUrl(cleaned);
                   void onSyncNow(cleaned, { forceRefresh: true });
                 }}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#24353F] hover:border-[#2BB3C0] bg-[#070C10] text-xs font-medium text-[#D7E2E7] hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-[#24353F] hover:border-[#2BB3C0] bg-[#070C10] text-xs font-medium text-[#D7E2E7] hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0 transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-[#2BB3C0] ${isSyncing ? 'animate-spin' : ''}`} />
                 <span>Re-run fresh</span>
@@ -596,7 +596,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   aria-pressed={isActive}
                   title={opt.fullLabel}
                   onClick={() => handleSelectTimelineWindow(opt.id)}
-                  className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg border text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-0 px-2.5 sm:px-3 py-1 rounded-lg border text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     isActive
                       ? 'bg-[#15242E] text-[#F1F5F6] border-[#2BB3C0]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] font-semibold'
                       : 'bg-transparent text-[#8FA5B2] border-transparent hover:text-[#E5EFF3] hover:bg-[#0D171E] font-medium'
@@ -658,7 +658,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   data-testid="ig-import-screenshot-btn"
                   disabled={isScanningViews}
                   onClick={() => screenshotInputRef.current?.click()}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#2BB3C0] hover:bg-[#38C5D3] text-[#071014] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-[#2BB3C0] hover:bg-[#38C5D3] text-[#071014] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isScanningViews ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                   {isScanningViews ? 'Scanning Views...' : 'Upload Screenshot'}
@@ -669,7 +669,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                     target="_blank"
                     rel="noreferrer"
                     data-testid="ig-open-reels-page-link"
-                    className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-pink-500/40 bg-pink-500/10 hover:bg-pink-500/20 text-[11px] font-semibold text-pink-200 inline-flex items-center gap-1"
+                    className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg border border-pink-500/40 bg-pink-500/10 hover:bg-pink-500/20 text-[11px] font-semibold text-pink-200 inline-flex items-center gap-1"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Open IG /reels/ Page
@@ -678,7 +678,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 <button
                   type="button"
                   onClick={handleCopyBrowserSyncSnippet}
-                  className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[#243B47] bg-[#071016] hover:border-[#2BB3C0] text-[11px] text-[#9CF2FA] inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[#243B47] bg-[#071016] hover:border-[#2BB3C0] text-[11px] text-[#9CF2FA] inline-flex items-center gap-1 cursor-pointer"
                   title="Copy helper script to run on instagram.com in your own browser DevTools Console"
                 >
                   <ClipboardCopy className="w-3.5 h-3.5" />
@@ -697,7 +697,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                 value={importPasteText}
                 onChange={(e) => setImportPasteText(e.target.value)}
                 placeholder={'Paste /reels/ rows, cover titles, or pure grid view counts:\nUnlock all your S-Log3 dynamic range: 2,185\nhttps://instagram.com/reel/ABC123/ 18.4K views'}
-                className="w-full rounded-lg border border-[#243B47] bg-[#070C10] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#2BB3C0]"
+                className="w-full rounded-lg border border-[#243B47] bg-[#070C10] px-2.5 py-1.5 text-base sm:text-xs text-white focus:outline-none focus:border-[#2BB3C0]"
               />
               <div className="flex justify-end">
                 <button
@@ -705,7 +705,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   data-testid="ig-import-apply-paste-btn"
                   disabled={isScanningViews || !importPasteText.trim()}
                   onClick={() => void handleImportTextOrJson()}
-                  className="min-h-[32px] px-3 py-1 rounded-lg bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] text-xs font-bold cursor-pointer disabled:opacity-45"
+                  className="min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] text-xs font-bold cursor-pointer disabled:opacity-45"
                 >
                   Apply Views
                 </button>
@@ -859,9 +859,8 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
               </div>
               <div className="mt-1 flex items-baseline gap-2">
                 <span data-testid="ig-pulse-engagement" className="text-xl font-bold tabular-nums">
-                  {snapshot.engagementAnomalous
-                    ? '—'
-                    : `${windowMetrics?.avgEngagementRate ?? snapshot.avgEngagementRate}%`}
+                  {windowMetrics?.engagementRateDisplay ??
+                    (snapshot.engagementAnomalous ? '—' : `${snapshot.avgEngagementRate}%`)}
                 </span>
               </div>
               <div className="text-[10px] text-[#6E8693] mt-0.5">
@@ -1191,7 +1190,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                             type="button"
                             disabled={done}
                             onClick={() => onScheduleReminder(rem)}
-                            className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                            className={`shrink-0 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
                               done
                                 ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 cursor-default'
                                 : 'bg-[#12222B] hover:bg-[#19303D] border border-[#2A4250] text-[#E6F1F5]'
@@ -1228,7 +1227,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                         type="button"
                         data-testid="ig-pulse-drop-all-btn"
                         onClick={() => onDropAllSuggestionsToBoard(undroppedSuggestions)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F28C28] hover:bg-[#FF9F40] text-[#070B0E] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Send className="w-3 h-3" />
                         {t('igPulseDropAll')} ({undroppedSuggestions.length})
@@ -1238,7 +1237,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                       <button
                         type="button"
                         onClick={onOpenBoardTab}
-                        className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#24353F] text-[11px] font-medium text-[#D6E3E8] hover:border-[#2BB3C0] cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#24353F] text-[11px] font-medium text-[#D6E3E8] hover:border-[#2BB3C0] cursor-pointer"
                       >
                         {t('igPulseOpenBoard')}
                       </button>

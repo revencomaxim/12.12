@@ -105,7 +105,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
                 isMobile ? 'mobile-blueprint-replicate-btn' : 'blueprint-replicate-btn'
               }
               onClick={onReplicateWinner}
-              className="min-h-[38px] sm:h-9 px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <span>Replicate in Studio</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -117,7 +117,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
               isMobile ? 'mobile-blueprint-copy-brief-btn' : 'blueprint-copy-brief-btn'
             }
             onClick={() => void handleCopyBlueprint()}
-            className="min-h-[38px] sm:h-9 px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-[#F59E0B]/45 text-xs font-medium text-[#E4E4E7] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-[#F59E0B]/45 text-xs font-medium text-[#E4E4E7] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             {copiedBrief ? (
               <>
@@ -136,7 +136,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
               type="button"
               data-testid="blueprint-open-dna-btn"
               onClick={onOpenCreatorDna}
-              className="min-h-[38px] sm:h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
               <span>Creator DNA</span>
@@ -146,7 +146,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
             <button
               type="button"
               onClick={onOpenBoard}
-              className="min-h-[38px] sm:h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
             >
               Board →
             </button>
