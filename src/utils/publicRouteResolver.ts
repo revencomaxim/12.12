@@ -1,4 +1,4 @@
-export type PublicLegalRoute = 'impressum' | 'privacy' | 'terms';
+export type PublicLegalRoute = 'impressum' | 'privacy' | 'terms' | 'withdraw';
 export type PublicEntryRoute = PublicLegalRoute | 'landing' | 'app';
 
 export const PUBLIC_GUEST_SESSION_HINT_KEY = 'youtumax_guest_active';
@@ -6,7 +6,8 @@ export const PUBLIC_GUEST_SESSION_HINT_KEY = 'youtumax_guest_active';
 const SUPABASE_AUTH_STORAGE_KEY_RE = /^sb-[a-z0-9_-]+-auth-token$/i;
 
 export function normalizePublicPathname(pathname: string): string {
-  const trimmed = (pathname || '/').trim();
+  const withoutQuery = (pathname || '/').split(/[?#]/)[0] || '/';
+  const trimmed = withoutQuery.trim();
   if (!trimmed || trimmed === '/') return '/';
   const withoutTrailing = trimmed.replace(/\/+$/, '');
   return (withoutTrailing || '/').toLowerCase();
@@ -17,6 +18,7 @@ export function resolveLegalPath(pathname: string): PublicLegalRoute | null {
   if (normalized === '/impressum') return 'impressum';
   if (normalized === '/privacy' || normalized === '/privacy-policy') return 'privacy';
   if (normalized === '/terms' || normalized === '/terms-of-service') return 'terms';
+  if (normalized === '/withdraw' || normalized === '/withdrawal') return 'withdraw';
   return null;
 }
 

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
+import { PUBLIC_PLANS, formatEurCents } from '../utils/publicPricingCatalog';
 import { emitEcosystemEvent } from '../utils/ecosystemBus';
 import {
   extractVaultCategories,
@@ -187,8 +188,10 @@ function createFreshSessionSeed(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const FREE_TIER_VIDEORADAR_LOCKED_MSG =
-  'Your Free account includes a 12-video starter batch. Upgrade to Starter (€9.99/mo) for unlimited VideoRadar batches and fresh niche pulls.';
+const STARTER_MONTHLY_PRICE_LABEL = formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents, {
+  trimWholeEuros: true,
+});
+const FREE_TIER_VIDEORADAR_LOCKED_MSG = `Your Free account includes a 12-video starter batch. Upgrade to Starter (${STARTER_MONTHLY_PRICE_LABEL}/mo) for unlimited VideoRadar batches and fresh niche pulls.`;
 
 function isPlanUpgradeRequiredResponse(res: Response, data: Record<string, unknown>): boolean {
   return (
@@ -8378,7 +8381,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     You&apos;ve reached the 12-video Free preview
                   </h3>
                   <p className="mt-2 mx-auto max-w-lg text-[13px] leading-relaxed text-[#94A3B8]">
-                    Upgrade to Starter (€9.99/mo) for unlimited scroll &amp; fresh pulls, or adapt any of these 12 reels right now with your 30 free credits.
+                    Upgrade to Starter ({STARTER_MONTHLY_PRICE_LABEL}/mo) for unlimited scroll &amp; fresh pulls, or adapt any of these 12 reels right now with your 30 free credits.
                   </p>
                   <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
                     <button
@@ -8388,7 +8391,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[13px] font-semibold transition-colors cursor-pointer"
                     >
                       <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Upgrade to Starter (€9.99/mo)</span>
+                      <span>Upgrade to Starter ({STARTER_MONTHLY_PRICE_LABEL}/mo)</span>
                     </button>
                     {onStartBlankInStudio && (
                       <button

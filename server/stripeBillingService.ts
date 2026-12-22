@@ -15,6 +15,8 @@ import {
   getPublicBillingCatalog,
   isSubscriptionLookupKey,
   isTopupLookupKey,
+  normalizeCheckoutInterval,
+  resolveSubscriptionLookupKeyFromInput,
   resolveSubscriptionPlanFromStripe,
   resolveSubscriptionSku,
   resolveTopupPackFromStripe,
@@ -68,6 +70,74 @@ export interface StripeBillingOptions {
 
 let cachedStripeClient: Stripe | null = null;
 let cachedStripeKeySig = '';
+
+const CHECKOUT_ATTRIBUTION_KEYS = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'in_app_browser',
+] as const;
+
+const TAMPERED_CHECKOUT_PRICE_KEYS = [
+  'priceId',
+  'stripePriceId',
+  'price',
+  'priceCents',
+  'unitAmount',
+  'unitAmountCents',
+  'amount',
+  'amountCents',
+  'credits',
+  'monthlyCredits',
+  'currency',
+] as const;
+
+function sanitizeAttributionValue(raw: unknown, maxLen: number): string {
+  if (typeof raw === 'boolean') return raw ? 'true' : 'false';
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned.slice(0, maxLen);
+}
+
+/**
+ * Extracts and sanitizes optional marketing/attribution metadata (`utm_*`, `in_app_browser`)
+ * from a Checkout request payload, capping string lengths cleanly for Stripe metadata limits.
+ */
+export function sanitizeCheckoutAttribution(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {};
+  const obj = raw as Record<string, unknown>;
+  const nestedAttribution =
+    obj.attribution && typeof obj.attribution === 'object'
+      ? (obj.attribution as Record<string, unknown>)
+      : null;
+  const nestedUtm =
+    obj.utm && typeof obj.utm === 'object' ? (obj.utm as Record<string, unknown>) : null;
+
+  const out: Record<string, string> = {};
+  for (const key of CHECKOUT_ATTRIBUTION_KEYS) {
+    const candidate = obj[key] ?? nestedAttribution?.[key] ?? nestedUtm?.[key];
+    const maxLen = key === 'in_app_browser' ? 64 : 120;
+    const cleaned = sanitizeAttributionValue(candidate, maxLen);
+    if (cleaned) {
+      out[key] = cleaned;
+    }
+  }
+  return out;
+}
+
+/**
+ * Detects forbidden client-supplied price, amount, currency, or credit override fields.
+ */
+export function hasTamperedClientPriceParams(body: Record<string, unknown>): boolean {
+  for (const key of TAMPERED_CHECKOUT_PRICE_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function isStripeAutomaticTaxEnabled(
   env: Record<string, string | undefined> = process.env
@@ -229,6 +299,10 @@ function formatPublicWallet(wallet: CreditWalletSnapshot) {
   return {
     userId: wallet.userId,
     planTier: wallet.planTier,
+    effectivePlanTier: wallet.effectivePlanTier ?? wallet.planTier,
+    isReverseTrial: Boolean(wallet.isReverseTrial),
+    trialEndsAt: wallet.trialEndsAt ?? null,
+    trialDaysRemaining: wallet.trialDaysRemaining ?? 0,
     billingInterval: wallet.billingInterval,
     subscriptionStatus: wallet.subscriptionStatus,
     monthlyCredits: wallet.monthlyCredits,
@@ -409,6 +483,7 @@ export async function processStripeWebhookEvent(params: {
         break;
       }
 
+      case 'invoice.payment_succeeded':
       case 'invoice.paid': {
         const invoice = event.data.object as Stripe.Invoice;
         const stripeSubscriptionId = extractInvoiceSubscriptionId(invoice);
@@ -518,7 +593,9 @@ export async function processStripeWebhookEvent(params: {
         break;
       }
 
+      case 'customer.subscription.created':
       case 'customer.subscription.updated': {
+        const isCreatedEvent = event.type === 'customer.subscription.created';
         const eventSub = event.data.object as Stripe.Subscription;
         const freshSub =
           (await fetchFreshSubscription(stripe, eventSub.id, eventSub)) ?? eventSub;
@@ -571,12 +648,21 @@ export async function processStripeWebhookEvent(params: {
         const nextInterval = plan ? plan.billingInterval : existingWallet.billingInterval;
         const nextCap = plan ? plan.monthlyCredits : getMonthlyCreditCapForTier(nextTier);
         const periodEnd = extractSubscriptionPeriodEnd(freshSub);
-        const nextResetAt =
-          normalizedStatus === 'active' || normalizedStatus === 'trialing'
-            ? existingWallet.nextCreditResetAt
-              ? new Date(existingWallet.nextCreditResetAt)
-              : computeNextMonthlyResetDate(now, periodEnd)
-            : null;
+        let nextResetAt: Date | null = null;
+        if (normalizedStatus === 'active' || normalizedStatus === 'trialing') {
+          if (existingWallet.nextCreditResetAt) {
+            const existingReset = new Date(existingWallet.nextCreditResetAt);
+            nextResetAt =
+              periodEnd && existingReset.getTime() > periodEnd.getTime()
+                ? new Date(periodEnd.getTime())
+                : existingReset;
+          } else {
+            nextResetAt = computeNextMonthlyResetDate(now, periodEnd);
+          }
+        }
+
+        const shouldInitializeCredits =
+          isCreatedEvent && normalizedStatus === 'active' && existingWallet.monthlyCredits === 0;
 
         await store.applySubscriptionState({
           userId,
@@ -588,10 +674,12 @@ export async function processStripeWebhookEvent(params: {
           stripeSubscriptionId: freshSub.id,
           currentPeriodEnd: periodEnd,
           nextCreditResetAt: nextResetAt,
-          resetMonthlyCredits: false,
+          resetMonthlyCredits: shouldInitializeCredits,
           zeroMonthlyCredits: false,
-          idempotencyKey: `stripe_sub_updated:${event.id}`,
-          actionKey: 'subscription_updated',
+          idempotencyKey: isCreatedEvent
+            ? `stripe_sub_created:${freshSub.id}`
+            : `stripe_sub_updated:${event.id}`,
+          actionKey: isCreatedEvent ? 'subscription_created' : 'subscription_updated',
           metadata: {
             stripeEventId: event.id,
             subscriptionId: freshSub.id,
@@ -748,6 +836,7 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       const wallet = await getUserWallet({
         userId,
         email,
+        accountCreatedAt: req.user?.created_at ?? null,
         clientIp,
         now,
         store,
@@ -800,30 +889,88 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
         string,
         unknown
       >;
-      const kind = body.kind === 'subscription' || body.kind === 'topup' ? body.kind : null;
-      const lookupKey = typeof body.lookupKey === 'string' ? body.lookupKey.trim() : '';
 
-      if (!kind || !lookupKey) {
+      if (hasTamperedClientPriceParams(body)) {
         return res.status(400).json({
-          error: 'Invalid request: expected { kind: "subscription" | "topup", lookupKey: string }.',
+          code: 'INVALID_CHECKOUT_PARAMETERS',
+          error: 'Client-supplied price, amount, or credit overrides are not permitted.',
         });
       }
 
-      if (kind === 'subscription' && !isSubscriptionLookupKey(lookupKey)) {
-        return res.status(400).json({ error: `Unsupported subscription lookupKey: ${lookupKey}` });
+      const inferredSubscription =
+        body.kind === undefined && (body.planId !== undefined || body.tier !== undefined);
+      const kind =
+        body.kind === 'subscription' || body.kind === 'topup'
+          ? body.kind
+          : inferredSubscription
+            ? 'subscription'
+            : null;
+
+      if (!kind) {
+        return res.status(400).json({
+          error:
+            'Invalid request: expected { kind: "subscription" | "topup", lookupKey: string } or { planId: "starter" | "pro" | "studio", interval: "month" | "year" }.',
+        });
       }
-      if (kind === 'topup' && !isTopupLookupKey(lookupKey)) {
-        return res.status(400).json({ error: `Unsupported top-up lookupKey: ${lookupKey}` });
+
+      let resolvedLookupKey = '';
+      if (kind === 'subscription') {
+        const derived = resolveSubscriptionLookupKeyFromInput({
+          lookupKey: body.lookupKey,
+          planId: body.planId,
+          tier: body.tier,
+          interval: body.interval,
+          billingInterval: body.billingInterval,
+        });
+        if (!derived) {
+          return res.status(400).json({
+            error:
+              'Unsupported subscription plan or interval. Expected starter|pro|studio with interval "month" | "year".',
+          });
+        }
+        // Guard against contradictory lookupKey + explicit interval
+        if (body.interval !== undefined || body.billingInterval !== undefined) {
+          const explicitInterval = normalizeCheckoutInterval(body.interval ?? body.billingInterval);
+          if (!explicitInterval) {
+            return res.status(400).json({
+              error: 'Unsupported billing interval. Expected "month" or "year".',
+            });
+          }
+          const expectedSuffix = explicitInterval === 'yearly' ? '_yearly' : '_monthly';
+          if (!derived.endsWith(expectedSuffix)) {
+            return res.status(400).json({
+              error: `Billing interval "${explicitInterval}" conflicts with lookupKey "${derived}".`,
+            });
+          }
+        }
+        resolvedLookupKey = derived;
+      } else {
+        const rawTopupKey = typeof body.lookupKey === 'string' ? body.lookupKey.trim() : '';
+        if (!rawTopupKey || !isTopupLookupKey(rawTopupKey)) {
+          return res.status(400).json({
+            error: `Unsupported top-up lookupKey: ${rawTopupKey || '(empty)'}`,
+          });
+        }
+        resolvedLookupKey = rawTopupKey;
       }
 
       const sku =
         kind === 'subscription'
-          ? resolveSubscriptionSku(lookupKey, env)
-          : resolveTopupSku(lookupKey, env);
+          ? resolveSubscriptionSku(resolvedLookupKey, env)
+          : resolveTopupSku(resolvedLookupKey, env);
 
       if (!sku) {
+        const intervalShort =
+          kind === 'subscription'
+            ? resolvedLookupKey.endsWith('_yearly')
+              ? 'year'
+              : 'month'
+            : undefined;
         return res.status(503).json({
-          error: `Stripe Price ID for "${lookupKey}" is not configured in server environment variables.`,
+          code: 'STRIPE_PRICE_NOT_CONFIGURED',
+          error: `Stripe Price ID for "${resolvedLookupKey}" is not configured in server environment variables.`,
+          lookupKey: resolvedLookupKey,
+          ...(intervalShort ? { interval: intervalShort } : {}),
         });
       }
 
@@ -836,22 +983,42 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
 
       const origin = resolveSafeAppOrigin(req, env);
       const automaticTaxEnabled = isStripeAutomaticTaxEnabled(env);
+      const attribution = sanitizeCheckoutAttribution(body);
+      const stripeIntervalShort =
+        sku.kind === 'subscription'
+          ? sku.billingInterval === 'yearly'
+            ? 'year'
+            : 'month'
+          : undefined;
 
       const sessionParams: Stripe.Checkout.SessionCreateParams = {
         mode: kind === 'subscription' ? 'subscription' : 'payment',
         line_items: [{ price: sku.stripePriceId, quantity: 1 }],
         client_reference_id: userId,
         metadata: {
+          ...attribution,
           userId,
           kind,
           lookupKey: sku.lookupKey,
           priceId: sku.stripePriceId,
+          ...(sku.kind === 'subscription'
+            ? {
+                planId: sku.planTier,
+                planTier: sku.planTier,
+                billingInterval: sku.billingInterval,
+                interval: stripeIntervalShort!,
+              }
+            : {}),
         },
         success_url: `${origin}/?billing=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}/?billing=canceled`,
         allow_promotion_codes: true,
+        tax_id_collection: { enabled: true },
         ...(wallet.stripeCustomerId
-          ? { customer: wallet.stripeCustomerId }
+          ? {
+              customer: wallet.stripeCustomerId,
+              customer_update: { name: 'auto' as const, address: 'auto' as const },
+            }
           : {
               ...(email ? { customer_email: email } : {}),
               ...(kind === 'topup' ? { customer_creation: 'always' as const } : {}),
@@ -860,11 +1027,14 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
           ? {
               subscription_data: {
                 metadata: {
+                  ...attribution,
                   userId,
                   kind: 'subscription',
                   lookupKey: sku.lookupKey,
+                  planId: sku.planTier,
                   planTier: sku.planTier,
                   billingInterval: sku.billingInterval,
+                  interval: stripeIntervalShort!,
                 },
               },
             }
@@ -874,14 +1044,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
         ...(automaticTaxEnabled
           ? {
               automatic_tax: { enabled: true },
-              ...(wallet.stripeCustomerId ? { customer_update: { address: 'auto' as const } } : {}),
             }
           : {}),
       };
 
       const rawIdemHeader = String(req.header('x-idempotency-key') || '').trim();
       const requestOptions: Stripe.RequestOptions | undefined = rawIdemHeader
-        ? { idempotencyKey: `checkout:${userId}:${kind}:${lookupKey}:${rawIdemHeader.slice(0, 64)}` }
+        ? {
+            idempotencyKey: `checkout:${userId}:${kind}:${resolvedLookupKey}:${rawIdemHeader.slice(0, 64)}`,
+          }
         : undefined;
 
       const session = await stripe.checkout.sessions.create(sessionParams, requestOptions);

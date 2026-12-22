@@ -4,6 +4,7 @@ import {
   PUBLIC_FREE_STARTER_CREDITS,
   PUBLIC_PLANS,
   PUBLIC_TOOL_CREDIT_COSTS,
+  formatEurCents,
   type PublicPlanTier,
 } from './publicPricingCatalog.ts';
 
@@ -335,24 +336,43 @@ export function recommendPlanForMonthlyReels(
   let allowanceSummary: string;
   let headroomNote: string;
 
+  const starterMonthlyLabel = formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents, {
+    trimWholeEuros: true,
+  });
+  const starterYearlyLabel = formatEurCents(PUBLIC_PLANS.starter.yearlyEffectiveMonthlyCents, {
+    trimWholeEuros: true,
+  });
+  const proMonthlyLabel = formatEurCents(PUBLIC_PLANS.pro.monthlyPriceCents, {
+    trimWholeEuros: true,
+  });
+  const proYearlyLabel = formatEurCents(PUBLIC_PLANS.pro.yearlyEffectiveMonthlyCents, {
+    trimWholeEuros: true,
+  });
+  const studioMonthlyLabel = formatEurCents(PUBLIC_PLANS.studio.monthlyPriceCents, {
+    trimWholeEuros: true,
+  });
+  const studioYearlyLabel = formatEurCents(PUBLIC_PLANS.studio.yearlyEffectiveMonthlyCents, {
+    trimWholeEuros: true,
+  });
+
   if (baseCreditsNeeded <= PUBLIC_FREE_STARTER_CREDITS) {
     recommendedTier = 'free';
     allowanceSummary = `${PUBLIC_FREE_STARTER_CREDITS} starter credits included (€0 forever)`;
-    headroomNote = `Covers up to ${Math.floor(PUBLIC_FREE_STARTER_CREDITS / PUBLIC_TOOL_CREDIT_COSTS.expressAdapt)} full adaptations free — upgrade to Starter (€9.99/mo) whenever you post weekly.`;
+    headroomNote = `Covers up to ${Math.floor(PUBLIC_FREE_STARTER_CREDITS / PUBLIC_TOOL_CREDIT_COSTS.expressAdapt)} full adaptations free — upgrade to Starter (${starterMonthlyLabel}/mo) whenever you post weekly.`;
   } else if (baseCreditsNeeded <= PUBLIC_PLANS.starter.monthlyCredits) {
     recommendedTier = 'starter';
     const remaining = PUBLIC_PLANS.starter.monthlyCredits - baseCreditsNeeded;
-    allowanceSummary = `${PUBLIC_PLANS.starter.monthlyCredits} cr / month (€9.99/mo or €8.00/mo yearly)`;
+    allowanceSummary = `${PUBLIC_PLANS.starter.monthlyCredits} cr / month (${starterMonthlyLabel}/mo or ${starterYearlyLabel}/mo yearly)`;
     headroomNote = `Leaves ${remaining} cr / mo for live VideoRadar scouts, Deep Breakdowns (2 cr), or 9:16 storyboard frames (5 cr).`;
   } else if (baseCreditsNeeded <= PUBLIC_PLANS.pro.monthlyCredits) {
     recommendedTier = 'pro';
     const remaining = PUBLIC_PLANS.pro.monthlyCredits - baseCreditsNeeded;
-    allowanceSummary = `${PUBLIC_PLANS.pro.monthlyCredits} cr / month (€19.99/mo or €17.99/mo yearly)`;
+    allowanceSummary = `${PUBLIC_PLANS.pro.monthlyCredits} cr / month (${proMonthlyLabel}/mo or ${proYearlyLabel}/mo yearly)`;
     headroomNote = `Leaves ${remaining} cr / mo for Creator DNA profiles, 2K Visual Studio frames, and Deep Breakdowns.`;
   } else {
     recommendedTier = 'studio';
     const remaining = PUBLIC_PLANS.studio.monthlyCredits - baseCreditsNeeded;
-    allowanceSummary = `${PUBLIC_PLANS.studio.monthlyCredits.toLocaleString('en-US')} cr / month (€49.99/mo or €39.99/mo yearly)`;
+    allowanceSummary = `${PUBLIC_PLANS.studio.monthlyCredits.toLocaleString('en-US')} cr / month (${studioMonthlyLabel}/mo or ${studioYearlyLabel}/mo yearly)`;
     headroomNote = `Leaves ${Math.max(0, remaining)} cr / mo for multi-brand DNA, daily scouting, and storyboard frames.`;
   }
 

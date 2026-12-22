@@ -473,7 +473,7 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
     let isVisualImageCharge = false;
     let resolvedImageTier: '1k' | '2k' = '1k';
     const emailOwnerBypass = isOwnerUnlimitedEmail(email);
-    const { authUser } = resolveCreditActor(req);
+    const { authUser, accountCreatedAt } = resolveCreditActor(req);
 
     try {
       assertWithinRefundAbuseLimit({
@@ -493,9 +493,9 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         policy.mode === 'visual_image' ||
         (policy.mode === 'board_chat_dynamic' && body.toolMode === 'create-image')
       ) {
-        const wallet = await getUserWallet({ userId, email, store });
+        const wallet = await getUserWallet({ userId, email, accountCreatedAt, store });
         const resolved = resolveVisualImageActionAndGuard({
-          planTier: wallet.planTier,
+          planTier: wallet.effectivePlanTier ?? wallet.planTier,
           isUnlimitedOwner: wallet.isUnlimitedOwner || emailOwnerBypass,
           model: body.model ?? body.imageModel,
           resolution: body.resolution,
@@ -510,9 +510,9 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         actionKey = 'brain_turn';
       } else {
         if (policy.blockFreeTier) {
-          const wallet = await getUserWallet({ userId, email, store });
+          const wallet = await getUserWallet({ userId, email, accountCreatedAt, store });
           const isOwner = wallet.isUnlimitedOwner || emailOwnerBypass;
-          if (wallet.planTier === 'free' && !isOwner) {
+          if ((wallet.effectivePlanTier ?? wallet.planTier) === 'free' && !isOwner) {
             throw new PlanUpgradeRequiredError({
               code: 'PLAN_UPGRADE_REQUIRED',
               ...policy.blockFreeTier,

@@ -55,9 +55,10 @@ test('CreditOutputCalculator recommends valid PUBLIC_PLANS tiers with exact 5 cr
   }
 
   assert.equal(recommendPlanForMonthlyReels(4).recommendedTier, 'free');
-  assert.equal(recommendPlanForMonthlyReels(12).recommendedTier, 'starter');
-  assert.equal(recommendPlanForMonthlyReels(30).recommendedTier, 'starter');
-  assert.equal(recommendPlanForMonthlyReels(60).recommendedTier, 'pro');
+  assert.equal(recommendPlanForMonthlyReels(8).recommendedTier, 'starter');
+  assert.equal(recommendPlanForMonthlyReels(12).recommendedTier, 'pro');
+  assert.equal(recommendPlanForMonthlyReels(30).recommendedTier, 'pro');
+  assert.equal(recommendPlanForMonthlyReels(60).recommendedTier, 'studio');
   assert.equal(recommendPlanForMonthlyReels(100).recommendedTier, 'studio');
 });
 

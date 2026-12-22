@@ -31,7 +31,7 @@ const STUDIO_JWT = 'hdr.vr_studio_gate_jwt.sig';
 const OWNER_JWT = 'hdr.vr_owner_gate_jwt.sig';
 
 const EXPECTED_LOCKED_MESSAGE =
-  'Your Free account includes a 12-video starter batch. Upgrade to Starter (€9.99/mo) for unlimited VideoRadar batches and fresh niche pulls.';
+  'Your Free account includes a 12-video starter batch. Upgrade to Starter (€19/mo) for unlimited VideoRadar batches and fresh niche pulls.';
 
 function makeMockReel(index: number, overrides: Record<string, unknown> = {}) {
   return {

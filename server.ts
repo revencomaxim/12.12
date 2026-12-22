@@ -478,6 +478,7 @@ import {
   createStripeBillingRouter,
   createStripeWebhookHandler,
 } from './server/stripeBillingService.ts';
+import { createLegalWithdrawalRouter } from './server/legalWithdrawalRoute.ts';
 import { createCreditMeterMiddleware } from './server/creditMeterMiddleware.ts';
 import { handleBriefCopilotRequest } from './server/briefCopilotService.ts';
 import {
@@ -494,7 +495,7 @@ import {
   settleCredits,
   type ReserveCreditsResult,
 } from './server/creditsService.ts';
-import { getBrainMaxToolSteps } from './server/planCatalog.ts';
+import { getBrainMaxToolSteps, resolveEffectivePlanEntitlement } from './server/planCatalog.ts';
 import {
   DISPOSABLE_EMAIL_ERROR_MESSAGE,
   checkSignupGuardRateLimit,
@@ -1545,9 +1546,10 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
     p === '/api/billing/status' ||
     p === '/api/billing/checkout' ||
     p === '/api/billing/portal' ||
-    p === '/api/admin/billing-telemetry'
+    p === '/api/admin/billing-telemetry' ||
+    p === '/api/legal/withdrawal'
   ) {
-    return true; // /api/billing/webhook verifies Stripe-Signature raw bytes; other billing/telemetry routes strictly enforce requireAuth
+    return true; // /api/billing/webhook verifies Stripe-Signature raw bytes; /api/legal/withdrawal is public per EU Directive 2023/2673 with per-IP rate limiting; other billing/telemetry routes strictly enforce requireAuth
   }
   if (
     p === '/api/instagram/brightdata/test' ||
@@ -2258,6 +2260,7 @@ async function createServer() {
   app.use('/api/visual-studio', createVisualStudioRouter());
   app.use('/api/scripts', createStoryboardFrameRouter());
   app.use('/api/billing', createStripeBillingRouter());
+  app.use('/api/legal', createLegalWithdrawalRouter());
   app.get('/api/admin/billing-telemetry', requireAuth, createAdminBillingTelemetryHandler());
 
   // Read-only active profile Learned Niche Playbook status & summary (strictly authenticated + user/profile scoped)
@@ -14546,10 +14549,17 @@ ${normalizedSourceHooks
         }
       }
 
-      const brainTierMaxSteps = brainCreditReservation
-        ? brainCreditReservation.wallet.isUnlimitedOwner
-          ? 8
-          : getBrainMaxToolSteps(brainCreditReservation.wallet.planTier)
+      const brainEffectiveEntitlement = brainCreditReservation
+        ? resolveEffectivePlanEntitlement({
+            storedPlanTier: brainCreditReservation.wallet.planTier,
+            subscriptionStatus: brainCreditReservation.wallet.subscriptionStatus,
+            stripeCustomerId: brainCreditReservation.wallet.stripeCustomerId,
+            accountCreatedAt: brainActor.accountCreatedAt,
+            isOwner: brainCreditReservation.wallet.isUnlimitedOwner,
+          })
+        : null;
+      const brainTierMaxSteps = brainEffectiveEntitlement
+        ? getBrainMaxToolSteps(brainEffectiveEntitlement.effectivePlanTier)
         : getBrainMaxToolSteps('free');
 
       if (wantsStream && !res.headersSent) {

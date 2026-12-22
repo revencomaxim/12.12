@@ -45,6 +45,10 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
   const isOwner = wallet.isUnlimitedOwner;
   const isZero = !isOwner && wallet.totalCredits <= 0;
   const isLow = !isOwner && !isZero && wallet.totalCredits <= 15;
+  const showTrialOrFreePill = !isOwner && wallet.planTier === 'free';
+  const trialPillLabel = wallet.isReverseTrial
+    ? `Pro Preview · ${Math.max(1, wallet.trialDaysRemaining)}d left`
+    : 'Free Preview · Upgrade';
 
   const toneClasses = isOwner
     ? 'bg-[#0F1720]/85 border-cyan-400/40 text-cyan-200 hover:border-cyan-300/70'
@@ -63,7 +67,22 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
   };
 
   return (
-    <div ref={containerRef} className="relative shrink-0">
+    <div ref={containerRef} className="relative flex items-center gap-1.5 shrink-0">
+      {!compact && showTrialOrFreePill && (
+        <button
+          type="button"
+          data-testid="header-trial-status-pill"
+          onClick={() => wallet.openUpgradeModal({ type: 'manual', defaultTab: 'upgrade' })}
+          className={`youtumax-float-pill hidden sm:inline-flex items-center justify-center min-h-[40px] px-3 rounded-full backdrop-blur-xl border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            wallet.isReverseTrial
+              ? 'border-[#7c3aed]/50 bg-[#7c3aed]/15 text-[#e9d5ff] hover:border-[#7c3aed]/80'
+              : 'border-white/[0.14] bg-[#111419]/85 text-[#d0d6e0] hover:border-amber-400/50 hover:text-white'
+          }`}
+        >
+          {trialPillLabel}
+        </button>
+      )}
+
       <button
         type="button"
         data-testid={compact ? 'mobile-header-credit-pill' : 'desktop-header-credit-pill'}
@@ -113,7 +132,11 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-amber-400">
-              {isOwner ? 'Unlimited Owner' : `YouTuMax ${wallet.planTier}`}
+              {isOwner
+                ? 'Unlimited Owner'
+                : wallet.isReverseTrial
+                  ? `Pro Preview · ${Math.max(1, wallet.trialDaysRemaining)}d left`
+                  : `YouTuMax ${wallet.planTier}`}
             </span>
             <span className="font-mono text-xs font-semibold tabular-nums text-[#F8FAFC]">
               {isOwner ? '∞ cr' : `${wallet.totalCredits.toLocaleString()} cr`}

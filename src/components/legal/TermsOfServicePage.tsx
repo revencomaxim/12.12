@@ -55,15 +55,15 @@ export const TermsOfServicePage: React.FC<LegalPageProps> = ({ onNavigate }) => 
         <ul className="list-disc space-y-2.5 pl-5 text-[#CBD5E1]">
           <li>
             <strong className="text-[#F8FAFC]">Monthly &amp; Yearly Plans (EUR):</strong> Paid
-            plans are billed in Euros (€) through Stripe: Starter (
-            {formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents)}/mo or{' '}
+            plans are billed in Euros (€) through Stripe: {PUBLIC_PLANS.starter.name} (
+            {formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents, { trimWholeEuros: true })}/mo or{' '}
             {formatEurCents(PUBLIC_PLANS.starter.yearlyPriceCents, { trimWholeEuros: true })}/yr ·{' '}
-            {PUBLIC_PLANS.starter.monthlyCredits} cr/mo), Pro (
-            {formatEurCents(PUBLIC_PLANS.pro.monthlyPriceCents)}/mo or{' '}
-            {formatEurCents(PUBLIC_PLANS.pro.yearlyPriceCents)}/yr ·{' '}
-            {PUBLIC_PLANS.pro.monthlyCredits} cr/mo), and Studio (
-            {formatEurCents(PUBLIC_PLANS.studio.monthlyPriceCents)}/mo or{' '}
-            {formatEurCents(PUBLIC_PLANS.studio.yearlyPriceCents)}/yr ·{' '}
+            {PUBLIC_PLANS.starter.monthlyCredits} cr/mo), {PUBLIC_PLANS.pro.name} (
+            {formatEurCents(PUBLIC_PLANS.pro.monthlyPriceCents, { trimWholeEuros: true })}/mo or{' '}
+            {formatEurCents(PUBLIC_PLANS.pro.yearlyPriceCents, { trimWholeEuros: true })}/yr ·{' '}
+            {PUBLIC_PLANS.pro.monthlyCredits} cr/mo), and {PUBLIC_PLANS.studio.name} (
+            {formatEurCents(PUBLIC_PLANS.studio.monthlyPriceCents, { trimWholeEuros: true })}/mo or{' '}
+            {formatEurCents(PUBLIC_PLANS.studio.yearlyPriceCents, { trimWholeEuros: true })}/yr ·{' '}
             {PUBLIC_PLANS.studio.monthlyCredits.toLocaleString('en-US')} cr/mo).
           </li>
           <li>

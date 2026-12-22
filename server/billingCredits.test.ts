@@ -99,19 +99,19 @@ test('planCatalog resolves EUR SKUs strictly from env vars and enforces exact we
     studio: 8,
   });
 
-  assert.equal(PLAN_CATALOG.starter.monthlyPriceCents, 999);
-  assert.equal(PLAN_CATALOG.starter.yearlyPriceCents, 9600);
-  assert.equal(PLAN_CATALOG.pro.monthlyPriceCents, 1999);
-  assert.equal(PLAN_CATALOG.pro.yearlyPriceCents, 21588);
-  assert.equal(PLAN_CATALOG.studio.monthlyPriceCents, 4999);
-  assert.equal(PLAN_CATALOG.studio.yearlyPriceCents, 47988);
+  assert.equal(PLAN_CATALOG.starter.monthlyPriceCents, 1900);
+  assert.equal(PLAN_CATALOG.starter.yearlyPriceCents, 18000);
+  assert.equal(PLAN_CATALOG.pro.monthlyPriceCents, 3900);
+  assert.equal(PLAN_CATALOG.pro.yearlyPriceCents, 38400);
+  assert.equal(PLAN_CATALOG.studio.monthlyPriceCents, 8900);
+  assert.equal(PLAN_CATALOG.studio.yearlyPriceCents, 88800);
   assert.equal(TOPUP_PACK_CATALOG.topup_250.unitAmountCents, 699);
   assert.equal(TOPUP_PACK_CATALOG.topup_600.unitAmountCents, 1499);
 
   const proYearly = resolveSubscriptionSku('pro_yearly', TEST_ENV);
   assert.ok(proYearly);
   assert.equal(proYearly.stripePriceId, 'price_test_pro_y');
-  assert.equal(proYearly.monthlyCredits, 450);
+  assert.equal(proYearly.monthlyCredits, 180);
 
   const topup600 = resolveTopupSku('topup_600', TEST_ENV);
   assert.ok(topup600);
@@ -520,7 +520,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
       '30 starter + 250 topup = 280 strictly once (replay must NOT double-grant)'
     );
 
-    // 4. invoice.paid activates Pro subscription and sets monthly_credits = 450
+    // 4. invoice.paid activates Creator Pro subscription and sets monthly_credits = 180
     const invoicePaidEvent = {
       id: 'evt_invoice_paid_1',
       object: 'event',
@@ -530,7 +530,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
           id: 'in_pro_1',
           object: 'invoice',
           customer: 'cus_creator_1',
-          amount_paid: 1999,
+          amount_paid: 3900,
           currency: 'eur',
           parent: {
             subscription_details: {
@@ -559,8 +559,8 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     assert.equal(walletAfterSub.planTier, 'pro');
     assert.equal(walletAfterSub.billingInterval, 'monthly');
     assert.equal(walletAfterSub.subscriptionStatus, 'active');
-    assert.equal(walletAfterSub.monthlyCredits, 450);
-    assert.equal(walletAfterSub.monthlyCreditCap, 450);
+    assert.equal(walletAfterSub.monthlyCredits, 180);
+    assert.equal(walletAfterSub.monthlyCreditCap, 180);
     assert.equal(walletAfterSub.topupCredits, 280);
     assert.ok(walletAfterSub.nextCreditResetAt);
 
@@ -608,7 +608,7 @@ test('Stripe webhook verifies raw signature (400 on invalid), deduplicates repla
     const walletAfterUpgrade = await store.getOrCreateWallet({ userId: 'creator_1' });
     assert.equal(walletAfterUpgrade.planTier, 'studio');
     assert.equal(walletAfterUpgrade.billingInterval, 'yearly');
-    assert.equal(walletAfterUpgrade.monthlyCreditCap, 1300);
+    assert.equal(walletAfterUpgrade.monthlyCreditCap, 600);
     assert.equal(walletAfterUpgrade.topupCredits, 280);
 
     // 5b. invoice.payment_failed sets past_due, clears nextCreditResetAt, and preserves topup_credits

@@ -241,10 +241,15 @@ import {
 import type { SelectedPlanPayload } from './components/landing/LandingPage';
 import {
   buildSubscriptionLookupKey,
-  clearPendingCheckoutPlan,
-  readPendingCheckoutPlan,
   type PaidPublicPlanTier,
 } from './utils/landingMinimalModel';
+import {
+  billingCycleToInterval,
+  consumePendingCheckoutPlan,
+  intervalToBillingCycle,
+  peekPendingCheckoutPlan,
+  readStoredLandingAttribution,
+} from './utils/landingCheckoutHandoff';
 import type { PublicBillingCycle } from './utils/publicPricingCatalog';
 import type { GuidedConfirmedDnaPayload } from './components/OnboardingBrandGuidedFlow';
 import {
@@ -1228,6 +1233,13 @@ export default function App() {
 
   const initialSelectedPlan = useMemo<SelectedPlanPayload | null>(() => {
     try {
+      const pendingV1 = peekPendingCheckoutPlan();
+      if (pendingV1) {
+        return {
+          tier: pendingV1.planId,
+          billingCycle: intervalToBillingCycle(pendingV1.interval),
+        };
+      }
       const raw = window.sessionStorage.getItem('youtumax_selected_plan');
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<SelectedPlanPayload>;
@@ -4423,10 +4435,16 @@ export default function App() {
     );
   }, [authReady, googleUser, isAutostartPreview]);
 
+  const [pendingCheckoutRedirectLabel, setPendingCheckoutRedirectLabel] = useState<string | null>(
+    null
+  );
+
   const handleDirectPaidCheckout = useCallback(
     async (tier: PaidPublicPlanTier, billingCycle: PublicBillingCycle) => {
       const token = await getSupabaseAccessToken();
       const lookupKey = buildSubscriptionLookupKey(tier, billingCycle);
+      const interval = billingCycleToInterval(billingCycle);
+      const attribution = readStoredLandingAttribution();
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         credentials: 'include',
@@ -4435,7 +4453,13 @@ export default function App() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'X-Requested-With': 'fetch',
         },
-        body: JSON.stringify({ kind: 'subscription', lookupKey }),
+        body: JSON.stringify({
+          kind: 'subscription',
+          planId: tier,
+          interval,
+          lookupKey,
+          ...attribution,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok || !data.url) {
@@ -4446,20 +4470,63 @@ export default function App() {
     []
   );
 
-  // 2-click paid plan checkout: right after sign-in/sign-up completes, automatically launch
-  // Stripe EUR Checkout if the user clicked a paid plan CTA on the landing page.
+  // 2-click paid plan checkout: right after sign-in/sign-up completes, consume pending plan once,
+  // skip if the user already has an active subscription on that exact tier, otherwise open Stripe Checkout.
   const pendingCheckoutTriggeredRef = useRef(false);
   useEffect(() => {
     if (!googleUser || isAutostartPreview || pendingCheckoutTriggeredRef.current) return;
-    const pending = readPendingCheckoutPlan();
+    const pending = consumePendingCheckoutPlan();
     if (!pending) return;
     pendingCheckoutTriggeredRef.current = true;
-    clearPendingCheckoutPlan();
-    void handleDirectPaidCheckout(pending.tier, pending.billingCycle).catch((err) => {
-      console.error('[billing] Automatic post-auth checkout failed:', err);
-      pendingCheckoutTriggeredRef.current = false;
-    });
-  }, [googleUser, isAutostartPreview, handleDirectPaidCheckout]);
+    let cancelled = false;
+
+    const runPostAuthCheckout = async () => {
+      try {
+        const token = await getSupabaseAccessToken();
+        const statusRes = await fetch('/api/billing/status', {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (statusRes.ok) {
+          const statusData = (await statusRes.json().catch(() => null)) as {
+            wallet?: { planTier?: string; subscriptionStatus?: string };
+          } | null;
+          const activeTier = statusData?.wallet?.planTier;
+          const activeStatus = statusData?.wallet?.subscriptionStatus;
+          if (
+            (activeStatus === 'active' || activeStatus === 'trialing') &&
+            activeTier === pending.planId
+          ) {
+            return;
+          }
+        }
+      } catch {
+        // Proceed to checkout if status check fails transiently
+      }
+
+      if (cancelled) return;
+      setPendingCheckoutRedirectLabel('Opening secure Stripe checkout...');
+      try {
+        await handleDirectPaidCheckout(
+          pending.planId,
+          intervalToBillingCycle(pending.interval)
+        );
+      } catch (err) {
+        console.error('[billing] Automatic post-auth checkout failed:', err);
+        if (!cancelled) {
+          setPendingCheckoutRedirectLabel(null);
+          showBoardImportToast(
+            'Could not open Stripe checkout — you can upgrade anytime in Plan & Usage.'
+          );
+        }
+      }
+    };
+
+    void runPostAuthCheckout();
+    return () => {
+      cancelled = true;
+    };
+  }, [googleUser, isAutostartPreview, handleDirectPaidCheckout, showBoardImportToast]);
 
   // Restore active 30-minute guest sandbox session across page reloads if server cookie is valid
   useEffect(() => {
@@ -14265,6 +14332,22 @@ export default function App() {
       window.location.assign(path);
     }
   };
+
+  if (pendingCheckoutRedirectLabel && googleUser) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-[100dvh] bg-[#08090a] text-[#f7f8f8] flex flex-col items-center justify-center gap-4 px-6"
+      >
+        <div className="font-display text-2xl font-bold tracking-tight">YouTuMax</div>
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-[#111215] px-4 py-2 text-xs font-mono text-[#d0d6e0]">
+          <Loader2 className="w-4 h-4 text-[#7c3aed] animate-spin" />
+          <span>{pendingCheckoutRedirectLabel}</span>
+        </div>
+      </div>
+    );
+  }
 
   if (landingPreviewActive && (googleUser || guestSession || isAutostartPreview)) {
     return (

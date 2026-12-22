@@ -474,13 +474,13 @@ test('Zero-credit fair-use rate limit enforces 20/hr for Free tier and GET /api/
     USD_TO_EUR_RATE: '0.9369',
   };
 
-  // Seed wallets: 1 active starter monthly (€9.99), 1 active pro yearly (€17.99/mo), 1 free user
+  // Seed wallets: 1 active starter monthly (€19), 1 active Creator Pro yearly (€32/mo), 1 free user
   await store.applySubscriptionState({
     userId: 'user_starter',
     planTier: 'starter',
     billingInterval: 'monthly',
     subscriptionStatus: 'active',
-    monthlyCreditCap: 180,
+    monthlyCreditCap: 50,
     resetMonthlyCredits: true,
   });
   await store.applySubscriptionState({
@@ -488,7 +488,7 @@ test('Zero-credit fair-use rate limit enforces 20/hr for Free tier and GET /api/
     planTier: 'pro',
     billingInterval: 'yearly',
     subscriptionStatus: 'active',
-    monthlyCreditCap: 450,
+    monthlyCreditCap: 180,
     resetMonthlyCredits: true,
   });
   await store.getOrCreateWallet({ userId: 'user_free' });
@@ -580,8 +580,8 @@ test('Zero-credit fair-use rate limit enforces 20/hr for Free tier and GET /api/
     assert.equal(report.periodDays, 30);
     assert.equal(report.activeSubscriptions.starterMonthly, 1);
     assert.equal(report.activeSubscriptions.proYearly, 1);
-    // €9.99 + €17.99 = €27.98
-    assert.equal(report.estimatedActiveMrrEur, 27.98);
+    // €19 + €32 = €51
+    assert.equal(report.estimatedActiveMrrEur, 51);
     // $0.30 + $0.0275 = $0.3275
     assert.equal(report.totalEstimatedApiCostUsd, 0.3275);
     assert.equal(report.totalEstimatedApiCostEur, Number((0.3275 * 0.9369).toFixed(4)));

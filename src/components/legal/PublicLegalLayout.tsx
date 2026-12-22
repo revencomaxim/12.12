@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { LEGAL_ENTITY } from '../../config/legalEntity';
 
-export type PublicLegalRoute = '/impressum' | '/privacy' | '/terms';
+export type PublicLegalRoute = '/impressum' | '/privacy' | '/terms' | '/withdraw';
 
 export interface PublicLegalLayoutProps {
   activeRoute: PublicLegalRoute;
@@ -17,6 +17,7 @@ const LEGAL_NAV_LINKS: ReadonlyArray<{ path: PublicLegalRoute; label: string }> 
   { path: '/impressum', label: 'Impressum' },
   { path: '/privacy', label: 'Privacy Policy' },
   { path: '/terms', label: 'Terms of Service' },
+  { path: '/withdraw', label: 'Withdraw from contract' },
 ];
 
 export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
@@ -34,7 +35,7 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-[#0B0D10] text-[#F8FAFC] font-sans antialiased selection:bg-amber-500/25 selection:text-white">
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#0B0D10] text-[#F8FAFC] font-sans antialiased selection:bg-amber-500/25 selection:text-white">
       <header
         className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-[#0B0D10]/95 backdrop-blur-md"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
@@ -115,6 +116,13 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
                 {item.label}
               </a>
             ))}
+            <a
+              href="/withdraw?mode=cancel"
+              onClick={(e) => handleLinkClick(e, '/withdraw?mode=cancel')}
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap transition hover:text-[#F8FAFC]"
+            >
+              Cancel subscription
+            </a>
             <a
               href={`mailto:${LEGAL_ENTITY.supportEmail}`}
               className="inline-flex min-h-[44px] items-center whitespace-nowrap transition hover:text-[#F8FAFC]"

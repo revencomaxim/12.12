@@ -104,8 +104,8 @@ test('pending checkout plan storage & lookup keys support 1-2 click Stripe EUR c
   assert.equal(buildSubscriptionLookupKey('pro', 'yearly'), 'pro_yearly');
   assert.equal(buildSubscriptionLookupKey('studio', 'monthly'), 'studio_monthly');
 
-  assert.equal(formatPendingPlanContinueBadge('starter', 'monthly'), 'Continue to Starter — €9.99/mo');
-  assert.equal(formatPendingPlanContinueBadge('pro', 'yearly'), 'Continue to Pro — €17.99/mo');
+  assert.equal(formatPendingPlanContinueBadge('starter', 'monthly'), 'Starter — €19/mo billed monthly');
+  assert.equal(formatPendingPlanContinueBadge('pro', 'yearly'), 'Creator Pro — €32/mo billed yearly');
 
   // Paid plan saves pending checkout record
   savePendingCheckoutPlan('pro', 'yearly', mockStorage);

@@ -27,6 +27,13 @@ import { getSupabaseAccessToken } from '../lib/supabaseClient';
 import { AdminBillingTelemetryCard } from './AdminBillingTelemetryCard';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import type { SelectedPlanPayload } from './landing/LandingPage';
+import {
+  PUBLIC_PLAN_ORDER,
+  PUBLIC_PLANS,
+  PUBLIC_ROLLOVER_LABEL,
+  PUBLIC_TOPUP_PACKS,
+  formatEurCents,
+} from '../utils/publicPricingCatalog';
 
 export interface WorkspacePlanUsageViewProps {
   user: User | null;
@@ -56,6 +63,10 @@ type BillingCycleToggle = 'monthly' | 'yearly';
 interface LiveBillingWallet {
   userId: string;
   planTier: PlanTierKey;
+  effectivePlanTier?: PlanTierKey;
+  isReverseTrial?: boolean;
+  trialEndsAt?: string | null;
+  trialDaysRemaining?: number;
   billingInterval: 'none' | 'monthly' | 'yearly';
   subscriptionStatus: 'none' | 'active' | 'trialing' | 'past_due' | 'canceled';
   monthlyCredits: number;
@@ -92,6 +103,9 @@ interface PublicPlanItem {
   monthlyPriceCents: number;
   yearlyPriceCents: number;
   yearlyEffectiveMonthlyCents: number;
+  yearlySavingsCents?: number;
+  outputTranslation?: string;
+  rolloverLabel?: string | null;
   monthlyLookupKey: string | null;
   yearlyLookupKey: string | null;
   monthlyConfigured: boolean;
@@ -120,118 +134,41 @@ interface BillingStatusResponse {
   automaticTaxEnabled: boolean;
 }
 
-const FALLBACK_EUR_PLANS: PublicPlanItem[] = [
-  {
-    tier: 'free',
-    name: 'Free',
-    tagline: 'Try YouTuMax with 30 one-time starter credits — no card required.',
-    currency: 'eur',
-    monthlyCredits: 0,
-    starterLifetimeCredits: 30,
-    brainMaxToolSteps: 1,
-    monthlyPriceCents: 0,
-    yearlyPriceCents: 0,
-    yearlyEffectiveMonthlyCents: 0,
-    monthlyLookupKey: null,
-    yearlyLookupKey: null,
+const FALLBACK_EUR_PLANS: PublicPlanItem[] = PUBLIC_PLAN_ORDER.map((tier) => {
+  const spec = PUBLIC_PLANS[tier];
+  return {
+    tier: spec.tier,
+    name: spec.name,
+    tagline: spec.tagline,
+    currency: spec.currency,
+    monthlyCredits: spec.monthlyCredits,
+    starterLifetimeCredits: spec.starterLifetimeCredits,
+    brainMaxToolSteps: spec.brainMaxToolSteps,
+    monthlyPriceCents: spec.monthlyPriceCents,
+    yearlyPriceCents: spec.yearlyPriceCents,
+    yearlyEffectiveMonthlyCents: spec.yearlyEffectiveMonthlyCents,
+    yearlySavingsCents: spec.yearlySavingsEur * 100,
+    outputTranslation: spec.outputTranslation,
+    rolloverLabel: spec.rolloverLabel,
+    monthlyLookupKey: spec.monthlyLookupKey,
+    yearlyLookupKey: spec.yearlyLookupKey,
     monthlyConfigured: true,
     yearlyConfigured: true,
-    highlights: [
-      '30 one-time starter credits (never expire)',
-      'Brain V2 up to 1 tool step per turn',
-      'Upgrade or buy credit packs anytime',
-    ],
-  },
-  {
-    tier: 'starter',
-    name: 'Starter',
-    tagline: 'For solo creators posting weekly — VideoRadar, Vault, Script Studio & Pipeline.',
-    currency: 'eur',
-    monthlyCredits: 180,
-    starterLifetimeCredits: 0,
-    brainMaxToolSteps: 4,
-    monthlyPriceCents: 999,
-    yearlyPriceCents: 9600,
-    yearlyEffectiveMonthlyCents: 800,
-    monthlyLookupKey: 'starter_monthly',
-    yearlyLookupKey: 'starter_yearly',
-    monthlyConfigured: true,
-    yearlyConfigured: true,
-    highlights: [
-      '180 monthly credits (refreshed every month)',
-      'Brain V2 up to 4 tool steps per turn',
-      'VideoRadar, Vault, Script Studio & Pipeline',
-    ],
-  },
-  {
-    tier: 'pro',
-    name: 'Pro',
-    tagline: 'For growing creators publishing consistently — AI Agent Board, Carousels & Creator DNA.',
-    currency: 'eur',
-    monthlyCredits: 450,
-    starterLifetimeCredits: 0,
-    brainMaxToolSteps: 6,
-    monthlyPriceCents: 1999,
-    yearlyPriceCents: 21588,
-    yearlyEffectiveMonthlyCents: 1799,
-    monthlyLookupKey: 'pro_monthly',
-    yearlyLookupKey: 'pro_yearly',
-    monthlyConfigured: true,
-    yearlyConfigured: true,
-    highlights: [
-      '450 monthly credits (refreshed every month)',
-      'Brain V2 up to 6 tool steps per turn',
-      'AI Agent Board, Carousels & Creator DNA',
-    ],
-  },
-  {
-    tier: 'studio',
-    name: 'Studio',
-    tagline: 'For daily creators & high-volume production — multi-brand studio & priority AI.',
-    currency: 'eur',
-    monthlyCredits: 1300,
-    starterLifetimeCredits: 0,
-    brainMaxToolSteps: 8,
-    monthlyPriceCents: 4999,
-    yearlyPriceCents: 47988,
-    yearlyEffectiveMonthlyCents: 3999,
-    monthlyLookupKey: 'studio_monthly',
-    yearlyLookupKey: 'studio_yearly',
-    monthlyConfigured: true,
-    yearlyConfigured: true,
-    highlights: [
-      '1,300 monthly credits (refreshed every month)',
-      'Brain V2 up to 8 tool steps per turn',
-      'Multi-brand studio & priority generation capacity',
-    ],
-  },
-];
+    highlights: [...spec.highlights],
+  };
+});
 
-const FALLBACK_EUR_TOPUPS: PublicTopupItem[] = [
-  {
-    lookupKey: 'topup_250',
-    name: '+250 Credits Pack',
-    credits: 250,
-    currency: 'eur',
-    unitAmountCents: 699,
-    configured: true,
-  },
-  {
-    lookupKey: 'topup_600',
-    name: '+600 Credits Pack',
-    credits: 600,
-    currency: 'eur',
-    unitAmountCents: 1499,
-    configured: true,
-  },
-];
+const FALLBACK_EUR_TOPUPS: PublicTopupItem[] = PUBLIC_TOPUP_PACKS.map((pack) => ({
+  lookupKey: pack.lookupKey,
+  name: `${pack.label} Pack`,
+  credits: pack.credits,
+  currency: pack.currency,
+  unitAmountCents: pack.unitAmountCents,
+  configured: true,
+}));
 
 function formatEurFromCents(cents: number, stripWholeZero = false): string {
-  const euros = cents / 100;
-  if (stripWholeZero && cents % 100 === 0) {
-    return `€${Math.round(euros)}`;
-  }
-  return `€${euros.toFixed(2)}`;
+  return formatEurCents(cents, { trimWholeEuros: stripWholeZero });
 }
 
 function formatResetDate(iso: string | null): string {
@@ -375,7 +312,11 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
   }, [loadBillingStatus]);
 
   const handleStartCheckout = useCallback(
-    async (kind: 'subscription' | 'topup', lookupKey: string) => {
+    async (
+      kind: 'subscription' | 'topup',
+      lookupKey: string,
+      subscriptionMeta?: { planId: PaidPlanTierKey; interval: 'month' | 'year' }
+    ) => {
       if (!user) {
         onSignIn();
         return;
@@ -396,7 +337,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             Authorization: `Bearer ${token}`,
             'X-Requested-With': 'fetch',
           },
-          body: JSON.stringify({ kind, lookupKey }),
+          body: JSON.stringify({
+            kind,
+            lookupKey,
+            ...(subscriptionMeta
+              ? { planId: subscriptionMeta.planId, interval: subscriptionMeta.interval }
+              : {}),
+          }),
         });
         const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
         if (!res.ok || !data.url) {
@@ -462,8 +409,10 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
   const monthlyCredits = wallet?.monthlyCredits ?? 0;
   const monthlyCreditCap = wallet?.monthlyCreditCap ?? currentPlanSpec.monthlyCredits;
-  const topupCredits = wallet?.topupCredits ?? 15;
+  const topupCredits = wallet?.topupCredits ?? 30;
   const totalCredits = wallet?.totalCredits ?? monthlyCredits + topupCredits;
+  const isReverseTrial = Boolean(wallet?.isReverseTrial ?? globalWallet.isReverseTrial);
+  const trialDaysRemaining = wallet?.trialDaysRemaining ?? globalWallet.trialDaysRemaining;
   const monthlyProgressPct =
     monthlyCreditCap > 0
       ? Math.max(0, Math.min(100, Math.round((monthlyCredits / monthlyCreditCap) * 100)))
@@ -622,6 +571,30 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 {statusBadge.label}
               </span>
             </div>
+
+            {!wallet?.isUnlimitedOwner && currentTier === 'free' && (
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  data-testid="plan-usage-trial-pill"
+                  onClick={() =>
+                    globalWallet.openUpgradeModal({ type: 'manual', defaultTab: 'upgrade' })
+                  }
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors cursor-pointer ${
+                    isReverseTrial
+                      ? 'border-[#7c3aed]/50 bg-[#7c3aed]/15 text-[#e9d5ff] hover:border-[#7c3aed]/80'
+                      : 'border-white/[0.14] bg-white/[0.04] text-[#d0d6e0] hover:border-amber-400/50 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isReverseTrial
+                      ? `Pro Preview · ${Math.max(1, trialDaysRemaining)}d left`
+                      : 'Free Preview · Upgrade'}
+                  </span>
+                </button>
+              </div>
+            )}
 
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -889,7 +862,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
-              Yearly · Save up to 20%
+              Yearly (2 Months Free)
             </button>
           </div>
         </div>
@@ -897,11 +870,17 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {paidPlans.map((plan) => {
             const isYearly = billingCycle === 'yearly';
+            const paidTier = plan.tier as PaidPlanTierKey;
             const lookupKey = isYearly ? plan.yearlyLookupKey : plan.monthlyLookupKey;
             const isConfigured = isYearly ? plan.yearlyConfigured : plan.monthlyConfigured;
             const displayMonthlyCents = isYearly
               ? plan.yearlyEffectiveMonthlyCents
               : plan.monthlyPriceCents;
+            const savingsCents =
+              plan.yearlySavingsCents ?? PUBLIC_PLANS[paidTier].yearlySavingsEur * 100;
+            const planOutputTranslation =
+              plan.outputTranslation ?? PUBLIC_PLANS[paidTier].outputTranslation;
+            const planRolloverLabel = plan.rolloverLabel ?? PUBLIC_ROLLOVER_LABEL;
             const isCurrentTier =
               wallet?.planTier === plan.tier &&
               (wallet.subscriptionStatus === 'active' || wallet.subscriptionStatus === 'trialing') &&
@@ -925,7 +904,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                     </h3>
                     {isPopular && (
                       <span className="font-mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-amber-400/40 bg-amber-500/15 text-amber-200">
-                        Popular
+                        Recommended
                       </span>
                     )}
                   </div>
@@ -933,15 +912,21 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   <div>
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
-                        {formatEurFromCents(displayMonthlyCents)}
+                        {formatEurFromCents(displayMonthlyCents, true)}
                       </span>
                       <span className="text-xs text-[#94A3B8]">/mo</span>
                     </div>
                     <div className="text-[11px] font-mono text-[#94A3B8] mt-0.5">
                       {isYearly
-                        ? `Billed ${formatEurFromCents(plan.yearlyPriceCents, true)}/year · ${plan.monthlyCredits.toLocaleString()} cr/mo`
-                        : `Billed monthly · ${plan.monthlyCredits.toLocaleString()} cr/mo`}
+                        ? `Billed ${formatEurFromCents(plan.yearlyPriceCents, true)}/yr · Save ${formatEurFromCents(savingsCents, true)}/yr`
+                        : `Billed monthly · ${plan.monthlyCredits.toLocaleString()} cr/mo (${planOutputTranslation})`}
                     </div>
+                    {isYearly && (
+                      <div className="text-[11px] font-mono text-amber-300/90 mt-0.5">
+                        {plan.monthlyCredits.toLocaleString()} cr/mo ({planOutputTranslation}) ·{' '}
+                        {planRolloverLabel}
+                      </div>
+                    )}
                   </div>
 
                   <p className="text-xs text-[#94A3B8] leading-relaxed">{plan.tagline}</p>
@@ -966,7 +951,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                     !isConfigured
                   }
                   onClick={() => {
-                    if (lookupKey) void handleStartCheckout('subscription', lookupKey);
+                    if (lookupKey) {
+                      void handleStartCheckout('subscription', lookupKey, {
+                        planId: paidTier,
+                        interval: isYearly ? 'year' : 'month',
+                      });
+                    }
                   }}
                   className={`w-full min-h-[44px] px-4 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
                     isCurrentTier

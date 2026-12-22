@@ -638,7 +638,8 @@
   .ytm-mini-beat-3,
   .ytm-mini-frame-916,
   .ytm-mini-kpi-pulse,
-  .ytm-mini-pulse-line {
+  .ytm-mini-pulse-line,
+  .ytm-pill-progress-bar {
     animation: none;
   }
   .ytm-split-card {
@@ -647,15 +648,18 @@
 }
 
 /* ==========================================================================
-   Minimal Landing 3-Split Endless Feature Carousel (Pure CSS, Compositor-Only)
+   Minimal Landing 3-Split Showcase (Pure CSS, Compositor-Only)
    ========================================================================== */
+.ytm-no-active-scale:not(:disabled):active {
+  transform: none;
+}
+
 .ytm-split-card {
   will-change: transform, opacity;
   transition:
-    transform 520ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 320ms ease,
-    box-shadow 420ms ease;
+    transform 320ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 320ms cubic-bezier(0.65, 0, 0.35, 1),
+    border-color 240ms ease;
 }
 
 .ytm-split-slot-center {
@@ -663,40 +667,43 @@
 }
 
 .ytm-split-slot-left {
-  transform: translate3d(-150%, -50%, 0) scale(0.9);
+  transform: translate3d(-144%, -50%, 0) scale(0.88);
 }
 
 .ytm-split-slot-right {
-  transform: translate3d(50%, -50%, 0) scale(0.9);
+  transform: translate3d(44%, -50%, 0) scale(0.88);
 }
 
 .ytm-split-slot-far-left {
-  transform: translate3d(-235%, -50%, 0) scale(0.8);
+  transform: translate3d(-225%, -50%, 0) scale(0.8);
   transition: opacity 140ms ease;
 }
 
 .ytm-split-slot-far-right {
-  transform: translate3d(135%, -50%, 0) scale(0.8);
+  transform: translate3d(125%, -50%, 0) scale(0.8);
   transition: opacity 140ms ease;
 }
 
-@media (min-width: 1024px) {
-  .ytm-split-slot-left {
-    transform: translate3d(-148%, -50%, 0) scale(0.88);
+@keyframes ytmPillProgressFill {
+  from {
+    transform: scaleX(0);
   }
-  .ytm-split-slot-right {
-    transform: translate3d(48%, -50%, 0) scale(0.88);
+  to {
+    transform: scaleX(1);
   }
+}
+
+.ytm-pill-progress-bar {
+  transform-origin: left center;
+  animation: ytmPillProgressFill var(--ytm-pill-duration, 6500ms) linear forwards;
 }
 
 @keyframes ytmMiniRadarPulse {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
-    border-color: rgba(245, 158, 11, 0.48);
   }
   50% {
-    transform: translate3d(0, -3px, 0) scale(1.025);
-    border-color: rgba(245, 158, 11, 0.9);
+    transform: translate3d(0, -2px, 0) scale(1.015);
   }
 }
 

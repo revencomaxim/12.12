@@ -11,12 +11,21 @@ import {
   PUBLIC_ANTI_ANXIETY_GUARANTEES,
   PUBLIC_CREDIT_RECEIPT,
   PUBLIC_FREE_STARTER_CREDITS,
+  PUBLIC_PAID_PLAN_ORDER,
   PUBLIC_PLANS,
   PUBLIC_PLAN_ORDER,
+  PUBLIC_ROLLOVER_LABEL,
   PUBLIC_TOOL_CREDIT_COSTS,
   PUBLIC_TOPUP_PACKS,
   formatEurCents,
   getPublicPlanDisplayPrice,
+  monthlyCredits,
+  monthlyPriceEur,
+  outputTranslation,
+  rolloverLabel,
+  yearlyMonthlyEquivalentEur,
+  yearlySavingsEur,
+  yearlyTotalEur,
 } from './publicPricingCatalog.ts';
 import {
   hasLocalSupabaseSessionHint,
@@ -44,17 +53,51 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
     assert.equal(pub.brainMaxToolSteps, srv.brainMaxToolSteps);
   }
 
-  // Exact formatted EUR strings
+  // Exact formatted EUR strings & V2 typed helpers
+  assert.deepEqual(PUBLIC_PAID_PLAN_ORDER, ['starter', 'pro', 'studio']);
+  assert.equal(PUBLIC_PLANS.pro.name, 'Creator Pro');
+  assert.equal(PUBLIC_ROLLOVER_LABEL, '1-month credit rollover');
+
   assert.equal(getPublicPlanDisplayPrice('free', 'monthly').primaryPrice, '€0');
-  assert.equal(getPublicPlanDisplayPrice('starter', 'monthly').primaryPrice, '€9.99');
-  assert.equal(getPublicPlanDisplayPrice('starter', 'yearly').primaryPrice, '€8.00');
-  assert.equal(getPublicPlanDisplayPrice('pro', 'monthly').primaryPrice, '€19.99');
-  assert.equal(getPublicPlanDisplayPrice('pro', 'yearly').primaryPrice, '€17.99');
-  assert.equal(getPublicPlanDisplayPrice('studio', 'monthly').primaryPrice, '€49.99');
-  assert.equal(getPublicPlanDisplayPrice('studio', 'yearly').primaryPrice, '€39.99');
-  assert.equal(formatEurCents(9600, { trimWholeEuros: true }), '€96');
-  assert.equal(formatEurCents(21588), '€215.88');
-  assert.equal(formatEurCents(47988), '€479.88');
+  assert.equal(getPublicPlanDisplayPrice('starter', 'monthly').primaryPrice, '€19');
+  assert.equal(getPublicPlanDisplayPrice('starter', 'yearly').primaryPrice, '€15');
+  assert.equal(getPublicPlanDisplayPrice('starter', 'yearly').savingsLabel, 'Save €48/yr');
+  assert.equal(getPublicPlanDisplayPrice('pro', 'monthly').primaryPrice, '€39');
+  assert.equal(getPublicPlanDisplayPrice('pro', 'yearly').primaryPrice, '€32');
+  assert.equal(getPublicPlanDisplayPrice('pro', 'yearly').savingsLabel, 'Save €84/yr');
+  assert.equal(getPublicPlanDisplayPrice('studio', 'monthly').primaryPrice, '€89');
+  assert.equal(getPublicPlanDisplayPrice('studio', 'yearly').primaryPrice, '€74');
+  assert.equal(getPublicPlanDisplayPrice('studio', 'yearly').savingsLabel, 'Save €180/yr');
+
+  assert.equal(monthlyPriceEur('starter'), 19);
+  assert.equal(yearlyTotalEur('starter'), 180);
+  assert.equal(yearlyMonthlyEquivalentEur('starter'), 15);
+  assert.equal(yearlySavingsEur('starter'), 48);
+  assert.equal(monthlyCredits('starter'), 50);
+  assert.equal(outputTranslation('starter'), '~15 full Reels/mo');
+  assert.equal(rolloverLabel('starter'), '1-month credit rollover');
+
+  assert.equal(monthlyPriceEur('pro'), 39);
+  assert.equal(yearlyTotalEur('pro'), 384);
+  assert.equal(yearlyMonthlyEquivalentEur('pro'), 32);
+  assert.equal(yearlySavingsEur('pro'), 84);
+  assert.equal(monthlyCredits('pro'), 180);
+  assert.equal(outputTranslation('pro'), '~50 full Reels/mo');
+  assert.equal(rolloverLabel('pro'), '1-month credit rollover');
+
+  assert.equal(monthlyPriceEur('studio'), 89);
+  assert.equal(yearlyTotalEur('studio'), 888);
+  assert.equal(yearlyMonthlyEquivalentEur('studio'), 74);
+  assert.equal(yearlySavingsEur('studio'), 180);
+  assert.equal(monthlyCredits('studio'), 600);
+  assert.equal(outputTranslation('studio'), '~160 full Reels/mo');
+  assert.equal(rolloverLabel('studio'), '1-month credit rollover');
+
+  assert.equal(formatEurCents(18000, { trimWholeEuros: true }), '€180');
+  assert.equal(formatEurCents(38400, { trimWholeEuros: true }), '€384');
+  assert.equal(formatEurCents(88800, { trimWholeEuros: true }), '€888');
+  assert.equal(formatEurCents(699), '€6.99');
+  assert.equal(formatEurCents(1499), '€14.99');
 });
 
 test('top-up packs and tool credit weights match server/planCatalog.ts exactly', () => {
@@ -144,6 +187,8 @@ test('resolveInitialPublicRoute decouples anonymous landing and legal routes whi
   assert.equal(resolveLegalPath('/impressum'), 'impressum');
   assert.equal(resolveLegalPath('/privacy/'), 'privacy');
   assert.equal(resolveLegalPath('/terms'), 'terms');
+  assert.equal(resolveLegalPath('/withdraw'), 'withdraw');
+  assert.equal(resolveLegalPath('/withdrawal/'), 'withdraw');
   assert.equal(resolveLegalPath('/'), null);
 
   // Anonymous visitor on / -> instant landing page (no App.tsx download)

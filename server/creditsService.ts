@@ -9,6 +9,7 @@ import {
   PLAN_CATALOG,
   getBrainMaxToolSteps,
   getCreditWeightForAction,
+  resolveEffectivePlanEntitlement,
   type BillingInterval,
   type CreditActionKey,
   type PlanTier,
@@ -52,6 +53,10 @@ export interface CreditWalletSnapshot {
   nextCreditResetAt: string | null;
   isUnlimitedOwner: boolean;
   brainMaxToolSteps: number;
+  effectivePlanTier?: PlanTier;
+  isReverseTrial?: boolean;
+  trialEndsAt?: string | null;
+  trialDaysRemaining?: number;
   updatedAt: string;
 }
 
@@ -962,6 +967,11 @@ export class InMemoryCreditStore implements CreditStore {
     const now = params.now ?? new Date();
     return this.withUserLock(params.userId, () => {
       const wallet = this.ensureAndMaybeLazyResetLocked(params.userId, false, now);
+      const cleanIdem = params.idempotencyKey?.trim() || null;
+      if (cleanIdem && this.ledgerByIdempotencyKey.has(cleanIdem)) {
+        return { ...wallet };
+      }
+
       const nextCap = Math.max(0, Math.floor(params.monthlyCreditCap));
 
       let nextMonthly: number;
@@ -999,7 +1009,6 @@ export class InMemoryCreditStore implements CreditStore {
       };
       this.wallets.set(params.userId, updatedWallet);
 
-      const cleanIdem = params.idempotencyKey?.trim() || null;
       if (cleanIdem && !this.ledgerByIdempotencyKey.has(cleanIdem)) {
         const id = crypto.randomUUID();
         const entry: CreditLedgerEventRecord = {
@@ -1602,6 +1611,16 @@ class PostgresPoolCreditStore implements CreditStore {
 
     return this.runInTx(async (client) => {
       const wallet = await this.lockAndMaybeLazyReset(client, params.userId, false, now);
+      const cleanIdem = params.idempotencyKey?.trim() || null;
+      if (cleanIdem) {
+        const existingIdem = await client.query(
+          `SELECT 1 FROM public.credit_ledger_events WHERE idempotency_key = $1`,
+          [cleanIdem]
+        );
+        if (existingIdem.rows.length > 0) {
+          return wallet;
+        }
+      }
 
       let nextMonthly: number;
       if (params.zeroMonthlyCredits) {
@@ -1647,7 +1666,6 @@ class PostgresPoolCreditStore implements CreditStore {
         ]
       );
 
-      const cleanIdem = params.idempotencyKey?.trim() || null;
       if (cleanIdem) {
         await client.query(
           `INSERT INTO public.credit_ledger_events (
@@ -2047,6 +2065,17 @@ export class SupabaseRpcCreditStore implements CreditStore {
 
   async applySubscriptionState(params: ApplySubscriptionStateInput): Promise<CreditWalletSnapshot> {
     const client = this.getClient();
+    const cleanIdem = params.idempotencyKey?.trim() || null;
+    if (cleanIdem) {
+      const { data: existingIdem } = await client
+        .from('credit_ledger_events')
+        .select('id')
+        .eq('idempotency_key', cleanIdem)
+        .limit(1);
+      if (existingIdem && existingIdem.length > 0) {
+        return this.getOrCreateWallet({ userId: params.userId, now: params.now });
+      }
+    }
     const { data, error } = await client.rpc('billing_apply_subscription_state', {
       p_user_id: params.userId,
       p_plan_tier: params.planTier,
@@ -2059,7 +2088,7 @@ export class SupabaseRpcCreditStore implements CreditStore {
       p_next_credit_reset_at: toIsoOrNull(params.nextCreditResetAt),
       p_reset_monthly_credits: Boolean(params.resetMonthlyCredits),
       p_zero_monthly_credits: Boolean(params.zeroMonthlyCredits),
-      p_idempotency_key: params.idempotencyKey?.trim() || null,
+      p_idempotency_key: cleanIdem,
       p_action_key: params.actionKey || 'subscription_sync',
       p_metadata: params.metadata || {},
       p_now: (params.now ?? new Date()).toISOString(),
@@ -2520,6 +2549,7 @@ export function getCreditStore(): CreditStore {
 export async function getUserWallet(params: {
   userId: string;
   email?: string | null;
+  accountCreatedAt?: string | Date | number | null;
   clientIp?: string | null;
   now?: Date;
   store?: CreditStore;
@@ -2540,12 +2570,30 @@ export async function getUserWallet(params: {
           }).grantedStarterCredits
       : undefined;
 
-  return store.getOrCreateWallet({
+  const wallet = await store.getOrCreateWallet({
     userId: params.userId,
     ownerUnlimited,
     now: params.now,
     resolveInitialStarterCredits,
   });
+
+  const entitlement = resolveEffectivePlanEntitlement({
+    storedPlanTier: wallet.planTier,
+    subscriptionStatus: wallet.subscriptionStatus,
+    stripeCustomerId: wallet.stripeCustomerId,
+    accountCreatedAt: params.accountCreatedAt ?? null,
+    isOwner: wallet.isUnlimitedOwner || ownerUnlimited,
+    now: params.now,
+  });
+
+  return {
+    ...wallet,
+    effectivePlanTier: entitlement.effectivePlanTier,
+    isReverseTrial: entitlement.isReverseTrial,
+    trialEndsAt: entitlement.trialEndsAt,
+    trialDaysRemaining: entitlement.trialDaysRemaining,
+    brainMaxToolSteps: getBrainMaxToolSteps(entitlement.effectivePlanTier),
+  };
 }
 
 export async function reserveCredits(params: {
@@ -2622,6 +2670,7 @@ export type CreditActorInput =
   | {
       userId: string;
       email?: string | null;
+      accountCreatedAt?: string | null;
       emailVerified?: boolean;
       email_verified?: boolean;
       provider?: string | null;
@@ -2631,6 +2680,7 @@ export type CreditActorInput =
 export interface ResolvedCreditActor {
   userId: string;
   email: string | null;
+  accountCreatedAt: string | null;
   authUser: EmailVerificationCheckUser | null;
 }
 
@@ -2644,6 +2694,7 @@ export function resolveCreditActor(reqOrActor: CreditActorInput): ResolvedCredit
     return {
       userId: reqOrActor.userId.trim(),
       email: reqOrActor.email ?? null,
+      accountCreatedAt: reqOrActor.accountCreatedAt ?? null,
       authUser: hasExplicitVerification
         ? {
             emailVerified: reqOrActor.emailVerified,
@@ -2660,6 +2711,7 @@ export function resolveCreditActor(reqOrActor: CreditActorInput): ResolvedCredit
   return {
     userId,
     email,
+    accountCreatedAt: req.user?.created_at ?? null,
     authUser: req.user ?? null,
   };
 }

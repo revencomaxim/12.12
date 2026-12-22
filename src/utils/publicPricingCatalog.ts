@@ -7,7 +7,11 @@
  */
 
 export type PublicPlanTier = 'free' | 'starter' | 'pro' | 'studio';
+export type PaidPublicPlanTier = Exclude<PublicPlanTier, 'free'>;
 export type PublicBillingCycle = 'monthly' | 'yearly';
+
+export const PUBLIC_ROLLOVER_LABEL = '1-month credit rollover';
+export const PUBLIC_YEARLY_PROMO_LABEL = '2+ months free';
 
 export interface PublicPlanOffer {
   tier: PublicPlanTier;
@@ -19,7 +23,16 @@ export interface PublicPlanOffer {
   monthlyPriceCents: number;
   yearlyPriceCents: number;
   yearlyEffectiveMonthlyCents: number;
+  monthlyPriceEur: number;
+  yearlyTotalEur: number;
+  yearlyMonthlyEquivalentEur: number;
+  yearlySavingsEur: number;
+  yearlyPromoBadge: string | null;
   monthlyCredits: number;
+  outputTranslation: string;
+  rolloverLabel: string | null;
+  monthlyLookupKey: 'starter_monthly' | 'pro_monthly' | 'studio_monthly' | null;
+  yearlyLookupKey: 'starter_yearly' | 'pro_yearly' | 'studio_yearly' | null;
   starterLifetimeCredits: number;
   brainMaxToolSteps: number;
   ctaLabel: string;
@@ -79,7 +92,16 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     monthlyPriceCents: 0,
     yearlyPriceCents: 0,
     yearlyEffectiveMonthlyCents: 0,
+    monthlyPriceEur: 0,
+    yearlyTotalEur: 0,
+    yearlyMonthlyEquivalentEur: 0,
+    yearlySavingsEur: 0,
+    yearlyPromoBadge: null,
     monthlyCredits: 0,
+    outputTranslation: 'Up to 6 full Reels free',
+    rolloverLabel: null,
+    monthlyLookupKey: null,
+    yearlyLookupKey: null,
     starterLifetimeCredits: PUBLIC_FREE_STARTER_CREDITS,
     brainMaxToolSteps: 1,
     ctaLabel: 'Start Free (30 Credits)',
@@ -96,15 +118,25 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     name: 'Starter',
     tagline: 'For solo creators posting weekly — live scouting, scripts, and shot lists.',
     currency: 'eur',
-    monthlyPriceCents: 999,
-    yearlyPriceCents: 9600,
-    yearlyEffectiveMonthlyCents: 800,
-    monthlyCredits: 180,
+    monthlyPriceCents: 1900,
+    yearlyPriceCents: 18000,
+    yearlyEffectiveMonthlyCents: 1500,
+    monthlyPriceEur: 19,
+    yearlyTotalEur: 180,
+    yearlyMonthlyEquivalentEur: 15,
+    yearlySavingsEur: 48,
+    yearlyPromoBadge: PUBLIC_YEARLY_PROMO_LABEL,
+    monthlyCredits: 50,
+    outputTranslation: '~15 full Reels/mo',
+    rolloverLabel: PUBLIC_ROLLOVER_LABEL,
+    monthlyLookupKey: 'starter_monthly',
+    yearlyLookupKey: 'starter_yearly',
     starterLifetimeCredits: 0,
     brainMaxToolSteps: 4,
     ctaLabel: 'Start with Starter',
     highlights: [
-      '180 monthly credits (refreshed every month)',
+      '50 monthly credits (~15 full Reels/mo)',
+      '1-month credit rollover',
       'Live fresh VideoRadar niche scouting',
       'Express Adapt across all 11 video formats',
       'Unlimited 0 cr Local Video Editor',
@@ -113,20 +145,30 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
   },
   pro: {
     tier: 'pro',
-    name: 'Pro',
+    name: 'Creator Pro',
     tagline: 'For growing creators publishing consistently across every format.',
     currency: 'eur',
     featured: true,
-    badge: 'Most Creators Pick Pro',
-    monthlyPriceCents: 1999,
-    yearlyPriceCents: 21588,
-    yearlyEffectiveMonthlyCents: 1799,
-    monthlyCredits: 450,
+    badge: 'Recommended',
+    monthlyPriceCents: 3900,
+    yearlyPriceCents: 38400,
+    yearlyEffectiveMonthlyCents: 3200,
+    monthlyPriceEur: 39,
+    yearlyTotalEur: 384,
+    yearlyMonthlyEquivalentEur: 32,
+    yearlySavingsEur: 84,
+    yearlyPromoBadge: PUBLIC_YEARLY_PROMO_LABEL,
+    monthlyCredits: 180,
+    outputTranslation: '~50 full Reels/mo',
+    rolloverLabel: PUBLIC_ROLLOVER_LABEL,
+    monthlyLookupKey: 'pro_monthly',
+    yearlyLookupKey: 'pro_yearly',
     starterLifetimeCredits: 0,
     brainMaxToolSteps: 6,
-    ctaLabel: 'Start with Pro',
+    ctaLabel: 'Start with Creator Pro',
     highlights: [
-      '450 monthly credits (refreshed every month)',
+      '180 monthly credits (~50 full Reels/mo)',
+      '1-month credit rollover',
       'Full AI Agent Board, Carousels & Creator DNA',
       '2K Pro Visual Studio frames & 9:16 storyboards',
       'Unlimited 0 cr Local Video Editor',
@@ -138,15 +180,25 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     name: 'Studio',
     tagline: 'For daily creators & high-volume multi-brand video production.',
     currency: 'eur',
-    monthlyPriceCents: 4999,
-    yearlyPriceCents: 47988,
-    yearlyEffectiveMonthlyCents: 3999,
-    monthlyCredits: 1300,
+    monthlyPriceCents: 8900,
+    yearlyPriceCents: 88800,
+    yearlyEffectiveMonthlyCents: 7400,
+    monthlyPriceEur: 89,
+    yearlyTotalEur: 888,
+    yearlyMonthlyEquivalentEur: 74,
+    yearlySavingsEur: 180,
+    yearlyPromoBadge: PUBLIC_YEARLY_PROMO_LABEL,
+    monthlyCredits: 600,
+    outputTranslation: '~160 full Reels/mo',
+    rolloverLabel: PUBLIC_ROLLOVER_LABEL,
+    monthlyLookupKey: 'studio_monthly',
+    yearlyLookupKey: 'studio_yearly',
     starterLifetimeCredits: 0,
     brainMaxToolSteps: 8,
     ctaLabel: 'Start with Studio',
     highlights: [
-      '1,300 monthly credits (refreshed every month)',
+      '600 monthly credits (~160 full Reels/mo)',
+      '1-month credit rollover',
       'Multi-brand Creator DNA profiles',
       'Priority generation across all 11 video formats',
       'Unlimited 0 cr Local Video Editor',
@@ -156,6 +208,35 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
 });
 
 export const PUBLIC_PLAN_ORDER: readonly PublicPlanTier[] = ['free', 'starter', 'pro', 'studio'];
+export const PUBLIC_PAID_PLAN_ORDER: readonly PaidPublicPlanTier[] = ['starter', 'pro', 'studio'];
+
+export function monthlyPriceEur(tier: PublicPlanTier): number {
+  return PUBLIC_PLANS[tier].monthlyPriceEur;
+}
+
+export function yearlyTotalEur(tier: PublicPlanTier): number {
+  return PUBLIC_PLANS[tier].yearlyTotalEur;
+}
+
+export function yearlyMonthlyEquivalentEur(tier: PublicPlanTier): number {
+  return PUBLIC_PLANS[tier].yearlyMonthlyEquivalentEur;
+}
+
+export function yearlySavingsEur(tier: PublicPlanTier): number {
+  return PUBLIC_PLANS[tier].yearlySavingsEur;
+}
+
+export function monthlyCredits(tier: PublicPlanTier): number {
+  return PUBLIC_PLANS[tier].monthlyCredits;
+}
+
+export function outputTranslation(tier: PublicPlanTier): string {
+  return PUBLIC_PLANS[tier].outputTranslation;
+}
+
+export function rolloverLabel(tier: PublicPlanTier): string {
+  return PUBLIC_PLANS[tier].rolloverLabel ?? '';
+}
 
 export const PUBLIC_TOPUP_PACKS: readonly PublicTopupOffer[] = Object.freeze([
   {
@@ -239,6 +320,7 @@ export function getPublicPlanDisplayPrice(
   primaryPrice: string;
   periodSuffix: string;
   billingSubline: string;
+  savingsLabel: string | null;
 } {
   const plan = PUBLIC_PLANS[tier];
   if (tier === 'free') {
@@ -246,20 +328,24 @@ export function getPublicPlanDisplayPrice(
       primaryPrice: '€0',
       periodSuffix: 'forever',
       billingSubline: '30 starter credits · no card required',
+      savingsLabel: null,
     };
   }
   if (billingCycle === 'yearly') {
-    const monthlyEquiv = formatEurCents(plan.yearlyEffectiveMonthlyCents);
+    const monthlyEquiv = formatEurCents(plan.yearlyEffectiveMonthlyCents, { trimWholeEuros: true });
     const yearlyTotal = formatEurCents(plan.yearlyPriceCents, { trimWholeEuros: true });
+    const savingsLabel = `Save €${plan.yearlySavingsEur}/yr`;
     return {
       primaryPrice: monthlyEquiv,
       periodSuffix: '/mo',
-      billingSubline: `billed ${yearlyTotal}/yr`,
+      billingSubline: `billed ${yearlyTotal}/yr · ${savingsLabel}`,
+      savingsLabel,
     };
   }
   return {
-    primaryPrice: formatEurCents(plan.monthlyPriceCents),
+    primaryPrice: formatEurCents(plan.monthlyPriceCents, { trimWholeEuros: true }),
     periodSuffix: '/mo',
     billingSubline: 'billed monthly · cancel anytime',
+    savingsLabel: null,
   };
 }

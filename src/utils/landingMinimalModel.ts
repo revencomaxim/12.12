@@ -5,53 +5,73 @@ import {
   type PublicBillingCycle,
   type PublicPlanTier,
 } from './publicPricingCatalog.ts';
+import {
+  PENDING_CHECKOUT_V1_STORAGE_KEY,
+  billingCycleToInterval,
+  clearPendingCheckoutPlanStorage,
+  intervalToBillingCycle,
+  peekPendingCheckoutPlan,
+  savePendingCheckoutPlanV1,
+} from './landingCheckoutHandoff.ts';
 
 export type PaidPublicPlanTier = Exclude<PublicPlanTier, 'free'>;
 
 export interface LandingFeatureItem {
   id: 'videoradar' | 'ask_ai_brief' | 'script_studio' | 'visual_studio' | 'channel_pulse';
+  pillLabel: string;
   title: string;
   caption: string;
   metricLabel: string;
 }
 
-export const LANDING_HERO_HEADLINE = 'Find viral Reels. Script yours in seconds.';
+export const LANDING_HERO_EYEBROW = 'Built for IG Reels, TikTok & Shorts · Updated daily';
+export const LANDING_HERO_HEADLINE = 'Stop guessing what goes viral on Reels.';
+export const LANDING_HERO_SUBHEADLINE =
+  'Spot breakout Reels, remix the hook, and script in your real voice.';
+export const LANDING_HERO_PRIMARY_CTA = 'Find Viral Reels Free →';
+export const LANDING_HERO_MICROCOPY =
+  'No credit card · 7 days of Creator Pro preview (30 credits) · Cancel paid plans in 2 clicks';
 
 export const LANDING_FEATURES: readonly LandingFeatureItem[] = Object.freeze([
   {
     id: 'videoradar',
+    pillLabel: '1. Radar',
     title: 'VideoRadar',
-    caption: 'Spot viral outliers fast',
-    metricLabel: '4.8x Outlier',
+    caption: 'Spot breakout Reels early',
+    metricLabel: '18.4× avg',
   },
   {
     id: 'ask_ai_brief',
-    title: 'Ask AI Brief',
-    caption: 'Shape raw hooks fast',
-    metricLabel: 'Hook Patch',
+    pillLabel: '2. Ask AI',
+    title: 'Ask AI',
+    caption: 'Steal winning hooks fast',
+    metricLabel: '3s Hook',
   },
   {
     id: 'script_studio',
+    pillLabel: '3. Script',
     title: 'Script Studio',
-    caption: 'Write in your voice',
-    metricLabel: 'Voice DNA',
+    caption: 'Scripts in your voice',
+    metricLabel: '96% Voice Match',
   },
   {
     id: 'visual_studio',
+    pillLabel: '4. Shots',
     title: 'Visual Studio',
-    caption: 'Generate 9:16 shot frames',
-    metricLabel: '9:16 Frame',
+    caption: '9:16 shot frames ready',
+    metricLabel: '9:16 Storyboard',
   },
   {
     id: 'channel_pulse',
+    pillLabel: '5. Pulse',
     title: 'Channel Pulse',
-    caption: 'Track real Reel views',
-    metricLabel: '+38% 7d',
+    caption: 'Track what actually grows',
+    metricLabel: '+340% Top Hook',
   },
 ]);
 
-export const FEATURE_ROTATION_INTERVAL_MS = 3500;
-export const PENDING_CHECKOUT_STORAGE_KEY = 'youtumax_pending_checkout_plan';
+export const FEATURE_ROTATION_INTERVAL_MS = 6500;
+export const PENDING_CHECKOUT_STORAGE_KEY = PENDING_CHECKOUT_V1_STORAGE_KEY;
 export const SELECTED_PLAN_STORAGE_KEY = 'youtumax_selected_plan';
 
 export interface PendingCheckoutPlan {
@@ -129,17 +149,17 @@ export function getCompactPlanAllowance(tier: PublicPlanTier): string {
     return `${plan.starterLifetimeCredits} starter credits · Free editor`;
   }
   if (tier === 'starter') {
-    return `${plan.monthlyCredits} cr/mo · Live VideoRadar`;
+    return `${plan.monthlyCredits} credits/mo (${plan.outputTranslation.replace('/mo', '')})`;
   }
   if (tier === 'pro') {
-    return `${plan.monthlyCredits} cr/mo · Full AI Studio`;
+    return `${plan.monthlyCredits} credits/mo (${plan.outputTranslation.replace('/mo', '')})`;
   }
-  return `${plan.monthlyCredits.toLocaleString('en-US')} cr/mo · Multi-brand`;
+  return `${plan.monthlyCredits.toLocaleString('en-US')} credits/mo (${plan.outputTranslation.replace('/mo', '')})`;
 }
 
 export function getPlanActionLabel(tier: PublicPlanTier): string {
   if (tier === 'free') return 'Start Free';
-  return `Get ${PUBLIC_PLANS[tier].name}`;
+  return `Start ${PUBLIC_PLANS[tier].name} →`;
 }
 
 export function formatPendingPlanContinueBadge(
@@ -152,7 +172,8 @@ export function formatPendingPlanContinueBadge(
   if (normalized === 'free') {
     return `Start Free — ${display.primaryPrice}`;
   }
-  return `Continue to ${plan.name} — ${display.primaryPrice}${display.periodSuffix}`;
+  const suffix = billingCycle === 'yearly' ? 'billed yearly' : 'billed monthly';
+  return `${plan.name} — ${display.primaryPrice}${display.periodSuffix} ${suffix}`;
 }
 
 export interface CompactPricingCardModel {
@@ -191,21 +212,30 @@ export function getCompactPricingCards(billingCycle: PublicBillingCycle): Compac
 export function savePendingCheckoutPlan(
   tier: PublicPlanTier,
   billingCycle: PublicBillingCycle,
-  storage: Pick<Storage, 'setItem' | 'removeItem'> | null | undefined =
-    typeof window !== 'undefined' ? window.sessionStorage : null
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null
 ): void {
-  if (!storage) return;
+  const customStore = storage !== undefined ? storage : undefined;
   try {
-    storage.setItem(SELECTED_PLAN_STORAGE_KEY, JSON.stringify({ tier, billingCycle }));
     if (isPaidPublicTier(tier)) {
-      const payload: PendingCheckoutPlan = {
-        tier,
-        billingCycle,
-        createdAt: Date.now(),
-      };
-      storage.setItem(PENDING_CHECKOUT_STORAGE_KEY, JSON.stringify(payload));
+      savePendingCheckoutPlanV1(
+        { planId: tier, interval: billingCycleToInterval(billingCycle) },
+        customStore !== undefined
+          ? { localStorage: customStore, sessionStorage: customStore }
+          : undefined
+      );
     } else {
-      storage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
+      const targetSession =
+        customStore !== undefined
+          ? customStore
+          : typeof window !== 'undefined'
+            ? window.sessionStorage
+            : null;
+      targetSession?.setItem(SELECTED_PLAN_STORAGE_KEY, JSON.stringify({ tier, billingCycle }));
+      clearPendingCheckoutPlanStorage(
+        customStore !== undefined
+          ? { localStorage: customStore, sessionStorage: customStore }
+          : undefined
+      );
     }
   } catch {
     // ignore storage errors in restricted environments
@@ -213,42 +243,31 @@ export function savePendingCheckoutPlan(
 }
 
 export function readPendingCheckoutPlan(
-  storage: Pick<Storage, 'getItem'> | null | undefined =
-    typeof window !== 'undefined' ? window.sessionStorage : null,
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null,
   maxAgeMs = 30 * 60 * 1000
 ): PendingCheckoutPlan | null {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(PENDING_CHECKOUT_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PendingCheckoutPlan>;
-    if (!parsed || typeof parsed.tier !== 'string' || !isPaidPublicTier(parsed.tier)) {
-      return null;
-    }
-    const billingCycle: PublicBillingCycle =
-      parsed.billingCycle === 'monthly' ? 'monthly' : 'yearly';
-    const createdAt = typeof parsed.createdAt === 'number' ? parsed.createdAt : Date.now();
-    if (maxAgeMs > 0 && Date.now() - createdAt > maxAgeMs) {
-      return null;
-    }
-    return {
-      tier: parsed.tier,
-      billingCycle,
-      createdAt,
-    };
-  } catch {
-    return null;
-  }
+  const customStore = storage !== undefined ? storage : undefined;
+  const pending = peekPendingCheckoutPlan({
+    ...(customStore !== undefined
+      ? { localStorage: customStore, sessionStorage: customStore }
+      : {}),
+    maxAgeMs,
+  });
+  if (!pending) return null;
+  return {
+    tier: pending.planId,
+    billingCycle: intervalToBillingCycle(pending.interval),
+    createdAt: pending.createdAt,
+  };
 }
 
 export function clearPendingCheckoutPlan(
-  storage: Pick<Storage, 'removeItem'> | null | undefined =
-    typeof window !== 'undefined' ? window.sessionStorage : null
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null
 ): void {
-  if (!storage) return;
-  try {
-    storage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
-  } catch {
-    // ignore storage errors
-  }
+  const customStore = storage !== undefined ? storage : undefined;
+  clearPendingCheckoutPlanStorage(
+    customStore !== undefined
+      ? { localStorage: customStore, sessionStorage: customStore }
+      : undefined
+  );
 }

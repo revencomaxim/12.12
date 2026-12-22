@@ -366,11 +366,16 @@ export function createVisualStudioRouter(
     try {
       const store = deps.creditStore ?? getCreditStore();
       const actor = resolveCreditActor(req);
-      const wallet = await getUserWallet({ userId: actor.userId, email: actor.email, store });
+      const wallet = await getUserWallet({
+        userId: actor.userId,
+        email: actor.email,
+        accountCreatedAt: actor.accountCreatedAt,
+        store,
+      });
 
       // Server-side tier detection (NEVER trust client-supplied credit cost) + Free-tier 2K block
       const { actionKey, imageTier } = resolveVisualImageActionAndGuard({
-        planTier: wallet.planTier,
+        planTier: wallet.effectivePlanTier ?? wallet.planTier,
         isUnlimitedOwner: wallet.isUnlimitedOwner || isOwnerUnlimitedEmail(actor.email),
         model: body.model ?? body.imageModel,
         resolution: body.resolution,

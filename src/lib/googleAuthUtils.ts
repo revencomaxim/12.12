@@ -132,7 +132,12 @@ export function purgeUserLocalDataKeys(
       if (!k || !isPrivateUserStorageKey(k)) continue;
       if (
         preserveSupabaseAuth &&
-        (/^sb-/i.test(k) || /^supabase\.auth\.token$/i.test(k) || /^ytm_google_redirect_pending/i.test(k))
+        (/^sb-/i.test(k) ||
+          /^supabase\.auth\.token$/i.test(k) ||
+          /^ytm_google_redirect_pending/i.test(k) ||
+          /^youtumax_pending_checkout_v1$/i.test(k) ||
+          /^youtumax_attribution_v1$/i.test(k) ||
+          /^youtumax_selected_plan$/i.test(k))
       ) {
         continue;
       }

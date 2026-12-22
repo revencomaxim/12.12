@@ -17,6 +17,15 @@ import {
   getRecommendedNextTier,
   resolveUpgradeSheetDefaultTab,
 } from '../utils/billingEvents';
+import {
+  PUBLIC_PAID_PLAN_ORDER,
+  PUBLIC_PLANS,
+  PUBLIC_ROLLOVER_LABEL,
+  PUBLIC_TOPUP_PACKS,
+  formatEurCents,
+  getPublicPlanDisplayPrice,
+  type PaidPublicPlanTier,
+} from '../utils/publicPricingCatalog';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import { MobileSheet } from './layout/MobileSheet';
@@ -26,70 +35,18 @@ export interface UpgradeOrTopUpSheetProps {
   onSignIn: () => void;
 }
 
-interface PaidTierCardSpec {
-  tier: 'starter' | 'pro' | 'studio';
-  name: string;
-  monthlyEur: string;
-  yearlyMonthlyEur: string;
-  yearlyTotalEur: string;
-  monthlyCredits: number;
-  monthlyLookupKey: string;
-  yearlyLookupKey: string;
-  brainSteps: number;
-}
+const PAID_TIERS = PUBLIC_PAID_PLAN_ORDER.map((tier) => PUBLIC_PLANS[tier]);
 
-const PAID_TIERS: readonly PaidTierCardSpec[] = [
-  {
-    tier: 'starter',
-    name: 'Starter',
-    monthlyEur: '€9.99',
-    yearlyMonthlyEur: '€8.00',
-    yearlyTotalEur: '€96/yr',
-    monthlyCredits: 180,
-    monthlyLookupKey: 'starter_monthly',
-    yearlyLookupKey: 'starter_yearly',
-    brainSteps: 4,
-  },
-  {
-    tier: 'pro',
-    name: 'Pro',
-    monthlyEur: '€19.99',
-    yearlyMonthlyEur: '€17.99',
-    yearlyTotalEur: '€215.88/yr',
-    monthlyCredits: 450,
-    monthlyLookupKey: 'pro_monthly',
-    yearlyLookupKey: 'pro_yearly',
-    brainSteps: 6,
-  },
-  {
-    tier: 'studio',
-    name: 'Studio',
-    monthlyEur: '€49.99',
-    yearlyMonthlyEur: '€39.99',
-    yearlyTotalEur: '€479.88/yr',
-    monthlyCredits: 1300,
-    monthlyLookupKey: 'studio_monthly',
-    yearlyLookupKey: 'studio_yearly',
-    brainSteps: 8,
-  },
-];
-
-const TOPUP_PACKS = [
-  {
-    lookupKey: 'topup_250' as const,
-    credits: 250,
-    priceEur: '€6.99',
-    badge: 'Never expires',
-    description: 'Great for extra scripts, deep Reel analyses & 1K visuals.',
-  },
-  {
-    lookupKey: 'topup_600' as const,
-    credits: 600,
-    priceEur: '€14.99',
-    badge: 'Best value · Never expires',
-    description: 'High-volume production pack — drained only after monthly credits.',
-  },
-] as const;
+const TOPUP_PACKS = PUBLIC_TOPUP_PACKS.map((pack) => ({
+  lookupKey: pack.lookupKey,
+  credits: pack.credits,
+  priceEur: formatEurCents(pack.unitAmountCents),
+  badge: pack.lookupKey === 'topup_600' ? 'Best value · Never expires' : 'Never expires',
+  description:
+    pack.lookupKey === 'topup_600'
+      ? 'High-volume production pack — drained only after monthly credits.'
+      : 'Great for extra scripts, deep Reel analyses & 1K visuals.',
+}));
 
 function useIsMobileViewport(): boolean {
   const [isMobile, setIsMobile] = useState(() =>
@@ -159,7 +116,11 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
   }, [wallet.upgradeModalOpen, isMobile, wallet]);
 
   const startCheckout = useCallback(
-    async (kind: 'subscription' | 'topup', lookupKey: string) => {
+    async (
+      kind: 'subscription' | 'topup',
+      lookupKey: string,
+      subscriptionMeta?: { planId: PaidPublicPlanTier; interval: 'month' | 'year' }
+    ) => {
       if (!isSignedIn) {
         wallet.closeUpgradeModal();
         onSignIn();
@@ -182,7 +143,13 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
             Authorization: `Bearer ${token}`,
             'X-Requested-With': 'fetch',
           },
-          body: JSON.stringify({ kind, lookupKey }),
+          body: JSON.stringify({
+            kind,
+            lookupKey,
+            ...(subscriptionMeta
+              ? { planId: subscriptionMeta.planId, interval: subscriptionMeta.interval }
+              : {}),
+          }),
         });
         const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
         if (!res.ok || !data.url) {
@@ -234,13 +201,16 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       : wallet.nextCreditResetAt
   );
 
+  const requiredPlanDisplay =
+    trigger?.type === 'plan_upgrade_required'
+      ? PUBLIC_PLANS[trigger.requiredPlan]?.name ?? String(trigger.requiredPlan)
+      : '';
+
   const headerTitle =
     trigger?.type === 'insufficient_credits'
       ? 'Not enough credits for this action'
       : trigger?.type === 'plan_upgrade_required'
-        ? `Unlock this feature with ${
-            trigger.requiredPlan.charAt(0).toUpperCase() + trigger.requiredPlan.slice(1)
-          }`
+        ? `Unlock this feature with ${requiredPlanDisplay}`
         : 'Upgrade or Top Up Credits';
 
   const headerSubtitle =
@@ -347,7 +317,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
-                Yearly · Save 20%
+                Yearly (2 Months Free)
               </button>
             </div>
           </div>
@@ -355,17 +325,19 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {PAID_TIERS.map((plan) => {
               const isYearly = billingCycle === 'yearly';
-              const lookupKey = isYearly ? plan.yearlyLookupKey : plan.monthlyLookupKey;
-              const isRecommended = plan.tier === recommendedTier;
+              const tier = plan.tier as PaidPublicPlanTier;
+              const lookupKey = (isYearly ? plan.yearlyLookupKey : plan.monthlyLookupKey) || `${tier}_${billingCycle}`;
+              const display = getPublicPlanDisplayPrice(tier, billingCycle);
+              const isRecommended = tier === recommendedTier;
               const isCurrent =
-                wallet.planTier === plan.tier &&
+                wallet.planTier === tier &&
                 wallet.hasActiveSubscription &&
                 wallet.billingInterval === billingCycle;
               const isBusy = busyKey === `subscription:${lookupKey}`;
 
               return (
                 <div
-                  key={plan.tier}
+                  key={tier}
                   className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-[#10151D] min-w-0 ${
                     isRecommended ? 'border-amber-400/55 ring-1 ring-amber-400/25' : 'border-white/[0.08]'
                   }`}
@@ -381,34 +353,43 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                     </div>
                     <div>
                       <div className="font-mono text-xl font-semibold text-[#F8FAFC] tabular-nums">
-                        {isYearly ? plan.yearlyMonthlyEur : plan.monthlyEur}
-                        <span className="text-xs font-normal text-[#94A3B8]">/mo</span>
+                        {display.primaryPrice}
+                        <span className="text-xs font-normal text-[#94A3B8]">{display.periodSuffix}</span>
                       </div>
                       <div className="text-[11px] font-mono text-[#94A3B8]">
-                        {isYearly ? `Billed ${plan.yearlyTotalEur}` : 'Billed monthly'}
+                        {isYearly
+                          ? `Billed €${plan.yearlyTotalEur}/yr · Save €${plan.yearlySavingsEur}/yr`
+                          : 'Billed monthly'}
                       </div>
                     </div>
                     <ul className="space-y-1 text-[11.5px] text-[#CBD5E1] pt-1.5 border-t border-white/[0.06]">
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>{plan.monthlyCredits.toLocaleString()} credits / month</span>
+                        <span>
+                          {plan.monthlyCredits.toLocaleString()} cr/mo ({plan.outputTranslation})
+                        </span>
                       </li>
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>Brain V2 up to {plan.brainSteps} steps</span>
+                        <span>{plan.rolloverLabel || PUBLIC_ROLLOVER_LABEL}</span>
                       </li>
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                        <span>Live VideoRadar + Pro 2K</span>
+                        <span>Brain V2 up to {plan.brainMaxToolSteps} steps · Live VideoRadar</span>
                       </li>
                     </ul>
                   </div>
 
                   <button
                     type="button"
-                    data-testid={`upgrade-sheet-cta-${plan.tier}`}
+                    data-testid={`upgrade-sheet-cta-${tier}`}
                     disabled={busyKey !== null || isCurrent}
-                    onClick={() => void startCheckout('subscription', lookupKey)}
+                    onClick={() =>
+                      void startCheckout('subscription', lookupKey, {
+                        planId: tier,
+                        interval: isYearly ? 'year' : 'month',
+                      })
+                    }
                     className={`w-full min-h-[44px] px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors ${
                       isCurrent
                         ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-200 cursor-default'

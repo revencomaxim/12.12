@@ -411,6 +411,65 @@ export const signInWithEmail = async (email: string, password: string): Promise<
 };
 
 /**
+ * Sends a 6-digit passwordless email OTP code via Supabase Auth (creates account if new).
+ * Ideal inside Instagram/TikTok/Facebook in-app WebViews where Google OAuth is restricted.
+ */
+export const sendEmailOtpCode = async (email: string): Promise<void> => {
+  const cleanEmail = email.trim();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid email address.');
+  }
+  try {
+    const supabase = await getSupabaseClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      email: cleanEmail,
+      options: {
+        shouldCreateUser: true,
+      },
+    });
+    if (error) {
+      throw error;
+    }
+  } catch (err) {
+    throw new Error(formatAuthError(err, 'email'));
+  }
+};
+
+/**
+ * Verifies a 6-digit email OTP code via Supabase Auth and returns the authenticated user
+ * while keeping pending checkout handoff intact in localStorage.
+ */
+export const verifyEmailOtpCode = async (email: string, token: string): Promise<AuthUser> => {
+  const cleanEmail = email.trim();
+  const cleanToken = token.trim();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid email address.');
+  }
+  if (!/^\d{6}$/.test(cleanToken)) {
+    throw new Error('Enter the 6-digit code from your email.');
+  }
+  try {
+    const supabase = await getSupabaseClient();
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanToken,
+      type: 'email',
+    });
+    if (error) {
+      throw error;
+    }
+    const mapped = mapSupabaseUserToAuthUser(data.user, Boolean(data.session));
+    if (!mapped) {
+      throw new Error('Verification succeeded, but no active session was returned.');
+    }
+    cachedCurrentUser = mapped;
+    return mapped;
+  } catch (err) {
+    throw new Error(formatAuthError(err, 'email'));
+  }
+};
+
+/**
  * Sends a password reset email via Supabase Auth.
  */
 export const resetPassword = async (email: string): Promise<void> => {

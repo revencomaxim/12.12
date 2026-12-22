@@ -12,6 +12,7 @@ export interface AuthenticatedUser {
   id: string;
   email?: string;
   email_verified: boolean;
+  created_at?: string;
   name?: string;
   picture?: string;
   is_anonymous: boolean;
@@ -177,6 +178,7 @@ export function mapSupabaseUserToAuthenticatedUser(user: SupabaseUser): Authenti
     id: user.id,
     email: user.email ?? undefined,
     email_verified: Boolean(user.email_confirmed_at),
+    ...(user.created_at ? { created_at: user.created_at } : {}),
     ...(name ? { name } : {}),
     ...(picture ? { picture } : {}),
     is_anonymous: Boolean(user.is_anonymous || provider === 'anonymous'),

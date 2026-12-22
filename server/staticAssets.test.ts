@@ -65,7 +65,16 @@ test('isStaticAssetRequestPath distinguishes asset paths and static extensions f
 test('Express production static router sets no-cache on index.html, immutable on hashed assets, and 404 text/plain on missing chunks', async () => {
   await withDistServer(async (baseUrl) => {
     // 1. Root, legal routes, & SPA routes serve index.html with strict no-cache headers
-    for (const route of ['/', '/impressum', '/privacy', '/terms', '/studio/sfx-vault', '/index.html']) {
+    for (const route of [
+      '/',
+      '/impressum',
+      '/privacy',
+      '/terms',
+      '/withdraw',
+      '/withdrawal',
+      '/studio/sfx-vault',
+      '/index.html',
+    ]) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.equal(res.status, 200, `${route} should return 200`);
       assert.match(res.headers.get('content-type') || '', /text\/html/i);

@@ -21,6 +21,7 @@ import {
   withCredits,
   type CreditStore,
 } from '../../server/creditsService.ts';
+import { PLAN_CATALOG } from '../../server/planCatalog.ts';
 import { normalizeTargetLanguage } from '../../server/reelLanguageQualityFilter.ts';
 import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
 import { getUserProfile } from '../db/userProfilesRepo.ts';
@@ -458,6 +459,7 @@ export function createReelsFeedRouter(routerOpts?: {
   resolveThumbSourceImpl?: typeof resolveReelThumbSource;
   fetchThumbUpstreamImpl?: (url: string, timeoutMs: number) => Promise<{ response: globalThis.Response }>;
   creditStore?: CreditStore;
+  now?: () => Date;
   serveVideoRadarV2FeedImpl?: typeof serveVideoRadarV2Feed;
   scoutNicheReelsImpl?: typeof scoutNicheReels;
   analyzeReelWithAiImpl?: typeof analyzeReelWithAi;
@@ -488,26 +490,38 @@ export function createReelsFeedRouter(routerOpts?: {
   const resolveRadarTierContext = async (req: AuthRequest) => {
     const actor = resolveCreditActor(req);
     if (!actor.userId) {
-      return { userId: '', email: null as string | null, planTier: 'free' as const, isUnlimitedOwner: false };
+      return {
+        userId: '',
+        email: null as string | null,
+        planTier: 'free' as const,
+        storedPlanTier: 'free' as const,
+        isReverseTrial: false,
+        isUnlimitedOwner: false,
+      };
     }
     const wallet = await getUserWallet({
       userId: actor.userId,
       email: actor.email,
+      accountCreatedAt: actor.accountCreatedAt,
+      now: routerOpts?.now ? routerOpts.now() : undefined,
       store: resolveCreditStore(),
     });
     const isUnlimitedOwner =
       wallet.isUnlimitedOwner || isOwnerUnlimitedEmail(actor.email);
+    const effectiveTier = wallet.effectivePlanTier ?? wallet.planTier;
     return {
       userId: actor.userId,
       email: actor.email,
-      planTier: wallet.planTier,
+      planTier: effectiveTier,
+      storedPlanTier: wallet.planTier,
+      isReverseTrial: Boolean(wallet.isReverseTrial),
       isUnlimitedOwner,
     };
   };
 
   const FREE_STARTER_BATCH_CAP = 12;
-  const FREE_TIER_VIDEORADAR_LOCKED_MESSAGE =
-    'Your Free account includes a 12-video starter batch. Upgrade to Starter (€9.99/mo) for unlimited VideoRadar batches and fresh niche pulls.';
+  const starterMonthlyEurLabel = `€${Math.round(PLAN_CATALOG.starter.monthlyPriceCents / 100)}`;
+  const FREE_TIER_VIDEORADAR_LOCKED_MESSAGE = `Your Free account includes a 12-video starter batch. Upgrade to Starter (${starterMonthlyEurLabel}/mo) for unlimited VideoRadar batches and fresh niche pulls.`;
 
   const sendFreeTierVideoRadarLocked = (res: Response) =>
     res.status(403).json({

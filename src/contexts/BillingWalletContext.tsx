@@ -33,6 +33,10 @@ export interface BillingWalletState {
   totalCredits: number;
   monthlyCreditCap: number;
   planTier: BillingPlanTier;
+  effectivePlanTier: BillingPlanTier;
+  isReverseTrial: boolean;
+  trialEndsAt: string | null;
+  trialDaysRemaining: number;
   billingInterval: BillingInterval;
   subscriptionStatus: BillingSubscriptionStatus;
   currentPeriodEnd: string | null;
@@ -66,6 +70,10 @@ const DEFAULT_WALLET_STATE: Omit<
   totalCredits: 30,
   monthlyCreditCap: 0,
   planTier: 'free',
+  effectivePlanTier: 'free',
+  isReverseTrial: false,
+  trialEndsAt: null,
+  trialDaysRemaining: 0,
   billingInterval: 'none',
   subscriptionStatus: 'none',
   currentPeriodEnd: null,
@@ -163,6 +171,11 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
             : monthlyCredits + topupCredits,
         monthlyCreditCap: Math.max(0, Number(w.monthlyCreditCap ?? 0) || 0),
         planTier: (w.planTier as BillingPlanTier) || 'free',
+        effectivePlanTier:
+          (w.effectivePlanTier as BillingPlanTier) || (w.planTier as BillingPlanTier) || 'free',
+        isReverseTrial: Boolean(w.isReverseTrial),
+        trialEndsAt: typeof w.trialEndsAt === 'string' ? w.trialEndsAt : null,
+        trialDaysRemaining: Math.max(0, Number(w.trialDaysRemaining ?? 0) || 0),
         billingInterval: (w.billingInterval as BillingInterval) || 'none',
         subscriptionStatus: (w.subscriptionStatus as BillingSubscriptionStatus) || 'none',
         currentPeriodEnd: typeof w.currentPeriodEnd === 'string' ? w.currentPeriodEnd : null,

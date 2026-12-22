@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -17,6 +17,12 @@ import {
   isRunningInsideIframe,
 } from '../../lib/googleAuthUtils';
 import { PUBLIC_FREE_STARTER_CREDITS } from '../../utils/publicPricingCatalog';
+import { detectInAppBrowser } from '../../utils/inAppBrowser';
+import {
+  appendPlanToStandaloneAuthUrl,
+  billingCycleToInterval,
+  normalizeCheckoutPlanId,
+} from '../../utils/landingCheckoutHandoff';
 
 const GOOGLE_PROVIDER_DISABLED_FALLBACK_MESSAGE =
   'Google sign-in is not enabled yet — please sign in with Email & Password below.';
@@ -54,6 +60,8 @@ export interface AuthModalProps {
     email: string,
     password: string
   ) => Promise<EmailRegisterOutcome | void>;
+  onSendEmailOtp?: (email: string) => Promise<void>;
+  onVerifyEmailOtp?: (email: string, token: string) => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
   onEnterGuestMode?: () => Promise<void> | void;
   onAuthSuccess?: () => void;
@@ -63,6 +71,7 @@ function formatPlanTierLabel(tier: string): string {
   const clean = tier.trim().toLowerCase();
   if (!clean || clean === 'free') return 'Free';
   if (clean === 'creator') return 'Starter';
+  if (clean === 'pro') return 'Creator Pro';
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
@@ -82,11 +91,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onGoogleSignInRedirect,
   onEmailSignIn,
   onEmailRegister,
+  onSendEmailOtp,
+  onVerifyEmailOtp,
   onResetPassword,
   onAuthSuccess,
 }) => {
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
+
+  const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
+
+  const [authMethod, setAuthMethod] = useState<'otp' | 'password'>(() =>
+    inAppBrowser.isInApp ? 'otp' : 'password'
+  );
+  const [otpStep, setOtpStep] = useState<'email' | 'code'>('email');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
+  const [otpResendCooldownSec, setOtpResendCooldownSec] = useState(0);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -107,11 +129,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const turnstileWidgetIdRef = useRef<string | null>(null);
 
   const inIframe = isRunningInsideIframe();
-  const resolvedStandaloneUrl =
+  const baseStandaloneUrl =
     standaloneSignInUrl ||
     (typeof window !== 'undefined'
       ? buildStandaloneGoogleSignInUrl(window.location.href, false)
       : '?ytm_google_auth=signin');
+  const selectedPaidPlanId = selectedPlan ? normalizeCheckoutPlanId(selectedPlan.tier) : null;
+  const resolvedStandaloneUrl = selectedPaidPlanId
+    ? appendPlanToStandaloneAuthUrl(baseStandaloneUrl, {
+        planId: selectedPaidPlanId,
+        interval: billingCycleToInterval(selectedPlan?.billingCycle ?? 'yearly'),
+      })
+    : baseStandaloneUrl;
   const showNewTabFallback = Boolean(inIframePopupBlocked);
   const showInlineRedirectFallback = Boolean(
     !inIframePopupBlocked &&
@@ -183,20 +212,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   }, [open, onClose]);
 
   useEffect(() => {
+    if (otpResendCooldownSec <= 0 || typeof window === 'undefined') return;
+    const timer = window.setInterval(() => {
+      setOtpResendCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpResendCooldownSec]);
+
+  useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const timer = window.setTimeout(() => {
-      if (mode === 'signup' && !showReset) {
+      if (authMethod === 'otp' && !showReset) {
+        if (otpStep === 'code') {
+          otpInputRef.current?.focus({ preventScroll: true });
+        } else {
+          emailInputRef.current?.focus({ preventScroll: true });
+        }
+      } else if (mode === 'signup' && !showReset) {
         nameInputRef.current?.focus({ preventScroll: true });
       } else {
         emailInputRef.current?.focus({ preventScroll: true });
       }
     }, 30);
     return () => window.clearTimeout(timer);
-  }, [open, mode, showReset]);
+  }, [open, mode, showReset, authMethod, otpStep]);
 
   useEffect(() => {
     if (!open) {
       setShowReset(false);
+      setAuthMethod(inAppBrowser.isInApp ? 'otp' : 'password');
+      setOtpStep('email');
+      setOtpCode('');
+      setOtpSentTo(null);
       setLocalError(null);
       setLocalErrorIsRateLimit(false);
       setResetNotice(null);
@@ -204,7 +251,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setTurnstileToken('');
       setIsSubmitting(false);
     }
-  }, [open]);
+  }, [open, inAppBrowser.isInApp]);
 
   // Optional Cloudflare Turnstile widget (ONLY loaded/rendered when VITE_TURNSTILE_SITE_KEY is configured)
   useEffect(() => {
@@ -306,6 +353,90 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSignupNotice(null);
     onClearError?.();
     onModeChange(nextMode);
+  };
+
+  const switchAuthMethod = (nextMethod: 'otp' | 'password') => {
+    setShowReset(false);
+    setAuthMethod(nextMethod);
+    setLocalError(null);
+    setLocalErrorIsRateLimit(false);
+    setResetNotice(null);
+    setSignupNotice(null);
+    onClearError?.();
+  };
+
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy || otpResendCooldownSec > 0) return;
+    setLocalError(null);
+    setLocalErrorIsRateLimit(false);
+    setResetNotice(null);
+    setSignupNotice(null);
+    onClearError?.();
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setLocalError('Please enter a valid email address.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (onSendEmailOtp) {
+        await onSendEmailOtp(trimmedEmail);
+      } else {
+        const { sendEmailOtpCode } = await import('../../lib/googleAuth');
+        await sendEmailOtpCode(trimmedEmail);
+      }
+      setOtpSentTo(trimmedEmail);
+      setOtpStep('code');
+      setOtpCode('');
+      setOtpResendCooldownSec(30);
+      setSignupNotice(`We sent a 6-digit sign-in code to ${trimmedEmail}.`);
+    } catch (err) {
+      const rateLimited = isAuthRateLimitError(err);
+      setLocalErrorIsRateLimit(rateLimited);
+      if (rateLimited) setRateLimitCooldownSec(45);
+      setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setLocalError(null);
+    setLocalErrorIsRateLimit(false);
+    onClearError?.();
+
+    const targetEmail = (otpSentTo || email).trim();
+    const digits = otpCode.replace(/\D/g, '').slice(0, 6);
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setLocalError('Please enter a valid email address.');
+      setOtpStep('email');
+      return;
+    }
+    if (digits.length !== 6) {
+      setLocalError('Enter all 6 digits from your email code.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (onVerifyEmailOtp) {
+        await onVerifyEmailOtp(targetEmail, digits);
+      } else {
+        const { verifyEmailOtpCode } = await import('../../lib/googleAuth');
+        await verifyEmailOtpCode(targetEmail, digits);
+      }
+      onAuthSuccess?.();
+      onClose();
+    } catch (err) {
+      setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -500,8 +631,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        {/* Segmented Sign In / Sign Up Toggle */}
-        {!showReset && (
+        {/* Segmented Sign In / Sign Up Toggle (shown for Password mode; OTP handles both new & returning accounts in 1 flow) */}
+        {!showReset && authMethod === 'password' && (
           <div
             role="tablist"
             aria-label="Authentication mode"
@@ -549,8 +680,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        {/* Google Sign-In Provider */}
-        {!showReset && (
+        {/* Native Browsers: Continue with Google at top + Email Code / Password toggle */}
+        {!showReset && !inAppBrowser.isInApp && (
           <div className="mt-5">
             <GoogleSignInButton
               fullWidth
@@ -574,10 +705,229 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </span>
               <div className="h-px flex-1 bg-white/10" />
             </div>
+
+            <div
+              role="group"
+              aria-label="Email authentication method"
+              className="mb-4 grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#0B0D10] p-1"
+            >
+              <button
+                type="button"
+                data-testid="auth-method-otp"
+                aria-pressed={authMethod === 'otp'}
+                onClick={() => switchAuthMethod('otp')}
+                className={`min-h-[44px] cursor-pointer rounded-md px-2 text-xs font-semibold transition ${
+                  authMethod === 'otp'
+                    ? 'bg-[#191a1f] text-[#F8FAFC] border border-white/[0.14]'
+                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                Email Code (6-digit)
+              </button>
+              <button
+                type="button"
+                data-testid="auth-method-password"
+                aria-pressed={authMethod === 'password'}
+                onClick={() => switchAuthMethod('password')}
+                className={`min-h-[44px] cursor-pointer rounded-md px-2 text-xs font-semibold transition ${
+                  authMethod === 'password'
+                    ? 'bg-[#191a1f] text-[#F8FAFC] border border-white/[0.14]'
+                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                Email &amp; Password
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Email & Password Form */}
+        {/* 6-Digit Email OTP Flow (default lead flow in Instagram/TikTok/Facebook WebViews, selectable on native browsers) */}
+        {!showReset && authMethod === 'otp' ? (
+          <div data-testid="auth-modal-otp-section" className={inAppBrowser.isInApp ? 'mt-5 space-y-3.5' : 'space-y-3.5'}>
+            {otpStep === 'email' ? (
+              <form onSubmit={handleSendOtp} className="space-y-3.5" noValidate>
+                <div>
+                  <label htmlFor="ytm-auth-otp-email" className="block text-xs font-medium text-[#A1A1AA]">
+                    Email Address (6-digit code)
+                  </label>
+                  <input
+                    ref={emailInputRef}
+                    id="ytm-auth-otp-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#0B0D10] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                </div>
+
+                {displayError && (
+                  <div
+                    role="alert"
+                    data-testid="auth-modal-error"
+                    className="rounded-xl border border-amber-500/30 bg-[#1A1310]/90 p-3 text-xs leading-relaxed text-amber-200"
+                  >
+                    <p>{displayError}</p>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  data-testid="auth-modal-send-otp-btn"
+                  disabled={busy || otpResendCooldownSec > 0}
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Sending 6-Digit Code...</span>
+                    </>
+                  ) : otpResendCooldownSec > 0 ? (
+                    <span>Resend in {otpResendCooldownSec}s</span>
+                  ) : (
+                    <span>Send 6-Digit Code</span>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="space-y-3.5" noValidate>
+                <div className="rounded-lg border border-white/[0.08] bg-[#0B0D10] px-3 py-2 text-xs text-[#CBD5E1]">
+                  Enter the 6-digit code sent to <strong className="text-[#F8FAFC]">{otpSentTo || email}</strong>
+                </div>
+
+                <div>
+                  <label htmlFor="ytm-auth-otp-code" className="block text-xs font-medium text-[#A1A1AA]">
+                    6-Digit Verification Code
+                  </label>
+                  <input
+                    ref={otpInputRef}
+                    id="ytm-auth-otp-code"
+                    data-testid="auth-modal-otp-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    pattern="[0-9]{6}"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#0B0D10] px-3.5 py-2.5 text-center font-mono text-base tracking-[0.28em] text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                </div>
+
+                {displayError && (
+                  <div
+                    role="alert"
+                    data-testid="auth-modal-error"
+                    className="rounded-xl border border-amber-500/30 bg-[#1A1310]/90 p-3 text-xs leading-relaxed text-amber-200"
+                  >
+                    <p>{displayError}</p>
+                  </div>
+                )}
+
+                {signupNotice && (
+                  <div
+                    role="status"
+                    data-testid="auth-modal-confirmation-notice"
+                    className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-200"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <span>{signupNotice}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  data-testid="auth-modal-verify-otp-btn"
+                  disabled={busy || otpCode.length !== 6}
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Verifying Code...</span>
+                    </>
+                  ) : (
+                    <span>Verify &amp; Continue</span>
+                  )}
+                </button>
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    data-testid="auth-modal-otp-resend-btn"
+                    disabled={busy || otpResendCooldownSec > 0}
+                    onClick={() => void handleSendOtp()}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-amber-400 hover:text-amber-300 disabled:opacity-50"
+                  >
+                    {otpResendCooldownSec > 0 ? `Resend in ${otpResendCooldownSec}s` : 'Resend code'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="auth-modal-otp-change-email-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      setOtpStep('email');
+                      setOtpCode('');
+                      setLocalError(null);
+                      setSignupNotice(null);
+                    }}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC]"
+                  >
+                    Change email
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {inAppBrowser.isInApp && (
+              <div className="space-y-2 border-t border-white/[0.08] pt-3 text-center">
+                <p
+                  data-testid="auth-modal-inapp-google-hint"
+                  className="text-xs leading-relaxed text-[#94A3B8]"
+                >
+                  Prefer Google or Apple Pay? Open in Safari or Chrome
+                </p>
+                <button
+                  type="button"
+                  data-testid="auth-modal-toggle-password-mode"
+                  onClick={() => switchAuthMethod('password')}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#CBD5E1] transition hover:text-[#F8FAFC]"
+                >
+                  Use password instead
+                </button>
+              </div>
+            )}
+
+            <p
+              data-testid="auth-modal-legal-consent"
+              className="text-center text-xs leading-relaxed text-[#94A3B8]"
+            >
+              By continuing, you agree to our{' '}
+              <a
+                href="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+              >
+                Terms of Service
+              </a>{' '}
+              and{' '}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+              >
+                Privacy Policy
+              </a>
+              .
+            </p>
+          </div>
+        ) : (
+        /* Email & Password Form */
         <form
           onSubmit={handleSubmit}
           className={showReset ? 'mt-5 space-y-3.5' : 'space-y-3.5'}
@@ -810,6 +1160,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </p>
           )}
 
+          {inAppBrowser.isInApp && !showReset && (
+            <button
+              type="button"
+              data-testid="auth-modal-toggle-password-mode"
+              onClick={() => switchAuthMethod('otp')}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-amber-400 transition hover:text-amber-300"
+            >
+              Use 6-digit email code instead
+            </button>
+          )}
+
           {showReset && (
             <button
               type="button"
@@ -824,6 +1185,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
           )}
         </form>
+        )}
       </div>
     </div>
   );

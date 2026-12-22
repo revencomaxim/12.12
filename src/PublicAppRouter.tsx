@@ -11,6 +11,12 @@ import {
 import type { SelectedPlanPayload } from './components/landing/LandingPage';
 import type { EmailRegisterOutcome } from './components/landing/AuthModal';
 import type { PublicBillingCycle, PublicPlanTier } from './utils/publicPricingCatalog';
+import {
+  billingCycleToInterval,
+  intervalToBillingCycle,
+  isPaidCheckoutPlanId,
+  savePendingCheckoutPlanV1,
+} from './utils/landingCheckoutHandoff';
 
 const App = lazyWithRetry(() => import('./App'));
 const LandingPage = lazyWithRetry(() =>
@@ -25,14 +31,18 @@ const PrivacyPolicyPage = lazyWithRetry(() =>
 const TermsOfServicePage = lazyWithRetry(() =>
   import('./components/legal/TermsOfServicePage').then((m) => ({ default: m.TermsOfServicePage }))
 );
+const WithdrawalPage = lazyWithRetry(() =>
+  import('./components/legal/WithdrawalPage').then((m) => ({ default: m.WithdrawalPage }))
+);
 
 function parseInitialPlanFromUrl(): SelectedPlanPayload | null {
   if (typeof window === 'undefined') return null;
   try {
     const params = new URLSearchParams(window.location.search);
     const rawTier = (params.get('plan') || '').toLowerCase();
-    const rawCycle = (params.get('billing_cycle') || params.get('cycle') || 'yearly').toLowerCase();
-    const billingCycle: PublicBillingCycle = rawCycle === 'monthly' ? 'monthly' : 'yearly';
+    const rawInterval =
+      params.get('interval') || params.get('billing_cycle') || params.get('cycle') || 'year';
+    const billingCycle: PublicBillingCycle = intervalToBillingCycle(rawInterval);
     if (
       rawTier === 'free' ||
       rawTier === 'starter' ||
@@ -71,7 +81,7 @@ function computeCurrentBrowserRoute(): PublicEntryRoute {
 }
 
 const PublicSurfaceFallback: React.FC = () => (
-  <div className="min-h-[100dvh] bg-[#0B0D10]" aria-hidden="true" />
+  <div className="min-h-[100dvh] bg-[#08090a]" aria-hidden="true" />
 );
 
 const StudioAppBootFallback: React.FC = () => (
@@ -97,6 +107,16 @@ export const PublicAppRouter: React.FC = () => {
   const [standaloneSignInUrl, setStandaloneSignInUrl] = useState<string | undefined>(undefined);
   const [initialPlan] = useState<SelectedPlanPayload | null>(() => parseInitialPlanFromUrl());
   const [initialAuthOpen] = useState<boolean>(() => parseInitialAuthOpenFromUrl());
+
+  useEffect(() => {
+    if (!initialPlan) return;
+    if (isPaidCheckoutPlanId(initialPlan.tier)) {
+      savePendingCheckoutPlanV1({
+        planId: initialPlan.tier,
+        interval: billingCycleToInterval(initialPlan.billingCycle),
+      });
+    }
+  }, [initialPlan]);
 
   const navigatePublicPath = useCallback((nextPath: string) => {
     if (typeof window === 'undefined') return;
@@ -134,6 +154,8 @@ export const PublicAppRouter: React.FC = () => {
       document.title = 'Privacy Policy — YouTuMax';
     } else if (route === 'terms') {
       document.title = 'Terms of Service — YouTuMax';
+    } else if (route === 'withdraw') {
+      document.title = 'Withdraw from Contract — YouTuMax';
     } else if (route === 'landing') {
       document.title =
         'YouTuMax — Turn Any Viral Reel Into Your Next Shoot (Scripts, Shot Lists & Storyboards)';
@@ -226,6 +248,39 @@ export const PublicAppRouter: React.FC = () => {
     []
   );
 
+  const handleSendEmailOtp = useCallback(async (email: string) => {
+    setAuthError(null);
+    setIsSigningIn(true);
+    try {
+      const { sendEmailOtpCode } = await import('./lib/googleAuth');
+      await sendEmailOtpCode(email);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not send 6-digit code.';
+      setAuthError(message);
+      throw err;
+    } finally {
+      setIsSigningIn(false);
+    }
+  }, []);
+
+  const handleVerifyEmailOtp = useCallback(async (email: string, token: string) => {
+    setAuthError(null);
+    setIsSigningIn(true);
+    try {
+      const { verifyEmailOtpCode } = await import('./lib/googleAuth');
+      const user = await verifyEmailOtpCode(email, token);
+      if (user) {
+        setRoute('app');
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not verify code.';
+      setAuthError(message);
+      throw err;
+    } finally {
+      setIsSigningIn(false);
+    }
+  }, []);
+
   const handleResetPassword = useCallback(async (email: string) => {
     setAuthError(null);
     const { resetPassword } = await import('./lib/googleAuth');
@@ -292,6 +347,14 @@ export const PublicAppRouter: React.FC = () => {
     );
   }
 
+  if (route === 'withdraw') {
+    return (
+      <Suspense fallback={<PublicSurfaceFallback />}>
+        <WithdrawalPage onNavigate={navigatePublicPath} />
+      </Suspense>
+    );
+  }
+
   if (route === 'app') {
     return (
       <Suspense fallback={<StudioAppBootFallback />}>
@@ -314,6 +377,8 @@ export const PublicAppRouter: React.FC = () => {
         onGoogleSignInRedirect={handleGoogleSignInRedirect}
         onEmailSignIn={handleEmailSignIn}
         onEmailRegister={handleEmailRegister}
+        onSendEmailOtp={handleSendEmailOtp}
+        onVerifyEmailOtp={handleVerifyEmailOtp}
         onResetPassword={handleResetPassword}
         onEnterGuestMode={handleEnterGuestMode}
         onAuthSuccess={() => setRoute('app')}
