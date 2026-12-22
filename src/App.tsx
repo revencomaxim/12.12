@@ -239,6 +239,13 @@ import {
   stripVideoAnalysisThumbnailsForStorage,
 } from './utils/blueprintThumbnailDb';
 import type { SelectedPlanPayload } from './components/landing/LandingPage';
+import {
+  buildSubscriptionLookupKey,
+  clearPendingCheckoutPlan,
+  readPendingCheckoutPlan,
+  type PaidPublicPlanTier,
+} from './utils/landingMinimalModel';
+import type { PublicBillingCycle } from './utils/publicPricingCatalog';
 import type { GuidedConfirmedDnaPayload } from './components/OnboardingBrandGuidedFlow';
 import {
   buildNicheBrandProfile,
@@ -4415,6 +4422,44 @@ export default function App() {
       }
     );
   }, [authReady, googleUser, isAutostartPreview]);
+
+  const handleDirectPaidCheckout = useCallback(
+    async (tier: PaidPublicPlanTier, billingCycle: PublicBillingCycle) => {
+      const token = await getSupabaseAccessToken();
+      const lookupKey = buildSubscriptionLookupKey(tier, billingCycle);
+      const res = await fetch('/api/billing/checkout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'X-Requested-With': 'fetch',
+        },
+        body: JSON.stringify({ kind: 'subscription', lookupKey }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || 'Could not start Stripe Checkout session.');
+      }
+      window.location.assign(data.url);
+    },
+    []
+  );
+
+  // 2-click paid plan checkout: right after sign-in/sign-up completes, automatically launch
+  // Stripe EUR Checkout if the user clicked a paid plan CTA on the landing page.
+  const pendingCheckoutTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (!googleUser || isAutostartPreview || pendingCheckoutTriggeredRef.current) return;
+    const pending = readPendingCheckoutPlan();
+    if (!pending) return;
+    pendingCheckoutTriggeredRef.current = true;
+    clearPendingCheckoutPlan();
+    void handleDirectPaidCheckout(pending.tier, pending.billingCycle).catch((err) => {
+      console.error('[billing] Automatic post-auth checkout failed:', err);
+      pendingCheckoutTriggeredRef.current = false;
+    });
+  }, [googleUser, isAutostartPreview, handleDirectPaidCheckout]);
 
   // Restore active 30-minute guest sandbox session across page reloads if server cookie is valid
   useEffect(() => {
@@ -14227,6 +14272,7 @@ export default function App() {
         <LandingPage
           isAuthenticated
           onEnterWorkspace={exitLandingPreviewToWorkspace}
+          onStartPaidCheckout={handleDirectPaidCheckout}
           onNavigatePath={navigateFromAppToPublicPath}
         />
       </Suspense>

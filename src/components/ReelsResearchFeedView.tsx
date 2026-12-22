@@ -84,7 +84,6 @@ import {
   resolveAfterLoadMoreOutcome,
   type AutoScrollGuardState,
 } from '../utils/videoRadarScrollGuard';
-import { computeMobileCenterSnapTarget } from '../utils/videoRadarMobileSnap';
 import {
   formatCompactMetric,
   formatEngagementPercent,
@@ -659,9 +658,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const isRestoringScrollRef = useRef<boolean>(false);
   const scrollRestoreUnlockTimerRef = useRef<number | null>(null);
   const scrollRestoreReverifyTimerRef = useRef<number | null>(null);
-  const mobileSnapTimerRef = useRef<number | null>(null);
-  const mobileSnapAssistTimerRef = useRef<number | null>(null);
-  const isTouchActiveOnFeedRef = useRef<boolean>(false);
   const lastActiveScrollTopRef = useRef<number>(0);
   const hiddenShortcodesRef = useRef<Set<string>>(new Set());
 
@@ -1435,6 +1431,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
 
     isRestoringScrollRef.current = true;
+    const setScrollSnapSuspended = (suspended: boolean) => {
+      const scrollRoot = document.querySelector<HTMLElement>(
+        '[data-workspace-scroll-container="true"]'
+      );
+      if (scrollRoot) {
+        scrollRoot.style.scrollSnapType = suspended ? 'none' : '';
+      }
+    };
     const applyScroll = () => {
       const slot = document.querySelector<HTMLElement>('[data-testid="persistent-videoradar-slot"]');
       if (slot && (slot.classList.contains('hidden') || getComputedStyle(slot).display === 'none')) {
@@ -1444,22 +1448,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         '[data-workspace-scroll-container="true"]'
       );
       if (scrollRoot) {
+        scrollRoot.style.scrollSnapType = 'none';
         scrollRoot.scrollTop = safeTop;
       }
     };
 
+    setScrollSnapSuspended(true);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         applyScroll();
         scrollRestoreReverifyTimerRef.current = window.setTimeout(() => {
           scrollRestoreReverifyTimerRef.current = null;
           applyScroll();
+          window.requestAnimationFrame(() => {
+            setScrollSnapSuspended(false);
+          });
         }, 80);
       });
     });
 
     scrollRestoreUnlockTimerRef.current = window.setTimeout(() => {
       scrollRestoreUnlockTimerRef.current = null;
+      setScrollSnapSuspended(false);
       isRestoringScrollRef.current = false;
     }, 400);
   }, []);
@@ -5375,168 +5385,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     isRadarLockedForFree,
   ]);
 
-  // Mobile Center-Card Scroll-Snap Settle Assist (< 768px when enableMobileCardSnap is enabled):
-  // Smoothly centers whichever card stopped closest to the usable viewport center above the bottom dock,
-  // while leaving top Stop-0 controls and bottom footer completely free and marking `data-snap-assisting`
-  // so small alignment nudges never fight scroll-up header reveal.
-  useEffect(() => {
-    if (
-      !enableMobileCardSnap ||
-      typeof window === 'undefined' ||
-      activeMode !== 'feed' ||
-      isLoadingInitial ||
-      filteredReels.length === 0 ||
-      Boolean(activeReel) ||
-      showFiltersPanel ||
-      showTrackChannelModal ||
-      showAddUrlModal ||
-      showScoutNicheModal
-    ) {
-      return;
-    }
-
-    const scrollRoot = document.querySelector<HTMLElement>(
-      '[data-workspace-scroll-container="true"]'
-    );
-    if (!scrollRoot) return;
-
-    const clearPendingSnap = () => {
-      if (mobileSnapTimerRef.current !== null) {
-        window.clearTimeout(mobileSnapTimerRef.current);
-        mobileSnapTimerRef.current = null;
-      }
-    };
-
-    const clearAssistFlag = () => {
-      if (mobileSnapAssistTimerRef.current !== null) {
-        window.clearTimeout(mobileSnapAssistTimerRef.current);
-        mobileSnapAssistTimerRef.current = null;
-      }
-      scrollRoot.removeAttribute('data-snap-assisting');
-    };
-
-    const runCenterSnapCheck = () => {
-      if (
-        typeof window === 'undefined' ||
-        window.innerWidth >= 768 ||
-        isTouchActiveOnFeedRef.current ||
-        isRestoringScrollRef.current ||
-        scrollRoot.getAttribute('data-snap-assisting') === 'true'
-      ) {
-        return;
-      }
-      const gridEl = scrollRoot.querySelector<HTMLElement>('[data-testid="videoradar-reels-grid"]');
-      if (!gridEl) return;
-      const cardEls = gridEl.querySelectorAll<HTMLElement>('article[data-shortcode]');
-      if (cardEls.length === 0) return;
-
-      const headerEl = scrollRoot.querySelector<HTMLElement>(
-        '[data-testid="workspace-scroll-reveal-header"]'
-      );
-      const bottomNavEl = document.querySelector<HTMLElement>(
-        '[data-testid="workspace-mobile-bottom-nav"]'
-      );
-      const headerHidden = headerEl?.getAttribute('data-header-hidden') !== 'false';
-      const headerHeightPx = headerEl ? headerEl.getBoundingClientRect().height : 0;
-      const rawBottomDockPx = bottomNavEl ? bottomNavEl.getBoundingClientRect().height : 64;
-      const floatingFiltersEl = document.querySelector<HTMLElement>(
-        '[data-testid="videoradar-floating-filters-pill"]'
-      );
-      const isFloatingFiltersVisible =
-        floatingFiltersEl?.getAttribute('data-visible') === 'true';
-      const bottomDockHeightPx = isFloatingFiltersVisible
-        ? Math.max(rawBottomDockPx, 116)
-        : rawBottomDockPx;
-
-      const cards = Array.from(cardEls).map((el) => {
-        const rect = el.getBoundingClientRect();
-        return {
-          shortcode: el.getAttribute('data-shortcode') || '',
-          top: rect.top,
-          height: rect.height,
-        };
-      });
-
-      const snapTarget = computeMobileCenterSnapTarget({
-        scrollTop: scrollRoot.scrollTop,
-        viewportHeight: scrollRoot.clientHeight || window.innerHeight,
-        scrollHeight: scrollRoot.scrollHeight,
-        headerHidden,
-        headerHeightPx,
-        bottomDockHeightPx,
-        cards,
-      });
-
-      if (!snapTarget) return;
-
-      scrollRoot.setAttribute('data-snap-assisting', 'true');
-      scrollRoot.scrollTo({ top: snapTarget.nextScrollTop, behavior: 'smooth' });
-      if (mobileSnapAssistTimerRef.current !== null) {
-        window.clearTimeout(mobileSnapAssistTimerRef.current);
-      }
-      mobileSnapAssistTimerRef.current = window.setTimeout(() => {
-        mobileSnapAssistTimerRef.current = null;
-        scrollRoot.removeAttribute('data-snap-assisting');
-      }, 420);
-    };
-
-    const scheduleSnapSettle = (delayMs: number) => {
-      clearPendingSnap();
-      if (typeof window === 'undefined' || window.innerWidth >= 768) return;
-      mobileSnapTimerRef.current = window.setTimeout(() => {
-        mobileSnapTimerRef.current = null;
-        runCenterSnapCheck();
-      }, delayMs);
-    };
-
-    const onTouchStart = () => {
-      isTouchActiveOnFeedRef.current = true;
-      clearPendingSnap();
-      clearAssistFlag();
-    };
-    const onTouchEnd = () => {
-      isTouchActiveOnFeedRef.current = false;
-      scheduleSnapSettle(140);
-    };
-    const onScroll = () => {
-      if (isTouchActiveOnFeedRef.current || scrollRoot.getAttribute('data-snap-assisting') === 'true') {
-        return;
-      }
-      scheduleSnapSettle(180);
-    };
-    const onScrollEnd = () => {
-      if (isTouchActiveOnFeedRef.current || scrollRoot.getAttribute('data-snap-assisting') === 'true') {
-        return;
-      }
-      scheduleSnapSettle(140);
-    };
-
-    scrollRoot.addEventListener('touchstart', onTouchStart, { passive: true });
-    scrollRoot.addEventListener('touchend', onTouchEnd, { passive: true });
-    scrollRoot.addEventListener('touchcancel', onTouchEnd, { passive: true });
-    scrollRoot.addEventListener('scroll', onScroll, { passive: true });
-    scrollRoot.addEventListener('scrollend', onScrollEnd, { passive: true });
-
-    return () => {
-      clearPendingSnap();
-      clearAssistFlag();
-      scrollRoot.removeEventListener('touchstart', onTouchStart);
-      scrollRoot.removeEventListener('touchend', onTouchEnd);
-      scrollRoot.removeEventListener('touchcancel', onTouchEnd);
-      scrollRoot.removeEventListener('scroll', onScroll);
-      scrollRoot.removeEventListener('scrollend', onScrollEnd);
-    };
-  }, [
-    enableMobileCardSnap,
-    activeMode,
-    isLoadingInitial,
-    filteredReels.length,
-    activeReel,
-    showFiltersPanel,
-    showTrackChannelModal,
-    showAddUrlModal,
-    showScoutNicheModal,
-  ]);
+  // Mobile (< 768px) center card snapping is handled natively by CSS Scroll Snap:
+  // `max-md:snap-y max-md:snap-mandatory` on `[data-workspace-scroll-container="true"]`,
+  // `max-md:snap-center max-md:snap-always` on every `VideoRadarCard`,
+  // `max-md:snap-start` on top controls/anchor, and `max-md:snap-end` on the bottom footer.
+  // Desktop (>= 768px) keeps `md:snap-none`.
 
   useEffect(() => {
     void fetchRadarStatus();
@@ -7378,7 +7231,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         <section
           aria-label="VideoRadar controls"
           data-testid="videoradar-compact-controls"
-          className="scroll-mt-28 md:scroll-mt-20 flex flex-col gap-2 pb-2.5 sm:pb-3 border-b border-[#222B35] min-w-0 max-w-full"
+          className={`scroll-mt-28 md:scroll-mt-20 ${
+            enableMobileCardSnap ? 'max-md:snap-start md:snap-none ' : ''
+          }flex flex-col gap-2 pb-2.5 sm:pb-3 border-b border-[#222B35] min-w-0 max-w-full`}
         >
           {/* Row 1: Unified DNA VideoRadar Scope Switcher (My Niche | Adjacent Craft) */}
           {activeTab === 'all' && (
@@ -8507,7 +8362,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             <footer
               ref={loadMoreSentinelRef}
               data-testid="videoradar-infinite-scroll-sentinel"
-              className="min-h-12 pt-4 pb-[calc(132px+env(safe-area-inset-bottom))] md:pb-8 flex flex-col items-center justify-center gap-3 text-center [overflow-anchor:none]"
+              className={`min-h-12 pt-4 pb-[calc(132px+env(safe-area-inset-bottom))] md:pb-8 flex flex-col items-center justify-center gap-3 text-center [overflow-anchor:none]${
+                enableMobileCardSnap ? ' max-md:snap-end md:snap-none' : ''
+              }`}
             >
               {isRadarLockedForFree && activeTab === 'all' && !isSearchActive ? (
                 <div

@@ -630,9 +630,153 @@
   .ytm-radar-card-enter,
   .weekly-day-col-enter,
   .animate-filming-countdown,
-  .animate-filming-beat {
+  .animate-filming-beat,
+  .ytm-mini-radar-card,
+  .ytm-mini-hook-patch,
+  .ytm-mini-beat-1,
+  .ytm-mini-beat-2,
+  .ytm-mini-beat-3,
+  .ytm-mini-frame-916,
+  .ytm-mini-kpi-pulse,
+  .ytm-mini-pulse-line {
     animation: none;
   }
+  .ytm-split-card {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Minimal Landing 3-Split Endless Feature Carousel (Pure CSS, Compositor-Only)
+   ========================================================================== */
+.ytm-split-card {
+  will-change: transform, opacity;
+  transition:
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 320ms ease,
+    box-shadow 420ms ease;
+}
+
+.ytm-split-slot-center {
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
+.ytm-split-slot-left {
+  transform: translate3d(-150%, -50%, 0) scale(0.9);
+}
+
+.ytm-split-slot-right {
+  transform: translate3d(50%, -50%, 0) scale(0.9);
+}
+
+.ytm-split-slot-far-left {
+  transform: translate3d(-235%, -50%, 0) scale(0.8);
+  transition: opacity 140ms ease;
+}
+
+.ytm-split-slot-far-right {
+  transform: translate3d(135%, -50%, 0) scale(0.8);
+  transition: opacity 140ms ease;
+}
+
+@media (min-width: 1024px) {
+  .ytm-split-slot-left {
+    transform: translate3d(-148%, -50%, 0) scale(0.88);
+  }
+  .ytm-split-slot-right {
+    transform: translate3d(48%, -50%, 0) scale(0.88);
+  }
+}
+
+@keyframes ytmMiniRadarPulse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    border-color: rgba(245, 158, 11, 0.48);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.025);
+    border-color: rgba(245, 158, 11, 0.9);
+  }
+}
+
+@keyframes ytmMiniHookSnap {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(0, 6px, 0);
+  }
+  30%, 85% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ytmMiniBeatLight {
+  0%, 100% {
+    opacity: 0.65;
+    transform: translate3d(0, 0, 0);
+  }
+  30%, 55% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+@keyframes ytmMiniFrameBreathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes ytmMiniPulseDraw {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.65;
+  }
+  45%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.ytm-mini-active .ytm-mini-radar-card {
+  animation: ytmMiniRadarPulse 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.ytm-mini-active .ytm-mini-hook-patch {
+  animation: ytmMiniHookSnap 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.ytm-mini-active .ytm-mini-beat-1 {
+  animation: ytmMiniBeatLight 3s ease-in-out infinite;
+}
+
+.ytm-mini-active .ytm-mini-beat-2 {
+  animation: ytmMiniBeatLight 3s ease-in-out 0.65s infinite;
+}
+
+.ytm-mini-active .ytm-mini-beat-3 {
+  animation: ytmMiniBeatLight 3s ease-in-out 1.3s infinite;
+}
+
+.ytm-mini-active .ytm-mini-frame-916 {
+  animation: ytmMiniFrameBreathe 3.2s ease-in-out infinite;
+}
+
+.ytm-mini-active .ytm-mini-pulse-line {
+  stroke-dasharray: 320;
+  animation: ytmMiniPulseDraw 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.ytm-mini-active .ytm-mini-kpi-pulse {
+  animation: ytmMiniFrameBreathe 2.6s ease-in-out infinite;
 }
 
 /* ==========================================================================

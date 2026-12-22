@@ -26,6 +26,7 @@ export interface AuthModalPlan {
   billingCycle: 'monthly' | 'yearly';
   priceLabel: string;
   trialLabel?: string | null;
+  continueBadge?: string | null;
 }
 
 export interface EmailRegisterOutcome {
@@ -482,19 +483,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </p>
         </div>
 
-        {/* Selected Plan Context Banner (strictly honest EUR / 30 cr copy) */}
+        {/* Selected Plan Context Banner (strictly honest EUR / 2-click Stripe checkout handoff) */}
         {!showReset && hasPaidSelection && selectedPlan && (
           <div
             data-testid="auth-modal-plan-banner"
-            className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200"
+            className="mt-4 rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200"
           >
             <div className="font-semibold text-amber-300">
-              {formatPlanTierLabel(selectedPlan.tier)} selected ({selectedPlan.priceLabel}{' '}
-              {selectedPlan.billingCycle === 'yearly' ? 'billed yearly' : 'billed monthly'})
+              {selectedPlan.continueBadge ||
+                `Continue to ${formatPlanTierLabel(selectedPlan.tier)} — ${selectedPlan.priceLabel}`}
             </div>
             <div className="mt-0.5 text-[11px] text-[#CBD5E1]">
-              Starts with {PUBLIC_FREE_STARTER_CREDITS} free starter credits — upgrade cleanly
-              inside Billing anytime.
+              {selectedPlan.billingCycle === 'yearly' ? 'Billed yearly' : 'Billed monthly'} ·
+              launches Stripe EUR checkout right after sign-in.
             </div>
           </div>
         )}
@@ -773,9 +774,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span>
                 {showReset
                   ? 'Send Reset Link'
-                  : mode === 'signup'
-                    ? `Create Free Account (${PUBLIC_FREE_STARTER_CREDITS} cr)`
-                    : 'Sign In'}
+                  : hasPaidSelection && selectedPlan
+                    ? `Continue to ${formatPlanTierLabel(selectedPlan.tier)}`
+                    : mode === 'signup'
+                      ? `Create Free Account (${PUBLIC_FREE_STARTER_CREDITS} cr)`
+                      : 'Sign In'}
               </span>
             )}
           </button>
@@ -790,7 +793,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
               >
                 Terms of Service
               </a>{' '}
@@ -799,7 +802,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
               >
                 Privacy Policy
               </a>

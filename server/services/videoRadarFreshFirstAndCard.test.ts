@@ -247,7 +247,7 @@ describe('VideoRadar Centered Uncropped Card Layout + Fresh-First Page 1 & Anti-
 
     // Height-first flex column card shell bounded inside mobile viewport above bottom nav
     assert.match(cardSource, /VIDEO_RADAR_CARD_SHELL_CLASS\s*=/);
-    assert.match(cardSource, /h-\[min\(calc\(100dvh-10(?:\.5)?rem\),7[46]0px\)\]/);
+    assert.match(cardSource, /max-md:h-\[min\(calc\(100dvh-15rem\),604px\)\]/);
     assert.match(cardSource, /max-w-\[440px\]/);
     assert.match(cardSource, /mx-auto/);
     assert.match(cardSource, /flex flex-col/);

@@ -568,10 +568,21 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       const targetTop = savedVideoRadarScrollTopRef.current;
       if (targetTop > 0 && typeof window !== 'undefined') {
         let raf2Id = 0;
+        let snapRestoreRafId = 0;
         const restore = () => {
           const currentEl = scrollContainerRef.current;
           if (!currentEl || !isVideoRadarVisibleRef.current) return;
+          // Temporarily suspend CSS scroll-snap so restored scrollTop is never pulled to another card
+          currentEl.style.scrollSnapType = 'none';
           currentEl.scrollTop = targetTop;
+          if (snapRestoreRafId) window.cancelAnimationFrame(snapRestoreRafId);
+          snapRestoreRafId = window.requestAnimationFrame(() => {
+            snapRestoreRafId = 0;
+            const elAfter = scrollContainerRef.current;
+            if (elAfter) {
+              elAfter.style.scrollSnapType = '';
+            }
+          });
         };
         const raf1Id = window.requestAnimationFrame(() => {
           raf2Id = window.requestAnimationFrame(restore);
@@ -580,7 +591,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         return () => {
           window.cancelAnimationFrame(raf1Id);
           if (raf2Id) window.cancelAnimationFrame(raf2Id);
+          if (snapRestoreRafId) window.cancelAnimationFrame(snapRestoreRafId);
           window.clearTimeout(timerId);
+          const currentEl = scrollContainerRef.current;
+          if (currentEl) {
+            currentEl.style.scrollSnapType = '';
+          }
         };
       }
     } else if (!isVideoRadarVisible) {
@@ -1168,19 +1184,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           className={
             fullViewportContent
               ? 'flex-1 min-h-0 flex flex-col overflow-hidden overscroll-y-none relative'
-              : `flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none [overflow-anchor:none] relative ${
+              : `flex-1 min-h-0 overflow-y-auto overflow-x-clip overscroll-y-none [overflow-anchor:none] relative ${
                   isVideoRadarVisible
-                    ? 'max-md:scroll-pb-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px))] [-webkit-overflow-scrolling:touch]'
+                    ? 'max-md:snap-y max-md:snap-mandatory md:snap-none max-md:scroll-pt-[calc(env(safe-area-inset-top,0px)+12px)] max-md:scroll-pb-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px)+12px)] [-webkit-overflow-scrolling:touch]'
                     : ''
                 }`
           }
         >
-          {/* Stop 0 Top Anchor (Mobile Discover -> VideoRadar only: keeps scrollTop = 0 resting stop cleanly unlocked) */}
+          {/* Stop 0 Top Anchor (Mobile Discover -> VideoRadar only: keeps scrollTop = 0 resting stop cleanly reachable) */}
           {isVideoRadarVisible && !fullViewportContent && (
             <div
               aria-hidden="true"
               data-testid="videoradar-top-snap-anchor"
-              className="h-px -mb-px w-full shrink-0 pointer-events-none"
+              className="h-px -mb-px w-full shrink-0 pointer-events-none max-md:snap-start md:snap-none"
             />
           )}
 

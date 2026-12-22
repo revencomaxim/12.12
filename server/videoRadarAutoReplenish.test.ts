@@ -231,7 +231,7 @@ test('paid scroll autoReplenish bypasses 15m passive cooldown to replenish unsee
   assert.equal(replenishRes.hasMore, true, 'Successful autoReplenish batch must keep hasMore=true');
 });
 
-test('VideoRadar layout contracts enforce zero footer dead-end retry buttons, sticky mobile header reveal, and no snap-mandatory', () => {
+test('VideoRadar layout contracts enforce zero footer dead-end retry buttons, sticky mobile header reveal, and mobile-only mandatory scroll-snap', () => {
   const feedSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/ReelsResearchFeedView.tsx'),
     'utf8'
@@ -270,10 +270,13 @@ test('VideoRadar layout contracts enforce zero footer dead-end retry buttons, st
     false,
     'Mobile top header scroll-up reveal must remain active on VideoRadar'
   );
-  assert.equal(
-    shellSrc.includes('snap-mandatory'),
-    false,
-    'WorkspaceShell must never use snap-mandatory'
+  assert.ok(
+    shellSrc.includes('max-md:snap-y max-md:snap-mandatory md:snap-none'),
+    'WorkspaceShell must enforce mandatory vertical scroll-snap on mobile (< md) and snap-none on desktop (>= md)'
+  );
+  assert.ok(
+    shellSrc.includes('overflow-x-clip') && !shellSrc.includes('overflow-x-hidden'),
+    'WorkspaceShell must use overflow-x-clip on the scroll container for iOS Safari snap propagation'
   );
   assert.ok(
     shellSrc.includes("fullViewportContent ? 'absolute top-0 inset-x-0' : 'sticky top-0'"),

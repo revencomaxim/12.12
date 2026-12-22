@@ -278,7 +278,7 @@ describe('computeSlidingCardWindow & resolveVideoRadarColumnCount — bounded DO
     }
   });
 
-  it('prevents scroll-anchoring and snap-mandatory bounce-back glitches in WorkspaceShell and ReelsResearchFeedView', async () => {
+  it('enforces mobile-only mandatory scroll-snap with overflow-x-clip and disables scroll-anchoring in WorkspaceShell and VideoRadar', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const shellSrc = fs.readFileSync(
@@ -289,13 +289,25 @@ describe('computeSlidingCardWindow & resolveVideoRadarColumnCount — bounded DO
       path.resolve(process.cwd(), 'src/components/ReelsResearchFeedView.tsx'),
       'utf8'
     );
+    const cardSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/VideoRadarCard.tsx'),
+      'utf8'
+    );
     assert.ok(
       shellSrc.includes('[overflow-anchor:none]'),
       'WorkspaceShell scroll container must disable browser scroll anchoring'
     );
     assert.ok(
-      !shellSrc.includes('snap-mandatory'),
-      'WorkspaceShell must not apply snap-mandatory on virtualized VideoRadar'
+      shellSrc.includes('overflow-x-clip') && !shellSrc.includes('overflow-x-hidden'),
+      'WorkspaceShell scroll container must use overflow-x-clip instead of overflow-x-hidden for iOS Safari snap propagation'
+    );
+    assert.ok(
+      shellSrc.includes('max-md:snap-y max-md:snap-mandatory md:snap-none'),
+      'WorkspaceShell must apply mandatory y scroll-snap on mobile (< md) and none on desktop (>= md)'
+    );
+    assert.ok(
+      cardSrc.includes('max-md:snap-center max-md:snap-always md:snap-none'),
+      'VideoRadarCard must apply snap-center and snap-always on mobile (< md) and none on desktop (>= md)'
     );
     assert.ok(
       radarSrc.includes('[overflow-anchor:none]'),
