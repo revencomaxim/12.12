@@ -38,6 +38,7 @@ export const ALLOWED_STUDIO_COLLECTIONS = [
   'vaultItems',
   'instagramReels',
   'visualStudioProjects',
+  'visualProjects',
 ] as const;
 
 export type StudioCollectionName = (typeof ALLOWED_STUDIO_COLLECTIONS)[number];
@@ -120,6 +121,7 @@ function createEmptyCollectionsMap(): Record<StudioCollectionName, Array<Record<
     vaultItems: [],
     instagramReels: [],
     visualStudioProjects: [],
+    visualProjects: [],
   };
 }
 
@@ -367,6 +369,39 @@ export async function listStudioRecordsByCollections(
       payload: r.payload as Record<string, unknown>,
       clientUpdatedAt: r.clientUpdatedAt,
     }));
+}
+
+export async function getStudioRecord(
+  userUid: string,
+  collection: StudioCollectionName | string,
+  recordId: string
+): Promise<Record<string, unknown> | null> {
+  try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      return await sbGetStudioRecordPayload(userUid, collection, recordId);
+    }
+    const safeId = sanitizeRecordId(recordId, collection);
+    const rows = await withTransientDbRetry(
+      () =>
+        db
+          .select({ payload: studioRecords.payload })
+          .from(studioRecords)
+          .where(
+            and(
+              eq(studioRecords.userUid, userUid),
+              eq(studioRecords.collection, collection),
+              eq(studioRecords.recordId, safeId)
+            )
+          )
+          .limit(1),
+      'getStudioRecord'
+    );
+    const payload = rows[0]?.payload;
+    return payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+  } catch (error) {
+    console.error('Database query failed in getStudioRecord:', error);
+    throw new Error('Could not load studio item from database.', { cause: error });
+  }
 }
 
 export async function upsertStudioRecord(

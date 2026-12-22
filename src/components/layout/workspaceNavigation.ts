@@ -22,7 +22,7 @@ export type StudioSubTab = 'ai-agent' | 'scripts' | 'visual-studio' | 'carousels
 export type VideoEditorSubTab = 'editor';
 export type ContentStudioNavSubTab = 'studio';
 export type PipelineSubTab = 'board';
-export type DnaSubTab = 'profile' | 'usage' | 'system-status';
+export type DnaSubTab = 'profile' | 'usage' | 'account' | 'system-status';
 
 export type WorkspaceSubTab =
   | DiscoverSubTab
@@ -76,45 +76,217 @@ export const SECTION_SUB_TABS: {
   dna: SubTabDescriptor<DnaSubTab>[];
 } = {
   discover: [
-    { id: 'videoradar', label: 'VideoRadar' },
+    { id: 'videoradar', label: 'Explore' },
     { id: 'sounds', label: 'Sounds Library' },
     { id: 'tracked', label: 'Tracked Channels' },
   ],
   vault: [
-    { id: 'saved-reels', label: 'Saved Reels' },
-    { id: 'blueprints', label: 'Blueprints' },
+    { id: 'saved-reels', label: 'Saved' },
+    { id: 'blueprints', label: 'All Drafts' },
     { id: 'saved-sounds', label: 'Saved Sounds' },
     { id: 'quick-notes', label: 'Quick Notes' },
   ],
   'dm-inbox': [],
   'video-analyzer': [],
   studio: [
-    { id: 'scripts', label: 'Script Studio' },
+    { id: 'scripts', label: 'Script' },
     { id: 'ai-agent', label: 'Strategy Board' },
-    { id: 'visual-studio', label: 'Visual Studio' },
+    { id: 'visual-studio', label: 'Shot List' },
     { id: 'carousels', label: 'Carousels' },
   ],
   'video-editor': [],
   'content-studio': [],
   pipeline: [],
   dna: [
-    { id: 'profile', label: 'Creator DNA' },
-    { id: 'usage', label: 'Plan & Usage' },
-    { id: 'system-status', label: 'System Status' },
+    { id: 'profile', label: 'Your Style' },
+    { id: 'usage', label: 'Plan & Billing' },
+    { id: 'account', label: 'Account' },
+    { id: 'system-status', label: 'Admin' },
   ],
 };
 
 export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: string; mobileLabel: string }> = {
-  discover: { step: '01', label: 'Discover', mobileLabel: 'Discover' },
-  vault: { step: '02', label: 'Library', mobileLabel: 'Library' },
+  discover: { step: '01', label: 'Explore', mobileLabel: 'Explore' },
+  vault: { step: '02', label: 'Projects', mobileLabel: 'Projects' },
   'dm-inbox': { label: 'DM Inbox', mobileLabel: 'DM Inbox' },
   'video-analyzer': { label: 'Video Analyzer', mobileLabel: 'Analyzer' },
-  studio: { step: '03', label: 'Create', mobileLabel: 'Create' },
-  'video-editor': { label: 'Video Editor', mobileLabel: 'Editor' },
+  studio: { step: '03', label: 'Projects', mobileLabel: 'Projects' },
+  'video-editor': { label: 'Edit', mobileLabel: 'Edit' },
   'content-studio': { label: 'Repurpose', mobileLabel: 'Repurpose' },
-  pipeline: { step: '04', label: 'Plan', mobileLabel: 'Plan' },
-  dna: { label: 'Creator Profile', mobileLabel: 'Profile' },
+  pipeline: { step: '04', label: 'Projects', mobileLabel: 'Projects' },
+  dna: { label: 'Style', mobileLabel: 'Style' },
 };
+
+/* ============================================================================
+ * 4-DESTINATION FLOW SHELL MODEL (SPRINT UX-1)
+ * Explore · Projects · Insights · Style
+ * ========================================================================== */
+
+export type TopDestinationId = 'explore' | 'projects' | 'insights' | 'style';
+
+export interface TopDestinationDescriptor {
+  id: TopDestinationId;
+  label: string;
+  subtitle: string;
+}
+
+export const TOP_DESTINATIONS: readonly TopDestinationDescriptor[] = [
+  {
+    id: 'explore',
+    label: 'Explore',
+    subtitle: 'Trending Reels beating their channel average',
+  },
+  {
+    id: 'projects',
+    label: 'Projects',
+    subtitle: 'Drafts, scripts, shot lists & edits',
+  },
+  {
+    id: 'insights',
+    label: 'Insights',
+    subtitle: "What's working on your Instagram",
+  },
+  {
+    id: 'style',
+    label: 'Style',
+    subtitle: 'Auto-learned from your niche & best Reels',
+  },
+] as const;
+
+export interface DestinationSubViewDescriptor {
+  id: string;
+  label: string;
+  section: WorkspaceSection;
+  subTab: WorkspaceSubTab;
+}
+
+export const EXPLORE_SUB_VIEWS: readonly DestinationSubViewDescriptor[] = [
+  { id: 'for-you', label: 'For You', section: 'discover', subTab: 'videoradar' },
+  { id: 'saved', label: 'Saved', section: 'vault', subTab: 'saved-reels' },
+] as const;
+
+export const PROJECTS_SUB_VIEWS: readonly DestinationSubViewDescriptor[] = [
+  { id: 'all-drafts', label: 'All Drafts', section: 'vault', subTab: 'blueprints' },
+  { id: 'script', label: 'Script', section: 'studio', subTab: 'scripts' },
+  { id: 'shot-list', label: 'Shot List', section: 'studio', subTab: 'visual-studio' },
+  { id: 'edit', label: 'Edit', section: 'video-editor', subTab: 'editor' },
+] as const;
+
+export function getStyleSubViews(isAdmin: boolean): DestinationSubViewDescriptor[] {
+  const base: DestinationSubViewDescriptor[] = [
+    { id: 'your-style', label: 'Your Style', section: 'dna', subTab: 'profile' },
+    { id: 'plan-billing', label: 'Plan & Billing', section: 'dna', subTab: 'usage' },
+    { id: 'account', label: 'Account', section: 'dna', subTab: 'account' },
+  ];
+  if (isAdmin) {
+    base.push({ id: 'admin', label: 'Admin', section: 'dna', subTab: 'system-status' });
+  }
+  return base;
+}
+
+export function resolveTopDestination(params: {
+  activeSection: WorkspaceSection;
+  activeSubTabs: WorkspaceSubTabMap;
+  discoverTrackedMode?: 'creators' | 'my-channel';
+}): TopDestinationId {
+  const { activeSection, activeSubTabs, discoverTrackedMode = 'creators' } = params;
+  if (activeSection === 'dna') {
+    return 'style';
+  }
+  if (
+    activeSection === 'discover' &&
+    activeSubTabs.discover === 'tracked' &&
+    discoverTrackedMode === 'my-channel'
+  ) {
+    return 'insights';
+  }
+  if (
+    activeSection === 'discover' ||
+    (activeSection === 'vault' && activeSubTabs.vault === 'saved-reels') ||
+    activeSection === 'video-analyzer'
+  ) {
+    return 'explore';
+  }
+  return 'projects';
+}
+
+export function resolveLegacyTabToDestination(legacyTab: string): {
+  destination: TopDestinationId;
+  section: WorkspaceSection;
+  subTab: WorkspaceSubTab;
+  discoverTrackedMode?: 'creators' | 'my-channel';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
+  vaultBlueprintsMode?: 'blueprints' | 'hooks' | 'analyzer' | 'dm-inbox' | 'docs';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
+  pipelineMode?: 'shoot-board' | 'timeline';
+} {
+  const clean = String(legacyTab || '').trim().toLowerCase();
+  if (clean === 'pulse' || clean === 'channel-pulse' || clean === 'insights') {
+    return {
+      destination: 'insights',
+      section: 'discover',
+      subTab: 'tracked',
+      discoverTrackedMode: 'my-channel',
+    };
+  }
+  if (clean === 'explore' || clean === 'for-you') {
+    return { destination: 'explore', section: 'discover', subTab: 'videoradar' };
+  }
+  if (clean === 'saved' || clean === 'saved-reels') {
+    return { destination: 'explore', section: 'vault', subTab: 'saved-reels' };
+  }
+  if (clean === 'projects' || clean === 'all-drafts' || clean === 'blueprints') {
+    return {
+      destination: 'projects',
+      section: 'vault',
+      subTab: 'blueprints',
+      vaultBlueprintsMode: 'blueprints',
+    };
+  }
+  if (clean === 'visual-studio' || clean === 'shot-list' || clean === 'shots') {
+    return { destination: 'projects', section: 'studio', subTab: 'visual-studio' };
+  }
+  if (clean === 'edit' || clean === 'editor' || clean === 'rough-cut') {
+    return { destination: 'projects', section: 'video-editor', subTab: 'editor' };
+  }
+  if (clean === 'dna' || clean === 'style' || clean === 'your-style') {
+    return { destination: 'style', section: 'dna', subTab: 'profile' };
+  }
+  if (clean === 'billing' || clean === 'usage' || clean === 'plan' || clean === 'plan-billing') {
+    return { destination: 'style', section: 'dna', subTab: 'usage' };
+  }
+  if (clean === 'account' || clean === 'settings') {
+    return { destination: 'style', section: 'dna', subTab: 'account' };
+  }
+  if (clean === 'admin' || clean === 'system-status') {
+    return { destination: 'style', section: 'dna', subTab: 'system-status' };
+  }
+  if (clean === 'dm-inbox') {
+    return { destination: 'projects', section: 'dm-inbox', subTab: 'inbox' };
+  }
+  if (clean === 'video-analyzer') {
+    return { destination: 'explore', section: 'video-analyzer', subTab: 'analyzer' };
+  }
+  if (clean === 'pipeline' || clean === 'shoot-board') {
+    return { destination: 'projects', section: 'pipeline', subTab: 'board', pipelineMode: 'shoot-board' };
+  }
+  if (clean === 'calendar' || clean === 'timeline') {
+    return { destination: 'projects', section: 'pipeline', subTab: 'board', pipelineMode: 'timeline' };
+  }
+  if (clean === 'sounds') {
+    return { destination: 'explore', section: 'discover', subTab: 'sounds', discoverSoundsMode: 'library' };
+  }
+  const resolved = mapLegacyTabToWorkspace(clean as StudioTab);
+  const subTabs: WorkspaceSubTabMap = { ...DEFAULT_SUB_TABS, [resolved.section]: resolved.subTab };
+  return {
+    destination: resolveTopDestination({
+      activeSection: resolved.section,
+      activeSubTabs: subTabs,
+      discoverTrackedMode: resolved.discoverTrackedMode,
+    }),
+    ...resolved,
+  };
+}
 
 export interface DesktopSubTabContext {
   activeSection: WorkspaceSection;
@@ -176,11 +348,12 @@ export function getDesktopSubTabsForView({
 
   if (activeSection === 'dna') {
     const base: SubTabDescriptor<DnaSubTab>[] = [
-      { id: 'profile', label: 'Profile & Brand DNA' },
-      { id: 'usage', label: 'Plan & Usage' },
+      { id: 'profile', label: 'Your Style' },
+      { id: 'usage', label: 'Plan & Billing' },
+      { id: 'account', label: 'Account' },
     ];
     if (isAdmin) {
-      base.push({ id: 'system-status', label: 'System Status' });
+      base.push({ id: 'system-status', label: 'Admin' });
     }
     return base;
   }
@@ -227,7 +400,7 @@ export function getDesktopStandaloneSectionLabel({
 }: DesktopSubTabContext): { step?: string; label: string } {
   if (activeSection === 'discover' && activeSubTabs.discover === 'tracked') {
     return {
-      label: discoverTrackedMode === 'my-channel' ? 'My Channel Pulse' : 'Tracked Channels',
+      label: discoverTrackedMode === 'my-channel' ? 'Insights' : 'Tracked Channels',
     };
   }
   if (activeSection === 'vault' && activeSubTabs.vault === 'quick-notes') {
@@ -247,7 +420,7 @@ export function getDesktopStandaloneSectionLabel({
     return { label: 'Video Analyzer' };
   }
   if (activeSection === 'video-editor') {
-    return { label: 'Video Editor' };
+    return { label: 'Edit' };
   }
   if (activeSection === 'content-studio') {
     return { label: 'Repurpose' };
@@ -326,6 +499,27 @@ export function parseWorkspaceLocationFromUrl(href: string): {
 
   try {
     const url = new URL(href);
+    const rawProject = url.searchParams.get('project')?.trim();
+    const rawStage = url.searchParams.get('stage')?.trim().toLowerCase();
+    if (rawProject) {
+      if (rawStage === 'edit') {
+        return {
+          section: 'video-editor',
+          subTabs: { ...DEFAULT_SUB_TABS },
+        };
+      }
+      if (rawStage === 'shots') {
+        return {
+          section: 'studio',
+          subTabs: { ...DEFAULT_SUB_TABS, studio: 'visual-studio' },
+        };
+      }
+      return {
+        section: 'studio',
+        subTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+        studioScriptsMode: 'scripts',
+      };
+    }
     const rawSection = url.searchParams.get('section')?.trim().toLowerCase();
     const rawTab = url.searchParams.get('tab')?.trim().toLowerCase();
     const rawMode = url.searchParams.get('mode')?.trim().toLowerCase();
@@ -698,17 +892,17 @@ export const WORKSPACE_TOOL_GROUP_ORDER: readonly WorkspaceToolGroup[] = [
 ] as const;
 
 export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
-  // DISCOVER
+  // EXPLORE
   {
     id: 'videoradar',
     section: 'discover',
     subTab: 'videoradar',
-    label: 'VideoRadar',
-    description: 'Find viral videos in niche',
+    label: 'Explore',
+    description: 'Trending Reels beating their channel average',
     icon: 'radar',
     group: 'discover',
     surfaceKey: 'videoradar',
-    keywords: ['radar', 'reels', 'discover', 'feed', 'viral', 'trending'],
+    keywords: ['explore', 'radar', 'videoradar', 'reels', 'discover', 'feed', 'viral', 'trending'],
   },
   {
     id: 'sounds',
@@ -763,14 +957,14 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'pulse',
     section: 'discover',
     subTab: 'tracked',
-    label: 'My Channel Pulse',
-    description: 'Track your channel growth stats',
+    label: 'Insights',
+    description: "What's working on your Instagram",
     icon: 'activity',
     group: 'discover',
     surfaceKey: 'pulse',
     discoverTrackedMode: 'my-channel',
     advancedOnly: true,
-    keywords: ['pulse', 'analytics', 'channel', 'performance', 'outliers'],
+    keywords: ['insights', 'pulse', 'channel pulse', 'analytics', 'channel', 'performance', 'outliers'],
   },
   {
     id: 'tracked',
@@ -791,25 +985,27 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'studio',
     section: 'studio',
     subTab: 'scripts',
-    label: 'Script Studio',
-    description: 'Write scripts and film easily',
+    label: 'Script',
+    description: 'Written in your voice',
     icon: 'file-text',
     group: 'create',
     surfaceKey: 'studio',
     studioScriptsMode: 'scripts',
-    keywords: ['script', 'write', 'teleprompter', 'beats', 'editor'],
+    keywords: ['script', 'script studio', 'write', 'teleprompter', 'beats', 'editor'],
   },
   {
     id: 'video-editor',
     section: 'video-editor',
     subTab: 'editor',
-    label: 'Video Editor',
-    description: 'Cut silence, captions and export',
+    label: 'Edit',
+    description: 'Timeline, captions & export',
     icon: 'scissors',
     group: 'create',
     surfaceKey: 'video-editor',
     keywords: [
+      'edit',
       'video editor',
+      'local video editor',
       'rough cut',
       'silence',
       'captions',
@@ -825,13 +1021,13 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'visual-studio',
     section: 'studio',
     subTab: 'visual-studio',
-    label: 'Visual Studio',
-    description: 'Design stories and cover graphics',
+    label: 'Shot List',
+    description: '9:16 visual beats & filming cues',
     icon: 'palette',
     group: 'create',
     surfaceKey: 'visual-studio',
     advancedOnly: true,
-    keywords: ['visual', 'design', 'graphics', 'stories', 'frames'],
+    keywords: ['shot list', 'shots', 'visual studio', 'visual', 'design', 'graphics', 'stories', 'frames', '9:16'],
   },
   {
     id: 'carousels',
@@ -962,12 +1158,12 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'dna',
     section: 'dna',
     subTab: 'profile',
-    label: 'Creator Profile',
-    description: 'Your voice, niche and style',
+    label: 'Your Style',
+    description: 'Auto-learned from your niche & best Reels',
     icon: 'dna',
     group: 'system',
     surfaceKey: 'dna',
-    keywords: ['dna', 'profile', 'brand', 'voice', 'visual kit', 'niche'],
+    keywords: ['style', 'your style', 'dna', 'profile', 'brand', 'voice', 'visual kit', 'niche'],
   },
   {
     id: 'settings',
@@ -1039,8 +1235,8 @@ export interface WorkspacePageGuide {
 
 const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
   videoradar: {
-    title: 'Discover Viral Videos',
-    subtitle: 'Spot high-performing videos in your niche and save winners to your Library.',
+    title: 'Explore',
+    subtitle: 'Trending Reels beating their channel average. Save winners or adapt them in one click.',
   },
   sounds: {
     title: 'Sounds Library',
@@ -1059,32 +1255,32 @@ const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
     subtitle: 'Follow creators you admire to spot their top-performing videos.',
   },
   pulse: {
-    title: 'My Channel Pulse',
-    subtitle: 'Review your recent videos and see what outperformed your average.',
+    title: 'Insights',
+    subtitle: "What's working on your Instagram — recent views, winners, and patterns.",
   },
   'video-analyzer': {
     title: 'Video Analyzer',
     subtitle: 'Paste or upload a video to break down its hook, pacing, and shots.',
   },
   vault: {
-    title: 'Your Library',
-    subtitle: 'Everything you saved—reference videos, hooks, blueprints, and sounds.',
+    title: 'Projects & Saved',
+    subtitle: 'Everything you saved—reference videos, drafts, hooks, and sounds.',
   },
   notes: {
     title: 'Quick Notes',
     subtitle: 'Capture ideas, photos, and reminders before they slip away.',
   },
   studio: {
-    title: 'Script Studio',
-    subtitle: 'Write your script beat-by-beat, then shoot with the built-in teleprompter.',
+    title: 'Script',
+    subtitle: 'Written in your voice — beat-by-beat script, shoot sheet, and teleprompter.',
   },
   'video-editor': {
-    title: 'Video Editor',
-    subtitle: 'Cut silence automatically, style captions, and export ready-to-post MP4s.',
+    title: 'Edit',
+    subtitle: 'Timeline, captions & export — cut silence and export ready-to-post MP4s locally.',
   },
   'visual-studio': {
-    title: 'Visual Studio',
-    subtitle: 'Design Instagram Stories, cover frames, and visual posts.',
+    title: 'Shot List',
+    subtitle: '9:16 visual beats & filming cues for Stories, covers, and visual frames.',
   },
   carousels: {
     title: 'Carousels',
@@ -1100,7 +1296,7 @@ const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
   },
   aiboard: {
     title: 'Strategy Board',
-    subtitle: 'Arrange references, notes, and ideas visually with AI help.',
+    subtitle: 'Arrange references, notes, and ideas visually with AI Coach.',
   },
   'content-studio': {
     title: 'Repurpose & Post Packaging',
@@ -1119,8 +1315,8 @@ const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
     subtitle: 'Reels you send to @youtumaxapp appear here ready to save or analyze.',
   },
   dna: {
-    title: 'Creator Profile',
-    subtitle: 'Set your niche, voice, and style so every AI suggestion sounds like you.',
+    title: 'Your Style',
+    subtitle: 'Auto-learned from your niche & best Reels so every suggestion sounds like you.',
   },
 };
 

@@ -969,29 +969,29 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </div>
           </div>
 
-          {/* Single Crisp Card Footer Row: Adapt Script | Save | More (...) */}
+          {/* Single Crisp Card Footer Row: Remix This | Save | More (...) */}
           {highlightAdaptCue && (
             <div
               data-testid="videoradar-first-win-spotlight-cue"
               className="flex items-center gap-1.5 rounded-md border border-[#7c3aed]/40 bg-[#7c3aed]/[0.1] px-2 py-1 text-[10.5px] font-medium text-[#d0d6e0] leading-tight min-w-0"
             >
               <Sparkles className="w-3 h-3 text-[#7c3aed] shrink-0" aria-hidden="true" />
-              <span className="truncate">Start here — adapt to your DNA</span>
+              <span className="truncate">Turn this viral structure into your script in 10s</span>
             </div>
           )}
           <div className="pt-1.5 border-t border-white/[0.08] flex items-center gap-1.5 min-w-0 relative">
             <button
               type="button"
               data-testid={`reel-adapt-studio-btn-${reel.shortcode}`}
-              title={adaptButtonLabel || 'Adapt Script'}
-              aria-label={adaptButtonLabel || 'Adapt Script'}
+              title={adaptButtonLabel || 'Remix This'}
+              aria-label={adaptButtonLabel || 'Remix This'}
               onClick={(e) => onAdaptInStudio(e, reel)}
               className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 highlightAdaptCue ? 'ring-2 ring-[#7c3aed]/75 ring-offset-2 ring-offset-[#111215]' : ''
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-              <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || 'Adapt Script'}</span>
+              <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || 'Remix This'}</span>
             </button>
 
             <button

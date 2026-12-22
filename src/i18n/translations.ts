@@ -159,9 +159,8 @@ export const TRANSLATIONS = {
     focusCustomGoalPlaceholder: 'Or type 1 specific goal...',
 
     // Daily Instagram Pulse & Real Views
-    igPulseTitle: 'Daily Instagram Pulse & Weekly Analyzer',
-    igPulseDesc:
-      'Pulls live public Followers, Likes, Comments & verified Reel views from your Instagram page, while AI insights are presented as data-backed hypotheses.',
+    igPulseTitle: 'Insights',
+    igPulseDesc: "What's working on your Instagram",
     igPulseAutoSync: 'Auto 1x/day',
     igPulseSyncing: 'Syncing IG...',
     igPulseSyncNow: 'Sync Now',

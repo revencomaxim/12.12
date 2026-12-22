@@ -35,6 +35,7 @@ const COLLECTION_NAMES: readonly StudioCollectionName[] = [
   'vaultItems',
   'instagramReels',
   'visualStudioProjects',
+  'visualProjects',
 ] as const;
 
 const COLLECTION_SET = new Set<string>(COLLECTION_NAMES);
@@ -420,6 +421,7 @@ function createEmptyCollectionsMap(): Record<StudioCollectionName, Array<Record<
     vaultItems: [],
     instagramReels: [],
     visualStudioProjects: [],
+    visualProjects: [],
   };
 }
 

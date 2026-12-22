@@ -63,7 +63,7 @@ test('Sprint LP-1 hero & 5-pill showcase copy meet strict word-count and cadence
 
   assert.deepEqual(
     LANDING_FEATURES.map((f) => f.pillLabel),
-    ['1. Radar', '2. Ask AI', '3. Script', '4. Shots', '5. Pulse']
+    ['1. Explore', '2. AI Coach', '3. Script', '4. Shot List', '5. Insights']
   );
 
   for (const feature of LANDING_FEATURES) {

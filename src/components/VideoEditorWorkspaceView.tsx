@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Copy,
   FileText,
   Link2,
+  Monitor,
   Scissors,
   Sparkles,
   X,
@@ -18,6 +21,7 @@ import {
 import { MobileSheet } from './layout/MobileSheet';
 import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import { isScriptArchived } from '../utils/scriptArchiveUtils';
+import { buildDesktopHandoffUrl } from '../utils/reelProjectStages';
 
 export interface VideoEditorWorkspaceViewProps {
   scripts: ScriptBlueprint[];
@@ -26,6 +30,7 @@ export interface VideoEditorWorkspaceViewProps {
   visualKit?: VisualKitSummary | null;
   onUpdateScript?: (script: ScriptBlueprint) => void;
   onOpenScriptInStudio?: (scriptId: string) => void;
+  onMarkAsPosted?: (script: ScriptBlueprint) => void;
 }
 
 export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> = ({
@@ -35,9 +40,13 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
   visualKit = null,
   onUpdateScript,
   onOpenScriptInStudio,
+  onMarkAsPosted,
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
+  const [mobileEditorBypassed, setMobileEditorBypassed] = useState(false);
+  const [copiedScriptNotice, setCopiedScriptNotice] = useState(false);
+  const [copiedDesktopLinkNotice, setCopiedDesktopLinkNotice] = useState(false);
   const [editorStats, setEditorStats] = useState<RoughCutLiveEditorState>({
     clipCount: 0,
     cutCount: 0,
@@ -129,6 +138,47 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
     setPickerOpen(false);
     setMobilePickerOpen(false);
   };
+
+  const copyTextSafely = useCallback(async (text: string): Promise<boolean> => {
+    if (!text) return false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fall through to textarea fallback
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const handleMarkScriptPosted = useCallback(
+    (target: ScriptBlueprint) => {
+      if (onMarkAsPosted) {
+        onMarkAsPosted(target);
+      } else if (onUpdateScript) {
+        onUpdateScript({
+          ...target,
+          productionStage: 'posted',
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    },
+    [onMarkAsPosted, onUpdateScript]
+  );
 
   const renderScriptOptionsList = (isMobile: boolean) => (
     <div className="space-y-1.5">
@@ -223,10 +273,10 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
             </div>
             <div className="min-w-0">
               <h1 className="hidden md:block font-display text-lg font-semibold text-[#f7f8f8] tracking-tight truncate">
-                Video Editor
+                Edit
               </h1>
               <p className="hidden md:block text-xs text-[#8a8f98] truncate">
-                Local rough cut, voice polish, captions &amp; MP4 export
+                Timeline, captions &amp; export
               </p>
               <div className="flex md:hidden items-center gap-1.5 min-w-0">
                 <Scissors className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
@@ -271,6 +321,23 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                   <span>Clear</span>
                 </button>
               </div>
+            )}
+
+            {/* Desktop Mark as Posted CTA */}
+            {linkedScript && (
+              <button
+                type="button"
+                data-testid="desktop-mark-posted-btn"
+                onClick={() => handleMarkScriptPosted(linkedScript)}
+                className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  linkedScript.productionStage === 'posted'
+                    ? 'bg-[#22c55e]/15 border border-[#22c55e]/40 text-[#22c55e]'
+                    : 'bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a]'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{linkedScript.productionStage === 'posted' ? 'Posted' : 'Mark as Posted'}</span>
+              </button>
             )}
 
             {/* Desktop Dropdown Trigger (>= md) */}
@@ -377,13 +444,162 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
         )}
       </header>
 
+      {/* Mobile (< md) Cross-Device Handoff Card (Stage 4 Optional) */}
+      {!mobileEditorBypassed && (
+        <div
+          data-testid="mobile-desktop-handoff-card"
+          className="md:hidden rounded-2xl bg-[#111215] border border-white/[0.09] p-5 space-y-4 text-center"
+        >
+          <div className="mx-auto w-11 h-11 rounded-xl bg-[#191a1f] border border-white/[0.12] flex items-center justify-center text-[#f7f8f8]">
+            <Monitor className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#8a8f98]">
+              Stage 4 · Optional Desktop Edit
+            </div>
+            <h2 className="text-base font-semibold text-[#f7f8f8]">
+              Finish editing on Desktop or export in your phone editor
+            </h2>
+            <p className="text-xs text-[#8a8f98] leading-relaxed">
+              Multi-clip timeline cuts, captions, and MP4 export are built for desktop. Copy your direct link or grab your spoken script for CapCut / Instagram Edits.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            {(() => {
+              const target = linkedScript || linkableScripts[0] || null;
+              const origin =
+                typeof window !== 'undefined' && window.location?.origin
+                  ? window.location.origin
+                  : 'https://youtumax.com';
+              const handoffUrl = target
+                ? buildDesktopHandoffUrl(origin, target.id)
+                : `${origin}/app?section=video-editor`;
+              const canNativeShare =
+                typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+              const triggerCopyLink = () => {
+                void copyTextSafely(handoffUrl).then(() => {
+                  setCopiedDesktopLinkNotice(true);
+                  window.setTimeout(() => setCopiedDesktopLinkNotice(false), 3200);
+                });
+              };
+
+              const handleOpenOnDesktop = () => {
+                if (canNativeShare) {
+                  void navigator
+                    .share({
+                      title: target?.title || 'YouTuMax Project',
+                      text: 'Continue editing on desktop',
+                      url: handoffUrl,
+                    })
+                    .catch((err: unknown) => {
+                      const errName =
+                        err && typeof err === 'object' && 'name' in err
+                          ? String((err as { name?: unknown }).name)
+                          : '';
+                      if (errName === 'AbortError') return;
+                      triggerCopyLink();
+                    });
+                  return;
+                }
+                triggerCopyLink();
+              };
+
+              return (
+                <>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="mobile-handoff-open-desktop-btn"
+                      onClick={handleOpenOnDesktop}
+                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {copiedDesktopLinkNotice ? (
+                        <>
+                          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span data-testid="mobile-handoff-link-copied">
+                            Link copied — open on your computer
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Open on Desktop</span>
+                        </>
+                      )}
+                    </button>
+
+                    {canNativeShare && (
+                      <button
+                        type="button"
+                        data-testid="mobile-handoff-copy-link-btn"
+                        onClick={triggerCopyLink}
+                        className="min-h-[44px] px-3.5 rounded-xl bg-[#191a1f] border border-white/[0.12] hover:border-white/[0.2] text-[#f7f8f8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
+                        <span>Copy link</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+
+            <button
+              type="button"
+              data-testid="mobile-handoff-copy-mark-posted-btn"
+              onClick={() => {
+                const target = linkedScript || linkableScripts[0] || null;
+                const text =
+                  target?.full_spoken_script ||
+                  target?.timeline?.map((b) => b.spokenScript).filter(Boolean).join('\n\n') ||
+                  '';
+                if (text) {
+                  void copyTextSafely(text);
+                }
+                if (target) {
+                  handleMarkScriptPosted(target);
+                }
+                setCopiedScriptNotice(true);
+                window.setTimeout(() => setCopiedScriptNotice(false), 2600);
+              }}
+              className="w-full min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-white/[0.12] hover:border-white/[0.2] text-[#f7f8f8] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {copiedScriptNotice || linkedScript?.productionStage === 'posted' ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4 text-[#22c55e] shrink-0" aria-hidden="true" />
+                  <span>Script Copied &amp; Marked Posted</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
+                  <span>Copy Script &amp; Mark Posted</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="mobile-editor-open-anyway-btn"
+              onClick={() => setMobileEditorBypassed(true)}
+              className="w-full min-h-[44px] px-3 rounded-xl text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center justify-center cursor-pointer"
+            >
+              Open editor anyway
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Full Rough Cut Engine — works identically in Freeform or Script-Linked mode */}
-      <ScriptRoughCutEditor
-        script={linkedScript}
-        visualKit={visualKit}
-        onUpdateScript={onUpdateScript}
-        onEditorStateChange={handleEditorStateChange}
-      />
+      <div className={mobileEditorBypassed ? 'block' : 'hidden md:block'}>
+        <ScriptRoughCutEditor
+          script={linkedScript}
+          visualKit={visualKit}
+          onUpdateScript={onUpdateScript}
+          onEditorStateChange={handleEditorStateChange}
+        />
+      </div>
 
       {/* Mobile Script Linker Sheet */}
       <MobileSheet

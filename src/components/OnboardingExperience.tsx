@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { lazyWithRetry } from '../utils/chunkLoadRecovery';
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,10 +27,13 @@ import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage } from '../i18n/LanguageContext';
 import { normalizeHandle } from '../utils/handleUtils';
 import { OnboardingWinnerStudio } from './OnboardingWinnerStudio';
-import {
-  OnboardingBrandGuidedFlow,
-  type GuidedConfirmedDnaPayload,
-} from './OnboardingBrandGuidedFlow';
+import type { GuidedConfirmedDnaPayload } from './OnboardingBrandGuidedFlow';
+
+const OnboardingBrandGuidedFlow = lazyWithRetry(() =>
+  import('./OnboardingBrandGuidedFlow').then((m) => ({
+    default: m.OnboardingBrandGuidedFlow,
+  }))
+);
 import {
   normalizePersonalWinnersList,
   personalWinnerToViralSubmission,
@@ -834,6 +838,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
 
   if (useGuidedBrandFlow) {
     return (
+      <Suspense
+        fallback={
+          <div className="fixed inset-0 z-[120] bg-[#08090a] flex items-center justify-center gap-2 text-xs font-mono text-[#8a8f98]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#d0d6e0]" />
+            <span>Loading Quick Style Match...</span>
+          </div>
+        }
+      >
       <OnboardingBrandGuidedFlow
         profileId={activeProfileRecord?.id || 'default'}
         initialProfile={initialProfile}
@@ -852,6 +864,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
           isRecalibrating ? () => setUseGuidedBrandFlow(false) : undefined
         }
       />
+      </Suspense>
     );
   }
 

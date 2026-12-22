@@ -13,6 +13,7 @@ import {
   deleteStudioMedia,
   deleteStudioRecord,
   getAllUserStudioData,
+  getStudioRecord,
   isAllowedStudioCollection,
   upsertStudioMedia,
   upsertStudioRecord,
@@ -138,6 +139,28 @@ export function createStudioSyncRouter() {
     } catch (err) {
       console.error('bootstrap error:', err);
       return res.status(500).json({ error: 'Failed to load workspace data from cloud sync.' });
+    }
+  });
+
+  // Fetch a single studio collection record (e.g., Stage 3 visualProjects cross-device sync)
+  router.get('/records/:collection/:recordId', async (req: AuthRequest, res) => {
+    try {
+      const user = req.user;
+      if (!user?.uid) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      const { collection, recordId } = req.params;
+      if (!isAllowedStudioCollection(collection)) {
+        return res.status(400).json({ error: 'Unsupported studio collection.' });
+      }
+      const payload = await getStudioRecord(user.uid, collection as StudioCollectionName, recordId);
+      if (!payload) {
+        return res.status(404).json({ ok: false, record: null });
+      }
+      return res.json({ ok: true, record: payload });
+    } catch (err) {
+      console.error('record get error:', err);
+      return res.status(500).json({ error: 'Failed to load studio item from cloud sync.' });
     }
   });
 

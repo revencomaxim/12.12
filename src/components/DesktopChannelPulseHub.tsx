@@ -61,6 +61,11 @@ import {
 } from '../utils/pulseAnalytics';
 import type { GlobalReelItem } from '../types/reelsFeed';
 import type { ScriptBlueprint } from '../types/script';
+import {
+  buildMakeAnotherSeed,
+  computeInsightsHeroTakeaway,
+  type MakeAnotherSeedResult,
+} from '../utils/insightsAndStyleUx4';
 
 export interface DesktopChannelPulseHubProps {
   pulseState: InstagramDailyPulseState;
@@ -83,6 +88,8 @@ export interface DesktopChannelPulseHubProps {
   onApplyBulkVerifiedViews?: (viewsMap: Record<string, number>) => void;
   onPlayReel: (reel: GlobalReelItem) => void;
   onReplicateReel: (reel: GlobalReelItem) => void;
+  onMakeAnotherFromInsight?: (seed: MakeAnotherSeedResult) => void;
+  onExploreViralReels?: () => void;
 }
 
 function fmtNum(val: number): string {
@@ -158,9 +165,12 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
   onApplyBulkVerifiedViews,
   onPlayReel,
   onReplicateReel,
+  onMakeAnotherFromInsight,
+  onExploreViralReels,
 }) => {
   const snapshot = pulseState.latestSnapshot;
   const analysis = pulseState.latestAnalysis;
+  const [deepMetricsOpen, setDeepMetricsOpen] = useState(false);
 
   const initialHandle = extractCleanHandle(
     snapshot?.username || pulseState.instagramUrlOrHandle || connectedIgHandle || ''
@@ -261,6 +271,31 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
     () => computePulseSignals(windowedDedupedPosts, snapshot?.followersCount || 0),
     [windowedDedupedPosts, snapshot?.followersCount]
   );
+
+  const heroTakeaway = useMemo(
+    () => computeInsightsHeroTakeaway(analytics.reels),
+    [analytics.reels]
+  );
+
+  const baselineByShortcode = useMemo(() => {
+    const map = new Map<string, (typeof heroTakeaway.reelsWithBaseline)[number]>();
+    for (const item of heroTakeaway.reelsWithBaseline) {
+      map.set(item.post.shortcode, item);
+    }
+    return map;
+  }, [heroTakeaway.reelsWithBaseline]);
+
+  const triggerMakeAnother = (
+    post: InstagramPulsePost,
+    ratio: number | null
+  ) => {
+    const seed = buildMakeAnotherSeed(post, cleanHandle || snapshot?.username, ratio);
+    if (onMakeAnotherFromInsight) {
+      onMakeAnotherFromInsight(seed);
+      return;
+    }
+    onReplicateReel(seed.reel);
+  };
 
   const displayedGridPosts = useMemo(
     () =>
@@ -517,8 +552,41 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               Connect Your Instagram Channel
             </h1>
             <p className="text-[13px] text-[#8a8f98] max-w-md leading-relaxed">
-              Sync your public Reels to surface outlier winners, duration sweet spots, caption signals, and Studio-ready next moves.
+              Sync your public Reels to surface your #1 winning takeaway, baseline multipliers, and auto-update Your Style.
             </p>
+          </div>
+
+          {/* Clean Faded Preview Card (Zero Empty Charts) */}
+          <div
+            data-testid="insights-empty-preview"
+            aria-hidden="true"
+            className="rounded-xl border border-white/[0.08] bg-[#08090a] p-4 space-y-3 opacity-65 select-none pointer-events-none"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                Preview · Hero Takeaway
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#22c55e]/12 border border-[#22c55e]/30 text-[10px] font-mono text-[#22c55e]">
+                Style auto-updates ✓
+              </span>
+            </div>
+            <div className="text-sm font-semibold text-[#f7f8f8]">
+              Your top format averages 2.8× your baseline views
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg bg-[#111215] border border-white/[0.08] p-2.5">
+                <div className="text-[10px] text-[#8a8f98]">Top Reel</div>
+                <div className="text-xs font-mono font-semibold text-[#22c55e] mt-0.5">2.8× Above Avg</div>
+              </div>
+              <div className="rounded-lg bg-[#111215] border border-white/[0.08] p-2.5">
+                <div className="text-[10px] text-[#8a8f98]">Baseline Avg</div>
+                <div className="text-xs font-mono font-semibold text-[#d0d6e0] mt-0.5">1.0× Channel</div>
+              </div>
+              <div className="rounded-lg bg-[#111215] border border-white/[0.08] p-2.5">
+                <div className="text-[10px] text-[#8a8f98]">Next Action</div>
+                <div className="text-xs font-medium text-[#f7f8f8] mt-0.5">Make Another →</div>
+              </div>
+            </div>
           </div>
 
           <form
@@ -598,20 +666,35 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             </button>
           </form>
 
-          {onOpenProfileSettings && (
-            <div className="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3 text-xs">
+          {(onExploreViralReels || onOpenProfileSettings) && (
+            <div className="pt-3 border-t border-white/[0.09] flex flex-wrap items-center justify-between gap-3 text-xs">
               <span className="text-[#8a8f98]">
-                Want scripts &amp; hooks tuned to your voice first?
+                Not ready to connect yet? Browse winning structures in Explore.
               </span>
-              <button
-                type="button"
-                data-testid="desktop-pulse-empty-dna-btn"
-                onClick={onOpenProfileSettings}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-[#d0d6e0] hover:text-[#f7f8f8] font-medium cursor-pointer shrink-0 transition-colors"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#7c3aed]" />
-                <span>Calibrate Creator DNA</span>
-              </button>
+              <div className="flex items-center gap-2">
+                {onExploreViralReels && (
+                  <button
+                    type="button"
+                    data-testid="insights-empty-explore-btn"
+                    onClick={onExploreViralReels}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-xl border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.22] text-[#f7f8f8] font-semibold cursor-pointer shrink-0 transition-colors"
+                  >
+                    <span>Explore Viral Reels</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {onOpenProfileSettings && (
+                  <button
+                    type="button"
+                    data-testid="desktop-pulse-empty-dna-btn"
+                    onClick={onOpenProfileSettings}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded-xl border border-white/[0.1] bg-[#111215] hover:border-white/[0.22] text-[#d0d6e0] hover:text-[#f7f8f8] font-medium cursor-pointer shrink-0 transition-colors"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#c4b5fd]" />
+                    <span>Your Style</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -787,7 +870,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               className="min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-3 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#7c3aed]" />
-              <span>Creator DNA</span>
+              <span>Your Style</span>
             </button>
           )}
 
@@ -1062,7 +1145,75 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
         </section>
       )}
 
-      {/* 2. EXECUTIVE HERO STRIP: 4 CRISP KPI TILES + SINGLE OUTLIER WINNER SPOTLIGHT */}
+      {/* 1.5 LEVEL 1 HERO TAKEAWAY CARD (CLOSED-LOOP INSIGHTS -> MAKE ANOTHER LIKE THIS) */}
+      <section
+        data-testid="insights-hero-takeaway"
+        aria-label="Top Insights takeaway"
+        className="rounded-2xl border border-white/[0.1] bg-[#111215] p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2 max-w-2xl min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8a8f98]">
+                Hero Takeaway
+              </span>
+              {heroTakeaway.styleUpdatedCue && (
+                <span
+                  data-testid="insights-style-updated-cue"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 text-[11px] font-medium text-[#22c55e]"
+                >
+                  {heroTakeaway.styleUpdatedCue}
+                </span>
+              )}
+            </div>
+            <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#f7f8f8] leading-snug">
+              {heroTakeaway.headline}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#8a8f98] leading-relaxed">
+              {heroTakeaway.subline}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {heroTakeaway.topReel && (
+              <button
+                type="button"
+                data-testid="insights-make-another-btn"
+                onClick={() => triggerMakeAnother(heroTakeaway.topReel!, heroTakeaway.multiplier)}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>Make Another Like This</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="insights-deep-metrics-toggle"
+              aria-expanded={deepMetricsOpen}
+              onClick={() => setDeepMetricsOpen((v) => !v)}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 rounded-xl bg-[#191a1f] hover:border-white/[0.2] border border-white/[0.1] text-xs font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>{deepMetricsOpen ? 'Hide Deep Metrics' : 'Show Deep Metrics'}</span>
+              {deepMetricsOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 text-[#8a8f98]" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-[#8a8f98]" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-[#8a8f98] pt-2 border-t border-white/[0.06]">
+          {PUBLIC_IG_PLAYS_NOTE}
+          {heroTakeaway.baselineAvgViews !== null
+            ? ` · Channel avg ${fmtNum(heroTakeaway.baselineAvgViews)} views/Reel`
+            : ''}
+        </p>
+      </section>
+
+      {/* 2. LEVEL 2 COLLAPSIBLE DEEP METRICS (4 KPI TILES + SPOTLIGHT + BLUEPRINT + SIGNALS) */}
+      {deepMetricsOpen && (
+      <div data-testid="insights-deep-metrics-panel" className="space-y-5">
       <section
         aria-label="Channel overview and top outlier"
         className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch"
@@ -1488,6 +1639,10 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
         )}
       </section>
 
+          {/* 3. CONSOLIDATED AI SIGNALS & PLAYBOOK */}
+        </div>
+      )}
+
       {/* 4. DEDUPLICATED, SORTABLE 4-COLUMN REEL PERFORMANCE GRID */}
       <section aria-label="Tracked Reels" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1588,6 +1743,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           >
             {displayedGridPosts.map((post) => {
               const ratio = analytics.outlierRatioByShortcode[post.shortcode] ?? null;
+              const baseline = baselineByShortcode.get(post.shortcode) || null;
               const thumbUrl = getProxiedImageUrl(post.thumbnailUrl || post.thumbnail_url);
               const isEditingViews = editingViewsShortcode === post.shortcode;
               const globalReel = buildPulseReelGlobalItem(
@@ -1626,17 +1782,30 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
 
                     {/* Measured Contrast Scrim */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35 flex flex-col justify-between p-3">
-                      {/* Top Row: Outlier Multiplier (left) + Date (right) */}
+                      {/* Top Row: Baseline Multiplier (Above/Below Avg) + Date */}
                       <div className="flex items-center justify-between gap-2">
-                        {ratio !== null ? (
+                        {baseline && baseline.multiplier !== null ? (
+                          <span
+                            data-testid={`desktop-pulse-outlier-${post.shortcode}`}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums backdrop-blur-md border ${
+                              baseline.status === 'above'
+                                ? 'bg-[#22c55e]/20 border-[#22c55e]/45 text-[#86efac]'
+                                : baseline.status === 'below'
+                                  ? 'bg-black/65 border-white/10 text-[#8a8f98]'
+                                  : 'bg-black/65 border-white/15 text-[#d0d6e0]'
+                            }`}
+                          >
+                            {baseline.badgeLabel}
+                          </span>
+                        ) : ratio !== null ? (
                           <span
                             data-testid={`desktop-pulse-outlier-${post.shortcode}`}
                             className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums backdrop-blur-md border ${
                               ratio >= 1.5
-                                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                                ? 'bg-[#22c55e]/20 border-[#22c55e]/45 text-[#86efac]'
                                 : ratio >= 1.0
-                                  ? 'bg-black/65 border-white/15 text-[#E4E4E7]'
-                                  : 'bg-black/60 border-white/10 text-[#A1A1AA]'
+                                  ? 'bg-black/65 border-white/15 text-[#d0d6e0]'
+                                  : 'bg-black/60 border-white/10 text-[#8a8f98]'
                             }`}
                           >
                             {ratio.toFixed(1)}x
@@ -1749,11 +1918,11 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                       <button
                         type="button"
                         data-testid={`desktop-pulse-replicate-${post.shortcode}`}
-                        onClick={() => onReplicateReel(globalReel)}
-                        className="flex-1 h-8 px-2.5 rounded-lg border border-white/[0.10] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        onClick={() => triggerMakeAnother(post, baseline?.multiplier ?? ratio)}
+                        className="flex-1 min-h-[36px] px-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                       >
-                        <span>Replicate</span>
-                        <ArrowRight className="w-3 h-3" />
+                        <span>Make Another Like This</span>
+                        <ArrowRight className="w-3 h-3 shrink-0" />
                       </button>
                       <a
                         href={post.permalink || post.url}

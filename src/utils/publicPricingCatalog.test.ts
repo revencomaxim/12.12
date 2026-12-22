@@ -56,7 +56,10 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   // Exact formatted EUR strings & V2 typed helpers
   assert.deepEqual(PUBLIC_PAID_PLAN_ORDER, ['starter', 'pro', 'studio']);
   assert.equal(PUBLIC_PLANS.pro.name, 'Creator Pro');
-  assert.equal(PUBLIC_ROLLOVER_LABEL, '1-month credit rollover');
+  assert.equal(
+    PUBLIC_ROLLOVER_LABEL,
+    'Monthly credits refresh every 30 days · Top-up credits never expire'
+  );
 
   assert.equal(getPublicPlanDisplayPrice('free', 'monthly').primaryPrice, '€0');
   assert.equal(getPublicPlanDisplayPrice('starter', 'monthly').primaryPrice, '€19');
@@ -75,7 +78,7 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   assert.equal(yearlySavingsEur('starter'), 48);
   assert.equal(monthlyCredits('starter'), 50);
   assert.equal(outputTranslation('starter'), '~15 full Reels/mo');
-  assert.equal(rolloverLabel('starter'), '1-month credit rollover');
+  assert.equal(rolloverLabel('starter'), PUBLIC_ROLLOVER_LABEL);
 
   assert.equal(monthlyPriceEur('pro'), 39);
   assert.equal(yearlyTotalEur('pro'), 384);
@@ -83,7 +86,7 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   assert.equal(yearlySavingsEur('pro'), 84);
   assert.equal(monthlyCredits('pro'), 180);
   assert.equal(outputTranslation('pro'), '~50 full Reels/mo');
-  assert.equal(rolloverLabel('pro'), '1-month credit rollover');
+  assert.equal(rolloverLabel('pro'), PUBLIC_ROLLOVER_LABEL);
 
   assert.equal(monthlyPriceEur('studio'), 89);
   assert.equal(yearlyTotalEur('studio'), 888);
@@ -91,7 +94,7 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   assert.equal(yearlySavingsEur('studio'), 180);
   assert.equal(monthlyCredits('studio'), 600);
   assert.equal(outputTranslation('studio'), '~160 full Reels/mo');
-  assert.equal(rolloverLabel('studio'), '1-month credit rollover');
+  assert.equal(rolloverLabel('studio'), PUBLIC_ROLLOVER_LABEL);
 
   assert.equal(formatEurCents(18000, { trimWholeEuros: true }), '€180');
   assert.equal(formatEurCents(38400, { trimWholeEuros: true }), '€384');

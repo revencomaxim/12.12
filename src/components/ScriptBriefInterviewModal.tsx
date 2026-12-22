@@ -3033,7 +3033,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               className={`w-3 h-3 ${copilotOpen ? 'text-[#08090a]' : 'text-[#7c3aed]'}`}
               aria-hidden="true"
             />
-            <span>Ask AI</span>
+            <span>Refine with AI</span>
             {copilotMessages.length > 0 && !copilotOpen && (
               <span
                 aria-hidden="true"
@@ -3055,7 +3055,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               }`}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
-              <span>DNA Active</span>
+              <span>In Your Style ✓</span>
               {showDnaPopover ? (
                 <ChevronUp className="w-3 h-3" aria-hidden="true" />
               ) : (
@@ -6548,7 +6548,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
-                  <span>Ask AI</span>
+                  <span>Refine with AI</span>
                   <span className="rounded px-1 py-0.5 font-mono text-[9.5px] bg-[#22c55e]/15 text-[#22c55e] tabular-nums">
                     0 cr
                   </span>

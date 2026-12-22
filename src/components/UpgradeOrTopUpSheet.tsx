@@ -218,7 +218,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       ? `${formatActionDisplayLabel(trigger.actionKey)} · Pick an instant credit pack or upgrade your monthly allowance.`
       : trigger?.type === 'plan_upgrade_required'
         ? trigger.message
-        : 'Unlimited local Video Editor & cached VideoRadar included on every plan.';
+        : 'Unlimited local Edit & cached Explore included on every plan.';
 
   const bodyContent = (
     <div className="space-y-4 overflow-x-hidden">
@@ -294,7 +294,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           {/* Monthly / Yearly Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-[#8a8f98]">
-              Unlimited local Video Editor &amp; cached VideoRadar included
+              Unlimited local Edit &amp; cached Explore included
             </span>
             <div className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#08090a] p-0.5">
               <button
@@ -386,7 +386,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                       </li>
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
-                        <span>Brain V2 up to {plan.brainMaxToolSteps} steps · Live VideoRadar</span>
+                        <span>AI Coach up to {plan.brainMaxToolSteps} steps · Live Explore</span>
                       </li>
                     </ul>
                   </div>
