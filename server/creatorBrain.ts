@@ -109,6 +109,25 @@ export interface RadarTastePromptSummary {
   negativeCount: number;
 }
 
+export interface ChannelPulsePromptReel {
+  shortcode: string;
+  title: string;
+  captionSnippet: string;
+  views: number | null;
+  likes: number;
+  comments: number;
+  durationLabel?: string;
+  isVideo: boolean;
+}
+
+export interface ChannelPulsePromptSummary {
+  handle: string;
+  followersCount: number;
+  medianViews: number | null;
+  fetchedAt: string;
+  topReels: ChannelPulsePromptReel[];
+}
+
 export interface CreatorBrainContext {
   userId: string;
   profileId: string;
@@ -119,6 +138,7 @@ export interface CreatorBrainContext {
   nichePatterns: NicheLearningItemRow[];
   workspaceSummary?: CreatorBrainWorkspaceSummary;
   radarTasteSummary?: RadarTastePromptSummary | null;
+  channelPulseSummary?: ChannelPulsePromptSummary | null;
   verifiedPerformanceRules?: EpisodicMemoryRow[];
   episodicMemories?: EpisodicMemoryRow[];
   voicePlaybookRules?: ScriptPlaybookRule[];
@@ -156,6 +176,11 @@ export interface BuildBrainContextParams {
     userId: string,
     profileId: string
   ) => Promise<RadarTastePromptSummary | null>;
+  loadChannelPulseFn?: (
+    userId: string,
+    profileId: string,
+    handleHint?: string
+  ) => Promise<ChannelPulsePromptSummary | null>;
   loadPerformanceRulesFn?: (
     userId: string,
     profileId: string
@@ -191,6 +216,7 @@ interface BrainCacheEntry {
   dbDnaRaw: Record<string, unknown> | null;
   dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null;
   radarTasteSummary: RadarTastePromptSummary | null;
+  channelPulseSummary: ChannelPulsePromptSummary | null;
   verifiedPerformanceRules: EpisodicMemoryRow[];
   episodicMemories: EpisodicMemoryRow[];
   voicePlaybookRules: ScriptPlaybookRule[];
@@ -761,6 +787,113 @@ async function loadServerWorkspaceSummary(
   }
 }
 
+function computeSimpleMedian(values: number[]): number | null {
+  const valid = values.filter((n) => typeof n === 'number' && Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (valid.length === 0) return null;
+  const mid = Math.floor(valid.length / 2);
+  return valid.length % 2 === 1 ? valid[mid] : Math.round((valid[mid - 1] + valid[mid]) / 2);
+}
+
+/**
+ * Pure extractor turning a stored `instagram_pulse_cache` snapshot into a compact
+ * Brain V2 prompt summary grounded strictly in real `play_count` views & merged captions.
+ */
+export function buildChannelPulsePromptSummaryFromSnapshot(
+  rawPayload: unknown
+): ChannelPulsePromptSummary | null {
+  const rec = asRecord(rawPayload);
+  if (!rec) return null;
+  const rawPosts = Array.isArray(rec.recentPosts) ? rec.recentPosts : [];
+  if (rawPosts.length === 0) return null;
+
+  const handle = normalizeHandle(rec.username ?? rec.handle);
+  if (!handle) return null;
+
+  const parsedPosts: ChannelPulsePromptReel[] = [];
+  const positiveViews: number[] = [];
+
+  for (const entry of rawPosts) {
+    const p = asRecord(entry);
+    if (!p) continue;
+    const shortcode = cleanFullString(p.shortcode);
+    if (!shortcode) continue;
+    const rawViews = Number(p.viewCount ?? p.views ?? p.play_count ?? p.playCount);
+    const views = Number.isFinite(rawViews) && rawViews > 0 ? Math.round(rawViews) : null;
+    if (views !== null) positiveViews.push(views);
+    const likes = Math.max(0, Math.round(Number(p.likeCount ?? p.likes) || 0));
+    const comments = Math.max(0, Math.round(Number(p.commentCount ?? p.comments) || 0));
+    const caption = cleanFullString(p.caption);
+    const title = cleanFullString(p.customTitle || p.title || caption).slice(0, 90);
+    const durationLabel = cleanFullString(p.durationLabel) || undefined;
+    parsedPosts.push({
+      shortcode,
+      title: title || shortcode,
+      captionSnippet: caption.slice(0, 140),
+      views,
+      likes,
+      comments,
+      ...(durationLabel ? { durationLabel } : {}),
+      isVideo: p.isVideo !== false,
+    });
+  }
+
+  if (parsedPosts.length === 0) return null;
+
+  parsedPosts.sort((a, b) => {
+    const va = a.views ?? 0;
+    const vb = b.views ?? 0;
+    if (vb !== va) return vb - va;
+    return b.likes + b.comments * 3 - (a.likes + a.comments * 3);
+  });
+
+  const followersNum = Number(rec.followersCount ?? rec.followers ?? 0);
+  return {
+    handle,
+    followersCount: Number.isFinite(followersNum) && followersNum > 0 ? Math.round(followersNum) : 0,
+    medianViews: computeSimpleMedian(positiveViews),
+    fetchedAt: cleanFullString(rec.fetchedAt ?? rec.updatedAt),
+    topReels: parsedPosts.slice(0, 3),
+  };
+}
+
+async function loadServerChannelPulseSummary(
+  userId: string,
+  _profileId: string,
+  handleHint?: string
+): Promise<ChannelPulsePromptSummary | null> {
+  if (!userId || !isStudioSyncBackendConfigured()) return null;
+
+  try {
+    const rows = await listStudioRecordsByCollections(userId, ['instagram_pulse_cache'], 10);
+    if (!rows || rows.length === 0) return null;
+
+    const normalizedHint = normalizeHandle(handleHint).toLowerCase();
+    let bestSummary: ChannelPulsePromptSummary | null = null;
+    let bestTs = -1;
+
+    for (const row of rows) {
+      const summary = buildChannelPulsePromptSummaryFromSnapshot(row.payload);
+      if (!summary) continue;
+      if (normalizedHint && summary.handle.toLowerCase() === normalizedHint) {
+        return summary;
+      }
+      const ts =
+        Date.parse(summary.fetchedAt || '') ||
+        Date.parse(typeof row.clientUpdatedAt === 'string' ? row.clientUpdatedAt : '') ||
+        0;
+      if (!bestSummary || ts >= bestTs) {
+        bestSummary = summary;
+        bestTs = ts;
+      }
+    }
+
+    return bestSummary;
+  } catch (err) {
+    console.warn('[creatorBrain] Channel Pulse hydration skipped:', err);
+    return null;
+  }
+}
+
 function mergeDnaWithDbBaseline(
   dbDnaRaw: Record<string, unknown> | null,
   reqDnaRaw?: Record<string, unknown> | null
@@ -948,8 +1081,17 @@ export async function buildBrainContext(
         limit: 4,
         supabase: params.supabaseClient ?? undefined,
       }));
+  const loadChannelPulseFn =
+    params.loadChannelPulseFn || loadServerChannelPulseSummary;
   const taxonomySelection = normalizeTaxonomySelection(params.taxonomySelection);
   const topicHint = cleanFullString(params.topicHint || params.goalHint || '');
+  const reqHandleHint = normalizeHandle(
+    firstNonEmptyString(
+      asRecord(params.creatorDna)?.handle,
+      asRecord(params.creatorDna)?.instagramHandle,
+      asRecord(params.creatorDna)?.creatorHandle
+    )
+  );
 
   const cacheKey = userId ? buildBrainCacheKey(userId, profileId) : '';
   const now = Date.now();
@@ -969,6 +1111,7 @@ export async function buildBrainContext(
       nichePatterns: cached.nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
       ...(cached.radarTasteSummary ? { radarTasteSummary: cached.radarTasteSummary } : {}),
+      ...(cached.channelPulseSummary ? { channelPulseSummary: cached.channelPulseSummary } : {}),
       verifiedPerformanceRules: cached.verifiedPerformanceRules,
       episodicMemories: cached.episodicMemories,
       voicePlaybookRules: cached.voicePlaybookRules,
@@ -985,12 +1128,13 @@ export async function buildBrainContext(
   let dbDnaRaw: Record<string, unknown> | null = null;
   let dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null = null;
   let radarTasteSummary: RadarTastePromptSummary | null = null;
+  let channelPulseSummary: ChannelPulsePromptSummary | null = null;
   let verifiedPerformanceRules: EpisodicMemoryRow[] = [];
   let episodicMemories: EpisodicMemoryRow[] = [];
   let voicePlaybookRules: ScriptPlaybookRule[] = [];
 
   if (userId) {
-    const [dnaRes, wsRes, tasteRes, perfRes, episodicRes, voiceRes] = await Promise.all([
+    const [dnaRes, wsRes, tasteRes, perfRes, episodicRes, voiceRes, pulseRes] = await Promise.all([
       loadDnaFn(userId, profileId).catch(() => null),
       params.workspaceSummary !== undefined
         ? Promise.resolve(null)
@@ -999,6 +1143,7 @@ export async function buildBrainContext(
       loadPerfRulesFn(userId, profileId).catch(() => [] as EpisodicMemoryRow[]),
       loadEpisodicFn(userId, profileId).catch(() => [] as EpisodicMemoryRow[]),
       loadVoiceRulesFn(userId, profileId).catch(() => [] as ScriptPlaybookRule[]),
+      loadChannelPulseFn(userId, profileId, reqHandleHint || undefined).catch(() => null),
     ]);
     dbDnaRaw = dnaRes;
     dbWorkspaceSummary = wsRes;
@@ -1006,9 +1151,23 @@ export async function buildBrainContext(
     verifiedPerformanceRules = Array.isArray(perfRes) ? perfRes : [];
     episodicMemories = Array.isArray(episodicRes) ? episodicRes : [];
     voicePlaybookRules = Array.isArray(voiceRes) ? voiceRes : [];
+    channelPulseSummary = pulseRes;
   }
 
   const dna = mergeDnaWithDbBaseline(dbDnaRaw, params.creatorDna);
+  // If userId had a DNA handle in DB that differed from request hint, re-query pulse only when needed
+  if (
+    userId &&
+    !reqHandleHint &&
+    dna.handle &&
+    channelPulseSummary &&
+    channelPulseSummary.handle.toLowerCase() !== dna.handle.toLowerCase()
+  ) {
+    const matchedPulse = await loadChannelPulseFn(userId, profileId, dna.handle).catch(() => null);
+    if (matchedPulse && matchedPulse.handle.toLowerCase() === dna.handle.toLowerCase()) {
+      channelPulseSummary = matchedPulse;
+    }
+  }
   const workspaceSummary = params.workspaceSummary ?? dbWorkspaceSummary ?? undefined;
   const activeNiches = [dna.primaryNiche, ...dna.secondaryNiches].filter(Boolean);
 
@@ -1048,6 +1207,7 @@ export async function buildBrainContext(
         dbDnaRaw,
         dbWorkspaceSummary,
         radarTasteSummary,
+        channelPulseSummary,
         verifiedPerformanceRules,
         episodicMemories,
         voicePlaybookRules,
@@ -1065,6 +1225,7 @@ export async function buildBrainContext(
       nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
       ...(radarTasteSummary ? { radarTasteSummary } : {}),
+      ...(channelPulseSummary ? { channelPulseSummary } : {}),
       verifiedPerformanceRules,
       episodicMemories,
       voicePlaybookRules,
@@ -1084,6 +1245,7 @@ export async function buildBrainContext(
       nichePatterns: [],
       ...(workspaceSummary ? { workspaceSummary } : {}),
       ...(radarTasteSummary ? { radarTasteSummary } : {}),
+      ...(channelPulseSummary ? { channelPulseSummary } : {}),
       verifiedPerformanceRules,
       episodicMemories,
       ...(taxonomySelection ? { taxonomySelection } : {}),
@@ -1676,10 +1838,44 @@ export function compileBrainPromptBlock(
       ? formatVoicePlaybookRulesPromptBlock(voiceRulesList, 4)
       : '';
 
+  const pulseLines: string[] = [];
+  const includeChannelPulse =
+    context.channelPulseSummary &&
+    context.channelPulseSummary.topReels.length > 0 &&
+    (context.taskType === 'script_studio' ||
+      context.taskType === 'brainstorm' ||
+      context.taskType === 'global_agent' ||
+      context.taskType === 'agent_board' ||
+      context.taskType === 'hook_bank' ||
+      context.taskType === 'repurpose' ||
+      context.taskType === 'voice_mirror');
+  if (includeChannelPulse && context.channelPulseSummary) {
+    const cp = context.channelPulseSummary;
+    const headerParts = [
+      `@${cp.handle}`,
+      cp.followersCount > 0 ? `${cp.followersCount.toLocaleString()} followers` : '',
+      cp.medianViews !== null ? `median ${cp.medianViews.toLocaleString()} views` : '',
+    ].filter(Boolean);
+    pulseLines.push(`LATEST CHANNEL PULSE WINNERS (${headerParts.join(' · ')}):`);
+    cp.topReels.slice(0, 3).forEach((reel, idx) => {
+      const stats = [
+        reel.views !== null ? `${reel.views.toLocaleString()} views` : '',
+        reel.likes > 0 ? `${reel.likes.toLocaleString()} likes` : '',
+        reel.comments > 0 ? `${reel.comments} comments` : '',
+        reel.durationLabel || '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      const titleText = scrubPromptLine(reel.title || reel.captionSnippet || reel.shortcode, dna.tabooWords, 100);
+      pulseLines.push(`${idx + 1}. "${titleText}"${stats ? ` (${stats})` : ''}`);
+    });
+  }
+
   return [
     universalManners,
     dnaLines.join('\n'),
     learnedDislikesLines.join('\n'),
+    pulseLines.join('\n'),
     workspaceLines.join('\n'),
     taskContract,
     taxonomyBlock,

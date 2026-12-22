@@ -21,6 +21,7 @@
 
 import { isStudioSyncBackendConfigured } from '../src/db/index.ts';
 import { getStudioRecordPayload, upsertStudioRecord } from '../src/db/studioSyncRepo.ts';
+import { invalidateBrainCache } from './creatorBrain.ts';
 import {
   mergeChannelPulseMediaSources,
   sanitizeInstagramHandleInput,
@@ -1016,6 +1017,9 @@ export async function fetchChannelPulseFast(
       const writer =
         deps?.writeCache ?? ((b, h, r) => writeCachedChannelPulseSnapshot(b, h, r, nowMsFn()));
       await writer(deps?.cacheBucketUid || '', handle, result).catch(() => undefined);
+      if (deps?.cacheBucketUid && deps.cacheBucketUid !== '__public_ig_metrics__') {
+        invalidateBrainCache(deps.cacheBucketUid);
+      }
     }
 
     if (!result.isPrivate && !deps?.skipVaultPersist) {

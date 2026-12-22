@@ -14,6 +14,11 @@ import {
   FAST_STRUCTURED_LITE_MODEL,
   executeRoutedGenerateContent,
 } from '../src/services/aiRouter.ts';
+import {
+  buildBrainContext,
+  compileBrainPromptBlock,
+  type CreatorBrainContext,
+} from './creatorBrain.ts';
 
 export const BRIEF_COPILOT_MODEL = FAST_STRUCTURED_LITE_MODEL; // 'gemini-3.1-flash-lite'
 export const BRIEF_COPILOT_TIMEOUT_MS = 20_000;
@@ -22,7 +27,9 @@ export const BRIEF_COPILOT_MAX_HISTORY_TURNS = 8;
 export const BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS = 3;
 export const BRIEF_COPILOT_MAX_CHIP_CHARS = 32;
 export const BRIEF_COPILOT_RATE_LIMIT_MAX = 20;
+export const BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX = 5;
 export const BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+export const BRIEF_COPILOT_MAX_SERVER_CONTEXT_CHARS = 4_400; // ~1,100 tokens cap
 
 export const VALID_BRIEF_DURATIONS = [20, 35, 45, 60, 90] as const;
 export type ValidBriefDurationSec = (typeof VALID_BRIEF_DURATIONS)[number];
@@ -84,10 +91,17 @@ export interface BriefCopilotCreatorDna {
   goal?: string;
 }
 
+export interface BriefCopilotContextUsed {
+  hasDna: boolean;
+  hasBrainMemory: boolean;
+  hasChannelPulse: boolean;
+}
+
 export interface BriefCopilotRequestPayload {
   userMessage: string;
   history: BriefCopilotHistoryTurn[];
   mode: 'express' | 'advanced';
+  profileId: string;
   sourceReel: BriefCopilotSourceReel | null;
   creatorDna: BriefCopilotCreatorDna | null;
   currentBrief: Record<string, string | number>;
@@ -99,6 +113,7 @@ export interface BriefCopilotResponsePayload {
   reply: string;
   suggestedPatch: BriefCopilotSuggestedPatch | null;
   followUpChips: string[];
+  contextUsed: BriefCopilotContextUsed;
   latencyMs: number;
 }
 
@@ -230,7 +245,10 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
     }
   }
 
-  return { userMessage, history, mode, sourceReel, creatorDna, currentBrief };
+  const rawProfileId = cleanStr(body.profileId, 120);
+  const profileId = rawProfileId || 'default';
+
+  return { userMessage, history, mode, profileId, sourceReel, creatorDna, currentBrief };
 }
 
 /**
@@ -368,7 +386,15 @@ export class BriefCopilotRateLimiter {
   }
 }
 
-export const defaultBriefCopilotRateLimiter = new BriefCopilotRateLimiter();
+export const defaultBriefCopilotRateLimiter = new BriefCopilotRateLimiter(
+  BRIEF_COPILOT_RATE_LIMIT_MAX,
+  BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS
+);
+
+export const defaultBriefCopilotGuestIpLimiter = new BriefCopilotRateLimiter(
+  BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX,
+  BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS
+);
 
 const BRIEF_COPILOT_SYSTEM_INSTRUCTION = `You are a sharp, raw, high-retention short-form video director sitting beside the creator while they build their Reel brief.
 
@@ -415,13 +441,25 @@ const BRIEF_COPILOT_RESPONSE_SCHEMA = {
   required: ['reply', 'followUpChips'],
 };
 
-export function buildBriefCopilotPrompt(input: BriefCopilotRequestPayload): string {
+export function buildBriefCopilotPrompt(
+  input: BriefCopilotRequestPayload,
+  serverBrainPromptBlock?: string
+): string {
   const sections: string[] = [
     `MODE: ${input.mode}`,
     `SOURCE REEL: ${input.sourceReel ? JSON.stringify(input.sourceReel) : 'None (original concept)'}`,
     `CREATOR DNA: ${input.creatorDna ? JSON.stringify(input.creatorDna) : 'Not set'}`,
     `CURRENT BRIEF FIELDS: ${JSON.stringify(input.currentBrief)}`,
   ];
+
+  const trimmedServerBlock = (serverBrainPromptBlock || '').trim();
+  if (trimmedServerBlock) {
+    const capped =
+      trimmedServerBlock.length > BRIEF_COPILOT_MAX_SERVER_CONTEXT_CHARS
+        ? `${trimmedServerBlock.slice(0, BRIEF_COPILOT_MAX_SERVER_CONTEXT_CHARS)}\n[…context truncated for speed]`
+        : trimmedServerBlock;
+    sections.push(`SERVER CREATOR BRAIN V2 & CHANNEL PULSE:\n${capped}`);
+  }
 
   if (input.history.length > 0) {
     const formattedHistory = input.history
@@ -470,7 +508,70 @@ export function extractCopilotJsonObject(rawText: string): Record<string, unknow
 export interface BriefCopilotServiceDeps {
   modelCaller?: (prompt: string, systemInstruction: string) => Promise<string>;
   rateLimiter?: BriefCopilotRateLimiter;
+  guestIpRateLimiter?: BriefCopilotRateLimiter;
+  loadBrainContextFn?: (params: {
+    userId: string;
+    profileId: string;
+    creatorDna?: Record<string, unknown> | null;
+    topicHint?: string;
+  }) => Promise<CreatorBrainContext | null>;
   nowMs?: () => number;
+  isGuest?: boolean;
+  clientIp?: string;
+  profileIdOverride?: string;
+}
+
+function normalizeClientIp(rawIp: unknown, forwardedHeader?: unknown): string {
+  if (typeof forwardedHeader === 'string' && forwardedHeader.trim()) {
+    const first = forwardedHeader.split(',')[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  if (Array.isArray(forwardedHeader) && typeof forwardedHeader[0] === 'string') {
+    const first = forwardedHeader[0].split(',')[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  if (typeof rawIp === 'string' && rawIp.trim()) {
+    return rawIp.trim().slice(0, 64);
+  }
+  return 'unknown-ip';
+}
+
+function computeBriefCopilotContextUsed(
+  brainCtx: CreatorBrainContext | null,
+  clientDna: BriefCopilotCreatorDna | null
+): BriefCopilotContextUsed {
+  const hasDna = Boolean(
+    brainCtx?.dna?.primaryNiche ||
+      brainCtx?.dna?.targetAudience ||
+      brainCtx?.dna?.toneOfVoice ||
+      brainCtx?.dna?.coreOffers ||
+      clientDna?.niche ||
+      clientDna?.audience ||
+      clientDna?.tone
+  );
+  const hasBrainMemory = Boolean(
+    (brainCtx?.episodicMemories?.length ?? 0) > 0 ||
+      (brainCtx?.verifiedPerformanceRules?.length ?? 0) > 0 ||
+      (brainCtx?.voicePlaybookRules?.length ?? 0) > 0 ||
+      (brainCtx?.dna?.creatorMemoryRules?.length ?? 0) > 0 ||
+      brainCtx?.playbookStatus === 'active' ||
+      brainCtx?.radarTasteSummary
+  );
+  const hasChannelPulse = Boolean((brainCtx?.channelPulseSummary?.topReels?.length ?? 0) > 0);
+  return { hasDna, hasBrainMemory, hasChannelPulse };
+}
+
+function mapClientDnaToBrainOverrides(
+  clientDna: BriefCopilotCreatorDna | null
+): Record<string, unknown> | null {
+  if (!clientDna) return null;
+  const overrides: Record<string, unknown> = {};
+  if (clientDna.niche) overrides.primaryNiche = clientDna.niche;
+  if (clientDna.audience) overrides.targetAudience = clientDna.audience;
+  if (clientDna.tone) overrides.toneOfVoice = clientDna.tone;
+  if (clientDna.voice) overrides.visualVibe = clientDna.voice;
+  if (clientDna.goal) overrides.goal = clientDna.goal;
+  return Object.keys(overrides).length > 0 ? overrides : null;
 }
 
 async function defaultBriefCopilotModelCaller(
@@ -503,6 +604,25 @@ async function defaultBriefCopilotModelCaller(
   return typeof candidateText === 'string' ? candidateText : '';
 }
 
+async function defaultLoadBrainContext(params: {
+  userId: string;
+  profileId: string;
+  creatorDna?: Record<string, unknown> | null;
+  topicHint?: string;
+}): Promise<CreatorBrainContext | null> {
+  try {
+    return await buildBrainContext({
+      userId: params.userId,
+      profileId: params.profileId,
+      taskType: 'script_studio',
+      creatorDna: params.creatorDna ?? null,
+      topicHint: params.topicHint,
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function generateBriefCopilotReply(
   userId: string,
   rawBody: unknown,
@@ -511,18 +631,64 @@ export async function generateBriefCopilotReply(
   const nowFn = deps?.nowMs ?? Date.now;
   const startedAt = nowFn();
   const payload = parseBriefCopilotRequest(rawBody);
+  const resolvedProfileId =
+    payload.profileId && payload.profileId !== 'default'
+      ? payload.profileId
+      : deps?.profileIdOverride || payload.profileId || 'default';
+  const isGuest = Boolean(deps?.isGuest);
 
-  const limiter = deps?.rateLimiter ?? defaultBriefCopilotRateLimiter;
-  const rate = limiter.check(userId, startedAt);
-  if (!rate.allowed) {
-    throw new BriefCopilotError(
-      'RATE_LIMITED',
-      429,
-      `You hit the Ask AI fair-use limit (${BRIEF_COPILOT_RATE_LIMIT_MAX} messages per 10 min). Wait ${rate.retryAfterSeconds}s and try again.`
-    );
+  if (isGuest) {
+    const guestLimiter = deps?.guestIpRateLimiter ?? defaultBriefCopilotGuestIpLimiter;
+    const ipKey = `ip:${normalizeClientIp(deps?.clientIp)}`;
+    const guestRate = guestLimiter.check(ipKey, startedAt);
+    if (!guestRate.allowed) {
+      throw new BriefCopilotError(
+        'RATE_LIMITED',
+        429,
+        `Guest preview limit reached (${BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX} messages per 10 min). Sign in for higher limits or wait ${guestRate.retryAfterSeconds}s.`
+      );
+    }
+  } else {
+    const limiter = deps?.rateLimiter ?? defaultBriefCopilotRateLimiter;
+    const rate = limiter.check(userId, startedAt);
+    if (!rate.allowed) {
+      throw new BriefCopilotError(
+        'RATE_LIMITED',
+        429,
+        `You hit the Ask AI fair-use limit (${BRIEF_COPILOT_RATE_LIMIT_MAX} messages per 10 min). Wait ${rate.retryAfterSeconds}s and try again.`
+      );
+    }
   }
 
-  const prompt = buildBriefCopilotPrompt(payload);
+  // Guests NEVER trigger DB Brain V2 / Channel Pulse hydration.
+  let brainCtx: CreatorBrainContext | null = null;
+  let serverBrainPromptBlock = '';
+  if (!isGuest) {
+    const loadBrain = deps?.loadBrainContextFn ?? defaultLoadBrainContext;
+    brainCtx = await loadBrain({
+      userId,
+      profileId: resolvedProfileId,
+      creatorDna: mapClientDnaToBrainOverrides(payload.creatorDna),
+      topicHint: payload.userMessage.slice(0, 120),
+    }).catch(() => null);
+
+    if (brainCtx) {
+      serverBrainPromptBlock = compileBrainPromptBlock(brainCtx, {
+        structuredJsonMode: true,
+        skipWorkspaceContext: true,
+      });
+    }
+  }
+
+  const contextUsed = isGuest
+    ? {
+        hasDna: Boolean(payload.creatorDna?.niche || payload.creatorDna?.audience || payload.creatorDna?.tone),
+        hasBrainMemory: false,
+        hasChannelPulse: false,
+      }
+    : computeBriefCopilotContextUsed(brainCtx, payload.creatorDna);
+
+  const prompt = buildBriefCopilotPrompt(payload, serverBrainPromptBlock);
   const caller = deps?.modelCaller ?? defaultBriefCopilotModelCaller;
 
   let rawModelText: string;
@@ -556,12 +722,13 @@ export async function generateBriefCopilotReply(
     reply,
     suggestedPatch,
     followUpChips,
+    contextUsed,
     latencyMs: Math.max(0, nowFn() - startedAt),
   };
 }
 
 interface AuthedExpressRequest extends Request {
-  verifiedActor?: { uid?: string; id?: string };
+  verifiedActor?: { uid?: string; id?: string; kind?: string };
   user?: { uid?: string };
 }
 
@@ -582,8 +749,25 @@ export async function handleBriefCopilotRequest(
     return;
   }
 
+  const isGuest = deps?.isGuest ?? req.verifiedActor?.kind === 'guest';
+  const clientIp =
+    deps?.clientIp ??
+    normalizeClientIp(
+      (req as { ip?: unknown }).ip,
+      req.headers?.['x-forwarded-for']
+    );
+  const headerProfileId =
+    typeof req.header === 'function'
+      ? cleanStr(req.header('x-active-profile-id'), 120)
+      : cleanStr(req.headers?.['x-active-profile-id'], 120);
+
   try {
-    const result = await generateBriefCopilotReply(userId, req.body, deps);
+    const result = await generateBriefCopilotReply(userId, req.body, {
+      ...deps,
+      isGuest,
+      clientIp,
+      profileIdOverride: deps?.profileIdOverride || headerProfileId || undefined,
+    });
     res.setHeader('X-Credits-Deducted', '0');
     res.status(200).json(result);
   } catch (err) {

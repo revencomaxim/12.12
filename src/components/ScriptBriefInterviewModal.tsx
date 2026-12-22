@@ -34,6 +34,7 @@ import { syncCreditsFromResponse } from '../utils/billingEvents';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import {
   ScriptBriefCopilotPanel,
+  type BriefCopilotContextUsed,
   type BriefCopilotMessage,
   type BriefCopilotPatch,
 } from './ScriptBriefCopilotPanel';
@@ -318,6 +319,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [copilotInput, setCopilotInput] = useState('');
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [copilotContextUsed, setCopilotContextUsed] = useState<BriefCopilotContextUsed | null>(null);
   const [copilotUndoStack, setCopilotUndoStack] = useState<
     Array<{
       messageId: string;
@@ -1335,6 +1337,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setCopilotInput('');
     setCopilotLoading(false);
     setCopilotError(null);
+    setCopilotContextUsed(null);
     setCopilotUndoStack([]);
     setCopilotAppliedToast(null);
     setHighlightedCopilotFields({});
@@ -2731,6 +2734,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       userMessage,
       history: copilotMessages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
       mode: adaptViewMode,
+      profileId: profileId || 'default',
       sourceReel,
       creatorDna: Object.keys(creatorDnaPayload).length > 0 ? creatorDnaPayload : null,
       currentBrief,
@@ -2769,6 +2773,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         reply?: string;
         suggestedPatch?: BriefCopilotPatch | null;
         followUpChips?: string[];
+        contextUsed?: BriefCopilotContextUsed | null;
         error?: string;
         message?: string;
       };
@@ -2786,6 +2791,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 'Ask AI is temporarily unavailable. Your brief is safe — try again.';
         setCopilotError(msg);
         return;
+      }
+
+      if (payload.contextUsed && typeof payload.contextUsed === 'object') {
+        setCopilotContextUsed({
+          hasDna: Boolean(payload.contextUsed.hasDna),
+          hasBrainMemory: Boolean(payload.contextUsed.hasBrainMemory),
+          hasChannelPulse: Boolean(payload.contextUsed.hasChannelPulse),
+        });
       }
 
       const assistantMsgId = `a-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -2977,6 +2990,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       canUndo={copilotUndoStack.length > 0}
       mode={adaptViewMode}
       sourceReelHandle={referenceReel?.creatorHandle ?? null}
+      contextUsed={copilotContextUsed}
       onChangeInput={setCopilotInput}
       onSendMessage={handleSendCopilotMessage}
       onApplyPatch={handleApplyCopilotPatch}

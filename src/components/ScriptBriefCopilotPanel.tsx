@@ -27,6 +27,12 @@ export interface BriefCopilotPatch {
   patchSummary?: string;
 }
 
+export interface BriefCopilotContextUsed {
+  hasDna: boolean;
+  hasBrainMemory: boolean;
+  hasChannelPulse: boolean;
+}
+
 export interface BriefCopilotMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -100,6 +106,7 @@ export interface ScriptBriefCopilotPanelProps {
   canUndo: boolean;
   mode: 'express' | 'advanced';
   sourceReelHandle?: string | null;
+  contextUsed?: BriefCopilotContextUsed | null;
   onChangeInput: (val: string) => void;
   onSendMessage: (messageText?: string) => void;
   onApplyPatch: (messageId: string, patch: BriefCopilotPatch) => void;
@@ -117,6 +124,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   canUndo,
   mode,
   sourceReelHandle,
+  contextUsed,
   onChangeInput,
   onSendMessage,
   onApplyPatch,
@@ -148,6 +156,13 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   };
 
   const latestAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
+  const activeContextSources = contextUsed
+    ? [
+        contextUsed.hasDna ? 'DNA' : null,
+        contextUsed.hasBrainMemory ? 'Brain' : null,
+        contextUsed.hasChannelPulse ? 'Channel Pulse' : null,
+      ].filter((label): label is string => Boolean(label))
+    : [];
 
   return (
     <section
@@ -206,6 +221,32 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           )}
         </div>
       </div>
+      )}
+
+      {/* Grounding Status Pill (always visible on both desktop & mobile once Ask AI replies) */}
+      {contextUsed && (
+        <div className="px-3.5 py-1.5 border-b border-[#18242C] bg-[#090E13] shrink-0">
+          <div
+            data-testid="copilot-context-pill"
+            className={`inline-flex items-center gap-1.5 max-w-full rounded-md border px-2 py-0.5 text-[10.5px] font-medium leading-tight ${
+              activeContextSources.length > 0
+                ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                activeContextSources.length > 0 ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {activeContextSources.length > 0
+                ? `Grounded in ${activeContextSources.join(' · ')}`
+                : 'Calibrate DNA for sharper hooks'}
+            </span>
+          </div>
+        </div>
       )}
 
       {/* Messages / Empty State */}

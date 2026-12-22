@@ -14,9 +14,14 @@ import {
 import { safeStructuredCall } from '../src/services/aiRouter.ts';
 import {
   bootstrapUserVideoRadar,
+  computeMedianViews,
   parseScrapeCreatorsUserReelsPayload,
   type ParsedScrapeCreatorsReel,
 } from '../src/services/reelsDatabaseService.ts';
+import {
+  readCachedChannelPulseSnapshot,
+  type ChannelPulseProfileResult,
+} from './channelPulseSyncService.ts';
 import {
   isSafePublicUrl,
   readResponseTextWithLimit,
@@ -133,6 +138,7 @@ export interface FetchedCreatorSignals {
   displayName: string;
   bio: string;
   followers: number | null;
+  medianViews?: number | null;
   isPrivate: boolean;
   posts: Array<{
     caption: string;
@@ -143,12 +149,24 @@ export interface FetchedCreatorSignals {
   }>;
   websiteSnippets: string[];
   hasSufficientPublicData: boolean;
+  usedPulseCache?: boolean;
 }
 
 export interface OnboardingBrandDeps {
+  /** Authenticated non-guest user ID used to reuse fresh Channel Pulse snapshots (0 redundant scrapes). */
+  bucketUid?: string;
+  readPulseCacheFn?: (
+    bucketUid: string,
+    handle: string
+  ) => Promise<ChannelPulseProfileResult | null>;
   fetchSignalsFn?: (params: {
     platform: OnboardingBrandPlatform;
     handleOrUrl: string;
+    bucketUid?: string;
+    readPulseCacheFn?: (
+      bucketUid: string,
+      handle: string
+    ) => Promise<ChannelPulseProfileResult | null>;
   }) => Promise<FetchedCreatorSignals>;
   callGeminiAnalysisFn?: (params: {
     signals: FetchedCreatorSignals;
@@ -489,8 +507,13 @@ export function normalizeConfirmedOnboardingDna(rawBody: unknown): {
 async function fetchPublicCreatorSignals(params: {
   platform: OnboardingBrandPlatform;
   handleOrUrl: string;
+  bucketUid?: string;
+  readPulseCacheFn?: (
+    bucketUid: string,
+    handle: string
+  ) => Promise<ChannelPulseProfileResult | null>;
 }): Promise<FetchedCreatorSignals> {
-  const { platform, handleOrUrl } = params;
+  const { platform, handleOrUrl, bucketUid, readPulseCacheFn } = params;
   const emptyResult: FetchedCreatorSignals = {
     platform,
     resolvedHandle: '',
@@ -498,6 +521,7 @@ async function fetchPublicCreatorSignals(params: {
     displayName: '',
     bio: '',
     followers: null,
+    medianViews: null,
     isPrivate: false,
     posts: [],
     websiteSnippets: [],
@@ -508,7 +532,7 @@ async function fetchPublicCreatorSignals(params: {
     return emptyResult;
   }
 
-  // 1. Instagram via read-only ScrapeCreators helpers
+  // 1. Instagram: reuse fresh Channel Pulse snapshot first (0 redundant scrapes), then IG router
   if (platform === 'instagram') {
     const cleanHandle = extractInstagramHandleStrict(handleOrUrl);
     if (!cleanHandle) return emptyResult;
@@ -518,6 +542,56 @@ async function fetchPublicCreatorSignals(params: {
       resolvedHandle: cleanHandle,
       resolvedUrl: `https://www.instagram.com/${cleanHandle}/`,
     };
+
+    // Fast path: reuse fresh authenticated Channel Pulse cache (real play_count views + merged captions)
+    if (bucketUid && bucketUid !== '__public_ig_metrics__') {
+      try {
+        const readCache = readPulseCacheFn ?? readCachedChannelPulseSnapshot;
+        const cachedPulse = await readCache(bucketUid, cleanHandle);
+        if (cachedPulse && Array.isArray(cachedPulse.recentPosts) && cachedPulse.recentPosts.length > 0) {
+          result.isPrivate = Boolean(cachedPulse.isPrivate);
+          result.displayName = cleanStr(
+            cachedPulse.fullName || cachedPulse.username || cleanHandle,
+            120
+          );
+          if (typeof cachedPulse.followersCount === 'number' && Number.isFinite(cachedPulse.followersCount)) {
+            result.followers = Math.max(0, Math.round(cachedPulse.followersCount));
+          }
+          const sortedPosts = [...cachedPulse.recentPosts]
+            .sort((a, b) => {
+              const va = Number(a.viewCount ?? 0);
+              const vb = Number(b.viewCount ?? 0);
+              if (vb !== va) return vb - va;
+              return (Number(b.likeCount ?? 0) + Number(b.commentCount ?? 0) * 3) -
+                (Number(a.likeCount ?? 0) + Number(a.commentCount ?? 0) * 3);
+            })
+            .slice(0, 12);
+
+          result.posts = sortedPosts.map((p) => {
+            const rawViews = Number(p.viewCount);
+            return {
+              caption: cleanStr(p.caption || '', 360),
+              views: Number.isFinite(rawViews) && rawViews > 0 ? Math.round(rawViews) : null,
+              likes: typeof p.likeCount === 'number' && Number.isFinite(p.likeCount) ? p.likeCount : 0,
+              comments: typeof p.commentCount === 'number' && Number.isFinite(p.commentCount) ? p.commentCount : 0,
+              shortcode: p.shortcode,
+            };
+          });
+          const positiveViews = cachedPulse.recentPosts
+            .map((p) => Number(p.viewCount))
+            .filter((v) => Number.isFinite(v) && v > 0);
+          result.medianViews =
+            positiveViews.length > 0 ? Math.round(computeMedianViews(positiveViews)) : null;
+          result.usedPulseCache = true;
+          result.hasSufficientPublicData = !result.isPrivate && result.posts.length > 0;
+          if (result.hasSufficientPublicData) {
+            return result;
+          }
+        }
+      } catch {
+        // Fall through cleanly to live IG provider router
+      }
+    }
 
     try {
       if (hasNonScIgProviderConfigured()) {
@@ -629,6 +703,13 @@ async function fetchPublicCreatorSignals(params: {
       }
     } catch {
       // Fall through cleanly to insufficient_data check
+    }
+
+    const positiveViews = result.posts
+      .map((p) => (typeof p.views === 'number' ? p.views : 0))
+      .filter((v) => Number.isFinite(v) && v > 0);
+    if (positiveViews.length > 0) {
+      result.medianViews = Math.round(computeMedianViews(positiveViews));
     }
 
     result.hasSufficientPublicData =
@@ -747,6 +828,7 @@ CREATOR SIGNALS:
 - Handle / URL: ${signals.resolvedHandle || signals.resolvedUrl || '(none)'}
 - Display Name: ${signals.displayName || '(unknown)'}
 - Followers: ${signals.followers !== null ? signals.followers.toLocaleString() : '(unknown)'}
+${typeof signals.medianViews === 'number' && signals.medianViews > 0 ? `- Median Views Baseline: ${signals.medianViews.toLocaleString()}` : ''}
 - Bio / Description: ${signals.bio || '(none)'}
 ${signals.websiteSnippets.length > 0 ? `- Page Headings: ${signals.websiteSnippets.join(' | ')}` : ''}
 ${optionalContext ? `- Creator's Extra Note: "${optionalContext}"` : ''}
@@ -857,7 +939,12 @@ export async function analyzeBrandPresence(
   const fetchFn = deps.fetchSignalsFn ?? fetchPublicCreatorSignals;
 
   const signals = handleOrUrl
-    ? await fetchFn({ platform, handleOrUrl })
+    ? await fetchFn({
+        platform,
+        handleOrUrl,
+        bucketUid: deps.bucketUid,
+        readPulseCacheFn: deps.readPulseCacheFn,
+      })
     : {
         platform,
         resolvedHandle: '',
@@ -865,6 +952,7 @@ export async function analyzeBrandPresence(
         displayName: '',
         bio: '',
         followers: null,
+        medianViews: null,
         isPrivate: false,
         posts: [],
         websiteSnippets: [],
@@ -1285,7 +1373,11 @@ export function createOnboardingBrandRouter(deps: OnboardingBrandDeps = {}) {
         if (!userId) {
           return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
         }
-        const outcome = await analyzeBrandPresence(req.body, deps);
+        const isGuestActor = req.verifiedActor?.kind === 'guest';
+        const outcome = await analyzeBrandPresence(req.body, {
+          ...deps,
+          bucketUid: isGuestActor ? undefined : (deps.bucketUid ?? userId),
+        });
         return res.status(outcome.status).json(outcome.body);
       } catch (err) {
         console.error('[onboarding/analyze-brand] Error:', err);
