@@ -145,19 +145,19 @@ export class SectionErrorBoundary extends React.Component<
           data-testid="section-error-fallback"
           className="max-w-lg mx-auto my-10 px-4"
         >
-          <div className="rounded-xl border border-white/[0.1] bg-[#111419] p-6 space-y-3.5 shadow-xl">
+          <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-6 space-y-3.5 shadow-xl">
             <div className="space-y-1">
-              <h2 className="text-base font-semibold text-[#F8FAFC]">
+              <h2 className="text-base font-semibold text-[#f7f8f8]">
                 {this.props.sectionName} hit a temporary snag
               </h2>
-              <p className="text-xs text-[#A1A1AA] leading-relaxed">
+              <p className="text-xs text-[#8a8f98] leading-relaxed">
                 {this.state.isChunkError
                   ? 'A newer studio update was deployed or a view chunk could not be fetched. Reload the app to load the latest files.'
                   : 'Your session, drafts, and other workspace tabs are completely unaffected.'}
               </p>
             </div>
             {this.state.message && (
-              <div className="p-2.5 rounded-lg bg-[#0B0D10] border border-white/[0.08] text-[11px] font-mono text-rose-300 break-words max-h-28 overflow-y-auto">
+              <div className="p-2.5 rounded-lg bg-[#08090a] border border-white/[0.09] text-[11px] font-mono text-rose-300 break-words max-h-28 overflow-y-auto">
                 {this.state.message}
               </div>
             )}
@@ -165,7 +165,7 @@ export class SectionErrorBoundary extends React.Component<
               type="button"
               data-testid="section-error-action-btn"
               onClick={this.handleRetrySection}
-              className="inline-flex items-center justify-center min-h-[38px] px-4 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-[38px] px-4 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
             >
               {this.state.isChunkError ? 'Reload App' : 'Retry Section'}
             </button>

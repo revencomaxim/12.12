@@ -187,7 +187,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
           aria-hidden="true"
           onClick={onClose}
           style={{ opacity: backdropOpacity }}
-          className="absolute inset-0 bg-[#0B0E11]/75 backdrop-blur-xs transition-opacity duration-150"
+          className="absolute inset-0 bg-[#08090a]/80 backdrop-blur-xs transition-opacity duration-150"
         />
 
         {/* Sheet Surface */}
@@ -202,7 +202,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
             transform: dragOffsetY > 0 ? `translate3d(0, ${dragOffsetY}px, 0)` : undefined,
             transition: isDragging ? 'none' : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
-          className="relative w-full max-w-2xl mx-auto rounded-t-[24px] bg-[#11151B] border-t border-x border-white/[0.12] shadow-[0_-18px_54px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden text-[#F3F5F7]"
+          className="relative w-full max-w-2xl mx-auto rounded-t-[24px] bg-[#111215] border-t border-x border-white/[0.10] shadow-[0_-18px_54px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden text-[#f7f8f8]"
         >
           {/* Drag Handle Zone */}
           <div
@@ -213,7 +213,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
             onTouchCancel={endTouch}
             className="shrink-0 pt-2.5 pb-1.5 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
           >
-            <div className="w-10 h-1 rounded-full bg-white/25" aria-hidden="true" />
+            <div className="w-10 h-1 rounded-full bg-white/20" aria-hidden="true" />
           </div>
 
           {/* Header */}
@@ -223,7 +223,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
               onTouchMove={moveTouch}
               onTouchEnd={endTouch}
               onTouchCancel={endTouch}
-              className="shrink-0 px-4 pb-3 border-b border-white/[0.08]"
+              className="shrink-0 px-4 pb-3 border-b border-white/[0.09]"
             >
               {headerContent}
             </div>
@@ -233,14 +233,14 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
               onTouchMove={moveTouch}
               onTouchEnd={endTouch}
               onTouchCancel={endTouch}
-              className="shrink-0 px-4 pb-3 border-b border-white/[0.08] flex items-center justify-between gap-3"
+              className="shrink-0 px-4 pb-3 border-b border-white/[0.09] flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold tracking-tight text-[#F8FAFC] truncate">
+                <h2 className="text-[15px] font-semibold tracking-tight text-[#f7f8f8] truncate">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="text-[11.5px] text-[#94A3B8] truncate mt-0.5">{subtitle}</p>
+                  <p className="text-[11.5px] text-[#8a8f98] truncate mt-0.5">{subtitle}</p>
                 )}
               </div>
               <button
@@ -248,7 +248,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
                 onClick={onClose}
                 aria-label={`Close ${title}`}
                 data-testid={testId ? `${testId}-close-btn` : undefined}
-                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-1.5 rounded-xl text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-1.5 rounded-xl text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -275,7 +275,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
           {/* Optional Sticky Footer */}
           {footerContent && (
             <div
-              className="shrink-0 px-4 pt-3 border-t border-white/[0.08] bg-[#0E1217]"
+              className="shrink-0 px-4 pt-3 border-t border-white/[0.09] bg-[#08090a]/95"
               style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom, 0px))' }}
             >
               {footerContent}

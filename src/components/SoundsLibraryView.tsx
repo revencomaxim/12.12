@@ -393,8 +393,8 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 title="Jump straight to the song's Peak Drop and play"
                 className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border text-xs md:text-[11px] font-medium cursor-pointer transition-all duration-200 ${
                   isPeakFlashing
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/25 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
-                    : 'border-amber-500/30 bg-amber-500/[0.08] text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/15'
+                    ? 'border-[#7c3aed]/70 bg-[#7c3aed]/20 text-[#c4b5fd]'
+                    : 'border-white/[0.09] bg-[#191a1f] text-[#d0d6e0] hover:border-white/[0.16] hover:text-[#f7f8f8]'
                 }`}
               >
                 <Flame className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-amber-400" />

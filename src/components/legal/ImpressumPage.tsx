@@ -24,8 +24,8 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
           1. Information Pursuant to § 5 DDG
         </h2>
-        <div className="rounded-xl border border-white/[0.08] bg-[#111419] p-5 text-sm leading-7 text-[#E2E8F0]">
-          <p className="font-semibold text-[#F8FAFC]">{LEGAL_ENTITY.brandName}</p>
+        <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-5 text-sm leading-7 text-[#d0d6e0]">
+          <p className="font-semibold text-[#f7f8f8]">{LEGAL_ENTITY.brandName}</p>
           <p>{LEGAL_ENTITY.operatorFullName}</p>
           <p>{LEGAL_ENTITY.streetAddress}</p>
           <p>{LEGAL_ENTITY.postalCodeCity}</p>
@@ -39,7 +39,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           Email:{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
-            className="inline-flex min-h-[44px] items-center font-medium text-amber-400 underline underline-offset-4 transition hover:text-amber-300"
+            className="inline-flex min-h-[44px] items-center font-medium text-[#f7f8f8] underline underline-offset-4 transition hover:text-[#d0d6e0]"
           >
             {LEGAL_ENTITY.supportEmail}
           </a>
@@ -48,7 +48,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           Website:{' '}
           <a
             href={LEGAL_ENTITY.siteUrl}
-            className="inline-flex min-h-[44px] items-center font-medium text-amber-400 underline underline-offset-4 transition hover:text-amber-300"
+            className="inline-flex min-h-[44px] items-center font-medium text-[#f7f8f8] underline underline-offset-4 transition hover:text-[#d0d6e0]"
           >
             {LEGAL_ENTITY.siteUrl}
           </a>
@@ -65,7 +65,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           4. Editorial Responsibility (§ 18 Abs. 2 MStV)
         </h2>
         <p>{LEGAL_ENTITY.responsibleForContent}</p>
-        <p className="text-sm text-[#94A3B8]">
+        <p className="text-sm text-[#8a8f98]">
           Address as stated in Section 1 above.
         </p>
       </section>
@@ -84,7 +84,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           For billing, account, or legal inquiries, please contact us directly at{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
-            className="font-medium text-amber-400 underline underline-offset-4 hover:text-amber-300"
+            className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
           >
             {LEGAL_ENTITY.supportEmail}
           </a>
@@ -125,7 +125,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
               e.preventDefault();
               onNavigate('/terms');
             }}
-            className="font-medium text-amber-400 underline underline-offset-4 hover:text-amber-300"
+            className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
           >
             Terms of Service
           </a>

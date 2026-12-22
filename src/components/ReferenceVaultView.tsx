@@ -272,29 +272,29 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
       className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10"
     >
       {/* Section 1: Script Style Blueprints Manager */}
-      <section aria-labelledby="style-dna-heading" className="border-b border-[#1A2830] pb-8">
+      <section aria-labelledby="style-dna-heading" className="border-b border-white/[0.08] pb-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-mono text-[#2BB3C0]">
+              <p className="text-xs font-mono text-[#8a8f98]">
                 Script Style Blueprints · {inspectedStyle.sourceLabel}
               </p>
               {isInspectingActive ? (
                 <span
                   data-testid="active-blueprint-badge"
-                  className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/40 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#FBBF24]"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#22c55e]/10 border border-[#22c55e]/30 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#22c55e]"
                 >
                   Active Blueprint
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-cyan-200">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#191a1f] border border-white/[0.12] px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#d0d6e0]">
                   Previewing · Not Active
                 </span>
               )}
             </div>
             <h1
               id="style-dna-heading"
-              className="mt-1 font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] [text-wrap:balance]"
+              className="mt-1 font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#f7f8f8] [text-wrap:balance]"
             >
               {inspectedStyle.name}
             </h1>
@@ -306,14 +306,14 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 type="button"
                 data-testid="set-active-blueprint-btn"
                 onClick={() => onSelectStyle(inspectedStyle.id)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49CBD7] rounded-xl md:rounded-full transition-all cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl md:rounded-full transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Check className="w-4 h-4" />
                 Set as Active Blueprint
               </button>
             )}
             {styleProfiles.length > 1 && (
-              <div className="flex items-center gap-2 text-sm text-[#A2B3BC]">
+              <div className="flex items-center gap-2 text-sm text-[#8a8f98]">
                 <span>Active Style:</span>
                 <div className="w-56 min-w-0">
                   <ObsidianSelect
@@ -336,7 +336,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               type="button"
               data-testid="add-script-style-btn"
               onClick={() => setShowAnalyzer((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-xl md:rounded-full shadow-[0_0_20px_rgba(245,158,11,0.28)] transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl md:rounded-full transition-colors cursor-pointer whitespace-nowrap"
             >
               {showAnalyzer ? (
                 <>
@@ -369,14 +369,14 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               <div
                 key={profile.id}
                 data-testid={`style-profile-card-${profile.id}`}
-                className={`group rounded-lg border px-4 py-3 transition-colors ${
+                className={`group rounded-xl border px-4 py-3 transition-colors ${
                   isInspected
                     ? isActive
-                      ? 'bg-[#111B21] border-[#F28C28] text-[#F1F5F6]'
-                      : 'bg-[#10191F] border-[#2BB3C0] text-[#F1F5F6]'
+                      ? 'bg-[#191a1f] border-[#7c3aed]/60 text-[#f7f8f8]'
+                      : 'bg-[#191a1f] border-white/[0.2] text-[#f7f8f8]'
                     : isActive
-                      ? 'bg-[#0F181E] border-[#F28C28]/55 text-[#E2E8F0]'
-                      : 'bg-[#0D1418] border-[#1C2A32] text-[#C6D4DB] hover:border-[#2BB3C0]/70 hover:bg-[#10191F]'
+                      ? 'bg-[#111215] border-[#7c3aed]/40 text-[#d0d6e0]'
+                      : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.16] hover:bg-[#191a1f]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -445,10 +445,10 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                     <span
                       className={`text-[11px] font-mono tabular-nums ${
                         isActive
-                          ? 'text-[#F28C28] font-semibold'
+                          ? 'text-[#22c55e] font-semibold'
                           : isInspected
-                            ? 'text-[#2BB3C0] font-semibold'
-                            : 'text-[#7D939E]'
+                            ? 'text-[#f7f8f8] font-semibold'
+                            : 'text-[#8a8f98]'
                       }`}
                     >
                       {isActive ? 'Active' : isInspected ? 'Viewing' : `~${profile.targetDurationSeconds}s`}
@@ -502,13 +502,13 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
             type="button"
             data-testid="add-script-style-card"
             onClick={() => setShowAnalyzer(true)}
-            className="text-left rounded-lg border border-dashed border-[#24353F] hover:border-[#F28C28]/70 bg-[#090F13]/70 hover:bg-[#0E161C] px-4 py-3 transition-colors cursor-pointer flex flex-col justify-center"
+            className="text-left rounded-xl border border-dashed border-white/[0.12] hover:border-white/[0.24] bg-[#111215] hover:bg-[#191a1f] px-4 py-3 transition-colors cursor-pointer flex flex-col justify-center"
           >
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F6]">
-              <Plus className="w-4 h-4 text-[#F28C28]" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#f7f8f8]">
+              <Plus className="w-4 h-4 text-[#8a8f98]" />
               <span>Add Custom Script Style</span>
             </div>
-            <p className="mt-1 text-xs text-[#8CA0AB]">
+            <p className="mt-1 text-xs text-[#8a8f98]">
               Paste any script you love or pick a saved script to build a reusable pacing &amp; hook blueprint for Studio and Brainstorm.
             </p>
           </button>
@@ -519,7 +519,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
           <form
             onSubmit={handleAnalyzeCustomStyle}
             data-testid="add-script-style-form"
-            className="mt-6 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-4"
+            className="mt-6 bg-[#111215] border border-white/[0.09] rounded-xl p-6 space-y-4"
           >
             <div>
               <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
@@ -621,7 +621,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               <button
                 type="submit"
                 disabled={isAnalyzing}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isAnalyzing && <Loader2 className="w-4 h-4 animate-spin" />}
                 {isAnalyzing ? 'Analyzing Script Style...' : 'Extract & Save Script Style'}
@@ -699,15 +699,15 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               {inspectedStyle.beatStructure.map((beat, idx) => (
                 <div
                   key={`${inspectedStyle.id}-beat-${idx}`}
-                  className="bg-[#0D1418] border border-[#1C2A32] rounded-md p-3 space-y-1"
+                  className="bg-[#111215] border border-white/[0.09] rounded-xl p-3 space-y-1"
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#F1F5F6]">{beat.section}</span>
-                    <span className="text-[10px] font-mono tabular-nums text-[#F28C28] shrink-0">
+                    <span className="text-xs font-semibold text-[#f7f8f8]">{beat.section}</span>
+                    <span className="text-[10px] font-mono tabular-nums text-[#8a8f98] shrink-0">
                       {beat.timeSegment}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#96AAB4] leading-relaxed">{beat.purpose}</p>
+                  <p className="text-[11px] text-[#8a8f98] leading-relaxed">{beat.purpose}</p>
                 </div>
               ))}
             </div>
@@ -745,7 +745,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 type="button"
                 data-testid="load-example-pack-btn"
                 onClick={onLoadExamplePack}
-                className="px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49CBD7] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] md:min-h-0 px-3.5 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 Load Example Pack
               </button>
@@ -753,7 +753,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
             <div className="relative flex-1 md:w-72">
               <Search
                 aria-hidden="true"
-                className="w-4 h-4 text-[#7D939E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[#8a8f98] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               />
               <input
                 type="search"
@@ -761,7 +761,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search Vault & Banger winners..."
                 aria-label="Search reference episodes"
-                className="w-full pl-9 pr-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                className="w-full pl-9 pr-3 py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] bg-[#191a1f] border border-white/[0.12] rounded-lg focus:outline-none focus:border-[#7c3aed]"
               />
             </div>
           </div>
@@ -771,7 +771,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
         <div
           role="group"
           aria-label="Filter reference scripts by category"
-          className="flex flex-wrap items-center gap-1 p-1 bg-[#0D1418] border border-[#1C2A32] rounded-lg w-fit max-w-full"
+          className="flex flex-wrap items-center gap-1 p-1 bg-[#111215] border border-white/[0.09] rounded-xl w-fit max-w-full"
         >
           {categories.map((cat) => {
             const active = categoryFilter === cat;
@@ -782,14 +782,14 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 type="button"
                 data-testid={isBangerTab ? 'vault-filter-bangers' : undefined}
                 onClick={() => setCategoryFilter(cat)}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? isBangerTab
-                      ? 'bg-[#34D399] text-[#070B0E] font-semibold'
-                      : 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                      ? 'bg-[#22c55e] text-[#08090a] font-semibold'
+                      : 'bg-[#ffffff] text-[#08090a] font-semibold'
                     : isBangerTab
-                      ? 'text-[#34D399] hover:text-[#6EE7B7]'
-                      : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                      ? 'text-[#22c55e] hover:text-[#4ade80]'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 {isBangerTab && <Flame className="w-3 h-3" aria-hidden="true" />}
@@ -803,12 +803,12 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
         {referenceScripts.length === 0 ? (
           <div
             data-testid="vault-empty-state"
-            className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-10 text-center space-y-3"
+            className="bg-[#111215] border border-white/[0.09] rounded-xl p-10 text-center space-y-3"
           >
-            <h3 className="text-base font-semibold text-[#F1F5F6]">
+            <h3 className="text-base font-semibold text-[#f7f8f8]">
               Your Blueprint &amp; Banger Vault is clean and ready
             </h3>
-            <p className="text-sm text-[#A2B3BC] max-w-lg mx-auto">
+            <p className="text-sm text-[#8a8f98] max-w-lg mx-auto">
               Scripts you mark as verified Bangers auto-save here so future prompts learn from your own wins. Want inspiration right away? Load the optional starter example pack anytime.
             </p>
             {onLoadExamplePack && !examplePackLoaded && (
@@ -816,22 +816,22 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 type="button"
                 data-testid="load-example-pack-empty-btn"
                 onClick={onLoadExamplePack}
-                className="mt-2 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer"
+                className="mt-2 min-h-[44px] md:min-h-0 px-4 py-2 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer"
               >
                 Load Example Pack
               </button>
             )}
           </div>
         ) : filteredScripts.length === 0 ? (
-          <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-10 text-center">
-            <p className="text-sm text-[#A2B3BC]">No episodes match your current search or category filter.</p>
+          <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-10 text-center">
+            <p className="text-sm text-[#8a8f98]">No episodes match your current search or category filter.</p>
             <button
               type="button"
               onClick={() => {
                 setCategoryFilter('All');
                 setSearchQuery('');
               }}
-              className="mt-3 px-4 py-2 text-sm font-medium text-[#E2EBEE] border border-[#24353F] rounded-md hover:bg-[#111B21] cursor-pointer"
+              className="mt-3 min-h-[44px] md:min-h-0 px-4 py-2 text-sm font-medium text-[#d0d6e0] border border-white/[0.09] bg-[#191a1f] rounded-lg hover:border-white/[0.16] cursor-pointer"
             >
               Reset Filters
             </button>
@@ -839,7 +839,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Episode Index Rail */}
-            <div className="lg:col-span-4 bg-[#0D1418] border border-[#1C2A32] rounded-lg divide-y divide-[#1A2830] overflow-y-auto max-h-[260px] lg:max-h-none">
+            <div className="lg:col-span-4 bg-[#111215] border border-white/[0.09] rounded-xl divide-y divide-white/[0.07] overflow-y-auto max-h-[260px] lg:max-h-none">
               {filteredScripts.map((script) => {
                 const isSelected = selectedScript?.id === script.id;
                 const words = countSpokenWords(script.timeline);
@@ -852,16 +852,16 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                     type="button"
                     data-testid={isBanger ? `vault-banger-item-${script.id}` : undefined}
                     onClick={() => setSelectedId(script.id)}
-                    className={`w-full text-left px-4 py-3.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F28C28] ${
+                    className={`w-full text-left px-4 py-3.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#7c3aed] ${
                       isSelected
-                        ? 'bg-[#14222A] text-[#F1F5F6]'
-                        : 'hover:bg-[#111B21] text-[#C6D4DB]'
+                        ? 'bg-[#191a1f] text-[#f7f8f8]'
+                        : 'hover:bg-[#191a1f]/60 text-[#d0d6e0]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div
                         className={`text-xs font-mono tabular-nums ${
-                          isSelected ? 'text-[#F28C28]' : 'text-[#2BB3C0]'
+                          isSelected ? 'text-[#f7f8f8]' : 'text-[#8a8f98]'
                         }`}
                       >
                         Day {script.dayNumber}/{script.seriesTotal} · {script.category} · {words}w
@@ -911,8 +911,8 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
 
             {/* Selected Blueprint Full Sheet */}
             {selectedScript && (
-              <article className="lg:col-span-8 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 sm:p-8 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#1A2830] pb-5">
+              <article className="lg:col-span-8 bg-[#111215] border border-white/[0.09] rounded-xl p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-white/[0.08] pb-5">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="text-xs font-mono tabular-nums text-[#2BB3C0]">
@@ -976,7 +976,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                         type="button"
                         data-testid={`blueprint-build-studio-btn-${selectedScript.id}`}
                         onClick={() => onBuildInStudio(selectedScript)}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 py-2 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 py-2 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
                         <span>Build in Studio</span>
@@ -985,14 +985,14 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onCloneToStudio(selectedScript)}
-                      className="min-h-[38px] px-4 py-2 text-sm font-semibold text-[#F8FAFC] bg-[#111419] border border-white/[0.12] hover:border-amber-500/50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                      className="min-h-[44px] md:min-h-[38px] px-4 py-2 text-sm font-semibold text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     >
                       Clone into Studio
                     </button>
                     <button
                       type="button"
                       onClick={() => onBrainstormFromReference(selectedScript)}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 py-2 text-sm font-medium text-[#A1A1AA] hover:text-[#F8FAFC] bg-[#111419] border border-white/[0.08] hover:border-white/[0.2] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 py-2 text-sm font-medium text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     >
                       Brainstorm Spin-Off
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1054,10 +1054,10 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                   </div>
 
                   {/* Desktop & Landscape Tablet Table (lg+) */}
-                  <div className="hidden lg:block overflow-x-auto border border-[#1E2E37] rounded-md">
+                  <div className="hidden lg:block overflow-x-auto border border-white/[0.09] rounded-xl">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="bg-[#111B21] border-b border-[#1E2E37] text-xs font-semibold text-[#8CA0AB]">
+                        <tr className="bg-[#191a1f] border-b border-white/[0.09] text-xs font-semibold text-[#8a8f98]">
                           <th className="py-2.5 px-3 whitespace-nowrap">Time</th>
                           <th className="py-2.5 px-3 whitespace-nowrap">Section</th>
                           <th className="py-2.5 px-3">Visual Cue / B-Roll</th>
@@ -1065,25 +1065,25 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                           <th className="py-2.5 px-3">Spoken Script</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1A2830]">
+                      <tbody className="divide-y divide-white/[0.07]">
                         {selectedScript.timeline.map((beat, idx) => (
                           <tr
                             key={beat.id}
-                            className={`align-top ${idx % 2 === 1 ? 'bg-[#0A1014]' : 'bg-[#0D1418]'}`}
+                            className={`align-top ${idx % 2 === 1 ? 'bg-[#08090a]' : 'bg-[#111215]'}`}
                           >
-                            <td className="py-3 px-3 font-mono text-xs tabular-nums text-[#8CA0AB] whitespace-nowrap">
+                            <td className="py-3 px-3 font-mono text-xs tabular-nums text-[#8a8f98] whitespace-nowrap">
                               {beat.timeSegment}
                             </td>
-                            <td className="py-3 px-3 font-semibold text-[#2BB3C0] whitespace-nowrap">
+                            <td className="py-3 px-3 font-semibold text-[#d0d6e0] whitespace-nowrap">
                               {beat.section}
                             </td>
-                            <td className="py-3 px-3 text-[#C6D4DB] leading-relaxed min-w-[160px]">
+                            <td className="py-3 px-3 text-[#d0d6e0] leading-relaxed min-w-[160px]">
                               {beat.visualCue}
                             </td>
-                            <td className="py-3 px-3 font-mono text-xs font-medium text-[#F28C28] min-w-[120px]">
+                            <td className="py-3 px-3 font-mono text-xs font-medium text-[#c4b5fd] min-w-[120px]">
                               {beat.onScreenText}
                             </td>
-                            <td className="py-3 px-3 text-[#F1F5F6] leading-relaxed min-w-[220px]">
+                            <td className="py-3 px-3 text-[#f7f8f8] leading-relaxed min-w-[220px]">
                               “{beat.spokenScript}”
                             </td>
                           </tr>
@@ -1094,19 +1094,19 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 </div>
 
                 {/* 3. Caption */}
-                <div className="space-y-3 pt-2 border-t border-[#1A2830]">
+                <div className="space-y-3 pt-2 border-t border-white/[0.08]">
                   <div className="flex items-center justify-between gap-4">
-                    <h4 className="font-display text-xl font-bold text-[#F1F5F6]">
+                    <h4 className="font-display text-xl font-semibold tracking-tight text-[#f7f8f8]">
                       Caption for Day {selectedScript.dayNumber}
                     </h4>
                     <button
                       type="button"
                       onClick={handleCopyCaption}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer"
                     >
                       {copiedCaption ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                          <Check className="w-3.5 h-3.5 text-[#22c55e]" />
                           Copied
                         </>
                       ) : (
@@ -1117,7 +1117,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                       )}
                     </button>
                   </div>
-                  <div className="text-sm text-[#D7E2E7] leading-relaxed whitespace-pre-line bg-[#090F13] border border-[#1E2E37] rounded-md p-4">
+                  <div className="text-sm text-[#d0d6e0] leading-relaxed whitespace-pre-line bg-[#08090a] border border-white/[0.09] rounded-xl p-4">
                     {selectedScript.caption}
                   </div>
                 </div>

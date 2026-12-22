@@ -238,7 +238,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
     <div data-testid="saved-vault-hooks-view" className="min-h-0 flex flex-col">
       {!hideInternalTabs && (
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5">
-          <div className="inline-flex flex-wrap gap-1 bg-[#13181E] border border-[#222B35] rounded-[10px] p-1">
+          <div className="inline-flex flex-wrap gap-1 bg-[#111215] border border-white/[0.09] rounded-xl p-1">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -248,10 +248,10 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
                   type="button"
                   data-testid={`vault-tab-${tab.id}`}
                   onClick={() => setInternalTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#E89D3C] text-[#0B0E11] font-semibold'
-                      : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                      ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.04]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />

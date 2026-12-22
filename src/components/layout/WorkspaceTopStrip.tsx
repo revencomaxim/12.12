@@ -288,7 +288,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   type="button"
                   data-testid="desktop-first-video-express-btn"
                   onClick={() => handleTriggerAndCollapse(onLaunchExpressReelToScript)}
-                  className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-[#E89D3C] hover:bg-[#F5AE52] text-[11px] font-semibold text-[#0B0D10] whitespace-nowrap cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-[#ffffff] hover:bg-[#e5e7eb] text-[11px] font-semibold text-[#08090a] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>60s Reel → Script</span>
@@ -299,7 +299,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   type="button"
                   data-testid="desktop-first-video-tour-btn"
                   onClick={onStartTour}
-                  className="hidden lg:inline-flex items-center gap-1 px-2.5 h-7 rounded-md border border-white/[0.10] bg-white/[0.03] hover:border-[#E89D3C]/45 hover:text-[#F5B153] text-[11px] font-medium text-[#CBD5E1] whitespace-nowrap cursor-pointer transition-colors"
+                  className="hidden lg:inline-flex items-center gap-1 px-2.5 h-7 rounded-md border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.16] hover:text-[#f7f8f8] text-[11px] font-medium text-[#d0d6e0] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <span>30s Tour</span>
                 </button>

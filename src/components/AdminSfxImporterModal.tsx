@@ -1122,7 +1122,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     (!overwriteAllPacks && !loadingPresets && presets.length > 0 && missingPackCount === 0)
                   }
                   onClick={() => void handleImportAllMissing(overwriteAllPacks)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.25)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] disabled:opacity-50 text-[#08090a] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Layers className="w-3.5 h-3.5" />
                   <span>

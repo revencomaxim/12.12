@@ -1587,7 +1587,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               </span>
               <div
                 key={countdownRemaining}
-                className="animate-filming-countdown font-display text-[112px] sm:text-[148px] font-bold leading-none text-[#E89D3C] drop-shadow-[0_0_40px_rgba(232,157,60,0.45)] tabular-nums"
+                className="animate-filming-countdown font-display text-[112px] sm:text-[148px] font-bold leading-none text-[#f7f8f8] tabular-nums"
               >
                 {countdownRemaining}
               </div>

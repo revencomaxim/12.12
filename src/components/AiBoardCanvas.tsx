@@ -5774,7 +5774,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.07] border-transparent';
           const activeToolClass = isLightTheme
             ? 'bg-[#F59E0B] text-white border-[#F59E0B] shadow-sm'
-            : 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40 shadow-[0_0_16px_rgba(245,158,11,0.18)]';
+            : 'bg-[#191a1f] text-[#f7f8f8] border-white/[0.16]';
 
           const allToolItems: Array<{
             id: string;

@@ -205,8 +205,8 @@ export function StudioBottomDock<TId extends string>({
                 isFloatingPill
                   ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1 xl:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[36px] px-2 sm:px-2.5 md:px-2 lg:px-2.5 xl:px-3.5 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
-                        ? `${activeColor} md:bg-[#F59E0B]/16 md:border-[#F59E0B]/40 md:text-[#F59E0B] md:shadow-[0_0_14px_rgba(245,158,11,0.16)]`
-                        : 'border-t-transparent md:border-transparent text-[#8CA0AC] md:text-[#A1A1AA] hover:text-[#E2EBEE] md:hover:text-[#F8FAFC] hover:bg-[#0E171D] md:hover:bg-white/[0.06] md:hover:border-white/[0.08]'
+                        ? `${activeColor} md:bg-[#191a1f] md:border-white/[0.16] md:text-[#f7f8f8]`
+                        : 'border-t-transparent md:border-transparent text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] md:hover:bg-white/[0.05] md:hover:border-white/[0.09]'
                     }`
                   : `relative flex flex-col items-center justify-center gap-1 min-w-[58px] sm:min-w-[74px] min-h-[48px] sm:min-h-[54px] px-2 sm:px-2.5 py-1.5 sm:py-2 border-t-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive

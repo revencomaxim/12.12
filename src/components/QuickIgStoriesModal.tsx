@@ -1153,7 +1153,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               }
               disabled={isGenerating}
               onClick={() => void runGeneration()}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold shadow-[0_8px_24px_rgba(245,158,11,0.25)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               {isGenerating ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

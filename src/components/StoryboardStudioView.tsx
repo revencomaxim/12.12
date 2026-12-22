@@ -639,19 +639,19 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
       className={
         focusMode
           ? `fixed inset-0 z-[70] w-screen h-[100dvh] flex flex-col pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0px,env(safe-area-inset-bottom))] px-safe overflow-hidden ${
-              isWhite ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#070B0E] text-[#F1F5F6]'
+              isWhite ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#08090a] text-[#f7f8f8]'
             }`
-          : 'w-full flex-1 min-h-0 flex flex-col overflow-hidden bg-[#070B0E] text-[#F1F5F6]'
+          : 'w-full flex-1 min-h-0 flex flex-col overflow-hidden bg-[#08090a] text-[#f7f8f8]'
       }
     >
       {/* Compact Studio Header Bar (Standard Mode) */}
       {!focusMode && (
         <header
           data-testid="storyboard-studio-header"
-          className="shrink-0 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 px-3 sm:px-4 py-2 bg-[#090F13] border-b border-[#1A2830]"
+          className="shrink-0 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 px-3 sm:px-4 py-2 bg-[#111215] border-b border-white/[0.09]"
         >
           <div className="flex flex-wrap md:flex-nowrap items-center gap-2 min-w-0 flex-1">
-            <span className="hidden lg:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#2BB3C0] whitespace-nowrap shrink-0">
+            <span className="hidden lg:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#8a8f98] whitespace-nowrap shrink-0">
               Storyboard
             </span>
             {activeBoard ? (
@@ -684,7 +684,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   </div>
                 )}
                 <div
-                  className="inline-flex items-center bg-[#070B0E] border border-[#1E2E37] rounded-md p-0.5 shrink-0"
+                  className="inline-flex items-center bg-[#08090a] border border-white/[0.09] rounded-lg p-0.5 shrink-0"
                   role="tablist"
                   aria-label="Storyboard workspace view"
                 >
@@ -694,10 +694,10 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     aria-selected={studioSubView === 'canvas'}
                     data-testid="storyboard-subview-canvas-btn"
                     onClick={() => setStudioSubView('canvas')}
-                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium rounded cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 min-h-[36px] md:min-h-0 px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
                       studioSubView === 'canvas'
-                        ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
-                        : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                        ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                        : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                     }`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
@@ -709,10 +709,10 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     aria-selected={studioSubView === 'shots'}
                     data-testid="storyboard-subview-shots-btn"
                     onClick={() => setStudioSubView('shots')}
-                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium rounded cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 min-h-[36px] md:min-h-0 px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
                       studioSubView === 'shots'
-                        ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
-                        : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                        ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                        : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                     }`}
                   >
                     <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -825,7 +825,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 data-testid="export-shoot-sheet-png-btn"
                 disabled={isExportingPng}
                 onClick={() => void handleExportPng()}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 {isExportingPng ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

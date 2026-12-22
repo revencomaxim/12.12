@@ -144,23 +144,23 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
           isMobile ? 'min-h-[48px]' : 'min-h-[40px]'
         } ${
           !linkedScript
-            ? 'bg-[#E89D3C]/14 border border-[#E89D3C]/50 text-[#F8FAFC]'
-            : 'bg-[#0D1418] border border-white/[0.06] hover:border-white/[0.16] text-[#CBD5E1]'
+            ? 'bg-[#191a1f] border border-[#7c3aed]/55 text-[#f7f8f8]'
+            : 'bg-[#111215] border border-white/[0.09] hover:border-white/[0.16] text-[#d0d6e0]'
         }`}
       >
         <div className="min-w-0 flex-1">
           <div className="text-xs sm:text-[13px] font-semibold truncate">
             Freeform / No Script
           </div>
-          <div className="text-[11px] text-[#8CA0AB] truncate">
+          <div className="text-[11px] text-[#8a8f98] truncate">
             Drop clips &amp; cut dead air, captions, -14 LUFS &amp; MP4 immediately
           </div>
         </div>
-        {!linkedScript && <Check className="w-4 h-4 text-[#E89D3C] shrink-0" />}
+        {!linkedScript && <Check className="w-4 h-4 text-[#22c55e] shrink-0" />}
       </button>
 
       {linkableScripts.length > 0 && (
-        <div className="pt-1.5 pb-0.5 px-1 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+        <div className="pt-1.5 pb-0.5 px-1 text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
           Saved Scripts ({linkableScripts.length})
         </div>
       )}
@@ -179,26 +179,26 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                 isMobile ? 'min-h-[48px]' : 'min-h-[40px]'
               } ${
                 isSelected
-                  ? 'bg-[#E89D3C]/14 border border-[#E89D3C]/50 text-[#F8FAFC]'
-                  : 'bg-[#0D1418] border border-white/[0.06] hover:border-white/[0.16] text-[#D7E2E7]'
+                  ? 'bg-[#191a1f] border border-[#7c3aed]/55 text-[#f7f8f8]'
+                  : 'bg-[#111215] border border-white/[0.09] hover:border-white/[0.16] text-[#d0d6e0]'
               }`}
             >
               <div className="min-w-0 flex-1">
                 <div className="text-xs sm:text-[13px] font-medium truncate">
                   {s.title || 'Untitled Script'}
                 </div>
-                <div className="text-[11px] text-[#8CA0AB] font-mono tabular-nums">
+                <div className="text-[11px] text-[#8a8f98] font-mono tabular-nums">
                   {beatCount} {beatCount === 1 ? 'beat' : 'beats'}
                   {s.roughCutEdl ? ' · Saved EDL' : ''}
                 </div>
               </div>
-              {isSelected && <Check className="w-4 h-4 text-[#E89D3C] shrink-0" />}
+              {isSelected && <Check className="w-4 h-4 text-[#22c55e] shrink-0" />}
             </button>
           );
         })}
 
         {linkableScripts.length === 0 && (
-          <div className="px-3 py-3 text-xs text-[#8CA0AB] text-center bg-[#090F13] rounded-lg border border-white/[0.06]">
+          <div className="px-3 py-3 text-xs text-[#8a8f98] text-center bg-[#08090a] rounded-lg border border-white/[0.09]">
             No saved scripts yet — Freeform mode has every editing tool ready.
           </div>
         )}
@@ -214,23 +214,23 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
       {/* Compact, distraction-free Dark Studio Workspace Header */}
       <header
         data-testid="video-editor-header"
-        className="rounded-xl bg-[#0D1418] border border-white/[0.08] px-3 py-2 sm:px-4 sm:py-3 flex flex-col gap-2 min-w-0"
+        className="rounded-xl bg-[#111215] border border-white/[0.09] px-3 py-2 sm:px-4 sm:py-3 flex flex-col gap-2 min-w-0"
       >
         <div className="flex items-center justify-between gap-2.5 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="hidden md:flex w-9 h-9 rounded-lg bg-[#E89D3C]/12 border border-[#E89D3C]/35 items-center justify-center text-[#E89D3C] shrink-0">
+            <div className="hidden md:flex w-9 h-9 rounded-lg bg-[#191a1f] border border-white/[0.09] items-center justify-center text-[#f7f8f8] shrink-0">
               <Scissors className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h1 className="hidden md:block font-display text-lg font-bold text-[#F8FAFC] tracking-tight truncate">
+              <h1 className="hidden md:block font-display text-lg font-semibold text-[#f7f8f8] tracking-tight truncate">
                 Video Editor
               </h1>
-              <p className="hidden md:block text-xs text-[#8CA0AB] truncate">
+              <p className="hidden md:block text-xs text-[#8a8f98] truncate">
                 Local rough cut, voice polish, captions &amp; MP4 export
               </p>
               <div className="flex md:hidden items-center gap-1.5 min-w-0">
-                <Scissors className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                <span className="text-xs font-medium text-[#CBD5E1] truncate">
+                <Scissors className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
+                <span className="text-xs font-medium text-[#d0d6e0] truncate">
                   {linkedScript ? 'Script-Linked Cut' : 'Freeform Cut'}
                 </span>
               </div>
@@ -242,10 +242,10 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
             {linkedScript && (
               <div
                 data-testid="video-editor-linked-script-badge"
-                className="hidden md:flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-[#E89D3C]/12 border border-[#E89D3C]/40 max-w-[340px] min-w-0"
+                className="hidden md:flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-[#191a1f] border border-[#7c3aed]/40 max-w-[340px] min-w-0"
               >
-                <Link2 className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                <span className="text-xs font-medium text-[#FDE68A] truncate">
+                <Link2 className="w-3.5 h-3.5 text-[#c4b5fd] shrink-0" aria-hidden="true" />
+                <span className="text-xs font-medium text-[#f7f8f8] truncate">
                   {linkedScript.title || 'Untitled Script'}
                 </span>
                 {onOpenScriptInStudio && (
@@ -254,7 +254,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                     data-testid="video-editor-open-linked-script-btn"
                     onClick={() => onOpenScriptInStudio(linkedScript.id)}
                     title="Open linked script in Script Studio"
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#F1F5F6] bg-[#0B0E11]/70 hover:bg-[#162028] rounded border border-white/[0.1] cursor-pointer shrink-0 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#f7f8f8] bg-[#08090a] hover:bg-[#111215] rounded border border-white/[0.1] cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <ArrowLeft className="w-3 h-3" aria-hidden="true" />
                     <span>Script</span>
@@ -265,7 +265,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                   data-testid="video-editor-clear-script-btn"
                   onClick={() => handleChooseScript(null)}
                   aria-label="Unlink script and switch to Freeform mode"
-                  className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 text-[11px] font-medium text-[#CBD5E1] hover:text-white bg-[#0B0E11]/60 hover:bg-[#1E293B] rounded cursor-pointer shrink-0 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#08090a] hover:bg-[#111215] rounded cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                   <span>Clear</span>
@@ -281,12 +281,12 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                 aria-expanded={pickerOpen}
                 aria-haspopup="listbox"
                 onClick={() => setPickerOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#111920] hover:bg-[#17222B] border border-white/[0.12] hover:border-[#E89D3C]/50 text-xs font-semibold text-[#F1F5F6] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-xs font-semibold text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <FileText className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                <FileText className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
                 <span>{linkedScript ? 'Switch Script' : 'Link Script'}</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-[#94A3B8] transition-transform ${
+                  className={`w-3.5 h-3.5 text-[#8a8f98] transition-transform ${
                     pickerOpen ? 'rotate-180' : ''
                   }`}
                   aria-hidden="true"
@@ -298,13 +298,13 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                   role="listbox"
                   aria-label="Link a script to Video Editor"
                   data-testid="video-editor-link-script-menu"
-                  className="absolute right-0 mt-1.5 w-[340px] rounded-xl bg-[#0B1115] border border-white/[0.12] shadow-2xl p-2.5 z-50"
+                  className="absolute right-0 mt-1.5 w-[340px] rounded-xl bg-[#111215] border border-white/[0.12] shadow-2xl p-2.5 z-50"
                 >
-                  <div className="flex items-center justify-between px-1 pb-2 mb-1.5 border-b border-white/[0.06]">
-                    <span className="text-[11px] font-semibold text-[#F1F5F6]">
+                  <div className="flex items-center justify-between px-1 pb-2 mb-1.5 border-b border-white/[0.08]">
+                    <span className="text-[11px] font-semibold text-[#f7f8f8]">
                       Script Alignment &amp; Beat Matching
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#E89D3C]">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#c4b5fd]">
                       <Sparkles className="w-3 h-3" aria-hidden="true" />
                       Optional
                     </span>
@@ -319,11 +319,11 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
               type="button"
               data-testid="mobile-video-editor-link-script-btn"
               onClick={() => setMobilePickerOpen(true)}
-              className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[#111920] hover:bg-[#17222B] border border-white/[0.12] text-xs font-semibold text-[#F1F5F6] cursor-pointer whitespace-nowrap shrink-0"
+              className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[#191a1f] border border-white/[0.09] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap shrink-0"
             >
-              <FileText className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+              <FileText className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
               <span>{linkedScript ? 'Switch' : 'Link Script'}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" aria-hidden="true" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -332,11 +332,11 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
         {linkedScript && (
           <div
             data-testid="mobile-video-editor-linked-script-badge"
-            className="md:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/12 border border-[#E89D3C]/35 min-w-0"
+            className="md:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#191a1f] border border-[#7c3aed]/40 min-w-0"
           >
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <Link2 className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-              <span className="text-xs font-medium text-[#FDE68A] truncate">
+              <Link2 className="w-3.5 h-3.5 text-[#c4b5fd] shrink-0" aria-hidden="true" />
+              <span className="text-xs font-medium text-[#f7f8f8] truncate">
                 {linkedScript.title || 'Untitled Script'}
               </span>
             </div>
@@ -345,7 +345,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                 <button
                   type="button"
                   onClick={() => onOpenScriptInStudio(linkedScript.id)}
-                  className="inline-flex items-center gap-1 min-h-[36px] px-2.5 text-[11px] font-semibold text-[#F1F5F6] bg-[#0B0E11]/70 rounded border border-white/[0.1] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 min-h-[36px] px-2.5 text-[11px] font-semibold text-[#f7f8f8] bg-[#08090a] rounded border border-white/[0.1] cursor-pointer whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3 h-3" aria-hidden="true" />
                   <span>Script</span>
@@ -355,7 +355,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                 type="button"
                 onClick={() => handleChooseScript(null)}
                 aria-label="Unlink script and switch to Freeform mode"
-                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] px-2 text-[11px] font-medium text-[#CBD5E1] bg-[#0B0E11]/60 rounded cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] px-2 text-[11px] font-medium text-[#d0d6e0] bg-[#08090a] rounded cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -367,11 +367,11 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
         {linkedScript && editorStats.clipCount === 0 && (
           <div
             data-testid="video-editor-linked-script-ready-hint"
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#090F13] border border-white/[0.06] text-[11px] text-[#9BB0BC]"
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#08090a] border border-white/[0.08] text-[11px] text-[#8a8f98]"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5 text-[#c4b5fd] shrink-0" aria-hidden="true" />
             <span className="truncate">
-              Script linked ({Array.isArray(linkedScript.timeline) ? linkedScript.timeline.length : 0} beats) — drop your footage or tap <strong className="text-[#F1F5F6] font-semibold">Try Demo Clip</strong> to preview script-synced captions.
+              Script linked ({Array.isArray(linkedScript.timeline) ? linkedScript.timeline.length : 0} beats) — drop your footage or tap <strong className="text-[#f7f8f8] font-semibold">Try Demo Clip</strong> to preview script-synced captions.
             </span>
           </div>
         )}

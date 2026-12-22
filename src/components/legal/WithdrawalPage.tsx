@@ -193,20 +193,20 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
       {/* 2-Click Recurring Subscription Cancellation Helper */}
       <section
         data-testid="cancel-subscription-box"
-        className="rounded-2xl border border-white/[0.1] bg-[#111215] p-5 sm:p-6 space-y-3"
+        className="rounded-2xl border border-white/[0.09] bg-[#111215] p-5 sm:p-6 space-y-3"
       >
-        <h2 className="text-base font-semibold text-[#F8FAFC]">
+        <h2 className="text-base font-semibold text-[#f7f8f8]">
           Cancel an active recurring subscription (2 clicks)
         </h2>
-        <p className="text-sm text-[#A1A1AA] leading-relaxed">
+        <p className="text-sm text-[#8a8f98] leading-relaxed">
           To stop future subscription renewals immediately, open the Stripe Billing Portal and click{' '}
-          <strong className="text-[#F8FAFC]">Cancel plan</strong>. Your paid access continues until
+          <strong className="text-[#f7f8f8]">Cancel plan</strong>. Your paid access continues until
           the end of the current billing period.
         </p>
         {portalError && (
           <div
             role="alert"
-            className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200"
+            className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-3.5 py-2.5 text-xs text-[#fecaca]"
           >
             {portalError}
           </div>
@@ -217,7 +217,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
             data-testid="withdraw-open-portal-btn"
             disabled={portalBusy}
             onClick={() => void handleOpenBillingPortal()}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/[0.14] bg-[#191a1f] px-5 text-sm font-semibold text-[#F8FAFC] transition hover:border-white/[0.28] cursor-pointer disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/[0.14] bg-[#191a1f] px-5 text-sm font-semibold text-[#f7f8f8] transition hover:border-white/[0.24] cursor-pointer disabled:opacity-60"
           >
             {portalBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>
@@ -230,10 +230,10 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
       {/* Statutory 2-Step Electronic Withdrawal Function */}
       <section
         data-testid="eu-withdrawal-section"
-        className="rounded-2xl border border-white/[0.1] bg-[#111215] p-5 sm:p-6 space-y-5"
+        className="rounded-2xl border border-white/[0.09] bg-[#111215] p-5 sm:p-6 space-y-5"
       >
-        <div className="border-b border-white/[0.08] pb-4">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#94A3B8]">
+        <div className="border-b border-white/[0.09] pb-4">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">
             {step === 'form'
               ? 'Step 1 of 2 · Withdrawal Details'
               : step === 'confirm'
@@ -264,7 +264,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Alex Morgan"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.12] bg-[#08090a] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#71717A] focus:border-white/35 focus:outline-none"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
 
@@ -282,7 +282,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.12] bg-[#08090a] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#71717A] focus:border-white/35 focus:outline-none"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
 
@@ -302,7 +302,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 value={contractReference}
                 onChange={(e) => setContractReference(e.target.value)}
                 placeholder="you@example.com or sub_... / inv_..."
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.12] bg-[#08090a] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#71717A] focus:border-white/35 focus:outline-none"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
 
@@ -317,7 +317,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Optional order date or clarification"
-                className="mt-1.5 w-full rounded-xl border border-white/[0.12] bg-[#08090a] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#71717A] focus:border-white/35 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
 
@@ -412,8 +412,8 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
 
         {step === 'receipt' && receipt && (
           <div data-testid="withdraw-receipt" className="space-y-4">
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" aria-hidden="true" />
+            <div className="flex items-start gap-3 rounded-xl border border-[#22c55e]/35 bg-[#22c55e]/10 p-4 text-sm text-[#dcfce7]">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#22c55e]" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="font-semibold">
                   Your electronic withdrawal declaration has been received.

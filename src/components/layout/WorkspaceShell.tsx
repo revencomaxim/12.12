@@ -620,14 +620,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       </div>
 
       {/* Cloud Sync Status */}
-      <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#0B0D10]/70 border border-white/[0.06] mb-2">
+      <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#08090a]/80 border border-white/[0.08] mb-2">
         <div className="flex items-center gap-2 min-w-0">
           {cloudSynced ? (
-            <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <Cloud className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
           ) : (
-            <CloudOff className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+            <CloudOff className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
           )}
-          <span className="text-[11px] text-zinc-300 truncate">
+          <span className="text-[11px] text-[#d0d6e0] truncate">
             {pendingCloudSyncCount > 0
               ? `${pendingCloudSyncCount} pending sync`
               : cloudSynced
@@ -645,7 +645,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               setAccountMenuOpen(false);
             }}
             aria-label="Retry cloud sync"
-            className="p-1 rounded-lg text-amber-400 hover:bg-white/[0.08] cursor-pointer"
+            className="p-1 rounded-lg text-[#d0d6e0] hover:bg-white/[0.08] cursor-pointer"
           >
             <RefreshCw className="w-3 h-3" />
           </button>
@@ -678,7 +678,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           }}
           className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
         >
-          <Dna className="w-3.5 h-3.5 text-[#F59E0B]" />
+          <Dna className="w-3.5 h-3.5 text-[#d0d6e0]" />
           <span>Creator DNA &amp; Plan</span>
         </button>
 
@@ -690,9 +690,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               onOpenSettings();
               setAccountMenuOpen(false);
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
           >
-            <Settings className="w-3.5 h-3.5 text-zinc-400" />
+            <Settings className="w-3.5 h-3.5 text-[#8a8f98]" />
             <span>Workspace Settings</span>
           </button>
         )}
@@ -703,9 +703,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             role="menuitem"
             data-testid="account-menu-tour-btn"
             onClick={handleLaunchTour}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
           >
-            <Compass className="w-3.5 h-3.5 text-[#E89D3C]" />
+            <Compass className="w-3.5 h-3.5 text-[#d0d6e0]" />
             <span>Take 6-Step App Tour</span>
           </button>
         )}
@@ -720,7 +720,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   onSignIn();
                   setAccountMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-[#F59E0B] hover:bg-amber-500/10 cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#f7f8f8] hover:bg-[#191a1f] cursor-pointer transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Sign In to Sync</span>
@@ -771,11 +771,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           onClick={triggerBrandLogoReset}
           aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
           title="Jump to top & load fresh VideoRadar"
-          className="youtumax-float-pill inline-flex items-center justify-center gap-2.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70"
+          className="youtumax-float-pill inline-flex items-center justify-center gap-2.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B0D10]/90 shrink-0">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.12] bg-[#191a1f] shrink-0">
             <svg
-              className="h-3.5 w-3.5 text-[#E89D3C]"
+              className="h-3.5 w-3.5 text-[#f7f8f8]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -788,10 +788,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
               <path d="M4 16v3a1 1 0 0 0 1 1h3" />
               <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-              <circle cx="12" cy="12" r="2.2" fill="#E89D3C" stroke="none" />
+              <circle cx="12" cy="12" r="2.2" fill="#7c3aed" stroke="none" />
             </svg>
           </div>
-          <span className="hidden lg:inline text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+          <span className="hidden lg:inline text-xs font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">
             YouTuMax
           </span>
         </button>
@@ -805,7 +805,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               role="tablist"
               aria-label={`${sectionMeta.label} views`}
               data-testid="desktop-floating-subtabs"
-              className="youtumax-float-pill inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] p-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+              className="youtumax-float-pill inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] p-1"
             >
               {desktopSubTabs.map((tab) => {
                 const isActive = currentSubTabId === tab.id;
@@ -819,8 +819,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     onClick={() => onSelectSubTab(activeSection, tab.id)}
                     className={`min-h-[34px] px-3 lg:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
                       isActive
-                        ? 'bg-[#E89D3C] text-[#0B0D10] font-semibold shadow-sm'
-                        : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
+                        ? 'bg-[#191a1f] border border-white/[0.14] text-[#f7f8f8] font-semibold'
+                        : 'border border-transparent text-[#8a8f98] hover:text-[#d0d6e0] hover:bg-white/[0.04]'
                     }`}
                   >
                     {tab.label}
@@ -831,9 +831,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           ) : (
             <div
               data-testid="desktop-floating-section-pill"
-              className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+              className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09]"
             >
-              <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+              <span className="text-xs font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">
                 {desktopStandaloneMeta.label}
               </span>
             </div>
@@ -855,7 +855,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 data-testid="global-search-btn"
                 onClick={onOpenQuickJump}
                 aria-label="Search workspace (⌘K)"
-                className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] text-[#A1A1AA] hover:text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70"
+                className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] text-[#8a8f98] hover:text-[#f7f8f8] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -880,12 +880,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 aria-label="Page Guide and App Tour"
                 aria-expanded={guidePopoverOpen}
                 aria-haspopup="dialog"
-                className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111419]/75 backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+                className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                   guidePopoverOpen
-                    ? 'border-[#E89D3C]/70 text-[#F5B153] bg-[#E89D3C]/12'
+                    ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
                     : tourStatus === 'pending'
-                      ? 'border-[#E89D3C]/45 text-[#F5B153] hover:border-[#E89D3C]/75'
-                      : 'border-white/[0.10] text-[#A1A1AA] hover:border-white/[0.22] hover:text-[#F8FAFC]'
+                      ? 'border-[#7c3aed]/50 text-[#e9d5ff] hover:border-[#7c3aed]/80'
+                      : 'border-white/[0.09] text-[#8a8f98] hover:border-white/[0.16] hover:text-[#f7f8f8]'
                 }`}
               >
                 <HelpCircle className="w-4 h-4" />
@@ -921,13 +921,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 aria-label="Create new item"
                 aria-expanded={quickCreateMenuOpen}
                 aria-haspopup="menu"
-                className={`youtumax-float-pill inline-flex items-center justify-center gap-1.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111419]/80 backdrop-blur-xl border text-xs font-semibold text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+                className={`youtumax-float-pill inline-flex items-center justify-center gap-1.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border text-xs font-semibold text-[#f7f8f8] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                   quickCreateMenuOpen
-                    ? 'border-[#E89D3C]/65 bg-[#E89D3C]/12'
-                    : 'border-white/[0.11] hover:border-[#E89D3C]/50'
+                    ? 'border-white/[0.20] bg-[#191a1f]'
+                    : 'border-white/[0.09] hover:border-white/[0.18]'
                 }`}
               >
-                <Plus className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                <Plus className="w-4 h-4 text-[#f7f8f8] shrink-0" />
                 <span className="hidden lg:inline">New</span>
               </button>
             </ToolHintWrapper>
@@ -936,7 +936,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               <div
                 role="menu"
                 data-testid="desktop-quick-create-menu"
-                className="absolute top-[calc(100%+10px)] right-0 z-[70] w-64 rounded-2xl bg-[#111419]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.72)] p-1.5 text-left space-y-1"
+                className="absolute top-[calc(100%+10px)] right-0 z-[70] w-64 rounded-2xl bg-[#111215]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.72)] p-1.5 text-left space-y-1"
               >
                 {onOpenGuidedScript && (
                   <button
@@ -947,12 +947,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       setQuickCreateMenuOpen(false);
                       onOpenGuidedScript();
                     }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                   >
-                    <FileText className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                    <FileText className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#F8FAFC]">New Guided Script</div>
-                      <div className="text-[11px] text-[#8D99A6]">Write a beat-by-beat video script</div>
+                      <div className="font-medium text-[#f7f8f8]">New Guided Script</div>
+                      <div className="text-[11px] text-[#8a8f98]">Write a beat-by-beat video script</div>
                     </div>
                   </button>
                 )}
@@ -965,12 +965,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     setQuickCreateMenuOpen(false);
                     onOpenQuickNote();
                   }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                 >
-                  <StickyNote className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                  <StickyNote className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                   <div className="min-w-0">
-                    <div className="font-medium text-[#F8FAFC]">Quick Note</div>
-                    <div className="text-[11px] text-[#8D99A6]">Save an idea, hook, or reminder</div>
+                    <div className="font-medium text-[#f7f8f8]">Quick Note</div>
+                    <div className="text-[11px] text-[#8a8f98]">Save an idea, hook, or reminder</div>
                   </div>
                 </button>
 
@@ -983,12 +983,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       setQuickCreateMenuOpen(false);
                       onOpenImageNoteCapture();
                     }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                   >
-                    <Camera className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                    <Camera className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#F8FAFC]">Photo / Image Note</div>
-                      <div className="text-[11px] text-[#8D99A6]">Capture visual inspiration</div>
+                      <div className="font-medium text-[#f7f8f8]">Photo / Image Note</div>
+                      <div className="text-[11px] text-[#8a8f98]">Capture visual inspiration</div>
                     </div>
                   </button>
                 )}
@@ -1002,12 +1002,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       setQuickCreateMenuOpen(false);
                       onOpenQuickIgStories();
                     }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#F8FAFC]">Quick IG Stories</div>
-                      <div className="text-[11px] text-[#8D99A6]">Draft a daily story sequence</div>
+                      <div className="font-medium text-[#f7f8f8]">Quick IG Stories</div>
+                      <div className="text-[11px] text-[#8a8f98]">Draft a daily story sequence</div>
                     </div>
                   </button>
                 )}
@@ -1021,12 +1021,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       setQuickCreateMenuOpen(false);
                       onOpenVideoEditor();
                     }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                   >
-                    <Scissors className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                    <Scissors className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#F8FAFC]">Edit Video</div>
-                      <div className="text-[11px] text-[#8D99A6]">Cut silence, add captions &amp; export</div>
+                      <div className="font-medium text-[#f7f8f8]">Edit Video</div>
+                      <div className="text-[11px] text-[#8a8f98]">Cut silence, add captions &amp; export</div>
                     </div>
                   </button>
                 )}
@@ -1066,10 +1066,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               onClick={onToggleAiAgent}
               aria-label={aiAgentOpen ? 'Close Ask AI' : 'Open Ask AI'}
               aria-pressed={aiAgentOpen}
-              className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-10 px-3 lg:px-3.5 rounded-full backdrop-blur-xl border text-xs font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+              className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-10 px-3 lg:px-3.5 rounded-full backdrop-blur-md border text-xs font-semibold cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                 aiAgentOpen
-                  ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0D10] shadow-[0_0_20px_rgba(232,157,60,0.35)]'
-                  : 'bg-[#111419]/80 border-[#E89D3C]/40 text-[#F5B153] hover:border-[#E89D3C]/70 hover:bg-[#E89D3C]/15'
+                  ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a]'
+                  : 'bg-[#191a1f] border-white/[0.12] text-[#f7f8f8] hover:border-white/[0.22]'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -1080,8 +1080,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 <span
                   className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold tabular-nums ${
                     aiAgentOpen
-                      ? 'bg-[#0B0D10] text-[#E89D3C]'
-                      : 'bg-[#E89D3C] text-[#0B0D10]'
+                      ? 'bg-[#08090a] text-[#ffffff]'
+                      : 'bg-[#ffffff] text-[#08090a]'
                   }`}
                 >
                   {linkedAssetsCount}
@@ -1104,10 +1104,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
               title="Account & Sync"
-              className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111419]/75 backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+              className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                 accountMenuOpen
-                  ? 'border-white/[0.28] text-[#F8FAFC]'
-                  : 'border-white/[0.10] text-[#D4D4D8] hover:border-white/[0.22] hover:text-[#F8FAFC]'
+                  ? 'border-white/[0.22] text-[#f7f8f8] bg-[#191a1f]'
+                  : 'border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.16] hover:text-[#f7f8f8]'
               }`}
             >
               {userEmail || creatorDisplayName ? (
@@ -1119,12 +1119,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               )}
               <span
                 aria-hidden="true"
-                className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#111419] ${
+                className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#111215] ${
                   pendingCloudSyncCount > 0
-                    ? 'bg-[#E89D3C]'
+                    ? 'bg-[#7c3aed]'
                     : cloudSynced
-                      ? 'bg-emerald-400'
-                      : 'bg-zinc-500'
+                      ? 'bg-[#22c55e]'
+                      : 'bg-[#8a8f98]'
                 }`}
               />
             </button>
@@ -1133,7 +1133,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               <div
                 role="menu"
                 data-testid="global-account-popover"
-                className="absolute top-[calc(100%+10px)] right-0 z-[70] w-64 rounded-2xl bg-[#111419]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.72)] p-3 text-left"
+                className="absolute top-[calc(100%+10px)] right-0 z-[70] w-64 rounded-2xl bg-[#111215]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.72)] p-3 text-left"
               >
                 {renderAccountPopoverContent()}
               </div>
@@ -1148,7 +1148,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     <div
       id="studio-tour-camera-stage"
       style={{ ['--bottom-nav-height' as string]: '64px' }}
-      className="h-[100dvh] overflow-hidden relative flex w-full max-w-full bg-[#0B0D10] text-[#F8FAFC]"
+      className="h-[100dvh] overflow-hidden relative flex w-full max-w-full bg-[#08090a] text-[#f7f8f8]"
     >
       {/* =========================================================
           DESKTOP LABELED LEFT NAVIGATION RAIL (>= 768px)
@@ -1207,7 +1207,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             data-header-hidden="false"
             className={`${
               fullViewportContent ? 'absolute top-0 inset-x-0' : 'sticky top-0'
-            } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/96 border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
+            } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#08090a]/90 backdrop-blur-md border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
           >
             {fullBleedDesktopCanvas ? desktopHeaderBar : null}
 
@@ -1222,11 +1222,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   onClick={triggerBrandLogoReset}
                   aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
                   title="YouTuMax — Load fresh VideoRadar"
-                  className="flex items-center gap-1.5 min-[390px]:gap-2 min-w-0 min-h-[44px] pr-0.5 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+                  className="flex items-center gap-1.5 min-[390px]:gap-2 min-w-0 min-h-[44px] pr-0.5 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
                 >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.12] bg-[#0B0D10] shrink-0">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.12] bg-[#191a1f] shrink-0">
                     <svg
-                      className="h-3.5 w-3.5 text-amber-500"
+                      className="h-3.5 w-3.5 text-[#f7f8f8]"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -1239,10 +1239,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
                       <path d="M4 16v3a1 1 0 0 0 1 1h3" />
                       <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                      <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
+                      <circle cx="12" cy="12" r="2.2" fill="#7c3aed" stroke="none" />
                     </svg>
                   </div>
-                  <span className="text-[13px] min-[390px]:text-[13.5px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap truncate">
+                  <span className="text-[13px] min-[390px]:text-[13.5px] font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap truncate">
                     {sectionMeta.label}
                   </span>
                 </button>
@@ -1264,15 +1264,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       }}
                       className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-1.5 min-[430px]:px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                         mobileHelperSheetOpen
-                          ? 'bg-[#E89D3C]/20 border-[#E89D3C]/60 text-[#FBBF24]'
-                          : 'bg-[#11151B] border-white/[0.1] text-[#F3F5F7]'
+                          ? 'bg-[#191a1f] border-white/[0.20] text-[#f7f8f8]'
+                          : 'bg-[#111215] border-white/[0.09] text-[#f7f8f8]'
                       }`}
                     >
                       <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
                         {mobileHelperProps.brief.hasUrgentPulse && (
-                          <span className="absolute inline-flex h-full w-full rounded-full bg-[#E89D3C]/60 animate-ping motion-reduce:hidden" />
+                          <span className="absolute inline-flex h-full w-full rounded-full bg-[#22c55e]/60 animate-ping motion-reduce:hidden" />
                         )}
-                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E89D3C]" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#22c55e]" />
                       </span>
                       <span className="hidden min-[430px]:inline max-w-[78px] truncate">
                         {mobileHelperProps.brief.helperName === 'AI Helper' ? (
@@ -1285,7 +1285,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         )}
                       </span>
                       {mobileHelperProps.brief.badgeCount > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#E89D3C]/20 border border-[#E89D3C]/40 font-mono text-[10px] font-semibold text-[#FBBF24]">
+                        <span className="inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#22c55e]/15 border border-[#22c55e]/35 font-mono text-[10px] font-semibold text-[#22c55e]">
                           {mobileHelperProps.brief.badgeCount}
                         </span>
                       )}
@@ -1296,7 +1296,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       data-testid="mobile-search-btn"
                       onClick={onOpenQuickJump}
                       aria-label="Search workspace"
-                      className="inline-flex items-center justify-center min-h-[44px] min-w-[40px] min-[390px]:min-w-[44px] rounded-xl border border-white/[0.1] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer"
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border border-white/[0.09] bg-[#111215] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                     >
                       <Search className="w-4 h-4 shrink-0" />
                     </button>
@@ -1315,13 +1315,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     aria-label="Quick Create"
                     aria-expanded={mobileQuickCreateOpen}
                     aria-haspopup="dialog"
-                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[40px] min-[390px]:min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
                       mobileQuickCreateOpen
-                        ? 'bg-[#E89D3C]/20 border-[#E89D3C]/55 text-[#FBBF24]'
-                        : 'border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC]'
+                        ? 'bg-[#191a1f] border-white/[0.20] text-[#f7f8f8]'
+                        : 'border-white/[0.09] bg-[#111215] text-[#f7f8f8]'
                     }`}
                   >
-                    <Plus className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                    <Plus className="w-4 h-4 text-[#f7f8f8] shrink-0" />
                   </button>
 
                   {!hideAiAgentTrigger && (
@@ -1333,8 +1333,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       aria-pressed={aiAgentOpen}
                       className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1.5 min-[430px]:px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         aiAgentOpen
-                          ? 'bg-[#E89D3C] text-[#0B0E11]'
-                          : 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
+                          ? 'bg-[#ffffff] text-[#08090a]'
+                          : 'border border-white/[0.12] bg-[#191a1f] text-[#f7f8f8]'
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -1373,12 +1373,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     aria-label="Page Guide and App Tour"
                     aria-expanded={mobileGuideOpen}
                     aria-haspopup="dialog"
-                    className={`hidden min-[430px]:inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#0B0D10] transition-colors cursor-pointer ${
+                    className={`hidden min-[430px]:inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#111215] transition-colors cursor-pointer ${
                       mobileGuideOpen
-                        ? 'border-[#E89D3C]/65 text-[#F5B153] bg-[#E89D3C]/12'
+                        ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
                         : tourStatus === 'pending'
-                          ? 'border-[#E89D3C]/40 text-[#F5B153]'
-                          : 'border-white/[0.1] text-[#A1A1AA]'
+                          ? 'border-[#7c3aed]/50 text-[#e9d5ff]'
+                          : 'border-white/[0.09] text-[#8a8f98]'
                     }`}
                   >
                     <HelpCircle className="w-4 h-4 shrink-0" />
@@ -1395,10 +1395,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       aria-label="Account and Cloud Sync"
                       aria-expanded={accountMenuOpen}
                       aria-haspopup="menu"
-                      className={`relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#0B0D10] cursor-pointer ${
+                      className={`relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#111215] cursor-pointer ${
                         accountMenuOpen
-                          ? 'border-white/[0.28] text-[#F8FAFC]'
-                          : 'border-white/[0.1] text-[#D4D4D8]'
+                          ? 'border-white/[0.22] text-[#f7f8f8] bg-[#191a1f]'
+                          : 'border-white/[0.09] text-[#d0d6e0]'
                       }`}
                     >
                       {userEmail || creatorDisplayName ? (
@@ -1408,12 +1408,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       )}
                       <span
                         aria-hidden="true"
-                        className={`absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-[#0B0D10] ${
+                        className={`absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-[#111215] ${
                           pendingCloudSyncCount > 0
-                            ? 'bg-[#F59E0B]'
+                            ? 'bg-[#7c3aed]'
                             : cloudSynced
-                              ? 'bg-emerald-400'
-                              : 'bg-zinc-500'
+                              ? 'bg-[#22c55e]'
+                              : 'bg-[#8a8f98]'
                         }`}
                       />
                     </button>
@@ -1422,7 +1422,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <div
                         role="menu"
                         data-testid="mobile-account-popover"
-                        className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl bg-[#10141A]/98 md:bg-[#111419]/95 md:backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-3 text-left"
+                        className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl bg-[#111215]/98 md:backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-3 text-left"
                       >
                         {renderAccountPopoverContent()}
                         <div className="min-[430px]:hidden mt-2 pt-2 border-t border-white/[0.08]">
@@ -1432,9 +1432,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                               setAccountMenuOpen(false);
                               setMobileGuideOpen(true);
                             }}
-                            className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center gap-2 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] hover:bg-white/[0.05] cursor-pointer"
+                            className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center gap-2 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:bg-[#191a1f] cursor-pointer"
                           >
-                            <HelpCircle className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                            <HelpCircle className="w-4 h-4 text-[#d0d6e0] shrink-0" />
                             <span>Page Guide &amp; App Tour</span>
                           </button>
                         </div>
@@ -1463,8 +1463,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         onClick={() => onSelectSubTab(activeSection, tab.id)}
                         className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
-                            : 'bg-[#0B0E11] border-white/[0.08] text-[#A1A1AA]'
+                            ? 'bg-[#191a1f] border-white/[0.16] text-[#f7f8f8] font-semibold'
+                            : 'bg-[#111215] border-white/[0.08] text-[#8a8f98]'
                         }`}
                       >
                         {tab.label}
@@ -1565,10 +1565,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       <nav
         aria-label="Mobile workspace navigation"
         data-testid="workspace-mobile-bottom-nav"
-        className={`md:hidden fixed bottom-0 inset-x-0 ${LAYER_CLASS.APP_CHROME} bg-[#0E1217]/98 border-t border-white/[0.08]`}
+        className={`md:hidden fixed bottom-0 inset-x-0 ${LAYER_CLASS.APP_CHROME} bg-[#08090a]/92 backdrop-blur-md border-t border-white/[0.08]`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="grid grid-cols-5 items-center min-h-[56px] px-1">
+        <div className="grid grid-cols-5 items-center min-h-[56px] px-1 gap-0.5">
           {PRIMARY_STEPS.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -1589,8 +1589,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     onSelectSection(item.id);
                   }
                 }}
-                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
-                  isActive ? 'text-[#E89D3C]' : 'text-[#94A3B8]'
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#191a1f] border-white/[0.12] text-[#f7f8f8]'
+                    : 'border-transparent text-[#8a8f98]'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -1614,10 +1616,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               setAccountMenuOpen(false);
               setMobileHubOpen((open) => !open);
             }}
-            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
               mobileHubOpen || isSecondaryHubActive
-                ? 'text-[#E89D3C]'
-                : 'text-[#94A3B8]'
+                ? 'bg-[#191a1f] border-white/[0.12] text-[#f7f8f8]'
+                : 'border-transparent text-[#8a8f98]'
             }`}
           >
             <LayoutGrid className="w-5 h-5" />
@@ -1627,7 +1629,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             {isSecondaryHubActive && !mobileHubOpen && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1/2 translate-x-3 w-1.5 h-1.5 rounded-full bg-[#E89D3C]"
+                className="absolute top-1.5 right-1/2 translate-x-3 w-1.5 h-1.5 rounded-full bg-[#7c3aed]"
               />
             )}
           </button>

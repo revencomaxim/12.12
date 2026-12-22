@@ -1195,7 +1195,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
       className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 md:pt-16 pb-24 md:pb-10 space-y-3.5 overflow-x-clip"
     >
       {/* Top Studio Control Header */}
-      <header className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <header className="bg-[#111215] border border-white/[0.09] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-2 pr-1">
             {onOpenCarouselStudio && (
@@ -1203,14 +1203,14 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 type="button"
                 data-testid="vs-open-carousels-btn"
                 onClick={onOpenCarouselStudio}
-                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0A0E13] hover:bg-[#151E28] border border-white/[0.08] text-[11px] font-medium text-[#94A3B8] hover:text-[#F5F7FA] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-[11px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
                 title="Back to Carousel Studio"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Carousels</span>
               </button>
             )}
-            <h1 className="text-sm font-bold tracking-tight text-[#F5F7FA] whitespace-nowrap">
+            <h1 className="text-sm font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">
               Visual Studio
             </h1>
           </div>
@@ -1219,7 +1219,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           <div
             role="group"
             aria-label="Canvas aspect ratio"
-            className="inline-flex items-center rounded-lg bg-[#0A0E13] border border-white/[0.08] p-0.5"
+            className="inline-flex items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5"
           >
             {(['9:16', '4:5'] as const).map((ratio) => (
               <button
@@ -1229,10 +1229,10 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 onClick={() =>
                   commitProject((prev) => ({ ...prev, aspectRatio: ratio }))
                 }
-                className={`min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   project.aspectRatio === ratio
-                    ? 'bg-[#1D2734] text-[#F5F7FA] border border-[#E89D3C]/50'
-                    : 'text-[#899AA9] hover:text-[#E2E8F0] border border-transparent'
+                    ? 'bg-[#191a1f] text-[#f7f8f8] border border-white/[0.16]'
+                    : 'text-[#8a8f98] hover:text-[#d0d6e0] border border-transparent'
                 }`}
               >
                 {ratio === '9:16' ? '9:16 Story' : '4:5 Post'}
@@ -1248,7 +1248,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Undo (Cmd/Ctrl+Z)"
               disabled={historyPast.length === 0}
               onClick={handleUndo}
-              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] disabled:opacity-35 cursor-pointer"
             >
               <Undo2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
@@ -1258,7 +1258,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Redo (Cmd/Ctrl+Shift+Z)"
               disabled={historyFuture.length === 0}
               onClick={handleRedo}
-              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] disabled:opacity-35 cursor-pointer"
             >
               <Redo2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
@@ -1271,10 +1271,10 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               onPointerUp={() => setCompareOriginal(false)}
               onPointerLeave={() => setCompareOriginal(false)}
               onPointerCancel={() => setCompareOriginal(false)}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-0 px-2.5 md:px-2 py-1.5 rounded-lg border text-xs md:text-[11px] font-medium cursor-pointer select-none whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-2.5 md:px-2 py-1.5 rounded-lg border text-xs md:text-[11px] font-medium cursor-pointer select-none whitespace-nowrap ${
                 compareOriginal
-                  ? 'bg-[#E89D3C] text-[#0B0E11] border-[#E89D3C]'
-                  : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
+                  ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
+                  : 'bg-[#191a1f] border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8]'
               }`}
             >
               <Eye className="w-4 h-4 md:w-3.5 md:h-3.5" />
@@ -1374,7 +1374,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-export-png-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('png')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-0 px-3.5 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F3AE52] text-[#0B0E11] text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isExporting ? (
               <Loader2 className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
@@ -1391,7 +1391,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             data-testid="vs-export-jpg-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('jpeg')}
-            className="hidden md:inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-[#0A0E13] hover:bg-[#161F2A] border border-white/[0.08] text-[11px] font-mono text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-[11px] font-mono text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer disabled:opacity-50"
           >
             JPG
           </button>
@@ -1401,9 +1401,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             aria-label="Export and Actions"
             data-testid="vs-mobile-actions-btn"
             onClick={() => setMobileActionsSheetOpen(true)}
-            className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-lg bg-[#131B24] border border-white/[0.12] text-xs font-semibold text-[#E2E8F0] cursor-pointer whitespace-nowrap"
+            className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#191a1f] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap"
           >
-            <MoreHorizontal className="w-4 h-4 text-[#E89D3C]" />
+            <MoreHorizontal className="w-4 h-4 text-[#d0d6e0]" />
             <span>Actions</span>
           </button>
         </div>
@@ -1518,7 +1518,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDropFile}
-            className="relative w-full rounded-xl bg-[#090C10] border border-white/[0.08] p-3 sm:p-5 flex flex-col items-center justify-center min-h-[430px] lg:min-h-[620px]"
+            className="relative w-full rounded-xl bg-[#08090a] border border-white/[0.09] p-3 sm:p-5 flex flex-col items-center justify-center min-h-[430px] lg:min-h-[620px]"
           >
             {/* Interactive Preview Canvas */}
             <div
@@ -1583,11 +1583,11 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           {/* Multi-Slide Storyboard Deck Strip */}
           <section
             data-testid="vs-slide-deck-strip"
-            className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2"
+            className="bg-[#111215] border border-white/[0.09] rounded-xl px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2"
           >
             <div className="flex items-center gap-1.5 pr-2 border-r border-white/[0.08] shrink-0">
-              <LayoutGrid className="w-3.5 h-3.5 text-[#E89D3C]" />
-              <span className="text-[11px] font-mono tabular-nums uppercase tracking-wider text-[#90A2B2]">
+              <LayoutGrid className="w-3.5 h-3.5 text-[#8a8f98]" />
+              <span className="text-[11px] font-mono tabular-nums uppercase tracking-wider text-[#8a8f98]">
                 Deck ({project.slides.length})
               </span>
             </div>
@@ -1605,8 +1605,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                     key={slide.id}
                     className={`group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border shrink-0 transition-colors max-w-[196px] ${
                       isActive
-                        ? 'bg-[#1B2532] border-[#E89D3C]/80 text-[#F8FAFC]'
-                        : 'bg-[#0C1016] border-white/[0.08] text-[#94A4B4] hover:text-[#E2E8F0] hover:border-white/[0.16]'
+                        ? 'bg-[#191a1f] border-[#7c3aed]/60 text-[#f7f8f8]'
+                        : 'bg-[#08090a] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.16]'
                     }`}
                   >
                     <button
@@ -1620,7 +1620,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                     >
                       <span
                         className={`text-[10px] font-mono tabular-nums font-bold shrink-0 ${
-                          isActive ? 'text-[#E89D3C]' : 'text-[#64748B]'
+                          isActive ? 'text-[#c4b5fd]' : 'text-[#8a8f98]'
                         }`}
                       >
                         {String(idx + 1).padStart(2, '0')}
@@ -1689,7 +1689,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 type="button"
                 data-testid="vs-add-slide-btn"
                 onClick={handleAddSlide}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/45 text-xs font-semibold text-[#F5D29A] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Slide</span>

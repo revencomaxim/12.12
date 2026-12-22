@@ -777,11 +777,11 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                     onDrop={(e) => handleDropToStage(e, stageMeta.id)}
                     className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all border ${
                       isDropHovered
-                        ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#F59E0B] scale-[1.03] shadow-[0_0_24px_rgba(245,158,11,0.25)] font-semibold'
+                        ? 'border-[#7c3aed] bg-[#7c3aed]/20 text-[#c4b5fd] scale-[1.03] font-semibold'
                         : isActive
-                          ? 'border-amber-500/60 bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                          ? 'border-[#ffffff] bg-[#ffffff] text-[#08090a] font-semibold'
                           : isValidDropTarget
-                            ? 'border-dashed border-amber-500/45 bg-amber-500/[0.07] text-[#F8FAFC]'
+                            ? 'border-dashed border-[#7c3aed]/50 bg-[#7c3aed]/[0.08] text-[#f7f8f8]'
                             : 'border-transparent bg-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.04]'
                     }`}
                   >
@@ -828,8 +828,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   onDrop={(e) => handleDropToStage(e, prevStage.id)}
                   className={`w-full rounded-2xl border p-3.5 flex flex-col justify-between text-left cursor-pointer transition-all ${
                     dragOverTarget === prevStage.id
-                      ? 'border-[#F59E0B] bg-[#F59E0B]/15 scale-[1.02] shadow-[0_0_24px_rgba(245,158,11,0.22)]'
-                      : 'border-white/[0.07] bg-[#111419]/55 hover:bg-[#111419]/90 hover:border-amber-500/35'
+                      ? 'border-[#7c3aed] bg-[#7c3aed]/15 scale-[1.02]'
+                      : 'border-white/[0.09] bg-[#111215]/70 hover:bg-[#191a1f] hover:border-white/[0.16]'
                   }`}
                 >
                   <div className="pointer-events-none space-y-2 min-w-0 w-full">
@@ -971,8 +971,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   onDrop={(e) => handleDropToStage(e, nextStage.id)}
                   className={`w-full rounded-2xl border p-3.5 flex flex-col justify-between text-left cursor-pointer transition-all ${
                     dragOverTarget === nextStage.id
-                      ? 'border-[#F59E0B] bg-[#F59E0B]/15 scale-[1.02] shadow-[0_0_24px_rgba(245,158,11,0.22)]'
-                      : 'border-white/[0.07] bg-[#111419]/55 hover:bg-[#111419]/90 hover:border-amber-500/35'
+                      ? 'border-[#7c3aed] bg-[#7c3aed]/15 scale-[1.02]'
+                      : 'border-white/[0.09] bg-[#111215]/70 hover:bg-[#191a1f] hover:border-white/[0.16]'
                   }`}
                 >
                   <div className="pointer-events-none space-y-2 min-w-0 w-full">
@@ -1025,8 +1025,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               onDrop={(e) => handleDropToStage(e, prevStage.id)}
               className={`hidden md:flex fixed left-36 top-1/2 -translate-y-1/2 z-40 w-36 h-48 rounded-2xl border-2 border-dashed flex-col items-center justify-center gap-2 p-3 text-center transition-all backdrop-blur-md ${
                 dragOverTarget === prevStage.id
-                  ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B] scale-[1.03] shadow-[0_0_24px_rgba(245,158,11,0.25)]'
-                  : 'border-amber-500/45 bg-[#0B0D10]/90 text-[#F8FAFC] shadow-2xl'
+                  ? 'border-[#7c3aed] bg-[#7c3aed]/15 text-[#c4b5fd] scale-[1.03]'
+                  : 'border-[#7c3aed]/45 bg-[#08090a]/90 text-[#f7f8f8] shadow-2xl'
               }`}
             >
               <ArrowLeft className="pointer-events-none w-5 h-5 text-amber-400" />
@@ -1047,8 +1047,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               onDrop={(e) => handleDropToStage(e, nextStage.id)}
               className={`hidden md:flex fixed right-5 top-1/2 -translate-y-1/2 z-40 w-36 h-48 rounded-2xl border-2 border-dashed flex-col items-center justify-center gap-2 p-3 text-center transition-all backdrop-blur-md ${
                 dragOverTarget === nextStage.id
-                  ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B] scale-[1.03] shadow-[0_0_24px_rgba(245,158,11,0.25)]'
-                  : 'border-amber-500/45 bg-[#0B0D10]/90 text-[#F8FAFC] shadow-2xl'
+                  ? 'border-[#7c3aed] bg-[#7c3aed]/15 text-[#c4b5fd] scale-[1.03]'
+                  : 'border-[#7c3aed]/45 bg-[#08090a]/90 text-[#f7f8f8] shadow-2xl'
               }`}
             >
               <ArrowRight className="pointer-events-none w-5 h-5 text-amber-400" />
@@ -1084,10 +1084,10 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 onDrop={(e) => handleDropToStage(e, stageMeta.id)}
                 className={`rounded-2xl border p-3 flex flex-col gap-2.5 min-h-[260px] transition-all ${
                   isHovered
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/[0.08] shadow-[0_0_20px_rgba(245,158,11,0.18)]'
+                    ? 'border-[#7c3aed] bg-[#7c3aed]/[0.08]'
                     : isValidTarget
-                      ? 'border-dashed border-amber-500/35 bg-[#111419]'
-                      : 'border-white/[0.08] bg-[#111419]'
+                      ? 'border-dashed border-[#7c3aed]/40 bg-[#111215]'
+                      : 'border-white/[0.09] bg-[#111215]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">

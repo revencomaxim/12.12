@@ -365,7 +365,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
         aria-modal="true"
         aria-label="Radar Filters"
         style={{
-          backgroundColor: `rgba(11, 14, 17, ${(0.78 * backdropAlpha).toFixed(3)})`,
+          backgroundColor: `rgba(8, 9, 10, ${(0.8 * backdropAlpha).toFixed(3)})`,
           transition: isDragging ? 'none' : 'background-color 180ms ease-out',
         }}
         className="fixed inset-0 flex items-end md:items-center justify-center backdrop-blur-sm pt-[max(env(safe-area-inset-top),16px)] md:p-4"
@@ -382,7 +382,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                 }
               : undefined
           }
-          className={`w-full md:max-w-2xl max-h-[82dvh] md:max-h-[86dvh] flex flex-col rounded-t-3xl md:rounded-2xl border border-[#222B35] bg-[#13181E] text-[#F3F5F7] shadow-[0_-16px_48px_rgba(0,0,0,0.72)] md:shadow-[0_24px_60px_rgba(0,0,0,0.65)] overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`w-full md:max-w-2xl max-h-[82dvh] md:max-h-[86dvh] flex flex-col rounded-t-3xl md:rounded-2xl border border-white/[0.1] bg-[#111215] text-[#f7f8f8] shadow-[0_-16px_48px_rgba(0,0,0,0.72)] md:shadow-[0_24px_60px_rgba(0,0,0,0.65)] overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isEntered
               ? 'translate-y-0 opacity-100 md:scale-100'
               : 'translate-y-full md:translate-y-4 opacity-0 md:scale-[0.98]'
@@ -394,22 +394,22 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             onTouchStart={(e) => handleTouchStart(e, true)}
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
-            className="shrink-0 border-b border-[#222B35] touch-none select-none"
+            className="shrink-0 border-b border-white/[0.09] touch-none select-none"
           >
             <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
-              <span className="w-10 h-1.5 rounded-full bg-white/25" />
+              <span className="w-10 h-1.5 rounded-full bg-white/20" />
             </div>
 
             <div className="flex items-center justify-between gap-2 px-5 py-2.5 md:py-3.5">
               <div className="flex items-center gap-2 min-w-0">
-                <SlidersHorizontal className="w-4 h-4 text-[#E89D3C] shrink-0" />
-                <h3 className="font-title text-[15px] font-semibold text-[#F3F5F7] whitespace-nowrap">
+                <SlidersHorizontal className="w-4 h-4 text-[#d0d6e0] shrink-0" />
+                <h3 className="font-title text-[15px] font-semibold tracking-[-0.02em] text-[#f7f8f8] whitespace-nowrap">
                   Radar Filters
                 </h3>
                 {draftActiveCount > 0 && (
                   <span
                     data-testid="videoradar-sheet-active-count"
-                    className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#E89D3C] text-[#0B0E11] tabular-nums leading-none"
+                    className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#ffffff] text-[#08090a] tabular-nums leading-none"
                   >
                     {draftActiveCount}
                   </span>
@@ -422,7 +422,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     type="button"
                     data-testid="videoradar-sheet-header-reset-btn"
                     onClick={handleResetDraftToDefaults}
-                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[36px] px-2.5 rounded-[8px] text-[11px] font-semibold text-[#E89D3C] hover:bg-[#E89D3C]/10 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[36px] px-2.5 rounded-[8px] text-[11px] font-semibold text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer whitespace-nowrap"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Reset Filters</span>
@@ -433,7 +433,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   data-testid="videoradar-filters-close-btn"
                   onClick={dismissWithAnimation}
                   aria-label="Close filters"
-                  className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
+                  className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl text-[#8a8f98] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -453,16 +453,16 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             {/* Active Creator DNA Niche & Language Auto-Filter Status */}
             <div
               data-testid="videoradar-sheet-context-banner"
-              className="rounded-xl border border-[#222B35] bg-[#0B0E11] px-3.5 py-2.5 flex flex-col gap-2 min-w-0"
+              className="rounded-xl border border-white/[0.09] bg-[#08090a] px-3.5 py-2.5 flex flex-col gap-2 min-w-0"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6] shrink-0">
+                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
+                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8a8f98] shrink-0">
                   DNA Niche
                 </span>
                 <span
                   data-testid="videoradar-sheet-dna-niche-badge"
-                  className="font-body text-[12px] font-semibold text-[#F3F5F7] truncate min-w-0"
+                  className="font-body text-[12px] font-semibold text-[#f7f8f8] truncate min-w-0"
                 >
                   {activeDnaNicheSubtitle ||
                     draft.activeNicheLabel ||
@@ -470,11 +470,11 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     'DNA-tailored creators & fresh breakout videos'}
                 </span>
               </div>
-              <div className="flex items-center gap-2 min-w-0 pt-1.5 border-t border-white/[0.06]">
-                <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+              <div className="flex items-center gap-2 min-w-0 pt-1.5 border-t border-white/[0.08]">
+                <Globe className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
                 <span
                   data-testid="videoradar-sheet-language-badge"
-                  className="font-mono text-[11px] text-[#CBE7EC] truncate min-w-0"
+                  className="font-mono text-[11px] text-[#d0d6e0] truncate min-w-0"
                 >
                   Language: {effectiveTargetLanguage} (Auto-Filtered)
                 </span>
@@ -484,13 +484,13 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             {/* 1. Radar Scope (My Niche | Adjacent Craft) */}
             {activeTab === 'all' && (
               <div>
-                <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
+                <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-2">
                   RADAR SCOPE
                 </span>
                 <div
                   role="tablist"
                   aria-label="Radar Scope"
-                  className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0E11] border border-[#222B35]"
+                  className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#08090a] border border-white/[0.09]"
                 >
                   {RADAR_SCOPE_OPTIONS.map((opt) => {
                     const isSelected = draft.radarScope === opt.id;
@@ -504,8 +504,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                         onClick={() => setDraft((prev) => ({ ...prev, radarScope: opt.id }))}
                         className={`min-h-[44px] md:min-h-[40px] px-3 py-1.5 rounded-[9px] font-body text-[12px] font-semibold transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#123138] border border-[#E89D3C]/60 text-[#F8FAFC]'
-                            : 'border border-transparent text-[#8D99A6] hover:text-[#F3F5F7]'
+                            ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                            : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                         }`}
                       >
                         {opt.label}
@@ -519,15 +519,15 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             {/* 2. Video Format Chips (All Formats + All 11 Formats) */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                  <Film className="w-3.5 h-3.5 text-[#E89D3C]" />
+                <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98]">
+                  <Film className="w-3.5 h-3.5 text-[#8a8f98]" />
                   <span>VIDEO FORMAT</span>
                 </span>
                 {draft.selectedFormat !== 'all' && (
                   <button
                     type="button"
                     onClick={() => handleSelectFormat('all')}
-                    className="inline-flex items-center min-h-[44px] md:min-h-0 px-2 text-[11px] font-medium text-[#E89D3C] hover:underline cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] md:min-h-0 px-2 text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:underline cursor-pointer"
                   >
                     Clear format
                   </button>
@@ -546,8 +546,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   onClick={() => handleSelectFormat('all')}
                   className={`min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[8px] border font-body text-[12px] font-medium transition-colors cursor-pointer ${
                     draft.selectedFormat === 'all'
-                      ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
-                      : 'bg-[#0B0E11] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7]'
+                      ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                      : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                   }`}
                 >
                   All Formats
@@ -563,8 +563,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       onClick={() => handleSelectFormat(fmt.id)}
                       className={`min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[8px] border font-body text-[12px] font-medium transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
-                          : 'bg-[#0B0E11] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7]'
+                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                          : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                       }`}
                     >
                       {fmt.shortLabel}
@@ -578,12 +578,12 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             {tasteSignalCount > 0 && (
               <div
                 data-testid="videoradar-sheet-taste-section"
-                className="rounded-xl border border-[#1D4D57]/80 bg-[#0F2429]/75 p-3.5 space-y-2.5"
+                className="rounded-xl border border-white/[0.09] bg-[#191a1f] p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#123138] border border-[#1D4D57] font-mono text-[11px] font-medium text-[#F3F5F7] shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#111215] border border-white/[0.12] font-mono text-[11px] font-medium text-[#f7f8f8] shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]" />
                       <span>Feed Memory · {tasteSignalCount}</span>
                     </span>
                   </div>
@@ -592,7 +592,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     data-testid="videoradar-sheet-reset-taste-btn"
                     disabled={isResettingTaste}
                     onClick={() => void onResetTaste()}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 rounded-[8px] border border-white/[0.14] bg-[#111215] hover:border-white/[0.26] text-[#d0d6e0] hover:text-[#f7f8f8] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 shrink-0"
                   >
                     {isResettingTaste ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -605,13 +605,13 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
 
                 {tasteSummary.topFormats.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mr-1">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8a8f98] mr-1">
                       Formats:
                     </span>
                     {tasteSummary.topFormats.map((fmt) => (
                       <span
                         key={fmt}
-                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#13181E] border border-[#2A3542] font-mono text-[10px] text-[#F3F5F7]"
+                        className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#111215] border border-white/[0.1] font-mono text-[10px] text-[#f7f8f8]"
                       >
                         {getVideoRadarFormatMeta(fmt)?.shortLabel || fmt}
                       </span>
@@ -621,7 +621,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
 
                 {(tasteSummary.topAngles.length > 0 || tasteSummary.topClusters.length > 0) && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mr-1">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8a8f98] mr-1">
                       Angles:
                     </span>
                     {[...tasteSummary.topAngles, ...tasteSummary.topClusters]
@@ -630,7 +630,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       .map((item) => (
                         <span
                           key={item}
-                          className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#123138]/90 border border-[#1D4D57] font-mono text-[10px] text-[#CBE7EC]"
+                          className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#111215] border border-white/[0.1] font-mono text-[10px] text-[#d0d6e0]"
                         >
                           {item}
                         </span>
@@ -642,7 +642,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
 
             {/* 4. Minimum Views Threshold */}
             <div>
-              <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
+              <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-2">
                 MINIMUM VIEWS
               </span>
               <div
@@ -662,8 +662,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       onClick={() => setDraft((prev) => ({ ...prev, minViews: pill.value }))}
                       className={`min-h-[44px] md:min-h-[38px] py-2 rounded-[7px] border font-mono text-[12px] font-medium tabular-nums transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                          : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
+                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                          : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                       }`}
                     >
                       {pill.label}
@@ -676,7 +676,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             {/* 5. Sort Order + Immediate Mix / Fresh Batch Actions */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
+                <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98]">
                   SORT ORDER
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -687,9 +687,9 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       onClose();
                       onShuffleFreshMix();
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 py-1 rounded-md bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[11px] font-medium text-[#F3F5F7] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 py-1 rounded-md bg-[#191a1f] border border-white/[0.1] hover:border-white/[0.22] text-[11px] font-medium text-[#f7f8f8] cursor-pointer"
                   >
-                    <Shuffle className="w-3 h-3 text-[#E89D3C]" />
+                    <Shuffle className="w-3 h-3 text-[#d0d6e0]" />
                     <span>Shuffle Mix</span>
                   </button>
                   {activeTab !== 'vault' && (
@@ -701,12 +701,12 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                         onClose();
                         void onBatchNewVideos();
                       }}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 py-1 rounded-md bg-[#0B0E11] border border-[#E89D3C]/45 hover:bg-[#E89D3C]/12 text-[11px] font-semibold text-[#FDE3C2] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 py-1 rounded-md bg-[#191a1f] border border-white/[0.14] hover:border-white/[0.26] text-[11px] font-semibold text-[#f7f8f8] disabled:opacity-50 cursor-pointer"
                     >
                       {isBatchingMore ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
                       ) : (
-                        <RefreshCw className="w-3 h-3 text-[#E89D3C]" />
+                        <RefreshCw className="w-3 h-3 text-[#d0d6e0]" />
                       )}
                       <span>Batch New</span>
                     </button>
@@ -730,12 +730,12 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       onClick={() => setDraft((prev) => ({ ...prev, sortBy: opt.value }))}
                       className={`inline-flex items-center gap-1 min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                          : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
+                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                          : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                       }`}
                     >
                       {opt.value === 'fresh_mix' && (
-                        <Sparkles className="w-3 h-3 text-[#E89D3C]" />
+                        <Sparkles className={`w-3 h-3 ${isSelected ? 'text-[#08090a]' : 'text-[#8a8f98]'}`} />
                       )}
                       <span>{opt.label}</span>
                     </button>
@@ -747,7 +747,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                 typeof unseenRemaining === 'number' && (
                   <p
                     data-testid="videoradar-unseen-badge"
-                    className="mt-1.5 font-mono text-[11px] text-[#38B27A] tabular-nums"
+                    className="mt-1.5 font-mono text-[11px] text-[#22c55e] tabular-nums"
                   >
                     {unseenRemaining} unseen videos ready in your library
                   </p>
@@ -757,7 +757,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             {/* 6. Topic / Niche Selector */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
+                <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98]">
                   TOPIC / NICHE
                 </span>
                 <button
@@ -767,7 +767,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     onClose();
                     onOpenNewTopicModal();
                   }}
-                  className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 py-1 rounded-md bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[11px] font-medium text-[#E89D3C] cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 py-1 rounded-md bg-[#191a1f] border border-white/[0.1] hover:border-white/[0.22] text-[11px] font-medium text-[#f7f8f8] cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>New Topic</span>
@@ -785,14 +785,14 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   }
                   className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
                     !draft.activeNicheLabel.trim()
-                      ? 'bg-[#123138] border-[#1D4D57] text-[#F3F5F7]'
-                      : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
+                      ? 'bg-[#191a1f] border-white/[0.2] text-[#f7f8f8]'
+                      : 'bg-[#08090a] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
                 >
                   <History className="w-3 h-3" />
                   <span>All Library Niches</span>
                   {!draft.activeNicheLabel.trim() && (
-                    <Check className="w-3 h-3 text-[#38B27A]" />
+                    <Check className="w-3 h-3 text-[#22c55e]" />
                   )}
                 </button>
 
@@ -804,8 +804,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       key={topic.key}
                       className={`inline-flex items-center gap-1 rounded-[7px] border px-2.5 py-1 text-[12px] ${
                         isSelected
-                          ? 'bg-[#123138] border-[#1D4D57] text-[#F3F5F7]'
-                          : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6]'
+                          ? 'bg-[#191a1f] border-white/[0.2] text-[#f7f8f8]'
+                          : 'bg-[#08090a] border-white/[0.09] text-[#8a8f98]'
                       }`}
                     >
                       <button
@@ -813,17 +813,17 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                         onClick={() =>
                           setDraft((prev) => ({ ...prev, activeNicheLabel: topic.label }))
                         }
-                        className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[#F3F5F7] cursor-pointer truncate max-w-[160px]"
+                        className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[#f7f8f8] cursor-pointer truncate max-w-[160px]"
                       >
                         {topic.label}
                       </button>
-                      <span className="font-mono text-[10px] text-[#8D99A6]">{topic.batches}b</span>
+                      <span className="font-mono text-[10px] text-[#8a8f98]">{topic.batches}b</span>
                       {!isPrimary && (
                         <button
                           type="button"
                           onClick={() => void onSetPrimaryNiche(topic.label)}
                           title="Set as primary niche"
-                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2 md:px-1 py-0.5 rounded bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[10px] md:text-[9px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2 md:px-1 py-0.5 rounded bg-[#111215] border border-white/[0.1] hover:border-white/[0.24] text-[10px] md:text-[9px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                         >
                           Primary
                         </button>
@@ -837,7 +837,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                           }
                         }}
                         aria-label={`Remove ${topic.label}`}
-                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1 md:p-0.5 text-[#8D99A6] hover:text-[#E04F4F] cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1 md:p-0.5 text-[#8a8f98] hover:text-[#ef4444] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                       </button>
@@ -849,7 +849,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
 
             {/* 7. Search Scope */}
             <div>
-              <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
+              <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-2">
                 SEARCH SCOPE
               </span>
               <div
@@ -868,8 +868,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       onClick={() => setDraft((prev) => ({ ...prev, universalScope: s.id }))}
                       className={`min-h-[44px] md:min-h-[34px] px-3 md:px-2.5 py-1.5 rounded-[7px] border font-body text-[12px] font-medium transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                          : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
+                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                          : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                       }`}
                     >
                       {s.label}
@@ -880,13 +880,13 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             </div>
 
             {/* 8. Precision Numeric & Recency Filters */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[#222B35]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-white/[0.09]">
               <div>
-                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
+                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-1.5">
                   CAPTION / TITLE KEYWORD
                 </label>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8D99A6]" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a8f98]" />
                   <input
                     type="text"
                     value={draft.keywordInput}
@@ -894,13 +894,13 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       setDraft((prev) => ({ ...prev, keywordInput: e.target.value }))
                     }
                     placeholder="Search captions & titles"
-                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-[#222B35] bg-[#0B0E11] pl-8 pr-2.5 py-2 text-base sm:text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-white/[0.1] bg-[#191a1f] pl-8 pr-2.5 py-2 text-base sm:text-[12px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
+                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-1.5">
                   POSTED WITHIN
                 </label>
                 <ObsidianSelect
@@ -922,7 +922,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
               </div>
 
               <div>
-                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
+                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-1.5">
                   OUTLIER RANGE (X)
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -935,7 +935,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       setDraft((prev) => ({ ...prev, minOutlier: e.target.value }))
                     }
                     placeholder="Min (2)"
-                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-white/[0.1] bg-[#191a1f] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                   />
                   <input
                     type="number"
@@ -946,13 +946,13 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       setDraft((prev) => ({ ...prev, maxOutlier: e.target.value }))
                     }
                     placeholder="Max"
-                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-white/[0.1] bg-[#191a1f] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
+                <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-1.5">
                   ENGAGEMENT %
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -966,7 +966,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       setDraft((prev) => ({ ...prev, minEngagement: e.target.value }))
                     }
                     placeholder="Min %"
-                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-white/[0.1] bg-[#191a1f] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                   />
                   <input
                     type="number"
@@ -978,7 +978,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       setDraft((prev) => ({ ...prev, maxEngagement: e.target.value }))
                     }
                     placeholder="Max %"
-                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                    className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-white/[0.1] bg-[#191a1f] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                   />
                 </div>
               </div>
@@ -986,8 +986,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
 
             {/* 9. Channels Filter Chips */}
             {displayedCreators.length > 0 && (
-              <div className="pt-2 border-t border-[#222B35]">
-                <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
+              <div className="pt-2 border-t border-white/[0.09]">
+                <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-2">
                   CHANNELS ({displayedCreators.length})
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -999,14 +999,16 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                         key={c.handle}
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] ${
                           selected
-                            ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                            : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6]'
+                            ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                            : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98]'
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => toggleDraftChannel(c.handle)}
-                          className="inline-flex items-center min-h-[44px] md:min-h-0 px-1 hover:text-[#F3F5F7] cursor-pointer"
+                          className={`inline-flex items-center min-h-[44px] md:min-h-0 px-1 cursor-pointer ${
+                            selected ? 'text-[#08090a]' : 'hover:text-[#f7f8f8]'
+                          }`}
                         >
                           @{c.handle}
                         </button>
@@ -1015,7 +1017,9 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                             type="button"
                             onClick={(e) => void onUntrackChannel(e, c.handle)}
                             aria-label={`Untrack @${c.handle}`}
-                            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 text-[#8D99A6] hover:text-[#E04F4F] cursor-pointer"
+                            className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 cursor-pointer ${
+                              selected ? 'text-[#08090a]/70 hover:text-[#ef4444]' : 'text-[#8a8f98] hover:text-[#ef4444]'
+                            }`}
                           >
                             <X className="w-3.5 h-3.5 md:w-2.5 md:h-2.5" />
                           </button>
@@ -1028,16 +1032,16 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             )}
 
             {/* 10. Quick Import & Maintenance Tools */}
-            <div className="pt-2 border-t border-[#222B35] flex flex-wrap items-center gap-2">
+            <div className="pt-2 border-t border-white/[0.09] flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onOpenAddUrlModal();
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 rounded-[7px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 rounded-[7px] bg-[#191a1f] border border-white/[0.1] hover:border-white/[0.22] text-[12px] font-medium text-[#f7f8f8] cursor-pointer"
               >
-                <Link2 className="w-3.5 h-3.5 text-[#E89D3C]" />
+                <Link2 className="w-3.5 h-3.5 text-[#d0d6e0]" />
                 <span>+ Add Reel URL</span>
               </button>
 
@@ -1046,10 +1050,10 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   type="button"
                   onClick={() => void onRepairMissingCovers()}
                   disabled={isRepairingCovers}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 rounded-[7px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 rounded-[7px] bg-[#191a1f] border border-white/[0.1] hover:border-white/[0.22] text-[12px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] disabled:opacity-50 cursor-pointer"
                 >
                   {isRepairingCovers ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7c3aed]" />
                   ) : (
                     <RefreshCw className="w-3.5 h-3.5" />
                   )}
@@ -1060,14 +1064,14 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
           </div>
 
           {/* Sticky Bottom Action Bar: Continue Watching (no changes) OR Reset + Apply Filters */}
-          <div className="flex items-center justify-between gap-3 px-5 py-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-[#222B35] bg-[#0B0E11]/95 shrink-0">
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-white/[0.09] bg-[#08090a]/95 shrink-0">
             {hasDraftChanges ? (
               <>
                 <button
                   type="button"
                   data-testid="videoradar-filters-reset-btn"
                   onClick={handleResetDraftToDefaults}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-[#222B35] bg-[#13181E] text-[12px] font-medium text-[#A1A1AA] hover:text-[#F3F5F7] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-white/[0.1] bg-[#191a1f] text-[12px] font-medium text-[#d0d6e0] hover:border-white/[0.2] hover:text-[#f7f8f8] cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset</span>
@@ -1076,7 +1080,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   type="button"
                   data-testid="videoradar-filters-apply-btn"
                   onClick={handlePrimaryCtaClick}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-6 py-2 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-[13px] font-semibold hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-6 py-2 rounded-xl bg-[#ffffff] text-[#08090a] text-[13px] font-semibold hover:bg-[#e7e9ee] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Apply Filters
                 </button>
@@ -1086,7 +1090,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                 type="button"
                 data-testid="videoradar-filters-continue-btn"
                 onClick={handlePrimaryCtaClick}
-                className="w-full inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-xl border border-[#222B35] bg-[#1A212B] hover:border-[#E89D3C]/50 text-[#F3F5F7] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-xl border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-[#f7f8f8] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 Continue Watching
               </button>

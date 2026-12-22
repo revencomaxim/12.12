@@ -541,7 +541,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const modalContent = (
     <div
       data-testid="ytm-auth-modal-backdrop"
-      className="fixed inset-0 z-[100] isolate flex items-center justify-center overflow-y-auto bg-[#05070B]/92 p-4 backdrop-blur-xl"
+      className="fixed inset-0 z-[100] isolate flex items-center justify-center overflow-y-auto bg-[#08090a]/88 p-4 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ytm-auth-modal-title"
@@ -551,19 +551,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
       }}
     >
-      <div className="animate-tour-card relative z-[101] my-auto w-full max-w-[430px] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111419] p-5 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.96)] sm:p-7">
-        {/* Subtle top Tungsten Amber hairline */}
+      <div className="animate-tour-card relative z-[101] my-auto w-full max-w-[430px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111215] p-5 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.92)] sm:p-7">
+        {/* Subtle top localized accent hairline */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-500/75 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#7c3aed]/45 to-transparent"
         />
 
         {/* Compact header row */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.1] bg-[#0B0D10]">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.1] bg-[#191a1f]">
               <svg
-                className="h-3.5 w-3.5 text-amber-500"
+                className="h-3.5 w-3.5 text-[#f7f8f8]"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -576,10 +576,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
                 <path d="M4 16v3a1 1 0 0 0 1 1h3" />
                 <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
+                <circle cx="12" cy="12" r="2.2" fill="#7c3aed" stroke="none" />
               </svg>
             </div>
-            <span className="text-sm font-semibold tracking-tight text-[#F8FAFC]">YouTuMax</span>
+            <span className="text-sm font-semibold tracking-tight text-[#f7f8f8]">YouTuMax</span>
           </div>
 
           <button
@@ -587,7 +587,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             data-testid="auth-modal-close-btn"
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#94A3B8] transition hover:bg-white/[0.06] hover:text-[#F8FAFC]"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8a8f98] transition hover:bg-[#191a1f] hover:text-[#f7f8f8]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -597,7 +597,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="mt-2">
           <h2
             id="ytm-auth-modal-title"
-            className="text-xl font-semibold tracking-tight text-[#F8FAFC]"
+            className="text-xl font-semibold tracking-[-0.02em] text-[#f7f8f8]"
           >
             {showReset
               ? 'Reset your password'
@@ -605,7 +605,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 ? 'Welcome back'
                 : `Start free with ${PUBLIC_FREE_STARTER_CREDITS} credits`}
           </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
             {showReset
               ? 'Enter your email to receive a password reset link.'
               : mode === 'signin'
@@ -618,13 +618,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {!showReset && hasPaidSelection && selectedPlan && (
           <div
             data-testid="auth-modal-plan-banner"
-            className="mt-4 rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200"
+            className="mt-4 rounded-xl border border-[#7c3aed]/40 bg-[#7c3aed]/[0.1] px-3.5 py-2.5 text-xs text-[#d0d6e0]"
           >
-            <div className="font-semibold text-amber-300">
+            <div className="font-semibold text-[#f7f8f8]">
               {selectedPlan.continueBadge ||
                 `Continue to ${formatPlanTierLabel(selectedPlan.tier)} — ${selectedPlan.priceLabel}`}
             </div>
-            <div className="mt-0.5 text-[11px] text-[#CBD5E1]">
+            <div className="mt-0.5 text-[11px] text-[#d0d6e0]">
               {selectedPlan.billingCycle === 'yearly' ? 'Billed yearly' : 'Billed monthly'} ·
               launches Stripe EUR checkout right after sign-in.
             </div>
@@ -636,7 +636,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="mt-5 grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#0B0D10] p-1"
+            className="mt-5 grid grid-cols-2 rounded-lg border border-white/[0.09] bg-[#08090a] p-1"
           >
             <button
               type="button"
@@ -646,8 +646,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => switchMode('signin')}
               className={`min-h-[44px] cursor-pointer rounded-md text-xs font-semibold transition ${
                 mode === 'signin'
-                  ? 'bg-amber-500 text-[#0B0D10] shadow-sm'
-                  : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                  ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8]'
+                  : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
               Sign In
@@ -660,8 +660,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => switchMode('signup')}
               className={`min-h-[44px] cursor-pointer rounded-md text-xs font-semibold transition ${
                 mode === 'signup'
-                  ? 'bg-amber-500 text-[#0B0D10] shadow-sm'
-                  : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                  ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8]'
+                  : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
               Sign Up
@@ -673,9 +673,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {guestNotice && (
           <div
             role="status"
-            className="mt-4 flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-white/[0.12] bg-[#191a1f] p-3 text-xs leading-relaxed text-[#d0d6e0]"
           >
-            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8a8f98]" aria-hidden="true" />
             <span>{guestNotice}</span>
           </div>
         )}
@@ -699,17 +699,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             />
 
             <div className="my-4 flex items-center gap-3">
-              <div className="h-px flex-1 bg-white/10" />
-              <span className="shrink-0 whitespace-nowrap text-center font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-400">
+              <div className="h-px flex-1 bg-white/[0.09]" />
+              <span className="shrink-0 whitespace-nowrap text-center font-mono text-[11px] uppercase tracking-[0.18em] text-[#8a8f98]">
                 OR EMAIL
               </span>
-              <div className="h-px flex-1 bg-white/10" />
+              <div className="h-px flex-1 bg-white/[0.09]" />
             </div>
 
             <div
               role="group"
               aria-label="Email authentication method"
-              className="mb-4 grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#0B0D10] p-1"
+              className="mb-4 grid grid-cols-2 rounded-lg border border-white/[0.09] bg-[#08090a] p-1"
             >
               <button
                 type="button"
@@ -718,8 +718,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={() => switchAuthMethod('otp')}
                 className={`min-h-[44px] cursor-pointer rounded-md px-2 text-xs font-semibold transition ${
                   authMethod === 'otp'
-                    ? 'bg-[#191a1f] text-[#F8FAFC] border border-white/[0.14]'
-                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8]'
+                    : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 Email Code (6-digit)
@@ -731,8 +731,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={() => switchAuthMethod('password')}
                 className={`min-h-[44px] cursor-pointer rounded-md px-2 text-xs font-semibold transition ${
                   authMethod === 'password'
-                    ? 'bg-[#191a1f] text-[#F8FAFC] border border-white/[0.14]'
-                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8]'
+                    : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 Email &amp; Password
@@ -747,7 +747,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {otpStep === 'email' ? (
               <form onSubmit={handleSendOtp} className="space-y-3.5" noValidate>
                 <div>
-                  <label htmlFor="ytm-auth-otp-email" className="block text-xs font-medium text-[#A1A1AA]">
+                  <label htmlFor="ytm-auth-otp-email" className="block text-xs font-medium text-[#d0d6e0]">
                     Email Address (6-digit code)
                   </label>
                   <input
@@ -759,7 +759,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#0B0D10] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
                   />
                 </div>
 
@@ -767,7 +767,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div
                     role="alert"
                     data-testid="auth-modal-error"
-                    className="rounded-xl border border-amber-500/30 bg-[#1A1310]/90 p-3 text-xs leading-relaxed text-amber-200"
+                    className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/[0.08] p-3 text-xs leading-relaxed text-[#fecaca]"
                   >
                     <p>{displayError}</p>
                   </div>
@@ -777,7 +777,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="submit"
                   data-testid="auth-modal-send-otp-btn"
                   disabled={busy || otpResendCooldownSec > 0}
-                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ffffff] py-3 text-sm font-semibold text-[#08090a] transition hover:bg-[#e7e9ee] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
@@ -793,12 +793,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </form>
             ) : (
               <form onSubmit={handleVerifyOtp} className="space-y-3.5" noValidate>
-                <div className="rounded-lg border border-white/[0.08] bg-[#0B0D10] px-3 py-2 text-xs text-[#CBD5E1]">
-                  Enter the 6-digit code sent to <strong className="text-[#F8FAFC]">{otpSentTo || email}</strong>
+                <div className="rounded-lg border border-white/[0.09] bg-[#191a1f] px-3 py-2 text-xs text-[#d0d6e0]">
+                  Enter the 6-digit code sent to <strong className="text-[#f7f8f8]">{otpSentTo || email}</strong>
                 </div>
 
                 <div>
-                  <label htmlFor="ytm-auth-otp-code" className="block text-xs font-medium text-[#A1A1AA]">
+                  <label htmlFor="ytm-auth-otp-code" className="block text-xs font-medium text-[#d0d6e0]">
                     6-Digit Verification Code
                   </label>
                   <input
@@ -813,7 +813,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="123456"
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#0B0D10] px-3.5 py-2.5 text-center font-mono text-base tracking-[0.28em] text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#191a1f] px-3.5 py-2.5 text-center font-mono text-base tracking-[0.28em] text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
                   />
                 </div>
 
@@ -821,7 +821,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div
                     role="alert"
                     data-testid="auth-modal-error"
-                    className="rounded-xl border border-amber-500/30 bg-[#1A1310]/90 p-3 text-xs leading-relaxed text-amber-200"
+                    className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/[0.08] p-3 text-xs leading-relaxed text-[#fecaca]"
                   >
                     <p>{displayError}</p>
                   </div>
@@ -831,9 +831,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div
                     role="status"
                     data-testid="auth-modal-confirmation-notice"
-                    className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-200"
+                    className="flex items-start gap-2 rounded-xl border border-[#22c55e]/35 bg-[#22c55e]/10 p-3 text-xs leading-relaxed text-[#bbf7d0]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#22c55e]" aria-hidden="true" />
                     <span>{signupNotice}</span>
                   </div>
                 )}
@@ -842,7 +842,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="submit"
                   data-testid="auth-modal-verify-otp-btn"
                   disabled={busy || otpCode.length !== 6}
-                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ffffff] py-3 text-sm font-semibold text-[#08090a] transition hover:bg-[#e7e9ee] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
@@ -860,7 +860,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     data-testid="auth-modal-otp-resend-btn"
                     disabled={busy || otpResendCooldownSec > 0}
                     onClick={() => void handleSendOtp()}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-amber-400 hover:text-amber-300 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] disabled:opacity-50"
                   >
                     {otpResendCooldownSec > 0 ? `Resend in ${otpResendCooldownSec}s` : 'Resend code'}
                   </button>
@@ -874,7 +874,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       setLocalError(null);
                       setSignupNotice(null);
                     }}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC]"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8]"
                   >
                     Change email
                   </button>
@@ -883,10 +883,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
 
             {inAppBrowser.isInApp && (
-              <div className="space-y-2 border-t border-white/[0.08] pt-3 text-center">
+              <div className="space-y-2 border-t border-white/[0.09] pt-3 text-center">
                 <p
                   data-testid="auth-modal-inapp-google-hint"
-                  className="text-xs leading-relaxed text-[#94A3B8]"
+                  className="text-xs leading-relaxed text-[#8a8f98]"
                 >
                   Prefer Google or Apple Pay? Open in Safari or Chrome
                 </p>
@@ -894,7 +894,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   data-testid="auth-modal-toggle-password-mode"
                   onClick={() => switchAuthMethod('password')}
-                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#CBD5E1] transition hover:text-[#F8FAFC]"
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#191a1f] px-3 text-xs font-medium text-[#d0d6e0] transition hover:border-white/[0.18] hover:text-[#f7f8f8]"
                 >
                   Use password instead
                 </button>
@@ -903,14 +903,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <p
               data-testid="auth-modal-legal-consent"
-              className="text-center text-xs leading-relaxed text-[#94A3B8]"
+              className="text-center text-xs leading-relaxed text-[#8a8f98]"
             >
               By continuing, you agree to our{' '}
               <a
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
                 Terms of Service
               </a>{' '}
@@ -919,7 +919,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
                 Privacy Policy
               </a>
@@ -935,7 +935,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         >
           {mode === 'signup' && !showReset && (
             <div>
-              <label htmlFor="ytm-auth-name" className="block text-xs font-medium text-[#A1A1AA]">
+              <label htmlFor="ytm-auth-name" className="block text-xs font-medium text-[#d0d6e0]">
                 Full Name
               </label>
               <input
@@ -946,13 +946,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Alex Morgan"
-                className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#0B0D10] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="ytm-auth-email" className="block text-xs font-medium text-[#A1A1AA]">
+            <label htmlFor="ytm-auth-email" className="block text-xs font-medium text-[#d0d6e0]">
               Email Address
             </label>
             <input
@@ -964,7 +964,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#0B0D10] px-3.5 py-2.5 text-base text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
             />
           </div>
 
@@ -973,7 +973,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="ytm-auth-password"
-                  className="block text-xs font-medium text-[#A1A1AA]"
+                  className="block text-xs font-medium text-[#d0d6e0]"
                 >
                   Password
                 </label>
@@ -986,7 +986,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       setResetNotice(null);
                       onClearError?.();
                     }}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-xs font-medium text-amber-400 transition hover:text-amber-300"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-xs font-medium text-[#d0d6e0] transition hover:text-[#f7f8f8]"
                   >
                     Forgot password?
                   </button>
@@ -1001,14 +1001,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'signup' ? 'At least 6 characters' : '••••••••'}
-                  className="min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#0B0D10] py-2.5 pr-12 pl-3.5 text-base text-[#F8FAFC] placeholder-[#52525B] transition focus:border-amber-500/75 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  className="min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] py-2.5 pr-12 pl-3.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
                 />
                 <button
                   type="button"
                   data-testid="auth-modal-toggle-password"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute top-1/2 right-0 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#94A3B8] transition hover:text-[#F8FAFC]"
+                  className="absolute top-1/2 right-0 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#8a8f98] transition hover:text-[#f7f8f8]"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -1023,7 +1023,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'signup' && !showReset && turnstileSiteKey && (
             <div
               data-testid="auth-modal-turnstile-wrap"
-              className="flex min-h-[65px] items-center justify-center rounded-lg border border-white/[0.08] bg-[#0B0D10] p-2"
+              className="flex min-h-[65px] items-center justify-center rounded-lg border border-white/[0.09] bg-[#08090a] p-2"
             >
               <div ref={turnstileContainerRef} />
             </div>
@@ -1034,14 +1034,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div
               role="alert"
               data-testid="auth-modal-error"
-              className="space-y-2 rounded-xl border border-amber-500/30 bg-[#1A1310]/90 p-3 text-xs leading-relaxed text-amber-200"
+              className="space-y-2 rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/[0.08] p-3 text-xs leading-relaxed text-[#fecaca]"
             >
               <p>{displayError}</p>
               {showRateLimitSignInHint && (
                 <button
                   type="button"
                   onClick={() => switchMode('signin')}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-cyan-300 underline hover:text-cyan-200"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-[#f7f8f8] underline hover:text-[#d0d6e0]"
                 >
                   Already have an account? Switch to Sign In
                 </button>
@@ -1051,7 +1051,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   href={resolvedStandaloneUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.14] bg-[#191a1f] px-3 py-2 text-xs font-semibold text-[#f7f8f8] transition hover:border-white/[0.24]"
                 >
                   <span>Open Google Sign-In in New Tab</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1064,7 +1064,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClick={() => {
                     void handleGoogleAuthClick(onGoogleSignInRedirect);
                   }}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-amber-400 underline hover:text-amber-300 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-[#f7f8f8] underline hover:text-[#d0d6e0] disabled:opacity-50"
                 >
                   Sign in in this tab (no popup)
                 </button>
@@ -1077,11 +1077,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div
               role="status"
               data-testid="auth-modal-confirmation-notice"
-              className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-200"
+              className="space-y-2 rounded-xl border border-[#22c55e]/35 bg-[#22c55e]/10 p-3 text-xs leading-relaxed text-[#bbf7d0]"
             >
               <div className="flex items-start gap-2">
                 <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#22c55e]"
                   aria-hidden="true"
                 />
                 <span>{resetNotice || signupNotice}</span>
@@ -1090,7 +1090,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => switchMode('signin')}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center pl-6 font-semibold text-emerald-300 underline hover:text-emerald-200"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center pl-6 font-semibold text-[#bbf7d0] underline hover:text-white"
                 >
                   Confirmed your email? Switch to Sign In
                 </button>
@@ -1102,7 +1102,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="submit"
             data-testid="auth-modal-submit-btn"
             disabled={submitDisabled}
-            className="mt-1 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)] transition hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-1 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ffffff] py-3 text-sm font-semibold text-[#08090a] transition hover:bg-[#e7e9ee] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? (
               <>
@@ -1136,14 +1136,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'signup' && !showReset && (
             <p
               data-testid="auth-modal-legal-consent"
-              className="text-center text-xs leading-relaxed text-[#94A3B8]"
+              className="text-center text-xs leading-relaxed text-[#8a8f98]"
             >
               By creating an account, you agree to our{' '}
               <a
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
                 Terms of Service
               </a>{' '}
@@ -1152,7 +1152,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#E2E8F0] underline underline-offset-4 transition hover:text-amber-400"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
                 Privacy Policy
               </a>
@@ -1165,7 +1165,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="button"
               data-testid="auth-modal-toggle-password-mode"
               onClick={() => switchAuthMethod('otp')}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-amber-400 transition hover:text-amber-300"
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-[#d0d6e0] transition hover:text-[#f7f8f8]"
             >
               Use 6-digit email code instead
             </button>
@@ -1179,7 +1179,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setLocalError(null);
                 setResetNotice(null);
               }}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-[#A1A1AA] transition hover:text-[#F8FAFC]"
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-[#8a8f98] transition hover:text-[#f7f8f8]"
             >
               Back to Sign In
             </button>

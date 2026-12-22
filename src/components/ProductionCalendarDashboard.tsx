@@ -84,21 +84,21 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
           data-testid="production-tracker-pill-toggle"
           aria-expanded={false}
           onClick={() => setIsExpanded(true)}
-          className="w-full flex items-center justify-between gap-2 min-h-[44px] md:min-h-[36px] px-3.5 py-2 rounded-xl bg-[#0D1418] hover:bg-[#111B21] border border-white/[0.08] hover:border-[#E89D3C]/40 transition-colors cursor-pointer text-left min-w-0"
+          className="w-full flex items-center justify-between gap-2 min-h-[44px] md:min-h-[36px] px-3.5 py-2 rounded-xl bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] transition-colors cursor-pointer text-left min-w-0"
         >
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-            <Target className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-xs tabular-nums text-[#E2EBEE] truncate">
+            <Target className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
+            <span className="font-mono text-xs tabular-nums text-[#d0d6e0] truncate">
               Goal: {productionSettings.videosDone}/{productionSettings.videoGoalTarget}
-              <span className="text-[#4B606B] mx-1.5">·</span>
+              <span className="text-[#8a8f98]/50 mx-1.5">·</span>
               {summary.activeScriptCount} {summary.activeScriptCount === 1 ? 'script' : 'scripts'}
-              <span className="text-[#4B606B] mx-1.5">·</span>
-              <span className="text-[#F28C28]">{streakWeeks}w streak</span>
+              <span className="text-[#8a8f98]/50 mx-1.5">·</span>
+              <span className="text-[#22c55e]">{streakWeeks}w streak</span>
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8CA0AB] shrink-0 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8a8f98] shrink-0 whitespace-nowrap">
             <span className="hidden sm:inline">Tracker</span>
-            <ChevronDown className="w-4 h-4 text-[#8CA0AB]" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-[#8a8f98]" aria-hidden="true" />
           </span>
         </button>
       </section>
@@ -110,27 +110,27 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
       aria-label="Video production goal and runtime tracker"
       data-testid="calendar-volume-dashboard"
       data-collapsed="false"
-      className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+      className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-md bg-[#111B21] border border-[#24353F] flex items-center justify-center shrink-0">
-            <Target className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-lg bg-[#191a1f] border border-white/[0.09] flex items-center justify-center shrink-0">
+            <Target className="w-4 h-4 text-[#f7f8f8]" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
               {productionSettings.seriesModeEnabled
                 ? `Series Mode ON (${productionSettings.seriesTotal}-Day Series)`
                 : 'Video Production Tracker'}
             </div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] leading-snug">
+            <h2 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#f7f8f8] leading-snug">
               Manual Video Goal &amp; Script Runtime
             </h2>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs tabular-nums text-[#8CA0AB]">
+          <span className="font-mono text-xs tabular-nums text-[#8a8f98]">
             {goalProgress.statusLabel} · {goalProgress.percent}% of goal
           </span>
           {onOpenSettings && (
@@ -138,9 +138,9 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               type="button"
               onClick={onOpenSettings}
               aria-label="Open studio settings"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Settings className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              <Settings className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
               <span>Settings</span>
             </button>
           )}
@@ -149,7 +149,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               type="button"
               onClick={() => setShowBreakdown((prev) => !prev)}
               aria-expanded={showBreakdown}
-              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer"
             >
               <span>Breakdown</span>
               {showBreakdown ? (
@@ -165,7 +165,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
             aria-expanded={true}
             aria-label="Collapse production tracker"
             onClick={() => setIsExpanded(false)}
-            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer"
           >
             <span>Collapse</span>
             <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -174,14 +174,14 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
       </div>
 
       {/* 4-Column Tabular Telemetry Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-3 border-t border-[#1A2830]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-3 border-t border-white/[0.08]">
         {/* Card 1: Manual Videos Done / Goal */}
         <div
           data-testid="video-goal-card"
-          className="bg-[#090F13] border border-[#1A2830] rounded-md px-3.5 py-3 space-y-1.5"
+          className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3 space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
               Videos Done / Goal
             </span>
             {onUpdateProductionSettings && (
@@ -193,7 +193,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                   onClick={() =>
                     updateSettingsField('videosDone', Math.max(0, productionSettings.videosDone - 1))
                   }
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:p-1 text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded-lg md:rounded cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:p-1 text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg md:rounded cursor-pointer"
                 >
                   <Minus className="w-4 h-4 md:w-3 md:h-3" aria-hidden="true" />
                 </button>
@@ -207,7 +207,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                       Math.min(9999, productionSettings.videosDone + 1)
                     )
                   }
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:p-1 text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg md:rounded cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:p-1 text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg md:rounded cursor-pointer"
                 >
                   <Plus className="w-4 h-4 md:w-3 md:h-3" aria-hidden="true" />
                 </button>
@@ -233,9 +233,9 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                     Math.max(0, Math.min(9999, Number(e.target.value) || 0))
                   )
                 }
-                className="w-16 px-2 py-0.5 text-lg font-semibold text-[#F28C28] bg-[#0D1418] border border-[#24353F] focus:border-[#2BB3C0] rounded focus:outline-none"
+                className="w-16 px-2 py-0.5 text-lg font-semibold text-[#f7f8f8] bg-[#191a1f] border border-white/[0.12] focus:border-[#7c3aed] rounded focus:outline-none"
               />
-              <span className="text-sm text-[#6D828D]">/</span>
+              <span className="text-sm text-[#8a8f98]">/</span>
               <label htmlFor="tracker-video-goal" className="sr-only">
                 Target video goal
               </label>
@@ -252,17 +252,17 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                     Math.max(1, Math.min(9999, Number(e.target.value) || 1))
                   )
                 }
-                className="w-16 px-2 py-0.5 text-lg font-semibold text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] focus:border-[#2BB3C0] rounded focus:outline-none"
+                className="w-16 px-2 py-0.5 text-lg font-semibold text-[#f7f8f8] bg-[#191a1f] border border-white/[0.12] focus:border-[#7c3aed] rounded focus:outline-none"
               />
             </div>
           ) : (
-            <div className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#F28C28]">
+            <div className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]">
               {goalProgress.done}{' '}
-              <span className="text-sm font-normal text-[#6D828D]">/ {goalProgress.goal}</span>
+              <span className="text-sm font-normal text-[#8a8f98]">/ {goalProgress.goal}</span>
             </div>
           )}
 
-          <div className="text-[11px] font-mono tabular-nums text-[#8CA0AB]">
+          <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">
             {goalProgress.remaining === 0
               ? 'Target reached'
               : `${goalProgress.remaining} left to make`}
@@ -271,54 +271,54 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
         </div>
 
         {/* Card 2: Saved Scripts */}
-        <div className="bg-[#090F13] border border-[#1A2830] rounded-md px-3.5 py-3">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">
+        <div className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3">
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
             Scripts in Studio
           </div>
           <div
             data-testid="calendar-active-count"
-            className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#F1F5F6]"
+            className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]"
           >
             {summary.activeScriptCount}
-            <span className="text-sm font-normal text-[#6D828D]">
+            <span className="text-sm font-normal text-[#8a8f98]">
               {' '}
               {summary.activeScriptCount === 1 ? 'draft' : 'drafts'}
             </span>
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8CA0AB]">
+          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">
             Total runtime ~{formatDurationCompact(summary.totalEstimatedSeconds)}
           </div>
         </div>
 
         {/* Card 3: Avg Script Runtime */}
-        <div className="bg-[#090F13] border border-[#1A2830] rounded-md px-3.5 py-3">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">
+        <div className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3">
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
             Avg. Script Runtime
           </div>
           <div
             data-testid="calendar-total-duration"
-            className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#2BB3C0]"
+            className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]"
           >
             {formatDurationCompact(summary.averageScriptSeconds)}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8CA0AB]">
+          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">
             Target avg ~{summary.averageTargetSeconds}s / script
           </div>
         </div>
 
         {/* Card 4: Total Spoken Copy */}
-        <div className="bg-[#090F13] border border-[#1A2830] rounded-md px-3.5 py-3">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">
+        <div className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3">
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
             Total Spoken Copy
           </div>
           <div
             data-testid="calendar-total-words"
-            className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#F1F5F6]"
+            className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]"
           >
             {summary.totalSpokenWords.toLocaleString()}
-            <span className="text-sm font-normal text-[#6D828D]"> words</span>
+            <span className="text-sm font-normal text-[#8a8f98]"> words</span>
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8CA0AB]">
+          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">
             {summary.onTargetCount} on-pace · {summary.shortCount + summary.longCount} to tune
           </div>
         </div>
@@ -327,11 +327,11 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
       {/* Video Goal Progress Bar */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
-          <span className="inline-flex items-center gap-1.5 text-[#A2B3BC]">
-            <Target className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-[#d0d6e0]">
+            <Target className="w-3.5 h-3.5 text-[#22c55e]" aria-hidden="true" />
             Video Goal Progress: {goalProgress.done} / {goalProgress.goal} ({goalProgress.percent}%)
           </span>
-          <span className="text-[#7D939E]">
+          <span className="text-[#8a8f98]">
             {goalProgress.remaining > 0
               ? `${goalProgress.remaining} ${goalProgress.remaining === 1 ? 'video' : 'videos'} remaining`
               : 'Video goal completed'}
@@ -343,27 +343,27 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
           aria-valuenow={goalProgress.percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="h-2 w-full bg-[#070B0E] border border-[#1C2A32] rounded-sm overflow-hidden"
+          className="h-2 w-full bg-[#08090a] border border-white/[0.09] rounded-full overflow-hidden"
         >
           <div
-            className="h-full bg-gradient-to-r from-[#F28C28] to-[#2BB3C0] transition-all duration-300"
+            className="h-full bg-[#22c55e] transition-all duration-300"
             style={{ width: `${Math.max(goalProgress.done > 0 ? 3 : 0, goalProgress.percent)}%` }}
           />
         </div>
         {consistencyStats && (
           <div
             data-testid="calendar-weekly-streak"
-            className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#8CA0AB]"
+            className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#8a8f98]"
           >
-            <span className="inline-flex items-center gap-1.5 text-[#E2EBEE]">
+            <span className="inline-flex items-center gap-1.5 text-[#d0d6e0]">
               <Flame
                 className={`w-3.5 h-3.5 ${
-                  consistencyStats.weekStreak > 0 ? 'text-[#F28C28]' : 'text-[#5B707B]'
+                  consistencyStats.weekStreak > 0 ? 'text-[#22c55e]' : 'text-[#8a8f98]'
                 }`}
                 aria-hidden="true"
               />
               Weekly Consistency Streak:{' '}
-              <strong className="text-[#F28C28]">
+              <strong className="text-[#22c55e]">
                 {consistencyStats.weekStreak}{' '}
                 {consistencyStats.weekStreak === 1 ? 'week' : 'weeks'}
               </strong>

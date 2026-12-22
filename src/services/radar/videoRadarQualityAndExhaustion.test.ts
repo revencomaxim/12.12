@@ -911,8 +911,8 @@ test('5. VideoRadar outlier badge renders bright amber OUTLIER at >= 2.0x, TREND
     assert.equal(badge.isTrend, false);
     assert.equal(badge.showBadge, false);
     assert.equal(badge.label, '');
-    assert.ok(!badge.pillClass.includes('bg-[#E89D3C]'), `Sub-2.0x score ${String(lowScore)} must not use bright amber pill`);
-    assert.equal(badge.footerValueClass, 'text-[#8D99A6]');
+    assert.ok(!badge.pillClass.includes('bg-[#22c55e]'), `Sub-2.0x score ${String(lowScore)} must not use outlier signal pill`);
+    assert.equal(badge.footerValueClass, 'text-[#8a8f98]');
   }
 
   for (const trendScore of [1.2, 1.5, 1.8, 1.99]) {
@@ -922,7 +922,7 @@ test('5. VideoRadar outlier badge renders bright amber OUTLIER at >= 2.0x, TREND
     assert.equal(badge.isTrend, true);
     assert.equal(badge.showBadge, true);
     assert.equal(badge.label, 'TREND');
-    assert.equal(badge.footerValueClass, 'text-[#8D99A6]');
+    assert.equal(badge.footerValueClass, 'text-[#8a8f98]');
   }
 
   for (const highScore of [2.0, 2.4, 5.2]) {
@@ -931,8 +931,8 @@ test('5. VideoRadar outlier badge renders bright amber OUTLIER at >= 2.0x, TREND
     assert.equal(badge.isOutlier, true);
     assert.equal(badge.showBadge, true);
     assert.equal(badge.label, `${highScore.toFixed(1)}x OUTLIER`);
-    assert.ok(badge.pillClass.includes('bg-[#E89D3C]'));
-    assert.equal(badge.footerValueClass, 'text-[#E89D3C]');
+    assert.ok(badge.pillClass.includes('bg-[#22c55e]'));
+    assert.equal(badge.footerValueClass, 'text-[#22c55e]');
   }
 });
 

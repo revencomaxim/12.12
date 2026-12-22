@@ -414,7 +414,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               <button
                 type="button"
                 onClick={handleOpenLogResult}
-                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Log First Video Result</span>
@@ -424,7 +424,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                 <button
                   type="button"
                   onClick={onOpenQuickCreateScript}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>60s Reel → Script</span>
@@ -439,9 +439,9 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
           {analytics.synthesizedTakeaways.length > 0 && (
             <div
               data-testid="results-playbook-takeaways"
-              className="rounded-2xl bg-gradient-to-r from-[#171B22] via-[#14181F] to-[#1A1610] border border-[#E89D3C]/35 p-4 space-y-2.5"
+              className="rounded-2xl bg-[#111215] border border-white/[0.09] p-4 space-y-2.5"
             >
-              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-[#F5B153]">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-[#c4b5fd]">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Active AI Playbook Signals</span>
               </div>

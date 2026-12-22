@@ -2467,14 +2467,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const elapsedSeconds = (elapsedMs / 1000).toFixed(1);
 
   const renderLibraryPanelContent = (inMobileSheet: boolean) => (
-    <div className={inMobileSheet ? 'space-y-3' : 'bg-[#0D1418] border border-[#1C2A32] rounded-lg p-4 space-y-3'}>
+    <div className={inMobileSheet ? 'space-y-3' : 'bg-[#111215] border border-white/[0.09] rounded-xl p-4 space-y-3'}>
       {!inMobileSheet && (
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-left">
-            <h2 className="font-display text-lg font-bold text-[#F1F5F6]">
+            <h2 className="font-display text-lg font-semibold tracking-tight text-[#f7f8f8]">
               Your Script Library
             </h2>
-            <span className="font-mono text-xs tabular-nums text-[#2BB3C0]">
+            <span className="font-mono text-xs tabular-nums text-[#8a8f98]">
               (
               {libraryView === 'archive'
                 ? archivedScripts.length
@@ -2499,7 +2499,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               editingScript: null,
             });
           }}
-          className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] md:min-h-0 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] md:min-h-0 px-3 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Guided Script</span>
@@ -2512,7 +2512,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               if (inMobileSheet) setMobileLibrarySheetOpen(false);
               onChangeMobileScreen?.('editor');
             }}
-            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Blank
@@ -2520,7 +2520,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <button
             type="button"
             onClick={() => setShowQuickGen((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#F28C28] bg-[#111B21] hover:bg-[#17242C] border border-[#F28C28]/40 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Wand2 className="w-3.5 h-3.5" />
             Quick Draft
@@ -2628,12 +2628,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <button
             type="submit"
             disabled={isGeneratingQuick}
-            className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             {isGeneratingQuick && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>{isGeneratingQuick ? 'Generating...' : 'Generate Script'}</span>
             {!isGeneratingQuick && (
-              <span className="ml-0.5 rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
+              <span className="ml-0.5 rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/80 tabular-nums">
                 5 cr
               </span>
             )}
@@ -2642,11 +2642,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       )}
 
       {/* Active vs Favorites vs Archive Library Switcher + Search */}
-      <div className="space-y-2 pt-2 border-t border-[#1A2830]">
+      <div className="space-y-2 pt-2 border-t border-white/[0.08]">
         <div
           role="tablist"
           aria-label="Script library view"
-          className="grid grid-cols-[1.25fr_1fr_1fr] gap-1 bg-[#090F13] border border-[#1E2E37] rounded-md p-1"
+          className="grid grid-cols-[1.25fr_1fr_1fr] gap-1 bg-[#08090a] border border-white/[0.09] rounded-lg p-1"
         >
           <button
             type="button"
@@ -2654,10 +2654,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             data-testid={inMobileSheet ? 'mobile-script-library-tab-active' : 'script-library-tab-active'}
             aria-selected={libraryView === 'active'}
             onClick={() => setLibraryView('active')}
-            className={`min-h-[40px] md:min-h-0 px-1 py-1.5 text-[10.5px] font-semibold rounded transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
+            className={`min-h-[40px] md:min-h-0 px-1 py-1.5 text-[10.5px] font-semibold rounded-md transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
               libraryView === 'active'
-                ? 'bg-[#F28C28] text-[#070B0E]'
-                : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                ? 'bg-[#ffffff] text-[#08090a]'
+                : 'text-[#8a8f98] hover:text-[#f7f8f8]'
             }`}
           >
             Active ({activeScripts.length})
@@ -2668,14 +2668,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             data-testid={inMobileSheet ? 'mobile-script-library-tab-favorites' : 'script-library-tab-favorites'}
             aria-selected={libraryView === 'favorites'}
             onClick={() => setLibraryView('favorites')}
-            className={`min-h-[40px] md:min-h-0 inline-flex items-center justify-center gap-0.5 px-1 py-1.5 text-[10.5px] font-semibold rounded transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
+            className={`min-h-[40px] md:min-h-0 inline-flex items-center justify-center gap-0.5 px-1 py-1.5 text-[10.5px] font-semibold rounded-md transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
               libraryView === 'favorites'
-                ? 'bg-[#FBBF24] text-[#070B0E]'
-                : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                ? 'bg-[#ffffff] text-[#08090a]'
+                : 'text-[#8a8f98] hover:text-[#f7f8f8]'
             }`}
           >
             <Star
-              className={`w-3 h-3 shrink-0 ${libraryView === 'favorites' ? 'fill-[#070B0E]' : 'text-[#FBBF24]'}`}
+              className={`w-3 h-3 shrink-0 ${libraryView === 'favorites' ? 'fill-[#08090a]' : 'text-[#8a8f98]'}`}
               aria-hidden="true"
             />
             Fav ({favoriteScripts.length})
@@ -2686,10 +2686,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             data-testid={inMobileSheet ? 'mobile-script-library-tab-archive' : 'script-library-tab-archive'}
             aria-selected={libraryView === 'archive'}
             onClick={() => setLibraryView('archive')}
-            className={`min-h-[40px] md:min-h-0 inline-flex items-center justify-center gap-0.5 px-1 py-1.5 text-[10.5px] font-semibold rounded transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
+            className={`min-h-[40px] md:min-h-0 inline-flex items-center justify-center gap-0.5 px-1 py-1.5 text-[10.5px] font-semibold rounded-md transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
               libraryView === 'archive'
-                ? 'bg-[#2BB3C0] text-[#070B0E]'
-                : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                ? 'bg-[#ffffff] text-[#08090a]'
+                : 'text-[#8a8f98] hover:text-[#f7f8f8]'
             }`}
           >
             <Archive className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -2699,7 +2699,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
         <div className="relative">
           <Search
-            className="w-3.5 h-3.5 text-[#6D828D] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-3.5 h-3.5 text-[#8a8f98] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -2714,7 +2714,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   ? 'Search favorite scripts...'
                   : 'Search active scripts...'
             }
-            className="w-full pl-8 pr-2.5 py-1.5 min-h-[44px] md:min-h-0 text-base md:text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+            className="w-full pl-8 pr-2.5 py-1.5 min-h-[44px] md:min-h-0 text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] bg-[#191a1f] border border-white/[0.12] rounded-lg focus:outline-none focus:border-[#7c3aed]"
           />
         </div>
       </div>
@@ -2728,10 +2728,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         <button
           type="button"
           onClick={() => setStageFilter('all')}
-          className={`min-h-[36px] md:min-h-0 px-2 py-1 text-[11px] font-mono rounded border cursor-pointer transition-colors ${
+          className={`min-h-[36px] md:min-h-0 px-2 py-1 text-[11px] font-mono rounded-md border cursor-pointer transition-colors ${
             stageFilter === 'all'
-              ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
-              : 'bg-[#090F13] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
+              ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+              : 'bg-[#08090a] text-[#8a8f98] border-white/[0.09] hover:text-[#f7f8f8]'
           }`}
         >
           All
@@ -2741,10 +2741,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             key={st.id}
             type="button"
             onClick={() => setStageFilter(st.id)}
-            className={`min-h-[36px] md:min-h-0 px-2 py-1 text-[11px] font-mono rounded border cursor-pointer transition-colors ${
+            className={`min-h-[36px] md:min-h-0 px-2 py-1 text-[11px] font-mono rounded-md border cursor-pointer transition-colors ${
               stageFilter === st.id
-                ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
-                : 'bg-[#090F13] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
+                ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                : 'bg-[#08090a] text-[#8a8f98] border-white/[0.09] hover:text-[#f7f8f8]'
             }`}
           >
             {st.shortLabel}
@@ -3884,15 +3884,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   setIsLibraryCollapsed((prev) => !prev);
                 }
               }}
-              className="flex-1 min-w-0 md:flex-none md:max-w-[360px] inline-flex items-center justify-between md:justify-start gap-2 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] hover:bg-[#121C22] border border-white/[0.12] hover:border-[#2BB3C0]/50 rounded-xl cursor-pointer transition-colors"
+              className="flex-1 min-w-0 md:flex-none md:max-w-[360px] inline-flex items-center justify-between md:justify-start gap-2 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-semibold text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-xl cursor-pointer transition-colors"
             >
               <span className="inline-flex items-center gap-2 min-w-0">
-                <PanelLeft className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                <PanelLeft className="w-4 h-4 text-[#8a8f98] shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {activeScript?.title?.trim() || 'Select Script'}
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8CA0AB] shrink-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8a8f98] shrink-0">
                 <span> ({activeScripts.length})</span>
                 <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
@@ -3911,7 +3911,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   setMobileNewScriptSheetOpen(false);
                   setNewProjectPickerOpen(true);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-bold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F3AD4E] rounded-xl shadow-[0_6px_18px_rgba(232,157,60,0.28)] transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
                 <span>New</span>
@@ -3922,16 +3922,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           {isEditorFullscreen && activeScript && (
             <div
               data-testid="script-fullscreen-bar"
-              className="sticky top-0 z-20 mb-3 -mx-3 sm:-mx-8 px-3 sm:px-8 py-2 bg-[#090F13]/95 backdrop-blur-md border-b border-[#1E2E37] flex items-center justify-between gap-2"
+              className="sticky top-0 z-20 mb-3 -mx-3 sm:-mx-8 px-3 sm:px-8 py-2 bg-[#08090a]/95 backdrop-blur-md border-b border-white/[0.09] flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#F28C28] shrink-0">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#c4b5fd] shrink-0">
                   Focus Script
                 </span>
-                <span className="text-xs sm:text-sm font-semibold text-[#F1F5F6] truncate">
+                <span className="text-xs sm:text-sm font-semibold text-[#f7f8f8] truncate">
                   {activeScript.title || 'Untitled Script'}
                 </span>
-                <span className="hidden sm:inline font-mono text-[11px] text-[#7D939E] tabular-nums shrink-0">
+                <span className="hidden sm:inline font-mono text-[11px] text-[#8a8f98] tabular-nums shrink-0">
                   · {wordCount} words · ~{estSeconds}s
                 </span>
               </div>
@@ -3939,7 +3939,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 type="button"
                 data-testid="exit-script-fullscreen-btn"
                 onClick={() => setIsEditorFullscreen(false)}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer shrink-0"
               >
                 <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Exit Fullscreen</span>
@@ -3949,16 +3949,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           {!activeScript ? (
             <div
               data-testid="studio-zero-project-empty-state"
-              className="mx-auto max-w-xl rounded-2xl border border-white/[0.08] bg-[#111419] p-6 sm:p-10 text-center space-y-5 shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
+              className="mx-auto max-w-xl rounded-2xl border border-white/[0.09] bg-[#111215] p-6 sm:p-10 text-center space-y-5"
             >
               <div className="space-y-2">
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#F59E0B]">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8f98]">
                   Production Studio
                 </p>
-                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+                <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#f7f8f8]">
                   Start from a proven viral outlier or build from scratch
                 </h1>
-                <p className="text-sm text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+                <p className="text-sm text-[#8a8f98] max-w-md mx-auto leading-relaxed">
                   Adapt any breakout Reel into a shoot-ready Script, Shot List, Storyboard, or Skit in 3 clicks — or pick a format to write from scratch.
                 </p>
               </div>
@@ -3968,7 +3968,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     type="button"
                     data-testid="studio-empty-find-viral-reel-btn"
                     onClick={onOpenVideoRadar}
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-[#FBBF24] rounded-xl transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" aria-hidden="true" />
                     <span>Find a Viral Reel to Adapt</span>
@@ -3984,7 +3984,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         editingScript: null,
                       })
                     }
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-[#FBBF24] rounded-xl transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" aria-hidden="true" />
                     <span>Find a Viral Reel to Adapt</span>
@@ -3997,7 +3997,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     setMobileNewScriptSheetOpen(false);
                     setNewProjectPickerOpen(true);
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] bg-[#181C23] hover:bg-[#1F252E] border border-white/[0.12] rounded-xl transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] rounded-xl transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>New From Scratch</span>
@@ -4012,7 +4012,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               {/* Slim 2-Row Script Header */}
               <header
                 data-testid="desktop-script-slim-header"
-                className="rounded-xl border border-white/[0.08] bg-[#0D1418] px-3 sm:px-5 py-2.5 sm:py-3.5 space-y-2.5"
+                className="rounded-xl border border-white/[0.09] bg-[#111215] px-3 sm:px-5 py-2.5 sm:py-3.5 space-y-2.5"
               >
                 {/* Row 1: Editable Title + Compact Stats + Critic Quality Pill */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -4188,7 +4188,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     role="tablist"
                     aria-label="Script canvas view"
                     data-testid="studio-mode-tablist"
-                    className="flex flex-nowrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 min-w-0 w-full sm:w-auto sm:flex-none overflow-hidden"
+                    className="flex flex-nowrap items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5 gap-0.5 min-w-0 w-full sm:w-auto sm:flex-none overflow-hidden"
                   >
                     {activeCanvasTabs.map((modeOption) => {
                       const isActive = desktopCanvasMode === modeOption.id;
@@ -4204,8 +4204,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           onClick={() => setDesktopCanvasMode(modeOption.id)}
                           className={`flex-1 sm:flex-none min-h-[44px] md:min-h-[32px] px-2 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
                             isActive
-                              ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
-                              : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
+                              ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                              : 'text-[#8a8f98] hover:text-[#f7f8f8] font-medium'
                           }`}
                         >
                           {modeOption.label}

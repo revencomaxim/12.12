@@ -224,12 +224,12 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
     <div className="space-y-4 overflow-x-hidden">
       {/* Context Pill */}
       {trigger?.type === 'insufficient_credits' && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#7c3aed]/35 bg-[#7c3aed]/10 px-3.5 py-2.5 text-xs text-[#f7f8f8]">
           <span className="font-mono font-semibold tabular-nums">
             Needs {trigger.requiredCredits} cr · You have {trigger.remainingCredits} cr left
           </span>
           {resetDateText && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-amber-200/80 ml-auto">
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#d0d6e0] ml-auto">
               <CalendarClock className="w-3.5 h-3.5 shrink-0" />
               <span>Resets {resetDateText}</span>
             </span>
@@ -238,15 +238,15 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       )}
 
       {trigger?.type === 'plan_upgrade_required' && (
-        <div className="flex items-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
-          <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+        <div className="flex items-center gap-2 rounded-2xl border border-[#7c3aed]/35 bg-[#7c3aed]/10 px-3.5 py-2.5 text-xs text-[#f7f8f8]">
+          <Lock className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
           <span>{trigger.message}</span>
         </div>
       )}
 
       {checkoutError && (
-        <div className="flex items-center gap-2 rounded-2xl border border-rose-400/40 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-100">
-          <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+        <div className="flex items-center gap-2 rounded-2xl border border-[#ef4444]/40 bg-[#ef4444]/12 px-3.5 py-2.5 text-xs text-[#fecaca]">
+          <AlertTriangle className="w-4 h-4 text-[#ef4444] shrink-0" />
           <span className="min-w-0 break-words">{checkoutError}</span>
         </div>
       )}
@@ -255,7 +255,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       <div
         role="tablist"
         aria-label="Billing options"
-        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.1] bg-[#090C10] p-1"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#08090a] p-1"
       >
         <button
           type="button"
@@ -265,8 +265,8 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           onClick={() => setActiveTab('upgrade')}
           className={`min-h-[44px] rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
             activeTab === 'upgrade'
-              ? 'bg-amber-500 text-[#090B0E]'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+              : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -280,8 +280,8 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           onClick={() => setActiveTab('topup')}
           className={`min-h-[44px] rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
             activeTab === 'topup'
-              ? 'bg-cyan-400 text-[#090B0E]'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+              : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
           }`}
         >
           <Coins className="w-3.5 h-3.5" />
@@ -293,17 +293,17 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
         <div className="space-y-3">
           {/* Monthly / Yearly Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-[#94A3B8]">
+            <span className="text-[11px] text-[#8a8f98]">
               Unlimited local Video Editor &amp; cached VideoRadar included
             </span>
-            <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#090C10] p-0.5">
+            <div className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#08090a] p-0.5">
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
                 className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
                   billingCycle === 'monthly'
-                    ? 'bg-white/[0.14] text-[#F8FAFC]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                    : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 Monthly
@@ -311,13 +311,14 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
               <button
                 type="button"
                 onClick={() => setBillingCycle('yearly')}
-                className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+                className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-full text-[11px] font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
                   billingCycle === 'yearly'
-                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                    : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
-                Yearly (2 Months Free)
+                <span>Yearly</span>
+                <span className="text-[10px] font-mono text-[#22c55e]">2 Months Free</span>
               </button>
             </div>
           </div>
@@ -328,7 +329,8 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
               const tier = plan.tier as PaidPublicPlanTier;
               const lookupKey = (isYearly ? plan.yearlyLookupKey : plan.monthlyLookupKey) || `${tier}_${billingCycle}`;
               const display = getPublicPlanDisplayPrice(tier, billingCycle);
-              const isRecommended = tier === recommendedTier;
+              const isRecommended = tier === 'pro' || tier === recommendedTier;
+              const isProCenterStage = tier === 'pro';
               const isCurrent =
                 wallet.planTier === tier &&
                 wallet.hasActiveSubscription &&
@@ -338,43 +340,52 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
               return (
                 <div
                   key={tier}
-                  className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-[#10151D] min-w-0 ${
-                    isRecommended ? 'border-amber-400/55 ring-1 ring-amber-400/25' : 'border-white/[0.08]'
+                  className={`relative overflow-hidden rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-[#111215] min-w-0 ${
+                    isProCenterStage ? 'border-[#7c3aed]/60' : 'border-white/[0.09]'
                   }`}
                 >
-                  <div className="space-y-2">
+                  {isProCenterStage && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.18)_0%,transparent_72%)]"
+                    />
+                  )}
+                  <div className="relative space-y-2">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-sm font-semibold text-[#F8FAFC]">{plan.name}</span>
-                      {isRecommended && (
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200">
+                      <span className="text-sm font-semibold text-[#f7f8f8]">{plan.name}</span>
+                      {isProCenterStage && (
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#7c3aed]/18 border border-[#7c3aed]/45 text-[#e9d5ff]">
                           Recommended
                         </span>
                       )}
                     </div>
                     <div>
-                      <div className="font-mono text-xl font-semibold text-[#F8FAFC] tabular-nums">
+                      <div className="font-mono text-xl font-semibold text-[#f7f8f8] tabular-nums">
                         {display.primaryPrice}
-                        <span className="text-xs font-normal text-[#94A3B8]">{display.periodSuffix}</span>
+                        <span className="text-xs font-normal text-[#8a8f98]">{display.periodSuffix}</span>
                       </div>
-                      <div className="text-[11px] font-mono text-[#94A3B8]">
-                        {isYearly
-                          ? `Billed €${plan.yearlyTotalEur}/yr · Save €${plan.yearlySavingsEur}/yr`
-                          : 'Billed monthly'}
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-mono text-[#8a8f98]">
+                        <span>{isYearly ? `Billed €${plan.yearlyTotalEur}/yr` : 'Billed monthly'}</span>
+                        {isYearly && (
+                          <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-1.5 py-0.5 text-[10px] font-semibold text-[#22c55e]">
+                            Save €{plan.yearlySavingsEur}/yr
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <ul className="space-y-1 text-[11.5px] text-[#CBD5E1] pt-1.5 border-t border-white/[0.06]">
+                    <ul className="space-y-1 text-[11.5px] text-[#d0d6e0] pt-1.5 border-t border-white/[0.08]">
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                         <span>
                           {plan.monthlyCredits.toLocaleString()} cr/mo ({plan.outputTranslation})
                         </span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                         <span>{plan.rolloverLabel || PUBLIC_ROLLOVER_LABEL}</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                         <span>Brain V2 up to {plan.brainMaxToolSteps} steps · Live VideoRadar</span>
                       </li>
                     </ul>
@@ -390,12 +401,12 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                         interval: isYearly ? 'year' : 'month',
                       })
                     }
-                    className={`w-full min-h-[44px] px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors ${
+                    className={`relative w-full min-h-[44px] px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors ${
                       isCurrent
-                        ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-200 cursor-default'
-                        : isRecommended
-                          ? 'bg-amber-500 hover:bg-amber-400 text-[#090B0E]'
-                          : 'border border-white/[0.14] bg-white/[0.05] hover:border-amber-400/50 text-[#F8FAFC]'
+                        ? 'border border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e] cursor-default'
+                        : isProCenterStage || isRecommended
+                          ? 'bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a]'
+                          : 'border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.28] text-[#f7f8f8]'
                     }`}
                   >
                     {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -420,21 +431,21 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
             return (
               <div
                 key={pack.lookupKey}
-                className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-[#10151D] min-w-0 ${
-                  isBest ? 'border-cyan-400/50 ring-1 ring-cyan-400/20' : 'border-white/[0.08]'
+                className={`relative overflow-hidden rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-[#111215] min-w-0 ${
+                  isBest ? 'border-[#7c3aed]/60' : 'border-white/[0.09]'
                 }`}
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-lg font-semibold text-[#F8FAFC] tabular-nums">
+                    <span className="font-mono text-lg font-semibold text-[#f7f8f8] tabular-nums">
                       +{pack.credits} Credits
                     </span>
-                    <span className="font-mono text-base font-semibold text-cyan-200 tabular-nums">
+                    <span className="font-mono text-base font-semibold text-[#22c55e] tabular-nums">
                       {pack.priceEur}
                     </span>
                   </div>
-                  <div className="font-mono text-[10.5px] text-cyan-300">{pack.badge}</div>
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">{pack.description}</p>
+                  <div className="font-mono text-[10.5px] text-[#22c55e]">{pack.badge}</div>
+                  <p className="text-xs text-[#8a8f98] leading-relaxed">{pack.description}</p>
                 </div>
 
                 <button
@@ -444,8 +455,8 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                   onClick={() => void startCheckout('topup', pack.lookupKey)}
                   className={`w-full min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors ${
                     isBest
-                      ? 'bg-cyan-400 hover:bg-cyan-300 text-[#090B0E]'
-                      : 'border border-cyan-400/40 bg-cyan-500/12 hover:bg-cyan-500/22 text-cyan-100'
+                      ? 'bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a]'
+                      : 'border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.28] text-[#f7f8f8]'
                   }`}
                 >
                   {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -461,15 +472,15 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
 
       {/* Existing Subscriber Manage Subscription Portal Link */}
       {isSignedIn && wallet.hasStripeCustomer && (
-        <div className="pt-2 border-t border-white/[0.07] flex items-center justify-between gap-2">
-          <span className="text-[11px] text-[#94A3B8]">
+        <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
+          <span className="text-[11px] text-[#8a8f98]">
             Already subscribed? View invoices or change billing cycle.
           </span>
           <button
             type="button"
             disabled={busyKey !== null}
             onClick={() => void openPortal()}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full text-xs font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer shrink-0"
           >
             {busyKey === 'portal' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -508,7 +519,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
     >
       <div
         data-testid="upgrade-topup-modal"
-        className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm`}
+        className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-center justify-center p-4 bg-[#08090a]/82 backdrop-blur-sm`}
         onClick={(ev) => {
           if (ev.target === ev.currentTarget) wallet.closeUpgradeModal();
         }}
@@ -517,22 +528,22 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={headerTitle}
-          className="w-full max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-3xl border border-white/[0.12] bg-[#0D1117] p-6 shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4"
+          className="w-full max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-3xl border border-white/[0.1] bg-[#111215] p-6 shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-amber-400">
+              <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">
                 YouTuMax Credits · EUR
               </div>
-              <h2 className="text-lg font-semibold text-[#F8FAFC] mt-0.5">{headerTitle}</h2>
-              <p className="text-xs text-[#94A3B8] mt-1">{headerSubtitle}</p>
+              <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">{headerTitle}</h2>
+              <p className="text-xs text-[#8a8f98] mt-1">{headerSubtitle}</p>
             </div>
             <button
               type="button"
               data-testid="upgrade-topup-close-btn"
               onClick={wallet.closeUpgradeModal}
               aria-label="Close upgrade modal"
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.1] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>

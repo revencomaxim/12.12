@@ -493,8 +493,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                     className={`group/fcard shrink-0 rounded-xl border p-2.5 flex flex-col justify-between gap-2 cursor-pointer transition-[border-color,background-color,box-shadow] duration-150 will-change-transform ${
                       isSelected
                         ? isLightTheme
-                          ? 'bg-amber-50 border-[#F59E0B] shadow-[0_6px_20px_rgba(245,158,11,0.18)]'
-                          : 'bg-[#F59E0B]/14 border-[#F59E0B]/55 shadow-[0_8px_24px_rgba(245,158,11,0.16)]'
+                          ? 'bg-violet-50 border-[#7c3aed]'
+                          : 'bg-[#191a1f] border-[#7c3aed]/60'
                         : isLightTheme
                           ? 'bg-slate-50/90 border-slate-900/10 hover:border-[#F59E0B]/45'
                           : 'bg-white/[0.03] border-white/[0.08] hover:border-[#F59E0B]/40 hover:bg-white/[0.05]'
@@ -673,9 +673,9 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           className={`h-10 xl:h-11 px-2.5 xl:px-3 rounded-2xl border inline-flex items-center gap-1.5 xl:gap-2 cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 whitespace-nowrap shrink-0 ${
             open
               ? isLightTheme
-                ? 'bg-[#F59E0B] border-[#F59E0B] text-white shadow-[0_10px_28px_rgba(245,158,11,0.32)]'
-                : 'bg-[#F59E0B]/18 backdrop-blur-xl border-[#F59E0B]/50 text-[#F59E0B] shadow-[0_12px_32px_rgba(245,158,11,0.2)]'
-              : `${glassSurface} hover:border-[#F59E0B]/45`
+                ? 'bg-[#7c3aed] border-[#7c3aed] text-white'
+                : 'bg-[#191a1f] backdrop-blur-xl border-[#7c3aed]/60 text-[#f7f8f8]'
+              : `${glassSurface} hover:border-white/[0.18]`
           }`}
         >
           {open ? (

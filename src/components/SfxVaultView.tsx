@@ -795,7 +795,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             <button
               type="button"
               onClick={() => setImporterOpen(true)}
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer shadow-[0_0_24px_rgba(245,158,11,0.2)] transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
             >
               <Package className="w-3.5 h-3.5" />
               <span>Fill Vault / Import Packs</span>
@@ -860,10 +860,10 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
           <div
             role="status"
             aria-live="polite"
-            className={`hidden md:block p-4 rounded-xl bg-[#111419]/95 border space-y-2.5 ${
+            className={`hidden md:block p-4 rounded-xl bg-[#111215] border space-y-2.5 ${
               isFailed
-                ? 'border-rose-500/40 shadow-[0_0_28px_rgba(244,63,94,0.1)]'
-                : 'border-[#F59E0B]/35 shadow-[0_0_28px_rgba(245,158,11,0.08)]'
+                ? 'border-rose-500/40'
+                : 'border-white/[0.12]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1050,12 +1050,12 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             return (
               <div
                 key={item.id}
-                className={`p-4 rounded-xl bg-[#111419]/90 border transition-colors flex flex-col justify-between gap-3 ${
+                className={`p-4 rounded-xl bg-[#111215] border transition-colors flex flex-col justify-between gap-3 ${
                   isPlaying || isPaused
-                    ? 'border-[#F59E0B]/50 shadow-[0_0_24px_rgba(245,158,11,0.08)]'
+                    ? 'border-[#7c3aed]/60'
                     : cardPlaybackError
                       ? 'border-rose-500/40'
-                      : 'border-white/[0.08] hover:border-[#F59E0B]/30'
+                      : 'border-white/[0.09] hover:border-white/[0.16]'
                 }`}
               >
                 <div className="flex items-start gap-3 min-w-0">

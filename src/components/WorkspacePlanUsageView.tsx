@@ -196,34 +196,34 @@ function formatStatusBadge(status: LiveBillingWallet['subscriptionStatus'], isOw
   if (isOwner) {
     return {
       label: 'Unlimited Owner',
-      className: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
+      className: 'border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e]',
     };
   }
   switch (status) {
     case 'active':
       return {
         label: 'Active',
-        className: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200',
+        className: 'border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e]',
       };
     case 'trialing':
       return {
         label: 'Trialing',
-        className: 'border-cyan-400/35 bg-cyan-500/15 text-cyan-200',
+        className: 'border-[#7c3aed]/40 bg-[#7c3aed]/15 text-[#e9d5ff]',
       };
     case 'past_due':
       return {
         label: 'Payment Past Due',
-        className: 'border-red-400/40 bg-red-500/15 text-red-200',
+        className: 'border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca]',
       };
     case 'canceled':
       return {
         label: 'Canceled',
-        className: 'border-white/[0.14] bg-white/[0.05] text-[#CBD5E1]',
+        className: 'border-white/[0.14] bg-[#191a1f] text-[#d0d6e0]',
       };
     default:
       return {
         label: 'Free Plan',
-        className: 'border-amber-500/35 bg-amber-500/15 text-amber-200',
+        className: 'border-white/[0.14] bg-[#191a1f] text-[#d0d6e0]',
       };
   }
 }
@@ -441,12 +441,10 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
   return (
     <div
       data-testid="workspace-plan-usage-view"
-      className="relative max-w-5xl w-full mx-auto overflow-x-hidden px-4 sm:px-6 md:pl-36 md:pr-6 xl:px-36 py-6 md:py-8 space-y-6"
+      className="relative max-w-5xl w-full mx-auto overflow-x-clip px-4 sm:px-6 md:pl-36 md:pr-6 xl:px-36 py-6 md:py-8 space-y-6 bg-[#08090a] text-[#f7f8f8]"
     >
-      {/* Subtle ambient glow matching Creator DNA */}
-      <div className="pointer-events-none fixed inset-x-0 top-12 flex justify-center overflow-hidden opacity-30 -z-10">
-        <div className="h-52 w-[40rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(245,158,11,0.14)_0%,rgba(34,211,238,0.08)_45%,transparent_72%)] blur-3xl" />
-      </div>
+      {/* Restrained localized top accent halo */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.08)_0%,transparent_70%)] -z-10" />
 
       {/* Post-Checkout Return Banner */}
       {checkoutBanner === 'success' && (
@@ -503,15 +501,15 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       )}
 
       {/* Header */}
-      <header className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+      <header className="rounded-3xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-amber-400 mb-1">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] mb-1">
             Creator DNA · Billing &amp; Credits (EUR)
           </div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#f7f8f8]">
             Plan &amp; Usage
           </h1>
-          <p className="text-xs sm:text-sm text-[#94A3B8] mt-1">
+          <p className="text-xs sm:text-sm text-[#8a8f98] mt-1">
             Live credit wallet, EUR subscriptions, top-up packs, cloud sync, and account controls.
           </p>
         </div>
@@ -526,10 +524,10 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               }}
               disabled={isLoadingBilling}
               aria-label="Refresh credit wallet"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-amber-400/50 text-xs font-medium text-[#F8FAFC] cursor-pointer disabled:opacity-50 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer disabled:opacity-50 transition-colors"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-amber-400 ${isLoadingBilling ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-[#d0d6e0] ${isLoadingBilling ? 'animate-spin' : ''}`}
               />
               <span>Refresh</span>
             </button>
@@ -537,17 +535,17 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-amber-400/50 text-xs font-medium text-[#F8FAFC] cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer transition-colors"
           >
-            <Settings className="w-3.5 h-3.5 text-amber-400" />
+            <Settings className="w-3.5 h-3.5 text-[#d0d6e0]" />
             <span>Studio Settings</span>
           </button>
           <button
             type="button"
             onClick={onDownloadBackup}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-cyan-400/40 text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <Download className="w-3.5 h-3.5 text-[#8a8f98]" />
             <span>Backup (.json)</span>
           </button>
         </div>
@@ -557,12 +555,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section
           data-testid="live-credit-wallet-card"
-          className="min-w-0 rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl p-5 md:p-6 flex flex-col justify-between gap-4 shadow-[0_18px_48px_rgba(0,0,0,0.38)]"
+          className="min-w-0 rounded-3xl border border-white/[0.09] bg-[#111215] p-5 md:p-6 flex flex-col justify-between gap-4"
         >
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-amber-400">
-                <CreditCard className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#8a8f98]">
+                <CreditCard className="w-3.5 h-3.5 text-[#d0d6e0]" />
                 Active Tier &amp; Wallet
               </span>
               <span
@@ -583,7 +581,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors cursor-pointer ${
                     isReverseTrial
                       ? 'border-[#7c3aed]/50 bg-[#7c3aed]/15 text-[#e9d5ff] hover:border-[#7c3aed]/80'
-                      : 'border-white/[0.14] bg-white/[0.04] text-[#d0d6e0] hover:border-amber-400/50 hover:text-white'
+                      : 'border-white/[0.14] bg-[#191a1f] text-[#d0d6e0] hover:border-white/[0.26] hover:text-[#f7f8f8]'
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -598,37 +596,37 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-lg font-semibold text-[#F8FAFC]">
+                <h2 className="text-lg font-semibold text-[#f7f8f8]">
                   YouTuMax {currentPlanSpec.name}
                 </h2>
-                <span className="font-mono text-xs text-amber-300 tabular-nums">
+                <span className="font-mono text-xs text-[#d0d6e0] tabular-nums">
                   {activePriceSummary}
                 </span>
               </div>
-              <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
+              <p className="text-xs text-[#8a8f98] mt-1 leading-relaxed">
                 {currentPlanSpec.tagline}
               </p>
             </div>
 
             {/* Separate Monthly Credits vs. Top-Up Credits */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-2 min-w-0">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
+              <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-3.5 space-y-2 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                    <Zap className="w-3.5 h-3.5 text-[#d0d6e0]" />
                     Monthly Credits
                   </span>
                 </div>
-                <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+                <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                   {wallet?.isUnlimitedOwner ? (
-                    <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                    <span className="inline-flex items-center gap-1.5 text-[#22c55e]">
                       <InfinityIcon className="w-5 h-5" />
                       Unlimited
                     </span>
                   ) : (
                     <>
                       {monthlyCredits.toLocaleString()}
-                      <span className="text-xs font-normal text-[#64748B]">
+                      <span className="text-xs font-normal text-[#8a8f98]">
                         {' '}
                         / {monthlyCreditCap.toLocaleString()}
                       </span>
@@ -637,46 +635,46 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all"
+                    className="h-full rounded-full bg-[#22c55e] transition-all"
                     style={{ width: `${wallet?.isUnlimitedOwner ? 100 : monthlyProgressPct}%` }}
                   />
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
-                  <CalendarClock className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+                <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
+                  <CalendarClock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
                   <span className="truncate">
                     Next reset: {formatResetDate(wallet?.nextCreditResetAt ?? null)}
                   </span>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-2 min-w-0">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
+              <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-3.5 space-y-2 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Coins className="w-3.5 h-3.5 text-cyan-400" />
+                    <Coins className="w-3.5 h-3.5 text-[#22c55e]" />
                     Top-Up Credits
                   </span>
                 </div>
-                <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+                <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                   {topupCredits.toLocaleString()}
-                  <span className="text-xs font-normal text-[#64748B]"> cr</span>
+                  <span className="text-xs font-normal text-[#8a8f98]"> cr</span>
                 </div>
-                <div className="text-[11px] text-cyan-200/85">
+                <div className="text-[11px] text-[#22c55e]">
                   Never expire · drained only after monthly credits
                 </div>
-                <div className="text-[11px] font-mono tabular-nums text-[#94A3B8]">
+                <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">
                   Total available: {totalCredits.toLocaleString()} cr
                 </div>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#94A3B8]">
+            <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#8a8f98]">
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" />
                 Brain V2 cap: {wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps} tool
                 steps/turn
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e]" />
                 {blueprintsCount} reference blueprints unlocked
               </span>
             </div>
@@ -689,7 +687,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 data-testid="manage-subscription-btn"
                 disabled={pendingActionKey !== null}
                 onClick={() => void handleOpenBillingPortal()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-amber-400/45 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 cursor-pointer disabled:opacity-50 transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full bg-[#ffffff] hover:bg-[#e7e9ee] text-xs font-semibold text-[#08090a] cursor-pointer disabled:opacity-50 transition-colors"
               >
                 {pendingActionKey === 'portal' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -704,7 +702,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenSystemStatus}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-amber-400/50 text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
               >
                 View System Status (Admin)
               </button>
@@ -712,18 +710,18 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           </div>
         </section>
 
-        <section className="min-w-0 rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl p-5 md:p-6 flex flex-col justify-between gap-4 shadow-[0_18px_48px_rgba(0,0,0,0.38)]">
+        <section className="min-w-0 rounded-3xl border border-white/[0.09] bg-[#111215] p-5 md:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#94A3B8]">
-                <Cloud className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#8a8f98]">
+                <Cloud className="w-3.5 h-3.5 text-[#d0d6e0]" />
                 Account &amp; Sync
               </span>
               <span
                 className={`font-mono text-[11px] px-3 py-1 rounded-full border ${
                   cloudSynced
-                    ? 'border-cyan-500/35 bg-cyan-500/12 text-cyan-200'
-                    : 'border-white/[0.1] bg-white/[0.04] text-[#94A3B8]'
+                    ? 'border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e]'
+                    : 'border-white/[0.1] bg-[#191a1f] text-[#8a8f98]'
                 }`}
               >
                 {cloudSynced
@@ -735,12 +733,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             </div>
 
             <div>
-              <h2 className="text-base font-semibold text-[#F8FAFC] truncate">
+              <h2 className="text-base font-semibold text-[#f7f8f8] truncate">
                 {user?.displayName ||
                   user?.email ||
                   (isGuestSession ? 'Guest Session' : 'Local Creator')}
               </h2>
-              <p className="text-xs text-[#94A3B8] mt-0.5 break-words">
+              <p className="text-xs text-[#8a8f98] mt-0.5 break-words">
                 {user?.email ||
                   (isGuestSession
                     ? 'Sign in with Google or email to sync your credits, subscription, and Creator DNA across devices.'
@@ -749,9 +747,9 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             </div>
 
             {/* Credit Top-Up Packs (One-time EUR) */}
-            <div className="pt-3 border-t border-white/[0.06] space-y-2.5">
+            <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-[0.1em] text-cyan-300">
+                <span className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#8a8f98]">
                   Instant Credit Top-Ups (Never Expire)
                 </span>
               </div>
@@ -766,16 +764,16 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                       data-testid={`buy-${pack.lookupKey}`}
                       disabled={pendingActionKey !== null || !pack.configured}
                       onClick={() => void handleStartCheckout('topup', pack.lookupKey)}
-                      className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-cyan-400/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+                      className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.24] text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#F8FAFC] flex items-center gap-1.5">
-                          <PlusCircle className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                        <div className="text-xs font-semibold text-[#f7f8f8] flex items-center gap-1.5">
+                          <PlusCircle className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                           <span>+{pack.credits} cr</span>
                         </div>
-                        <div className="text-[11px] text-[#94A3B8]">One-time pack</div>
+                        <div className="text-[11px] text-[#8a8f98]">One-time pack</div>
                       </div>
-                      <span className="font-mono text-xs font-semibold text-cyan-200 tabular-nums shrink-0 flex items-center gap-1">
+                      <span className="font-mono text-xs font-semibold text-[#f7f8f8] tabular-nums shrink-0 flex items-center gap-1">
                         {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         {formatEurFromCents(pack.unitAmountCents)}
                       </span>
@@ -786,12 +784,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.06]">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.08]">
             {user ? (
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-xs font-semibold text-red-200 cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-[#ef4444]/35 bg-[#ef4444]/10 hover:bg-[#ef4444]/20 text-xs font-semibold text-[#fecaca] cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
@@ -802,7 +800,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   type="button"
                   disabled={isSigningIn}
                   onClick={onSignIn}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full bg-amber-500 hover:bg-amber-400 text-xs font-semibold text-[#090B0E] cursor-pointer disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full bg-[#ffffff] hover:bg-[#e7e9ee] text-xs font-semibold text-[#08090a] cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>{isSigningIn ? 'Signing in...' : 'Sign In to Sync'}</span>
@@ -811,7 +809,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   <button
                     type="button"
                     onClick={onExitGuest}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Exit Guest</span>
@@ -827,10 +825,10 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#64748B]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">
               Creator Plans (EUR)
             </div>
-            <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC]">
+            <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8]">
               Upgrade Your Monthly Credit Allowance
             </h2>
           </div>
@@ -838,7 +836,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           <div
             role="group"
             aria-label="Billing interval toggle"
-            className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#0D1117]/90 p-1 self-start sm:self-auto"
+            className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#111215] p-1 self-start sm:self-auto"
           >
             <button
               type="button"
@@ -846,8 +844,8 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               onClick={() => setBillingCycle('monthly')}
               className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 billingCycle === 'monthly'
-                  ? 'bg-amber-500 text-[#090B0E]'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  ? 'bg-[#ffffff] text-[#08090a]'
+                  : 'text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
               Monthly
@@ -856,13 +854,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               type="button"
               data-testid="billing-toggle-yearly"
               onClick={() => setBillingCycle('yearly')}
-              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                 billingCycle === 'yearly'
-                  ? 'bg-amber-500 text-[#090B0E]'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  ? 'bg-[#ffffff] text-[#08090a]'
+                  : 'text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
-              Yearly (2 Months Free)
+              <span>Yearly (2 Months Free)</span>
             </button>
           </div>
         </div>
@@ -893,17 +891,23 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <div
                 key={plan.tier}
                 data-testid={`plan-card-${plan.tier}`}
-                className={`min-w-0 rounded-3xl border p-5 flex flex-col justify-between gap-4 bg-[#0D1117]/88 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.34)] ${
-                  isPopular ? 'border-amber-400/45' : 'border-white/[0.08]'
+                className={`relative overflow-hidden min-w-0 rounded-3xl border p-5 flex flex-col justify-between gap-4 bg-[#111215] ${
+                  isPopular ? 'border-[#7c3aed]/60' : 'border-white/[0.09]'
                 }`}
               >
-                <div className="space-y-3">
+                {isPopular && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.18)_0%,transparent_72%)]"
+                  />
+                )}
+                <div className="relative space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold text-[#F8FAFC]">
+                    <h3 className="text-base font-semibold text-[#f7f8f8]">
                       YouTuMax {plan.name}
                     </h3>
                     {isPopular && (
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-amber-400/40 bg-amber-500/15 text-amber-200">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-[#7c3aed]/45 bg-[#7c3aed]/18 text-[#e9d5ff]">
                         Recommended
                       </span>
                     )}
@@ -911,30 +915,37 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
                   <div>
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+                      <span className="text-2xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                         {formatEurFromCents(displayMonthlyCents, true)}
                       </span>
-                      <span className="text-xs text-[#94A3B8]">/mo</span>
+                      <span className="text-xs text-[#8a8f98]">/mo</span>
                     </div>
-                    <div className="text-[11px] font-mono text-[#94A3B8] mt-0.5">
-                      {isYearly
-                        ? `Billed ${formatEurFromCents(plan.yearlyPriceCents, true)}/yr · Save ${formatEurFromCents(savingsCents, true)}/yr`
-                        : `Billed monthly · ${plan.monthlyCredits.toLocaleString()} cr/mo (${planOutputTranslation})`}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#8a8f98] mt-1">
+                      <span>
+                        {isYearly
+                          ? `Billed ${formatEurFromCents(plan.yearlyPriceCents, true)}/yr`
+                          : `Billed monthly · ${plan.monthlyCredits.toLocaleString()} cr/mo (${planOutputTranslation})`}
+                      </span>
+                      {isYearly && (
+                        <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-2 py-0.5 text-[10px] font-semibold text-[#22c55e]">
+                          Save {formatEurFromCents(savingsCents, true)}/yr
+                        </span>
+                      )}
                     </div>
                     {isYearly && (
-                      <div className="text-[11px] font-mono text-amber-300/90 mt-0.5">
+                      <div className="text-[11px] font-mono text-[#d0d6e0] mt-1">
                         {plan.monthlyCredits.toLocaleString()} cr/mo ({planOutputTranslation}) ·{' '}
                         {planRolloverLabel}
                       </div>
                     )}
                   </div>
 
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">{plan.tagline}</p>
+                  <p className="text-xs text-[#8a8f98] leading-relaxed">{plan.tagline}</p>
 
-                  <ul className="space-y-1.5 pt-2 border-t border-white/[0.06] text-xs text-[#CBD5E1]">
+                  <ul className="space-y-1.5 pt-2 border-t border-white/[0.08] text-xs text-[#d0d6e0]">
                     {plan.highlights.map((item) => (
                       <li key={item} className="flex items-start gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0 mt-0.5" />
                         <span>{item}</span>
                       </li>
                     ))}
@@ -958,12 +969,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                       });
                     }
                   }}
-                  className={`w-full min-h-[44px] px-4 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                  className={`relative w-full min-h-[44px] px-4 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
                     isCurrentTier
-                      ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-200 cursor-default'
+                      ? 'border border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e] cursor-default'
                       : isPopular
-                        ? 'bg-amber-500 hover:bg-amber-400 text-[#090B0E]'
-                        : 'border border-white/[0.14] bg-white/[0.05] hover:border-amber-400/50 text-[#F8FAFC]'
+                        ? 'bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a]'
+                        : 'border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.28] text-[#f7f8f8]'
                   }`}
                 >
                   {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -984,24 +995,24 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       {/* Recent Credit Ledger Activity (when authenticated and non-empty) */}
       {user && billingStatus?.recentLedger && billingStatus.recentLedger.length > 0 && (
         <section className="space-y-3">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#64748B] px-1">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] px-1">
             Recent Credit Activity
           </div>
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl divide-y divide-white/[0.06] overflow-hidden">
+          <div className="rounded-3xl border border-white/[0.09] bg-[#111215] divide-y divide-white/[0.08] overflow-hidden">
             {billingStatus.recentLedger.slice(0, 6).map((item) => (
               <div
                 key={item.id}
                 className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="font-mono text-[#E2E8F0] truncate">{item.actionKey}</div>
-                  <div className="text-[11px] text-[#64748B]">
+                  <div className="font-mono text-[#f7f8f8] truncate">{item.actionKey}</div>
+                  <div className="text-[11px] text-[#8a8f98]">
                     {item.status} · {formatResetDate(item.createdAt)}
                   </div>
                 </div>
                 <span
                   className={`font-mono font-semibold tabular-nums shrink-0 ${
-                    item.creditsDelta >= 0 ? 'text-emerald-300' : 'text-amber-200'
+                    item.creditsDelta >= 0 ? 'text-[#22c55e]' : 'text-[#d0d6e0]'
                   }`}
                 >
                   {item.creditsDelta >= 0 ? `+${item.creditsDelta}` : item.creditsDelta} cr
@@ -1017,7 +1028,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
       {/* Real Workspace Inventory Counts */}
       <section className="space-y-3">
-        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#64748B] px-1">
+        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] px-1">
           Workspace Inventory
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1026,13 +1037,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             return (
               <div
                 key={stat.label}
-                className="min-w-0 rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl p-4 sm:p-5 flex flex-col gap-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.3)]"
+                className="min-w-0 rounded-3xl border border-white/[0.09] bg-[#111215] p-4 sm:p-5 flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#94A3B8] truncate">{stat.label}</span>
-                  <Icon className="w-4 h-4 text-amber-400/85 shrink-0" />
+                  <span className="text-xs text-[#8a8f98] truncate">{stat.label}</span>
+                  <Icon className="w-4 h-4 text-[#d0d6e0] shrink-0" />
                 </div>
-                <div className="text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+                <div className="text-2xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                   {stat.value}
                 </div>
               </div>

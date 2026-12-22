@@ -138,22 +138,22 @@ export const AdminBillingTelemetryCard: React.FC = () => {
   return (
     <section
       data-testid="admin-billing-telemetry-card"
-      className="rounded-3xl border border-cyan-400/25 bg-[#0D1117]/92 backdrop-blur-xl p-5 md:p-6 space-y-5 shadow-[0_20px_54px_rgba(0,0,0,0.45)] overflow-x-hidden"
+      className="rounded-3xl border border-white/[0.09] bg-[#111215] p-5 md:p-6 space-y-5 overflow-x-hidden"
     >
       {/* Header + Period Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-cyan-300">
-            <ShieldCheck className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e]" />
             <span>Owner Only · Live Unit Economics</span>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC] mt-0.5">
+          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">
             Live Margin &amp; API Cost Telemetry
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#090C10] p-0.5">
+          <div className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#08090a] p-0.5">
             {([7, 30, 90] as const).map((d) => (
               <button
                 key={d}
@@ -161,8 +161,8 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                 onClick={() => setDays(d)}
                 className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-full font-mono text-xs font-semibold cursor-pointer transition-colors ${
                   days === d
-                    ? 'bg-cyan-400 text-[#090B0E]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ? 'bg-[#ffffff] text-[#08090a]'
+                    : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 {d}d
@@ -174,9 +174,9 @@ export const AdminBillingTelemetryCard: React.FC = () => {
             type="button"
             disabled={loading}
             onClick={() => void loadTelemetry(days)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full border border-white/[0.12] bg-white/[0.04] hover:border-cyan-400/45 text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-cyan-300 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#d0d6e0] ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
@@ -191,7 +191,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
 
       {/* 4 Executive KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-1.5 min-w-0">
+        <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
             <span>Est. Active MRR</span>
             <Euro className="w-3.5 h-3.5 text-amber-400" />
@@ -212,7 +212,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           )}
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-1.5 min-w-0">
+        <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
             <span>Total API Spend ({days}d)</span>
             <Cpu className="w-3.5 h-3.5 text-cyan-400" />
@@ -225,7 +225,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-1.5 min-w-0">
+        <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
             <span>Est. Stripe Fees</span>
             <Activity className="w-3.5 h-3.5 text-amber-300" />
@@ -236,7 +236,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           <div className="text-[11px] text-[#94A3B8]">2.9% + €0.25/mo est.</div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-1.5 min-w-0">
+        <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
             <span>Live Gross Margin</span>
             <Percent className="w-3.5 h-3.5 text-emerald-300" />
@@ -258,7 +258,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Table 1: Spend by Tool / Action */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-2.5 min-w-0">
+          <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
             <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
               Spend by Tool / Action
             </div>
@@ -296,7 +296,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           </div>
 
           {/* Table 2: Spend by AI Model */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-2.5 min-w-0">
+          <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
             <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
               Spend by AI Model
             </div>
@@ -337,7 +337,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           </div>
 
           {/* Table 3: Top Cost Users */}
-          <div className="lg:col-span-2 rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-2.5 min-w-0">
+          <div className="lg:col-span-2 rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
             <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
               <Users className="w-3.5 h-3.5 text-amber-400" />
               <span>Top Cost Users ({days}d)</span>

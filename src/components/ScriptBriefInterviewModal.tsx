@@ -3011,7 +3011,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         <div className="min-w-0">
           <h2
             id="script-brief-modal-title"
-            className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] truncate min-w-0"
+            className="font-display text-base sm:text-lg font-bold tracking-[-0.02em] text-[#f7f8f8] truncate min-w-0"
           >
             {modalTitle}
           </h2>
@@ -3025,16 +3025,19 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             onClick={() => setCopilotOpen((prev) => !prev)}
             className={`hidden md:inline-flex items-center gap-1.5 min-h-[30px] px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               copilotOpen
-                ? 'bg-[#122B33] border-[#2BB3C0] text-[#E6FAFC]'
-                : 'bg-[#0E181F] border-[#2A3D49] text-[#B8CBD4] hover:border-[#2BB3C0]/70 hover:text-[#E6FAFC]'
+                ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a]'
+                : 'bg-[#191a1f] border-white/[0.1] text-[#d0d6e0] hover:border-white/[0.22] hover:text-[#f7f8f8]'
             }`}
           >
-            <MessageSquare className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+            <MessageSquare
+              className={`w-3 h-3 ${copilotOpen ? 'text-[#08090a]' : 'text-[#7c3aed]'}`}
+              aria-hidden="true"
+            />
             <span>Ask AI</span>
             {copilotMessages.length > 0 && !copilotOpen && (
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#2BB3C0]"
+                className="h-1.5 w-1.5 rounded-full bg-[#22c55e]"
               />
             )}
           </button>
@@ -3047,11 +3050,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               onClick={() => setShowDnaPopover((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 showDnaPopover
-                  ? 'bg-[#122B33] border-[#2BB3C0] text-[#E6FAFC]'
-                  : 'bg-[#0E1B21] border-[#2BB3C0]/35 text-[#7DE3ED] hover:border-[#2BB3C0]/70'
+                  ? 'bg-[#191a1f] border-white/[0.2] text-[#f7f8f8]'
+                  : 'bg-[#191a1f] border-white/[0.1] text-[#d0d6e0] hover:border-white/[0.2] hover:text-[#f7f8f8]'
               }`}
             >
-              <Sparkles className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
               <span>DNA Active</span>
               {showDnaPopover ? (
                 <ChevronUp className="w-3 h-3" aria-hidden="true" />
@@ -3066,7 +3069,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             aria-label="Close"
             data-testid="script-brief-close-btn"
             onClick={handleRequestClose}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 rounded-lg border border-[#1E2C35] bg-[#0F171D] text-[#8CA0AB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -3078,7 +3081,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           role="tablist"
           aria-label="Adapt workflow mode"
           data-testid="adapt-mode-switcher"
-          className="grid grid-cols-2 p-1 rounded-xl border border-[#1E2C35] bg-[#070B0E] gap-1"
+          className="grid grid-cols-2 p-1 rounded-xl border border-white/[0.09] bg-[#08090a] gap-1"
         >
           <button
             type="button"
@@ -3089,11 +3092,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             onClick={() => handleSwitchAdaptViewMode('express')}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
               adaptViewMode === 'express'
-                ? 'bg-[#1D160D] border border-[#F28C28]/70 text-[#FEF3C7]'
-                : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+                ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
             <span>Express Adapt</span>
           </button>
           <button
@@ -3105,11 +3108,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             onClick={() => handleSwitchAdaptViewMode('advanced')}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
               adaptViewMode === 'advanced'
-                ? 'bg-[#10242A] border border-[#2BB3C0]/70 text-[#E6FAFC]'
-                : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+                ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <Layers className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
             <span>Advanced Brief</span>
           </button>
         </div>
@@ -3128,10 +3131,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       <section
         aria-label="Reference video formula"
         data-testid="express-reference-header"
-        className="rounded-xl border border-[#1E2C35] bg-[#0D1419] p-2.5 md:p-3 space-y-2 md:space-y-2.5 overflow-hidden"
+        className="rounded-xl border border-white/[0.09] bg-[#191a1f]/60 p-2.5 md:p-3 space-y-2 md:space-y-2.5 overflow-hidden"
       >
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-11 h-14 rounded-lg bg-[#070B0E] border border-white/[0.08] overflow-hidden flex items-center justify-center shrink-0">
+          <div className="w-11 h-14 rounded-lg bg-[#08090a] border border-white/[0.09] overflow-hidden flex items-center justify-center shrink-0">
             {expressRefSummary.thumbnailUrl && !expressThumbFailed ? (
               <img
                 src={expressRefSummary.thumbnailUrl}
@@ -3171,18 +3174,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               </span>
               <span
                 data-testid="express-duration-badge"
-                className="inline-flex items-center gap-1 rounded-md border border-[#1E2E38] bg-[#080D11] px-2 py-0.5 font-mono text-[10.5px] text-[#D5DFE4] tabular-nums"
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#08090a] px-2 py-0.5 font-mono text-[10.5px] text-[#d0d6e0] tabular-nums"
               >
-                <Clock className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
+                <Clock className="w-3 h-3 text-[#8a8f98] shrink-0" aria-hidden="true" />
                 <span>{expressRefSummary.durationBadgeLabel}</span>
               </span>
               <span
                 data-testid="express-format-badge"
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold leading-tight ${
-                  isExpressShotList
-                    ? 'bg-[#1D160D] border-[#F28C28]/45 text-[#FDE68A]'
-                    : 'bg-[#0C161D] border-[#263844] text-[#C6D4DB]'
-                }`}
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#191a1f] px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-[#d0d6e0]"
               >
                 <span>Format: {getAdaptFormatBadgeLabel(expressAdaptFormatId)}</span>
               </span>
@@ -3192,7 +3191,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 aria-expanded={expressShowFormatPicker}
                 disabled={isGenerating}
                 onClick={() => setExpressShowFormatPicker((prev) => !prev)}
-                className="inline-flex items-center justify-center min-h-[44px] md:min-h-[24px] px-2 rounded-md border border-[#22323C] bg-[#080D11] hover:border-[#F28C28]/60 text-[10.5px] font-semibold text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center min-h-[44px] md:min-h-[24px] px-2 rounded-md border border-white/[0.1] bg-[#08090a] hover:border-white/[0.22] text-[10.5px] font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {expressShowFormatPicker ? 'Close' : 'Change'}
               </button>
@@ -3227,7 +3226,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         onClick={() => handleSelectExpressAdaptFormat(fmtId)}
                         className={`flex items-center justify-between gap-2 min-h-[44px] md:min-h-[32px] px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                            ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                             : 'bg-[#0C1318] border-[#1B2933] text-[#C6D4DB] hover:border-[#2BB3C0]/50 hover:text-[#F1F5F6]'
                         }`}
                       >
@@ -3373,7 +3372,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               ? 'e.g. Why most creators lose viewers in the first 3 seconds (and the 1 fix I use)'
               : expressAdaptProfile.primaryField.placeholder
           }
-          className={`w-full px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug ${getCopilotFieldHighlightClass('expressTopic')}`}
+          className={`w-full px-3.5 py-2.5 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#7c3aed] disabled:opacity-60 resize-none leading-snug ${getCopilotFieldHighlightClass('expressTopic')}`}
         />
 
         {/* 3 lightweight structure-aware + DNA-derived placeholder chips */}
@@ -3397,8 +3396,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 }}
                 className={`inline-flex items-center min-h-[44px] md:min-h-[30px] px-3 py-2 md:py-1 rounded-lg border text-[12px] md:text-[11.5px] leading-snug text-left whitespace-normal break-words transition-colors cursor-pointer disabled:opacity-50 max-w-full ${
                   isSelected
-                    ? 'border-[#F28C28]/80 bg-[#1D160D] text-[#FEF3C7] font-medium'
-                    : 'border-[#1E2E38] bg-[#0E151B] hover:border-[#F28C28]/60 text-[#C6D4DB] hover:text-[#FEF3C7]'
+                    ? 'border-[#ffffff] bg-[#ffffff] text-[#08090a] font-semibold'
+                    : 'border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-[#d0d6e0] hover:text-[#f7f8f8]'
                 }`}
               >
                 <span>{chip}</span>
@@ -3446,7 +3445,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               ? 'e.g. Added 25 lb in 8 weeks'
               : expressAdaptProfile.secondaryField.placeholder
           }
-          className={`w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-xl focus:outline-none focus:border-[#F28C28] disabled:opacity-60 ${getCopilotFieldHighlightClass('expressProof')}`}
+          className={`w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#7c3aed] disabled:opacity-60 ${getCopilotFieldHighlightClass('expressProof')}`}
         />
       </section>
 
@@ -3497,16 +3496,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       {/* Auto-Inherited Settings Strip (Collapsed by Default) */}
       <section
         data-testid="express-settings-strip"
-        className="rounded-xl border border-[#1B2831] bg-[#0D1419] px-3 py-2 space-y-2.5"
+        className="rounded-xl border border-white/[0.09] bg-[#191a1f]/60 px-3 py-2 space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0 text-[11.5px] text-[#C6D4DB] truncate">
+          <div className="min-w-0 text-[11.5px] text-[#d0d6e0] truncate">
             <span>{expressDurationDisplay}</span>
-            <span className="mx-1.5 text-[#5B707B]">·</span>
+            <span className="mx-1.5 text-[#8a8f98]">·</span>
             <span>
               {isExpressShotList ? 'Cinematic Shot List' : expressDeliveryFormat}
             </span>
-            <span className="mx-1.5 text-[#5B707B]">·</span>
+            <span className="mx-1.5 text-[#8a8f98]">·</span>
             <span>
               {isExpressShotList
                 ? getCinematicAudioModeLabel(expressFormatModeValue as CinematicAudioMode)
@@ -3522,7 +3521,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             aria-expanded={expressShowSettings}
             disabled={isGenerating}
             onClick={() => setExpressShowSettings((prev) => !prev)}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-lg border border-[#22323C] bg-[#080D11] hover:border-[#F28C28]/60 text-[11.5px] font-semibold text-[#FDE68A] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-lg border border-white/[0.1] bg-[#08090a] hover:border-white/[0.22] text-[11.5px] font-semibold text-[#f7f8f8] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
             {expressShowSettings ? 'Done' : 'Change'}
           </button>
@@ -3543,7 +3542,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   onClick={() => setExpressDurationMode('match_reel')}
                   className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
                     expressDurationMode === 'match_reel'
-                      ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                      ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                       : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
                   }`}
                 >
@@ -3560,7 +3559,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     onClick={() => setExpressDurationMode(sec)}
                     className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 rounded-lg border font-mono text-xs cursor-pointer transition-colors ${
                       expressDurationMode === sec
-                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                        ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                         : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
                     }`}
                   >
@@ -3586,7 +3585,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     onClick={() => setExpressDeliveryFormat(preset)}
                     className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
                       expressDeliveryFormat === preset
-                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                        ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                         : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
                     }`}
                   >
@@ -3607,7 +3606,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     onClick={() => setExpressVideoGoal(goal)}
                     className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
                       expressVideoGoal === goal
-                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-semibold'
+                        ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                         : 'bg-[#080D11] border-[#1E2E38] text-[#B8C7CF] hover:border-[#324654]'
                     }`}
                   >
@@ -3744,7 +3743,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           {activeTab === 'idea' && (
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#ffffff]"
             />
           )}
         </button>
@@ -3790,7 +3789,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           {activeTab === 'hook_proof' && (
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#ffffff]"
             />
           )}
         </button>
@@ -3821,7 +3820,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           {activeTab === 'beat_details' && (
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#F28C28]"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-[#ffffff]"
             />
           )}
         </button>
@@ -3904,7 +3903,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         type="button"
                         data-testid="brief-concepts-retry-btn"
                         onClick={() => void handleFetchScriptConcepts({ isRegenerate: false })}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Try Again</span>
@@ -6282,9 +6281,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     ) : (
       <div
         data-testid="script-brief-missing-hint"
-        className="flex items-center gap-1.5 text-[11px] text-[#9EB1BC]"
+        className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]"
       >
-        <Info className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+        <Info className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
         <span>{generationReadiness.missingHint}</span>
       </div>
     )
@@ -6297,7 +6296,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           type="button"
           data-testid="script-brief-cancel-btn"
           onClick={handleRequestClose}
-          className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           Cancel
         </button>
@@ -6309,10 +6308,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             data-testid="express-adapt-submit-btn"
             disabled={!isExpressSubmitReady}
             aria-disabled={!isExpressSubmitReady}
-            className={`group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl text-sm font-bold whitespace-nowrap transition-none ${
+            className={`group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl text-sm font-semibold whitespace-nowrap transition-none ${
               isExpressSubmitReady
-                ? 'bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] border border-transparent cursor-pointer'
-                : 'bg-[#231E18] text-[#E5D5C0] border border-[#4A3B2B] cursor-not-allowed'
+                ? 'bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] border border-transparent cursor-pointer'
+                : 'bg-[#191a1f] text-[#8a8f98] border border-white/[0.1] cursor-not-allowed'
             }`}
           >
             {isGenerating ? (
@@ -6349,8 +6348,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   data-testid="express-adapt-credit-badge"
                   className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                     isExpressSubmitReady
-                      ? 'bg-black/20 text-[#070B0E]'
-                      : 'bg-white/[0.14] text-[#F5E6D3]'
+                      ? 'bg-black/10 text-[#08090a]'
+                      : 'bg-white/[0.1] text-[#d0d6e0]'
                   }`}
                 >
                   {expressBreakdownCreditEligible ? '3 cr' : '5 cr'}
@@ -6362,7 +6361,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           {expressBreakdownCreditEligible && !isGenerating && (
             <span
               data-testid="express-breakdown-credited-hint"
-              className="text-[10.5px] font-medium text-emerald-400 text-center sm:text-right leading-tight"
+              className="text-[10.5px] font-medium text-[#22c55e] text-center sm:text-right leading-tight"
             >
               2 cr breakdown credited
             </span>
@@ -6382,7 +6381,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             setGenerateRefundNotice(null);
             setModalStage('brief');
           }}
-          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Edit Brief</span>
@@ -6394,7 +6393,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             data-testid="brief-concepts-regenerate-btn"
             disabled={isGeneratingConcepts || isGenerating}
             onClick={() => void handleFetchScriptConcepts({ isRegenerate: true })}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isGeneratingConcepts ? 'animate-spin' : ''}`}
@@ -6403,7 +6402,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             <span className="hidden sm:inline">3 New Ideas</span>
             <span className="sm:hidden">Refresh</span>
             {!isGeneratingConcepts && (
-              <span className="rounded px-1 py-0.5 font-mono text-[10px] bg-white/[0.08] text-[#9AB0BC] tabular-nums">
+              <span className="rounded px-1 py-0.5 font-mono text-[10px] bg-white/[0.08] text-[#8a8f98] tabular-nums">
                 1 cr
               </span>
             )}
@@ -6418,7 +6417,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               scriptConcepts.length === 0
             }
             onClick={() => void handleDevelopSelectedConcept()}
-            className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
+            className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer disabled:bg-[#191a1f] disabled:hover:bg-[#191a1f] disabled:text-[#8a8f98] disabled:border disabled:border-white/[0.1] disabled:cursor-not-allowed whitespace-nowrap"
           >
             {isGenerating ? (
               <>
@@ -6428,7 +6427,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             ) : (
               <>
                 <span>Develop Full Script</span>
-                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
+                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#d0d6e0] tabular-nums">
                   5 cr
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6444,7 +6443,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             type="button"
             data-testid="script-brief-cancel-btn"
             onClick={handleRequestClose}
-            className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer whitespace-nowrap"
           >
             Cancel
           </button>
@@ -6453,7 +6452,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             type="button"
             data-testid="script-brief-back-btn"
             onClick={handleTabStepBack}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back</span>
@@ -6467,7 +6466,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               data-testid="script-brief-next-btn"
               disabled={isGenerating || isGeneratingConcepts}
               onClick={handleTabStepNext}
-              className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
               <span>Next</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6481,7 +6480,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             disabled={!canGenerateScript || isGeneratingConcepts}
             aria-disabled={!canGenerateScript || isGeneratingConcepts}
             title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
-            className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#C5B39C] disabled:border disabled:border-[#3D3226] disabled:cursor-not-allowed whitespace-nowrap"
+            className="group inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer disabled:bg-[#191a1f] disabled:hover:bg-[#191a1f] disabled:text-[#8a8f98] disabled:border disabled:border-white/[0.1] disabled:cursor-not-allowed whitespace-nowrap"
           >
             {isGeneratingConcepts ? (
               <>
@@ -6491,7 +6490,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             ) : (
               <>
                 <span>Generate 3 Script Ideas</span>
-                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#DFCBB3] tabular-nums">
+                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#d0d6e0] tabular-nums">
                   1 cr
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6520,7 +6519,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 role="tablist"
                 aria-label="Brief and Ask AI tabs"
                 data-testid="mobile-brief-copilot-tabs"
-                className="grid grid-cols-2 p-1 mt-2.5 rounded-xl border border-[#1E2C35] bg-[#070B0E] gap-1"
+                className="grid grid-cols-2 p-1 mt-2.5 rounded-xl border border-white/[0.09] bg-[#08090a] gap-1"
               >
                 <button
                   type="button"
@@ -6530,8 +6529,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   onClick={() => setMobilePanelTab('brief')}
                   className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     mobilePanelTab === 'brief'
-                      ? 'bg-[#172129] border border-[#2F4654] text-[#F1F5F6]'
-                      : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+                      ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                      : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
                 >
                   <span>Brief</span>
@@ -6544,13 +6543,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   onClick={() => setMobilePanelTab('copilot')}
                   className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     mobilePanelTab === 'copilot'
-                      ? 'bg-[#10242A] border border-[#2BB3C0]/70 text-[#E6FAFC]'
-                      : 'border border-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
+                      ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
+                      : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                  <MessageSquare className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
                   <span>Ask AI</span>
-                  <span className="rounded px-1 py-0.5 font-mono text-[9.5px] bg-emerald-500/15 text-emerald-300 tabular-nums">
+                  <span className="rounded px-1 py-0.5 font-mono text-[9.5px] bg-[#22c55e]/15 text-[#22c55e] tabular-nums">
                     0 cr
                   </span>
                 </button>
@@ -6558,17 +6557,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               {copilotAppliedToast && (
                 <div
                   data-testid="copilot-applied-toast"
-                  className="mt-2 rounded-lg border border-emerald-500/40 bg-[#0B1915] px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-emerald-100"
+                  className="mt-2 rounded-lg border border-[#22c55e]/40 bg-[#0d1912] px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[#dcfce7]"
                 >
                   <span className="inline-flex items-center gap-1.5 font-medium truncate">
-                    <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+                    <Check className="w-3.5 h-3.5 text-[#22c55e] shrink-0" aria-hidden="true" />
                     <span>{copilotAppliedToast.text}</span>
                   </span>
                   <button
                     type="button"
                     data-testid="copilot-toast-undo-btn"
                     onClick={() => handleUndoCopilotPatch(copilotAppliedToast.messageId)}
-                    className="inline-flex items-center gap-1 min-h-[44px] -my-1.5 px-2.5 text-xs font-semibold text-[#FDE68A] hover:text-white cursor-pointer shrink-0 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[44px] -my-1.5 px-2.5 text-xs font-semibold text-[#f7f8f8] hover:text-white cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Undo</span>
@@ -6576,7 +6575,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 </div>
               )}
               {mobilePanelTab === 'brief' && (dnaDrawerNode || advancedNavOrStageBar) && (
-                <div className="-mx-4 -mb-3 mt-2.5 border-t border-[#18242C] overflow-hidden">
+                <div className="-mx-4 -mb-3 mt-2.5 border-t border-white/[0.09] overflow-hidden">
                   {dnaDrawerNode}
                   {advancedNavOrStageBar}
                 </div>
@@ -6610,7 +6609,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         >
           <div
             data-modal-portal="true"
-            className="fixed inset-0 z-[120] bg-[#040608]/80 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-[#08090a]/82 backdrop-blur-sm flex items-center justify-center p-4"
             onClick={handleSafeModalClose}
           >
             <motion.div
@@ -6624,9 +6623,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               onClick={(e) => e.stopPropagation()}
               className={`w-full ${
                 copilotOpen ? 'max-w-[1120px]' : 'max-w-[680px]'
-              } max-h-[88dvh] rounded-2xl border border-[#1E2C35] bg-[#0B1014] shadow-2xl flex flex-col overflow-hidden transition-[max-width] duration-200`}
+              } max-h-[88dvh] rounded-2xl border border-white/[0.1] bg-[#111215] shadow-2xl flex flex-col overflow-hidden transition-[max-width] duration-200`}
             >
-              <header className="px-5 py-3.5 border-b border-[#18242C] bg-[#090D11] shrink-0">
+              <header className="px-5 py-3.5 border-b border-white/[0.09] bg-[#08090a]/95 shrink-0">
                 {modalHeaderNode}
               </header>
               {copilotOpen ? (
@@ -6646,11 +6645,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 </>
               )}
               {errorOrHintBannerNode && (
-                <div className="px-4 sm:px-5 py-2 border-t border-[#18242C] bg-[#0A0F14] shrink-0">
+                <div className="px-4 sm:px-5 py-2 border-t border-white/[0.09] bg-[#08090a]/95 shrink-0">
                   {errorOrHintBannerNode}
                 </div>
               )}
-              <footer className="px-4 sm:px-5 py-3 border-t border-[#18242C] bg-[#090D11] flex items-center justify-between gap-2 shrink-0">
+              <footer className="px-4 sm:px-5 py-3 border-t border-white/[0.09] bg-[#08090a]/95 flex items-center justify-between gap-2 shrink-0">
                 {modalFooterInnerNode}
               </footer>
             </motion.div>

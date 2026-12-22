@@ -56,8 +56,8 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           The controller responsible for data processing on {LEGAL_ENTITY.domain} within the meaning
           of Art. 4(7) GDPR is:
         </p>
-        <div className="rounded-xl border border-white/[0.08] bg-[#111419] p-5 text-sm leading-7 text-[#E2E8F0]">
-          <p className="font-semibold text-[#F8FAFC]">{LEGAL_ENTITY.brandName}</p>
+        <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-5 text-sm leading-7 text-[#d0d6e0]">
+          <p className="font-semibold text-[#f7f8f8]">{LEGAL_ENTITY.brandName}</p>
           <p>{LEGAL_ENTITY.operatorFullName}</p>
           <p>{LEGAL_ENTITY.streetAddress}</p>
           <p>{LEGAL_ENTITY.postalCodeCity}, {LEGAL_ENTITY.country}</p>
@@ -65,7 +65,7 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
             Contact:{' '}
             <a
               href={`mailto:${LEGAL_ENTITY.supportEmail}`}
-              className="font-medium text-amber-400 underline underline-offset-4 hover:text-amber-300"
+              className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
             >
               {LEGAL_ENTITY.supportEmail}
             </a>
@@ -118,14 +118,14 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           {LEGAL_ENTITY.brandName}. Where processing involves transfers outside the EEA, we rely on
           EU adequacy decisions or Standard Contractual Clauses (Art. 46 GDPR).
         </p>
-        <div className="divide-y divide-white/[0.08] rounded-xl border border-white/[0.08] bg-[#111419]">
+        <div className="divide-y divide-white/[0.09] rounded-xl border border-white/[0.09] bg-[#111215]">
           {SUB_PROCESSORS.map((proc) => (
             <div key={proc.name} className="p-4 sm:p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">{proc.name}</h3>
-                <span className="font-mono text-[11px] text-[#94A3B8]">{proc.basis}</span>
+                <h3 className="text-sm font-semibold text-[#f7f8f8]">{proc.name}</h3>
+                <span className="font-mono text-[11px] text-[#8a8f98]">{proc.basis}</span>
               </div>
-              <p className="mt-1.5 text-sm text-[#CBD5E1]">{proc.purpose}</p>
+              <p className="mt-1.5 text-sm text-[#d0d6e0]">{proc.purpose}</p>
             </div>
           ))}
         </div>
@@ -173,7 +173,7 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           To exercise any of these rights, email{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
-            className="font-medium text-amber-400 underline underline-offset-4 hover:text-amber-300"
+            className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
           >
             {LEGAL_ENTITY.supportEmail}
           </a>{' '}

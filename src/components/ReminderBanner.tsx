@@ -68,7 +68,7 @@ export const ReminderBanner: React.FC<ReminderBannerProps> = ({
           >
             <span
               aria-hidden="true"
-              className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0 shadow-[0_0_8px_rgba(245,158,11,0.75)]"
+              className="w-1.5 h-1.5 rounded-full bg-[#22c55e] shrink-0"
             />
             <span className="truncate max-w-[200px] sm:max-w-[280px] font-medium text-zinc-200">
               {topNote.title}

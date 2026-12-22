@@ -634,8 +634,8 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           onPointerCancel={handleZonePointerUp}
           className={`absolute inset-y-0.5 z-20 min-w-[36px] rounded-sm border-y transition-shadow select-none touch-none flex items-center justify-center ${
             isMovingWindow
-              ? 'cursor-grabbing bg-amber-400/[0.26] border-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.45)]'
-              : 'cursor-grab bg-amber-400/[0.16] hover:bg-amber-400/[0.22] border-amber-400/60 shadow-[0_0_10px_rgba(245,158,11,0.2)]'
+              ? 'cursor-grabbing bg-[#7c3aed]/[0.28] border-[#7c3aed]'
+              : 'cursor-grab bg-[#7c3aed]/[0.18] hover:bg-[#7c3aed]/[0.24] border-[#7c3aed]/60'
           }`}
         >
           {/* Subtle top center grip ticks so users immediately see the amber box slides */}
@@ -691,7 +691,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             aria-hidden="true"
             data-testid={`sound-playhead-${trackId}`}
             style={{ left: `${playheadPct}%` }}
-            className="pointer-events-none absolute inset-y-0 z-[25] w-[2px] -translate-x-1/2 bg-[#F8FAFC] shadow-[0_0_8px_rgba(245,158,11,0.85)]"
+            className="pointer-events-none absolute inset-y-0 z-[25] w-[2px] -translate-x-1/2 bg-[#ffffff]"
           />
         )}
       </div>

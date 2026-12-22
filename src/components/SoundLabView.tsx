@@ -634,9 +634,9 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       type="button"
                       data-testid="sound-download-wav-btn"
                       onClick={() => handleDownloadWavStem(activeStem)}
-                      className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9D3D] rounded-md cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer ${
                         preferredAudioFormat === 'wav'
-                          ? 'ring-2 ring-[#F59E0B]/60 shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                          ? 'ring-2 ring-[#7c3aed]/60'
                           : ''
                       }`}
                     >

@@ -641,24 +641,24 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
     <div className="space-y-4" data-testid="voice-dna-settings-panel">
       {/* Top Status Banner when profile exists */}
       {voiceDna && (
-        <div className="bg-[#090F13] border border-[#1E313B] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[#08090a] border border-white/[0.09] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <Volume2 className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
-              <span className="text-sm font-semibold text-[#F1F5F6]">
+              <Volume2 className="w-4 h-4 text-[#22c55e]" aria-hidden="true" />
+              <span className="text-sm font-semibold text-[#f7f8f8]">
                 Voice DNA {voiceDna.enabled ? 'Active Globally' : 'Paused'}
               </span>
-              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded bg-[#111B21] border border-[#24353F] text-[#2BB3C0]">
+              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0]">
                 {voiceDna.measuredWpm} WPM
               </span>
             </div>
-            <p className="text-xs text-[#8CA0AB]">
+            <p className="text-xs text-[#8a8f98]">
               Applied automatically to YouTuMax AI Agent, Instagram Stories, Scripts, Hooks, Brainstorms, and Carousels.
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <label className="inline-flex items-center gap-2 text-xs text-[#C6D4DB] cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-xs text-[#d0d6e0] cursor-pointer select-none">
               <span>Apply Voice DNA globally</span>
               <button
                 type="button"
@@ -668,11 +668,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 data-testid="voice-dna-global-toggle"
                 onClick={() => updateProfileField({ enabled: !voiceDna.enabled })}
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
-                  voiceDna.enabled ? 'bg-[#F28C28]' : 'bg-[#24353F]'
+                  voiceDna.enabled ? 'bg-[#7c3aed]' : 'bg-white/[0.16]'
                 }`}
               >
                 <span
-                  className={`inline-block h-3.5 w-3.5 rounded-full bg-[#070B0E] transition-transform ${
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-[#ffffff] transition-transform ${
                     voiceDna.enabled ? 'translate-x-4.5' : 'translate-x-1'
                   }`}
                 />
@@ -682,7 +682,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               type="button"
               data-testid="voice-dna-rerecord-btn"
               onClick={() => setIsRecordingFlowOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               {isRecordingFlowOpen ? 'Back to Profile' : 'Re-record Test'}
@@ -800,7 +800,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   data-testid="voice-dna-start-step1-btn"
                   disabled={activeSlot !== null}
                   onClick={() => void handleStartRecording('step1')}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   <Mic className="w-3.5 h-3.5" aria-hidden="true" />
                   {clips.step1 ? 'Re-record Step 1' : 'Start Speaking Test'}
@@ -1016,7 +1016,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               data-testid="voice-dna-analyze-btn"
               disabled={!canAnalyze || isAnalyzing || activeSlot !== null}
               onClick={() => void handleAnalyzeVoiceDna()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
             >
               {isAnalyzing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

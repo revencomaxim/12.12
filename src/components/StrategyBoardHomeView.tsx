@@ -815,12 +815,12 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                       top: `${item.pos_y}px`,
                       width: `${dim.w}px`,
                     }}
-                    className={`absolute z-10 bg-[#13181E] rounded-[10px] p-4 flex flex-col gap-3 cursor-pointer transition-all duration-[180ms] ${
+                    className={`absolute z-10 bg-[#111215] rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-all duration-[180ms] ${
                       isPulsed
-                        ? 'border border-[#E89D3C] ring-2 ring-[#E89D3C]/60 shadow-[0_0_24px_rgba(232,157,60,0.35)]'
+                        ? 'border border-[#7c3aed]/70 ring-2 ring-[#7c3aed]/45'
                         : item.is_selected
-                          ? 'border border-[#E89D3C]'
-                          : 'border border-[#222B35] hover:border-[#1D4D57]'
+                          ? 'border border-[#7c3aed]/60'
+                          : 'border border-white/[0.09] hover:border-white/[0.18]'
                     }`}
                   >
                     {/* Subtle Drag & Delete Strip */}

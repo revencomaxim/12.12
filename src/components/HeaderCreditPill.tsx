@@ -51,12 +51,12 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
     : 'Free Preview · Upgrade';
 
   const toneClasses = isOwner
-    ? 'bg-[#0F1720]/85 border-cyan-400/40 text-cyan-200 hover:border-cyan-300/70'
+    ? 'bg-[#111215]/90 border-[#22c55e]/40 text-[#f7f8f8] hover:border-[#22c55e]/70'
     : isZero
-      ? 'bg-rose-500/12 border-rose-500/50 text-rose-200 hover:border-rose-400/80'
+      ? 'bg-[#ef4444]/12 border-[#ef4444]/45 text-[#fecaca] hover:border-[#ef4444]/75'
       : isLow
-        ? 'bg-amber-500/12 border-amber-400/45 text-amber-200 hover:border-amber-300/75'
-        : 'bg-[#111419]/80 border-white/[0.12] text-[#E2E8F0] hover:border-amber-400/45';
+        ? 'bg-[#191a1f] border-[#7c3aed]/45 text-[#f7f8f8] hover:border-[#7c3aed]/75'
+        : 'bg-[#111215]/90 border-white/[0.09] text-[#f7f8f8] hover:border-white/[0.16]';
 
   const handleClick = () => {
     if (compact) {
@@ -75,8 +75,8 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
           onClick={() => wallet.openUpgradeModal({ type: 'manual', defaultTab: 'upgrade' })}
           className={`youtumax-float-pill hidden sm:inline-flex items-center justify-center min-h-[40px] px-3 rounded-full backdrop-blur-xl border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
             wallet.isReverseTrial
-              ? 'border-[#7c3aed]/50 bg-[#7c3aed]/15 text-[#e9d5ff] hover:border-[#7c3aed]/80'
-              : 'border-white/[0.14] bg-[#111419]/85 text-[#d0d6e0] hover:border-amber-400/50 hover:text-white'
+              ? 'border-[#7c3aed]/50 bg-[#191a1f] text-[#f7f8f8] hover:border-[#7c3aed]/80'
+              : 'border-white/[0.12] bg-[#191a1f] text-[#d0d6e0] hover:border-white/[0.22] hover:text-[#f7f8f8]'
           }`}
         >
           {trialPillLabel}
@@ -94,29 +94,29 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
         }
         aria-expanded={!compact ? popoverOpen : undefined}
         aria-haspopup={!compact ? 'dialog' : undefined}
-        className={`inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 font-mono font-semibold tabular-nums transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 ${
+        className={`inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 font-mono font-semibold tabular-nums transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
           compact
             ? 'min-h-[44px] min-w-[44px] px-1.5 min-[430px]:px-2 rounded-xl border text-[11px]'
-            : 'youtumax-float-pill h-10 px-3 rounded-full backdrop-blur-xl border text-xs shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
+            : 'youtumax-float-pill h-10 px-3 rounded-full backdrop-blur-xl border text-xs'
         } ${toneClasses}`}
       >
         {isOwner ? (
           <>
-            <InfinityIcon className="w-3.5 h-3.5 text-cyan-300 shrink-0" aria-hidden="true" />
+            <InfinityIcon className="w-3.5 h-3.5 text-[#22c55e] shrink-0" aria-hidden="true" />
             <span className={compact ? 'hidden min-[430px]:inline' : ''}>Owner</span>
           </>
         ) : (
           <>
             <span
               className={
-                isZero ? 'text-rose-300' : isLow ? 'text-amber-300' : 'text-amber-400'
+                isZero ? 'text-[#ef4444]' : isLow ? 'text-[#a78bfa]' : 'text-[#22c55e]'
               }
               aria-hidden="true"
             >
               ✦
             </span>
             <span>{wallet.totalCredits.toLocaleString()}</span>
-            <span className={compact ? 'hidden min-[430px]:inline opacity-75 text-[10px]' : 'opacity-75 text-[10px]'}>
+            <span className={compact ? 'hidden min-[430px]:inline text-[#8a8f98] text-[10px]' : 'text-[#8a8f98] text-[10px]'}>
               cr
             </span>
           </>
@@ -128,45 +128,45 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
           role="dialog"
           aria-label="Credit Wallet Summary"
           data-testid="header-credit-popover"
-          className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/[0.12] bg-[#0D1117]/96 backdrop-blur-xl p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] z-50 space-y-3"
+          className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/[0.12] bg-[#111215]/98 backdrop-blur-xl p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] z-50 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-amber-400">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#8a8f98]">
               {isOwner
                 ? 'Unlimited Owner'
                 : wallet.isReverseTrial
                   ? `Pro Preview · ${Math.max(1, wallet.trialDaysRemaining)}d left`
                   : `YouTuMax ${wallet.planTier}`}
             </span>
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#F8FAFC]">
+            <span className="font-mono text-xs font-semibold tabular-nums text-[#f7f8f8]">
               {isOwner ? '∞ cr' : `${wallet.totalCredits.toLocaleString()} cr`}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5">
-              <div className="flex items-center gap-1 text-[#94A3B8]">
-                <Zap className="w-3 h-3 text-amber-400" />
+            <div className="rounded-xl border border-white/[0.09] bg-[#191a1f] p-2.5">
+              <div className="flex items-center gap-1 text-[#8a8f98]">
+                <Zap className="w-3 h-3 text-[#d0d6e0]" />
                 <span>Monthly</span>
               </div>
-              <div className="font-mono text-sm font-semibold text-[#F8FAFC] mt-0.5 tabular-nums">
+              <div className="font-mono text-sm font-semibold text-[#f7f8f8] mt-0.5 tabular-nums">
                 {isOwner ? '∞' : `${wallet.monthlyCredits}/${wallet.monthlyCreditCap}`}
               </div>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5">
-              <div className="flex items-center gap-1 text-[#94A3B8]">
-                <Coins className="w-3 h-3 text-cyan-400" />
+            <div className="rounded-xl border border-white/[0.09] bg-[#191a1f] p-2.5">
+              <div className="flex items-center gap-1 text-[#8a8f98]">
+                <Coins className="w-3 h-3 text-[#22c55e]" />
                 <span>Top-Up</span>
               </div>
-              <div className="font-mono text-sm font-semibold text-[#F8FAFC] mt-0.5 tabular-nums">
+              <div className="font-mono text-sm font-semibold text-[#f7f8f8] mt-0.5 tabular-nums">
                 {wallet.topupCredits.toLocaleString()} cr
               </div>
             </div>
           </div>
 
           {wallet.nextCreditResetAt && (
-            <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
-              <CalendarClock className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+            <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
+              <CalendarClock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
               <span>Next monthly reset: {formatShortReset(wallet.nextCreditResetAt)}</span>
             </div>
           )}
@@ -181,7 +181,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
                   defaultTab: wallet.planTier === 'free' ? 'upgrade' : 'topup',
                 });
               }}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-full bg-amber-500 hover:bg-amber-400 text-[#090B0E] text-xs font-semibold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-full bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
             >
               {wallet.planTier === 'free' ? (
                 <>
@@ -201,7 +201,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
                 setPopoverOpen(false);
                 onOpenPlanUsage();
               }}
-              className="inline-flex items-center justify-center min-h-[38px] px-3 rounded-full border border-white/[0.12] bg-white/[0.04] hover:border-white/[0.25] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center min-h-[38px] px-3 rounded-full border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
             >
               Plan &amp; Usage
             </button>

@@ -93,15 +93,15 @@ export const AdminVaultGrowthCard: React.FC = () => {
   return (
     <section
       data-testid="admin-vault-growth-card"
-      className="rounded-3xl border border-[#E89D3C]/25 bg-[#111419]/90 backdrop-blur-xl p-5 md:p-6 space-y-5 shadow-[0_20px_54px_rgba(0,0,0,0.45)] overflow-x-hidden"
+      className="rounded-3xl border border-white/[0.09] bg-[#111215] p-5 md:p-6 space-y-5 overflow-x-hidden"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#E89D3C]">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+          <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
             <span>Shared Discovery Vault · Exact Supabase Counts</span>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC] mt-0.5">
+          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">
             Global Vault Growth &amp; R2 Media Coverage
           </h2>
         </div>
@@ -112,17 +112,17 @@ export const AdminVaultGrowthCard: React.FC = () => {
             data-testid="admin-vault-growth-refresh-btn"
             disabled={loading}
             onClick={() => void loadVaultStats()}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full border border-white/[0.12] bg-white/[0.04] hover:border-[#E89D3C]/50 text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer disabled:opacity-50 transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#E89D3C] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#d0d6e0] ${loading ? 'animate-spin' : ''}`} />
             <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-100 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+        <div className="rounded-2xl border border-[#ef4444]/35 bg-[#ef4444]/12 px-4 py-3 text-xs text-[#fecaca] flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-[#ef4444] shrink-0" />
           <span className="min-w-0 break-words">{error}</span>
         </div>
       )}
@@ -130,48 +130,48 @@ export const AdminVaultGrowthCard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div
           data-testid="vault-stat-total-reels"
-          className="rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-1.5 min-w-0"
+          className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
             <span>Total Cached Reels</span>
-            <Database className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+            <Database className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
           </div>
-          <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+          <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
             {loading && !stats ? '…' : formatVaultGrowthStatCount(stats?.totalCachedReels)}
           </div>
-          <div className="text-[11px] text-[#94A3B8] truncate">
+          <div className="text-[11px] text-[#8a8f98] truncate">
             global_reels permanent index
           </div>
         </div>
 
         <div
           data-testid="vault-stat-total-creators"
-          className="rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-1.5 min-w-0"
+          className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
             <span>Total Tracked Creators</span>
-            <Users className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+            <Users className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
           </div>
-          <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+          <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
             {loading && !stats ? '…' : formatVaultGrowthStatCount(stats?.totalTrackedCreators)}
           </div>
-          <div className="text-[11px] text-[#94A3B8] truncate">
+          <div className="text-[11px] text-[#8a8f98] truncate">
             global_creators + numeric pk
           </div>
         </div>
 
         <div
           data-testid="vault-stat-thumb-coverage"
-          className="rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-1.5 min-w-0"
+          className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
             <span>R2 Thumbnail Coverage</span>
-            <ImageIcon className="w-3.5 h-3.5 text-[#38B27A] shrink-0" />
+            <ImageIcon className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
           </div>
-          <div className="text-xl font-semibold font-mono tabular-nums text-[#38B27A]">
+          <div className="text-xl font-semibold font-mono tabular-nums text-[#22c55e]">
             {loading && !stats ? '…' : formatVaultCoverageLabel(stats?.r2ThumbnailCoveragePct)}
           </div>
-          <div className="text-[11px] text-[#94A3B8] truncate">
+          <div className="text-[11px] text-[#8a8f98] truncate">
             {stats
               ? `${formatVaultGrowthStatCount(stats.thumbCachedReels)} thumbs · MP4 on-demand`
               : 'Permanent R2 posters · MP4 on-demand'}
@@ -180,16 +180,16 @@ export const AdminVaultGrowthCard: React.FC = () => {
 
         <div
           data-testid="vault-stat-new-24h"
-          className="rounded-2xl border border-white/[0.08] bg-[#090C10]/80 p-4 space-y-1.5 min-w-0"
+          className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
+          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
             <span>New Reels (Last 24h)</span>
-            <Clock className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+            <Clock className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
           </div>
-          <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
+          <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
             {loading && !stats ? '…' : `+${formatVaultGrowthStatCount(stats?.newReelsLast24h)}`}
           </div>
-          <div className="text-[11px] text-[#94A3B8] truncate">
+          <div className="text-[11px] text-[#8a8f98] truncate">
             {stats?.checkedAt
               ? `Updated ${new Date(stats.checkedAt).toLocaleTimeString()}`
               : 'Head-only exact count'}

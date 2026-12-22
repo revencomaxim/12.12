@@ -62,10 +62,10 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
 
   const momentumColor =
     blueprint.momentumTrend === 'up'
-      ? 'text-emerald-300 bg-emerald-500/12 border-emerald-400/30'
+      ? 'text-[#22c55e] bg-[#22c55e]/12 border-[#22c55e]/35'
       : blueprint.momentumTrend === 'down'
-        ? 'text-rose-300 bg-rose-500/12 border-rose-400/30'
-        : 'text-amber-300 bg-amber-500/12 border-amber-400/30';
+        ? 'text-[#ef4444] bg-[#ef4444]/12 border-[#ef4444]/35'
+        : 'text-[#d0d6e0] bg-[#191a1f] border-white/[0.12]';
 
   const isMobile = variant === 'mobile';
 
@@ -75,14 +75,14 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
       data-testid={
         isMobile ? 'mobile-pulse-next-video-blueprint' : 'pulse-next-video-blueprint'
       }
-      className="rounded-2xl border border-[#F59E0B]/25 bg-gradient-to-br from-[#141820] via-[#111419] to-[#0D1015] p-4 sm:p-5 space-y-4"
+      className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111215] p-4 sm:p-5 space-y-4"
     >
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-[#F59E0B] font-semibold">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-[#d0d6e0] font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
               <span>Next-Video Blueprint</span>
             </span>
             <span
@@ -91,7 +91,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
               {blueprint.momentumTag}
             </span>
           </div>
-          <h2 className="text-[15px] sm:text-base font-semibold text-[#F8FAFC] leading-snug">
+          <h2 className="text-[15px] sm:text-base font-semibold tracking-[-0.02em] text-[#f7f8f8] leading-snug">
             {blueprint.headline}
           </h2>
         </div>
@@ -105,7 +105,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
                 isMobile ? 'mobile-blueprint-replicate-btn' : 'blueprint-replicate-btn'
               }
               onClick={onReplicateWinner}
-              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <span>Replicate in Studio</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -117,16 +117,16 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
               isMobile ? 'mobile-blueprint-copy-brief-btn' : 'blueprint-copy-brief-btn'
             }
             onClick={() => void handleCopyBlueprint()}
-            className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-[#F59E0B]/45 text-xs font-medium text-[#E4E4E7] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.10] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             {copiedBrief ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-300">Brief Copied</span>
+                <Check className="w-3.5 h-3.5 text-[#22c55e]" />
+                <span className="text-[#22c55e]">Brief Copied</span>
               </>
             ) : (
               <>
-                <ClipboardCopy className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <ClipboardCopy className="w-3.5 h-3.5 text-[#8a8f98]" />
                 <span>Copy Growth Brief</span>
               </>
             )}
@@ -136,9 +136,9 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
               type="button"
               data-testid="blueprint-open-dna-btn"
               onClick={onOpenCreatorDna}
-              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#7c3aed]" />
               <span>Creator DNA</span>
             </button>
           )}
@@ -146,7 +146,7 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
             <button
               type="button"
               onClick={onOpenBoard}
-              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer transition-colors"
             >
               Board →
             </button>
@@ -156,29 +156,29 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
 
       {/* 3-Pillar Publish-Ready Directives */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        <div className="rounded-xl bg-[#0B0D10]/90 border border-white/[0.07] p-3 space-y-1 min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+        <div className="rounded-xl bg-[#08090a] border border-white/[0.09] p-3 space-y-1 min-w-0">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
             Target Runtime
           </div>
-          <div className="text-xs font-semibold text-[#F8FAFC] tabular-nums">
+          <div className="text-xs font-semibold text-[#f7f8f8] tabular-nums">
             {blueprint.targetDurationLabel}
           </div>
         </div>
 
-        <div className="rounded-xl bg-[#0B0D10]/90 border border-white/[0.07] p-3 space-y-1 min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+        <div className="rounded-xl bg-[#08090a] border border-white/[0.09] p-3 space-y-1 min-w-0">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
             Winning Angle Reference
           </div>
-          <div className="text-xs font-semibold text-[#F8FAFC] line-clamp-2">
+          <div className="text-xs font-semibold text-[#f7f8f8] line-clamp-2">
             {blueprint.winningAngle}
           </div>
         </div>
 
-        <div className="rounded-xl bg-[#0B0D10]/90 border border-white/[0.07] p-3 space-y-1 min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+        <div className="rounded-xl bg-[#08090a] border border-white/[0.09] p-3 space-y-1 min-w-0">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
             Hook &amp; Caption Rule
           </div>
-          <div className="text-xs text-[#D4D4D8] leading-relaxed line-clamp-2">
+          <div className="text-xs text-[#d0d6e0] leading-relaxed line-clamp-2">
             {blueprint.hookDirective}
           </div>
         </div>
@@ -188,56 +188,56 @@ export const ChannelPulseBlueprintCard: React.FC<ChannelPulseBlueprintCardProps>
       {isMobile && blueprint.isReady && (
         <div
           data-testid="mobile-pulse-signals-grid"
-          className="grid grid-cols-2 gap-2.5 pt-1 border-t border-white/[0.06]"
+          className="grid grid-cols-2 gap-2.5 pt-1 border-t border-white/[0.08]"
         >
-          <div className="rounded-xl border border-white/[0.07] bg-[#0B0D10]/85 p-3 space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
-              <Clock className="w-3 h-3 text-[#F59E0B] shrink-0" />
+          <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3 space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
+              <Clock className="w-3 h-3 text-[#d0d6e0] shrink-0" />
               <span className="truncate">Sweet Spot</span>
             </div>
-            <div className="text-xs font-semibold text-[#F8FAFC] truncate tabular-nums">
+            <div className="text-xs font-semibold text-[#f7f8f8] truncate tabular-nums">
               {analytics.signals.durationSweetSpot.headline}
             </div>
-            <div className="text-[10px] font-mono text-[#F59E0B] truncate">
+            <div className="text-[10px] font-mono text-[#d0d6e0] truncate">
               {analytics.signals.durationSweetSpot.badge}
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.07] bg-[#0B0D10]/85 p-3 space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
-              <AlignLeft className="w-3 h-3 text-emerald-400 shrink-0" />
+          <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3 space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
+              <AlignLeft className="w-3 h-3 text-[#22c55e] shrink-0" />
               <span className="truncate">Hook Clarity</span>
             </div>
-            <div className="text-xs font-semibold text-[#F8FAFC] truncate">
+            <div className="text-xs font-semibold text-[#f7f8f8] truncate">
               {analytics.signals.captionClarity.headline}
             </div>
-            <div className="text-[10px] font-mono text-emerald-400 truncate">
+            <div className="text-[10px] font-mono text-[#22c55e] truncate">
               {analytics.signals.captionClarity.badge}
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.07] bg-[#0B0D10]/85 p-3 space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
-              <MessageSquare className="w-3 h-3 text-sky-400 shrink-0" />
+          <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3 space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
+              <MessageSquare className="w-3 h-3 text-[#7c3aed] shrink-0" />
               <span className="truncate">Discussion</span>
             </div>
-            <div className="text-xs font-semibold text-[#F8FAFC] truncate">
+            <div className="text-xs font-semibold text-[#f7f8f8] truncate">
               {analytics.signals.discussionDriver.headline}
             </div>
-            <div className="text-[10px] font-mono text-sky-400 truncate">
+            <div className="text-[10px] font-mono text-[#d0d6e0] truncate">
               {analytics.signals.discussionDriver.badge}
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.07] bg-[#0B0D10]/85 p-3 space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
-              <Activity className="w-3 h-3 text-[#F59E0B] shrink-0" />
+          <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3 space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
+              <Activity className="w-3 h-3 text-[#22c55e] shrink-0" />
               <span className="truncate">Momentum</span>
             </div>
-            <div className="text-xs font-semibold text-[#F8FAFC] truncate tabular-nums">
+            <div className="text-xs font-semibold text-[#f7f8f8] truncate tabular-nums">
               {analytics.signals.momentumCadence.headline}
             </div>
-            <div className="text-[10px] font-mono text-[#A1A1AA] truncate">
+            <div className="text-[10px] font-mono text-[#8a8f98] truncate">
               {analytics.signals.momentumCadence.badge}
             </div>
           </div>

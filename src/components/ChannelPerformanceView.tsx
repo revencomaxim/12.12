@@ -244,10 +244,10 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
             onDissect={handleDissectInsight}
           />
         ) : (
-          <div className="bg-[#13181E] border border-[#222B35] rounded-[10px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#111215] border border-white/[0.09] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" />
-              <span className="text-[13px] text-[#C2CBD4]">
+              <Sparkles className="w-4 h-4 text-[#c4b5fd] shrink-0" />
+              <span className="text-[13px] text-[#d0d6e0]">
                 Sync your Instagram channel below to highlight your highest-performing personal outlier Reel.
               </span>
             </div>
@@ -263,7 +263,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
                 void onSyncIgPulseNow(cleanHandle, { forceRefresh: true });
               }}
               disabled={isSyncingIgPulse}
-              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-[6px] bg-[#E89D3C] hover:bg-[#FF9F40] text-[#0B0E11] text-[12px] font-semibold cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[12px] font-semibold cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
             >
               {isSyncingIgPulse
                 ? 'Syncing...'

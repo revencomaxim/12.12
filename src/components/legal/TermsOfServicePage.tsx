@@ -144,7 +144,7 @@ export const TermsOfServicePage: React.FC<LegalPageProps> = ({ onNavigate }) => 
           support or contract questions, email{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
-            className="font-medium text-amber-400 underline underline-offset-4 hover:text-amber-300"
+            className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
           >
             {LEGAL_ENTITY.supportEmail}
           </a>

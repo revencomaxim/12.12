@@ -693,7 +693,7 @@ function hasValidBadgeEngagement(ctx?: VideoRadarBadgeEngagementContext): boolea
 
 /**
  * Honest VideoRadar performance badges:
- * - `>= 2.0x`: bright amber `X.Xx OUTLIER` badge and amber footer metric.
+ * - `>= 2.0x`: emerald `#22c55e` `X.Xx OUTLIER` badge and emerald footer metric.
  * - `1.2x–1.99x` with valid engagement: calm `TREND` pill and neutral footer metric.
  * - `< 1.2x` (`0.2x`, `0.4x`, `0.6x`, `1.0x`, `1.1x`), missing score, or missing engagement:
  *   no hype badge (`showBadge: false`, `label: ''`) and muted footer metric.
@@ -708,8 +708,8 @@ export function getVideoRadarOutlierBadgeState(
       isTrend: false,
       showBadge: true,
       label: `${formatOutlierMultiplier(score)} OUTLIER`,
-      pillClass: 'bg-[#E89D3C] text-[#0B0E11]',
-      footerValueClass: 'text-[#E89D3C]',
+      pillClass: 'bg-[#22c55e]/15 border border-[#22c55e]/40 text-[#22c55e] backdrop-blur-sm',
+      footerValueClass: 'text-[#22c55e]',
     };
   }
   if (
@@ -723,8 +723,8 @@ export function getVideoRadarOutlierBadgeState(
       isTrend: true,
       showBadge: true,
       label: 'TREND',
-      pillClass: 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]',
-      footerValueClass: 'text-[#8D99A6]',
+      pillClass: 'bg-[#191a1f]/90 border border-white/[0.12] text-[#d0d6e0] backdrop-blur-sm',
+      footerValueClass: 'text-[#8a8f98]',
     };
   }
   return {
@@ -733,7 +733,7 @@ export function getVideoRadarOutlierBadgeState(
     showBadge: false,
     label: '',
     pillClass: '',
-    footerValueClass: 'text-[#8D99A6]',
+    footerValueClass: 'text-[#8a8f98]',
   };
 }
 

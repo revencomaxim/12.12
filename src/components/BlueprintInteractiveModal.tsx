@@ -707,7 +707,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
           type="button"
           data-testid="adapt-blueprint-studio-btn"
           onClick={() => onAdaptBlueprint(blueprint, dnaPreview)}
-          className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-bold bg-[#E89D3C] hover:bg-[#F5AE4D] text-[#0B0E11] shadow-[0_6px_24px_rgba(232,157,60,0.28)] transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] transition-colors cursor-pointer shrink-0"
         >
           <Sparkles className="w-4 h-4" aria-hidden="true" />
           <span>Adapt This Blueprint in Studio &rarr;</span>

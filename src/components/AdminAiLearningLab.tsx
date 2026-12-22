@@ -547,26 +547,26 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
               value={triggerNiche}
               onChange={(e) => setTriggerNiche(e.target.value)}
               placeholder="e.g. Solo Filmmaking & Color Grading"
-              className="flex-1 min-w-0 h-9 rounded-xl bg-[#07090D] border border-white/[0.1] focus:border-amber-400/60 focus:outline-none px-3 text-xs text-[#F8FAFC] placeholder:text-[#475569]"
+              className="flex-1 min-w-0 h-9 rounded-xl bg-[#191a1f] border border-white/[0.12] focus:border-[#7c3aed] focus:outline-none px-3 text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98]"
             />
             <button
               type="submit"
               data-testid="learning-lab-trigger-btn"
               disabled={!triggerNiche.trim() || triggering}
-              className="h-9 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-[#090B0E] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0 transition-opacity"
+              className="h-9 px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0 transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>{triggering ? 'Starting...' : 'Run Job'}</span>
             </button>
           </div>
           {triggerNotice && (
-            <div className="text-[11px] font-mono text-amber-300">{triggerNotice}</div>
+            <div className="text-[11px] font-mono text-[#22c55e]">{triggerNotice}</div>
           )}
         </form>
       </div>
 
       {/* Jobs Table */}
-      <div className="rounded-2xl bg-[#111419]/90 border border-white/[0.08] overflow-hidden">
+      <div className="rounded-2xl bg-[#111215] border border-white/[0.09] overflow-hidden">
         <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
           <span className="text-xs font-semibold text-[#F8FAFC]">
             Learning Jobs ({jobs.length})
