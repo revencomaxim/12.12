@@ -33,6 +33,7 @@ import {
 } from '../utils/trackedChannelIntelligence';
 import { useReelVideoPlayback } from '../hooks/useReelVideoPlayback';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
+import { saveCachedTrackedOutliers } from '../utils/directorGuidanceEngine';
 import { resolveVideoRadarThumbPlan } from '../utils/videoRadarThumbCache';
 
 export const TRACKED_CHANNELS_SYNC_EVENT = 'youtumax:tracked-channels-updated';
@@ -198,6 +199,18 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
             <img
               src={activeThumb}
               alt={reel.title || `@${handle} reel`}
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (
+                  !usedFallbackThumb &&
+                  thumbPlan.fallbackThumbUrl &&
+                  thumbPlan.fallbackThumbUrl !== activeThumb
+                ) {
+                  setUsedFallbackThumb(true);
+                } else {
+                  setThumbFailed(true);
+                }
+              }}
               className="absolute inset-0 w-full h-full object-cover"
             />
           )}
@@ -422,6 +435,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
   const [isAddingCreator, setIsAddingCreator] = useState(false);
   const [removingHandle, setRemovingHandle] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
 
   const autoSyncTriggeredRef = useRef(false);
 
@@ -590,6 +604,40 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
 
     return enriched.sort((a, b) => b.postedMs - a.postedMs);
   }, [reels, trackedHandles, selectedHandle, trackedCreatorCards, feedMode]);
+
+  // Passively cache breakout tracked reels for zero-API-call Director Guidance Center
+  useEffect(() => {
+    if (reels.length === 0 || trackedHandles.length === 0) return;
+    const trackedSet = buildTrackedHandleSet(trackedHandles);
+    const medianByHandle = new Map<string, number>();
+    for (const card of trackedCreatorCards) {
+      medianByHandle.set(card.handle, card.audit.medianViews);
+    }
+    const breakoutSummaries = reels
+      .filter((r) => {
+        const h = normalizeInstagramHandle(r.creator_handle);
+        return Boolean(h && trackedSet.has(h));
+      })
+      .map((reel) => {
+        const h = normalizeInstagramHandle(reel.creator_handle) || 'creator';
+        const mult = computeReelBreakoutMultiplier(reel, medianByHandle.get(h) || 0);
+        const postedMs = reel.posted_at ? Date.parse(reel.posted_at) || 0 : 0;
+        return {
+          shortcode: reel.shortcode,
+          creatorHandle: h,
+          title: reel.title || 'Tracked Breakout Reel',
+          outlierRatio: Math.round(mult * 10) / 10,
+          postedAtMs: postedMs,
+          views: Number(reel.views || 0),
+        };
+      })
+      .filter((o) => o.outlierRatio >= 2.0 && o.postedAtMs > 0)
+      .sort((a, b) => b.outlierRatio - a.outlierRatio)
+      .slice(0, 12);
+    if (breakoutSummaries.length > 0) {
+      saveCachedTrackedOutliers(breakoutSummaries);
+    }
+  }, [reels, trackedHandles, trackedCreatorCards]);
 
   const handleTrackNewCreator = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -862,10 +910,16 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                       onClick={() => setSelectedHandle(isSelected ? null : card.handle)}
                       className="w-full text-left flex items-start gap-3 min-h-[44px] cursor-pointer"
                     >
-                      {card.avatarUrl ? (
+                      {card.avatarUrl && !failedAvatars[card.handle] ? (
                         <img
                           src={card.avatarUrl}
                           alt={`@${card.handle}`}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedAvatars((prev) =>
+                              prev[card.handle] ? prev : { ...prev, [card.handle]: true }
+                            )
+                          }
                           className="w-9 h-9 rounded-full object-cover border border-white/[0.12] shrink-0"
                         />
                       ) : (

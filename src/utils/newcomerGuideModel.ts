@@ -93,12 +93,12 @@ export function buildCoreToolTourSteps(language: 'en' | 'ro' = 'en'): CoreTourSt
         stepNumber: 3,
         section: 'studio',
         label: '3 · Create',
-        headline: 'Scrie scenarii și filmează cu Teleprompter',
+        headline: 'Scrie scenarii, rulează Pre-Flight (0 cr) și filmează',
         description:
-          'Transformă orice idee brută într-un scenariu clar, structurat pe secunde. Când ești gata, pornește modul Teleprompter pentru filmare.',
+          'Transformă orice idee sau Video Core într-un proiect structurat propoziție cu propoziție. Verifică retenția cu Pre-Flight Check (0 cr) și filmează direct din Teleprompter.',
         highlights: [
-          'Alege „Write with AI Guide” dacă vrei un scenariu pas cu pas în 20 secunde.',
-          'Comută între Write, Shoot și Teleprompter dintr-un singur click.',
+          'Folosește Pre-Flight Check (0 cr) pentru feedback sincer înainte să apeși Record.',
+          'Găsești oricând istoricul proiectelor salvate în Library → Projects.',
         ],
         desktopSelector: '[data-testid="floating-dock-studio"]',
         mobileSelector: '[data-testid="mobile-nav-studio"]',
@@ -193,12 +193,12 @@ export function buildCoreToolTourSteps(language: 'en' | 'ro' = 'en'): CoreTourSt
       stepNumber: 3,
       section: 'studio',
       label: '3 · Create',
-      headline: 'Write shoot-ready scripts and film with Teleprompter',
+      headline: 'Write shoot-ready projects, run Pre-Flight (0 cr), and film',
       description:
-        'Turn a saved video or rough thought into a clear beat-by-beat script. Switch to Shoot or Teleprompter mode when you are ready to record.',
+        'Turn a saved video or Video Core points into a sentence-by-sentence script or shot list. Run Pre-Flight Check (0 cr) before filming, then switch straight to Teleprompter.',
       highlights: [
-        'Tap Write with AI Guide to generate a full tailored script in seconds.',
-        'Switch cleanly between Write, Shoot, and Teleprompter in one place.',
+        'Use Pre-Flight Check (0 cr) to catch weak hooks and pacing overflow before you shoot.',
+        'Reopen any past script, shot list, or storyboard anytime in Library → Projects.',
       ],
       desktopSelector: '[data-testid="floating-dock-studio"]',
       mobileSelector: '[data-testid="mobile-nav-studio"]',
@@ -271,7 +271,7 @@ const CONTEXTUAL_PAGE_GUIDES: Record<string, ContextualPageGuide> = {
       },
       {
         label: 'Save or Adapt',
-        detail: 'Open any video card to save it to Library or adapt its hook straight into Script Studio.',
+        detail: 'Open any video card to save it to Library or adapt its hook straight into a new Project.',
       },
     ],
     proTip: 'Press Load Fresh whenever you want a brand-new batch of niche videos.',
@@ -326,8 +326,8 @@ const CONTEXTUAL_PAGE_GUIDES: Record<string, ContextualPageGuide> = {
         detail: 'Write a quick line or snap a photo reference in seconds.',
       },
       {
-        label: 'Turn Notes Into Scripts',
-        detail: 'Promote any promising note straight into Script Studio when you are ready.',
+        label: 'Turn Notes Into Projects',
+        detail: 'Promote any promising note straight into Projects when you are ready to script or film.',
       },
       {
         label: 'Ask AI to Expand',
@@ -338,23 +338,24 @@ const CONTEXTUAL_PAGE_GUIDES: Record<string, ContextualPageGuide> = {
   },
   scripts: {
     surfaceKey: 'scripts',
-    title: 'Script Studio · Create',
-    summary: 'Write beat-by-beat video scripts, prep your shoot checklist, and read from Teleprompter.',
+    title: 'Projects · Create',
+    summary:
+      'Build sentence-by-sentence scripts or Music + SFX shot lists, verify retention with Pre-Flight Check (0 cr), and film in Teleprompter.',
     quickTips: [
       {
-        label: 'Write with AI Guide',
-        detail: 'Start from a topic or saved Reel and generate a tailored script in seconds.',
+        label: 'Video Core & AI Co-Pilot (0 cr)',
+        detail: 'Brainstorm key points with Co-Pilot and sync them straight into Video Core before generating.',
       },
       {
-        label: 'Write · Shoot · Teleprompter',
-        detail: 'Move from writing to filming smoothly without switching apps.',
+        label: 'Pre-Flight Check (0 cr) & Teleprompter',
+        detail: 'Audit hook, 3–7s bridge, and pacing live, then switch to breath-line Teleprompter to shoot.',
       },
       {
-        label: 'Refine Any Line',
-        detail: 'Open Ask AI to punch up your opening 2-second hook or tighten the pacing.',
+        label: 'Find Saved History in Library → Projects',
+        detail: 'Create starts clean every time; all past scripts and shot lists stay organized in Library → Projects.',
       },
     ],
-    proTip: 'Every script automatically appears on your Production Board under Plan.',
+    proTip: 'Every project automatically syncs with your Production Board and Today’s Plan Director Center.',
   },
   'video-editor': {
     surfaceKey: 'video-editor',
@@ -374,7 +375,7 @@ const CONTEXTUAL_PAGE_GUIDES: Record<string, ContextualPageGuide> = {
         detail: 'Download a clean social-ready video when your cut feels tight.',
       },
     ],
-    proTip: 'Link a script from Script Studio so your spoken lines guide the cut.',
+    proTip: 'Link a project from Library → Projects so your spoken lines guide the cut.',
   },
   pipeline: {
     surfaceKey: 'pipeline',
@@ -390,8 +391,8 @@ const CONTEXTUAL_PAGE_GUIDES: Record<string, ContextualPageGuide> = {
         detail: 'Tap Content Calendar right above the board to schedule exact filming and post dates.',
       },
       {
-        label: 'Check Today’s Plan',
-        detail: 'Tap Today’s Plan in the top bar for your daily priorities and reminders.',
+        label: 'Check Today’s Plan Director Center',
+        detail: 'Tap Today’s Plan in the top bar for your #1 Move Today, secondary signals, and 1-tap deep links.',
       },
     ],
     proTip: 'Batch-filming 2–3 Ready to Film scripts in one session keeps your week stress-free.',

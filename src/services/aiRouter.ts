@@ -168,6 +168,12 @@ const TIER_2_LIGHT_IDEATION_TASKS = new Set<AiRouterTask>([
   'onboarding-viral',
 ]);
 
+const GLOBAL_AGENT_CHAT_TASKS = new Set<AiRouterTask>([
+  'copilot-chat',
+  'board-chat',
+  'chat',
+]);
+
 export const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   // Tier 1 heavy
   'video-analyze': 6144,
@@ -621,6 +627,27 @@ export function resolveTaskTierAndCascade(
         routingProfile,
         primaryModel: TIER_2_CREATIVE_MODEL,
         primaryThinking: 'low',
+        cascade,
+      };
+    }
+
+    if (GLOBAL_AGENT_CHAT_TASKS.has(task)) {
+      const primaryThinking: AiThinkingLevelInput = deepReasoning
+        ? 'high'
+        : requestedOverride === 'medium' || requestedOverride === 'high'
+          ? requestedOverride
+          : 'low';
+      const cascade: CascadeStep[] = [
+        { model: TIER_1_HEAVY_MODEL, thinkingLevel: primaryThinking },
+        { model: FAST_STRUCTURED_LITE_MODEL, thinkingLevel: 'low' },
+      ];
+      return {
+        task,
+        tier: 'creative',
+        routingProfile,
+        creativeFast: primaryThinking === 'low',
+        primaryModel: TIER_1_HEAVY_MODEL,
+        primaryThinking,
         cascade,
       };
     }
@@ -1204,6 +1231,8 @@ export function extractUpstreamErrorInfo(err: unknown): UpstreamErrorInfo {
       statusCode = 429;
     } else if (grpcStatus === 'UNAVAILABLE') {
       statusCode = 503;
+    } else if (grpcStatus === 'DEADLINE_EXCEEDED') {
+      statusCode = 504;
     }
   }
 
@@ -1293,6 +1322,85 @@ export function isRateLimitOrTransientOverloadError(err: unknown): {
     shouldCascade: is429 || isTransient503,
     statusCode: info.statusCode,
   };
+}
+
+export type TransientFailoverReason =
+  | 'timeout_504'
+  | 'transient_503'
+  | 'rate_limit_429'
+  | 'abort_timeout'
+  | null;
+
+/**
+ * Classifies whether an upstream model failure is safe for a single fast-tier failover
+ * (504 DEADLINE_EXCEEDED, 503 UNAVAILABLE, 429 RESOURCE_EXHAUSTED, or server-side timeout/AbortError).
+ * Strictly returns `shouldFailover: false` for 400 INVALID_ARGUMENT, 401/403/404 auth/config errors,
+ * billing spend caps, and caller-initiated aborts so bad requests are never silently swallowed.
+ */
+export function isTransientFailoverError(
+  err: unknown,
+  options?: { callerAborted?: boolean }
+): {
+  shouldFailover: boolean;
+  reason: TransientFailoverReason;
+  statusCode: number | null;
+} {
+  if (options?.callerAborted) {
+    return { shouldFailover: false, reason: null, statusCode: null };
+  }
+
+  const info = extractUpstreamErrorInfo(err);
+  if (
+    info.isAuthOrConfigError ||
+    info.isBillingSpendCapError ||
+    info.statusCode === 400 ||
+    info.statusCode === 401 ||
+    info.statusCode === 403 ||
+    info.statusCode === 404 ||
+    info.grpcStatus === 'INVALID_ARGUMENT' ||
+    info.grpcStatus === 'FAILED_PRECONDITION'
+  ) {
+    return { shouldFailover: false, reason: null, statusCode: info.statusCode };
+  }
+
+  const errObj = err && typeof err === 'object' ? (err as Record<string, unknown>) : null;
+  const isTimeout504 =
+    info.statusCode === 504 ||
+    info.grpcStatus === 'DEADLINE_EXCEEDED' ||
+    errObj?.code === 'VERTEX_TIMEOUT' ||
+    errObj?.__abortSource === 'server-vertex-timeout' ||
+    /\b504\b|\bDEADLINE_EXCEEDED\b|timed out/i.test(info.rawMessage);
+  if (isTimeout504) {
+    return { shouldFailover: true, reason: 'timeout_504', statusCode: info.statusCode ?? 504 };
+  }
+
+  const isAbortTimeout =
+    errObj?.name === 'AbortError' || /this operation was aborted/i.test(info.rawMessage);
+  if (isAbortTimeout) {
+    return { shouldFailover: true, reason: 'abort_timeout', statusCode: info.statusCode ?? 504 };
+  }
+
+  const isTransient503 =
+    info.statusCode === 503 ||
+    info.grpcStatus === 'UNAVAILABLE' ||
+    /\b503\b|\bUNAVAILABLE\b|model is overloaded|temporarily unavailable|high demand/i.test(
+      info.rawMessage
+    );
+  if (isTransient503) {
+    return { shouldFailover: true, reason: 'transient_503', statusCode: 503 };
+  }
+
+  const is429 =
+    info.statusCode === 429 ||
+    info.grpcStatus === 'RESOURCE_EXHAUSTED' ||
+    /\b429\b|\bRESOURCE_EXHAUSTED\b|rate.?limit|too many requests|free-tier quota/i.test(
+      info.rawMessage
+    );
+  if (is429) {
+    return { shouldFailover: true, reason: 'rate_limit_429', statusCode: 429 };
+  }
+
+  return { shouldFailover: false, reason: null, statusCode: info.statusCode };
 }
 
 export class AllModelsExhaustedError extends Error {
@@ -1466,6 +1574,8 @@ export interface ExecuteRoutedGenerateContentOptions {
   nowFn?: () => number;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** When true (auto-enabled for Global Agent chat tasks), fail over once on 504/timeout/AbortError to the next cascade step. */
+  failoverOnTimeout?: boolean;
   /** Internal guard to prevent recursive cross-provider failover loops. */
   disableCrossProviderFailover?: boolean;
   /** Optional custom SDK invoke hook for deterministic unit testing without network calls. */
@@ -1744,7 +1854,10 @@ const sdkClientCache = new Map<string, GoogleGenAI>();
 
 const DEFAULT_INTERACTIVE_AI_TIMEOUT_MS = 30_000;
 const DEFAULT_HEAVY_AI_TIMEOUT_MS = 60_000;
+export const DEFAULT_GLOBAL_AGENT_AI_TIMEOUT_MS = 50_000;
 export const DEFAULT_SCRIPT_GENERATION_AI_TIMEOUT_MS = 75_000;
+export const GLOBAL_AGENT_FAST_FALLBACK_MODEL = FAST_STRUCTURED_LITE_MODEL;
+export const GLOBAL_AGENT_MAX_HISTORY_MESSAGES = 12;
 
 const LONG_FORM_SCRIPT_TASKS = new Set<AiRouterTask>([
   'script-generate',
@@ -1755,6 +1868,9 @@ const LONG_FORM_SCRIPT_TASKS = new Set<AiRouterTask>([
 export function resolveDefaultAiTimeoutMs(tier: AiRouterTier, task?: AiRouterTask): number {
   if (task && LONG_FORM_SCRIPT_TASKS.has(task)) {
     return DEFAULT_SCRIPT_GENERATION_AI_TIMEOUT_MS;
+  }
+  if (task && GLOBAL_AGENT_CHAT_TASKS.has(task)) {
+    return DEFAULT_GLOBAL_AGENT_AI_TIMEOUT_MS;
   }
   return tier === 'heavy' ? DEFAULT_HEAVY_AI_TIMEOUT_MS : DEFAULT_INTERACTIVE_AI_TIMEOUT_MS;
 }
@@ -2510,15 +2626,31 @@ export async function executeRoutedGenerateContent<T = any>(
         });
 
         const classification = isRateLimitOrTransientOverloadError(enrichedErr);
+        const allowTimeoutFailover =
+          (GLOBAL_AGENT_CHAT_TASKS.has(task) || Boolean(options.failoverOnTimeout)) &&
+          hasMoreStepsInCascade &&
+          !isSingleModelProbe;
+        const timeoutFailover = allowTimeoutFailover
+          ? isTransientFailoverError(enrichedErr, {
+              callerAborted: Boolean(callerSignal?.aborted && !timedOut),
+            })
+          : { shouldFailover: false, reason: null, statusCode: diag.code };
         const isFallbackStepNotFound =
           stepIndex > 0 && hasMoreStepsInCascade && diag.code === 404;
 
-        if (!classification.shouldCascade && !isFallbackStepNotFound) {
+        if (!classification.shouldCascade && !isFallbackStepNotFound && !timeoutFailover.shouldFailover) {
           // Stop immediately on 400/401/403/404 or non-rate-limit errors instead of retrying all models
           console.error(
             `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model}${vertexLocation ? ` location=${vertexLocation}` : ''} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
           );
           throw enrichedErr;
+        }
+
+        if (!classification.shouldCascade && !isFallbackStepNotFound && timeoutFailover.shouldFailover) {
+          console.warn(
+            `[aiRouter][GlobalAgent] Primary ${step.model} failed (${timeoutFailover.reason}, status=${timeoutFailover.statusCode ?? 'unknown'}) task=${task} — failing over ONCE to ${stepsToRun[stepIndex + 1]?.model}`
+          );
+          break;
         }
 
         if (isFallbackStepNotFound) {
@@ -4322,11 +4454,12 @@ export async function executeRoutedGenerateContentStream(
         }
       }
 
-      const timeoutError = new Error(
-        `AI stream request timed out after ${Math.max(1, Math.round(effectiveTimeoutMs / 1000))}s.`
-      );
+      const timeoutError = createServerVertexTimeoutError(effectiveTimeoutMs, 'AI stream request');
       let timeoutHandle: ReturnType<typeof setTimeout> | null = setTimeout(() => {
         timedOut = true;
+        console.warn(
+          `[aiRouter] abortSource=server-vertex-timeout provider=${effectiveProvider} model=${step.model} task=${task} timeoutMs=${effectiveTimeoutMs}`
+        );
         attemptController.abort(timeoutError);
       }, effectiveTimeoutMs);
 
@@ -4480,6 +4613,15 @@ export async function executeRoutedGenerateContentStream(
         }
 
         const overload = isRateLimitOrTransientOverloadError(effectiveErr);
+        const allowStreamTimeoutFailover =
+          (GLOBAL_AGENT_CHAT_TASKS.has(task) || Boolean(options.failoverOnTimeout)) &&
+          hasMoreStepsInCascade &&
+          !isSingleModelProbe;
+        const streamTimeoutFailover = allowStreamTimeoutFailover
+          ? isTransientFailoverError(effectiveErr, {
+              callerAborted: Boolean(callerSignal?.aborted && !timedOut),
+            })
+          : { shouldFailover: false, reason: null, statusCode: null };
         recordAiRouterError({
           keyScope,
           provider: effectiveProvider,
@@ -4487,10 +4629,17 @@ export async function executeRoutedGenerateContentStream(
           err: effectiveErr,
         });
 
-        if (!overload.shouldCascade || isSingleModelProbe) {
+        if ((!overload.shouldCascade && !streamTimeoutFailover.shouldFailover) || isSingleModelProbe) {
           throw effectiveErr instanceof Error
             ? effectiveErr
             : new Error(String(effectiveErr || 'AI stream request failed.'));
+        }
+
+        if (!overload.shouldCascade && streamTimeoutFailover.shouldFailover) {
+          console.warn(
+            `[aiRouter][GlobalAgent] Primary stream ${step.model} failed (${streamTimeoutFailover.reason}, status=${streamTimeoutFailover.statusCode ?? 'unknown'}) task=${task} — failing over ONCE to ${stepsToRun[stepIndex + 1]?.model}`
+          );
+          break;
         }
 
         if (overload.is429) {
@@ -4532,6 +4681,8 @@ export interface RunTwoTierFourHandsAgentTurnOptions {
   maxSteps?: number;
   maxChainSteps?: number;
   toolTimeoutMs?: number;
+  modelTimeoutMs?: number;
+  fallbackFlashModel?: AiRouterModel;
   provider?: AiProviderMode;
   routingProfile?: AiRoutingProfile;
   vertexPowerMode?: boolean;
@@ -4577,10 +4728,35 @@ export interface TwoTierFourHandsAgentTurnResult {
   synthesisThinkingLevel: AiThinkingLevelInput;
   escalatedToHydrogen: boolean;
   escalationReason: string;
+  usedFastFallback: boolean;
+  fallbackReason?: Exclude<TransientFailoverReason, null>;
   firstTokenLatencyMs: number | null;
   circuitBreakerTripped: boolean;
   aborted: boolean;
   toolOutputsSummary: string;
+}
+
+/**
+ * Bounds Global Agent conversation history to the latest `maxPriorMessages` (default 12)
+ * prior turns plus the final active user turn so long multi-turn chats never bloat context
+ * and trigger Vertex 504 DEADLINE_EXCEEDED errors. Non-mutating and strips any orphan
+ * leading `model` turn after trimming.
+ */
+export function trimGlobalAgentConversationContents(
+  contents: any[],
+  maxPriorMessages = GLOBAL_AGENT_MAX_HISTORY_MESSAGES
+): any[] {
+  if (!Array.isArray(contents) || contents.length === 0) return [];
+  const cap = Math.max(0, Math.round(maxPriorMessages));
+  if (contents.length <= cap + 1) {
+    return [...contents];
+  }
+  const latestTurn = contents[contents.length - 1];
+  const prior = contents.slice(0, -1).slice(-cap);
+  while (prior.length > 0 && prior[0]?.role === 'model') {
+    prior.shift();
+  }
+  return [...prior, latestTurn];
 }
 
 /**
@@ -4599,11 +4775,23 @@ export async function runTwoTierFourHandsAgentTurn(
 ): Promise<TwoTierFourHandsAgentTurnResult> {
   const maxSteps = Math.max(1, Math.min(8, options.maxChainSteps ?? options.maxSteps ?? 5));
   const toolTimeoutMs = Math.max(2_000, Math.min(25_000, options.toolTimeoutMs ?? 12_000));
+  const modelTimeoutMs =
+    typeof options.modelTimeoutMs === 'number' &&
+    Number.isFinite(options.modelTimeoutMs) &&
+    options.modelTimeoutMs > 0
+      ? Math.max(1_000, Math.round(options.modelTimeoutMs))
+      : DEFAULT_GLOBAL_AGENT_AI_TIMEOUT_MS;
+  const fallbackFlashModel: AiRouterModel =
+    options.fallbackFlashModel ?? GLOBAL_AGENT_FAST_FALLBACK_MODEL;
   const task: AiRouterTask = options.task || 'copilot-chat';
   const deepReasoning = Boolean(options.deepReasoning);
   const batchId = String(options.batchId || '').trim() || `batch_${Date.now()}`;
 
-  const workingContents: any[] = Array.isArray(options.contents) ? [...options.contents] : [];
+  const boundedBaseContents = trimGlobalAgentConversationContents(
+    options.contents,
+    GLOBAL_AGENT_MAX_HISTORY_MESSAGES
+  );
+  const workingContents: any[] = [...boundedBaseContents];
   const recordedSteps: CopilotAgentStepRecord[] = [];
   const recordedChainSteps: ChainStepStreamEvent[] = [];
   const failedSteps: FailedChainToolStep[] = [];
@@ -4616,6 +4804,9 @@ export async function runTwoTierFourHandsAgentTurn(
   let phaseAReplyText = '';
   let streamedDirectlyInPhaseA = false;
   let firstTokenLatencyMs: number | null = null;
+  let activePhaseAModel: AiRouterModel = TIER_2_CREATIVE_MODEL;
+  let usedFastFallback = false;
+  let fallbackReason: Exclude<TransientFailoverReason, null> | undefined;
 
   const initialDecision = options.decideHydrogenEscalation
     ? options.decideHydrogenEscalation({ executedTools: [], deepReasoning })
@@ -4635,24 +4826,64 @@ export async function runTwoTierFourHandsAgentTurn(
     // On Round 0 when we do NOT need Hydrogen escalation, stream Turn 0 directly so pure Q&A
     // hits sub-1.2s TTFT while still suppressing any text if functionCalls arrive!
     if (round === 0 && !initialDecision.escalate && allowToolsThisRound) {
-      const turn0 = await executeRoutedGenerateContentStream({
-        task,
-        provider: options.provider,
-        routingProfile: options.routingProfile,
-        vertexPowerMode: options.vertexPowerMode,
-        byokApiKey: options.byokApiKey,
-        signal: options.abortSignal,
-        singleModelProbe: { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-        params: {
-          contents: workingContents,
-          config: phaseABaseConfig,
-        },
-        onTextDelta: (delta) => {
-          streamedDirectlyInPhaseA = true;
-          options.onTextDelta?.(delta);
-        },
-        invokeStreamFn: options.invokeStreamFn,
-      });
+      let turn0: RoutedGenerateStreamResult;
+      try {
+        turn0 = await executeRoutedGenerateContentStream({
+          task,
+          provider: options.provider,
+          routingProfile: options.routingProfile,
+          vertexPowerMode: options.vertexPowerMode,
+          byokApiKey: options.byokApiKey,
+          signal: options.abortSignal,
+          timeoutMs: modelTimeoutMs,
+          singleModelProbe: { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+          params: {
+            contents: workingContents,
+            config: phaseABaseConfig,
+          },
+          onTextDelta: (delta) => {
+            streamedDirectlyInPhaseA = true;
+            options.onTextDelta?.(delta);
+          },
+          invokeStreamFn: options.invokeStreamFn,
+        });
+      } catch (primaryErr) {
+        const failover = isTransientFailoverError(primaryErr, {
+          callerAborted: Boolean(options.abortSignal?.aborted),
+        });
+        if (
+          !failover.shouldFailover ||
+          streamedDirectlyInPhaseA ||
+          TIER_2_CREATIVE_MODEL === fallbackFlashModel
+        ) {
+          throw primaryErr;
+        }
+        console.warn(
+          `[aiRouter][GlobalAgent] Phase A stream model=${TIER_2_CREATIVE_MODEL} hit ${failover.reason} (status=${failover.statusCode ?? 'unknown'}) — retrying ONCE on ${fallbackFlashModel} (thinkingLevel=low)`
+        );
+        usedFastFallback = true;
+        fallbackReason = failover.reason ?? 'timeout_504';
+        activePhaseAModel = fallbackFlashModel;
+        turn0 = await executeRoutedGenerateContentStream({
+          task,
+          provider: options.provider,
+          routingProfile: options.routingProfile,
+          vertexPowerMode: options.vertexPowerMode,
+          byokApiKey: options.byokApiKey,
+          signal: options.abortSignal,
+          timeoutMs: modelTimeoutMs,
+          singleModelProbe: { model: fallbackFlashModel, thinkingLevel: 'low' },
+          params: {
+            contents: workingContents,
+            config: phaseABaseConfig,
+          },
+          onTextDelta: (delta) => {
+            streamedDirectlyInPhaseA = true;
+            options.onTextDelta?.(delta);
+          },
+          invokeStreamFn: options.invokeStreamFn,
+        });
+      }
 
       firstTokenLatencyMs = turn0.firstTokenLatencyMs;
 
@@ -4663,11 +4894,13 @@ export async function runTwoTierFourHandsAgentTurn(
           steps: recordedSteps,
           chainSteps: recordedChainSteps,
           failedSteps,
-          phaseAModel: TIER_2_CREATIVE_MODEL,
-          synthesisModel: TIER_2_CREATIVE_MODEL,
+          phaseAModel: activePhaseAModel,
+          synthesisModel: turn0.modelUsed,
           synthesisThinkingLevel: 'low',
           escalatedToHydrogen: false,
-          escalationReason: 'direct_flash_stream',
+          escalationReason: usedFastFallback ? 'fast_flash_failover' : 'direct_flash_stream',
+          usedFastFallback,
+          ...(fallbackReason ? { fallbackReason } : {}),
           firstTokenLatencyMs,
           circuitBreakerTripped,
           aborted: Boolean(options.abortSignal?.aborted),
@@ -4706,20 +4939,52 @@ export async function runTwoTierFourHandsAgentTurn(
       break;
     }
 
-    const roundResult = await executeRoutedGenerateContent({
-      task,
-      provider: options.provider,
-      routingProfile: options.routingProfile,
-      vertexPowerMode: options.vertexPowerMode,
-      byokApiKey: options.byokApiKey,
-      signal: options.abortSignal,
-      singleModelProbe: { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-      params: {
-        contents: workingContents,
-        config: phaseABaseConfig,
-      },
-      invokeModelFn: options.invokeModelFn,
-    });
+    let roundResult: RoutedGenerateResult;
+    try {
+      roundResult = await executeRoutedGenerateContent({
+        task,
+        provider: options.provider,
+        routingProfile: options.routingProfile,
+        vertexPowerMode: options.vertexPowerMode,
+        byokApiKey: options.byokApiKey,
+        signal: options.abortSignal,
+        timeoutMs: modelTimeoutMs,
+        singleModelProbe: { model: activePhaseAModel, thinkingLevel: 'low' },
+        params: {
+          contents: workingContents,
+          config: phaseABaseConfig,
+        },
+        invokeModelFn: options.invokeModelFn,
+      });
+    } catch (primaryErr) {
+      const failover = isTransientFailoverError(primaryErr, {
+        callerAborted: Boolean(options.abortSignal?.aborted),
+      });
+      if (!failover.shouldFailover || activePhaseAModel === fallbackFlashModel) {
+        throw primaryErr;
+      }
+      console.warn(
+        `[aiRouter][GlobalAgent] Phase A tool round model=${activePhaseAModel} hit ${failover.reason} (status=${failover.statusCode ?? 'unknown'}) — retrying ONCE on ${fallbackFlashModel} (thinkingLevel=low)`
+      );
+      usedFastFallback = true;
+      fallbackReason = failover.reason ?? 'timeout_504';
+      activePhaseAModel = fallbackFlashModel;
+      roundResult = await executeRoutedGenerateContent({
+        task,
+        provider: options.provider,
+        routingProfile: options.routingProfile,
+        vertexPowerMode: options.vertexPowerMode,
+        byokApiKey: options.byokApiKey,
+        signal: options.abortSignal,
+        timeoutMs: modelTimeoutMs,
+        singleModelProbe: { model: fallbackFlashModel, thinkingLevel: 'low' },
+        params: {
+          contents: workingContents,
+          config: phaseABaseConfig,
+        },
+        invokeModelFn: options.invokeModelFn,
+      });
+    }
 
     const fcs = extractFunctionCallsFromResponse(roundResult.response);
     if (fcs.length === 0) {
@@ -4774,10 +5039,10 @@ export async function runTwoTierFourHandsAgentTurn(
     ? options.decideHydrogenEscalation({ executedTools, deepReasoning })
     : initialDecision;
 
-  const synthesisModel: AiRouterModel = finalDecision.escalate
+  let synthesisModel: AiRouterModel = finalDecision.escalate
     ? TIER_1_HEAVY_MODEL
     : TIER_2_CREATIVE_MODEL;
-  const synthesisThinkingLevel: AiThinkingLevelInput = finalDecision.escalate
+  let synthesisThinkingLevel: AiThinkingLevelInput = finalDecision.escalate
     ? finalDecision.thinkingLevel
     : 'low';
 
@@ -4790,9 +5055,10 @@ export async function runTwoTierFourHandsAgentTurn(
       : '';
 
   // Build a clean FRESH synthesis prompt (zero cross-model thoughtSignature parts!)
-  const priorHistoryTrimmed = Array.isArray(options.contents)
-    ? options.contents.slice(0, Math.max(0, options.contents.length - 1))
-    : [];
+  const priorHistoryTrimmed = boundedBaseContents.slice(
+    0,
+    Math.max(0, boundedBaseContents.length - 1)
+  );
 
   const freshSynthesisUserPrompt = [
     `USER REQUEST:\n${String(options.userPromptText || '').trim()}`,
@@ -4813,34 +5079,80 @@ export async function runTwoTierFourHandsAgentTurn(
     { role: 'user', parts: [{ text: freshSynthesisUserPrompt }] },
   ];
 
-  const streamRes = await executeRoutedGenerateContentStream({
-    task,
-    provider: options.provider,
-    routingProfile: options.routingProfile,
-    vertexPowerMode: options.vertexPowerMode,
-    byokApiKey: options.byokApiKey,
-    signal: options.abortSignal,
-    singleModelProbe: { model: synthesisModel, thinkingLevel: synthesisThinkingLevel },
-    params: {
-      contents: synthesisContents,
-      config: {
-        ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+  let streamedInPhaseB = false;
+  let streamRes: RoutedGenerateStreamResult;
+  try {
+    streamRes = await executeRoutedGenerateContentStream({
+      task,
+      provider: options.provider,
+      routingProfile: options.routingProfile,
+      vertexPowerMode: options.vertexPowerMode,
+      byokApiKey: options.byokApiKey,
+      signal: options.abortSignal,
+      timeoutMs: modelTimeoutMs,
+      singleModelProbe: { model: synthesisModel, thinkingLevel: synthesisThinkingLevel },
+      params: {
+        contents: synthesisContents,
+        config: {
+          ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+        },
       },
-    },
-    onTextDelta: options.onTextDelta,
-    invokeStreamFn: options.invokeStreamFn,
-  });
+      onTextDelta: (delta) => {
+        streamedInPhaseB = true;
+        options.onTextDelta?.(delta);
+      },
+      invokeStreamFn: options.invokeStreamFn,
+    });
+  } catch (primaryErr) {
+    const failover = isTransientFailoverError(primaryErr, {
+      callerAborted: Boolean(options.abortSignal?.aborted),
+    });
+    if (
+      !failover.shouldFailover ||
+      streamedInPhaseB ||
+      synthesisModel === fallbackFlashModel
+    ) {
+      throw primaryErr;
+    }
+    console.warn(
+      `[aiRouter][GlobalAgent] Phase B synthesis model=${synthesisModel} hit ${failover.reason} (status=${failover.statusCode ?? 'unknown'}) — retrying ONCE on ${fallbackFlashModel} (thinkingLevel=low)`
+    );
+    usedFastFallback = true;
+    fallbackReason = failover.reason ?? 'timeout_504';
+    synthesisModel = fallbackFlashModel;
+    synthesisThinkingLevel = 'low';
+    streamRes = await executeRoutedGenerateContentStream({
+      task,
+      provider: options.provider,
+      routingProfile: options.routingProfile,
+      vertexPowerMode: options.vertexPowerMode,
+      byokApiKey: options.byokApiKey,
+      signal: options.abortSignal,
+      timeoutMs: modelTimeoutMs,
+      singleModelProbe: { model: fallbackFlashModel, thinkingLevel: 'low' },
+      params: {
+        contents: synthesisContents,
+        config: {
+          ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+        },
+      },
+      onTextDelta: options.onTextDelta,
+      invokeStreamFn: options.invokeStreamFn,
+    });
+  }
 
   return {
     replyText: streamRes.text || phaseAReplyText,
     steps: recordedSteps,
     chainSteps: recordedChainSteps,
     failedSteps,
-    phaseAModel: TIER_2_CREATIVE_MODEL,
+    phaseAModel: activePhaseAModel,
     synthesisModel,
     synthesisThinkingLevel,
-    escalatedToHydrogen: finalDecision.escalate,
-    escalationReason: finalDecision.reason,
+    escalatedToHydrogen: finalDecision.escalate && !usedFastFallback,
+    escalationReason: usedFastFallback ? `${finalDecision.reason}:fast_flash_failover` : finalDecision.reason,
+    usedFastFallback,
+    ...(fallbackReason ? { fallbackReason } : {}),
     firstTokenLatencyMs: streamRes.firstTokenLatencyMs ?? firstTokenLatencyMs,
     circuitBreakerTripped,
     aborted: Boolean(options.abortSignal?.aborted),

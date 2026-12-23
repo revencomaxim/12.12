@@ -1937,6 +1937,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
 
     const historyForRequest = messages
       .filter((m) => !m.wasStopped && m.text.trim())
+      .slice(rollingSummary.trim() ? -12 : -20)
       .map((m) => ({
         role: m.role === 'user' ? 'user' : 'model',
         text: m.text,

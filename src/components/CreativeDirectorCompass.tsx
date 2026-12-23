@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, FileText, Loader2, Play, RefreshCw, Video } from 'lucide-react';
+import { ArrowRight, Check, FileText, Loader2, Play, RefreshCw, Sparkles, Video } from 'lucide-react';
 import type {
   CalendarPlanItem,
   IdeaNote,
@@ -15,6 +15,20 @@ import {
   type DirectorMissionStep,
   type DirectorSoulBriefing,
 } from '../utils/creativeDirectorEngine';
+import type {
+  DirectorGuidanceMove,
+  DirectorGuidancePlan,
+  DirectorMetricMismatchInsight,
+  DirectorMoveTone,
+  DirectorTriggerId,
+} from '../utils/directorGuidanceEngine';
+
+const STUDIO_HQ_TONE_CLASSES: Record<DirectorMoveTone, string> = {
+  urgent: 'border-rose-400/30 bg-rose-500/10 text-rose-300',
+  momentum: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300',
+  planning: 'border-sky-400/30 bg-sky-500/10 text-sky-300',
+  strategist: 'border-violet-400/30 bg-violet-500/10 text-violet-300',
+};
 
 export interface CreativeDirectorCompassProps {
   userId?: string | null;
@@ -26,6 +40,12 @@ export interface CreativeDirectorCompassProps {
   weekDateKeys: string[];
   todayDateKey: string;
   weeklyPostTarget: number;
+  directorGuidance?: DirectorGuidancePlan | null;
+  onExecuteDirectorMove?: (move: DirectorGuidanceMove) => void;
+  onDiscussDirectorMove?: (move: DirectorGuidanceMove) => void;
+  onSnoozeDirectorMove?: (triggerId: DirectorTriggerId) => void;
+  onDismissDirectorMove?: (triggerId: DirectorTriggerId) => void;
+  onDiscussMetricMismatch?: (insight: DirectorMetricMismatchInsight) => void;
   onCommitProductionPack: (pack: {
     script: ScriptBlueprint;
     calendarTasks: AutonomousCalendarTaskDraft[];
@@ -61,6 +81,12 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
   weekDateKeys,
   todayDateKey,
   weeklyPostTarget,
+  directorGuidance,
+  onExecuteDirectorMove,
+  onDiscussDirectorMove,
+  onSnoozeDirectorMove,
+  onDismissDirectorMove,
+  onDiscussMetricMismatch,
   onCommitProductionPack,
   onRunAutoScheduleWeek,
   onOpenScript,
@@ -319,6 +345,133 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
           <span>Refresh Brief</span>
         </button>
       </div>
+
+      {/* Unified #1 Move Today Card (Synced with Today's Plan Director Notification Center) */}
+      {directorGuidance && (
+        <div
+          data-testid="studio-hq-director-primary-move"
+          className="rounded-xl border border-white/[0.11] bg-[#08090a] p-3.5 sm:p-4 space-y-2.5"
+        >
+          {directorGuidance.primaryMove ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#8a8f98]">
+                    #1 Move Today
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-semibold ${
+                      STUDIO_HQ_TONE_CLASSES[directorGuidance.primaryMove.tone]
+                    }`}
+                  >
+                    {directorGuidance.primaryMove.categoryLabel}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums">
+                  ~{directorGuidance.primaryMove.estimatedMinutes} min
+                </span>
+              </div>
+
+              <div className="text-sm font-semibold text-[#f7f8f8] leading-snug">
+                {directorGuidance.primaryMove.title}
+              </div>
+              <p className="text-xs text-[#d0d6e0] leading-relaxed max-w-3xl">
+                {directorGuidance.primaryMove.whyThisWorks}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="studio-hq-director-cta-btn"
+                    onClick={() => {
+                      if (directorGuidance.primaryMove) {
+                        onExecuteDirectorMove?.(directorGuidance.primaryMove);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>{directorGuidance.primaryMove.ctaLabel}</span>
+                  </button>
+                  {onDiscussDirectorMove && (
+                    <button
+                      type="button"
+                      data-testid="studio-hq-director-strategist-btn"
+                      onClick={() => {
+                        if (directorGuidance.primaryMove) {
+                          onDiscussDirectorMove(directorGuidance.primaryMove);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Discuss with AI Strategist →</span>
+                    </button>
+                  )}
+                </div>
+
+                {(onSnoozeDirectorMove || onDismissDirectorMove) && (
+                  <div className="flex items-center gap-1.5">
+                    {onSnoozeDirectorMove && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (directorGuidance.primaryMove) {
+                            onSnoozeDirectorMove(directorGuidance.primaryMove.id);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[11px] font-medium text-[#d0d6e0] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Snooze 24h
+                      </button>
+                    )}
+                    {onDismissDirectorMove && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (directorGuidance.primaryMove) {
+                            onDismissDirectorMove(directorGuidance.primaryMove.id);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg border border-white/[0.09] bg-transparent hover:bg-white/[0.05] text-[11px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {directorGuidance.metricMismatchInsights.length > 0 && (
+                <div className="pt-2 border-t border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <span className="text-sky-300">
+                    {directorGuidance.metricMismatchInsights[0].shortDiagnosis}
+                  </span>
+                  {onDiscussMetricMismatch && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onDiscussMetricMismatch(directorGuidance.metricMismatchInsights[0])
+                      }
+                      className="self-start sm:self-center shrink-0 text-[11px] font-semibold text-violet-300 hover:text-violet-200 cursor-pointer whitespace-nowrap"
+                    >
+                      Ask AI Strategist why →
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-[#d0d6e0]">
+              <span className="h-2 w-2 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
+              <span className="font-semibold text-[#f7f8f8]">All caught up</span>
+              <span className="text-[#8a8f98]">
+                — nothing urgent blocking your next video.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Format Mix & Active Steering Strip (clean unboxed hairline separator) */}
       <div className="border-t border-white/[0.07] pt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">

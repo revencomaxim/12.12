@@ -216,6 +216,11 @@ export interface ScriptBlueprint {
   initialAiBeatsSnapshot?: ScriptInitialBeatSnapshot[];
   structureArchetype?: string;
   qualityAudit?: ScriptQualityAuditSnapshot;
+  /** Latest blind 7-axis Pre-Flight Rubric score (0-10) persisted in JSON */
+  lastPreFlightScore?: number;
+  lastPreFlightAt?: string;
+  /** Revision edit counter for unfilmed drafts to detect over-editing loops */
+  editRevisionCount?: number;
   appliedRuleIds?: string[];
   lastDistilledDiffHash?: string;
   /** Shareable client review status and beat-anchored script feedback */

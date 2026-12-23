@@ -411,13 +411,27 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           {isPlayingInline ? (
             <>
               {/* Crisp uncropped poster stays directly underneath until first video frame renders -> zero black flash or jump */}
-              {safeThumb && (
+              {safeThumb && !thumbFailed && (
                 <img
                   src={safeThumb}
                   alt={reel.title}
                   decoding="async"
                   referrerPolicy="no-referrer"
                   aria-hidden="true"
+                  onError={() => {
+                    const next = computeThumbErrorTransition({
+                      usedProxyFallback,
+                      fallbackThumbUrl,
+                      primaryThumbUrl,
+                    });
+                    if (next.nextUsedProxyFallback && !usedProxyFallback) {
+                      setUsedProxyFallback(true);
+                    }
+                    if (next.nextThumbFailed) {
+                      recordFailedRadarThumbShortcode(reel.shortcode);
+                      setThumbFailed(true);
+                    }
+                  }}
                   className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-contain"
                 />
               )}

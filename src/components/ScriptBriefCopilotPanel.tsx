@@ -49,6 +49,7 @@ export const BRIEF_COPILOT_STARTER_PROMPTS = [
   'Give me 5 ideas in my niche for this format',
   'Break down why this Reel went viral',
   'Help me write a real proof detail',
+  'Critique honestly — why might this fail?',
 ] as const;
 
 export function getPatchEntries(

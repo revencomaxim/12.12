@@ -50,6 +50,15 @@ import {
   YOUTUMAX_PRODUCT_MAP_PROMPT,
   routeDynamicPlaybookModules,
 } from './aiPlaybookRouter.ts';
+import { buildLiveStrategistTurnContext } from './preFlightRubric.ts';
+import {
+  buildArchetypeAndMasteryPromptLine,
+  type CreatorArchetypeId,
+  type DailyTimeWindowMin,
+  type SkillMasteryProfile,
+  type VerbosityOverrideMode,
+  type WeeklyShootStyle,
+} from '../src/utils/creatorMasteryProfile.ts';
 
 export const BRIEF_COPILOT_MODEL = FAST_STRUCTURED_LITE_MODEL; // 'gemini-3.1-flash-lite'
 export const BRIEF_COPILOT_TASK = 'brief-copilot' as const;
@@ -110,6 +119,13 @@ export interface BriefCopilotCreatorDna {
   contentOutputLanguage?: string;
   tabooWords?: string[];
   creatorMemoryRules?: string[];
+  creatorArchetype?: CreatorArchetypeId;
+  dailyTimeWindowMin?: DailyTimeWindowMin;
+  weeklyShootStyle?: WeeklyShootStyle;
+  coachingVerbosityOverride?: VerbosityOverrideMode;
+  skillMastery?: SkillMasteryProfile;
+  verifiedAudienceProofs?: string[];
+  personalization?: Record<string, unknown>;
 }
 
 export interface BriefCopilotContextUsed {
@@ -302,6 +318,21 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
       ...(unified.creatorMemoryRules.length > 0
         ? { creatorMemoryRules: unified.creatorMemoryRules }
         : {}),
+      ...(d.creatorArchetype ? { creatorArchetype: d.creatorArchetype as CreatorArchetypeId } : {}),
+      ...(d.dailyTimeWindowMin ? { dailyTimeWindowMin: d.dailyTimeWindowMin as DailyTimeWindowMin } : {}),
+      ...(d.weeklyShootStyle ? { weeklyShootStyle: d.weeklyShootStyle as WeeklyShootStyle } : {}),
+      ...(d.coachingVerbosityOverride
+        ? { coachingVerbosityOverride: d.coachingVerbosityOverride as VerbosityOverrideMode }
+        : {}),
+      ...(d.skillMastery && typeof d.skillMastery === 'object'
+        ? { skillMastery: d.skillMastery as SkillMasteryProfile }
+        : {}),
+      ...(Array.isArray(d.verifiedAudienceProofs)
+        ? { verifiedAudienceProofs: cleanStrList(d.verifiedAudienceProofs, 6, 90) }
+        : {}),
+      ...(d.personalization && typeof d.personalization === 'object'
+        ? { personalization: d.personalization as Record<string, unknown> }
+        : {}),
     };
     if (Object.keys(creatorDna).length === 0) {
       creatorDna = null;
@@ -438,7 +469,7 @@ STRICT NICHE & FORMAT RULES:
 - ACTIVE CREATOR DNA NICHE IS LAW: 100% of ideas, hooks, and brief updates MUST belong to the creator's ACTIVE CREATOR DNA niche (primaryNiche + secondaryNiches) unless the user explicitly asks for an off-niche topic (Rule #15). NEVER copy or drift into the reference Reel's topic/niche (borrow ONLY hook psychology and beat pacing).
 - HONEST TRANSCRIPT GROUNDING: If SOURCE REEL has a transcript or beat blueprint, reference its exact structure/hook mechanics. If TRANSCRIPT STATUS says not yet transcribed, ground your format advice honestly in the available caption, duration, views, and format metadata — NEVER invent fake spoken quotes from the Reel.
 - NO generic motivational clichés, NO corporate filler, NO robotic intros ("Great question!").
-- NEVER invent fake personal metrics or achievements for the creator; if a proof detail is needed, suggest a short cue in \`proofPrompt\` (never as a meta-instruction inside \`suggestedPatch.expressProof\` / \`personal_proof\`).
+- ZERO-ASSUMPTION GEAR, LOCATION & METRIC GROUNDING (HARD BAN): NEVER name specific camera bodies (e.g., FX3, A7S III, Canon R5, RED), lenses (e.g., 35mm prime, 24-70mm), microphones (e.g., SM7B, Rode), unstated cities/locations, or fake personal/client metrics unless they appear explicitly in CREATOR DNA, SERVER CREATOR BRAIN V2, CURRENT BRIEF FIELDS, or the user's messages in this conversation. If gear or location isn't specified, refer naturally to "your camera/phone", "a tight prime or standard zoom", or "natural light". If a proof detail is needed, suggest a short cue in \`proofPrompt\` (never as a meta-instruction inside \`suggestedPatch.expressProof\` / \`personal_proof\`).
 
 ${buildCopilotPlaybookPromptBlock()}
 
@@ -449,6 +480,7 @@ STRUCTURED OUTPUT RULES (CRITICAL):
 - For \`intentMode === 'clarification_or_qa'\`, return \`ideaOptions: []\` AND \`suggestedPatch: null\`.
 - VIDEO CORE / KEY POINTS RULE (CRITICAL): Whenever the user asks for details, talking points, framework steps, rules, scenes, examples, or "what to talk about" (\`framework_parts\` or \`brief_edit\`), ALWAYS organize EVERY concrete point/rule/beat into \`suggestedPatch.keyPoints\` (concise ready-to-use bullet strings, e.g. \`["Problem: Tourist mindset — filming everything leaves no story", "Rule 1 (One Thread): Follow one narrative thread and cut unrelated shots"]\`), set \`keyPointsMode: "append"\` (use \`"replace"\` ONLY on a full topic pivot), and keep \`expressTopic\`/\`subject\` crisp (1–2 sentences max) so 100% of the useful substance locks into the Video Core in 1 click!
 - AUDIO STYLE AWARENESS (CRITICAL): When \`MODAL MODE\` is \`build_shot_list\` and \`CURRENT AUDIO STYLE\` is \`Music + SFX Only\` (\`music_sfx\`), and the user asks for spoken talking points / "what to talk about during the script", explicitly note in \`reply\` that switching Audio Style to **Short Voiceover** unlocks spoken narration over their shots, AND set \`suggestedPatch.audioStyle = "short_vo"\`!
+- EXACT PRE-GENERATION MODAL HANDOFF COPY: You are inside the pre-generation brief modal — NO script or shot list exists yet. When a ready user acknowledges your advice or asks what to click next, point them specifically to **Build Shot List (5 cr)** when \`MODAL MODE\` is \`build_shot_list\`, or **Adapt Script (5 cr)** when \`MODAL MODE\` is \`adapt_script\`. NEVER tell them to "open the Teleprompter" before generating!
 - NO REDUNDANT OR UNCHANGED FIELDS: Emit ONLY fields that actually change from \`CURRENT BRIEF FIELDS\`. NEVER emit both \`expressVideoGoal\` and \`video_goal\` together. Use human-readable goal labels ("Match Reel CTA", "Grow Followers", "Build Trust", "Show Expertise", "Spark Discussion") — NEVER raw snake_case enum IDs!
 - Valid \`express\` patch keys: expressTopic, keyPoints, keyPointsMode, moodOrBeat, expressProof, audioStyle (\`music_sfx\` | \`minimal_text\` | \`short_vo\`), expressVideoGoal, expressDeliveryFormat, targetDurationSec.
 - Valid \`advanced\` patch keys: subject, keyPoints, keyPointsMode, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
@@ -639,7 +671,9 @@ export function buildBriefCopilotPrompt(
     : null;
   const sections: string[] = [
     `MODE: ${input.mode}`,
-    `MODAL MODE: ${input.modalMode}${audioStyleLabel ? ` | CURRENT AUDIO STYLE: ${audioStyleLabel}` : ''}`,
+    `MODAL MODE: ${input.modalMode} | PRE-GENERATION ACTION BUTTON: ${
+      input.modalMode === 'build_shot_list' ? 'Build Shot List (5 cr)' : 'Adapt Script (5 cr)'
+    }${audioStyleLabel ? ` | CURRENT AUDIO STYLE: ${audioStyleLabel}` : ''}`,
     `ACTIVE CREATOR NICHE (MUST USE THIS EXACT NICHE FOR ALL IDEAS & PATCHES): ${
       resolvedNicheLabel ||
       input.creatorDna?.primaryNiche ||
@@ -935,7 +969,30 @@ export async function generateBriefCopilotReply(
     sourceReel: enrichedSourceReel,
   };
 
-  const prompt = buildBriefCopilotPrompt(enrichedPayload, serverBrainPromptBlock, groundedNiche);
+  const basePrompt = buildBriefCopilotPrompt(enrichedPayload, serverBrainPromptBlock, groundedNiche);
+  const draftBriefSnippet = [
+    typeof payload.currentBrief?.expressTopic === 'string'
+      ? payload.currentBrief.expressTopic
+      : typeof payload.currentBrief?.subject === 'string'
+        ? payload.currentBrief.subject
+        : '',
+    ...(Array.isArray(payload.currentBrief?.keyPoints) ? payload.currentBrief.keyPoints : []),
+  ]
+    .filter(Boolean)
+    .join('. ');
+  const liveStrategistCtx = buildLiveStrategistTurnContext({
+    message: payload.userMessage,
+    draftText: draftBriefSnippet || undefined,
+    targetDurationSec:
+      typeof payload.currentBrief?.targetDurationSec === 'number'
+        ? payload.currentBrief.targetDurationSec
+        : undefined,
+  });
+  const archetypeMasteryLine = payload.creatorDna
+    ? buildArchetypeAndMasteryPromptLine(payload.creatorDna)
+    : '';
+  const extraStrategistBlocks = [archetypeMasteryLine, liveStrategistCtx].filter(Boolean).join('\n');
+  const prompt = extraStrategistBlocks ? `${basePrompt}\n\n${extraStrategistBlocks}` : basePrompt;
   const dynamicPlaybook = routeDynamicPlaybookModules({
     agent: 'adapt_copilot',
     message: payload.userMessage,

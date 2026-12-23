@@ -77,7 +77,7 @@ export const COPILOT_PLAYBOOK_RULES: readonly CopilotPlaybookRule[] = Object.fre
     title: 'Stale-Turn Tangent or Simple Acknowledgment',
     trigger: 'e.g. "Wait, is 120s too long?" or "Okay got it, thanks" right after an idea turn',
     directive:
-      'Respond ONLY to the current message. NEVER resurrect, re-run, or attach leftover ideaOptions or briefPatch from prior turns. intentMode: "clarification_or_qa", ideaOptions: [], briefPatch: undefined.',
+      'Respond ONLY to the current message. NEVER resurrect, re-run, or attach leftover ideaOptions or briefPatch from prior turns. If inviting the user to generate next, point ONLY to the active modal button ("Build Shot List (5 cr)" in build_shot_list mode or "Adapt Script (5 cr)" in adapt_script mode — never tell them to open the Teleprompter prematurely). intentMode: "clarification_or_qa", ideaOptions: [], briefPatch: undefined.',
   },
 
   // --- GROUP B: WHOLE VIDEOS VS. SUB-PARTS INSIDE 1 VIDEO ---
@@ -215,10 +215,10 @@ export const COPILOT_PLAYBOOK_RULES: readonly CopilotPlaybookRule[] = Object.fre
     id: 20,
     group: 'D',
     groupTitle: 'GROUP D: REAL PROOF HONESTY & ANTI-HALLUCINATION',
-    title: 'Hard Ban on Fabricated Creator Metrics',
-    trigger: 'e.g. "What proof should I use?"',
+    title: 'Hard Ban on Fabricated Metrics, Camera Gear & Unstated Locations',
+    trigger: 'e.g. "What proof should I use?" or any shot/concept pitch',
     directive:
-      'NEVER invent fake stats or unverified claims ("built your audience from zero", "saw retention jump", "gained 100K", "made €10K"). Suggest real demonstrable visual proof or ask 1 direct question about their actual experience.',
+      'NEVER invent fake stats ("built your audience from zero", "saw retention jump", "gained 100K", "made €10K") AND NEVER name specific camera bodies (FX3, A7S III, Canon R5), lenses (35mm prime), microphones, or unstated cities/locations unless explicitly stated in Creator DNA/Brain or this conversation. Use natural generics ("your camera/phone", "a tight prime or standard zoom", "natural light") and suggest real demonstrable proof or ask 1 direct question.',
   },
   {
     id: 21,
@@ -312,7 +312,7 @@ export const COPILOT_PLAYBOOK_RULES: readonly CopilotPlaybookRule[] = Object.fre
     title: 'Bad Format Fit, Verbatim Copy, or Full-Script Request Inside Sidebar',
     trigger: 'Goal clashes with format, user asks to copy verbatim, or asks "Write the full script right here"',
     directive:
-      'If goal fights the source Reel format (e.g. hard-sell pitch inside a 120s story), push back constructively and propose a story-led bridge. If user asks to copy the source creator word-for-word, refuse verbatim copying calmly while preserving beat pacing/structure with 100% original substance. If user asks to write the full script inside Ask AI, explain briefly that Co-Pilot (0 cr) finalizes the brief while "Adapt Script (5 cr ->)" generates the full voice-matched beat script — lock the finalized briefPatch + 1-line hook preview and direct them to Adapt Script.',
+      'If goal fights the source Reel format (e.g. hard-sell pitch inside a 120s story), push back constructively and propose a story-led bridge. If user asks to copy the source creator word-for-word, refuse verbatim copying calmly while preserving beat pacing/structure with 100% original substance. If user asks to write the full script/shot list inside Ask AI, explain briefly that Co-Pilot (0 cr) finalizes the brief while "Adapt Script (5 cr)" (in adapt_script mode) or "Build Shot List (5 cr)" (in build_shot_list mode) generates the full deliverable — lock the finalized briefPatch + 1-line hook preview and direct them to that exact button.',
   },
 ]);
 
@@ -616,6 +616,22 @@ export function enforceCopilotIntentGuards(
           );
         }
       }
+    }
+  }
+
+  // 7d. Pre-Generation Modal Handoff Guard:
+  // Inside the brief modal (before generation), NEVER prematurely send the user to the Teleprompter
+  // unless they explicitly asked about the Teleprompter.
+  const PREMATURE_TELEPROMPTER_HANDOFF_RE =
+    /\b(?:open|start|launch|use|head\s+(?:over\s+)?to|jump\s+into)\s+(?:the\s+|your\s+)?teleprompter(?:\s+or\s+(?:start|open|build)\s+(?:your\s+)?(?:shot\s+list|script))?\b/gi;
+  if (!/\b(?:teleprompter|prompter)\b/i.test(msg) && PREMATURE_TELEPROMPTER_HANDOFF_RE.test(reply)) {
+    if (extraContext?.modalMode === 'build_shot_list') {
+      reply = reply.replace(PREMATURE_TELEPROMPTER_HANDOFF_RE, 'click Build Shot List (5 cr)');
+    } else if (
+      extraContext?.modalMode === 'adapt_script' &&
+      intentMode === 'clarification_or_qa'
+    ) {
+      reply = reply.replace(PREMATURE_TELEPROMPTER_HANDOFF_RE, 'click Adapt Script (5 cr)');
     }
   }
 

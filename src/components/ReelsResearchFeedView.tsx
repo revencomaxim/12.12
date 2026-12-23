@@ -8219,13 +8219,22 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       <img
                         src={safeAvatar}
                         alt={`@${c.handle}`}
-                        className="w-8 h-8 rounded-full object-cover border border-[#222B35] shrink-0"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          img.style.display = 'none';
+                          const fallback = img.nextElementSibling as HTMLElement | null;
+                          if (fallback) fallback.style.display = 'flex';
+                        }}
+                        className="w-8 h-8 rounded-full object-cover border border-white/[0.12] shrink-0"
                       />
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#123138] border border-[#1D4D57] flex items-center justify-center font-mono text-[11px] font-semibold text-[#F3F5F7] shrink-0">
-                        {initials}
-                      </div>
-                    )}
+                    ) : null}
+                    <div
+                      style={safeAvatar ? { display: 'none' } : undefined}
+                      className="w-8 h-8 rounded-full bg-[#191a1f] border border-white/[0.12] flex items-center justify-center font-mono text-[11px] font-semibold text-[#f7f8f8] shrink-0"
+                    >
+                      {initials}
+                    </div>
                     <div className="min-w-0 max-w-[165px]">
                       <div className="font-body text-[12px] font-semibold text-[#F3F5F7] truncate">
                         @{c.handle}

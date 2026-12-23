@@ -65,6 +65,7 @@ import {
   Scissors,
   Mic,
   LayoutTemplate,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   ProductionFormat,
@@ -83,6 +84,21 @@ import {
   syncScriptSpokenFieldsFromTimeline,
 } from '../utils/agentScriptPipelineUtils';
 import { ScriptStudioDesktopCanvas } from './ScriptStudioDesktopCanvas';
+import {
+  ScriptPreFlightDrawer,
+  type PreFlightAuditResponse,
+} from './ScriptPreFlightDrawer';
+import {
+  isVisualMontageProject,
+  lintSpokenScript,
+  type DeliveryPace,
+  type SpokenCraftLintResult,
+} from '../utils/spokenCraftLinter';
+import {
+  updateSkillMasteryFromPreFlight,
+  type SkillMasteryProfile,
+} from '../utils/creatorMasteryProfile';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { ScriptStudioDesktopInspector } from './ScriptStudioDesktopInspector';
 import { StoryboardFrameLightbox } from './StoryboardFrameLightbox';
 import { ViralHookAdaptationBar } from './ViralHookAdaptationBar';
@@ -356,6 +372,9 @@ interface ScriptStudioViewProps {
   showCreateLaunchpad?: boolean;
   onDismissCreateLaunchpad?: () => void;
   onOpenLibraryProjects?: () => void;
+  creatorMasteryDna?: CreatorPersonalization['aiWorkspace'] | null;
+  onUpdateSkillMastery?: (nextMastery: SkillMasteryProfile) => void;
+  readyToFilmUnshotCount?: number;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -435,6 +454,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   showCreateLaunchpad = false,
   onDismissCreateLaunchpad,
   onOpenLibraryProjects,
+  creatorMasteryDna = null,
+  onUpdateSkillMastery,
+  readyToFilmUnshotCount = 0,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -1435,6 +1457,176 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     scriptTargetSeconds,
     speakingPaceWpm
   );
+
+  // Live zero-cost spoken-craft linter (debounced 300ms, 0 API calls) & Pre-Flight Audit state
+  const activeSpokenText = useMemo(() => {
+    if (!activeScript) return '';
+    const beatLines = (activeScript.timeline || [])
+      .map((b) => String(b.spokenScript || '').trim())
+      .filter(Boolean);
+    if (beatLines.length > 0) return beatLines.join('\n');
+    return String(activeScript.full_spoken_script || '').trim();
+  }, [activeScript]);
+
+  const isVisualOnlyMontage = useMemo(() => {
+    if (!activeScript) return false;
+    return isVisualMontageProject({
+      audioStyle: (activeScript.creativeBrief as { audioStyle?: string } | undefined)?.audioStyle,
+      audioDirection: activeScript.audioDirection,
+      format: activeScript.format,
+      productionFormat: activeScript.productionFormat,
+      spokenText: activeSpokenText,
+      shotCount: activeScript.timeline?.length ?? 0,
+    });
+  }, [activeScript, activeSpokenText]);
+
+  const activeDeliveryPace: DeliveryPace =
+    speakingPaceWpm <= 135 ? 'calm' : speakingPaceWpm >= 165 ? 'brisk' : 'natural';
+
+  const [liveCraftLint, setLiveCraftLint] = useState<SpokenCraftLintResult | null>(() =>
+    activeSpokenText && !isVisualOnlyMontage
+      ? lintSpokenScript({
+          text: activeSpokenText,
+          targetDurationSec: scriptTargetSeconds,
+          deliveryPace: activeDeliveryPace,
+        })
+      : null
+  );
+
+  useEffect(() => {
+    if (!activeSpokenText || isVisualOnlyMontage) {
+      setLiveCraftLint(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setLiveCraftLint(
+        lintSpokenScript({
+          text: activeSpokenText,
+          targetDurationSec: scriptTargetSeconds,
+          deliveryPace: activeDeliveryPace,
+        })
+      );
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [activeSpokenText, isVisualOnlyMontage, scriptTargetSeconds, activeDeliveryPace]);
+
+  const [preFlightDrawerOpen, setPreFlightDrawerOpen] = useState(false);
+  const [preFlightLoading, setPreFlightLoading] = useState(false);
+  const [preFlightError, setPreFlightError] = useState<string | null>(null);
+  const [preFlightVerdict, setPreFlightVerdict] = useState<PreFlightAuditResponse | null>(null);
+
+  useEffect(() => {
+    setPreFlightVerdict(null);
+    setPreFlightError(null);
+  }, [activeScript?.id]);
+
+  const handleRunPreFlightCheck = async () => {
+    if (!activeScript) return;
+    setPreFlightDrawerOpen(true);
+    const spoken = activeSpokenText.trim();
+    const visualShotLines = (activeScript.timeline || [])
+      .map((b, idx) => {
+        const beatAny = b as unknown as Record<string, unknown>;
+        const visualDesc =
+          b.actionAndLighting ||
+          (typeof beatAny.visualDirection === 'string' ? beatAny.visualDirection : '') ||
+          (typeof beatAny.visualCue === 'string' ? beatAny.visualCue : '') ||
+          b.notesOrDeliverable ||
+          '';
+        const parts = [
+          `Shot ${idx + 1} (${b.timeSegment || '—'} · ${b.section || 'Beat'})`,
+          visualDesc ? `Visual: ${visualDesc}` : '',
+          b.onScreenText ? `Text: "${b.onScreenText}"` : '',
+          b.audioOrCutCue ? `Audio/Cut: ${b.audioOrCutCue}` : '',
+          b.deliveryNote ? `Note: ${b.deliveryNote}` : '',
+        ].filter(Boolean);
+        return parts.join(' | ');
+      })
+      .filter(Boolean)
+      .join('\n');
+
+    if (!isVisualOnlyMontage && !spoken) {
+      setPreFlightError('Add at least one spoken line before running a Pre-Flight Check.');
+      setPreFlightVerdict(null);
+      return;
+    }
+    if (isVisualOnlyMontage && !visualShotLines && !spoken) {
+      setPreFlightError('Add at least one shot beat before running a visual montage Pre-Flight Check.');
+      setPreFlightVerdict(null);
+      return;
+    }
+
+    setPreFlightLoading(true);
+    setPreFlightError(null);
+    try {
+      const res = await aiFetch('/api/scripts/preflight-audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scriptText: spoken,
+          mode: isVisualOnlyMontage ? 'visual_montage' : 'spoken',
+          shotCount: activeScript.timeline?.length || 0,
+          audioStyle: isVisualOnlyMontage
+            ? 'music_sfx_only'
+            : (activeScript.creativeBrief as { audioStyle?: string } | undefined)?.audioStyle,
+          visualNotes:
+            visualShotLines ||
+            (activeScript.audioDirection ? `Audio: ${activeScript.audioDirection}` : undefined),
+          targetDurationSec: scriptTargetSeconds,
+          deliveryPace: activeDeliveryPace,
+          platform: 'instagram_reels',
+          creatorDna: creatorMasteryDna || undefined,
+          pipelineContext: {
+            readyToFilmUnshotCount,
+          },
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | (PreFlightAuditResponse & { error?: string; retryAfterSec?: number; retryAfterSeconds?: number })
+        | null;
+      if (res.status === 429) {
+        const waitSec =
+          data?.retryAfterSec ??
+          data?.retryAfterSeconds ??
+          (Number(res.headers.get('Retry-After')) || 30);
+        setPreFlightError(
+          data?.error ||
+            `Too many Pre-Flight checks right now — please wait ${waitSec}s and try again. Your edits are safely kept.`
+        );
+        return;
+      }
+      if (res.status === 401) {
+        setPreFlightError(
+          'Session expired — sign in again to save/run (your draft is safely kept locally).'
+        );
+        return;
+      }
+      if (!res.ok || !data || data.ok !== true) {
+        throw new Error(data?.error || 'Pre-Flight Audit could not complete. Please retry.');
+      }
+      setPreFlightVerdict(data);
+      if (onUpdateScript && activeScript) {
+        onUpdateScript({
+          ...activeScript,
+          lastPreFlightScore: data.finalScore,
+          lastPreFlightAt: new Date().toISOString(),
+        });
+      }
+      if (onUpdateSkillMastery) {
+        const nextMastery = updateSkillMasteryFromPreFlight(
+          creatorMasteryDna?.skillMastery,
+          data
+        );
+        onUpdateSkillMastery(nextMastery);
+      }
+    } catch (err) {
+      setPreFlightError(
+        err instanceof Error ? err.message : 'Pre-Flight Audit failed. Please retry.'
+      );
+    } finally {
+      setPreFlightLoading(false);
+    }
+  };
   const pacing = evaluatePacing(wordCount, dynamicMinWords, dynamicMaxWords);
 
   const paceReport = useMemo(
@@ -4114,7 +4306,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         <>
                           <span
                             data-testid="studio-hybrid-storyboard-badge"
-                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#38bdf8]/40 bg-[#21170C] text-[#7dd3fc] whitespace-nowrap"
+                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#38bdf8]/40 bg-[#191a1f] text-[#7dd3fc] whitespace-nowrap"
                           >
                             {getHybridStoryboardBadgeLabel(activeScript)}
                           </span>
@@ -4179,6 +4371,80 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                         </>
                       )}
+                      {isVisualOnlyMontage ? (
+                        <>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <button
+                            type="button"
+                            data-testid="live-craft-lint-pill"
+                            title="Visual Montage mode (Music + SFX Only) — click to run Visual Pre-Flight Check (0 cr)"
+                            onClick={() => void handleRunPreFlightCheck()}
+                            className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 text-[10.5px] font-mono tabular-nums rounded-md border border-sky-400/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/15 transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            Visual Montage · {activeScript.timeline.length}{' '}
+                            {activeScript.timeline.length === 1 ? 'shot' : 'shots'} · {scriptTargetSeconds}s
+                          </button>
+                        </>
+                      ) : liveCraftLint && liveCraftLint.wordCount > 0 && (() => {
+                        const isCritical =
+                          liveCraftLint.pacingStatus === 'hard_overflow' ||
+                          liveCraftLint.hasTier1Slop;
+                        const isWarning =
+                          !isCritical &&
+                          (liveCraftLint.pacingStatus === 'tight_warning' ||
+                            liveCraftLint.hasTier2ClusterFlag ||
+                            liveCraftLint.metronomicCadence ||
+                            liveCraftLint.tier3bOpeners.length > 0);
+                        const slopCount =
+                          liveCraftLint.tier1Hits.length +
+                          (liveCraftLint.hasTier2ClusterFlag ? liveCraftLint.tier2Hits.length : 0);
+                        const pillLabel = isCritical
+                          ? [
+                              liveCraftLint.pacingStatus === 'hard_overflow' &&
+                              liveCraftLint.overflowPct !== null
+                                ? `Over budget +${Math.round(liveCraftLint.overflowPct)}%`
+                                : null,
+                              slopCount > 0 ? `${slopCount} slop` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
+                          : isWarning
+                            ? [
+                                liveCraftLint.pacingStatus === 'tight_warning' &&
+                                liveCraftLint.overflowPct !== null
+                                  ? `Tight +${Math.round(liveCraftLint.overflowPct)}%`
+                                  : 'Check craft',
+                                liveCraftLint.hasTier2ClusterFlag
+                                  ? `${liveCraftLint.tier2Hits.length} promo`
+                                  : liveCraftLint.metronomicCadence
+                                    ? 'Flat cadence'
+                                    : liveCraftLint.tier3bOpeners.length > 0
+                                      ? 'Slow opener'
+                                      : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : 'On pace · 0 AI slop';
+                        const pillClass = isCritical
+                          ? 'border-rose-400/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/15'
+                          : isWarning
+                            ? 'border-sky-400/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/15'
+                            : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15';
+                        return (
+                          <>
+                            <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                            <button
+                              type="button"
+                              data-testid="live-craft-lint-pill"
+                              title="Zero-cost live spoken-craft check — click to run full 7-axis Pre-Flight Audit (0 cr)"
+                              onClick={() => void handleRunPreFlightCheck()}
+                              className={`inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 text-[10.5px] font-mono tabular-nums rounded-md border transition-colors whitespace-nowrap cursor-pointer ${pillClass}`}
+                            >
+                              {pillLabel}
+                            </button>
+                          </>
+                        );
+                      })()}
                       {typeof activeScript.qualityAudit?.finalScore === 'number' && (
                         <>
                           <span aria-hidden="true" className="text-[#2C404C]">·</span>
@@ -4251,8 +4517,34 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     })}
                   </div>
 
-                  {/* Consolidated Secondary Tools: Client Review + ✦ AI + ··· More */}
-                  <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
+                  {/* Consolidated Secondary Tools: Pre-Flight (0 cr) + Client Review + Export + AI + More */}
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
+                    {/* 1-Click Pre-Flight Check (0 cr) */}
+                    <button
+                      type="button"
+                      data-testid="studio-preflight-check-btn"
+                      title="Run blind 7-axis Pre-Flight retention & spoken-craft check (0 credits)"
+                      disabled={preFlightLoading}
+                      onClick={() => void handleRunPreFlightCheck()}
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[32px] px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                        preFlightVerdict?.stance === 'STRONG_AGREE_STOP_EDITING'
+                          ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+                          : preFlightVerdict?.stance === 'HARD_DISAGREE'
+                            ? 'border-rose-400/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/15'
+                            : 'bg-[#191a1f] hover:bg-white/[0.09] border-white/[0.12] text-[#f7f8f8]'
+                      }`}
+                    >
+                      {preFlightLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>Pre-Flight</span>
+                      <span className="hidden sm:inline font-mono text-[10px] text-[#8a8f98]">
+                        0 cr
+                      </span>
+                    </button>
+
                     {/* Shareable Client Review Link & Script Feedback Mode */}
                     <button
                       type="button"
@@ -6015,6 +6307,40 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           </div>
         </OverlayPortal>
       )}
+
+      {/* 3-Block Blind Pre-Flight Diagnostic Drawer / Mobile Sheet */}
+      <ScriptPreFlightDrawer
+        open={preFlightDrawerOpen}
+        isMobileViewport={isMobileViewport}
+        scriptTitle={activeScript?.title || 'Untitled Script'}
+        isLoading={preFlightLoading}
+        errorMessage={preFlightError}
+        liveLint={liveCraftLint}
+        verdict={preFlightVerdict}
+        onClose={() => setPreFlightDrawerOpen(false)}
+        onRerun={() => void handleRunPreFlightCheck()}
+        onDiscussWithAiAgent={(verdict) => {
+          setPreFlightDrawerOpen(false);
+          const vetoStr = verdict.vetoes.length > 0 ? ` Vetoes: ${verdict.vetoes.join('; ')}.` : '';
+          const riskStr = verdict.failureRiskMap
+            .slice(0, 2)
+            .map((r) => `${r.timestamp}: ${r.issue}`)
+            .join(' | ');
+          onRunDirectorNudge?.({
+            id: `preflight-fix-${Date.now()}`,
+            kind: 'preflight_fix',
+            priority: 1,
+            title: 'Pre-Flight Script Fix',
+            label: 'Fix Pre-Flight Bottleneck',
+            prompt: `Help me fix the Pre-Flight Audit bottleneck on "${activeScript?.title || 'my script'}" (Score: ${verdict.finalScore.toFixed(1)}/10, Stance: ${verdict.stance}).${vetoStr}${riskStr ? ` Risk map: ${riskStr}.` : ''} Minimum Viable Fix: ${verdict.minimumViableFix}`,
+          });
+        }}
+        onOpenTeleprompter={() => {
+          setPreFlightDrawerOpen(false);
+          setDesktopCanvasMode('teleprompter');
+          onChangeMobileScreen?.('editor');
+        }}
+      />
 
       {/* Subtle Dismissible AI Playbook Learning Toast */}
       {learningToast && (

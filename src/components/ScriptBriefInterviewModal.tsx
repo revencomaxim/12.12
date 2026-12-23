@@ -328,6 +328,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [expressShowFormula, setExpressShowFormula] = useState(false);
   const [expressShowSettings, setExpressShowSettings] = useState(false);
   const [expressThumbFailed, setExpressThumbFailed] = useState(false);
+  const [expressThumbUsedProxy, setExpressThumbUsedProxy] = useState(false);
   const [expressBreakdownCreditEligible, setExpressBreakdownCreditEligible] = useState<boolean>(
     Boolean(referenceReel?.breakdownCreditEligible)
   );
@@ -2899,13 +2900,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       };
 
       if (!response.ok || payload.ok === false) {
+        const retrySec =
+          (payload as { retryAfterSec?: number; retryAfterSeconds?: number }).retryAfterSec ??
+          (payload as { retryAfterSeconds?: number }).retryAfterSeconds ??
+          (Number(response.headers.get('Retry-After')) || 30);
         const msg =
           response.status === 429
             ? payload.error ||
               payload.message ||
-              'Rate limit reached (20 messages / 10 min). Try again shortly.'
+              `Rate limit reached — please wait ${retrySec}s and try again. Your chat and brief are safely kept.`
             : response.status === 401
-              ? 'Please sign in to use Ask AI.'
+              ? 'Session expired — sign in again to save/run (your draft is safely kept locally).'
               : payload.error ||
                 payload.message ||
                 'Ask AI is temporarily unavailable. Your brief is safe — try again.';
@@ -3557,16 +3562,39 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       >
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-11 h-14 rounded-lg bg-[#08090a] border border-white/[0.09] overflow-hidden flex items-center justify-center shrink-0">
-            {expressRefSummary.thumbnailUrl && !expressThumbFailed ? (
-              <img
-                src={expressRefSummary.thumbnailUrl}
-                alt={referenceReel?.title || 'Reference video'}
-                onError={() => setExpressThumbFailed(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <Film className="w-4 h-4 text-[#8D99A6]" aria-hidden="true" />
-            )}
+            {(() => {
+              const proxyThumbUrl = referenceReel?.shortcode
+                ? `/api/reels/${encodeURIComponent(referenceReel.shortcode)}/thumb`
+                : '';
+              const activeRefThumb = expressThumbUsedProxy
+                ? proxyThumbUrl
+                : expressRefSummary.thumbnailUrl || proxyThumbUrl;
+              if (activeRefThumb && !expressThumbFailed) {
+                return (
+                  <img
+                    src={activeRefThumb}
+                    alt={referenceReel?.title || 'Reference video'}
+                    referrerPolicy="no-referrer"
+                    onError={() => {
+                      if (!expressThumbUsedProxy && proxyThumbUrl && proxyThumbUrl !== activeRefThumb) {
+                        setExpressThumbUsedProxy(true);
+                      } else {
+                        setExpressThumbFailed(true);
+                      }
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                );
+              }
+              return (
+                <div
+                  data-testid="express-ref-thumb-fallback"
+                  className="w-full h-full flex items-center justify-center bg-[#111215]"
+                >
+                  <Film className="w-4 h-4 text-[#8a8f98]" aria-hidden="true" />
+                </div>
+              );
+            })()}
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5">

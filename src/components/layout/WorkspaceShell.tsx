@@ -1284,11 +1284,27 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                           mobileHelperProps.brief.helperName
                         )}
                       </span>
-                      {mobileHelperProps.brief.badgeCount > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#22c55e]/15 border border-[#22c55e]/35 font-mono text-[10px] font-semibold text-[#22c55e]">
-                          {mobileHelperProps.brief.badgeCount}
-                        </span>
-                      )}
+                      {(() => {
+                        const mobileCount = mobileHelperProps.directorGuidance
+                          ? mobileHelperProps.directorGuidance.activeBadgeCount
+                          : mobileHelperProps.brief.badgeCount;
+                        if (mobileCount <= 0) return null;
+                        const tone = mobileHelperProps.directorGuidance?.primaryMove?.tone;
+                        const toneCls =
+                          tone === 'urgent'
+                            ? 'bg-rose-500/15 border-rose-400/35 text-rose-300'
+                            : tone === 'momentum'
+                              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                              : 'bg-sky-500/15 border-sky-400/35 text-sky-300';
+                        return (
+                          <span
+                            data-testid="mobile-director-guidance-badge"
+                            className={`inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full border font-mono text-[10px] font-semibold tabular-nums ${toneCls}`}
+                          >
+                            {mobileCount}
+                          </span>
+                        );
+                      })()}
                     </button>
                   ) : onOpenQuickJump ? (
                     <button

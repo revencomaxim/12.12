@@ -26,11 +26,27 @@ import {
   type PersonalHelperBrief,
   type PersonalHelperMove,
 } from '../../utils/personalHelperBrief';
+import type {
+  DirectorGuidanceMove,
+  DirectorGuidancePlan,
+  DirectorMetricMismatchInsight,
+  DirectorMoveTone,
+  DirectorTriggerId,
+} from '../../utils/directorGuidanceEngine';
 import { MobileSheet } from './MobileSheet';
 
 export interface PersonalHelperPillProps {
   brief: PersonalHelperBrief;
   dueNotes: IdeaNote[];
+  directorGuidance?: DirectorGuidancePlan | null;
+  onExecuteDirectorMove?: (move: DirectorGuidanceMove) => void;
+  onDiscussDirectorMove?: (move: DirectorGuidanceMove) => void;
+  onSnoozeDirectorMove?: (triggerId: DirectorTriggerId) => void;
+  onDismissDirectorMove?: (triggerId: DirectorTriggerId) => void;
+  onDiscussMetricMismatch?: (insight: DirectorMetricMismatchInsight) => void;
+  onDirectorMovesViewed?: (triggerIds: DirectorTriggerId[]) => void;
+  onOpenExplore?: () => void;
+  onOpenCreate?: () => void;
   onRenameHelper: (nextName: string) => void;
   onAskHelper: (brief: PersonalHelperBrief) => void;
   onTriggerMove: (move: PersonalHelperMove) => void;
@@ -61,6 +77,20 @@ const CATEGORY_STYLES: Record<CalendarPlanCategory, string> = {
   script: 'bg-white/[0.08] text-[#f7f8f8] border-white/[0.16]',
   post: 'bg-[#22c55e]/12 text-[#34d399] border-[#22c55e]/30',
   task: 'bg-white/[0.06] text-[#d0d6e0] border-white/[0.12]',
+};
+
+const DIRECTOR_TONE_CHIP_STYLES: Record<DirectorMoveTone, string> = {
+  urgent: 'border-rose-400/30 bg-rose-500/10 text-rose-300',
+  momentum: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300',
+  planning: 'border-sky-400/30 bg-sky-500/10 text-sky-300',
+  strategist: 'border-violet-400/30 bg-violet-500/10 text-violet-300',
+};
+
+const DIRECTOR_BADGE_PILL_STYLES: Record<DirectorMoveTone, string> = {
+  urgent: 'bg-rose-500/15 border-rose-400/35 text-rose-300',
+  momentum: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300',
+  planning: 'bg-sky-500/15 border-sky-400/35 text-sky-300',
+  strategist: 'bg-violet-500/15 border-violet-400/35 text-violet-300',
 };
 
 function formatReminderTime(iso?: string | null): string {
@@ -230,6 +260,14 @@ const PersonalHelperHeaderRow: React.FC<{
 const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
   brief,
   dueNotes,
+  directorGuidance,
+  onExecuteDirectorMove,
+  onDiscussDirectorMove,
+  onSnoozeDirectorMove,
+  onDismissDirectorMove,
+  onDiscussMetricMismatch,
+  onOpenExplore,
+  onOpenCreate,
   onAskHelper,
   onTriggerMove,
   onToggleCalendarTask,
@@ -282,8 +320,283 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
       )}
 
       <div className={mobileLayout ? 'space-y-4' : 'p-4 space-y-4'}>
-        {/* 2. Next Best Move (Max 2 Concrete Actions) */}
-        {brief.nextBestMoves.length > 0 && (
+        {/* 2. Proactive Director Guidance & Notification Center */}
+        {directorGuidance ? (
+          <section
+            aria-label="Director Guidance Center"
+            data-testid="director-guidance-center"
+            className="space-y-3"
+          >
+            {directorGuidance.primaryMove ? (
+              <div
+                data-testid="director-primary-move-card"
+                data-trigger-id={directorGuidance.primaryMove.id}
+                className="rounded-xl border border-white/[0.12] bg-[#111215] p-3.5 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8a8f98]">
+                      #1 Move Today
+                    </span>
+                    <span
+                      data-testid="director-primary-tone-badge"
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-semibold ${
+                        DIRECTOR_TONE_CHIP_STYLES[directorGuidance.primaryMove.tone]
+                      }`}
+                    >
+                      {directorGuidance.primaryMove.categoryLabel}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10.5px] text-[#8a8f98] tabular-nums shrink-0">
+                    ~{directorGuidance.primaryMove.estimatedMinutes} min
+                  </span>
+                </div>
+
+                <div
+                  data-testid="director-primary-move-title"
+                  className="text-[13.5px] font-semibold text-[#f7f8f8] leading-snug"
+                >
+                  {directorGuidance.primaryMove.title}
+                </div>
+
+                <p
+                  data-testid="director-primary-why"
+                  className="text-[12px] text-[#d0d6e0] leading-relaxed"
+                >
+                  {directorGuidance.primaryMove.whyThisWorks}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    data-testid="director-primary-cta-btn"
+                    onClick={() => {
+                      const move = directorGuidance.primaryMove;
+                      if (!move) return;
+                      onDismissSurface();
+                      onExecuteDirectorMove?.(move);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 ${
+                      mobileLayout ? 'min-h-[44px] px-3.5' : 'min-h-[36px] px-3'
+                    } rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap`}
+                  >
+                    <span>{directorGuidance.primaryMove.ctaLabel}</span>
+                  </button>
+
+                  {onDiscussDirectorMove && (
+                    <button
+                      type="button"
+                      data-testid="director-primary-strategist-btn"
+                      onClick={() => {
+                        const move = directorGuidance.primaryMove;
+                        if (!move) return;
+                        onDismissSurface();
+                        onDiscussDirectorMove(move);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 ${
+                        mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[36px] px-2.5'
+                      } rounded-lg border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Discuss with AI Strategist →</span>
+                    </button>
+                  )}
+                </div>
+
+                {(onSnoozeDirectorMove || onDismissDirectorMove) && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+                    <span className="font-mono text-[10px] text-[#8a8f98]">
+                      {directorGuidance.verbosityMode === 'mastered_shorthand'
+                        ? 'Peer shorthand'
+                        : directorGuidance.verbosityMode === 'developing_fading'
+                          ? 'Tactical cue'
+                          : 'Director guide'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {onSnoozeDirectorMove && (
+                        <button
+                          type="button"
+                          data-testid="director-primary-snooze-btn"
+                          onClick={() => {
+                            if (directorGuidance.primaryMove) {
+                              onSnoozeDirectorMove(directorGuidance.primaryMove.id);
+                            }
+                          }}
+                          className={`inline-flex items-center justify-center ${
+                            mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[28px] px-2'
+                          } rounded-md border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap`}
+                        >
+                          Snooze 24h
+                        </button>
+                      )}
+                      {onDismissDirectorMove && (
+                        <button
+                          type="button"
+                          data-testid="director-primary-dismiss-btn"
+                          onClick={() => {
+                            if (directorGuidance.primaryMove) {
+                              onDismissDirectorMove(directorGuidance.primaryMove.id);
+                            }
+                          }}
+                          className={`inline-flex items-center justify-center ${
+                            mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[28px] px-2'
+                          } rounded-md border border-white/[0.09] bg-transparent hover:bg-white/[0.05] text-[11px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap`}
+                        >
+                          Dismiss
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                data-testid="director-caught-up-state"
+                className="rounded-xl border border-white/[0.09] bg-[#111215] px-3.5 py-3 space-y-2"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
+                  <span className="text-[12.5px] font-semibold text-[#f7f8f8]">
+                    All caught up · Studio clear
+                  </span>
+                </div>
+                <p className="text-[12px] text-[#8a8f98] leading-snug">
+                  You&apos;re caught up — nothing urgent blocking your next video.
+                </p>
+                {(onOpenExplore || onOpenCreate) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {onOpenExplore && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDismissSurface();
+                          onOpenExplore();
+                        }}
+                        className={`inline-flex items-center justify-center ${
+                          mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[32px] px-2.5'
+                        } rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] transition-colors cursor-pointer`}
+                      >
+                        Browse Explore →
+                      </button>
+                    )}
+                    {onOpenCreate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDismissSurface();
+                          onOpenCreate();
+                        }}
+                        className={`inline-flex items-center justify-center ${
+                          mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[32px] px-2.5'
+                        } rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-xs font-semibold text-[#08090a] transition-colors cursor-pointer`}
+                      >
+                        Start New Project →
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Secondary Signals (Max 3) */}
+            {directorGuidance.secondaryMoves.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8f98]">
+                  Secondary Signals
+                </span>
+                <div className="space-y-1.5">
+                  {directorGuidance.secondaryMoves.map((move) => (
+                    <div
+                      key={move.id}
+                      data-testid="director-secondary-move-row"
+                      data-trigger-id={move.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.09] bg-[#111215] px-3 py-2"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.2 rounded border text-[9.5px] font-semibold shrink-0 ${
+                              DIRECTOR_TONE_CHIP_STYLES[move.tone]
+                            }`}
+                          >
+                            {move.categoryLabel}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#8a8f98] tabular-nums shrink-0">
+                            ~{move.estimatedMinutes}m
+                          </span>
+                        </div>
+                        <div className="text-[12px] font-medium text-[#f7f8f8] truncate">
+                          {move.title}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`director-secondary-cta-${move.id}`}
+                          onClick={() => {
+                            onDismissSurface();
+                            onExecuteDirectorMove?.(move);
+                          }}
+                          className={`inline-flex items-center justify-center ${
+                            mobileLayout ? 'min-h-[44px] px-2.5' : 'min-h-[30px] px-2.5'
+                          } rounded-lg bg-[#191a1f] hover:bg-white/[0.1] border border-white/[0.12] text-[11px] font-semibold text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap`}
+                        >
+                          {move.ctaLabel}
+                        </button>
+                        {onDismissDirectorMove && (
+                          <button
+                            type="button"
+                            aria-label={`Dismiss ${move.categoryLabel}`}
+                            data-testid={`director-secondary-dismiss-${move.id}`}
+                            onClick={() => onDismissDirectorMove(move.id)}
+                            className={`inline-flex items-center justify-center ${
+                              mobileLayout ? 'min-h-[44px] min-w-[44px]' : 'h-7 w-7'
+                            } rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.06] transition-colors cursor-pointer`}
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Metric-Mismatch Diagnostic Pill */}
+            {directorGuidance.metricMismatchInsights.length > 0 && (
+              <div
+                data-testid="director-metric-mismatch-pill"
+                className="rounded-xl border border-sky-400/25 bg-[#191a1f] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-sky-300 font-semibold">
+                    {directorGuidance.metricMismatchInsights[0].categoryLabel}
+                  </span>
+                  <p className="text-[11.5px] text-[#d0d6e0] leading-snug">
+                    {directorGuidance.metricMismatchInsights[0].shortDiagnosis}
+                  </p>
+                </div>
+                {onDiscussMetricMismatch && (
+                  <button
+                    type="button"
+                    data-testid="director-metric-mismatch-ask-btn"
+                    onClick={() => {
+                      onDismissSurface();
+                      onDiscussMetricMismatch(directorGuidance.metricMismatchInsights[0]);
+                    }}
+                    className={`shrink-0 inline-flex items-center justify-center ${
+                      mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[30px] px-2.5'
+                    } rounded-lg border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 text-[11px] font-semibold text-violet-300 transition-colors cursor-pointer whitespace-nowrap`}
+                  >
+                    Ask AI Strategist why →
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        ) : brief.nextBestMoves.length > 0 ? (
           <section aria-label="Next Best Move" className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
@@ -316,7 +629,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                       onTriggerMove(move);
                     }}
                     className={`shrink-0 inline-flex items-center gap-1 ${
-                      mobileLayout ? 'min-h-[40px] px-3' : 'px-2.5 py-1.5'
+                      mobileLayout ? 'min-h-[44px] px-3' : 'px-2.5 py-1.5'
                     } rounded-lg bg-[#191a1f] hover:bg-white/[0.1] border border-white/[0.12] text-[11px] font-semibold text-[#f7f8f8] transition-colors cursor-pointer`}
                   >
                     <span>{move.ctaLabel}</span>
@@ -325,7 +638,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
               ))}
             </div>
           </section>
-        )}
+        ) : null}
 
         {/* 3. Today's Reminders & Schedule */}
         <section aria-label="Today's Reminders and Schedule" className="space-y-2">
@@ -566,12 +879,37 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
 };
 
 export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => {
-  const { brief, onRenameHelper, compact = false } = props;
+  const { brief, directorGuidance, onDirectorMovesViewed, onRenameHelper, compact = false } = props;
   const [open, setOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(brief.helperName);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const viewedPrimaryIdWhileOpenRef = useRef<DirectorTriggerId | null>(null);
+  const openedAtMsRef = useRef<number>(0);
+  const actedWhileOpenRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (open) {
+      if (openedAtMsRef.current === 0) {
+        openedAtMsRef.current = Date.now();
+        actedWhileOpenRef.current = false;
+      }
+      if (directorGuidance?.primaryMove) {
+        viewedPrimaryIdWhileOpenRef.current = directorGuidance.primaryMove.id;
+      }
+    } else if (!open && openedAtMsRef.current > 0) {
+      const dwellMs = Date.now() - openedAtMsRef.current;
+      const ignoredPrimaryId = viewedPrimaryIdWhileOpenRef.current;
+      const didAct = actedWhileOpenRef.current;
+      openedAtMsRef.current = 0;
+      viewedPrimaryIdWhileOpenRef.current = null;
+      actedWhileOpenRef.current = false;
+      if (!didAct && dwellMs >= 1500 && ignoredPrimaryId) {
+        onDirectorMovesViewed?.([ignoredPrimaryId]);
+      }
+    }
+  }, [open, directorGuidance?.primaryMove?.id, onDirectorMovesViewed]);
 
   useEffect(() => {
     if (!isRenaming) {
@@ -632,6 +970,10 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
 
   const compactDisplayName =
     brief.helperName === 'AI Helper' ? "Today's Plan" : brief.helperName;
+  const effectiveBadgeCount = directorGuidance
+    ? directorGuidance.activeBadgeCount
+    : brief.badgeCount;
+  const badgeTone: DirectorMoveTone = directorGuidance?.primaryMove?.tone || 'planning';
 
   return (
     <div
@@ -649,8 +991,8 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           setOpen((prev) => !prev);
           if (open) setIsRenaming(false);
         }}
-        className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-full ${
-          compact ? 'h-9 xl:h-10 px-2.5 xl:px-3' : 'px-3.5 py-1.5'
+        className={`inline-flex items-center gap-1 xl:gap-1.5 rounded-full ${
+          compact ? 'h-9 xl:h-10 px-2 xl:px-3' : 'px-3.5 py-1.5'
         } bg-[#111215]/90 backdrop-blur-xl border ${
           open ? 'border-white/[0.22]' : 'border-white/[0.10] hover:border-white/[0.20]'
         } transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8b5cf6]/70`}
@@ -695,12 +1037,14 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           </>
         )}
 
-        {brief.badgeCount > 0 && (
+        {effectiveBadgeCount > 0 && (
           <span
-            data-testid="desktop-personal-helper-badge"
-            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-[10px] font-semibold text-[#38bdf8] shrink-0"
+            data-testid="director-guidance-badge"
+            className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full border font-mono text-[10px] font-semibold tabular-nums shrink-0 ${
+              DIRECTOR_BADGE_PILL_STYLES[badgeTone]
+            }`}
           >
-            {brief.badgeCount}
+            {effectiveBadgeCount}
           </span>
         )}
 
@@ -723,6 +1067,22 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
         >
           <PersonalHelperBriefBody
             {...props}
+            onExecuteDirectorMove={(move) => {
+              actedWhileOpenRef.current = true;
+              props.onExecuteDirectorMove?.(move);
+            }}
+            onDiscussDirectorMove={(move) => {
+              actedWhileOpenRef.current = true;
+              props.onDiscussDirectorMove?.(move);
+            }}
+            onSnoozeDirectorMove={(id) => {
+              actedWhileOpenRef.current = true;
+              props.onSnoozeDirectorMove?.(id);
+            }}
+            onDismissDirectorMove={(id) => {
+              actedWhileOpenRef.current = true;
+              props.onDismissDirectorMove?.(id);
+            }}
             onDismissSurface={() => {
               setOpen(false);
               setIsRenaming(false);
@@ -755,10 +1115,35 @@ export const PersonalHelperMobileSheet: React.FC<PersonalHelperMobileSheetProps>
   onClose,
   ...props
 }) => {
-  const { brief, onRenameHelper, onAskHelper } = props;
+  const { brief, directorGuidance, onDirectorMovesViewed, onRenameHelper, onAskHelper } = props;
   const [isRenaming, setIsRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(brief.helperName);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const viewedPrimaryIdWhileOpenRef = useRef<DirectorTriggerId | null>(null);
+  const openedAtMsRef = useRef<number>(0);
+  const actedWhileOpenRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (open) {
+      if (openedAtMsRef.current === 0) {
+        openedAtMsRef.current = Date.now();
+        actedWhileOpenRef.current = false;
+      }
+      if (directorGuidance?.primaryMove) {
+        viewedPrimaryIdWhileOpenRef.current = directorGuidance.primaryMove.id;
+      }
+    } else if (!open && openedAtMsRef.current > 0) {
+      const dwellMs = Date.now() - openedAtMsRef.current;
+      const ignoredPrimaryId = viewedPrimaryIdWhileOpenRef.current;
+      const didAct = actedWhileOpenRef.current;
+      openedAtMsRef.current = 0;
+      viewedPrimaryIdWhileOpenRef.current = null;
+      actedWhileOpenRef.current = false;
+      if (!didAct && dwellMs >= 1500 && ignoredPrimaryId) {
+        onDirectorMovesViewed?.([ignoredPrimaryId]);
+      }
+    }
+  }, [open, directorGuidance?.primaryMove?.id, onDirectorMovesViewed]);
 
   useEffect(() => {
     if (!open) {
@@ -822,6 +1207,22 @@ export const PersonalHelperMobileSheet: React.FC<PersonalHelperMobileSheetProps>
     >
       <PersonalHelperBriefBody
         {...props}
+        onExecuteDirectorMove={(move) => {
+          actedWhileOpenRef.current = true;
+          props.onExecuteDirectorMove?.(move);
+        }}
+        onDiscussDirectorMove={(move) => {
+          actedWhileOpenRef.current = true;
+          props.onDiscussDirectorMove?.(move);
+        }}
+        onSnoozeDirectorMove={(id) => {
+          actedWhileOpenRef.current = true;
+          props.onSnoozeDirectorMove?.(id);
+        }}
+        onDismissDirectorMove={(id) => {
+          actedWhileOpenRef.current = true;
+          props.onDismissDirectorMove?.(id);
+        }}
         hideHeader
         mobileLayout
         onDismissSurface={dismiss}

@@ -104,6 +104,21 @@ import {
   type BrainPreferenceCategory,
   type UpdatedBrainPreferencesPayload,
 } from '../constants/brainPreferences';
+import {
+  CREATOR_ARCHETYPE_OPTIONS,
+  DAILY_TIME_WINDOW_OPTIONS,
+  SKILL_COMPETENCY_KEYS,
+  SKILL_COMPETENCY_LABELS,
+  WEEKLY_SHOOT_STYLE_OPTIONS,
+  getVerbosityDisplayLabel,
+  normalizeCreatorArchetype,
+  normalizeDailyTimeWindowMin,
+  normalizeSkillMasteryProfile,
+  normalizeVerbosityOverride,
+  normalizeWeeklyShootStyle,
+  resolveEffectiveVerbosity,
+  type VerbosityOverrideMode,
+} from '../utils/creatorMasteryProfile';
 
 type DnaPersonalizationSubTab =
   | 'identity-voice'
@@ -1658,6 +1673,257 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
             </div>
           </section>
+
+          {/* Creator Stage & Coaching Style (5 Archetypes + Daily Time Window + 3-Tier Mastery Verbosity) */}
+          {(() => {
+            const activeArchetype = normalizeCreatorArchetype(aiWs.creatorArchetype);
+            const activeTimeWindow = normalizeDailyTimeWindowMin(aiWs.dailyTimeWindowMin);
+            const activeShootStyle = normalizeWeeklyShootStyle(aiWs.weeklyShootStyle);
+            const activeVerbosityOverride = normalizeVerbosityOverride(
+              aiWs.coachingVerbosityOverride
+            );
+            const masteryProfile = normalizeSkillMasteryProfile(aiWs.skillMastery);
+            const resolvedVerbosity = resolveEffectiveVerbosity(
+              masteryProfile,
+              activeVerbosityOverride
+            );
+            return (
+              <section
+                data-testid="creator-stage-coaching-section"
+                className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 space-y-5"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-400/30 flex items-center justify-center shrink-0">
+                      <Brain className="w-4 h-4 text-violet-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-semibold text-[#f7f8f8]">
+                        Creator Stage &amp; Coaching Style
+                      </h2>
+                      <p className="text-xs text-[#8a8f98]">
+                        Calibrates AI strategy depth, time-budget realism, and coaching verbosity from Novice lessons to Mastered shorthand.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      data-testid="coaching-verbosity-badge"
+                      className="inline-flex items-center px-2.5 py-1 rounded-full border border-sky-400/30 bg-sky-500/10 text-[11px] font-medium text-sky-300 whitespace-nowrap"
+                    >
+                      {activeVerbosityOverride === 'auto'
+                        ? `Auto · ${getVerbosityDisplayLabel(resolvedVerbosity.mode)}`
+                        : getVerbosityDisplayLabel(resolvedVerbosity.mode)}
+                    </span>
+                    {isDirty && (
+                      <button
+                        type="button"
+                        data-testid="creator-stage-save-btn"
+                        disabled={isSaving}
+                        onClick={() => void handleSaveAll()}
+                        className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[34px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {isSaving ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 5 Creator Archetypes */}
+                <div className="space-y-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                    Creator Archetype
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {CREATOR_ARCHETYPE_OPTIONS.map((opt) => {
+                      const isSelected = activeArchetype === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-testid={`archetype-option-${opt.id}`}
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            updatePersonalization('aiWorkspace', {
+                              creatorArchetype: opt.id,
+                            })
+                          }
+                          className={`min-h-[44px] text-left rounded-xl border p-3 transition-colors cursor-pointer space-y-1 ${
+                            isSelected
+                              ? 'bg-[#191a1f] border-white/35 text-[#f7f8f8]'
+                              : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.18]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#f7f8f8] leading-snug">
+                              {opt.label}
+                            </span>
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap border ${
+                                isSelected
+                                  ? 'bg-[#ffffff] text-[#08090a] border-transparent font-semibold'
+                                  : 'bg-[#191a1f] text-[#8a8f98] border-white/[0.09]'
+                              }`}
+                            >
+                              {opt.stageBadge}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#8a8f98] leading-relaxed">
+                            {opt.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Daily Time Window + Weekly Shoot Style + Coaching Verbosity */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-3 border-t border-white/[0.08]">
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                      Daily Time Window
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {DAILY_TIME_WINDOW_OPTIONS.map((mins) => {
+                        const isSelected = activeTimeWindow === mins;
+                        return (
+                          <button
+                            key={mins}
+                            type="button"
+                            data-testid={`daily-time-window-${mins}`}
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              updatePersonalization('aiWorkspace', {
+                                dailyTimeWindowMin: mins,
+                              })
+                            }
+                            className={`min-h-[44px] sm:min-h-[36px] rounded-lg border text-xs font-mono tabular-nums transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#ffffff] text-[#08090a] border-transparent font-semibold'
+                                : 'bg-[#191a1f] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.18]'
+                            }`}
+                          >
+                            {mins}m
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                      Weekly Shoot Style
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {WEEKLY_SHOOT_STYLE_OPTIONS.map((opt) => {
+                        const isSelected = activeShootStyle === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`weekly-shoot-style-${opt.id}`}
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              updatePersonalization('aiWorkspace', {
+                                weeklyShootStyle: opt.id,
+                              })
+                            }
+                            className={`min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              isSelected
+                                ? 'bg-[#ffffff] text-[#08090a] border-transparent font-semibold'
+                                : 'bg-[#191a1f] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.18]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                      Coaching Verbosity
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {(
+                        [
+                          { id: 'auto' as VerbosityOverrideMode, label: 'Auto' },
+                          { id: 'novice_full' as VerbosityOverrideMode, label: 'Full' },
+                          { id: 'developing_fading' as VerbosityOverrideMode, label: 'Fading' },
+                          { id: 'mastered_shorthand' as VerbosityOverrideMode, label: 'Short' },
+                        ] as const
+                      ).map((opt) => {
+                        const isSelected = activeVerbosityOverride === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`verbosity-override-${opt.id}`}
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              updatePersonalization('aiWorkspace', {
+                                coachingVerbosityOverride: opt.id,
+                              })
+                            }
+                            className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              isSelected
+                                ? 'bg-[#ffffff] text-[#08090a] border-transparent font-semibold'
+                                : 'bg-[#191a1f] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.18]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6-Competency Mastery Snapshot (Auto-Updated From Pre-Flight Audits) */}
+                <div className="pt-3 border-t border-white/[0.08] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                      6-Competency Mastery (Auto-Updated by Pre-Flight Audits)
+                    </span>
+                    <span className="text-[11px] font-mono text-[#d0d6e0] tabular-nums">
+                      Avg {resolvedVerbosity.avgScore}/100
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {SKILL_COMPETENCY_KEYS.map((key) => {
+                      const score = masteryProfile[key];
+                      const barColor =
+                        score >= 75
+                          ? 'bg-emerald-400'
+                          : score >= 40
+                            ? 'bg-sky-400'
+                            : 'bg-violet-400';
+                      return (
+                        <div
+                          key={key}
+                          className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1 text-[11px]">
+                            <span className="text-[#8a8f98] truncate">
+                              {SKILL_COMPETENCY_LABELS[key]}
+                            </span>
+                            <span className="font-mono text-[#f7f8f8] tabular-nums">{score}</span>
+                          </div>
+                          <div className="h-1 w-full rounded-full bg-[#191a1f] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${barColor}`}
+                              style={{ width: `${score}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
 
           {/* Taboo Words + Saved CTAs Library (2 columns on desktop) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

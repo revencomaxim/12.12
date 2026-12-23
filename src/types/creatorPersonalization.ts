@@ -152,6 +152,14 @@ export interface CreatorGearFormat {
   defaultRuntimeSec: DefaultRuntimeSec;
 }
 
+import type {
+  CreatorArchetypeId,
+  DailyTimeWindowMin,
+  SkillMasteryProfile,
+  VerbosityOverrideMode,
+  WeeklyShootStyle,
+} from '../utils/creatorMasteryProfile.ts';
+
 export interface CreatorPersonalization {
   identityVoice: {
     tabooWords: string[];
@@ -190,6 +198,12 @@ export interface CreatorPersonalization {
     dislikedFormats?: string[];
     dislikedStyles?: string[];
     dislikedArchetypes?: string[];
+    creatorArchetype?: CreatorArchetypeId;
+    dailyTimeWindowMin?: DailyTimeWindowMin;
+    weeklyShootStyle?: WeeklyShootStyle;
+    coachingVerbosityOverride?: VerbosityOverrideMode;
+    skillMastery?: SkillMasteryProfile;
+    verifiedAudienceProofs?: string[];
   };
 }
 

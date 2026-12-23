@@ -52,8 +52,24 @@ let activeCreatorMemoryStore: CreatorMemoryStore | null = null;
 let activeRoutingProfileId = '';
 let activeRoutingViralPatternMode = 'respect_debate';
 let authTokenProvider: AuthTokenProvider | null = null;
+let authRefreshProvider: AuthTokenProvider | null = null;
 let currentRateLimitNotice: RateLimitNotice | null = null;
 const rateLimitListeners = new Set<RateLimitListener>();
+
+export const AUTH_EXPIRED_EVENT = 'youtumax:auth-expired';
+
+export function setAiAuthRefreshProvider(provider: AuthTokenProvider | null): void {
+  authRefreshProvider = provider;
+}
+
+function dispatchAuthExpiredEvent(path: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: { path } }));
+  } catch {
+    // ignore event errors in restricted contexts
+  }
+}
 
 export function getStoredByokGeminiKey(): string {
   if (activeByokGeminiKey) return activeByokGeminiKey;
@@ -451,7 +467,21 @@ export async function aiFetch(
           // Proceed without auth header
         }
       }
-      const nonAiRes = await nativeFetch(input, { ...init, headers });
+      let nonAiRes = await nativeFetch(input, { ...init, headers });
+      if (nonAiRes.status === 401 && authRefreshProvider) {
+        try {
+          const freshToken = await authRefreshProvider();
+          if (freshToken) {
+            headers.set('Authorization', `Bearer ${freshToken}`);
+            nonAiRes = await nativeFetch(input, { ...init, headers });
+          }
+        } catch {
+          // keep original 401 response
+        }
+      }
+      if (nonAiRes.status === 401) {
+        dispatchAuthExpiredEvent(urlPath);
+      }
       void syncCreditsFromResponse(nonAiRes);
       return nonAiRes;
     }
@@ -547,6 +577,24 @@ export async function aiFetch(
       ...init,
       headers,
     });
+
+    if (response.status === 401 && authRefreshProvider) {
+      try {
+        const freshToken = await authRefreshProvider();
+        if (freshToken) {
+          headers.set('Authorization', `Bearer ${freshToken}`);
+          response = await nativeFetch(input, {
+            ...init,
+            headers,
+          });
+        }
+      } catch {
+        // keep original 401 response
+      }
+    }
+    if (response.status === 401) {
+      dispatchAuthExpiredEvent(urlPath);
+    }
 
     for (let retryAttempt = 0; retryAttempt < maxRetries; retryAttempt++) {
       if (response.status !== 429 && response.status !== 503) {

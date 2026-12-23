@@ -26,6 +26,12 @@ import type {
 } from '../types/script';
 import { CreativeDirectorCompass } from './CreativeDirectorCompass';
 import type { AutonomousCalendarTaskDraft } from '../utils/creativeDirectorEngine';
+import type {
+  DirectorGuidanceMove,
+  DirectorGuidancePlan,
+  DirectorMetricMismatchInsight,
+  DirectorTriggerId,
+} from '../utils/directorGuidanceEngine';
 import { getScriptStage } from '../utils/workflowUtils';
 import {
   buildAutoWeeklyPlanProposals,
@@ -73,6 +79,12 @@ export interface WeeklyContentPlannerViewProps {
     calendarTasks: AutonomousCalendarTaskDraft[];
   }) => void;
   onOpenResultsTab?: () => void;
+  directorGuidance?: DirectorGuidancePlan | null;
+  onExecuteDirectorMove?: (move: DirectorGuidanceMove) => void;
+  onDiscussDirectorMove?: (move: DirectorGuidanceMove) => void;
+  onSnoozeDirectorMove?: (triggerId: DirectorTriggerId) => void;
+  onDismissDirectorMove?: (triggerId: DirectorTriggerId) => void;
+  onDiscussMetricMismatch?: (insight: DirectorMetricMismatchInsight) => void;
 }
 
 const CATEGORY_META: Record<
@@ -137,6 +149,12 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
   onOpenQuickCreateScript,
   onCommitProductionPack,
   onOpenResultsTab,
+  directorGuidance,
+  onExecuteDirectorMove,
+  onDiscussDirectorMove,
+  onSnoozeDirectorMove,
+  onDismissDirectorMove,
+  onDiscussMetricMismatch,
 }) => {
   const [weekOffset, setWeekOffset] = useState(0);
   const [weeklyPostTarget, setWeeklyPostTarget] = useState<number>(() => readWeeklyPostTarget());
@@ -689,6 +707,12 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           weekDateKeys={weekDays.map((d) => d.dateKey)}
           todayDateKey={todayDateKey}
           weeklyPostTarget={weeklyPostTarget}
+          directorGuidance={directorGuidance}
+          onExecuteDirectorMove={onExecuteDirectorMove}
+          onDiscussDirectorMove={onDiscussDirectorMove}
+          onSnoozeDirectorMove={onSnoozeDirectorMove}
+          onDismissDirectorMove={onDismissDirectorMove}
+          onDiscussMetricMismatch={onDiscussMetricMismatch}
           onCommitProductionPack={onCommitProductionPack}
           onRunAutoScheduleWeek={handleAutoPlanWeek}
           onOpenScript={onOpenScript}

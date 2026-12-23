@@ -198,6 +198,7 @@ import {
   setActiveCreatorMemory,
   setActiveProfileRoutingContext,
   setActiveVoiceDna,
+  setAiAuthRefreshProvider,
   setAiAuthTokenProvider,
   subscribeRateLimitEvents,
   type RateLimitNotice,
@@ -320,6 +321,24 @@ import {
   type PersonalHelperMove,
   type PulseWinnerSummary,
 } from './utils/personalHelperBrief';
+import {
+  clearResolvedTriggers,
+  computeDirectorGuidancePlan,
+  DIRECTOR_TRACKED_OUTLIERS_EVENT,
+  dismissDirectorMove,
+  loadCachedTrackedOutliers,
+  loadDirectorGuidanceState,
+  recordDirectorMoveShown,
+  saveDirectorGuidanceState,
+  snoozeDirectorMove,
+  type DirectorGuidanceMove,
+  type DirectorGuidancePlan,
+  type DirectorLoggedPostSnapshotItem,
+  type DirectorMetricMismatchInsight,
+  type DirectorNudgeHistoryMap,
+  type DirectorTrackedOutlierSummary,
+  type DirectorTriggerId,
+} from './utils/directorGuidanceEngine';
 import {
   buildPulseReelGlobalItem,
   computePulseSignals,
@@ -3324,7 +3343,7 @@ export default function App() {
     return null;
   };
 
-  // Sync Supabase Auth access token (or active guest preview token) into global aiFetch layer
+  // Sync Supabase Auth access token (or active guest preview token) + transparent 401 refresh into global aiFetch layer
   useEffect(() => {
     setAiAuthTokenProvider(async () => {
       try {
@@ -3337,7 +3356,18 @@ export default function App() {
         return guestTokenRef.current || null;
       }
     });
-    return () => setAiAuthTokenProvider(null);
+    setAiAuthRefreshProvider(async () => {
+      try {
+        const refreshed = await getSupabaseAccessToken(true);
+        return refreshed || null;
+      } catch {
+        return null;
+      }
+    });
+    return () => {
+      setAiAuthTokenProvider(null);
+      setAiAuthRefreshProvider(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -6566,11 +6596,35 @@ export default function App() {
 
   const handleUpdateScript = (updated: ScriptBlueprint) => {
     const previous = savedScriptsRef.current.find((s) => s.id === updated.id);
-    const nextScripts = savedScriptsRef.current.map((s) => (s.id === updated.id ? updated : s));
+    let finalUpdated = updated;
+    if (
+      previous &&
+      (!updated.productionStage ||
+        updated.productionStage === 'idea' ||
+        updated.productionStage === 'scripted')
+    ) {
+      const prevSpoken =
+        previous.full_spoken_script ||
+        (previous.timeline || []).map((b) => b.spokenScript || '').join('\n');
+      const nextSpoken =
+        updated.full_spoken_script ||
+        (updated.timeline || []).map((b) => b.spokenScript || '').join('\n');
+      if (
+        prevSpoken !== nextSpoken &&
+        (updated.editRevisionCount ?? previous.editRevisionCount ?? 0) ===
+          (previous.editRevisionCount ?? 0)
+      ) {
+        finalUpdated = {
+          ...updated,
+          editRevisionCount: (previous.editRevisionCount ?? 0) + 1,
+        };
+      }
+    }
+    const nextScripts = savedScriptsRef.current.map((s) => (s.id === finalUpdated.id ? finalUpdated : s));
     savedScriptsRef.current = nextScripts;
     setSavedScripts(nextScripts);
-    recordResumeActivity('studio', updated.title || `Day ${updated.dayNumber}`, 'Continue Script', updated.id);
-    persistScriptDebounced(updated);
+    recordResumeActivity('studio', finalUpdated.title || `Day ${finalUpdated.dayNumber}`, 'Continue Script', finalUpdated.id);
+    persistScriptDebounced(finalUpdated);
 
     // Rename cascade: propagate script title rename to linked Timeline/Calendar tasks & Storyboards
     if (previous && previous.title !== updated.title) {
@@ -14057,6 +14111,302 @@ export default function App() {
     activePersonalization.channelsRhythm.preferredFilmingDays,
   ]);
 
+  // Phase 3: Proactive Director Guidance & Notification Engine (0 extra API calls)
+  const directorProfileScopeKey = activeCreatorProfileRecord?.id || 'default';
+  const [directorNudgeHistory, setDirectorNudgeHistory] = useState<DirectorNudgeHistoryMap>(() =>
+    loadDirectorGuidanceState(directorProfileScopeKey)
+  );
+  const [cachedTrackedOutliers, setCachedTrackedOutliers] = useState<DirectorTrackedOutlierSummary[]>(
+    () => loadCachedTrackedOutliers()
+  );
+
+  useEffect(() => {
+    setDirectorNudgeHistory(loadDirectorGuidanceState(directorProfileScopeKey));
+  }, [directorProfileScopeKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onTrackedOutliersUpdate = () => {
+      setCachedTrackedOutliers(loadCachedTrackedOutliers());
+    };
+    window.addEventListener(DIRECTOR_TRACKED_OUTLIERS_EVENT, onTrackedOutliersUpdate);
+    return () =>
+      window.removeEventListener(DIRECTOR_TRACKED_OUTLIERS_EVENT, onTrackedOutliersUpdate);
+  }, []);
+
+  const directorGuidancePlan = useMemo<DirectorGuidancePlan>(() => {
+    const hasCompletedDna = Boolean(
+      creatorNervousSystemCtx.businessSummary ||
+        creatorNervousSystemCtx.niche ||
+        creatorNervousSystemCtx.offer ||
+        (creatorProfile?.niche && creatorProfile.niche.trim().length > 0)
+    );
+
+    const loggedPosts: DirectorLoggedPostSnapshotItem[] = [];
+    const seenLoggedIds = new Set<string>();
+
+    for (const insight of scriptLearnings) {
+      if (!insight?.id) continue;
+      seenLoggedIds.add(insight.id);
+      const matchedScript = insight.sourceScriptId
+        ? savedScripts.find((s) => s.id === insight.sourceScriptId)
+        : undefined;
+      loggedPosts.push({
+        id: insight.id,
+        title: insight.title || matchedScript?.title || 'Logged Post',
+        sourceScriptId: insight.sourceScriptId,
+        formatKey:
+          matchedScript?.productionFormat ||
+          matchedScript?.format ||
+          insight.hookFormulaLearned ||
+          undefined,
+        views: insight.views,
+        likes: insight.likes,
+        saves: insight.saves,
+        shares: insight.shares,
+        followersGained: insight.followersGained,
+        retentionRatePercent: insight.retentionRatePercent,
+        loggedAtMs: Date.parse(insight.analyzedAt || insight.updatedAt || '') || Date.now(),
+      });
+    }
+
+    for (const s of savedScripts) {
+      if (s.archived || !s.performanceLog) continue;
+      const logId = `script-log-${s.id}`;
+      if (seenLoggedIds.has(logId)) continue;
+      if (
+        loggedPosts.some(
+          (p) => p.sourceScriptId === s.id && typeof p.views === 'number' && p.views > 0
+        )
+      ) {
+        continue;
+      }
+      const pl = s.performanceLog;
+      if (
+        typeof pl.views === 'number' ||
+        typeof pl.saves === 'number' ||
+        typeof pl.shares === 'number'
+      ) {
+        loggedPosts.push({
+          id: logId,
+          title: s.title,
+          sourceScriptId: s.id,
+          formatKey: s.productionFormat || s.format || undefined,
+          views: pl.views,
+          likes: pl.likes,
+          saves: pl.saves,
+          shares: pl.shares,
+          followersGained: pl.followersGained,
+          loggedAtMs: Date.parse(pl.loggedAt || s.updatedAt || '') || Date.now(),
+        });
+      }
+    }
+
+    const pulsePosts = igPulseState.latestSnapshot?.recentPosts || [];
+    for (const post of pulsePosts) {
+      const pid = `pulse-${post.shortcode || post.id || ''}`;
+      if (!pid || seenLoggedIds.has(pid)) continue;
+      seenLoggedIds.add(pid);
+      loggedPosts.push({
+        id: pid,
+        title: (post.title || post.caption || '').slice(0, 60) || 'Instagram Reel',
+        views: post.viewCount ?? undefined,
+        likes: post.likeCount ?? undefined,
+        loggedAtMs: Date.parse(post.timestamp || '') || Date.now(),
+      });
+    }
+
+    const scriptItems = savedScripts.map((s) => {
+      const spokenJoined =
+        s.full_spoken_script ||
+        (s.timeline || []).map((b) => b.spokenScript || '').join(' ');
+      const wordCount = spokenJoined.trim() ? spokenJoined.trim().split(/\s+/).length : 0;
+      const hasPerf = Boolean(
+        s.performanceLog &&
+          ((s.performanceLog.views ?? 0) > 0 ||
+            (s.performanceLog.likes ?? 0) > 0 ||
+            (s.performanceLog.saves ?? 0) > 0 ||
+            (s.performanceLog.shares ?? 0) > 0)
+      );
+      return {
+        id: s.id,
+        title: s.title,
+        productionStage: s.productionStage,
+        targetDurationSeconds: s.targetDurationSeconds,
+        targetLength: s.targetLength,
+        wordCount,
+        formatKey: s.productionFormat || s.format || undefined,
+        archived: s.archived,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+        lastPreFlightScore: s.lastPreFlightScore,
+        qualityAuditScore100: s.qualityAudit?.finalScore,
+        editRevisionCount: s.editRevisionCount,
+        hasPerformanceLog: hasPerf,
+        postedAtMs: s.productionStage === 'posted' ? Date.parse(s.updatedAt || s.createdAt || '') || null : null,
+      };
+    });
+
+    return computeDirectorGuidancePlan({
+      todayDateKey: personalHelperBrief.todayKey,
+      hasCompletedDna,
+      scripts: scriptItems,
+      calendarTasks: calendarTasks.map((t) => ({
+        id: t.id,
+        dateKey: t.dateKey,
+        title: t.title,
+        category: t.category,
+        completed: t.completed,
+        linkedScriptId: t.linkedScriptId,
+      })),
+      loggedPosts,
+      trackedOutliers: cachedTrackedOutliers,
+      creatorDna: { personalization: activePersonalization },
+      lastUserActivityAtMs: lastActivity?.updatedAt ? Date.parse(lastActivity.updatedAt) || null : null,
+      history: directorNudgeHistory,
+    });
+  }, [
+    creatorNervousSystemCtx.businessSummary,
+    creatorNervousSystemCtx.niche,
+    creatorNervousSystemCtx.offer,
+    creatorProfile?.niche,
+    scriptLearnings,
+    savedScripts,
+    igPulseState.latestSnapshot?.recentPosts,
+    personalHelperBrief.todayKey,
+    calendarTasks,
+    cachedTrackedOutliers,
+    activePersonalization,
+    lastActivity?.updatedAt,
+    directorNudgeHistory,
+  ]);
+
+  // Auto-resolve snoozes/dismissals once their underlying workflow trigger resolves
+  const rawActiveTriggerSignature = directorGuidancePlan.rawActiveTriggerIds.join(',');
+  useEffect(() => {
+    setDirectorNudgeHistory((prev) => {
+      const { nextState, changed } = clearResolvedTriggers(
+        prev,
+        directorGuidancePlan.rawActiveTriggerIds
+      );
+      if (changed) {
+        saveDirectorGuidanceState(directorProfileScopeKey, nextState);
+      }
+      return nextState;
+    });
+  }, [rawActiveTriggerSignature, directorProfileScopeKey]);
+
+  const openStrategistWithSeedPrompt = (seedPrompt: string, contextTitle: string) => {
+    dismissBlockingMobileOverlays();
+    handleSelectCopilotContext({
+      kind: 'section',
+      title: contextTitle,
+      subtitle: 'Director Guidance Center',
+      snippet: seedPrompt,
+    });
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const action = resolveAskPersonalHelperAction({
+      isMobileViewport: isMobile,
+      isStudioAiAgent,
+    });
+    if (action === 'board-desktop-agent') {
+      setMrCopilotOpen(false);
+      allowNextStudioAgentOpenRef.current = true;
+      setStudioDesktopAgentOpen(true);
+    } else if (action === 'board-mobile-chat') {
+      setMrCopilotOpen(false);
+      setAiBoardSection('canvas');
+      setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    } else {
+      setMrCopilotOpen(true);
+    }
+    setCopilotPendingMode({
+      id: Date.now(),
+      mode: 'strategy',
+      draftPrefill: seedPrompt,
+    });
+  };
+
+  const handleExecuteDirectorMove = (move: DirectorGuidanceMove) => {
+    const dest = move.destination;
+    dismissBlockingMobileOverlays();
+    if (dest.type === 'open_teleprompter') {
+      handleSelectScript(dest.scriptId);
+      setFilmingScriptId(dest.scriptId);
+      return;
+    }
+    if (dest.type === 'open_script') {
+      handleSelectScript(dest.scriptId, true);
+      navigateTab('studio', { studioScreen: 'editor' });
+      return;
+    }
+    if (dest.type === 'open_results') {
+      setPlanSubView('results');
+      navigateWorkspace('pipeline', 'board');
+      return;
+    }
+    if (dest.type === 'remix_tracked_outlier') {
+      navigateWorkspace('discover', 'tracked', { discoverTrackedMode: 'creators' });
+      return;
+    }
+    if (dest.type === 'open_calendar') {
+      if (dest.dateKey) {
+        handleOpenCalendarDate(dest.dateKey);
+      }
+      setPlanSubView('weekly');
+      navigateWorkspace('pipeline', 'board', { pipelineMode: 'timeline' });
+      return;
+    }
+    if (dest.type === 'open_dna') {
+      navigateWorkspace('dna', 'profile');
+      return;
+    }
+    if (dest.type === 'open_explore') {
+      navigateWorkspace('discover', 'videoradar');
+      return;
+    }
+    if (dest.type === 'open_create') {
+      handleOpenFullBriefForReel(null);
+    }
+  };
+
+  const handleDiscussDirectorMove = (move: DirectorGuidanceMove) => {
+    openStrategistWithSeedPrompt(move.strategistSeedPrompt, move.title);
+  };
+
+  const handleDiscussMetricMismatch = (insight: DirectorMetricMismatchInsight) => {
+    openStrategistWithSeedPrompt(insight.strategistSeedPrompt, insight.categoryLabel);
+  };
+
+  const handleSnoozeDirectorMove = (triggerId: DirectorTriggerId) => {
+    setDirectorNudgeHistory((prev) => {
+      const next = snoozeDirectorMove(prev, triggerId);
+      saveDirectorGuidanceState(directorProfileScopeKey, next);
+      return next;
+    });
+  };
+
+  const handleDismissDirectorMove = (triggerId: DirectorTriggerId) => {
+    setDirectorNudgeHistory((prev) => {
+      const next = dismissDirectorMove(prev, triggerId);
+      saveDirectorGuidanceState(directorProfileScopeKey, next);
+      return next;
+    });
+  };
+
+  const handleDirectorMovesViewed = (triggerIds: DirectorTriggerId[]) => {
+    if (!triggerIds.length) return;
+    const nowMs = Date.now();
+    setDirectorNudgeHistory((prev) => {
+      let next = prev;
+      for (const id of triggerIds) {
+        next = recordDirectorMoveShown(next, id, nowMs);
+      }
+      saveDirectorGuidanceState(directorProfileScopeKey, next);
+      return next;
+    });
+  };
+
   const handleAskPersonalHelper = (brief: PersonalHelperBrief) => {
     handleSelectCopilotContext({
       kind: 'section',
@@ -14742,6 +15092,33 @@ export default function App() {
         aiWorkspace: {
           ...activePersonalization.aiWorkspace,
           radarTunedEnabled: enabled,
+        },
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    const nextCollection = updateProfileInCollection(
+      creatorProfilesRef.current,
+      updatedRecord.id,
+      () => updatedRecord
+    );
+    const saved =
+      nextCollection.profiles.find((p) => p.id === updatedRecord.id) || updatedRecord;
+    void applyCreatorProfileRecordToWorkspace(saved, nextCollection, {
+      syncCloud: true,
+    });
+  };
+  const handleUpdateSkillMastery = (
+    nextMastery: import('./utils/creatorMasteryProfile').SkillMasteryProfile
+  ) => {
+    const activeRec = activeCreatorProfileRecord;
+    if (!activeRec) return;
+    const updatedRecord: CreatorProfileRecord = {
+      ...activeRec,
+      personalization: {
+        ...activePersonalization,
+        aiWorkspace: {
+          ...activePersonalization.aiWorkspace,
+          skillMastery: nextMastery,
         },
       },
       updatedAt: new Date().toISOString(),
@@ -15939,6 +16316,15 @@ export default function App() {
           const sharedHelperProps: PersonalHelperPillProps = {
             brief: personalHelperBrief,
             dueNotes: dueReminderNotes,
+            directorGuidance: directorGuidancePlan,
+            onExecuteDirectorMove: handleExecuteDirectorMove,
+            onDiscussDirectorMove: handleDiscussDirectorMove,
+            onSnoozeDirectorMove: handleSnoozeDirectorMove,
+            onDismissDirectorMove: handleDismissDirectorMove,
+            onDiscussMetricMismatch: handleDiscussMetricMismatch,
+            onDirectorMovesViewed: handleDirectorMovesViewed,
+            onOpenExplore: () => navigateWorkspace('discover', 'videoradar'),
+            onOpenCreate: () => handleOpenFullBriefForReel(null),
             onRenameHelper: handleUpdatePersonalHelperName,
             onAskHelper: handleAskPersonalHelper,
             onTriggerMove: handlePersonalHelperMove,
@@ -17091,6 +17477,11 @@ export default function App() {
                   ''
                 }
                 onRunDirectorNudge={handleRunDirectorNudge}
+                creatorMasteryDna={activePersonalization.aiWorkspace}
+                onUpdateSkillMastery={handleUpdateSkillMastery}
+                readyToFilmUnshotCount={
+                  savedScripts.filter((s) => !s.archived && s.productionStage === 'scripted').length
+                }
                 externalInspectorRequest={pendingInspectorTabRequest}
                 onConsumeExternalInspectorRequest={() => setPendingInspectorTabRequest(null)}
                 onOpenImageNoteForScript={(scriptId, scriptTitle) => {
@@ -17429,6 +17820,12 @@ export default function App() {
                   });
                 }}
                 onOpenResultsTab={() => setPlanSubView('results')}
+                directorGuidance={directorGuidancePlan}
+                onExecuteDirectorMove={handleExecuteDirectorMove}
+                onDiscussDirectorMove={handleDiscussDirectorMove}
+                onSnoozeDirectorMove={handleSnoozeDirectorMove}
+                onDismissDirectorMove={handleDismissDirectorMove}
+                onDiscussMetricMismatch={handleDiscussMetricMismatch}
               />
             ) : planSubView === 'shoot-board' ? (
               <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">

@@ -50,6 +50,14 @@ import {
   normalizeViralPatternMode,
   sanitizeSecondaryNiches,
 } from '../types/nicheLearning.ts';
+import {
+  normalizeCreatorArchetype,
+  normalizeDailyTimeWindowMin,
+  normalizeSkillMasteryProfile,
+  normalizeVerbosityOverride,
+  normalizeVerifiedAudienceProofs,
+  normalizeWeeklyShootStyle,
+} from './creatorMasteryProfile.ts';
 
 export const CREATOR_PROFILES_STORAGE_KEY = 'youtumax_creator_profiles_v1';
 export const ACTIVE_PROFILE_ID_STORAGE_KEY = 'youtumax_active_profile_id_v1';
@@ -424,6 +432,24 @@ export function hydratePersonalization(
         : {}),
       ...(Array.isArray(aiWs.dislikedArchetypes)
         ? { dislikedArchetypes: sanitizeTabooWords(aiWs.dislikedArchetypes).slice(0, 20) }
+        : {}),
+      ...(aiWs.creatorArchetype !== undefined
+        ? { creatorArchetype: normalizeCreatorArchetype(aiWs.creatorArchetype) }
+        : {}),
+      ...(aiWs.dailyTimeWindowMin !== undefined
+        ? { dailyTimeWindowMin: normalizeDailyTimeWindowMin(aiWs.dailyTimeWindowMin) }
+        : {}),
+      ...(aiWs.weeklyShootStyle !== undefined
+        ? { weeklyShootStyle: normalizeWeeklyShootStyle(aiWs.weeklyShootStyle) }
+        : {}),
+      ...(aiWs.coachingVerbosityOverride !== undefined
+        ? { coachingVerbosityOverride: normalizeVerbosityOverride(aiWs.coachingVerbosityOverride) }
+        : {}),
+      ...(aiWs.skillMastery && typeof aiWs.skillMastery === 'object'
+        ? { skillMastery: normalizeSkillMasteryProfile(aiWs.skillMastery) }
+        : {}),
+      ...(Array.isArray(aiWs.verifiedAudienceProofs)
+        ? { verifiedAudienceProofs: normalizeVerifiedAudienceProofs(aiWs.verifiedAudienceProofs) }
         : {}),
     },
   };

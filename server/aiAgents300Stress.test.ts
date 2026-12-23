@@ -42,8 +42,8 @@ test('AI_SCENARIO_CATALOG_300 contains exactly 300 unique scenarios (200 core + 
     assert.equal(count, 20, `Category "${cat}" should have 20 scenarios, got ${count}`);
   }
 
-  // Verify all 12 domain modules exist
-  assert.equal(Object.keys(AI_PLAYBOOK_MODULES).length, 12);
+  // Verify all 14 domain modules exist (12 core + 2 strategist craft/platform modules)
+  assert.equal(Object.keys(AI_PLAYBOOK_MODULES).length, 14);
   // Preserve exact 30-rule playbook count
   assert.equal(COPILOT_PLAYBOOK_RULES.length, 30);
 });

@@ -355,6 +355,7 @@ import type { SceneLocation, SceneVibeId, WorkoutPresetId } from './src/types/sc
 import {
   BYOK_GEMINI_KEY_HEADER,
   DEEP_REASONING_HEADER,
+  DEFAULT_GLOBAL_AGENT_AI_TIMEOUT_MS,
   DEFAULT_VERTEX_LOCATION,
   FORCE_REFRESH_HEADER,
   LIVE_API_MODEL,
@@ -481,6 +482,12 @@ import {
 import { createLegalWithdrawalRouter } from './server/legalWithdrawalRoute.ts';
 import { createCreditMeterMiddleware } from './server/creditMeterMiddleware.ts';
 import { handleBriefCopilotRequest } from './server/briefCopilotService.ts';
+import {
+  buildLiveStrategistTurnContext,
+  handlePreFlightAuditRequest,
+} from './server/preFlightRubric.ts';
+import { enforceExpressAiRateLimit } from './server/aiRateLimiter.ts';
+import { buildArchetypeAndMasteryPromptLine } from './src/utils/creatorMasteryProfile.ts';
 import {
   YOUTUMAX_PRODUCT_MAP_PROMPT,
   applyGlobalAgentSafetyGuard,
@@ -5080,7 +5087,14 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
 
   // 3-brief-copilot. Zero-credit interactive "Ask AI" Brief Co-Pilot (gemini-3.1-flash-lite)
   app.post('/api/scripts/brief-copilot', requireVerifiedUserOrGuest, (req: AuthRequest, res) => {
+    if (!enforceExpressAiRateLimit(req, res, 'brief_copilot')) return;
     void handleBriefCopilotRequest(req, res);
+  });
+
+  // 3-preflight-audit. Zero-credit blind third-person 7-axis Pre-Flight Rubric & Hard Veto Audit
+  app.post('/api/scripts/preflight-audit', requireVerifiedUserOrGuest, (req: AuthRequest, res) => {
+    if (!enforceExpressAiRateLimit(req, res, 'preflight_audit')) return;
+    void handlePreFlightAuditRequest(req, res);
   });
 
   // 3-brief-hook-rank. Real-time context-aware Hook Bank ranking for Q4 ("Opening Hook Angle")
@@ -14347,6 +14361,9 @@ ${normalizedSourceHooks
 
   // 22b-1b. Global Context-Aware YouTuMax AI Agent (Tiered AI Router · Prefix Cached · Ecosystem Phase A Brain + Phase B Root Network)
   app.post(['/api/copilot/chat', '/api/agent/execute'], async (req, res) => {
+    if (!enforceExpressAiRateLimit(req, res, 'global_agent')) return;
+    req.setTimeout(95_000);
+    res.setTimeout(95_000);
     const wantsStream =
       Boolean(req.body?.stream) ||
       String(req.headers.accept || '').includes('application/x-ndjson');
@@ -15195,7 +15212,8 @@ Return JSON:
 
       const scheduleInfo = getUpcomingWeekScheduleBlock();
       const activeVoiceDna = getRequestVoiceDna();
-      const windowSplit = splitChatHistoryWindow(history, 10);
+      const boundedCopilotHistory = Array.isArray(history) ? history.slice(-24) : history;
+      const windowSplit = splitChatHistoryWindow(boundedCopilotHistory, 10);
       const summaryResult = windowSplit.needsSummary
         ? await summarizeOlderChatTurns({
             olderMessages: windowSplit.olderMessages,
@@ -15400,7 +15418,7 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
             `ACTIVE BRAND: ${safeBrand}\nBRAND VOICE: ${resolvedBrandVoice}`,
             effectiveCopilotGear
               ? `CREATOR CAMERA GEAR (STRICT — ONLY reference this gear; NEVER invent unowned cameras like Sony A7 IV or Canon R5): ${effectiveCopilotGear}`
-              : '',
+              : 'CREATOR CAMERA GEAR: Not specified — NEVER invent specific camera models, lenses, microphones, or unstated locations; refer naturally to "your camera/phone", "a tight prime or standard zoom", or "natural light".',
             safeCopilotSkillBlock,
             copilotVaultHooksBlock,
             wantsInstagramStories ? buildInstagramStorySequenceRules(activeVoiceDna) : '',
@@ -15419,10 +15437,20 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
         activeView: cleanActiveViewSubTab || safeView,
         hasActiveBrief: Boolean(normalizedApprovedBrief),
       });
+      const liveStrategistContext = buildLiveStrategistTurnContext({
+        message: cleanMessage,
+        targetDurationSec: requestedDurationSec ?? undefined,
+      });
+      const archetypeMasteryLine = !isDiscoveryMode
+        ? buildArchetypeAndMasteryPromptLine(
+            copilotPersonalization || bodyCreatorProfile || copilotBrainCtx?.dna
+          )
+        : '';
 
       const volatileTurnContext = isDiscoveryMode
         ? [
             dynamicAgentPlaybook.promptBlock,
+            liveStrategistContext,
             discoveredVideos.length > 0
               ? `VERIFIED LIVE PLAYABLE VIDEOS MATCHING THIS REQUEST (cite their exact titles & URLs):\n${discoveredVideos
                   .map(
@@ -15442,6 +15470,8 @@ MANDATORY RESPONSE RULES:
             .join('\n\n')
         : [
             dynamicAgentPlaybook.promptBlock,
+            archetypeMasteryLine,
+            liveStrategistContext,
             episodicMemoriesPromptBlock,
             canonicalSnapshotPrompt,
             activeViewPromptBlock,
@@ -15608,6 +15638,7 @@ MANDATORY RESPONSE RULES:
             userPromptText: cleanMessage,
             maxSteps: brainTierMaxSteps,
             toolTimeoutMs: 12_000,
+            modelTimeoutMs: DEFAULT_GLOBAL_AGENT_AI_TIMEOUT_MS,
             byokApiKey: routerCtx.byokApiKey,
             deepReasoning: routerCtx.deepReasoning,
             abortSignal: requestAbortController.signal,
@@ -15898,6 +15929,7 @@ MANDATORY RESPONSE RULES:
         modelUsed: twoTierResult.synthesisModel,
         phaseAModel: twoTierResult.phaseAModel,
         escalatedToHydrogen: twoTierResult.escalatedToHydrogen,
+        ...(twoTierResult.usedFastFallback ? { usedFastFallback: true } : {}),
         firstTokenLatencyMs: twoTierResult.firstTokenLatencyMs,
         activeToolCount: activeToolDeclarations.length,
         providerUsed: routerCtx.provider || getActiveServerAiProvider(),
