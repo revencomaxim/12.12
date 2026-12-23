@@ -45,6 +45,12 @@ import {
   mapGlobalReelToBriefInput,
   normalizeGeneratedScriptForStudio,
 } from './utils/scriptBriefModalUtils';
+import {
+  inferCreatedScriptArtifactKind,
+  resolveCreateLaunchpadOnNavigation,
+  resolveDirectOpenDestination,
+  type CreatedArtifactTarget,
+} from './utils/directCreatedOpen';
 import type { BriefReferenceReelInput, ScriptBriefMode } from './types/scriptBrief';
 import {
   DEFAULT_SUB_TABS,
@@ -1340,6 +1346,7 @@ export default function App() {
   const [autoSelectShelfScriptId, setAutoSelectShelfScriptId] = useState<string | null>(null);
   const [studioNewProjectNonce, setStudioNewProjectNonce] = useState<number>(0);
   const [showCreateLaunchpad, setShowCreateLaunchpad] = useState<boolean>(true);
+  const directOpenArtifactGuardUntilRef = useRef<number>(0);
   useEffect(() => {
     if (!postAdaptStudioToast) return;
     const timer = window.setTimeout(() => {
@@ -1539,7 +1546,15 @@ export default function App() {
   const handleSelectWorkspaceSection = useCallback(
     (section: WorkspaceSection) => {
       if (section === 'studio') {
-        setShowCreateLaunchpad(true);
+        directOpenArtifactGuardUntilRef.current = 0;
+        setShowCreateLaunchpad((prev) =>
+          resolveCreateLaunchpadOnNavigation({
+            currentShowLaunchpad: prev,
+            intent: 'explicit_create_nav',
+            targetSection: 'studio',
+            targetSubTab: 'scripts',
+          })
+        );
         navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
         return;
       }
@@ -1551,7 +1566,15 @@ export default function App() {
   const handleSelectWorkspaceSubTab = useCallback(
     (section: WorkspaceSection, subTab: WorkspaceSubTab) => {
       if (section === 'studio' && subTab === 'scripts') {
-        setShowCreateLaunchpad(true);
+        directOpenArtifactGuardUntilRef.current = 0;
+        setShowCreateLaunchpad((prev) =>
+          resolveCreateLaunchpadOnNavigation({
+            currentShowLaunchpad: prev,
+            intent: 'explicit_create_nav',
+            targetSection: section,
+            targetSubTab: subTab,
+          })
+        );
       }
       navigateWorkspace(section, subTab);
     },
@@ -1616,7 +1639,15 @@ export default function App() {
           break;
         }
         case 'studio': {
-          setShowCreateLaunchpad(true);
+          directOpenArtifactGuardUntilRef.current = 0;
+          setShowCreateLaunchpad((prev) =>
+            resolveCreateLaunchpadOnNavigation({
+              currentShowLaunchpad: prev,
+              intent: 'explicit_create_nav',
+              targetSection: 'studio',
+              targetSubTab: 'scripts',
+            })
+          );
           navigateWorkspace('studio', 'scripts', {
             studioScriptsMode: 'scripts',
             studioViewMode: 'editor',
@@ -4272,6 +4303,73 @@ export default function App() {
     persistWorkspaceDebounced({ activeScriptId: id });
   };
 
+  /**
+   * Single unified post-creation navigation helper.
+   * Guarantees any newly created Script, Shot List, or Storyboard lands
+   * directly inside its editor/canvas — never on the Create launchpad or
+   * Library -> Projects list — on both desktop and mobile (390x844).
+   */
+  const openCreatedArtifactDirectly = (target: CreatedArtifactTarget) => {
+    const dest = resolveDirectOpenDestination(target);
+    directOpenArtifactGuardUntilRef.current = Date.now() + 1200;
+
+    setShowCreateLaunchpad((prev) =>
+      resolveCreateLaunchpadOnNavigation({
+        currentShowLaunchpad: prev,
+        intent: 'direct_open_created',
+        targetSection: dest.section,
+        targetSubTab: dest.subTab,
+        directOpenGuardActive: true,
+      })
+    );
+
+    if (dest.activeScriptId) {
+      userSelectedScriptRef.current = true;
+      activeScriptIdRef.current = dest.activeScriptId;
+      setActiveScriptId(dest.activeScriptId);
+      setDocsSelectedScriptId(dest.activeScriptId);
+      setAutoSelectShelfScriptId(dest.activeScriptId);
+      saveJsonScoped(STORAGE_KEYS.activeScriptId, dest.activeScriptId);
+      const sc = savedScriptsRef.current.find((s) => s.id === dest.activeScriptId);
+      if (sc) {
+        recordResumeActivity('studio', sc.title, 'Continue Script', sc.id);
+      }
+      persistWorkspaceDebounced({ activeScriptId: dest.activeScriptId });
+    }
+
+    if (dest.activeBoardId) {
+      setActiveBoardId(dest.activeBoardId);
+      const bd = productionBoardsRef.current.find((b) => b.id === dest.activeBoardId);
+      if (bd) {
+        setStoryboardPickerScriptId(bd.linkedScriptId || '');
+        recordResumeActivity(
+          'storyboard',
+          bd.title || 'Production Board',
+          'Continue Storyboard',
+          bd.id
+        );
+      }
+    }
+
+    // Dismiss creation modals & overlays so the newly created item is immediately visible
+    setScriptBriefModalState(null);
+    setExpressReelModalState(null);
+    setPlayingJumpReel(null);
+    setMrCopilotOpen(false);
+    clearMinimizedVideoDetails();
+
+    if (dest.section === 'video-editor' && dest.activeScriptId) {
+      handleOpenVideoEditor(dest.activeScriptId);
+      return;
+    }
+
+    navigateWorkspaceRef.current(dest.section, dest.subTab, {
+      studioScriptsMode: dest.studioScriptsMode,
+      studioViewMode: dest.studioViewMode,
+      studioMobileScreen: dest.studioMobileScreen,
+    });
+  };
+
   // Persistent Auth observer (stays logged in across reloads via Supabase session persistence).
   // Guards against silent TOKEN_REFRESHED / INITIAL_SESSION / duplicate SIGNED_IN events on
   // tab focus or iPhone unlock so active workspace state, scroll position, and media never reset.
@@ -6186,10 +6284,13 @@ export default function App() {
         updatedAt: now,
       };
 
-      setSavedScripts((prev) => [newScript, ...prev]);
-      handleSelectScript(newScript.id);
-      setDocsSelectedScriptId(newScript.id);
-      navigateTab('studio', { studioScreen: 'editor' });
+      const nextScripts = [newScript, ...savedScriptsRef.current];
+      savedScriptsRef.current = nextScripts;
+      setSavedScripts(nextScripts);
+      openCreatedArtifactDirectly({
+        ...inferCreatedScriptArtifactKind(newScript),
+        id: newScript.id,
+      });
       if (typeof window !== 'undefined') {
         const prefersReducedMotion =
           typeof window.matchMedia === 'function' &&
@@ -6370,9 +6471,13 @@ export default function App() {
         updatedAt: now,
       };
 
-      setSavedScripts((prev) => [newScript, ...prev]);
-      handleSelectScript(newScript.id);
-      setDocsSelectedScriptId(newScript.id);
+      const nextScripts = [newScript, ...savedScriptsRef.current];
+      savedScriptsRef.current = nextScripts;
+      setSavedScripts(nextScripts);
+      openCreatedArtifactDirectly({
+        ...inferCreatedScriptArtifactKind(newScript),
+        id: newScript.id,
+      });
       if (googleUser?.emailVerified) {
         trackCloudWrite(
           'scripts',
@@ -6405,10 +6510,10 @@ export default function App() {
     const nextScripts = [blank, ...savedScriptsRef.current];
     savedScriptsRef.current = nextScripts;
     setSavedScripts(nextScripts);
-    handleSelectScript(blank.id);
-    setDocsSelectedScriptId(blank.id);
-    setStudioViewMode('editor');
-    navigateTab('studio', { studioScreen: 'editor' });
+    openCreatedArtifactDirectly({
+      kind: 'script',
+      id: blank.id,
+    });
     if (googleUser?.emailVerified) {
       trackCloudWrite(
         'scripts',
@@ -6443,10 +6548,10 @@ export default function App() {
     const nextScripts = [created, ...savedScriptsRef.current];
     savedScriptsRef.current = nextScripts;
     setSavedScripts(nextScripts);
-    handleSelectScript(created.id, true);
-    setDocsSelectedScriptId(created.id);
-    setStudioViewMode('editor');
-    navigateTab('studio', { studioScreen: 'editor' });
+    openCreatedArtifactDirectly({
+      ...inferCreatedScriptArtifactKind(created),
+      id: created.id,
+    });
     if (googleUser?.emailVerified) {
       trackCloudWrite(
         'scripts',
@@ -6638,10 +6743,13 @@ export default function App() {
       createdAt: now,
       updatedAt: now,
     };
-    setSavedScripts((prev) => [cloned, ...prev]);
-    handleSelectScript(cloned.id);
-    setDocsSelectedScriptId(cloned.id);
-    navigateTab('studio', { studioScreen: 'editor' });
+    const nextScripts = [cloned, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
+    openCreatedArtifactDirectly({
+      ...inferCreatedScriptArtifactKind(cloned),
+      id: cloned.id,
+    });
     if (googleUser?.emailVerified) {
       trackCloudWrite(
         'scripts',
@@ -8732,8 +8840,9 @@ export default function App() {
 
     if (!nextScript) return;
 
-    setSavedScripts((prev) => [nextScript!, ...prev]);
-    setActiveScriptId(nextScript.id);
+    const nextScripts = [nextScript!, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
     if (googleUserRef.current?.emailVerified) {
       trackCloudWrite(
         'scripts',
@@ -8742,8 +8851,10 @@ export default function App() {
         'Failed to save converted script to cloud.'
       );
     }
-    setMrCopilotOpen(false);
-    navigateTab('studio', { studioScreen: 'editor' });
+    openCreatedArtifactDirectly({
+      ...inferCreatedScriptArtifactKind(nextScript),
+      id: nextScript.id,
+    });
   };
 
   const handleStartFilmingFromReadyPost = (readyProject: ReadyProjectPayload) => {
@@ -10603,7 +10714,8 @@ export default function App() {
           const nextScripts = [created, ...savedScriptsRef.current];
           savedScriptsRef.current = nextScripts;
           setSavedScripts(nextScripts);
-          handleSelectScript(created.id);
+          handleSelectScript(created.id, true);
+          setDocsSelectedScriptId(created.id);
           if (googleUserRef.current?.emailVerified) {
             trackCloudWrite(
               'scripts',
@@ -10925,10 +11037,16 @@ export default function App() {
   ) => {
     if (!assetLink) return;
     if (assetLink.kind === 'script') {
-      if (assetLink.id && savedScripts.some((s) => s.id === assetLink.id)) {
-        handleSelectScript(assetLink.id, true);
+      if (assetLink.id && savedScriptsRef.current.some((s) => s.id === assetLink.id)) {
+        const targetScript = savedScriptsRef.current.find((s) => s.id === assetLink.id);
+        openCreatedArtifactDirectly({
+          ...inferCreatedScriptArtifactKind(targetScript),
+          id: assetLink.id,
+        });
+      } else {
+        setShowCreateLaunchpad(false);
+        navigateTab('studio', { studioScreen: 'editor' });
       }
-      navigateTab('studio', { studioScreen: 'editor' });
     } else if (assetLink.kind === 'carousel') {
       if (assetLink.id && carouselDecks.some((d) => d.id === assetLink.id)) {
         setActiveCarouselDeckId(assetLink.id);
@@ -11001,10 +11119,16 @@ export default function App() {
       return;
     }
     if (page === 'studio') {
-      if (scriptId && savedScripts.some((s) => s.id === scriptId)) {
-        handleSelectScript(scriptId, true);
+      if (scriptId && savedScriptsRef.current.some((s) => s.id === scriptId)) {
+        const targetScript = savedScriptsRef.current.find((s) => s.id === scriptId);
+        openCreatedArtifactDirectly({
+          ...inferCreatedScriptArtifactKind(targetScript),
+          id: scriptId,
+        });
+      } else {
+        setShowCreateLaunchpad(false);
+        navigateTab('studio', { studioScreen: 'editor' });
       }
-      navigateTab('studio', { studioScreen: 'editor' });
       return;
     }
     if (page === 'radar') {
@@ -11694,25 +11818,25 @@ export default function App() {
   const handleCreateBlankBoard = () => {
     const blank = createBlankProductionBoard(undefined, undefined, activePersonalization.gearFormat);
     handleSaveProductionBoard(blank);
+    openCreatedArtifactDirectly({ kind: 'storyboard', id: blank.id });
   };
 
   const handleGenerateBoardFromScript = (script: ScriptBlueprint) => {
     const created = createStoryboardFromScript(script, undefined, activePersonalization.gearFormat);
     handleSaveProductionBoard(created);
+    openCreatedArtifactDirectly({ kind: 'storyboard', id: created.id });
   };
 
   const handleOpenStoryboardForScript = (script: ScriptBlueprint) => {
     setStoryboardPickerScriptId(script.id);
     const existing = productionBoardsRef.current.find((b) => b.linkedScriptId === script.id);
     if (existing) {
-      setActiveBoardId(existing.id);
-      recordResumeActivity('storyboard', existing.title || script.title, 'Continue Storyboard', existing.id);
-      navigateTab('storyboard');
+      openCreatedArtifactDirectly({ kind: 'storyboard', id: existing.id });
       return;
     }
     const created = createStoryboardFromScript(script, undefined, activePersonalization.gearFormat);
     handleSaveProductionBoard(created);
-    navigateTab('storyboard');
+    openCreatedArtifactDirectly({ kind: 'storyboard', id: created.id });
   };
 
   const persistScenePlanDebounced = (plan: ScenePlan, immediate = false) => {
@@ -11814,7 +11938,7 @@ export default function App() {
   const handleSendSceneToStoryboard = (plan: ScenePlan, location: SceneLocation) => {
     const board = scenePlanToStoryboard(plan, location);
     handleSaveProductionBoard(board);
-    navigateTab('storyboard');
+    openCreatedArtifactDirectly({ kind: 'storyboard', id: board.id });
   };
 
   const handleSendSceneToScript = (plan: ScenePlan, location: SceneLocation) => {
@@ -11825,10 +11949,9 @@ export default function App() {
       nextDay,
       productionSettingsRef.current.seriesTotal || 30
     );
-    setSavedScripts((prev) => [script, ...prev]);
-    handleSelectScript(script.id);
-    setDocsSelectedScriptId(script.id);
-    recordResumeActivity('studio', script.title, 'Continue Script', script.id);
+    const nextScripts = [script, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
     if (googleUserRef.current?.emailVerified) {
       trackCloudWrite(
         'scripts',
@@ -11837,14 +11960,23 @@ export default function App() {
         'Failed to save scene script to cloud.'
       );
     }
-    navigateTab('studio', { studioScreen: 'editor' });
+    openCreatedArtifactDirectly({
+      ...inferCreatedScriptArtifactKind(script),
+      id: script.id,
+    });
   };
 
   const handleResumeActivity = (activity: ResumeActivityRecord) => {
     if (activity.tab === 'studio' && activity.itemId) {
-      if (savedScripts.some((s) => s.id === activity.itemId)) {
-        handleSelectScript(activity.itemId);
+      const matched = savedScriptsRef.current.find((s) => s.id === activity.itemId);
+      if (matched) {
+        openCreatedArtifactDirectly({
+          ...inferCreatedScriptArtifactKind(matched),
+          id: matched.id,
+        });
+        return;
       }
+      setShowCreateLaunchpad(false);
       navigateTab('studio', { studioScreen: 'editor' });
       return;
     } else if (activity.tab === 'carousels' && activity.itemId) {
@@ -11852,8 +11984,9 @@ export default function App() {
         setActiveCarouselDeckId(activity.itemId);
       }
     } else if (activity.tab === 'storyboard' && activity.itemId) {
-      if (productionBoards.some((b) => b.id === activity.itemId)) {
-        setActiveBoardId(activity.itemId);
+      if (productionBoardsRef.current.some((b) => b.id === activity.itemId)) {
+        openCreatedArtifactDirectly({ kind: 'storyboard', id: activity.itemId });
+        return;
       }
     } else if (activity.tab === 'scenes' && activity.itemId) {
       if (scenePlans.some((p) => p.id === activity.itemId)) {
@@ -11970,7 +12103,7 @@ export default function App() {
   ) => {
     const board = clonePacingToStoryboardBoard(analysis, customTopic || '');
     handleSaveProductionBoard(board);
-    navigateTab('storyboard');
+    openCreatedArtifactDirectly({ kind: 'storyboard', id: board.id });
   };
 
   const handleClonePacingToScript = (
@@ -11979,10 +12112,9 @@ export default function App() {
   ) => {
     const nextDay = Math.max(31, savedScriptsRef.current.length + 1);
     const script = clonePacingToScriptBlueprint(analysis, customTopic || '', nextDay);
-    setSavedScripts((prev) => [script, ...prev]);
-    handleSelectScript(script.id);
-    setDocsSelectedScriptId(script.id);
-    recordResumeActivity('studio', script.title, 'Continue Script', script.id);
+    const nextScripts = [script, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
     if (googleUserRef.current?.emailVerified) {
       trackCloudWrite(
         'scripts',
@@ -11991,7 +12123,10 @@ export default function App() {
         'Failed to save cloned pacing script to cloud.'
       );
     }
-    navigateTab('studio', { studioScreen: 'editor' });
+    openCreatedArtifactDirectly({
+      ...inferCreatedScriptArtifactKind(script),
+      id: script.id,
+    });
   };
 
   const handleRepurposeCarouselToScript = async (deck: CarouselDeck) => {
@@ -12082,11 +12217,13 @@ export default function App() {
         createdAt: now,
         updatedAt: now,
       };
-      setSavedScripts((prev) => [newScript, ...prev]);
-      setActiveScriptId(newScript.id);
-      setDocsSelectedScriptId(newScript.id);
-      recordResumeActivity('studio', newScript.title, 'Continue Script', newScript.id);
-      navigateTab('studio', { studioScreen: 'editor' });
+      const nextScripts = [newScript, ...savedScriptsRef.current];
+      savedScriptsRef.current = nextScripts;
+      setSavedScripts(nextScripts);
+      openCreatedArtifactDirectly({
+        ...inferCreatedScriptArtifactKind(newScript),
+        id: newScript.id,
+      });
       if (googleUser?.emailVerified) {
         trackCloudWrite(
           'scripts',
@@ -12196,10 +12333,13 @@ export default function App() {
       };
 
       if (params.mode === 'copy') {
-        setSavedScripts((prev) => [updatedScript, ...prev]);
-        setActiveScriptId(updatedScript.id);
-        setDocsSelectedScriptId(updatedScript.id);
-        recordResumeActivity('studio', updatedScript.title, 'Continue Revised Script', updatedScript.id);
+        const nextScripts = [updatedScript, ...savedScriptsRef.current];
+        savedScriptsRef.current = nextScripts;
+        setSavedScripts(nextScripts);
+        openCreatedArtifactDirectly({
+          ...inferCreatedScriptArtifactKind(updatedScript),
+          id: updatedScript.id,
+        });
         if (googleUser?.emailVerified) {
           trackCloudWrite(
             'scripts',
@@ -14855,8 +14995,6 @@ export default function App() {
     const nextList = [finalScript, ...savedScriptsRef.current];
     savedScriptsRef.current = nextList;
     setSavedScripts(nextList);
-    handleSelectScript(finalScript.id, true);
-    setDocsSelectedScriptId(finalScript.id);
     if (!firstWinBannerDismissed) {
       dismissFirstWinActivationBanner();
       setFirstWinBannerDismissed(true);
@@ -14865,21 +15003,20 @@ export default function App() {
       pinnedReel: Boolean(sourceReel),
       draftedScript: true,
     });
-    clearMinimizedVideoDetails();
-    setPlayingJumpReel(null);
-    if (options?.openInVideoEditor) {
-      handleOpenVideoEditor(finalScript.id);
-    } else {
+    const inferredTarget = inferCreatedScriptArtifactKind(finalScript);
+    if (!options?.openInVideoEditor) {
       const routing = resolvePostAdaptShelfRouting(finalScript);
-      setAutoSelectShelfScriptId(finalScript.id);
       setPostAdaptStudioToast({
         id: finalScript.id,
         message: wasFirstGeneratedOutput ? FIRST_OUTPUT_READY_TOAST_MESSAGE : routing.toastMessage,
         shelfId: routing.shelfId,
       });
-      setStudioViewMode('editor');
-      handleSelectWorkspaceSubTab('studio', 'scripts');
     }
+    openCreatedArtifactDirectly({
+      ...inferredTarget,
+      id: finalScript.id,
+      openInVideoEditor: options?.openInVideoEditor,
+    });
     showPipelineToast(finalScript.title, 'script');
 
     if (googleUserRef.current?.emailVerified) {
@@ -14901,8 +15038,10 @@ export default function App() {
         editingExistingScript: replaceExisting,
       });
       handleUpdateScript(updatedScript);
-      handleSelectScript(updatedScript.id, true);
-      setDocsSelectedScriptId(updatedScript.id);
+      openCreatedArtifactDirectly({
+        ...inferCreatedScriptArtifactKind(updatedScript),
+        id: updatedScript.id,
+      });
       showPipelineToast(updatedScript.title, 'script');
       return;
     }
@@ -14914,9 +15053,11 @@ export default function App() {
     const nextList = [createdScript, ...savedScriptsRef.current];
     savedScriptsRef.current = nextList;
     setSavedScripts(nextList);
-    handleSelectScript(createdScript.id, true);
-    setDocsSelectedScriptId(createdScript.id);
     updateFirstVideoChecklist({ draftedScript: true });
+    openCreatedArtifactDirectly({
+      ...inferCreatedScriptArtifactKind(createdScript),
+      id: createdScript.id,
+    });
     showPipelineToast(createdScript.title, 'script');
 
     if (googleUserRef.current?.emailVerified) {
@@ -15151,9 +15292,11 @@ export default function App() {
       onTriggerStepDraftScript={() => handleSelectWorkspaceSubTab('studio', 'scripts')}
       onResumeTarget={(target) => {
         if (target.kind === 'script') {
-          handleSelectScript(target.id, true);
-          setStudioScriptsMode('scripts');
-          handleSelectWorkspaceSubTab('studio', 'scripts');
+          const matched = savedScriptsRef.current.find((s) => s.id === target.id);
+          openCreatedArtifactDirectly({
+            ...inferCreatedScriptArtifactKind(matched),
+            id: target.id,
+          });
         } else {
           setActiveCarouselDeckId(target.id);
           persistWorkspaceDebounced({ activeCarouselDeckId: target.id });
@@ -17265,18 +17408,15 @@ export default function App() {
                   ];
                   savedScriptsRef.current = nextScripts;
                   setSavedScripts(nextScripts);
-                  setActiveScriptId(script.id);
                   persistScriptDebounced(script);
                   updateFirstVideoChecklist({ draftedScript: true });
-                  recordResumeActivity(
-                    'studio',
-                    script.title || 'Production Pack',
-                    'Continue Script',
-                    script.id
-                  );
                   for (const task of packTasks) {
                     handleCreateCalendarTask(task);
                   }
+                  openCreatedArtifactDirectly({
+                    ...inferCreatedScriptArtifactKind(script),
+                    id: script.id,
+                  });
                 }}
                 onOpenResultsTab={() => setPlanSubView('results')}
               />

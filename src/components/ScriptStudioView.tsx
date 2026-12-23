@@ -3859,7 +3859,6 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             handleCreateFromFormatPicker(formatId, shelfId);
           }}
           onSelectQuickPath={(path) => {
-            onDismissCreateLaunchpad?.();
             openNewScriptAction(path);
           }}
           onContinueProject={(scriptId) => {
@@ -5930,8 +5929,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         }
         onClose={() => setStudioBriefModalState(null)}
         onScriptGenerated={(rawScript) => {
+          const editingTarget = studioBriefModalState?.editingScript || null;
+          setStudioBriefModalState(null);
           if (onSaveBriefScript) {
-            onSaveBriefScript(rawScript, studioBriefModalState?.editingScript || null);
+            onSaveBriefScript(rawScript, editingTarget);
           }
         }}
       />
