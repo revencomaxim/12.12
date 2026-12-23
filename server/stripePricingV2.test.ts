@@ -15,6 +15,15 @@ import {
   sanitizeCheckoutAttribution,
   type StripeClientLike,
 } from './stripeBillingService.ts';
+import {
+  computeDiscountSpec,
+  createLockedTestPromoCode,
+  deactivateTestPromoCode,
+  generateUnpredictablePromoCode,
+  parseStripeTestPromoCliArgs,
+  resolveTargetPriceId,
+  type StripePromoAdminClientLike,
+} from '../scripts/stripeTestPromo.ts';
 import { setSupabaseTokenVerifierForTests } from '../src/lib/supabaseAdmin.ts';
 import {
   PUBLIC_PLANS,
@@ -269,6 +278,7 @@ test('POST /api/billing/checkout supports interval month|year, enables tax_id_co
     const p1 = capturedParams[0];
     assert.equal(p1.line_items?.[0]?.price, 'price_v2_pro_yearly');
     assert.equal(p1.allow_promotion_codes, true);
+    assert.equal(p1.discounts, undefined);
     assert.deepEqual(p1.tax_id_collection, { enabled: true });
     assert.equal(p1.customer, undefined);
     assert.equal(p1.customer_email, 'newcreator@youtumax.com');
@@ -299,6 +309,7 @@ test('POST /api/billing/checkout supports interval month|year, enables tax_id_co
     const p2 = capturedParams[1];
     assert.equal(p2.customer, 'cus_existing_eu_b2b');
     assert.equal(p2.allow_promotion_codes, true);
+    assert.equal(p2.discounts, undefined);
     assert.deepEqual(p2.tax_id_collection, { enabled: true });
     assert.deepEqual(p2.customer_update, { name: 'auto', address: 'auto' });
     assert.equal(p2.line_items?.[0]?.price, 'price_v2_studio_monthly');
@@ -354,6 +365,22 @@ test('POST /api/billing/checkout supports interval month|year, enables tax_id_co
     });
     assert.equal(legacyMonthlyRes.status, 200);
     assert.equal(capturedParams[capturedParams.length - 1].line_items?.[0]?.price, 'price_legacy_starter_m');
+
+    // 6. Top-up checkout also sets allow_promotion_codes: true with discounts omitted (Stripe mutual-exclusivity)
+    const topupRes = await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer jwt_new_user',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ kind: 'topup', lookupKey: 'topup_250' }),
+    });
+    assert.equal(topupRes.status, 200);
+    const pTopup = capturedParams[capturedParams.length - 1];
+    assert.equal(pTopup.mode, 'payment');
+    assert.equal(pTopup.line_items?.[0]?.price, 'price_v2_topup_250');
+    assert.equal(pTopup.allow_promotion_codes, true);
+    assert.equal(pTopup.discounts, undefined);
 
     // Pure helper sanity check
     const sanitized = sanitizeCheckoutAttribution({
@@ -609,4 +636,347 @@ test('Webhooks grant exact V2 credits, deduplicate invoice.paid + invoice.paymen
   } finally {
     await srv.close();
   }
+});
+
+test('€1.00 discounted subscription + €1.00 / €0.00 discounted top-up webhooks grant exact credits and unlock Customer Portal cancellation', async () => {
+  const store = new InMemoryCreditStore();
+  const now = new Date('2026-03-01T10:00:00.000Z');
+  const periodEnd = new Date('2026-04-01T10:00:00.000Z');
+  let portalCustomerReceived = '';
+
+  const mockSubs: Record<string, Stripe.Subscription> = {
+    sub_1eur_promo_test: {
+      id: 'sub_1eur_promo_test',
+      object: 'subscription',
+      status: 'active',
+      customer: 'cus_owner_1eur_test',
+      metadata: {
+        userId: 'owner_promo_tester',
+        planId: 'pro',
+        planTier: 'pro',
+        lookupKey: 'pro_monthly',
+      },
+      items: {
+        object: 'list',
+        data: [
+          {
+            id: 'si_1eur_1',
+            current_period_end: Math.floor(periodEnd.getTime() / 1000),
+            price: {
+              id: 'price_v2_pro_monthly',
+              lookup_key: 'pro_monthly',
+              recurring: { interval: 'month' },
+              product: { id: 'prod_pro', metadata: { plan_tier: 'pro' } },
+            },
+          },
+        ],
+      },
+    } as unknown as Stripe.Subscription,
+  };
+
+  const mockStripe: StripeClientLike = {
+    checkout: {
+      sessions: {
+        create: async () => ({ id: 'cs_unused', url: 'https://checkout.stripe.com/unused' }),
+      },
+    },
+    billingPortal: {
+      sessions: {
+        create: async (params) => {
+          portalCustomerReceived = String(params.customer || '');
+          return { id: 'bps_1eur_cancel', url: 'https://billing.stripe.com/session/cancel_1eur' };
+        },
+      },
+    },
+    subscriptions: {
+      retrieve: async (id) => mockSubs[id],
+    },
+    webhooks: {
+      constructEvent: (payload, sig, secret) =>
+        realStripeWebhooks.constructEvent(payload, sig, secret),
+    },
+  };
+
+  setSupabaseTokenVerifierForTests(async (token) => {
+    if (token === 'jwt_promo_tester') {
+      return {
+        uid: 'owner_promo_tester',
+        id: 'owner_promo_tester',
+        email: 'tester@youtumax.com',
+        email_verified: true,
+        is_anonymous: false,
+      };
+    }
+    return null;
+  });
+
+  const app = express();
+  app.post(
+    '/api/billing/webhook',
+    express.raw({ type: 'application/json' }),
+    createStripeWebhookHandler({
+      stripeClient: mockStripe,
+      store,
+      env: V2_ENV,
+      now: () => now,
+    })
+  );
+  app.use(express.json());
+  app.use('/api/billing', createStripeBillingRouter({ stripeClient: mockStripe, store, env: V2_ENV, now: () => now }));
+
+  const srv = await startTestServer(app);
+  try {
+    const postEvent = async (event: Record<string, unknown>) => {
+      const signed = makeSignedStripeWebhook(event, V2_ENV.STRIPE_WEBHOOK_SECRET!);
+      return fetch(`${srv.baseUrl}/api/billing/webhook`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Stripe-Signature': signed.signature,
+        },
+        body: signed.payload,
+      });
+    };
+
+    // 1. €1.00 discounted Creator Pro subscription checkout (amount_total = 100 cents instead of 3900)
+    const subCheckoutRes = await postEvent({
+      id: 'evt_1eur_sub_checkout',
+      object: 'event',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_1eur_sub_1',
+          object: 'checkout.session',
+          mode: 'subscription',
+          payment_status: 'paid',
+          amount_total: 100,
+          currency: 'eur',
+          customer: 'cus_owner_1eur_test',
+          subscription: 'sub_1eur_promo_test',
+          client_reference_id: 'owner_promo_tester',
+          metadata: { userId: 'owner_promo_tester', kind: 'subscription', lookupKey: 'pro_monthly', priceId: 'price_v2_pro_monthly' },
+        },
+      },
+    });
+    assert.equal(subCheckoutRes.status, 200);
+
+    // 2. €1.00 discounted invoice.paid (amount_paid = 100 cents) -> STILL grants full 180 Creator Pro monthly credits
+    const subInvoiceRes = await postEvent({
+      id: 'evt_1eur_sub_invoice',
+      object: 'event',
+      type: 'invoice.paid',
+      data: {
+        object: {
+          id: 'in_1eur_sub_1',
+          object: 'invoice',
+          customer: 'cus_owner_1eur_test',
+          amount_paid: 100,
+          currency: 'eur',
+          parent: {
+            subscription_details: {
+              subscription: 'sub_1eur_promo_test',
+              metadata: { userId: 'owner_promo_tester' },
+            },
+          },
+        },
+      },
+    });
+    assert.equal(subInvoiceRes.status, 200);
+
+    let wallet = await getUserWallet({ userId: 'owner_promo_tester', store, now });
+    assert.equal(wallet.planTier, 'pro');
+    assert.equal(wallet.monthlyCredits, 180);
+    assert.equal(wallet.stripeCustomerId, 'cus_owner_1eur_test');
+
+    // 3. €1.00 discounted one-time top-up (+250 cr, amount_total: 100, payment_status: 'paid')
+    const topup1EurRes = await postEvent({
+      id: 'evt_1eur_topup_1',
+      object: 'event',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_1eur_topup_1',
+          object: 'checkout.session',
+          mode: 'payment',
+          payment_status: 'paid',
+          amount_total: 100,
+          currency: 'eur',
+          customer: 'cus_owner_1eur_test',
+          client_reference_id: 'owner_promo_tester',
+          metadata: { userId: 'owner_promo_tester', kind: 'topup', lookupKey: 'topup_250', priceId: 'price_v2_topup_250' },
+        },
+      },
+    });
+    assert.equal(topup1EurRes.status, 200);
+
+    // 4. €0.00 100%-discounted top-up (payment_status: 'no_payment_required') also grants cleanly
+    const topup0EurRes = await postEvent({
+      id: 'evt_0eur_topup_2',
+      object: 'event',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_0eur_topup_2',
+          object: 'checkout.session',
+          mode: 'payment',
+          payment_status: 'no_payment_required',
+          amount_total: 0,
+          currency: 'eur',
+          customer: 'cus_owner_1eur_test',
+          client_reference_id: 'owner_promo_tester',
+          metadata: { userId: 'owner_promo_tester', kind: 'topup', lookupKey: 'topup_250', priceId: 'price_v2_topup_250' },
+        },
+      },
+    });
+    assert.equal(topup0EurRes.status, 200);
+
+    wallet = await getUserWallet({ userId: 'owner_promo_tester', store, now });
+    // 30 starter lifetime + 250 (€1 top-up) + 250 (€0 top-up) = 530 topup credits
+    assert.equal(wallet.topupCredits, 530);
+
+    // 5. Stripe Customer Portal session works cleanly for cancellation after €1 test checkout
+    const portalRes = await fetch(`${srv.baseUrl}/api/billing/portal`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer jwt_promo_tester' },
+    });
+    assert.equal(portalRes.status, 200);
+    const portalJson = (await portalRes.json()) as { url?: string };
+    assert.equal(portalJson.url, 'https://billing.stripe.com/session/cancel_1eur');
+    assert.equal(portalCustomerReceived, 'cus_owner_1eur_test');
+  } finally {
+    setSupabaseTokenVerifierForTests(null);
+    await srv.close();
+  }
+});
+
+test('scripts/stripeTestPromo CLI helper computes exact €1 EUR discounts, enforces duration=once + product scope + Stripe v23 promotion shape, and deactivates cleanly', async () => {
+  // Arg parsing & lookup key resolution
+  const parsedCreate = parseStripeTestPromoCliArgs([
+    '--create',
+    '--price',
+    'pro_monthly',
+    '--target-eur',
+    '1',
+    '--max-uses',
+    '2',
+    '--hours',
+    '48',
+  ]);
+  assert.equal(parsedCreate.mode, 'create');
+  assert.equal(parsedCreate.priceOrKey, 'pro_monthly');
+  assert.equal(parsedCreate.targetEur, 1);
+  assert.equal(parsedCreate.maxUses, 2);
+  assert.equal(parsedCreate.hours, 48);
+
+  assert.equal(resolveTargetPriceId('pro_monthly', V2_ENV), 'price_v2_pro_monthly');
+  assert.equal(resolveTargetPriceId('topup_250', V2_ENV), 'price_v2_topup_250');
+  assert.equal(resolveTargetPriceId('price_custom_direct_123', V2_ENV), 'price_custom_direct_123');
+
+  // Exact EUR discount math (1900 -> 1800 off, 3900 -> 3800 off, 699 -> 599 off)
+  const nowSec = 1_770_000_000;
+  const starterSpec = computeDiscountSpec({ unitAmountCents: 1900, currency: 'eur', targetEur: 1, maxUses: 2, hours: 48, nowSec });
+  assert.equal(starterSpec.amountOffCents, 1800);
+  assert.equal(starterSpec.targetCents, 100);
+  assert.equal(starterSpec.maxRedemptions, 2);
+  assert.equal(starterSpec.expiresAt, nowSec + 48 * 3600);
+
+  const proSpec = computeDiscountSpec({ unitAmountCents: 3900, currency: 'eur', targetEur: 1, maxUses: 2, hours: 48, nowSec });
+  assert.equal(proSpec.amountOffCents, 3800);
+
+  const topupSpec = computeDiscountSpec({ unitAmountCents: 699, currency: 'eur', targetEur: 1, maxUses: 1, hours: 24, nowSec });
+  assert.equal(topupSpec.amountOffCents, 599);
+
+  // Rejects price <= 150 cents (Stripe minimum charge safety)
+  assert.throws(
+    () => computeDiscountSpec({ unitAmountCents: 150, currency: 'eur', targetEur: 1, maxUses: 2, hours: 48, nowSec }),
+    /must exceed/i
+  );
+
+  // Unpredictable code format
+  const codeA = generateUnpredictablePromoCode();
+  const codeB = generateUnpredictablePromoCode();
+  assert.match(codeA, /^YTM1EUR-[A-Z0-9]{6}$/);
+  assert.notEqual(codeA, codeB);
+
+  // End-to-end mocked Stripe v23.4.0 create + deactivate verification
+  let capturedCouponParams: Stripe.CouponCreateParams | null = null;
+  let capturedPromoParams: Stripe.PromotionCodeCreateParams | null = null;
+  let capturedDeactivate: { id: string; active?: boolean } | null = null;
+
+  const mockAdminStripe: StripePromoAdminClientLike = {
+    prices: {
+      retrieve: async (id) => ({
+        id,
+        unit_amount: 3900,
+        currency: 'eur',
+        product: 'prod_creator_pro_eur',
+        livemode: false,
+      }),
+    },
+    coupons: {
+      create: async (params) => {
+        capturedCouponParams = params;
+        return { id: 'cpn_test_1eur_pro', livemode: false };
+      },
+    },
+    promotionCodes: {
+      create: async (params) => {
+        capturedPromoParams = params;
+        return {
+          id: 'promo_test_1eur_999',
+          code: params.code || 'YTM1EUR-MOCK99',
+          active: true,
+          livemode: false,
+          expires_at: params.expires_at ?? null,
+          max_redemptions: params.max_redemptions ?? null,
+        };
+      },
+      update: async (id, params) => {
+        capturedDeactivate = { id, active: params.active };
+        return {
+          id,
+          code: 'YTM1EUR-MOCK99',
+          active: Boolean(params.active),
+          livemode: false,
+        };
+      },
+    },
+  };
+
+  const created = await createLockedTestPromoCode(mockAdminStripe, {
+    priceId: 'price_v2_pro_monthly',
+    targetEur: 1,
+    maxUses: 2,
+    hours: 48,
+    nowSec,
+  });
+
+  assert.equal(created.promoCodeId, 'promo_test_1eur_999');
+  assert.equal(created.mode, 'TEST');
+  assert.equal(created.originalEur, '€39.00');
+  assert.equal(created.finalEur, '€1.00');
+  assert.equal(created.amountOffEur, '€38.00');
+  assert.equal(created.deactivateCommand, 'node scripts/stripeTestPromo.ts --deactivate promo_test_1eur_999');
+
+  // Strict abuse-protection assertions on Stripe v23.4.0 payloads
+  assert.ok(capturedCouponParams);
+  assert.equal((capturedCouponParams as Stripe.CouponCreateParams).duration, 'once');
+  assert.equal((capturedCouponParams as Stripe.CouponCreateParams).amount_off, 3800);
+  assert.equal((capturedCouponParams as Stripe.CouponCreateParams).currency, 'eur');
+  assert.deepEqual((capturedCouponParams as Stripe.CouponCreateParams).applies_to, {
+    products: ['prod_creator_pro_eur'],
+  });
+
+  assert.ok(capturedPromoParams);
+  assert.deepEqual((capturedPromoParams as Stripe.PromotionCodeCreateParams).promotion, {
+    type: 'coupon',
+    coupon: 'cpn_test_1eur_pro',
+  });
+  assert.equal((capturedPromoParams as Stripe.PromotionCodeCreateParams).max_redemptions, 2);
+  assert.equal((capturedPromoParams as Stripe.PromotionCodeCreateParams).expires_at, nowSec + 48 * 3600);
+
+  // Deactivate helper
+  const deactivated = await deactivateTestPromoCode(mockAdminStripe, 'promo_test_1eur_999');
+  assert.equal(deactivated.active, false);
+  assert.deepEqual(capturedDeactivate, { id: 'promo_test_1eur_999', active: false });
 });

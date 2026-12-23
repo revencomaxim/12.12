@@ -402,7 +402,10 @@ export async function processStripeWebhookEvent(params: {
 
         const kind = session.metadata?.kind;
         if (session.mode === 'payment' || kind === 'topup') {
-          if (session.payment_status === 'paid') {
+          if (
+            session.payment_status === 'paid' ||
+            session.payment_status === 'no_payment_required'
+          ) {
             const pack = resolveTopupPackFromStripe(
               {
                 lookupKey: session.metadata?.lookupKey || null,
@@ -421,6 +424,9 @@ export async function processStripeWebhookEvent(params: {
                   checkoutSessionId: session.id,
                   lookupKey: pack.lookupKey,
                   unitAmountCents: pack.unitAmountCents,
+                  amountTotalCents:
+                    typeof session.amount_total === 'number' ? session.amount_total : null,
+                  paymentStatus: session.payment_status,
                   currency: pack.currency,
                 },
                 now,
