@@ -669,7 +669,7 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           {compact ? (
             compactDisplayName === "Today's Plan" ? (
               <>
-                <span className="hidden lg:inline">Today&apos;s </span>
+                <span className="hidden xl:inline">Today&apos;s </span>
                 <span>Plan</span>
               </>
             ) : (

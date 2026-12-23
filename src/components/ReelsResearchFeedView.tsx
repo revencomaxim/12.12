@@ -89,6 +89,7 @@ import {
   canObserverTriggerLoadMore,
   createInitialAutoScrollGuardState,
   mergeIncomingBatchWithRelaxFallback,
+  OBSERVER_LOAD_MORE_COOLDOWN_MS,
   resolveAfterLoadMoreOutcome,
   type AutoScrollGuardState,
 } from '../utils/videoRadarScrollGuard';
@@ -193,6 +194,37 @@ const DEFAULT_CARD_ROW_HEIGHT_PX = 660;
 
 function createFreshSessionSeed(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+const RECENT_LOCAL_SEEN_STORAGE_KEY = 'ytm_recent_seen_shortcodes_v1';
+const RECENT_LOCAL_SEEN_MAX = 30;
+
+function readRecentLocalSeenShortcodes(): string[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_LOCAL_SEEN_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => String(item || '').trim())
+      .filter(Boolean)
+      .slice(0, RECENT_LOCAL_SEEN_MAX);
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentLocalSeenShortcode(shortcode: string): void {
+  const clean = String(shortcode || '').trim();
+  if (!clean || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const prev = readRecentLocalSeenShortcodes();
+    const next = [clean, ...prev.filter((code) => code !== clean)].slice(0, RECENT_LOCAL_SEEN_MAX);
+    window.localStorage.setItem(RECENT_LOCAL_SEEN_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Non-fatal in private browsing or quota-limited storage
+  }
 }
 
 const STARTER_MONTHLY_PRICE_LABEL = formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents, {
@@ -443,6 +475,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
   const [sortBy, setSortBy] = useState<ReelsFeedSortOption>('fresh_mix');
   const [unseenRemaining, setUnseenRemaining] = useState<number | null>(null);
+  const unseenRemainingRef = useRef<number | null>(null);
+  unseenRemainingRef.current = unseenRemaining;
+  const lastLoadMoreAddedRef = useRef<number | null>(null);
+  const debouncedRetryTimerRef = useRef<number | null>(null);
+  const [backgroundScoutingActive, setBackgroundScoutingActive] = useState(false);
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [minOutlier, setMinOutlier] = useState<string>('');
   const [maxOutlier, setMaxOutlier] = useState<string>('');
@@ -658,6 +695,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       pageOverride?: number;
       freshPull?: boolean;
       isScoutingRecheck?: boolean;
+      autoReplenish?: boolean;
     }) => Promise<void>) | null
   >(null);
   const reelsRef = useRef<GlobalReelItem[]>(reels);
@@ -738,6 +776,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (scoutingPollTimerRef.current !== null) {
       window.clearTimeout(scoutingPollTimerRef.current);
       scoutingPollTimerRef.current = null;
+    }
+    if (debouncedRetryTimerRef.current !== null) {
+      window.clearTimeout(debouncedRetryTimerRef.current);
+      debouncedRetryTimerRef.current = null;
     }
   }, []);
 
@@ -1607,6 +1649,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       markRadarShortcodeViewed(activeQueueKeyRef.current, code);
       markReelSeen(activeDeckKeyRef.current, code);
       recordClientSeenVideoIds(userId, [code]);
+      recordRecentLocalSeenShortcode(code);
       if (interaction !== 'viewed' || !viewedSentRef.current.has(code)) {
         if (interaction === 'viewed') {
           viewedSentRef.current.add(code);
@@ -1935,11 +1978,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           reelsRef.current.map((r) => r.shortcode),
           VIDEO_RADAR_SEEN_MAX_IDS
         ),
-      fetchNextBatch: async ({ page, excludeIds, signal, freshPull, manualTrigger, triggerSource }) => {
+      fetchNextBatch: async ({ targetBatchIndex, page, excludeIds, signal, freshPull, manualTrigger, triggerSource }) => {
         const ctx = prefetchParamsRef.current;
         const effectiveTriggerSource =
           triggerSource ?? (freshPull || manualTrigger ? 'manual' : 'prefetch');
         const isPrefetchReq = effectiveTriggerSource === 'prefetch';
+        const isInitialPassivePrefetch = isPrefetchReq && targetBatchIndex <= 1;
         const effectiveNiche =
           ctx.activeNicheLabel.trim() ||
           ctx.canonicalProfileNiche ||
@@ -1955,6 +1999,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         );
         const hiddenShortcodes = Array.from(hiddenShortcodesRef.current);
         const recentExcludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
+        const remainingHint =
+          typeof unseenRemainingRef.current === 'number' ? unseenRemainingRef.current : null;
+        const isThinningCachedPool =
+          (remainingHint !== null && remainingHint < 12) ||
+          (lastLoadMoreAddedRef.current !== null && lastLoadMoreAddedRef.current < 6) ||
+          consecutiveEmptyLiveRef.current > 0;
+        const autoReplenishForScroll =
+          !isInitialPassivePrefetch &&
+          !isRadarLockedForFreeRef.current &&
+          !freshPull &&
+          !manualTrigger &&
+          isThinningCachedPool;
         const res = await aiFetch('/api/reels/load-more', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2003,7 +2059,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             language: ctx.effectiveTargetLanguage,
             deferSeenTracking: true,
             allowLiveScout: Boolean(freshPull || manualTrigger),
-            backgroundPrefetch: isPrefetchReq,
+            autoReplenish: autoReplenishForScroll,
+            backgroundPrefetch: autoReplenishForScroll ? false : isPrefetchReq,
             ...(freshPull ? { freshPull: true, explicitPull: true } : {}),
             ...(manualTrigger ? { manualTrigger: true, explicitPull: true } : {}),
           }),
@@ -2014,7 +2071,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }
         if (!res.ok) {
           if (data.code === 'DEBOUNCED_DUPLICATE') {
-            return { reels: [], hasMore: true, keysExhausted: false, nextPage: page };
+            return {
+              reels: [],
+              hasMore: true,
+              keysExhausted: false,
+              debouncedDuplicate: true,
+              nextPage: page,
+            };
           }
           if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
             setLiveScoutLocked(true);
@@ -2056,6 +2119,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             : typeof data.unseen_remaining === 'number'
               ? data.unseen_remaining
               : 0;
+        if (
+          typeof data.unseenRemaining === 'number' ||
+          typeof data.unseen_remaining === 'number'
+        ) {
+          unseenRemainingRef.current = responseUnseenRemaining;
+          setUnseenRemaining(responseUnseenRemaining);
+        }
+        setBackgroundScoutingActive(Boolean(data.scoutingInProgress));
         const hasCachedUnseenMore =
           Boolean(typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted) &&
           responseUnseenRemaining > 0;
@@ -2178,6 +2249,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             setFilterEmptyReason(null);
             consecutiveEmptyLiveRef.current = 0;
             consecutiveEmptyLoadMoreRef.current = 0;
+            shortPageAutoFillCountRef.current = 0;
+            lastLoadMoreAddedRef.current = actuallyAdded;
             setNextDbOffset((prev) => prev + actuallyAdded);
             // Resume continuous infinite scroll automatically whenever a prefetched batch lands
             const resumedGuard = createInitialAutoScrollGuardState();
@@ -2322,6 +2395,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 page: 1,
                 batchSize: 12,
                 sessionShownShortcodes: [],
+                recentLocalSeenShortcodes: readRecentLocalSeenShortcodes(),
                 hiddenShortcodes,
                 sessionSeed,
                 deferSeenTracking: true,
@@ -2503,7 +2577,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           const resolvedNextPage = typeof data.nextPage === 'number' ? data.nextPage : 2;
           setCanFetchMoreLive(nextCanFetchMoreLive);
           setLivePage(resolvedNextPage);
+          unseenRemainingRef.current = resolvedUnseen;
           setUnseenRemaining(resolvedUnseen);
+          lastLoadMoreAddedRef.current = null;
+          setBackgroundScoutingActive(Boolean(data.scoutingInProgress));
 
           // Store loaded batch in persistent Session Queue & prefetch Batch 1 silently in the background
           if (isFreshFirstDiscovery && loadedReels.length > 0) {
@@ -3557,6 +3634,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       pageOverride?: number;
       freshPull?: boolean;
       isScoutingRecheck?: boolean;
+      autoReplenish?: boolean;
     }) => {
       if (isLoadingInitial) return;
       if (inFlightLoadMoreRef.current) {
@@ -3797,10 +3875,40 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             });
             if (finalResult && feedRequestIdRef.current === expectedReqId) {
               const netNewAdded = Math.max(0, reelsRef.current.length - beforeCount);
-              if (finalResult.keysExhausted) {
+              if (finalResult.debouncedDuplicate) {
+                const { next: resumedState } = resolveAfterLoadMoreOutcome({
+                  prev: autoScrollGuardRef.current,
+                  netNewAddedCount: 0,
+                  scoutingInProgress: false,
+                  hasMore: true,
+                  debouncedDuplicate: true,
+                });
+                autoScrollGuardRef.current = resumedState;
+                setAutoScrollGuard(resumedState);
+                if (debouncedRetryTimerRef.current !== null) {
+                  window.clearTimeout(debouncedRetryTimerRef.current);
+                }
+                debouncedRetryTimerRef.current = window.setTimeout(() => {
+                  debouncedRetryTimerRef.current = null;
+                  if (feedRequestIdRef.current !== expectedReqId) return;
+                  void loadMoreRef.current?.({
+                    manual: Boolean(opts?.manual),
+                    freshPull: Boolean(opts?.freshPull),
+                    autoReplenish: opts?.autoReplenish,
+                  });
+                }, 850);
+              } else if (finalResult.keysExhausted) {
                 clearScoutingPollTimer();
                 setCanFetchMoreLive(false);
               } else {
+                if (netNewAdded > 0) {
+                  shortPageAutoFillCountRef.current = 0;
+                  consecutiveEmptyLiveRef.current = 0;
+                  lastLoadMoreAddedRef.current = netNewAdded;
+                } else {
+                  consecutiveEmptyLiveRef.current += 1;
+                  lastLoadMoreAddedRef.current = 0;
+                }
                 const stillHasMore = Boolean(finalResult.hasMore);
                 applyFeedLoadMoreGuard({
                   netNewAddedCount: netNewAdded,
@@ -3912,6 +4020,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       );
       const hiddenShortcodes = Array.from(hiddenShortcodesRef.current);
       const excludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
+      const remainingCachedHint =
+        typeof unseenRemainingRef.current === 'number' ? unseenRemainingRef.current : null;
+      const isNearingCachedEnd =
+        Boolean(opts?.autoReplenish) ||
+        (remainingCachedHint !== null && remainingCachedHint < 12) ||
+        (lastLoadMoreAddedRef.current !== null && lastLoadMoreAddedRef.current < 6) ||
+        !hasMoreLocal ||
+        consecutiveEmptyLiveRef.current > 0;
+      const autoReplenishForRequest =
+        !isRadarLockedForFreeRef.current &&
+        !opts?.freshPull &&
+        !opts?.manual &&
+        isNearingCachedEnd;
       const res = await aiFetch('/api/reels/load-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3960,6 +4081,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           language: effectiveTargetLanguage,
           deferSeenTracking: true,
           allowLiveScout: Boolean(opts?.freshPull || opts?.manual),
+          autoReplenish: autoReplenishForRequest,
           backgroundPrefetch: false,
           ...(opts?.freshPull ? { freshPull: true, explicitPull: true } : {}),
           ...(opts?.manual ? { manualTrigger: true, explicitPull: true } : {}),
@@ -3975,6 +4097,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       if (!res.ok) {
         if (data.code === 'DEBOUNCED_DUPLICATE') {
+          const { next: resumedState } = resolveAfterLoadMoreOutcome({
+            prev: autoScrollGuardRef.current,
+            netNewAddedCount: 0,
+            scoutingInProgress: false,
+            hasMore: true,
+            debouncedDuplicate: true,
+          });
+          autoScrollGuardRef.current = resumedState;
+          setAutoScrollGuard(resumedState);
+          if (debouncedRetryTimerRef.current !== null) {
+            window.clearTimeout(debouncedRetryTimerRef.current);
+          }
+          const expectedReqId = loadMoreReqId;
+          debouncedRetryTimerRef.current = window.setTimeout(() => {
+            debouncedRetryTimerRef.current = null;
+            if (feedRequestIdRef.current !== expectedReqId) return;
+            void loadMoreRef.current?.({
+              manual: Boolean(opts?.manual),
+              freshPull: Boolean(opts?.freshPull),
+              autoReplenish: autoReplenishForRequest,
+            });
+          }, 850);
           return;
         }
         if (isPlanUpgradeRequiredResponse(res, data as Record<string, unknown>)) {
@@ -4116,10 +4260,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
       }
 
+      const nextUnseenRemaining =
+        typeof data.unseenRemaining === 'number'
+          ? data.unseenRemaining
+          : typeof data.unseen_remaining === 'number'
+            ? data.unseen_remaining
+            : null;
+      if (nextUnseenRemaining !== null) {
+        unseenRemainingRef.current = nextUnseenRemaining;
+        setUnseenRemaining(nextUnseenRemaining);
+      }
+      setBackgroundScoutingActive(Boolean(data.scoutingInProgress));
+      lastLoadMoreAddedRef.current = actuallyAdded;
+
       if (actuallyAdded === 0) {
         consecutiveEmptyLiveRef.current += 1;
       } else {
         consecutiveEmptyLiveRef.current = 0;
+        shortPageAutoFillCountRef.current = 0;
         setNextDbOffset((prev) => prev + actuallyAdded);
       }
 
@@ -5181,6 +5339,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    const dwellScrollRoot =
+      typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
+        : null;
+    const effectiveDwellScrollRoot =
+      dwellScrollRoot &&
+      gridContainerRef.current &&
+      dwellScrollRoot.contains(gridContainerRef.current)
+        ? dwellScrollRoot
+        : null;
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (
@@ -5222,7 +5391,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
         }
       },
-      { threshold: 0.5 }
+      { root: effectiveDwellScrollRoot, threshold: 0.5 }
     );
 
     for (const el of cardRefsMap.current.values()) {
@@ -5323,14 +5492,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   ]);
 
   // ONE shared bottom sentinel IntersectionObserver + passive scroll proximity check:
-  // Targets the real `[data-workspace-scroll-container="true"]` root so `rootMargin: 2200px`
-  // actually triggers early inside overflow-y containers on iOS Safari & Chromium desktop.
+  // Targets the real `[data-workspace-scroll-container="true"]` root and stays mounted across
+  // `isLoadingMore` transitions (checking `isLoadingMoreRef.current` inside callback) so wide grids never stall.
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     if (
       isLoadingInitial ||
-      isLoadingMore ||
       autoScrollGuard.autoScrollPaused ||
       autoScrollGuard.isScoutingMore
     ) {
@@ -5342,8 +5510,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         : !isRadarLockedForFree && (hasMoreLocal || canFetchMoreLive);
     if (!hasMoreForMode) return;
 
-    isSentinelIntersectingRef.current = false;
-
     const scrollRoot =
       typeof document !== 'undefined'
         ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
@@ -5352,6 +5518,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     const effectiveRoot = useScrollRoot ? scrollRoot : null;
 
     const tryAutoLoadMore = () => {
+      if (isLoadingMoreRef.current) return;
       const nowMs = Date.now();
       const canTriggerServerFetch =
         canObserverTriggerLoadMore({
@@ -5399,15 +5566,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         ? effectiveRoot.getBoundingClientRect().bottom
         : window.innerHeight;
       if (rect.top - viewportBottom <= sentinelMarginPx) {
+        isSentinelIntersectingRef.current = true;
         tryAutoLoadMore();
       }
     };
     const scrollTarget: HTMLElement | Window = effectiveRoot || window;
     scrollTarget.addEventListener('scroll', handleScrollProximity, { passive: true });
 
-    // Bounded short-page / already-visible-sentinel continuation (max 2 auto-fills per filter/user action):
-    // Prevents short filtered feeds (e.g. 4 videos where the footer is already on-screen with no scroll room)
-    // from stalling when `hasMore` is true.
+    // Bounded short-page / already-visible-sentinel continuation:
+    // Prevents short filtered feeds or wide desktop grids from stalling when the sentinel
+    // is already near/inside the viewport and `hasMore` is true.
     let shortPageAutoFillTimer: number | null = null;
     if (
       activeMode === 'feed' &&
@@ -5422,7 +5590,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (sentinelAlreadyNearViewport || reels.length < 12) {
         shortPageAutoFillTimer = window.setTimeout(() => {
           shortPageAutoFillTimer = null;
-          if (shortPageAutoFillCountRef.current >= 2) return;
+          if (shortPageAutoFillCountRef.current >= 2 || isLoadingMoreRef.current) return;
           const liveRect = sentinel.getBoundingClientRect();
           const liveBottom = effectiveRoot
             ? effectiveRoot.getBoundingClientRect().bottom
@@ -5449,7 +5617,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     searchEmptyNeedsClick,
     hasMoreLocal,
     canFetchMoreLive,
-    isLoadingMore,
     isLoadingInitial,
     autoScrollGuard.autoScrollPaused,
     autoScrollGuard.isScoutingMore,
@@ -5458,6 +5625,95 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     selectedChannels.length,
     activeSearchQuery,
     isRadarLockedForFree,
+  ]);
+
+  // Post-batch sentinel re-check: if the sentinel remained inside the trigger zone after
+  // `isLoadingMore` settles and more items are available, schedule one clean follow-up check.
+  useEffect(() => {
+    if (
+      isLoadingInitial ||
+      isLoadingMore ||
+      autoScrollGuard.autoScrollPaused ||
+      autoScrollGuard.isScoutingMore
+    ) {
+      return;
+    }
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
+    const hasMoreForMode =
+      activeMode === 'search'
+        ? hasMoreSearch && !searchEmptyNeedsClick
+        : !isRadarLockedForFree && (hasMoreLocal || canFetchMoreLive);
+    if (!hasMoreForMode) return;
+
+    const scrollRoot =
+      typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
+        : null;
+    const effectiveRoot = scrollRoot && scrollRoot.contains(sentinel) ? scrollRoot : null;
+    const sentinelMarginPx =
+      activeMode === 'feed' && activeTab === 'all' && selectedChannels.length === 0 ? 500 : 1200;
+
+    const rect = sentinel.getBoundingClientRect();
+    const viewportBottom = effectiveRoot
+      ? effectiveRoot.getBoundingClientRect().bottom
+      : window.innerHeight;
+    const nearViewport =
+      isSentinelIntersectingRef.current || rect.top - viewportBottom <= sentinelMarginPx;
+    if (!nearViewport) return;
+
+    const elapsed = Date.now() - autoScrollGuardRef.current.lastObserverTriggerAt;
+    const delayMs = Math.max(120, OBSERVER_LOAD_MORE_COOLDOWN_MS - elapsed + 30);
+    const timer = window.setTimeout(() => {
+      if (isLoadingMoreRef.current) return;
+      const nowMs = Date.now();
+      const canTrigger =
+        canObserverTriggerLoadMore({
+          state: autoScrollGuardRef.current,
+          isLoadingInitial: false,
+          isLoadingMore: false,
+          hasMoreForMode,
+          nowMs,
+        }) &&
+        canAutoTriggerSearchLoadMore({
+          activeMode,
+          hasMoreLocal,
+          canFetchMoreLive,
+          hasMoreSearch,
+          pausedAfterEmpty: searchEmptyNeedsClick,
+        });
+      if (!canTrigger) return;
+      const liveRect = sentinel.getBoundingClientRect();
+      const liveBottom = effectiveRoot
+        ? effectiveRoot.getBoundingClientRect().bottom
+        : window.innerHeight;
+      if (liveRect.top - liveBottom <= sentinelMarginPx) {
+        autoScrollGuardRef.current = {
+          ...autoScrollGuardRef.current,
+          lastObserverTriggerAt: nowMs,
+        };
+        void loadMore({ manual: false });
+      }
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    isLoadingMore,
+    isLoadingInitial,
+    reels.length,
+    hasMoreLocal,
+    canFetchMoreLive,
+    hasMoreSearch,
+    searchEmptyNeedsClick,
+    autoScrollGuard.autoScrollPaused,
+    autoScrollGuard.isScoutingMore,
+    activeMode,
+    activeTab,
+    selectedChannels.length,
+    isRadarLockedForFree,
+    loadMore,
   ]);
 
   // Mobile (< 768px) center card snapping is handled natively by CSS Scroll Snap:
@@ -5691,6 +5947,35 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setMatchedCreators([]);
     setNewShortcodes({});
     consecutiveEmptyLiveRef.current = 0;
+  };
+
+  const handleShowAllFormats = () => {
+    scopeCoordinatorRef.current.invalidateAll();
+    clearBatchPoll();
+    clearInitialAutoScout();
+    feedAbortControllerRef.current?.abort();
+    loadMoreAbortControllerRef.current?.abort();
+    prefetchControllerRef.current?.abortAndReset('');
+    inFlightFeedRef.current = null;
+    lastCompletedFeedRef.current = null;
+    skipNextAutoFetchScopeRef.current = null;
+    clearDeckSnapshot(activeDeckKeyRef.current);
+    reelsRef.current = [];
+    setReels([]);
+    setLoadedBatches([]);
+    setFilterEmptyReason(null);
+    setEmptyReason(null);
+    setBatchEnterDelays({});
+    isLoadingMoreRef.current = false;
+    setIsLoadingMore(false);
+    resetAutoScrollGuard();
+    setCanFetchMoreLive(activeTab !== 'vault');
+    setIsLoadingInitial(true);
+    setSelectedFormat('all');
+    setActiveMode('feed');
+    setNewShortcodes({});
+    consecutiveEmptyLiveRef.current = 0;
+    lastLoadMoreAddedRef.current = null;
   };
 
   const toggleChannelSelection = (handle: string) => {
@@ -8524,8 +8809,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="videoradar-scouting-more-indicator"
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-[#8a8f98]"
                 >
-                  <Loader2 className="h-3 w-3 animate-spin text-[#7c3aed]" />
-                  <span>Finding more niche videos...</span>
+                  <Loader2 className="h-3 w-3 animate-spin text-[#8b5cf6]" />
+                  <span>Pulling fresh matches in the background...</span>
                 </div>
               ) : liveFetchError && !hasMoreWindowed && !hasMoreLocal ? (
                 <div
@@ -8643,13 +8928,25 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="videoradar-caught-up-footer"
                   className="flex flex-col items-center justify-center gap-2.5 w-full max-w-2xl px-2"
                 >
-                  <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
-                    {hasActiveFilters
-                      ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached matches for this filter`
-                      : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached vault for this session`}
+                  <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums text-center">
+                    {backgroundScoutingActive && !isRadarLockedForFree
+                      ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Pulling fresh matches in the background...`
+                      : hasActiveFilters
+                        ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached matches for this filter`
+                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached vault for this session`}
                   </span>
                   {activeTab !== 'vault' && activeMode === 'feed' && (
                     <div className="flex flex-wrap items-center justify-center gap-2">
+                      {selectedFormat !== 'all' && (
+                        <button
+                          type="button"
+                          data-testid="videoradar-footer-show-all-formats-btn"
+                          onClick={handleShowAllFormats}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] bg-[#ffffff] hover:bg-[#e5e7eb] px-4 py-2 font-body text-[12px] font-semibold text-[#08090a] transition-colors cursor-pointer"
+                        >
+                          <span>Show All Formats</span>
+                        </button>
+                      )}
                       {isRadarLockedForFree ? (
                         <button
                           type="button"
@@ -8669,7 +8966,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           data-testid="videoradar-footer-pull-fresh-btn"
                           onClick={() => void handleBatchNewVideos()}
                           disabled={isBatchingMore}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] bg-[#38bdf8] hover:opacity-90 disabled:opacity-60 px-4 py-2 font-body text-[12px] font-semibold text-[#0B0E11] transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.24] disabled:opacity-60 px-4 py-2 font-body text-[12px] font-semibold text-[#f7f8f8] transition-colors cursor-pointer"
                         >
                           {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
                           <span>
@@ -8678,7 +8975,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                               : 'Pull Fresh Videos'}
                           </span>
                           {!isBatchingMore && (
-                            <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
+                            <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-white/[0.06] text-[#d0d6e0] tabular-nums">
                               3 cr
                             </span>
                           )}
@@ -8689,7 +8986,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           type="button"
                           data-testid="videoradar-footer-clear-filters-btn"
                           onClick={handleResetFilters}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] px-4 py-2 font-body text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-white/[0.09] bg-[#111215] hover:border-white/[0.18] px-4 py-2 font-body text-[12px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
                         >
                           <span>Clear Filters</span>
                         </button>

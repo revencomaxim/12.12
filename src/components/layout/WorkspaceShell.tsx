@@ -762,7 +762,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
 
   const desktopHeaderBar = (
-    <header className="hidden md:flex relative items-center justify-between gap-2 lg:gap-3 xl:gap-4 h-16 w-full px-3 lg:px-5 pointer-events-none">
+    <header className="hidden md:flex relative items-center justify-between gap-2 lg:gap-2.5 xl:gap-4 h-16 w-full max-w-full min-w-0 px-3 lg:px-4 xl:px-5 pointer-events-none">
       {/* Zone 1: Left Brand Pill (compact icon on 768px tablet, wordmark on lg+) */}
       <div className="shrink-0 z-20 pointer-events-auto">
         <button
@@ -842,8 +842,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       </div>
 
       {/* Zone 3: Right Clear Action Cluster (Search, Guide, + New, Today's Plan, Ask AI, Account) */}
-      <div className="shrink-0 z-20 pointer-events-auto">
-        <div className="flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 shrink-0">
+      <div className="shrink-0 min-w-0 max-w-full z-20 pointer-events-auto">
+        <div className="flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 min-w-0 shrink-0">
           {onOpenQuickJump && (
             <ToolHintWrapper
               enabled={toolHintsEnabled}

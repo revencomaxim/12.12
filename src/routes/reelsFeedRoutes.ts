@@ -1283,6 +1283,17 @@ export function createReelsFeedRouter(routerOpts?: {
           ],
           VIDEO_RADAR_SEEN_MAX_IDS
         );
+        const recentLocalSeenShortcodes = normalizeExcludeVideoIds(
+          [
+            ...(Array.isArray(body.recentLocalSeenShortcodes)
+              ? body.recentLocalSeenShortcodes
+              : []),
+            ...(Array.isArray(body.recent_local_seen_shortcodes)
+              ? body.recent_local_seen_shortcodes
+              : []),
+          ],
+          50
+        );
         const excludeIds = sessionShownShortcodes;
         const excludeHandles = parseStringListParam(
           body.excludeHandles ?? body.exclude_handles,
@@ -1389,6 +1400,7 @@ export function createReelsFeedRouter(routerOpts?: {
               batchSize: effectiveBatchSize,
               excludeIds: isFreeRestricted ? [] : excludeIds,
               sessionShownShortcodes: isFreeRestricted ? [] : sessionShownShortcodes,
+              recentLocalSeenShortcodes: isFreeRestricted ? [] : recentLocalSeenShortcodes,
               hiddenShortcodes: isFreeRestricted ? [] : hiddenShortcodes,
               excludeHandles: isFreeRestricted ? [] : excludeHandles,
               freshPull: effectiveAllowLiveScout ? isFreshPull : false,
@@ -1398,6 +1410,7 @@ export function createReelsFeedRouter(routerOpts?: {
               explicitPull: effectiveAllowLiveScout ? effectiveIsExplicitManualLivePull : false,
               allowLiveScout: effectiveAllowLiveScout,
               allowColdStartScout: effectiveAllowColdStartScout,
+              isFreeTierLocked: isFreeRestricted,
               ...(isFreeRestricted
                 ? {
                     starterBatchCap: FREE_STARTER_BATCH_CAP,
@@ -2335,6 +2348,7 @@ export function createReelsFeedRouter(routerOpts?: {
                 allowLiveScout: effectiveLoadMoreAllowLiveScout,
                 allowColdStartScout: isAutoReplenish,
                 autoReplenish: isAutoReplenish,
+                isFreeTierLocked: isFreeRestrictedLoadMore,
                 deferSeenTracking:
                   body.deferSeenTracking === true || body.defer_seen_tracking === true,
                 backgroundPrefetch: isBackgroundPrefetch,

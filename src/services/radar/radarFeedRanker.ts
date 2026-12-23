@@ -261,6 +261,8 @@ export interface StrictRadarFilterCriteria {
   minOutlier?: number;
   minEngagement?: number;
   formatFilter?: VideoRadarFormatFilter | string | null;
+  /** When true (default), allows reels whose `video_format_secondary` matches `formatFilter` as a lower-priority fallback tier. */
+  allowSecondaryFormat?: boolean;
   postedWithinDays?: number;
   keyword?: string;
   targetClusters?: string[];
@@ -422,12 +424,12 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       }
     }
 
-    // 2. Hard canonical video format check (strict primary format + confidence threshold)
+    // 2. Hard canonical video format check (primary format + optional lower-priority secondary fallback)
     if (canonicalFormat !== 'all') {
       if (
         !reelMatchesVideoFormat(row, canonicalFormat, {
           strictConfidence: true,
-          allowSecondary: false,
+          allowSecondary: criteria.allowSecondaryFormat !== false,
         })
       ) {
         return false;
@@ -643,6 +645,8 @@ export interface VideoRadarV2FeedParams {
   excludeIds?: string[];
   /** Active-session rendered shortcodes (hard-excluded from current scroll session so zero duplicates appear) */
   sessionShownShortcodes?: string[];
+  /** Recently viewed local shortcodes (soft-demoted behind unseen/older reels on Page 1; NEVER hard-excluded) */
+  recentLocalSeenShortcodes?: string[];
   /** Explicitly hidden/skipped (`less_like_this`) shortcodes (always hard-excluded) */
   hiddenShortcodes?: string[];
   /** Rolling window of recently rendered normalized lowercase @creator_handle values to exclude from adjacent batches */
@@ -668,6 +672,8 @@ export interface VideoRadarV2FeedParams {
   backgroundPrefetch?: boolean;
   /** Hard server-side starter batch cap (e.g. 12 for Free tier). Disables live/cold/background scraping and forces hasMore=false + liveScoutLocked=true. */
   starterBatchCap?: number;
+  /** Explicit free-tier lock flag (`planTier === 'free' && !isUnlimitedOwner`). Prevents passive background refills & autoReplenish. */
+  isFreeTierLocked?: boolean;
   /** When true (Free starter batch), tops up `< starterBatchCap` niches from top cached English global_reels without touching ScrapeCreators. */
   allowGeneralEnglishFallback?: boolean;
   sessionSeed?: string;
@@ -726,6 +732,98 @@ function deterministicUnitJitter(seed: string, shortcode: string): number {
     h = Math.imul(h, 16777619);
   }
   return ((h >>> 0) % 1000) / 1000;
+}
+
+/**
+ * Recency + age-staleness curve for `fresh_mix`:
+ * - <= 30d: strong positive boost (+22 tapering cleanly to +12)
+ * - 31d–90d: smooth taper from +12 down to 0
+ * - 91d–180d: gentle staleness decay down to -10
+ * - 181d–365d: decay down to -22
+ * - > 365d (e.g., 2-year-old mega-outliers): -22 down to -36 cap so stale reels
+ *   remain discoverable lower down but never pin permanently above fresh niche outliers.
+ */
+export function computeRadarRecencyScore(ageDays: number): number {
+  const safeAge = Number.isFinite(ageDays) ? Math.max(0, ageDays) : 14;
+  if (safeAge <= 30) {
+    return 22 - (safeAge / 30) * 10;
+  }
+  if (safeAge <= 90) {
+    return 12 * (1 - (safeAge - 30) / 60);
+  }
+  if (safeAge <= 180) {
+    return -((safeAge - 90) / 90) * 10;
+  }
+  if (safeAge <= 365) {
+    return -10 - ((safeAge - 180) / 185) * 12;
+  }
+  return -22 - Math.min(14, ((safeAge - 365) / 365) * 14);
+}
+
+/**
+ * Deterministic session-rotated Tier-3 soft-seen ordering:
+ * - Preserves quality strata (`>= 1.0x`, `0.5–0.99x`, `< 0.5x`),
+ * - Keeps primary format matches ahead of secondary-only matches when filtered,
+ * - Groups by 24h `seenAtMs` day bucket (oldest-seen days first; `recentLocalSeenSet` pushed to newest bucket),
+ * - Applies deterministic `sessionSeed` jitter within each bucket so page reloads rotate top cards
+ *   while pagination within the same session remains 100% deterministic.
+ */
+export function sortTier3SoftSeenCandidates<T extends RadarScoutReelRow>(
+  entries: ReadonlyArray<{ row: T; seenAtMs: number; outlier?: number }>,
+  opts: {
+    sessionSeed: string;
+    formatFilter?: VideoRadarFormatFilter;
+    recentLocalSeenSet?: ReadonlySet<string>;
+    nowMs?: number;
+  }
+): Array<{ row: T; seenAtMs: number; outlier: number }> {
+  const nowMs = opts.nowMs ?? Date.now();
+  const formatFilter = opts.formatFilter ?? 'all';
+  const seed = opts.sessionSeed || 'v2-tier3';
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const enriched = entries.map((entry) => {
+    const eff =
+      typeof entry.outlier === 'number' && Number.isFinite(entry.outlier)
+        ? entry.outlier
+        : resolveEffectiveOutlierScore(entry.row.views, entry.row.outlier_score);
+    const outlier = typeof eff === 'number' && Number.isFinite(eff) ? eff : 0;
+    const normCode = normalizeRadarVideoId(entry.row.shortcode);
+    const isRecentLocal = Boolean(normCode && opts.recentLocalSeenSet?.has(normCode));
+    const effectiveSeenAtMs = isRecentLocal ? Math.max(entry.seenAtMs, nowMs) : entry.seenAtMs;
+    const seenDayBucket = Math.floor(effectiveSeenAtMs / dayMs);
+    const stratum = outlier >= 1.0 ? 0 : outlier >= 0.5 ? 1 : 2;
+    const isPrimaryFormatMatch =
+      formatFilter === 'all' || classifyReelVideoFormat(entry.row).primaryFormat === formatFilter;
+    const postedTs = entry.row.posted_at ? Date.parse(entry.row.posted_at) : NaN;
+    const ageDays = Number.isFinite(postedTs) ? Math.max(0, (nowMs - postedTs) / dayMs) : 14;
+    const sessionScore =
+      deterministicUnitJitter(seed, entry.row.shortcode) * 24 +
+      Math.min(14, Math.log10(Math.max(1, outlier) + 1) * 8) +
+      computeRadarRecencyScore(ageDays) * 0.25;
+    return {
+      row: entry.row,
+      seenAtMs: effectiveSeenAtMs,
+      seenDayBucket,
+      stratum,
+      isPrimaryFormatMatch,
+      outlier,
+      sessionScore,
+    };
+  });
+
+  enriched.sort((a, b) => {
+    if (a.stratum !== b.stratum) return a.stratum - b.stratum;
+    if (formatFilter !== 'all' && a.isPrimaryFormatMatch !== b.isPrimaryFormatMatch) {
+      return a.isPrimaryFormatMatch ? -1 : 1;
+    }
+    if (a.seenDayBucket !== b.seenDayBucket) return a.seenDayBucket - b.seenDayBucket;
+    if (b.sessionScore !== a.sessionScore) return b.sessionScore - a.sessionScore;
+    if (b.outlier !== a.outlier) return b.outlier - a.outlier;
+    return (b.row.views || 0) - (a.row.views || 0);
+  });
+
+  return enriched.map(({ row, seenAtMs, outlier }) => ({ row, seenAtMs, outlier }));
 }
 
 function resolveScoutChannel(row: RadarScoutReelRow): RadarScoutChannel {
@@ -813,6 +911,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   excludeCreatorHandles?: Iterable<string>;
   /** User-bookmarked creator handles (`user_tracked_channels`) boosted inside Pool A on fresh_mix */
   trackedCreatorHandles?: Iterable<string>;
+  /** Recently viewed local shortcodes soft-demoted behind unseen reels on Page 1 */
+  recentLocalSeenShortcodes?: Iterable<string>;
   sessionSeed?: string;
   tasteProfile?: RadarTasteProfile | null;
   creatorPersona?: CreatorOnCameraPersona | string | null;
@@ -974,12 +1074,18 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       .map((h) => normalizeInstagramHandle(h))
       .filter(Boolean)
   );
+  const recentLocalSeenSet = new Set(
+    Array.from(params.recentLocalSeenShortcodes || [])
+      .map((code) => normalizeRadarVideoId(code))
+      .filter((code): code is string => Boolean(code))
+  );
 
   interface ScoredCandidate {
     reel: T;
     channel: RadarScoutChannel;
     creator: string;
     format: VideoRadarStoredFormat;
+    isPrimaryFormatMatch: boolean;
     isAiVisionFormat: boolean;
     presenterPersona: string;
     isExactPersonaMatch: boolean;
@@ -1014,7 +1120,10 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const channel = resolveScoutChannel(reel);
     const creator = normalizeInstagramHandle(reel.creator_handle || '');
     const format = classifyReelVideoFormat(reel).primaryFormat;
+    const isPrimaryFormatMatch = formatFilter === 'all' || format === formatFilter;
     const isAiVisionFormat = reel.format_source === 'ai_vision';
+    const normCode = normalizeRadarVideoId(reel.shortcode);
+    const wasRecentLocalSeen = Boolean(normCode && recentLocalSeenSet.has(normCode));
     const wasRecentCreator = Boolean(creator && recentCreatorSet.has(creator));
     const presenterPersona =
       extractPresenterPersonaFromTags(reel.search_tags) ||
@@ -1070,12 +1179,12 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       ? 14 + (engRate >= 2 ? Math.min(8, engRate * 1.2) : 0)
       : -22;
 
-    // Recency score (decays smoothly over 30 days)
+    // Recency + age-staleness curve (rewards <=30d, tapers to 0 by 90d, decays stale >90d–730d+)
     const postedTs = reel.posted_at ? Date.parse(reel.posted_at) : NaN;
     const ageDays = Number.isFinite(postedTs)
       ? Math.max(0, (nowMs - postedTs) / (24 * 60 * 60 * 1000))
       : 14;
-    const recencyScore = Math.max(0, 22 - Math.min(22, ageDays * 0.7));
+    const recencyScore = computeRadarRecencyScore(ageDays);
 
     // Global exposure penalty so fresh/less-served reels bubble to the top
     const serveCount = Math.max(0, Number(reel.serve_count || 0));
@@ -1088,6 +1197,12 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     // Penalize creators shown in the immediately preceding batch
     const recentCreatorPenalty = wasRecentCreator ? 24 : 0;
 
+    // Soft-demote shortcodes viewed locally right before reload (never hard-excludes small pools)
+    const recentLocalSeenPenalty = wasRecentLocalSeen ? 26 : 0;
+
+    // Prioritize exact primary format matches ahead of secondary-only format fallbacks
+    const secondaryFormatPenalty = !isPrimaryFormatMatch ? 36 : 0;
+
     // Prioritize AI-Vision verified reels when a specific format filter is active
     const aiVisionPriorityBoost = formatFilter !== 'all' && isAiVisionFormat ? 32 : 0;
 
@@ -1096,8 +1211,9 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       ? V2_R2_VERIFIED_THUMB_BOOST
       : 0;
 
-    // Small controlled jitter so refreshes feel fresh without chaos
-    const jitter = deterministicUnitJitter(sessionSeed, reel.shortcode) * 5.5;
+    // Deterministic per-session jitter (22 pts): genuinely rotates top slots on fresh reloads
+    // while keeping pagination 100% deterministic within the same sessionSeed.
+    const jitter = deterministicUnitJitter(sessionSeed, reel.shortcode) * 22;
 
     const baseScore =
       relevanceRankBoost +
@@ -1108,7 +1224,9 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       aiVisionPriorityBoost +
       verifiedR2ThumbBoost -
       globalExposurePenalty -
-      recentCreatorPenalty +
+      recentCreatorPenalty -
+      recentLocalSeenPenalty -
+      secondaryFormatPenalty +
       jitter;
 
     // Pool B (Broad Discovery Outliers): ZERO taste boost and ZERO persona penalty, slightly higher outlier emphasis
@@ -1142,6 +1260,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       channel,
       creator,
       format,
+      isPrimaryFormatMatch,
       isAiVisionFormat,
       presenterPersona,
       isExactPersonaMatch,
@@ -1153,7 +1272,11 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   });
 
   const compareScored = (a: ScoredCandidate, b: ScoredCandidate, useTaste: boolean): number => {
-    // When a specific format filter is active, strictly prioritize `ai_vision` verified reels ahead of `heuristic`
+    // When a specific format filter is active, strictly prioritize exact primary format matches
+    // ahead of secondary-only fallback matches, and `ai_vision` verified reels ahead of `heuristic`.
+    if (formatFilter !== 'all' && a.isPrimaryFormatMatch !== b.isPrimaryFormatMatch) {
+      return a.isPrimaryFormatMatch ? -1 : 1;
+    }
     if (formatFilter !== 'all' && a.isAiVisionFormat !== b.isAiVisionFormat) {
       return a.isAiVisionFormat ? -1 : 1;
     }
@@ -1543,11 +1666,17 @@ export async function queryIndexedRadarCandidates(params: {
         `language.is.null,language.eq.${safeLangCode},language.eq.auto`
       );
     }
-    if (formatFilter !== 'all' && typeof (q as { eq?: unknown }).eq === 'function') {
-      q = (q as unknown as { eq: (col: string, val: unknown) => Q }).eq(
-        'video_format',
-        formatFilter
-      );
+    if (formatFilter !== 'all') {
+      if (typeof (q as { or?: unknown }).or === 'function') {
+        q = (q as unknown as { or: (clause: string) => Q }).or(
+          `video_format.eq.${formatFilter},video_format_secondary.eq.${formatFilter}`
+        );
+      } else if (typeof (q as { eq?: unknown }).eq === 'function') {
+        q = (q as unknown as { eq: (col: string, val: unknown) => Q }).eq(
+          'video_format',
+          formatFilter
+        );
+      }
     }
     if (dbMinViews > 0 && typeof (q as { gte?: unknown }).gte === 'function') {
       q = (q as unknown as { gte: (col: string, val: unknown) => Q }).gte('views', dbMinViews);
@@ -1706,8 +1835,14 @@ export async function queryIndexedRadarCandidates(params: {
       .overlaps('niche_tags', expandedClusters)
       .or('media_unavailable.is.null,media_unavailable.eq.false');
 
-    if (formatFilter !== 'all' && typeof (q as { eq?: unknown }).eq === 'function') {
-      q = q.eq('video_format', formatFilter);
+    if (formatFilter !== 'all') {
+      if (typeof (q as { or?: unknown }).or === 'function') {
+        q = (q as unknown as { or: (clause: string) => typeof q }).or(
+          `video_format.eq.${formatFilter},video_format_secondary.eq.${formatFilter}`
+        );
+      } else if (typeof (q as { eq?: unknown }).eq === 'function') {
+        q = q.eq('video_format', formatFilter);
+      }
     }
     if (dbMinViews > 0) {
       q = q.gte('views', dbMinViews);
@@ -2155,6 +2290,14 @@ async function executeServeVideoRadarV2Feed(
     for (const id of tasteProfile.dislikedVideoIds) addHardExclude(id);
   }
 
+  const recentLocalSeenSet = new Set<string>();
+  if (Array.isArray(params.recentLocalSeenShortcodes)) {
+    for (const rawId of params.recentLocalSeenShortcodes.slice(0, 50)) {
+      const norm = normalizeRadarVideoId(rawId);
+      if (norm) recentLocalSeenSet.add(norm);
+    }
+  }
+
   const isHardExcluded = (row: RadarScoutReelRow): boolean => {
     const normCode = normalizeRadarVideoId(row.shortcode);
     if (!normCode) return true;
@@ -2490,12 +2633,13 @@ async function executeServeVideoRadarV2Feed(
   const isExplicitLivePull = Boolean(
     params.explicitPull || params.manualTrigger || params.freshPull || params.forceFresh
   );
-  const liveScoutAllowed = !starterBatchCap && params.allowLiveScout !== false;
+  const isFreeTierLocked = Boolean(starterBatchCap) || params.isFreeTierLocked === true;
+  const liveScoutAllowed = !isFreeTierLocked && params.allowLiveScout !== false;
   const nicheCooldownClear = !isNicheAutoScoutOnCooldown(plan, nowForColdCooldown);
   // Only allow autoReplenish when ALL 3 cache tiers combined cannot fill a batch
   // (guarantees $0 live API spend while cached Tier 1 / Tier 2 / Tier 3 reels exist!).
   const autoReplenishAllowed =
-    !starterBatchCap &&
+    !isFreeTierLocked &&
     Boolean(params.autoReplenish) &&
     liveScoutAllowed &&
     isAuthenticatedUser &&
@@ -2511,14 +2655,14 @@ async function executeServeVideoRadarV2Feed(
     effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators &&
     nicheCooldownClear;
   const coldStartAllowed =
-    !starterBatchCap &&
+    !isFreeTierLocked &&
     Boolean(params.allowColdStartScout) &&
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     trueEmptyCacheColdStart;
 
   const needsColdWave =
-    !starterBatchCap &&
+    !isFreeTierLocked &&
     isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     (coldStartAllowed ||
@@ -2686,6 +2830,7 @@ async function executeServeVideoRadarV2Feed(
     recentCreatorHandles: recentCreators,
     excludeCreatorHandles: excludeWindowCandidates[0],
     trackedCreatorHandles: trackedHandles,
+    recentLocalSeenShortcodes: recentLocalSeenSet,
     sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
     tasteProfile,
     creatorPersona: resolvedCreatorPersona,
@@ -2777,41 +2922,25 @@ async function executeServeVideoRadarV2Feed(
 
   // Tier 3 (Soft-Recycled Vault): If Tier 1 + Tier 2 < batchSize and !starterBatchCap,
   // smoothly fill remaining slots with highest-outlier (`>= 1.0x` first) `softSeen` reels
-  // in the user's niche NOT in `hardExclude`, ordered oldest-seen first (`seenAtMs ASC`).
+  // in the user's niche NOT in `hardExclude`, rotated per `sessionSeed` within each 24h seen bucket.
   let tier3AddedCount = 0;
+  const tier3SessionSeed = params.sessionSeed || plan.dnaSignature;
   if (
     !starterBatchCap &&
     combinedSelectedRows.length < batchSize &&
     softSeenPrimaryCandidates.length > 0
   ) {
-    const scoreTier3Outlier = (row: RadarScoutReelRow): number => {
-      const eff = resolveEffectiveOutlierScore(row.views, row.outlier_score);
-      return typeof eff === 'number' && Number.isFinite(eff) ? eff : 0;
-    };
-    const compareTier3 = (
-      a: { row: RadarScoutReelRow; seenAtMs: number; outlier: number },
-      b: { row: RadarScoutReelRow; seenAtMs: number; outlier: number }
-    ): number => {
-      // Stratum priority: >= 1.0x first, then 0.5–0.99x, then < 0.5x junk last
-      const stratumA = a.outlier >= 1.0 ? 0 : a.outlier >= 0.5 ? 1 : 2;
-      const stratumB = b.outlier >= 1.0 ? 0 : b.outlier >= 0.5 ? 1 : 2;
-      if (stratumA !== stratumB) return stratumA - stratumB;
-      // Within each quality stratum: oldest-seen first (`seenAtMs ASC`), tie-break highest outlier & views
-      if (a.seenAtMs !== b.seenAtMs) return a.seenAtMs - b.seenAtMs;
-      if (b.outlier !== a.outlier) return b.outlier - a.outlier;
-      return (b.row.views || 0) - (a.row.views || 0);
-    };
-
-    const sortedTier3 = softSeenPrimaryCandidates
-      .filter((entry) => {
+    const sortedTier3 = sortTier3SoftSeenCandidates(
+      softSeenPrimaryCandidates.filter((entry) => {
         const code = normalizeRadarVideoId(entry.row.shortcode);
         return Boolean(code && !selectedNormCodes.has(code));
-      })
-      .map((entry) => ({
-        ...entry,
-        outlier: scoreTier3Outlier(entry.row),
-      }))
-      .sort(compareTier3);
+      }),
+      {
+        sessionSeed: tier3SessionSeed,
+        formatFilter: params.formatFilter,
+        recentLocalSeenSet,
+      }
+    );
 
     // Pass 1: Prefer unique creators not already in this batch AND not in activeExcludeHandles
     for (const entry of sortedTier3) {
@@ -2878,23 +3007,17 @@ async function executeServeVideoRadarV2Feed(
       }
     }
     if (combinedSelectedRows.length < batchSize && softSeenPrimaryCandidates.length > 0) {
-      const scoreTier3Outlier = (row: RadarScoutReelRow): number => {
-        const eff = resolveEffectiveOutlierScore(row.views, row.outlier_score);
-        return typeof eff === 'number' && Number.isFinite(eff) ? eff : 0;
-      };
-      const relaxedTier3 = softSeenPrimaryCandidates
-        .filter((entry) => {
+      const relaxedTier3 = sortTier3SoftSeenCandidates(
+        softSeenPrimaryCandidates.filter((entry) => {
           const code = normalizeRadarVideoId(entry.row.shortcode);
           return Boolean(code && !selectedNormCodes.has(code));
-        })
-        .map((entry) => ({ ...entry, outlier: scoreTier3Outlier(entry.row) }))
-        .sort((a, b) => {
-          const sA = a.outlier >= 1.0 ? 0 : a.outlier >= 0.5 ? 1 : 2;
-          const sB = b.outlier >= 1.0 ? 0 : b.outlier >= 0.5 ? 1 : 2;
-          if (sA !== sB) return sA - sB;
-          if (a.seenAtMs !== b.seenAtMs) return a.seenAtMs - b.seenAtMs;
-          return b.outlier - a.outlier;
-        });
+        }),
+        {
+          sessionSeed: tier3SessionSeed,
+          formatFilter: params.formatFilter,
+          recentLocalSeenSet,
+        }
+      );
       for (const entry of relaxedTier3) {
         if (combinedSelectedRows.length >= batchSize) break;
         const code = normalizeRadarVideoId(entry.row.shortcode);
@@ -3120,21 +3243,33 @@ async function executeServeVideoRadarV2Feed(
   let backgroundScoutTriggered = false;
   let backgroundScoutInFlight = false;
   let backgroundScoutOnCooldown = false;
+  const V2_AUTO_BG_UNSEEN_MIN_BUFFER = 18;
+  const V2_AUTO_BG_TOTAL_ELIGIBLE_MIN_BUFFER = 24;
   const isLowPool = effectiveRemainingUniqueCreators < V2_AUTO_BG_LOW_POOL_CREATORS;
   const channelRunningLow =
     params.scope === 'my_niche' &&
     (ranked.remainingCreatorMatchCount < V2_AUTO_BG_CHANNEL_LOW_THRESHOLD ||
       ranked.remainingOpenDiscoveryCount < V2_AUTO_BG_CHANNEL_LOW_THRESHOLD);
+  const passiveBufferRunningLow =
+    remainingUnseenBuffer < V2_AUTO_BG_UNSEEN_MIN_BUFFER ||
+    totalCachedEligibleNow < V2_AUTO_BG_TOTAL_ELIGIBLE_MIN_BUFFER;
+  const eligibleForBackgroundRefill =
+    !isFreeTierLocked &&
+    !params.backgroundPrefetch &&
+    (liveScoutAllowed || passiveBufferRunningLow);
   const shouldTriggerBackground =
-    !starterBatchCap &&
-    liveScoutAllowed &&
+    !isFreeTierLocked &&
+    eligibleForBackgroundRefill &&
     isAuthenticatedUser &&
     !manualFreshScoutRan &&
     !params.freshPull &&
     !manualScoutExhausted &&
     !keysExhausted &&
     !rateLimited &&
-    (remainingUnseenBuffer < V2_AUTO_BG_UNSEEN_THRESHOLD || isLowPool || channelRunningLow);
+    (passiveBufferRunningLow ||
+      remainingUnseenBuffer < V2_AUTO_BG_UNSEEN_THRESHOLD ||
+      isLowPool ||
+      channelRunningLow);
 
   if (shouldTriggerBackground) {
     const triggerBg = deps?.triggerBackgroundScoutImpl || triggerBackgroundRadarScout;
@@ -3161,16 +3296,16 @@ async function executeServeVideoRadarV2Feed(
     backgroundScoutOnCooldown = Boolean(bgRes?.onCooldown);
   }
 
-  // Do NOT flip hasMore to false merely because a background scout is in-flight or on cooldown when !keysExhausted,
-  // EXCEPT when a manual fresh scout just ran and genuinely produced 0 new verified reels.
+  // Do NOT flip hasMore to false merely because a background scout is actively in-flight when !keysExhausted,
+  // while keeping cooldown-blocked passive reads honest when cached inventory is genuinely exhausted.
   const scoutingInProgress =
+    !isFreeTierLocked &&
     !manualScoutExhausted &&
     !keysExhausted &&
     !rateLimited &&
     (backgroundScoutTriggered ||
       backgroundScoutInFlight ||
-      backgroundScoutOnCooldown ||
-      shouldTriggerBackground);
+      (liveScoutAllowed && backgroundScoutOnCooldown));
 
   const emptyReason: 'filters_too_strict' | 'scout_exhausted' | 'upstream_error' | null =
     selectedReels.length > 0

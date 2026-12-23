@@ -1,7 +1,9 @@
-import type { GlobalReelItem } from '../types/reelsFeed';
-import { mergeDeduplicatedReelsWithCreatorWindow } from './videoRadarStateUtils';
+import type { GlobalReelItem } from '../types/reelsFeed.ts';
+import { mergeDeduplicatedReelsWithCreatorWindow } from './videoRadarStateUtils.ts';
 
 export const OBSERVER_LOAD_MORE_COOLDOWN_MS = 800;
+export const MAX_CONSECUTIVE_ZERO_NEW_BATCHES = 2;
+export const EMPTY_BATCH_SOFT_RETRY_DELAY_MS = 450;
 export const SCOUTING_RECHECK_DELAYS_MS = [3_500, 7_000] as const;
 export const MAX_SCOUTING_RECHECKS = SCOUTING_RECHECK_DELAYS_MS.length;
 export const DEFAULT_CAUGHT_UP_MESSAGE =
@@ -9,6 +11,7 @@ export const DEFAULT_CAUGHT_UP_MESSAGE =
 
 export interface AutoScrollGuardState {
   consecutiveEmptyLoadMore: number;
+  consecutiveZeroNewBatches: number;
   autoScrollPaused: boolean;
   scoutingRecheckCount: number;
   isScoutingMore: boolean;
@@ -20,6 +23,7 @@ export interface AutoScrollGuardState {
 export function createInitialAutoScrollGuardState(): AutoScrollGuardState {
   return {
     consecutiveEmptyLoadMore: 0,
+    consecutiveZeroNewBatches: 0,
     autoScrollPaused: false,
     scoutingRecheckCount: 0,
     isScoutingMore: false,
@@ -82,10 +86,29 @@ export function resolveAfterLoadMoreOutcome(params: {
   scoutingInProgress: boolean;
   hasMore: boolean;
   manualTrigger?: boolean;
+  debouncedDuplicate?: boolean;
   caughtUpReason?: string | null;
 }): LoadMoreOutcomeResolution {
-  const { prev, netNewAddedCount, scoutingInProgress, hasMore, manualTrigger, caughtUpReason } =
-    params;
+  const {
+    prev,
+    netNewAddedCount,
+    scoutingInProgress,
+    hasMore,
+    manualTrigger,
+    debouncedDuplicate,
+    caughtUpReason,
+  } = params;
+
+  // Never pause or penalize auto-scroll when a fast scroll collides with a debounced duplicate request
+  if (debouncedDuplicate) {
+    return {
+      next: {
+        ...prev,
+        autoScrollPaused: false,
+      },
+      scheduleRecheckAfterMs: null,
+    };
+  }
 
   if (netNewAddedCount > 0) {
     if (!hasMore) {
@@ -93,6 +116,7 @@ export function resolveAfterLoadMoreOutcome(params: {
         next: {
           ...prev,
           consecutiveEmptyLoadMore: 0,
+          consecutiveZeroNewBatches: 0,
           autoScrollPaused: true,
           scoutingRecheckCount: 0,
           isScoutingMore: false,
@@ -108,6 +132,7 @@ export function resolveAfterLoadMoreOutcome(params: {
       next: {
         ...prev,
         consecutiveEmptyLoadMore: 0,
+        consecutiveZeroNewBatches: 0,
         autoScrollPaused: false,
         scoutingRecheckCount: 0,
         isScoutingMore: false,
@@ -125,6 +150,7 @@ export function resolveAfterLoadMoreOutcome(params: {
       next: {
         ...prev,
         consecutiveEmptyLoadMore: nextConsecutiveEmpty,
+        consecutiveZeroNewBatches: nextConsecutiveEmpty,
         autoScrollPaused: true,
         isScoutingMore: false,
         showPullFreshButton: false,
@@ -143,7 +169,8 @@ export function resolveAfterLoadMoreOutcome(params: {
         next: {
           ...prev,
           consecutiveEmptyLoadMore: nextConsecutiveEmpty,
-          autoScrollPaused: true,
+          consecutiveZeroNewBatches: nextConsecutiveEmpty,
+          autoScrollPaused: false,
           scoutingRecheckCount: prev.scoutingRecheckCount + 1,
           isScoutingMore: true,
           showPullFreshButton: false,
@@ -154,12 +181,30 @@ export function resolveAfterLoadMoreOutcome(params: {
     }
   }
 
-  // Either 2 spaced scouting checks yielded 0, or manual trigger returned 0 with hasMore still true:
+  // Tolerate 1 transient 0-new batch before pausing auto-scroll so a single dedup/window collision
+  // never permanently freezes infinite scroll mid-feed.
+  if (!manualTrigger && !scoutingInProgress && nextConsecutiveEmpty < MAX_CONSECUTIVE_ZERO_NEW_BATCHES) {
+    return {
+      next: {
+        ...prev,
+        consecutiveEmptyLoadMore: nextConsecutiveEmpty,
+        consecutiveZeroNewBatches: nextConsecutiveEmpty,
+        autoScrollPaused: false,
+        isScoutingMore: false,
+        showPullFreshButton: false,
+        caughtUpMessage: null,
+      },
+      scheduleRecheckAfterMs: EMPTY_BATCH_SOFT_RETRY_DELAY_MS,
+    };
+  }
+
+  // Either 2 consecutive empty batches / 2 spaced scouting checks yielded 0, or manual trigger returned 0:
   // stop polling cleanly and show a calm clickable "Pull Fresh Videos" CTA.
   return {
     next: {
       ...prev,
       consecutiveEmptyLoadMore: nextConsecutiveEmpty,
+      consecutiveZeroNewBatches: nextConsecutiveEmpty,
       autoScrollPaused: true,
       isScoutingMore: false,
       showPullFreshButton: true,

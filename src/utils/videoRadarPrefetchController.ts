@@ -27,6 +27,7 @@ export interface PrefetchFetchResult<T extends PrefetchReelRef = PrefetchReelRef
   hasMore: boolean;
   scoutingInProgress?: boolean;
   keysExhausted?: boolean;
+  debouncedDuplicate?: boolean;
   allowLiveReplenish?: boolean;
   nextPage?: number | null;
   filterEmptyReason?: string | null;
