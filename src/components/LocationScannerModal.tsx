@@ -271,7 +271,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
             <div className="rounded-xl border border-zinc-700 bg-[#121216] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-wider text-amber-300">
+                  <p className="text-xs font-mono uppercase tracking-wider text-sky-300">
                     Mapped 3D Floorplan Preview
                   </p>
                   <h3 className="text-sm font-semibold text-white mt-0.5">
@@ -328,7 +328,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
                   onSaveLocation(scannedLocation);
                   onClose();
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-300 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#ffffff] px-4 py-2 text-xs font-semibold text-black hover:bg-[#e5e7eb] transition-colors cursor-pointer"
               >
                 Save & Open on 3D Map
               </button>

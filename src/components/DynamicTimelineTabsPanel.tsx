@@ -328,7 +328,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#123138] border border-[#1D4D57] text-[#E89D3C] shrink-0 mt-0.5">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#123138] border border-[#1D4D57] text-[#38bdf8] shrink-0 mt-0.5">
             <Layers className="w-3.5 h-3.5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -372,7 +372,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                 {isSelected && (
                   <span
                     aria-hidden="true"
-                    className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0"
                   />
                 )}
                 <span>{tabName}</span>
@@ -404,7 +404,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
               type="submit"
               data-testid="timeline-create-tab-submit"
               disabled={!newTabDraft.trim()}
-              className="px-2.5 py-1 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[11px] font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1 rounded-[6px] bg-[#38bdf8] text-[#0B0E11] text-[11px] font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
             >
               Create
             </button>
@@ -425,7 +425,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             type="button"
             data-testid="timeline-new-tab-btn"
             onClick={() => setShowNewTabForm(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border border-dashed border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#8D99A6] hover:text-[#E89D3C] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border border-dashed border-[#222B35] hover:border-[#38bdf8] text-[12px] font-medium text-[#8D99A6] hover:text-[#38bdf8] transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Tab</span>
@@ -465,7 +465,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             aria-label={`Add item to ${activeTabName}`}
             data-testid="timeline-add-item-title"
             maxLength={180}
-            className="w-full sm:flex-1 min-w-0 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#E89D3C]"
+            className="w-full sm:flex-1 min-w-0 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8]"
           />
           <button
             type="button"
@@ -479,7 +479,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             type="submit"
             disabled={!newItemTitle.trim() || isSubmittingItem}
             data-testid="timeline-add-item-submit"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-[#38bdf8] text-[#0B0E11] text-[12px] font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer whitespace-nowrap"
           >
             {isSubmittingItem ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -500,7 +500,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
               aria-label="Reel shortcode"
               data-testid="timeline-add-item-shortcode"
               maxLength={64}
-              className="bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-1.5 font-mono text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#E89D3C]"
+              className="bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-1.5 font-mono text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8]"
             />
             <textarea
               value={newItemNotes}
@@ -509,7 +509,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
               aria-label="Transcript or notes"
               data-testid="timeline-add-item-notes"
               rows={2}
-              className="sm:col-span-2 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-1.5 text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#E89D3C] resize-y"
+              className="sm:col-span-2 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-1.5 text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8] resize-y"
             />
           </div>
         )}
@@ -527,7 +527,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
       {/* Items List */}
       {isLoading ? (
         <div className="flex items-center gap-2 py-6 justify-center text-[12px] text-[#8D99A6]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
           <span>Loading timeline tabs…</span>
         </div>
       ) : visibleItems.length === 0 ? (
@@ -585,7 +585,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                       className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-colors shrink-0 cursor-pointer ${
                         item.status === 'done'
                           ? 'bg-[#38B27A]/20 border-[#38B27A] text-[#38B27A]'
-                          : 'border-[#222B35] text-transparent hover:border-[#E89D3C]'
+                          : 'border-[#222B35] text-transparent hover:border-[#38bdf8]'
                       }`}
                     >
                       <Check className="w-3 h-3" />
@@ -602,7 +602,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                         hasPreviewContent ? 'cursor-pointer' : 'cursor-default'
                       }`}
                     >
-                      <span className="px-1.5 py-0.5 rounded-[4px] bg-[#123138] border border-[#1D4D57] font-mono text-[10px] text-[#E89D3C] shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-[4px] bg-[#123138] border border-[#1D4D57] font-mono text-[10px] text-[#38bdf8] shrink-0">
                         {getSafeItemTypeLabel(item.item_type)}
                       </span>
                       <span
@@ -661,12 +661,12 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                         onClick={() =>
                           setExpandedItemId((curr) => (curr === item.id ? null : item.id))
                         }
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] text-[11px] font-medium text-[#F3F5F7] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#38bdf8] text-[11px] font-medium text-[#F3F5F7] cursor-pointer"
                       >
                         {item.ref_shortcode ? (
-                          <Film className="w-3 h-3 text-[#E89D3C]" />
+                          <Film className="w-3 h-3 text-[#38bdf8]" />
                         ) : (
-                          <FileText className="w-3 h-3 text-[#E89D3C]" />
+                          <FileText className="w-3 h-3 text-[#38bdf8]" />
                         )}
                         <span>Preview</span>
                         {isExpanded ? (
@@ -719,7 +719,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                                 <button
                                   type="button"
                                   onClick={() => onOpenReelByShortcode(item.ref_shortcode!)}
-                                  className="font-mono text-[10px] text-[#E89D3C] hover:underline cursor-pointer"
+                                  className="font-mono text-[10px] text-[#38bdf8] hover:underline cursor-pointer"
                                 >
                                   Open in Radar ↗
                                 </button>
@@ -736,7 +736,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                           {transcriptText && (
                             <div className="bg-[#0B0E11] border border-[#222B35] rounded-[8px] p-3 space-y-2">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#E89D3C] inline-flex items-center gap-1.5">
+                                <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#38bdf8] inline-flex items-center gap-1.5">
                                   <Sparkles className="w-3 h-3" />
                                   <span>SPOKEN TRANSCRIPT</span>
                                 </span>

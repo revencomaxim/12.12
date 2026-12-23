@@ -154,8 +154,8 @@ function drawFrameSilhouette(
   ctx.fillRect(x, y, w, h);
 
   const warmGlow = ctx.createRadialGradient(x + w * 0.78, y + h * 0.24, 4, x + w * 0.78, y + h * 0.24, w * 0.45);
-  warmGlow.addColorStop(0, 'rgba(242, 140, 40, 0.28)');
-  warmGlow.addColorStop(1, 'rgba(242, 140, 40, 0)');
+  warmGlow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+  warmGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
   ctx.fillStyle = warmGlow;
   ctx.fillRect(x, y, w, h);
 
@@ -182,7 +182,7 @@ function drawFrameSilhouette(
 
   // Split-screen hook divider
   if (frame.splitScreenMode !== 'none') {
-    ctx.strokeStyle = '#F28C28';
+    ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (frame.splitScreenMode === 'top-bottom') {
@@ -200,7 +200,7 @@ function drawFrameSilhouette(
     ctx.fillStyle = '#E2EBEE';
     ctx.font = 'bold 10px monospace';
     ctx.fillText((frame.splitLeftLabel || 'BEFORE').slice(0, 10), x + 12, y + 20);
-    ctx.fillStyle = '#F28C28';
+    ctx.fillStyle = '#38bdf8';
     ctx.fillText((frame.splitRightLabel || 'AFTER').slice(0, 10), x + w - 70, y + 20);
   }
 
@@ -208,7 +208,7 @@ function drawFrameSilhouette(
   if (frame.onScreenText.trim()) {
     ctx.fillStyle = 'rgba(7, 11, 14, 0.78)';
     ctx.fillRect(x + 10, y + h - 54, w - 20, 42);
-    ctx.fillStyle = '#F28C28';
+    ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 11px sans-serif';
     const textLines = wrapLines(ctx, frame.onScreenText.toUpperCase(), w - 30, 2);
     textLines.forEach((line, i) => {
@@ -254,7 +254,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   ctx.fillText((board.title || 'Untitled Project').slice(0, 56), 56, 94);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#F28C28';
+  ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 16px monospace';
   ctx.fillText(
     `${board.aspectRatio} · ~${board.totalDurationSeconds}s · ${board.lightingPresetName}`,
@@ -295,7 +295,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     const previewW = cardW - 24;
     const previewH = 186;
 
-    ctx.fillStyle = '#F28C28';
+    ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 12px monospace';
     ctx.fillText(`#${i + 1} ${f.timeSegment}`, cx + 12, cy + 24);
     ctx.textAlign = 'right';
@@ -431,7 +431,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   ctx.strokeStyle = '#1E2E37';
   ctx.stroke();
 
-  ctx.fillStyle = '#F28C28';
+  ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 13px monospace';
   ctx.fillText('3. 3-MINUTE SOLO SETUP CHECKLIST', chkX + 16, chkY + 26);
 
@@ -480,10 +480,10 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     drawRoundedRectPath(ctx, tlX + 16, cy - 16, tlW - 32, 32, 6);
     ctx.fill();
 
-    ctx.fillStyle = cue.color || '#F28C28';
+    ctx.fillStyle = cue.color || '#38bdf8';
     ctx.fillRect(tlX + 16, cy - 16, 4, 32);
 
-    ctx.fillStyle = '#F28C28';
+    ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 12px monospace';
     ctx.fillText(
       `${formatSecondsCompact(cue.startSec)}–${formatSecondsCompact(cue.endSec)}`,
@@ -504,7 +504,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     ctx.fillText((cue.actionNote || '').slice(0, 68), tlX + 470, cy + 4);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#F28C28';
+    ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 12px monospace';
     ctx.fillText((cue.onScreenText || '').slice(0, 34), tlX + tlW - 30, cy + 4);
     ctx.textAlign = 'left';

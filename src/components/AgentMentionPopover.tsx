@@ -66,13 +66,13 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
       {/* Top Header + Keyboard Hint */}
       <div className="px-3 py-2 border-b border-[#222B35] flex items-center justify-between gap-2 text-[10.5px]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Search className="w-3 h-3 text-[#E89D3C] shrink-0" />
+          <Search className="w-3 h-3 text-[#8b5cf6] shrink-0" />
           <span className="font-mono uppercase tracking-wider text-[#C2CBD4] truncate">
             {query.trim() ? `Link "@${query.trim()}"` : 'Link Workspace Asset'}
           </span>
         </div>
         <div className="flex items-center gap-2 font-mono text-[10px] text-[#8D99A6] shrink-0">
-          {isLoading && <Loader2 className="w-3 h-3 animate-spin text-[#E89D3C]" />}
+          {isLoading && <Loader2 className="w-3 h-3 animate-spin text-[#8b5cf6]" />}
           <span>↑↓ · Enter / Tab · Esc</span>
         </div>
       </div>
@@ -93,7 +93,7 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
               onClick={() => onChangeType(tab.id)}
               className={`px-1.5 sm:px-2 py-0.5 rounded-[5px] text-[10px] sm:text-[10.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 isActive
-                  ? 'bg-[#123138] border border-[#E89D3C]/60 text-[#F3F5F7]'
+                  ? 'bg-[#123138] border border-[#8b5cf6]/60 text-[#F3F5F7]'
                   : 'border border-transparent text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#13181E]'
               }`}
             >
@@ -184,7 +184,7 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
                       Linked
                     </span>
                   ) : isHighlighted ? (
-                    <span className="font-mono text-[10px] text-[#E89D3C]">Link ↵</span>
+                    <span className="font-mono text-[10px] text-[#8b5cf6]">Link ↵</span>
                   ) : null}
                 </div>
               </button>

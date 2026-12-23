@@ -176,7 +176,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <Repeat className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <Repeat className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <h3 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
               Reusable Cadence Patterns &amp; Quick Notes Queue
             </h3>
@@ -196,7 +196,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
           data-testid="calendar-playbook-toggle-btn"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 min-h-[38px] md:min-h-[32px] px-3 py-1.5 rounded-lg bg-[#0A0D12] border border-white/[0.08] hover:border-[#E89D3C]/45 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 min-h-[38px] md:min-h-[32px] px-3 py-1.5 rounded-lg bg-[#0A0D12] border border-white/[0.08] hover:border-[#38bdf8]/45 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>{expanded ? 'Collapse' : 'Open Playbook'}</span>
           {expanded ? (
@@ -250,7 +250,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                     }}
                     className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[32px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#E89D3C] text-[#0B0D10] font-semibold'
+                        ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                         : 'text-[#8C9AA6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -285,7 +285,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                       key={pat.id}
                       className={`flex items-stretch rounded-xl border transition-colors ${
                         isSelected
-                          ? 'bg-[#E89D3C]/12 border-[#E89D3C]/55'
+                          ? 'bg-[#38bdf8]/12 border-[#38bdf8]/55'
                           : 'bg-[#0A0D12] border-white/[0.07] hover:border-white/[0.16]'
                       }`}
                     >
@@ -296,13 +296,13 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                           setSelectedPatternId(pat.id);
                           setFeedbackMessage(null);
                         }}
-                        className="flex-1 min-w-0 px-3 py-2.5 text-left cursor-pointer space-y-0.5 rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E89D3C]"
+                        className="flex-1 min-w-0 px-3 py-2.5 text-left cursor-pointer space-y-0.5 rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38bdf8]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs sm:text-sm font-semibold text-[#F8FAFC] truncate">
                             {pat.name}
                           </span>
-                          <span className="text-[11px] font-mono tabular-nums text-[#E89D3C] shrink-0">
+                          <span className="text-[11px] font-mono tabular-nums text-[#38bdf8] shrink-0">
                             {pat.cadenceLabel}
                           </span>
                         </div>
@@ -338,7 +338,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                       type="button"
                       data-testid="calendar-pattern-apply-btn"
                       onClick={handleApplyActivePattern}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] md:min-h-[36px] px-4 py-2 rounded-lg bg-[#E89D3C] hover:bg-[#F3AC4D] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] md:min-h-[36px] px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
@@ -393,7 +393,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                   <button
                     type="button"
                     onClick={onOpenNotesTab}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#E89D3C] hover:bg-[#F3AC4D] text-xs font-semibold text-[#0B0D10] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] cursor-pointer whitespace-nowrap"
                   >
                     <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Open Quick Notes</span>
@@ -412,7 +412,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                         <div className="space-y-1 min-w-0">
                           <div className="text-[11px] font-mono text-[#8C9AA6] truncate">
                             {note.priority === 'important' ? (
-                              <span className="text-[#E89D3C] font-semibold">Important</span>
+                              <span className="text-[#38bdf8] font-semibold">Important</span>
                             ) : (
                               <span>Quick Note</span>
                             )}
@@ -434,18 +434,18 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                             type="button"
                             data-testid={`calendar-queue-slot-day-${note.id}`}
                             onClick={() => handleSlotNoteSingle(note)}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#151B22] hover:bg-[#1C242E] border border-white/[0.1] hover:border-[#E89D3C]/50 text-xs font-medium text-[#F1F5F6] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#151B22] hover:bg-[#1C242E] border border-white/[0.1] hover:border-[#38bdf8]/50 text-xs font-medium text-[#F1F5F6] cursor-pointer whitespace-nowrap"
                           >
-                            <CalendarPlus className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                            <CalendarPlus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                             <span>Slot on {selectedDateKey === todayKey ? 'Today' : selectedDateKey}</span>
                           </button>
                           <button
                             type="button"
                             data-testid={`calendar-queue-slot-sprint-${note.id}`}
                             onClick={() => handleSlotNoteSprint(note)}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#E89D3C]/15 hover:bg-[#E89D3C]/25 border border-[#E89D3C]/45 text-xs font-semibold text-[#FDE3C2] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/45 text-xs font-semibold text-[#7dd3fc] cursor-pointer whitespace-nowrap"
                           >
-                            <Layers className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                            <Layers className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                             <span>3-Day Sprint</span>
                           </button>
                         </div>
@@ -484,7 +484,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                   value={savePatternName}
                   onChange={(e) => setSavePatternName(e.target.value)}
                   placeholder="e.g., My Tue-Thu-Sun Reel Week"
-                  className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#111419] border border-white/[0.12] focus:border-[#E89D3C] text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none"
+                  className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#111419] border border-white/[0.12] focus:border-[#38bdf8] text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none"
                 />
 
                 <div
@@ -497,7 +497,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                     onClick={() => setSaveSpanDays(1)}
                     className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap ${
                       saveSpanDays === 1
-                        ? 'bg-[#E89D3C] text-[#0B0D10] font-semibold'
+                        ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                         : 'text-[#8C9AA6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -508,7 +508,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                     onClick={() => setSaveSpanDays(7)}
                     className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap ${
                       saveSpanDays === 7
-                        ? 'bg-[#E89D3C] text-[#0B0D10] font-semibold'
+                        ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                         : 'text-[#8C9AA6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -519,7 +519,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                 <button
                   type="submit"
                   data-testid="calendar-save-pattern-submit-btn"
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#E89D3C] hover:bg-[#F3AC4D] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Save Pattern</span>

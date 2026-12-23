@@ -33,7 +33,7 @@ export const HeroFormatPreview: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#161B23] px-3.5 py-2.5 sm:px-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[11px] font-['Barlow_Condensed',sans-serif] uppercase tracking-[0.14em] text-zinc-400">
-            <span className="text-[#F59E0B] font-semibold">PRODUCTION STUDIO</span>
+            <span className="text-[#38bdf8] font-semibold">PRODUCTION STUDIO</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{preview.shelfLabel}</span>
           </div>
@@ -65,7 +65,7 @@ export const HeroFormatPreview: React.FC = () => {
               onClick={() => setActiveMode(mode)}
               className={`min-h-[44px] px-2.5 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
                 isActive
-                  ? 'border-[#F59E0B] bg-[#161B23] text-white'
+                  ? 'border-[#38bdf8] bg-[#161B23] text-white'
                   : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.03]'
               }`}
             >
@@ -96,7 +96,7 @@ export const HeroFormatPreview: React.FC = () => {
           <span aria-hidden="true" className="text-zinc-600">
             ·
           </span>
-          <span className="text-[#F59E0B]">{preview.audioBadge}</span>
+          <span className="text-[#38bdf8]">{preview.audioBadge}</span>
         </div>
       </div>
 
@@ -110,7 +110,7 @@ export const HeroFormatPreview: React.FC = () => {
                 className="rounded-lg border border-white/[0.07] bg-[#161B23]/80 p-2.5 sm:p-3"
               >
                 <div className="flex items-center justify-between gap-2 mb-0.5 sm:mb-1">
-                  <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                     {beat.section}
                   </span>
                   <span className="font-mono text-[11px] text-zinc-400">{beat.time}</span>
@@ -139,7 +139,7 @@ export const HeroFormatPreview: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.12em] text-[#F59E0B]">
+                          <span className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.12em] text-[#38bdf8]">
                             {shot.shotNumber}
                           </span>
                           <span className="font-mono text-[11px] text-zinc-400">{shot.time}</span>
@@ -190,7 +190,7 @@ export const HeroFormatPreview: React.FC = () => {
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center p-2 text-center font-mono text-[10px] text-zinc-400">
                       <span>9:16 Ref Frame</span>
-                      <span className="mt-1 text-[#F59E0B]">2700K Desk Key</span>
+                      <span className="mt-1 text-[#38bdf8]">2700K Desk Key</span>
                     </div>
                   )}
                 </div>
@@ -198,7 +198,7 @@ export const HeroFormatPreview: React.FC = () => {
                   <div className="font-mono text-[10px] text-zinc-300">
                     {preview.storyboardRefFrame.caption}
                   </div>
-                  <div className="font-mono text-[10px] text-[#F59E0B]">
+                  <div className="font-mono text-[10px] text-[#38bdf8]">
                     Optional · {preview.storyboardRefFrame.creditCost} cr
                   </div>
                 </figcaption>
@@ -216,7 +216,7 @@ export const HeroFormatPreview: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                    <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                       VOICEOVER
                     </span>
                     <span className="font-mono text-[11px] text-zinc-400">{pair.time}</span>
@@ -228,7 +228,7 @@ export const HeroFormatPreview: React.FC = () => {
                     B-ROLL &amp; TEXT
                   </div>
                   <p className="text-xs leading-snug text-zinc-300">{pair.broll}</p>
-                  <p className="mt-1 font-mono text-[10.5px] text-[#F59E0B]">{pair.overlay}</p>
+                  <p className="mt-1 font-mono text-[10.5px] text-[#38bdf8]">{pair.overlay}</p>
                 </div>
               </div>
             ))}
@@ -248,7 +248,7 @@ export const HeroFormatPreview: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <span
                         className={`font-['Barlow_Condensed',sans-serif] text-xs font-bold uppercase tracking-[0.14em] ${
-                          isEditor ? 'text-[#F59E0B]' : 'text-zinc-200'
+                          isEditor ? 'text-[#38bdf8]' : 'text-zinc-200'
                         }`}
                       >
                         {row.speaker}

@@ -119,7 +119,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
               type="button"
               data-testid="generate-board-from-script-btn"
               onClick={onCreateFromPickedScript}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap shrink-0"
             >
               <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
               Build from Script
@@ -152,7 +152,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
         <span
           title="Synced cloud board size budget"
           className={`ml-auto font-mono text-[11px] tabular-nums whitespace-nowrap ${
-            payloadKb > maxPayloadKb * 0.85 ? 'text-[#FBBF24]' : 'text-[#6D828D]'
+            payloadKb > maxPayloadKb * 0.85 ? 'text-[#7dd3fc]' : 'text-[#6D828D]'
           }`}
         >
           Sync {payloadKb}KB / {maxPayloadKb}KB
@@ -234,9 +234,9 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
         type="button"
         data-testid="add-memo-btn"
         onClick={() => onAddCard('memo')}
-        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-[#24353F] bg-[#0D1418] hover:border-[#F28C28] hover:bg-[#141D22] text-left cursor-pointer transition-colors"
+        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-[#24353F] bg-[#0D1418] hover:border-[#38bdf8] hover:bg-[#141D22] text-left cursor-pointer transition-colors"
       >
-        <span className="w-8 h-8 rounded-md bg-[#F28C28]/15 text-[#F28C28] flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-md bg-[#38bdf8]/15 text-[#38bdf8] flex items-center justify-center shrink-0">
           <StickyNote className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
@@ -294,9 +294,9 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
         type="button"
         data-testid="add-callout-btn"
         onClick={onActivateCalloutMode}
-        className="col-span-2 sm:col-span-1 flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-[#24353F] bg-[#0D1418] hover:border-[#FBBF24] hover:bg-[#141D22] text-left cursor-pointer transition-colors"
+        className="col-span-2 sm:col-span-1 flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-[#24353F] bg-[#0D1418] hover:border-[#7dd3fc] hover:bg-[#141D22] text-left cursor-pointer transition-colors"
       >
-        <span className="w-8 h-8 rounded-md bg-[#FBBF24]/15 text-[#FBBF24] flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-md bg-[#7dd3fc]/15 text-[#7dd3fc] flex items-center justify-center shrink-0">
           <TypeIcon className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
@@ -454,7 +454,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
         data-testid="ai-auto-organize-btn"
         disabled={isOrganizingAi || itemsCount === 0}
         onClick={onAiAutoOrganize}
-        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
       >
         {isOrganizingAi ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -572,7 +572,7 @@ export const StoryboardBeatsDockPanel: React.FC<StoryboardBeatsDockPanelProps> =
           onClick={() => onSelectBeatFilter('all')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer whitespace-nowrap transition-colors ${
             beatFilter === 'all'
-              ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+              ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
               : 'bg-[#0D1418] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6]'
           }`}
         >
@@ -672,12 +672,12 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           aria-pressed={isWhite}
           aria-label={`Switch storyboard to ${isWhite ? 'Black' : 'White'} mode`}
           onClick={onToggleBoardTheme}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#F1F5F6] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#FBBF24]/60 rounded-md cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#F1F5F6] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#7dd3fc]/60 rounded-md cursor-pointer whitespace-nowrap"
         >
           {isWhite ? (
-            <Moon className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+            <Moon className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
           ) : (
-            <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+            <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
           )}
           <span>{isWhite ? 'Dark Board' : 'White Board'}</span>
         </button>
@@ -685,9 +685,9 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
         <button
           type="button"
           onClick={onToggleFocusMode}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#F28C28]/60 rounded-md cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#38bdf8]/60 rounded-md cursor-pointer whitespace-nowrap"
         >
-          <Focus className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+          <Focus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
           <span>{focusMode ? 'Exit Focus (F)' : 'Focus Mode (F)'}</span>
         </button>
 
@@ -736,7 +736,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           type="button"
           disabled={isExportingPng}
           onClick={onExportPng}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-md cursor-pointer disabled:opacity-60 whitespace-nowrap sm:ml-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer disabled:opacity-60 whitespace-nowrap sm:ml-auto"
         >
           {isExportingPng ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

@@ -44,10 +44,10 @@ const BEAT_COLOR_CLASSES: Record<
   { segment: string; segmentActive: string; text: string; ring: string }
 > = {
   amber: {
-    segment: 'bg-[#E89D3C]/45 hover:bg-[#E89D3C]/70 text-[#FEF3C7]',
-    segmentActive: 'bg-[#E89D3C] text-[#0B0E11] font-semibold',
-    text: 'text-[#E89D3C]',
-    ring: 'border-[#E89D3C]/60',
+    segment: 'bg-[#38bdf8]/45 hover:bg-[#38bdf8]/70 text-[#7dd3fc]',
+    segmentActive: 'bg-[#38bdf8] text-[#0B0E11] font-semibold',
+    text: 'text-[#38bdf8]',
+    ring: 'border-[#38bdf8]/60',
   },
   sky: {
     segment: 'bg-[#38BDF8]/35 hover:bg-[#38BDF8]/60 text-[#E0F2FE]',
@@ -324,8 +324,8 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             onClick={() => void handleToggleDnaPreview('dna')}
             className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               previewMode === 'dna'
-                ? 'bg-[#E89D3C] text-[#0B0E11]'
-                : 'text-[#FDE68A] hover:bg-[#1A1610]'
+                ? 'bg-[#38bdf8] text-[#0B0E11]'
+                : 'text-[#7dd3fc] hover:bg-[#191a1f]'
             }`}
           >
             {isLoadingDnaPreview ? (
@@ -342,17 +342,17 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
       {previewMode === 'dna' && (isLoadingDnaPreview || dnaPreview || dnaPreviewError) && (
         <div
           data-testid="blueprint-dna-preview-banner"
-          className="rounded-xl bg-[#16130D] border border-[#E89D3C]/35 px-3.5 py-2.5 text-xs space-y-1"
+          className="rounded-xl bg-[#191a1f] border border-[#38bdf8]/35 px-3.5 py-2.5 text-xs space-y-1"
         >
           {isLoadingDnaPreview ? (
-            <div className="flex items-center gap-2 text-[#FDE68A]">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-[#7dd3fc]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" aria-hidden="true" />
               <span>Translating beats into your Creator DNA, gear &amp; niche...</span>
             </div>
           ) : dnaPreview ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#FDE68A]">
+                <span className="font-semibold text-[#7dd3fc]">
                   DNA Topic Concept: {dnaPreview.topicExample}
                 </span>
                 {dnaPreview.cached && (
@@ -469,7 +469,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
               className={`rounded-xl bg-[#10141A] border ${beatPalette.ring} p-3.5 space-y-1.5`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#E89D3C]">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                   {previewMode === 'dna' && activeDnaBeat
                     ? 'Spoken Script (Your DNA)'
                     : 'Spoken Script Line'}
@@ -582,7 +582,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#F8FAFC]">
-            <Film className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+            <Film className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
             <span>Watch Real Reference Clip</span>
           </div>
           <span className="text-[11px] font-mono text-[#64748B]">
@@ -653,7 +653,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
                           <span className="truncate">@{clip.handle}</span>
                           {clip.outlierScore ? (
-                            <span className="font-mono text-[11px] text-[#E89D3C]">
+                            <span className="font-mono text-[11px] text-[#38bdf8]">
                               {clip.outlierScore}x
                             </span>
                           ) : null}
@@ -754,7 +754,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
           {/* Desktop Dialog Header */}
           <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-white/[0.08] bg-[#10141A] shrink-0">
             <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#E89D3C]">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#38bdf8]">
                 <span>#{String(blueprint.order).padStart(2, '0')} PROVEN ARCHITECTURE</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-[#CBD5E1]">{blueprint.goalCategory}</span>

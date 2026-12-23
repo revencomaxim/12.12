@@ -85,13 +85,13 @@ const PublicSurfaceFallback: React.FC = () => (
 );
 
 const StudioAppBootFallback: React.FC = () => (
-  <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
+  <div className="min-h-[100dvh] bg-[#08090a] text-[#f7f8f8] flex flex-col items-center justify-center gap-4 px-6">
     <div className="font-display text-3xl font-bold tracking-[0.03em]">
-      YouTu<span className="text-amber-500">Max</span>
+      YouTu<span className="text-[#38bdf8]">Max</span>
     </div>
-    <div className="inline-flex items-center gap-2 font-mono text-xs text-[#94A3B8]">
+    <div className="inline-flex items-center gap-2 font-mono text-xs text-[#8a8f98]">
       <span
-        className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-500 border-t-transparent"
+        className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#38bdf8] border-t-transparent"
         aria-hidden="true"
       />
       <span>Opening studio workspace…</span>

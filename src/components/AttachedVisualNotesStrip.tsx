@@ -130,7 +130,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <Camera className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+          <Camera className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
           <span className="text-xs font-semibold tracking-tight">
             Visual Notes ({notes.length})
           </span>
@@ -152,8 +152,8 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
           onClick={onAddImageNote}
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
             lightMode
-              ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
-              : 'bg-[#F59E0B]/12 border-[#F59E0B]/35 text-amber-200 hover:border-[#F59E0B]'
+              ? 'bg-sky-100 border-sky-300 text-sky-900 hover:bg-sky-100'
+              : 'bg-[#38bdf8]/12 border-[#38bdf8]/35 text-sky-200 hover:border-[#38bdf8]'
           }`}
         >
           <Plus className="w-3 h-3" />
@@ -175,8 +175,8 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
                 }}
                 className={`group shrink-0 w-52 flex items-center gap-2.5 p-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
                   lightMode
-                    ? 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-amber-400'
-                    : 'bg-[#090D13] border-white/[0.08] hover:border-[#F59E0B]/50'
+                    ? 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-sky-400'
+                    : 'bg-[#090D13] border-white/[0.08] hover:border-[#38bdf8]/50'
                 }`}
               >
                 <div className="relative w-12 h-12 rounded-md overflow-hidden bg-black/40 shrink-0 flex items-center justify-center">

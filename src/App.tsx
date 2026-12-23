@@ -603,6 +603,16 @@ const HomeDashboardView = lazyWithRetry(() =>
 const ReelsResearchFeedView = lazyWithRetry(() =>
   import('./components/ReelsResearchFeedView').then((m) => ({ default: m.ReelsResearchFeedView }))
 );
+const TrackedChannelsIntelligenceView = lazyWithRetry(() =>
+  import('./components/TrackedChannelsIntelligenceView').then((m) => ({
+    default: m.TrackedChannelsIntelligenceView,
+  }))
+);
+const LibraryProjectsHistoryView = lazyWithRetry(() =>
+  import('./components/LibraryProjectsHistoryView').then((m) => ({
+    default: m.LibraryProjectsHistoryView,
+  }))
+);
 const ScriptStudioView = lazyWithRetry(() =>
   import('./components/ScriptStudioView').then((m) => ({ default: m.ScriptStudioView }))
 );
@@ -735,7 +745,7 @@ const QuickNoteCaptureModal = lazyWithRetry(() =>
 const LazyViewFallback = () => (
   <div className="min-h-[40vh] w-full flex items-center justify-center bg-[#0B0E11] text-[#8D99A6]">
     <div className="inline-flex items-center gap-2 text-xs font-mono">
-      <Loader2 className="w-4 h-4 text-[#E89D3C] animate-spin" />
+      <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin" />
       <span>Loading view...</span>
     </div>
   </div>
@@ -744,7 +754,7 @@ const LazyViewFallback = () => (
 const LazyBootFallback = () => (
   <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
     <div className="font-display text-3xl font-bold tracking-[0.03em]">
-      YouTu<span className="text-[#F28C28]">Max</span>
+      YouTu<span className="text-[#38bdf8]">Max</span>
     </div>
     <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
       <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
@@ -1058,7 +1068,7 @@ function buildVirtualBrandFromProfile(
     id: profile?.id ? `virtual-brand-${profile.id}` : 'virtual-brand-primary',
     name: brandName,
     handle: handle ? (handle.startsWith('@') ? handle : `@${handle}`) : '',
-    avatarColor: '#E89D3C',
+    avatarColor: '#38bdf8',
     tagline: profile?.brandIdentity?.positioning?.trim() || niche,
     niche,
     targetAudience:
@@ -1329,6 +1339,7 @@ export default function App() {
   } | null>(null);
   const [autoSelectShelfScriptId, setAutoSelectShelfScriptId] = useState<string | null>(null);
   const [studioNewProjectNonce, setStudioNewProjectNonce] = useState<number>(0);
+  const [showCreateLaunchpad, setShowCreateLaunchpad] = useState<boolean>(true);
   useEffect(() => {
     if (!postAdaptStudioToast) return;
     const timer = window.setTimeout(() => {
@@ -1527,6 +1538,11 @@ export default function App() {
 
   const handleSelectWorkspaceSection = useCallback(
     (section: WorkspaceSection) => {
+      if (section === 'studio') {
+        setShowCreateLaunchpad(true);
+        navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
+        return;
+      }
       navigateWorkspace(section, activeSubTabs[section]);
     },
     [activeSubTabs, navigateWorkspace]
@@ -1534,6 +1550,9 @@ export default function App() {
 
   const handleSelectWorkspaceSubTab = useCallback(
     (section: WorkspaceSection, subTab: WorkspaceSubTab) => {
+      if (section === 'studio' && subTab === 'scripts') {
+        setShowCreateLaunchpad(true);
+      }
       navigateWorkspace(section, subTab);
     },
     [navigateWorkspace]
@@ -1574,7 +1593,7 @@ export default function App() {
         }
         case 'vault': {
           const nextSubTab =
-            activeSubTabs.vault === 'quick-notes' ? 'saved-reels' : activeSubTabs.vault;
+            activeSubTabs.vault === 'quick-notes' ? 'projects' : activeSubTabs.vault;
           navigateWorkspace('vault', nextSubTab, {
             vaultBlueprintsMode:
               nextSubTab === 'blueprints' &&
@@ -1597,9 +1616,8 @@ export default function App() {
           break;
         }
         case 'studio': {
-          const nextSubTab =
-            activeSubTabs.studio === 'carousels' ? 'ai-agent' : activeSubTabs.studio;
-          navigateWorkspace('studio', nextSubTab, {
+          setShowCreateLaunchpad(true);
+          navigateWorkspace('studio', 'scripts', {
             studioScriptsMode: 'scripts',
             studioViewMode: 'editor',
           });
@@ -3146,9 +3164,9 @@ export default function App() {
           document.querySelector(`[data-testid="board-card-${safeEsc}"]`);
         if (el instanceof HTMLElement) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el.classList.add('ring-2', 'ring-[#E89D3C]', 'transition-all');
+          el.classList.add('ring-2', 'ring-[#38bdf8]', 'transition-all');
           window.setTimeout(() => {
-            el.classList.remove('ring-2', 'ring-[#E89D3C]');
+            el.classList.remove('ring-2', 'ring-[#38bdf8]');
           }, cmd.durationMs || 2600);
         }
         if (cmd.label) {
@@ -4241,6 +4259,9 @@ export default function App() {
     userSelectedScriptRef.current = true;
     activeScriptIdRef.current = id;
     setActiveScriptId(id);
+    if (recordActivity) {
+      setShowCreateLaunchpad(false);
+    }
     saveJsonScoped(STORAGE_KEYS.activeScriptId, id);
     if (recordActivity) {
       const sc = savedScriptsRef.current.find((s) => s.id === id);
@@ -8594,7 +8615,7 @@ export default function App() {
   };
 
   const handleCreateAiBoardFolder = (name: string) => {
-    const palette = ['#F28C28', '#2BB3C0', '#6366F1', '#10B981', '#EC4899'];
+    const palette = ['#38bdf8', '#2BB3C0', '#6366F1', '#10B981', '#EC4899'];
     setAiBoardFolders((prev) => [
       ...prev,
       {
@@ -9271,7 +9292,7 @@ export default function App() {
           highlights: built.highlights,
           width: built.width,
           height: built.height,
-          accentColor: '#D6A662',
+          accentColor: '#38bdf8',
           edgeLabel: 'IG Pulse',
         });
         runningBoard = placed.board;
@@ -9303,7 +9324,7 @@ export default function App() {
         highlights: built.highlights,
         width: built.width,
         height: built.height,
-        accentColor: '#D6A662',
+        accentColor: '#38bdf8',
         edgeLabel: 'IG Pulse',
       },
     });
@@ -9640,7 +9661,7 @@ export default function App() {
         content: summaryText,
         width: 370,
         height: 285,
-        accentColor: '#D6A662',
+        accentColor: '#38bdf8',
         edgeLabel: 'Visual Blueprint',
         highlights: [
           `${bpData.blueprintSummary.totalCuts} visual cuts · ${bpData.blueprintSummary.averageShotLengthSec}s avg`,
@@ -9702,7 +9723,7 @@ export default function App() {
         ...(video.viewsLabel ? { viewsLabel: video.viewsLabel } : {}),
         width: 355,
         height: 295,
-        accentColor: '#D6A662',
+        accentColor: '#38bdf8',
         edgeLabel: 'Reference Video',
       },
     });
@@ -9718,7 +9739,7 @@ export default function App() {
         content,
         width: 350,
         height: 225,
-        accentColor: '#D6A662',
+        accentColor: '#38bdf8',
         edgeLabel: 'Copilot Strategy',
       },
     });
@@ -10081,7 +10102,7 @@ export default function App() {
                   width: 340,
                   height: 220,
                   zIndex: 10,
-                  accentColor: '#F28C28',
+                  accentColor: '#38bdf8',
                   content: act.content,
                   createdAt: nowIso,
                   updatedAt: nowIso,
@@ -10180,7 +10201,7 @@ export default function App() {
               ...(act.sourceUrl ? { sourceUrl: act.sourceUrl } : {}),
               width: 350,
               height: 225,
-              accentColor: '#D6A662',
+              accentColor: '#38bdf8',
               edgeLabel: act.groupTitle || 'Agent Card',
             });
             insertedId = placed.importedNodeId;
@@ -10708,7 +10729,7 @@ export default function App() {
           content: bp.content,
           width: 355,
           height: 240,
-          accentColor: '#D6A662',
+          accentColor: '#38bdf8',
           edgeLabel: bp.groupTitle || 'Agent Note',
         };
         if (bp.targetBoard === 'new') {
@@ -11316,7 +11337,7 @@ export default function App() {
               ].filter(Boolean),
               width: 350,
               height: 260,
-              accentColor: '#E89D3C',
+              accentColor: '#38bdf8',
               edgeLabel: 'VideoRadar Reel',
             });
             importedNodeId = placed.importedNodeId;
@@ -11496,7 +11517,7 @@ export default function App() {
           highlights,
           width: 360,
           height: 300,
-          accentColor: '#D6A662',
+          accentColor: '#38bdf8',
           edgeLabel: 'VideoRadar Reel',
         });
         importedNodeId = placed.importedNodeId;
@@ -12421,7 +12442,7 @@ export default function App() {
           width: cardWidth,
           height: cardHeight,
           zIndex: maxZ + 1,
-          accentColor: '#F59E0B',
+          accentColor: '#38bdf8',
           content: note.content,
           ...(primaryImageUrl ? { thumbnailUrl: primaryImageUrl } : {}),
           ...(cleanTags.length > 0 ? { highlights: cleanTags.slice(0, 6) } : {}),
@@ -12484,7 +12505,7 @@ export default function App() {
         ...(cleanTags.length > 0 ? { highlights: cleanTags.slice(0, 6) } : {}),
         width: 320,
         height: primaryImageUrl ? 268 : 200,
-        accentColor: '#F59E0B',
+        accentColor: '#38bdf8',
         edgeLabel: 'Quick Note',
       });
       createdNodeId = placed.importedNodeId;
@@ -14312,7 +14333,7 @@ export default function App() {
     return (
       <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
         <div className="font-display text-3xl font-bold tracking-[0.03em]">
-          YouTu<span className="text-[#F28C28]">Max</span>
+          YouTu<span className="text-[#38bdf8]">Max</span>
         </div>
         <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
           <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
@@ -14372,7 +14393,7 @@ export default function App() {
       return (
         <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
           <div className="font-display text-3xl font-bold tracking-[0.03em]">
-            YouTu<span className="text-[#F28C28]">Max</span>
+            YouTu<span className="text-[#38bdf8]">Max</span>
           </div>
           <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
             <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
@@ -14435,7 +14456,7 @@ export default function App() {
     return (
       <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
         <div className="font-display text-3xl font-bold tracking-[0.03em]">
-          YouTu<span className="text-[#F28C28]">Max</span>
+          YouTu<span className="text-[#38bdf8]">Max</span>
         </div>
         <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
           <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
@@ -14634,12 +14655,12 @@ export default function App() {
         <div
           role="alert"
           data-testid="rate-limit-banner"
-          className="bg-[#1C140A] border-b border-[#F28C28]/45 px-4 py-2.5 text-xs text-[#FDE3C2]"
+          className="bg-[#191a1f] border-b border-[#38bdf8]/45 px-4 py-2.5 text-xs text-[#7dd3fc]"
         >
           <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <Clock className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
-              <span className="font-mono text-[#F28C28] tabular-nums shrink-0">
+              <Clock className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[#38bdf8] tabular-nums shrink-0">
                 COOLDOWN {rateLimitCountdownSec}s
               </span>
               <span className="truncate">{rateLimitNotice.message}</span>
@@ -14648,7 +14669,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => clearRateLimitNotice()}
-                className="px-2 py-1 text-[11px] font-medium text-[#FDE3C2] hover:text-[#F1F5F6] border border-[#F28C28]/40 rounded cursor-pointer"
+                className="px-2 py-1 text-[11px] font-medium text-[#7dd3fc] hover:text-[#F1F5F6] border border-[#38bdf8]/40 rounded cursor-pointer"
               >
                 Dismiss
               </button>
@@ -14679,11 +14700,11 @@ export default function App() {
         <div
           role="status"
           data-testid="email-verification-credits-banner"
-          className="bg-[#16130D] border-b border-[#F59E0B]/35 px-4 py-2.5 text-xs text-[#F8FAFC]"
+          className="bg-[#191a1f] border-b border-[#38bdf8]/35 px-4 py-2.5 text-xs text-[#F8FAFC]"
         >
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-start sm:items-center gap-2 min-w-0">
-              <MailCheck className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <MailCheck className="w-4 h-4 text-[#38bdf8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
               <span className="leading-snug">
                 {verificationStatusMessage ||
                   emailVerificationGateMessage ||
@@ -14696,7 +14717,7 @@ export default function App() {
                 data-testid="resend-verification-email-btn"
                 disabled={resendVerificationCooldownSec > 0}
                 onClick={handleResendVerification}
-                className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-2 font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-[#FBBF24] rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-2 font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 {resendVerificationCooldownSec > 0
                   ? `Resend in ${resendVerificationCooldownSec}s`
@@ -14707,7 +14728,7 @@ export default function App() {
                 data-testid="refresh-verification-status-btn"
                 disabled={isRefreshingVerification}
                 onClick={handleRefreshVerification}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-2 font-medium text-[#E2EBEE] bg-[#111419] border border-white/[0.14] hover:border-[#F59E0B]/60 rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-2 font-medium text-[#E2EBEE] bg-[#111419] border border-white/[0.14] hover:border-[#38bdf8]/60 rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${isRefreshingVerification ? 'animate-spin' : ''}`}
@@ -15227,7 +15248,7 @@ export default function App() {
             highlights: [payload.categoryTag],
             width: 320,
             height: 220,
-            accentColor: '#E89D3C',
+            accentColor: '#38bdf8',
             edgeLabel: 'Adapted Hook',
           },
         });
@@ -15352,7 +15373,7 @@ export default function App() {
             highlights: ['DM Inbox', concept.productionFormat],
             width: 320,
             height: 260,
-            accentColor: '#E89D3C',
+            accentColor: '#38bdf8',
             edgeLabel: 'DM Concept',
           },
         });
@@ -15883,7 +15904,7 @@ export default function App() {
                       onClick={() => setDiscoverSoundsMode(tab.id)}
                       className={`min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         isActive
-                          ? 'bg-[#F59E0B] text-[#0B0D10]'
+                          ? 'bg-[#38bdf8] text-[#0B0D10]'
                           : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                       }`}
                     >
@@ -15917,6 +15938,16 @@ export default function App() {
         )}
 
         {/* ============================================================
+            01 DISCOVER · SAVED REELS (Explore -> Saved)
+            ============================================================ */}
+        {activeSection === 'discover' && activeSubTabs.discover === 'saved' && (
+          <div key="discover-saved-reels" data-tour="reference-vault" className="animate-view-enter">
+            {discoverTopStrip}
+            {renderSavedVaultView('reels')}
+          </div>
+        )}
+
+        {/* ============================================================
             01 DISCOVER · TRACKED CHANNELS (+ MY CHANNEL PULSE)
             ============================================================ */}
         {activeSection === 'discover' && activeSubTabs.discover === 'tracked' && (
@@ -15934,8 +15965,8 @@ export default function App() {
                 onClick={() => setDiscoverTrackedMode('creators')}
                 className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   discoverTrackedMode === 'creators'
-                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
-                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#38bdf8] font-semibold'
+                    : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 Tracked Channels
@@ -15945,8 +15976,8 @@ export default function App() {
                 onClick={() => setDiscoverTrackedMode('my-channel')}
                 className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   discoverTrackedMode === 'my-channel'
-                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
-                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#38bdf8] font-semibold'
+                    : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 My Channel Pulse
@@ -15954,32 +15985,15 @@ export default function App() {
             </div>
 
             {discoverTrackedMode === 'creators' ? (
-              <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                <ReelsResearchFeedView
-                  initialMode="tracked"
-                  isAiDrawerOpen={mrCopilotOpen}
-                  defaultNicheLabel={defaultNicheLabel}
-                  userId={syncedUid || googleUser?.uid || 'local-user'}
-                  activeProfileId={activeCreatorProfileRecord?.id || 'default'}
-                  activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
-                  activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
-                  secondaryNiches={activeRadarSecondaryNiches}
-                  targetAudience={activeRadarTargetAudience}
-                  nicheSignature={activeRadarNicheSignature}
-                  contentOutputLanguage={activeRadarLanguage}
-                  creatorPersona={activeRadarCreatorPersona}
-                  gearFormat={activeRadarGearFormat}
-                  activeCreatorDna={activeRadarCreatorDna}
-                  initialTunedEnabled={activeRadarTunedEnabled}
-                  onToggleRadarTuned={handleToggleRadarTuned}
-                  onChangeCreatorPersona={handleChangeRadarCreatorPersona}
-                  onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
-                  onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
-                  onSendReelToBoardAgent={handleSendReelToBoardAgent}
-                  onAddReelToBoard={handleAddReelToBoard}
-                  onAdaptInStudio={handleAdaptReelInStudio}
-                />
-              </div>
+              <TrackedChannelsIntelligenceView
+                onAdaptInStudio={handleAdaptReelInStudio}
+                userPulseReels={(igPulseState.latestSnapshot?.recentPosts || []).map((p) => ({
+                  caption: p.caption,
+                  title: p.customTitle || p.aiTopicTitle || p.caption,
+                  hook: p.attachedHookSummary,
+                  views: p.viewCount,
+                }))}
+              />
             ) : (
               <ChannelPerformanceView
                 igPulseState={igPulseState}
@@ -16016,7 +16030,34 @@ export default function App() {
         )}
 
         {/* ============================================================
-            02 VAULT · SAVED REELS
+            02 VAULT / LIBRARY · PROJECTS HISTORY (FIRST SUB-TAB)
+            ============================================================ */}
+        {activeSection === 'vault' && activeSubTabs.vault === 'projects' && (
+          <div key="vault-projects-history" className="animate-view-enter">
+            <LibraryProjectsHistoryView
+              scripts={savedScripts}
+              onOpenProject={(scriptId) => {
+                handleSelectScript(scriptId, true);
+                setShowCreateLaunchpad(false);
+                setStudioScriptsMode('scripts');
+                navigateWorkspace('studio', 'scripts', {
+                  studioScriptsMode: 'scripts',
+                  studioViewMode: 'editor',
+                  studioMobileScreen: 'editor',
+                });
+              }}
+              onCreateNewProject={() => {
+                setShowCreateLaunchpad(true);
+                navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
+              }}
+              onToggleArchiveProject={handleToggleArchiveScript}
+              onDeleteProject={handleDeleteScript}
+            />
+          </div>
+        )}
+
+        {/* ============================================================
+            02 VAULT · SAVED REELS (legacy deep-link preserved)
             ============================================================ */}
         {activeSection === 'vault' && activeSubTabs.vault === 'saved-reels' && (
           <div key="vault-saved-reels" data-tour="reference-vault" className="animate-view-enter">
@@ -16539,9 +16580,9 @@ export default function App() {
                               studioScriptsMode: 'scripts',
                             });
                           }}
-                          className="min-h-[44px] px-3 rounded-xl bg-[#111419] border border-white/[0.1] hover:border-[#E89D3C]/45 text-xs font-semibold text-[#F8FAFC] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+                          className="min-h-[44px] px-3 rounded-xl bg-[#111419] border border-white/[0.1] hover:border-[#38bdf8]/45 text-xs font-semibold text-[#F8FAFC] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
                         >
-                          <ArrowLeft className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                          <ArrowLeft className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
                           <span>Back to Script</span>
                         </button>
                         <button
@@ -16554,7 +16595,7 @@ export default function App() {
                           className="flex-1 min-w-0 min-h-[44px] inline-flex items-center justify-between gap-2 px-3 rounded-xl bg-[#111419] border border-white/[0.1] text-left cursor-pointer"
                         >
                           <span className="inline-flex items-center gap-2 min-w-0">
-                            <Clapperboard className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                            <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" />
                             <span className="text-xs font-medium text-[#F8FAFC] truncate">
                               Storyboard · {pickedScript?.title || 'Select Script'}
                             </span>
@@ -16589,7 +16630,7 @@ export default function App() {
                                       }}
                                       className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                                         isSelected
-                                          ? 'bg-[#E89D3C]/15 border-[#E89D3C]/60 text-[#F8FAFC]'
+                                          ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 text-[#F8FAFC]'
                                           : 'bg-[#10141A] border-white/[0.08] text-[#D4D4D8]'
                                       }`}
                                     >
@@ -16602,7 +16643,7 @@ export default function App() {
                                         </span>
                                       </span>
                                       {isSelected && (
-                                        <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#E89D3C]/20 text-[#FBBF24] shrink-0">
+                                        <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#38bdf8]/20 text-[#7dd3fc] shrink-0">
                                           Active
                                         </span>
                                       )}
@@ -16620,7 +16661,7 @@ export default function App() {
                                       handleOpenStoryboardForScript(pickedScript);
                                       setMobileStoryboardPickerOpen(false);
                                     }}
-                                    className="w-full min-h-[48px] px-4 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                                    className="w-full min-h-[48px] px-4 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                                   >
                                     <Clapperboard className="w-4 h-4" />
                                     <span>Open Script Board</span>
@@ -16636,7 +16677,7 @@ export default function App() {
                                   }}
                                   className="w-full min-h-[48px] px-4 rounded-xl bg-[#13181E] border border-white/[0.12] text-[#F3F5F7] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                  <Plus className="w-4 h-4 text-[#E89D3C]" />
+                                  <Plus className="w-4 h-4 text-[#38bdf8]" />
                                   <span>Create Script in Studio</span>
                                 </button>
                               </div>
@@ -16654,7 +16695,7 @@ export default function App() {
                                   setStudioScriptsMode('scripts');
                                   handleSelectWorkspaceSubTab('studio', 'scripts');
                                 }}
-                                className="w-full min-h-[48px] px-4 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                                className="w-full min-h-[48px] px-4 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                               >
                                 <Plus className="w-4 h-4" />
                                 <span>Create Script in Studio</span>
@@ -16670,7 +16711,7 @@ export default function App() {
                         className="hidden md:flex items-center justify-between gap-3 max-w-6xl w-full mx-auto px-4 sm:px-6 py-2.5 shrink-0"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.1em] text-amber-400 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.1em] text-sky-400 whitespace-nowrap shrink-0">
                             <Clapperboard className="w-3.5 h-3.5 shrink-0" />
                             <span>Script Source</span>
                           </span>
@@ -16704,7 +16745,7 @@ export default function App() {
                                   type="button"
                                   data-testid="storyboard-load-script-btn"
                                   onClick={() => handleOpenStoryboardForScript(pickedScript)}
-                                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                                 >
                                   <span>Open Script Board</span>
                                 </button>
@@ -16725,7 +16766,7 @@ export default function App() {
                               setStudioScriptsMode('scripts');
                               handleSelectWorkspaceSubTab('studio', 'scripts');
                             }}
-                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors shrink-0"
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors shrink-0"
                           >
                             <span>Create Script in Studio &rarr;</span>
                           </button>
@@ -16802,6 +16843,9 @@ export default function App() {
                 onDismissPostAdaptToast={() => setPostAdaptStudioToast(null)}
                 autoSelectShelfForScriptId={autoSelectShelfScriptId}
                 openNewProjectNonce={studioNewProjectNonce}
+                showCreateLaunchpad={showCreateLaunchpad}
+                onDismissCreateLaunchpad={() => setShowCreateLaunchpad(false)}
+                onOpenLibraryProjects={() => navigateWorkspace('vault', 'projects')}
                 onDeleteScript={handleDeleteScript}
                 onQuickGenerateScript={handleQuickGenerateScript}
                 onOpenGoogleDocsExport={(scriptId) => {
@@ -16918,7 +16962,7 @@ export default function App() {
             <Suspense
               fallback={
                 <div className="min-h-[320px] flex items-center justify-center gap-2.5 text-xs font-mono text-[#94A3B8]">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
                   <span>Loading Video Editor Studio...</span>
                 </div>
               }
@@ -17095,7 +17139,7 @@ export default function App() {
                     content: payload.content,
                     width: 340,
                     height: 220,
-                    accentColor: '#D6A662',
+                    accentColor: '#38bdf8',
                   },
                 });
               }}
@@ -17128,7 +17172,7 @@ export default function App() {
                 }}
                 className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   planSubView === 'weekly'
-                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
+                    ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -17144,7 +17188,7 @@ export default function App() {
                 }}
                 className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   planSubView === 'shoot-board'
-                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
+                    ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -17160,7 +17204,7 @@ export default function App() {
                 }}
                 className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   planSubView === 'results'
-                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
+                    ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -17176,7 +17220,7 @@ export default function App() {
                 }}
                 className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   planSubView === 'timeline'
-                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
+                    ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -18023,7 +18067,7 @@ export default function App() {
             >
               <div className="px-4 py-3 border-b border-[#222B35] flex items-center justify-between">
                 <span className="inline-flex items-center gap-2 font-label text-[12px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-                  <Keyboard className="w-4 h-4 text-[#E89D3C]" />
+                  <Keyboard className="w-4 h-4 text-[#38bdf8]" />
                   KEYBOARD SHORTCUTS
                 </span>
                 <button
@@ -18115,7 +18159,7 @@ export default function App() {
           aria-live="polite"
           className={`fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-5 right-5 ${LAYER_CLASS.TOAST_TOOLTIP} max-w-sm flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#222B35] bg-[#13181E]/95 text-[#F3F5F7] text-xs font-medium shadow-[0_16px_48px_rgba(0,0,0,0.72)] backdrop-blur-md`}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0" />
           <span>{boardImportToast}</span>
         </div>
       )}
@@ -18137,10 +18181,10 @@ export default function App() {
           data-testid="pipeline-added-toast"
           role="status"
           aria-live="polite"
-          className={`fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-6 left-4 right-4 sm:left-auto sm:right-6 ${LAYER_CLASS.TOAST_TOOLTIP} sm:max-w-sm rounded-xl border border-amber-500/35 bg-[#111419]/96 text-[#F8FAFC] px-3.5 py-3 shadow-[0_16px_48px_rgba(0,0,0,0.7)] backdrop-blur-md flex items-center justify-between gap-3`}
+          className={`fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-6 left-4 right-4 sm:left-auto sm:right-6 ${LAYER_CLASS.TOAST_TOOLTIP} sm:max-w-sm rounded-xl border border-sky-500/35 bg-[#111419]/96 text-[#F8FAFC] px-3.5 py-3 shadow-[0_16px_48px_rgba(0,0,0,0.7)] backdrop-blur-md flex items-center justify-between gap-3`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#F8FAFC] truncate">
                 {pipelineToast.title}
@@ -18160,7 +18204,7 @@ export default function App() {
                 setPipelineMode('shoot-board');
                 handleSelectWorkspaceSection('pipeline');
               }}
-              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[11px] font-semibold text-[#0B0D10] whitespace-nowrap cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[11px] font-semibold text-[#0B0D10] whitespace-nowrap cursor-pointer transition-colors"
             >
               <span>View in Pipeline</span>
               <ArrowRight className="w-3 h-3" />

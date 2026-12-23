@@ -204,23 +204,20 @@ function drawCoverImageInSlot(
 function drawStudioEmptySlot(
   ctx: CanvasRenderingContext2D,
   slot: CanvasSlotRect,
-  accentColor: string,
+  _accentColor: string,
   width: number
 ): void {
   ctx.save();
   drawRoundedRectPath(ctx, slot.x, slot.y, slot.width, slot.height, slot.radius);
   ctx.clip();
 
-  const grad = ctx.createLinearGradient(slot.x, slot.y, slot.x + slot.width, slot.y + slot.height);
-  grad.addColorStop(0, '#121820');
-  grad.addColorStop(0.55, '#0D1218');
-  grad.addColorStop(1, '#161D26');
-  ctx.fillStyle = grad;
+  // Clean matte obsidian background (zero warm ambient glow)
+  ctx.fillStyle = '#0d0e12';
   ctx.fillRect(slot.x, slot.y, slot.width, slot.height);
 
   // Subtle architectural grid lines
   const step = Math.max(48, Math.round(width * 0.08));
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = Math.max(1, width / 1080);
   for (let gx = slot.x + step; gx < slot.x + slot.width; gx += step) {
     ctx.beginPath();
@@ -235,25 +232,11 @@ function drawStudioEmptySlot(
     ctx.stroke();
   }
 
-  // Subtle ambient rim glow
-  const glow = ctx.createRadialGradient(
-    slot.x + slot.width * 0.5,
-    slot.y + slot.height * 0.36,
-    slot.width * 0.04,
-    slot.x + slot.width * 0.5,
-    slot.y + slot.height * 0.36,
-    slot.width * 0.65
-  );
-  glow.addColorStop(0, hexToRgba(accentColor, 0.14));
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(slot.x, slot.y, slot.width, slot.height);
-
   ctx.restore();
 }
 
 export function hexToRgba(hex: string, alpha: number): string {
-  const clean = (hex || '#E89D3C').replace('#', '').trim();
+  const clean = (hex || '#38BDF8').replace('#', '').trim();
   const clampedAlpha = Math.max(0, Math.min(1, alpha));
   if (clean.length === 3) {
     const r = parseInt(clean[0] + clean[0], 16);
@@ -269,7 +252,7 @@ export function hexToRgba(hex: string, alpha: number): string {
       return `rgba(${r}, ${g}, ${b}, ${clampedAlpha.toFixed(3)})`;
     }
   }
-  return `rgba(232, 157, 60, ${clampedAlpha.toFixed(3)})`;
+  return `rgba(56, 189, 248, ${clampedAlpha.toFixed(3)})`;
 }
 
 // Cached deterministic film grain tile so preview stays silky-smooth at 60fps
@@ -646,7 +629,7 @@ function renderGraphicOverlay(
       // Accent dot + kicker
       const leftX = -boxW / 2 + 34 * s * scale;
       const topY = -boxH / 2 + 40 * s * scale;
-      ctx.fillStyle = layer.secondaryColor || '#E89D3C';
+      ctx.fillStyle = layer.secondaryColor || '#38bdf8';
       ctx.beginPath();
       ctx.arc(leftX, topY, 7 * s * scale, 0, Math.PI * 2);
       ctx.fill();
@@ -933,7 +916,7 @@ function renderTextLayer(
 
   if (layer.pillBackground) {
     drawRoundedRectPath(ctx, cx - boxW / 2, cy - boxH / 2, boxW, boxH, Math.min(boxH / 2, 18 * s));
-    ctx.fillStyle = layer.pillColor || '#E89D3C';
+    ctx.fillStyle = layer.pillColor || '#38bdf8';
     ctx.fill();
   }
 
@@ -1050,7 +1033,7 @@ export function renderSlideToCanvas(
   const slots = computeLayoutSlotRects(slide.layoutMode, width, height);
   const filterStr = options.compareOriginal ? 'none' : buildCanvasFilterString(slide.grade);
   const accentFallback =
-    slide.texts.find((t) => t.role === 'tag')?.color || '#E89D3C';
+    slide.texts.find((t) => t.role === 'tag')?.color || '#38bdf8';
 
   for (const slot of slots) {
     const photoMeta = slide.photos[slot.slotIndex];
@@ -1096,7 +1079,7 @@ export function renderSlideToCanvas(
     if (activeBox) {
       const s = width / 1080;
       ctx.save();
-      ctx.strokeStyle = 'rgba(232, 157, 60, 0.9)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
       ctx.lineWidth = Math.max(1.5, 2.2 * s);
       ctx.setLineDash([8 * s, 6 * s]);
       ctx.strokeRect(
@@ -1113,7 +1096,7 @@ export function renderSlideToCanvas(
   if (options.snapGuides?.verticalCenter || options.snapGuides?.horizontalCenter) {
     const s = width / 1080;
     ctx.save();
-    ctx.strokeStyle = 'rgba(232, 157, 60, 0.85)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
     ctx.lineWidth = Math.max(1, 2 * s);
     if (options.snapGuides.verticalCenter) {
       ctx.beginPath();

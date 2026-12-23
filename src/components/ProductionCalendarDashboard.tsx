@@ -397,7 +397,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                   ? 'text-[#34D399]'
                   : item.pacingStatus === 'long'
                     ? 'text-[#F87171]'
-                    : 'text-[#FBBF24]';
+                    : 'text-[#7dd3fc]';
               return (
                 <button
                   key={item.id}

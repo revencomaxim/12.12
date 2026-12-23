@@ -177,8 +177,8 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
               style={{
-                backgroundColor: 'var(--ab-accent-soft, rgba(242,140,40,0.16))',
-                color: 'var(--ab-accent, #F28C28)',
+                backgroundColor: 'var(--ab-accent-soft, rgba(139, 92, 246,0.16))',
+                color: 'var(--ab-accent, #8b5cf6)',
               }}
             >
               <GraduationCap className="w-5 h-5" />
@@ -188,7 +188,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                 <h2 className="text-base font-bold truncate">
                   AI Specialist Skill Trainer &amp; Deep Research Lab
                 </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-400">
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border border-violet-500/40 bg-violet-500/10 text-violet-400">
                   Live Web Grounded
                 </span>
               </div>
@@ -218,7 +218,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             style={{ borderColor: 'var(--ab-border, #222633)' }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <span className="text-xs font-mono uppercase tracking-wider text-violet-400 flex items-center gap-1.5">
                 <Wand2 className="w-3.5 h-3.5" />
                 1. Define Today&apos;s Specialist Skill
               </span>
@@ -227,7 +227,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                   type="button"
                   onClick={() => setScope('today')}
                   className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                    scope === 'today' ? 'bg-amber-500 text-slate-950' : 'text-[var(--ab-muted)]'
+                    scope === 'today' ? 'bg-[#ffffff] text-slate-950' : 'text-[var(--ab-muted)]'
                   }`}
                 >
                   Today&apos;s Skill
@@ -236,7 +236,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                   type="button"
                   onClick={() => setScope('always')}
                   className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                    scope === 'always' ? 'bg-amber-500 text-slate-950' : 'text-[var(--ab-muted)]'
+                    scope === 'always' ? 'bg-[#ffffff] text-slate-950' : 'text-[var(--ab-muted)]'
                   }`}
                 >
                   Permanent Skill
@@ -256,7 +256,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                     type="button"
                     data-testid={`skill-preset-${preset.id}`}
                     onClick={() => handleApplyStarter(preset)}
-                    className="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors hover:border-amber-400 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors hover:border-violet-400 cursor-pointer"
                     style={{
                       borderColor: 'var(--ab-border, #222633)',
                       backgroundColor: 'var(--ab-surface-elevated, #151923)',
@@ -277,7 +277,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                 value={skillName}
                 onChange={(e) => setSkillName(e.target.value)}
                 placeholder="e.g. Cinematic Voice Storyteller"
-                className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none focus:border-amber-400"
+                className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none focus:border-violet-400"
                 style={{
                   borderColor: 'var(--ab-border, #222633)',
                   backgroundColor: 'var(--ab-surface-subtle, #0D1016)',
@@ -295,7 +295,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
                 placeholder='e.g. "Your today&apos;s skill is to be a professional storyteller combining cinematic scenes, vocal pacing, J-cuts, and psychological hooks so we can build something crazy..."'
-                className="w-full rounded-xl border px-3 py-2.5 text-xs leading-relaxed focus:outline-none focus:border-amber-400 resize-none"
+                className="w-full rounded-xl border px-3 py-2.5 text-xs leading-relaxed focus:outline-none focus:border-violet-400 resize-none"
                 style={{
                   borderColor: 'var(--ab-border, #222633)',
                   backgroundColor: 'var(--ab-surface-subtle, #0D1016)',
@@ -311,7 +311,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                 value={referenceUrlsText}
                 onChange={(e) => setReferenceUrlsText(e.target.value)}
                 placeholder="Paste any https:// links separated by spaces or commas..."
-                className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none focus:border-amber-400"
+                className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none focus:border-violet-400"
                 style={{
                   borderColor: 'var(--ab-border, #222633)',
                   backgroundColor: 'var(--ab-surface-subtle, #0D1016)',
@@ -333,7 +333,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
               data-testid="skill-trainer-submit-btn"
               disabled={isResearching || !brief.trim()}
               className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 cursor-pointer"
-              style={{ backgroundColor: 'var(--ab-accent, #F28C28)' }}
+              style={{ backgroundColor: 'var(--ab-accent, #8b5cf6)' }}
             >
               {isResearching ? (
                 <>
@@ -361,7 +361,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectSkill(null)}
-                    className="text-[11px] text-amber-400 hover:underline cursor-pointer"
+                    className="text-[11px] text-violet-400 hover:underline cursor-pointer"
                   >
                     Deactivate Skill
                   </button>
@@ -391,7 +391,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                         key={sk.id}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs transition-colors ${
                           isSelected
-                            ? 'border-amber-400 bg-amber-500/15 text-amber-300 font-semibold'
+                            ? 'border-violet-400 bg-violet-500/15 text-violet-300 font-semibold'
                             : 'border-[var(--ab-border)] bg-[var(--ab-surface-elevated)] text-[var(--ab-text)]'
                         }`}
                       >
@@ -406,11 +406,11 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                           {isSelected ? (
                             <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                           ) : (
-                            <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <Flame className="w-3.5 h-3.5 text-violet-400 shrink-0" />
                           )}
                           <span className="truncate max-w-[170px]">{sk.name}</span>
                           {sk.scope === 'today' && (
-                            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">
                               Today
                             </span>
                           )}
@@ -446,7 +446,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                 <div className="flex items-start justify-between gap-2 border-b pb-2.5" style={{ borderColor: 'var(--ab-border, #222633)' }}>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-amber-400">{inspectedSkill.name}</h3>
+                      <h3 className="text-sm font-bold text-violet-400">{inspectedSkill.name}</h3>
                       <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
                         {inspectedSkill.id === activeSkillId ? 'Active in AI' : 'Trained'}
                       </span>
@@ -461,7 +461,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectSkill(inspectedSkill.id)}
-                      className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[#ffffff] text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer"
                     >
                       Activate Skill
                     </button>
@@ -470,7 +470,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
 
                 {inspectedSkill.researchSummary && (
                   <div>
-                    <div className="text-[10px] font-mono uppercase text-amber-400 mb-1">
+                    <div className="text-[10px] font-mono uppercase text-violet-400 mb-1">
                       Researched Mastery Doctrine
                     </div>
                     <p className="text-[11px] leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--ab-text, #E2E8F0)' }}>
@@ -487,7 +487,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                     <ul className="space-y-1 text-[11px]">
                       {inspectedSkill.corePrinciples.map((p, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
-                          <span className="text-amber-400 font-bold">{idx + 1}.</span>
+                          <span className="text-violet-400 font-bold">{idx + 1}.</span>
                           <span>{p}</span>
                         </li>
                       ))}
@@ -510,7 +510,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                             backgroundColor: 'var(--ab-surface, #11141B)',
                           }}
                         >
-                          <div className="font-semibold text-amber-300 text-[11px]">{fw.title}</div>
+                          <div className="font-semibold text-violet-300 text-[11px]">{fw.title}</div>
                           <div className="text-[11px] mt-0.5" style={{ color: 'var(--ab-muted, #94A3B8)' }}>
                             {fw.steps.join(' → ')}
                           </div>
@@ -554,7 +554,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                           href={cit.uri}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] hover:border-amber-400"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] hover:border-violet-400"
                           style={{
                             borderColor: 'var(--ab-border, #222633)',
                             color: 'var(--ab-muted, #94A3B8)',

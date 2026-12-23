@@ -298,10 +298,10 @@ export const LIGHTING_PRESETS: LightingPresetDefinition[] = [
 export function kelvinToColorHex(kelvin: number): string {
   const k = Math.max(2200, Math.min(7500, kelvin));
   if (k <= 3200) {
-    return '#F28C28'; // Warm tungsten / practical amber
+    return '#38bdf8'; // Warm tungsten / practical amber
   }
   if (k <= 4200) {
-    return '#FBBF24'; // Warm-neutral halogen
+    return '#7dd3fc'; // Warm-neutral halogen
   }
   if (k <= 5400) {
     return '#E2EBEE'; // Neutral crisp daylight key
@@ -607,7 +607,7 @@ export function createStoryboardFromScript(
     actionNote: frame.visualCue,
     onScreenText: frame.onScreenText,
     cueType: idx === 0 ? 'shot' : /\bb-?roll\b/i.test(frame.visualCue) ? 'broll' : 'shot',
-    color: idx === 0 ? '#F28C28' : '#2BB3C0',
+    color: idx === 0 ? '#38bdf8' : '#2BB3C0',
     frameId: frame.id,
   }));
 
@@ -628,7 +628,7 @@ export function createStoryboardFromScript(
       height: 218,
       title: 'B-Roll & Hook Shot List',
       body: script.studioSetup?.bRollNeeded || frames[0]?.visualCue || 'Capture opening visual proof first.',
-      accentColor: '#F28C28',
+      accentColor: '#38bdf8',
       linkedSecond: frames[0]?.startSec ?? 0,
       zIndex: 1,
       lane: 'hook',
@@ -1038,7 +1038,7 @@ export function syncScriptChangesToStoryboard(
     actionNote: frame.visualCue,
     onScreenText: frame.onScreenText,
     cueType: idx === 0 ? 'shot' : /\bb-?roll\b/i.test(frame.visualCue) ? 'broll' : 'shot',
-    color: idx === 0 ? '#F28C28' : '#2BB3C0',
+    color: idx === 0 ? '#38bdf8' : '#2BB3C0',
     frameId: frame.id,
   }));
 
@@ -1133,7 +1133,7 @@ export function createBlankProductionBoard(
         height: 214,
         title: '01. Visual Hook Idea',
         body: 'Drag cards anywhere on the frame, link arrows from ports, or open Shots in the top bar for your 9:16 sequence.',
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         linkedSecond: 0,
         zIndex: 1,
         lane: 'hook',
@@ -1184,7 +1184,7 @@ export function createBlankProductionBoard(
       actionNote: f.visualCue,
       onScreenText: f.onScreenText,
       cueType: 'shot',
-      color: idx === 0 ? '#F28C28' : '#2BB3C0',
+      color: idx === 0 ? '#38bdf8' : '#2BB3C0',
       frameId: f.id,
     })),
     createdAt: nowIso,
@@ -1366,7 +1366,7 @@ export function sanitizeProductionBoardForSync(board: ProductionBoard): Producti
       height: Math.max(100, Math.min(640, Math.round(item.height || 160))),
       title: (item.title || '').slice(0, 160),
       body: (item.body || '').slice(0, 2000),
-      accentColor: (item.accentColor || '#F28C28').slice(0, 24),
+      accentColor: (item.accentColor || '#38bdf8').slice(0, 24),
       ...(typeof item.imageDataUrl === 'string' && item.imageDataUrl.startsWith('data:image/')
         ? { imageDataUrl: item.imageDataUrl.slice(0, 180_000) }
         : {}),
@@ -1416,7 +1416,7 @@ export function sanitizeProductionBoardForSync(board: ProductionBoard): Producti
     drawings: (board.drawings || []).slice(0, 160).map((stroke, idx) => ({
       id: (stroke.id || `stroke-${idx}`).slice(0, 120),
       tool: stroke.tool || 'pen',
-      color: (stroke.color || '#F28C28').slice(0, 24),
+      color: (stroke.color || '#38bdf8').slice(0, 24),
       strokeWidth: Math.max(1, Math.min(24, Math.round(stroke.strokeWidth || 3))),
       points: simplifyStrokePoints(stroke.points || [], 4, 96),
       ...(typeof stroke.text === 'string' && stroke.text.trim()
@@ -1490,7 +1490,7 @@ export function createCanvasCardsFromFrames(
   const accentForLane = (lane: CanvasBoardItem['lane']): string => {
     switch (lane) {
       case 'hook':
-        return '#F28C28';
+        return '#38bdf8';
       case 'setup':
         return '#2BB3C0';
       case 'payoff':

@@ -38,7 +38,7 @@ const GuideContentBody: React.FC<{
       {/* Page Summary */}
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#E89D3C]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#38bdf8]">
             <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>How this page works</span>
           </div>
@@ -64,7 +64,7 @@ const GuideContentBody: React.FC<{
             key={tip.label}
             className="flex items-start gap-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2.5"
           >
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E89D3C]/15 border border-[#E89D3C]/35 font-mono text-[10px] font-bold text-[#F5B153] tabular-nums">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-[10px] font-bold text-[#38bdf8] tabular-nums">
               {index + 1}
             </span>
             <div className="min-w-0">
@@ -78,9 +78,9 @@ const GuideContentBody: React.FC<{
       </div>
 
       {/* Pro Tip */}
-      <div className="flex items-start gap-2 rounded-xl bg-[#E89D3C]/[0.07] border border-[#E89D3C]/20 px-3 py-2">
-        <Lightbulb className="w-3.5 h-3.5 text-[#E89D3C] shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="text-[11.5px] text-[#E4E4E7] leading-snug">{guide.proTip}</p>
+      <div className="flex items-start gap-2 rounded-xl bg-[#191a1f] border border-white/[0.09] px-3 py-2">
+        <Lightbulb className="w-3.5 h-3.5 text-[#a78bfa] shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-[11.5px] text-[#d0d6e0] leading-snug">{guide.proTip}</p>
       </div>
 
       {/* Primary Guided Tour CTA */}
@@ -94,7 +94,7 @@ const GuideContentBody: React.FC<{
           }}
           className={`w-full inline-flex items-center justify-center gap-2 ${
             mobileLayout ? 'min-h-[44px]' : 'h-10'
-          } px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer`}
+          } px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer`}
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
           <span>{tourCompleted ? 'Replay 6-Step App Tour' : 'Start 6-Step Guided Tour'}</span>
@@ -114,19 +114,19 @@ const GuideContentBody: React.FC<{
           }`}
         >
           <div className="min-w-0">
-            <div className="text-xs font-medium text-[#F8FAFC]">Quick Tool Hints</div>
-            <div className="text-[11px] text-[#8D99A6]">
+            <div className="text-xs font-medium text-[#f7f8f8]">Quick Tool Hints</div>
+            <div className="text-[11px] text-[#8a8f98]">
               Show short tooltips when hovering top controls
             </div>
           </div>
           <span
             aria-hidden="true"
             className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-              toolHintsEnabled ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
+              toolHintsEnabled ? 'bg-[#22c55e]' : 'bg-[#2a2c34]'
             }`}
           >
             <span
-              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#0B0E11] transition-transform ${
+              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#08090a] transition-transform ${
                 toolHintsEnabled ? 'translate-x-[18px]' : 'translate-x-[3px]'
               }`}
             />
@@ -239,8 +239,8 @@ export const ToolHintWrapper: React.FC<ToolHintWrapperProps> = ({
           align === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2'
         }`}
       >
-        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#F8FAFC]">
-          <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#f7f8f8]">
+          <Sparkles className="w-3 h-3 text-[#a78bfa] shrink-0" aria-hidden="true" />
           <span className="truncate">{label}</span>
         </div>
         <p className="text-[11px] text-[#94A3B8] leading-snug mt-0.5">{hint}</p>

@@ -272,7 +272,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                 onClick={() => setActiveTab('add')}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer ${
                   activeTab === 'add'
-                    ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
               >
@@ -333,7 +333,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                       key={ref.id}
                       className={`flex flex-col justify-between bg-[#0E151B] border rounded-lg overflow-hidden transition-colors ${
                         isFontSelected || isVisualSelected
-                          ? 'border-[#F28C28]/70'
+                          ? 'border-[#38bdf8]/70'
                           : 'border-[#1E2E37] hover:border-[#2C424E]'
                       }`}
                     >
@@ -439,8 +439,8 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                             }}
                             className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded border transition-colors cursor-pointer ${
                               isFontSelected && isVisualSelected
-                                ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28]'
-                                : 'bg-[#121D24] text-[#F1F5F6] border-[#24353F] hover:border-[#F28C28]'
+                                ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8]'
+                                : 'bg-[#121D24] text-[#F1F5F6] border-[#24353F] hover:border-[#38bdf8]'
                             }`}
                           >
                             {isFontSelected && isVisualSelected ? (
@@ -507,7 +507,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                       onClick={() => setNewRole(opt.id)}
                       className={`p-3 text-left rounded-md border transition-colors cursor-pointer ${
                         newRole === opt.id
-                          ? 'bg-[#122028] border-[#F28C28]'
+                          ? 'bg-[#122028] border-[#38bdf8]'
                           : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2C424E]'
                       }`}
                     >
@@ -597,7 +597,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                     onClick={() => fileInputRef.current?.click()}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] rounded-md cursor-pointer"
                   >
-                    <ImagePlus className="w-3.5 h-3.5 text-[#F28C28]" />
+                    <ImagePlus className="w-3.5 h-3.5 text-[#38bdf8]" />
                     Upload Screenshots ({screenshots.length}/4)
                   </button>
                   {screenshots.length > 0 && (
@@ -643,7 +643,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Example: Big condensed uppercase Oswald hook in white + warm amber #F4A261 Caveat script accent word + soft bottom fade over portrait or product visuals..."
+                  placeholder="Example: Big condensed uppercase Oswald hook in white + warm amber #38bdf8 Caveat script accent word + soft bottom fade over portrait or product visuals..."
                   className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
@@ -658,7 +658,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                 <button
                   type="submit"
                   disabled={isAnalyzing}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isAnalyzing ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

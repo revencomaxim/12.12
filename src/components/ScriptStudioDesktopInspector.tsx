@@ -271,7 +271,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                 {brief.referenceBlueprint && (
                   <div className="rounded-lg bg-[#0D1418] border border-white/[0.07] p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
-                      <span className="font-semibold text-[#F28C28]">
+                      <span className="font-semibold text-[#38bdf8]">
                         {brief.referenceReel?.creatorHandle
                           ? `Structure from @${brief.referenceReel.creatorHandle.replace(/^@+/, '')}`
                           : 'Reference Blueprint'}
@@ -316,7 +316,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                 <button
                   type="button"
                   onClick={onOpenBriefModal}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Open Guided Brief</span>
@@ -369,7 +369,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                       onClick={() => onFieldChange('targetLength', `~${sec} seconds`)}
                       className={`px-2 py-0.5 text-[11px] font-mono tabular-nums rounded border cursor-pointer transition-colors ${
                         scriptTargetSeconds === sec
-                          ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                          ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                           : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.08] hover:border-[#2BB3C0]'
                       }`}
                     >
@@ -567,7 +567,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                     type="button"
                     disabled={isGeneratingHooks}
                     onClick={() => void onGenerateTextHooks()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     {isGeneratingHooks ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -626,12 +626,12 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                           }}
                           className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1 ${
                             isActive
-                              ? 'bg-[#13222B] border-[#F28C28]/70'
+                              ? 'bg-[#13222B] border-[#38bdf8]/70'
                               : 'bg-[#0D1418] border-white/[0.08] hover:border-[#2BB3C0]/60'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-                            <span className={isActive ? 'text-[#F28C28] font-semibold' : 'text-[#2BB3C0]'}>
+                            <span className={isActive ? 'text-[#38bdf8] font-semibold' : 'text-[#2BB3C0]'}>
                               {hook.label}
                               {isActive ? ' · Active in Beat 01' : ''}
                             </span>
@@ -711,7 +711,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                       captionCharCount > 2200
                         ? 'text-[#FCA5A5]'
                         : captionCharCount > 1800
-                          ? 'text-[#FBBF24]'
+                          ? 'text-[#7dd3fc]'
                           : 'text-[#7D939E]'
                     }`}
                   >
@@ -723,7 +723,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   data-testid="inspector-copy-for-ig-btn"
                   onClick={() => void onCopyCaption()}
                   disabled={!script.caption?.trim()}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-lg cursor-pointer transition-colors disabled:opacity-45 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg cursor-pointer transition-colors disabled:opacity-45 whitespace-nowrap shrink-0"
                 >
                   {copiedCaption ? (
                     <>

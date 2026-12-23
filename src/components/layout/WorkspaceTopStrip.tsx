@@ -138,7 +138,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               step.completed
                 ? 'bg-emerald-500/[0.07] border-emerald-500/25 hover:border-emerald-500/45'
                 : step.isCurrent
-                  ? 'bg-amber-500/[0.1] border-amber-500/40 hover:bg-amber-500/[0.16]'
+                  ? 'bg-sky-500/[0.1] border-sky-500/40 hover:bg-sky-500/[0.16]'
                   : 'bg-[#0B0D10] border-white/[0.07] hover:border-white/[0.16]'
             }`}
           >
@@ -148,7 +148,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   step.completed
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                     : step.isCurrent
-                      ? 'bg-[#F59E0B] text-[#0B0D10]'
+                      ? 'bg-[#38bdf8] text-[#0B0D10]'
                       : 'bg-white/[0.06] text-[#A1A1AA] border border-white/[0.1]'
                 }`}
               >
@@ -177,7 +177,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 step.completed
                   ? 'text-emerald-300 bg-emerald-500/10'
                   : step.isCurrent
-                    ? 'text-[#0B0D10] bg-[#F59E0B]'
+                    ? 'text-[#0B0D10] bg-[#38bdf8]'
                     : 'text-[#A1A1AA] bg-white/[0.05]'
               }`}
             >
@@ -202,7 +202,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-amber-400 shrink-0 cursor-pointer hover:text-amber-300 transition-colors"
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-sky-400 shrink-0 cursor-pointer hover:text-sky-300 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>FIRST VIDEO</span>
@@ -219,13 +219,13 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs whitespace-nowrap transition-colors cursor-pointer ${
                     checklist.dnaMapped
                       ? 'text-emerald-300 bg-emerald-500/10 border border-emerald-500/25'
-                      : 'text-[#F8FAFC] bg-amber-500/12 border border-amber-500/35 font-medium'
+                      : 'text-[#F8FAFC] bg-sky-500/12 border border-sky-500/35 font-medium'
                   }`}
                 >
                   {checklist.dnaMapped ? (
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   ) : (
-                    <span className="font-mono text-[11px] text-amber-400">1.</span>
+                    <span className="font-mono text-[11px] text-sky-400">1.</span>
                   )}
                   <span>Creator DNA Mapped</span>
                 </button>
@@ -243,7 +243,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                     checklist.pinnedReel
                       ? 'text-emerald-300 bg-emerald-500/10 border border-emerald-500/25'
                       : checklist.dnaMapped
-                        ? 'text-amber-300 bg-amber-500/12 border border-amber-500/40 font-semibold hover:bg-amber-500/20'
+                        ? 'text-sky-300 bg-sky-500/12 border border-sky-500/40 font-semibold hover:bg-sky-500/20'
                         : 'text-[#A1A1AA] border border-white/[0.06] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -268,7 +268,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                     checklist.draftedScript
                       ? 'text-emerald-300 bg-emerald-500/10 border border-emerald-500/25'
                       : checklist.pinnedReel
-                        ? 'text-amber-300 bg-amber-500/12 border border-amber-500/40 font-semibold hover:bg-amber-500/20'
+                        ? 'text-sky-300 bg-sky-500/12 border border-sky-500/40 font-semibold hover:bg-sky-500/20'
                         : 'text-[#A1A1AA] border border-white/[0.06] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -315,7 +315,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               >
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
-                    expanded ? 'rotate-180 text-amber-400' : ''
+                    expanded ? 'rotate-180 text-sky-400' : ''
                   }`}
                 />
               </button>
@@ -341,7 +341,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               aria-expanded={expanded}
               className="flex items-center gap-1.5 min-w-0 cursor-pointer text-left"
             >
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-amber-400 whitespace-nowrap shrink-0">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-sky-400 whitespace-nowrap shrink-0">
                 FIRST VIDEO
               </span>
               <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E4E4E7] shrink-0">
@@ -349,7 +349,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               </span>
               <div className="hidden min-[400px]:block h-1.5 w-10 rounded-full bg-white/[0.08] overflow-hidden shrink-0">
                 <div
-                  className="h-full rounded-full bg-[#F59E0B] transition-[width] duration-300"
+                  className="h-full rounded-full bg-[#38bdf8] transition-[width] duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -360,7 +360,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 type="button"
                 data-testid="mobile-first-video-next-step-btn"
                 onClick={nextStep.onClick}
-                className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-lg bg-amber-500/15 border border-amber-500/35 text-[11px] font-semibold text-amber-300 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-lg bg-sky-500/15 border border-sky-500/35 text-[11px] font-semibold text-sky-300 whitespace-nowrap cursor-pointer"
               >
                 <span>{nextStep.actionLabel}</span>
                 <ArrowRight className="w-3 h-3 shrink-0" />
@@ -372,11 +372,11 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
                 aria-label={expanded ? 'Collapse First Video checklist' : 'Expand First Video checklist'}
-                className="flex items-center justify-center min-w-[32px] min-h-[32px] rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#D4D4D8] hover:text-amber-300 cursor-pointer shrink-0 transition-colors"
+                className="flex items-center justify-center min-w-[32px] min-h-[32px] rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#D4D4D8] hover:text-sky-300 cursor-pointer shrink-0 transition-colors"
               >
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
-                    expanded ? 'rotate-180 text-amber-400' : ''
+                    expanded ? 'rotate-180 text-sky-400' : ''
                   }`}
                 />
               </button>
@@ -411,10 +411,10 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
         type="button"
         data-testid="resume-strip-action-btn"
         onClick={() => onResumeTarget(resumeTarget)}
-        className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111419] hover:border-amber-500/40 px-3.5 py-2 text-left cursor-pointer transition-colors group min-w-0"
+        className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111419] hover:border-sky-500/40 px-3.5 py-2 text-left cursor-pointer transition-colors group min-w-0"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <PlayCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <PlayCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           <span className="text-xs text-[#A1A1AA] shrink-0">Continue:</span>
           <span className="text-xs font-medium text-[#F8FAFC] truncate">
             {resumeTarget.title}
@@ -424,7 +424,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
           </span>
         </div>
 
-        <ArrowRight className="w-3.5 h-3.5 text-[#71717A] group-hover:text-amber-400 shrink-0 transition-colors" />
+        <ArrowRight className="w-3.5 h-3.5 text-[#71717A] group-hover:text-sky-400 shrink-0 transition-colors" />
       </button>
     </div>
   );

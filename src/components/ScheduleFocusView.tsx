@@ -202,7 +202,7 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
             onClick={() => setSection('calendar')}
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-[12px] font-medium transition-colors cursor-pointer ${
               section === 'calendar'
-                ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -215,7 +215,7 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
             onClick={() => setSection('notes')}
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-[12px] font-medium transition-colors cursor-pointer ${
               section === 'notes'
-                ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >

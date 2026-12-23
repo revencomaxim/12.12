@@ -270,7 +270,7 @@ export function buildBrandKitFromSlideDesign(params: {
     headlineSizeRatio: Math.max(36, Math.min(136, Math.round(headline?.fontSize || 74))),
     bodySizeRatio: Math.max(20, Math.min(84, Math.round(body?.fontSize || 32))),
     primaryColor: headline?.color || '#FFFFFF',
-    accentColor: headline?.accentColor || '#F28C28',
+    accentColor: headline?.accentColor || '#38bdf8',
     secondaryColor: body?.color || '#DCE5EA',
     defaultScrimType: design.scrim.type,
     defaultScrimOpacity: design.scrim.opacity,
@@ -348,7 +348,7 @@ export function formatBadgeDisplayLabel(
 export function addOrUpdateBadgeOnDesign(
   design: CarouselSlideDesign,
   kind: CarouselBadgeKind,
-  accentColor = '#F28C28'
+  accentColor = '#38bdf8'
 ): CarouselSlideDesign {
   const preset = CAROUSEL_BADGE_PRESETS.find((p) => p.kind === kind) ?? CAROUSEL_BADGE_PRESETS[0];
   const existing = design.badges ?? [];

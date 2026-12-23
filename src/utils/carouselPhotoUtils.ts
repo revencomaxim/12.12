@@ -494,7 +494,7 @@ export const CAROUSEL_COLOR_PALETTES: readonly CarouselColorPalette[] = [
     name: 'Darkroom Amber',
     primaryText: '#F8FAFC',
     secondaryText: '#CBD5E1',
-    accentText: '#F28C28',
+    accentText: '#38bdf8',
     scrimColor: '#070B0E',
     scrimOpacity: 0.84,
     scrimType: 'bottom',
@@ -518,7 +518,7 @@ export const CAROUSEL_COLOR_PALETTES: readonly CarouselColorPalette[] = [
     name: 'Warm Ivory Dark',
     primaryText: '#FAF6EE',
     secondaryText: '#D6CFC2',
-    accentText: '#E89D3C',
+    accentText: '#38bdf8',
     scrimColor: '#12100E',
     scrimOpacity: 0.84,
     scrimType: 'vignette',
@@ -590,7 +590,7 @@ export const CAROUSEL_COLOR_PALETTES: readonly CarouselColorPalette[] = [
     name: 'Terracotta Night',
     primaryText: '#FFF7ED',
     secondaryText: '#FED7AA',
-    accentText: '#FB923C',
+    accentText: '#38bdf8',
     scrimColor: '#160D09',
     scrimOpacity: 0.72,
     scrimType: 'bottom',
@@ -650,7 +650,7 @@ export const CAROUSEL_COLOR_PALETTES: readonly CarouselColorPalette[] = [
     name: 'Warm Linen',
     primaryText: '#1C1917',
     secondaryText: '#44403C',
-    accentText: '#B45309',
+    accentText: '#38bdf8',
     scrimColor: '#FAF5EC',
     scrimOpacity: 0.95,
     scrimType: 'mid-fade-bottom',
@@ -734,12 +734,12 @@ export const CAROUSEL_COLOR_PALETTES: readonly CarouselColorPalette[] = [
     name: 'Newsprint Ochre',
     primaryText: '#18181B',
     secondaryText: '#52525B',
-    accentText: '#D97706',
+    accentText: '#38bdf8',
     scrimColor: '#FEFCE8',
     scrimOpacity: 0.95,
     scrimType: 'mid-fade-bottom',
     backgroundColor: '#FEFCE8',
-    backdropColor: '#FEF3C7',
+    backdropColor: '#7dd3fc',
   },
   {
     id: 'pal-mint-deck',
@@ -769,8 +769,8 @@ export const CAROUSEL_COLOR_PALETTES: readonly CarouselColorPalette[] = [
     id: 'pal-sunset-dusk',
     name: 'Golden Hour Fade',
     primaryText: '#FFFBEB',
-    secondaryText: '#FDE68A',
-    accentText: '#F59E0B',
+    secondaryText: '#7dd3fc',
+    accentText: '#38bdf8',
     scrimColor: '#19110B',
     scrimOpacity: 0.72,
     scrimType: 'bottom',
@@ -1132,7 +1132,7 @@ export const CAROUSEL_VISUAL_TEMPLATES: readonly CarouselVisualTemplate[] = [
     filmGrain: 0.06,
     primaryText: '#F8FAFC',
     secondaryText: '#CBD5E1',
-    accentText: '#F28C28',
+    accentText: '#38bdf8',
   },
   {
     id: 'tpl-white-mid-fade',
@@ -1162,7 +1162,7 @@ export const CAROUSEL_VISUAL_TEMPLATES: readonly CarouselVisualTemplate[] = [
     filmGrain: 0.03,
     primaryText: '#1C1917',
     secondaryText: '#44403C',
-    accentText: '#B45309',
+    accentText: '#38bdf8',
   },
   {
     id: 'tpl-cinema-vignette',
@@ -1192,7 +1192,7 @@ export const CAROUSEL_VISUAL_TEMPLATES: readonly CarouselVisualTemplate[] = [
     filmGrain: 0.04,
     primaryText: '#F8FAFC',
     secondaryText: '#D7E2E7',
-    accentText: '#F28C28',
+    accentText: '#38bdf8',
   },
   {
     id: 'tpl-top-header-fade',
@@ -1237,7 +1237,7 @@ export const CAROUSEL_VISUAL_TEMPLATES: readonly CarouselVisualTemplate[] = [
     filmGrain: 0.02,
     primaryText: '#FFFFFF',
     secondaryText: '#E2E8F0',
-    accentText: '#F28C28',
+    accentText: '#38bdf8',
   },
 ];
 
@@ -1257,7 +1257,7 @@ export const BUILT_IN_CAROUSEL_STYLE_REFS: readonly CarouselStyleReference[] = [
     headlineSizeRatio: 1,
     bodySizeRatio: 1,
     primaryColor: '#F8FAFC',
-    accentColor: '#F28C28',
+    accentColor: '#38bdf8',
     secondaryColor: '#CBD5E1',
     defaultScrimType: 'bottom',
     defaultScrimOpacity: 0.90,
@@ -1909,7 +1909,7 @@ export function sanitizeSlideDesign(
         kind: VALID_BADGE_KINDS.has(b.kind) ? b.kind : 'exif-pill',
         label: typeof b.label === 'string' ? b.label : '',
         corner: VALID_BADGE_CORNERS.has(b.corner) ? b.corner : 'top-left',
-        accentColor: cleanOptionalHex(b.accentColor) ?? '#F28C28',
+        accentColor: cleanOptionalHex(b.accentColor) ?? '#38bdf8',
       }));
     if (cleanBadges.length > 0) {
       badges = cleanBadges;
@@ -1982,7 +1982,7 @@ export function buildBrandPaletteFromStyleDNA(styleDNA?: StyleDNA | null): {
   const profileName = styleDNA?.name?.trim() || 'Darkroom Cinema';
   const combined = `${profileName} ${styleDNA?.voiceTone || ''} ${styleDNA?.pacingFormula || ''} ${styleDNA?.visualSignature || ''}`.toLowerCase();
 
-  let primaryAccent = '#F28C28';
+  let primaryAccent = '#38bdf8';
   let secondaryAccent = '#2BB3C0';
   let headlineFont = 'Playfair Display';
   let accentFont = 'Caveat';
@@ -1995,13 +1995,13 @@ export function buildBrandPaletteFromStyleDNA(styleDNA?: StyleDNA | null): {
     accentFont = 'JetBrains Mono';
     bodyFont = 'Inter';
   } else if (combined.includes('bold') || combined.includes('punch') || combined.includes('gym') || combined.includes('sport')) {
-    primaryAccent = '#F28C28';
+    primaryAccent = '#38bdf8';
     secondaryAccent = '#FACC15';
     headlineFont = 'Oswald';
     accentFont = 'Caveat';
     bodyFont = 'DM Sans';
   } else if (combined.includes('warm') || combined.includes('minimal') || combined.includes('story')) {
-    primaryAccent = '#E89D3C';
+    primaryAccent = '#38bdf8';
     secondaryAccent = '#34D399';
     headlineFont = 'Fraunces';
     accentFont = 'Caveat';
@@ -2303,7 +2303,7 @@ export function invertSlideDesignContrast(
   const nextBg = isCurrentlyDark ? '#FFFFFF' : '#070B0E';
   const nextHeadline = isCurrentlyDark ? '#0F172A' : '#F8FAFC';
   const nextBody = isCurrentlyDark ? '#334155' : '#CBD5E1';
-  const nextAccent = isCurrentlyDark ? '#C2410C' : '#F28C28';
+  const nextAccent = isCurrentlyDark ? '#C2410C' : '#38bdf8';
   const nextScrimType: CarouselScrimType = isCurrentlyDark
     ? design.scrim.type === 'top' || design.scrim.type === 'mid-fade-top'
       ? 'mid-fade-top'
@@ -2361,7 +2361,7 @@ export function resolveSmartTextEffectColor(
   }
 
   if (effect === 'soft-glow') {
-    return layer.accentColor || (surfaceLum > 0.45 ? '#0EA5E9' : '#F28C28');
+    return layer.accentColor || (surfaceLum > 0.45 ? '#0EA5E9' : '#38bdf8');
   }
 
   // hard-shadow & outline need opposite luminance to text for separation

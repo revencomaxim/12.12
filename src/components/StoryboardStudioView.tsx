@@ -613,7 +613,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
       height: 218,
       title: `#${frame.beatIndex + 1} · ${frame.section}`,
       body: bodyLines.join('\n') || 'Shot cue notes',
-      accentColor: frame.beatIndex === 0 ? '#F28C28' : '#2BB3C0',
+      accentColor: frame.beatIndex === 0 ? '#38bdf8' : '#2BB3C0',
       linkedSecond: frame.startSec,
       zIndex: activeBoard.canvasItems.reduce((m, it) => Math.max(m, it.zIndex || 1), 1) + 1,
       lane: frame.beatIndex === 0 ? 'hook' : 'escalation',
@@ -727,7 +727,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                       boardReadiness.score >= 85
                         ? 'text-[#34D399] border-[#34D399]/35 bg-[#0D1F1A]'
                         : boardReadiness.score >= 55
-                          ? 'text-[#E89D3C] border-[#E89D3C]/35 bg-[#1B160D]'
+                          ? 'text-[#38bdf8] border-[#38bdf8]/35 bg-[#1B160D]'
                           : 'text-[#7DE3ED] border-[#2BB3C0]/35 bg-[#0D1920]'
                     }`}
                   >
@@ -785,13 +785,13 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                   isWhite
                     ? 'bg-white text-[#0F172A] border-[#CBD5E1] hover:bg-[#F1F5F9]'
-                    : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#FBBF24]/60'
+                    : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#7dd3fc]/60'
                 }`}
               >
                 {isWhite ? (
                   <Moon className="w-3.5 h-3.5 text-[#0F172A]" aria-hidden="true" />
                 ) : (
-                  <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                  <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
                 )}
                 <span className="hidden md:inline">{isWhite ? 'Dark' : 'White'}</span>
               </button>
@@ -801,9 +801,9 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 data-testid="calm-focus-toggle-btn"
                 onClick={enterFocusMode}
                 title="Enter Fullscreen Focus Mode (F)"
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#F28C28]/60 rounded cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#38bdf8]/60 rounded cursor-pointer whitespace-nowrap"
               >
-                <Focus className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                <Focus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                 <span className="hidden sm:inline">Focus</span>
               </button>
 
@@ -902,7 +902,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           }`}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <span className="hidden lg:inline [@media(max-height:500px)]:hidden text-xs font-mono text-[#F28C28] whitespace-nowrap">
+            <span className="hidden lg:inline [@media(max-height:500px)]:hidden text-xs font-mono text-[#38bdf8] whitespace-nowrap">
               Fullscreen Focus Mode
             </span>
             <span
@@ -941,13 +941,13 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                 isWhite
                   ? 'bg-[#0F172A] text-white border-[#0F172A] hover:bg-[#1E293B]'
-                  : 'bg-[#0D1418] text-[#F1F5F6] border-[#24353F] hover:border-[#FBBF24]/60'
+                  : 'bg-[#0D1418] text-[#F1F5F6] border-[#24353F] hover:border-[#7dd3fc]/60'
               }`}
             >
               {isWhite ? (
-                <Moon className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
               ) : (
-                <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
               )}
               <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
                 {isWhite ? 'Black Board' : 'White Board'}
@@ -990,11 +990,11 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               }}
               className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                 isWhite
-                  ? 'bg-[#F8FAFC] text-[#0F172A] border-[#CBD5E1] hover:border-[#F28C28]'
-                  : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#F28C28]/60'
+                  ? 'bg-[#F8FAFC] text-[#0F172A] border-[#CBD5E1] hover:border-[#38bdf8]'
+                  : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#38bdf8]/60'
               }`}
             >
-              <Film className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+              <Film className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
               <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
                 ShotDeck Refs
               </span>
@@ -1005,7 +1005,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               type="button"
               data-testid="exit-calm-focus-btn"
               onClick={exitFocusMode}
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
             >
               <Focus className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
@@ -1031,7 +1031,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
         {!activeBoard ? (
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="max-w-lg w-full bg-[#0D1418] border border-[#1C2A32] rounded-lg p-8 text-center space-y-4">
-              <Clapperboard className="w-10 h-10 text-[#F28C28] mx-auto" aria-hidden="true" />
+              <Clapperboard className="w-10 h-10 text-[#38bdf8] mx-auto" aria-hidden="true" />
               <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
                 Plan Your Visual Storyboard on One Clean Board
               </h2>
@@ -1043,7 +1043,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onGenerateBoardFromScript(scripts[0])}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                   >
                     <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
                     Generate from &ldquo;{scripts[0].title.slice(0, 32)}&rdquo;
@@ -1054,7 +1054,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                       type="button"
                       data-testid="storyboard-empty-create-script-btn"
                       onClick={onCreateScriptInStudio}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-md cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-md cursor-pointer transition-colors"
                     >
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Create Script in Studio &rarr;</span>

@@ -707,8 +707,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
       {isRecordingFlowOpen && (
         <div className="space-y-4" data-testid="voice-dna-recorder-flow">
           {/* Mandatory Pre-Recording Guidance */}
-          <div className="bg-[#121A20] border border-[#F28C28]/40 rounded-lg p-4 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#F28C28]">
+          <div className="bg-[#121A20] border border-[#38bdf8]/40 rounded-lg p-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#38bdf8]">
               <Mic className="w-4 h-4" aria-hidden="true" />
               <span>Speaking Test — Voice &amp; Delivery</span>
             </div>
@@ -729,7 +729,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#F28C28]/15 text-[#F28C28] border border-[#F28C28]/35">
+                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/35">
                     Step 1 · Required · 30–60s
                   </span>
                   {clips.step1 && (
@@ -761,7 +761,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             {activeSlot === 'step1' && (
               <div
                 data-testid="voice-dna-live-waveform"
-                className="bg-[#0D1418] border border-[#F28C28]/50 rounded-md p-3 flex items-center justify-between gap-4"
+                className="bg-[#0D1418] border border-[#38bdf8]/50 rounded-md p-3 flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] animate-pulse" />
@@ -774,7 +774,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   {waveformBars.map((level, idx) => (
                     <span
                       key={idx}
-                      className="w-1 rounded-full bg-[#F28C28] transition-all duration-75"
+                      className="w-1 rounded-full bg-[#38bdf8] transition-all duration-75"
                       style={{ height: `${Math.max(15, level)}%` }}
                     />
                   ))}
@@ -967,9 +967,9 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     type="button"
                     data-testid="voice-dna-upload-audio-btn"
                     onClick={() => fileUploadRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded-md cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                    <Upload className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                     Upload Voice Memo (.mp3 / .m4a / .wav)
                   </button>
                   <span className="text-[11px] text-[#7D939E]">
@@ -988,7 +988,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     value={fallbackTranscript}
                     onChange={(e) => setFallbackTranscript(e.target.value)}
                     placeholder="Type or dictate 3–5 unedited sentences exactly how you naturally talk to a friend (e.g., answering what you did today—we ignore the topic and study only your phrasing and rhythm)..."
-                    className="w-full px-3 py-2 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#F28C28] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none resize-y"
+                    className="w-full px-3 py-2 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#38bdf8] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none resize-y"
                   />
                 </div>
               </div>
@@ -1060,7 +1060,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                         wpmSource: 'manual',
                       })
                     }
-                    className="w-20 px-2 py-1 text-sm font-mono font-bold text-[#F28C28] bg-[#090F13] border border-[#24353F] rounded outline-none"
+                    className="w-20 px-2 py-1 text-sm font-mono font-bold text-[#38bdf8] bg-[#090F13] border border-[#24353F] rounded outline-none"
                   />
                   <span className="text-[11px] font-mono text-[#7D939E]">
                     ({(voiceDna.measuredWpm / 60).toFixed(2)} w/s)
@@ -1215,7 +1215,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   type="button"
                   onClick={handleAddBannedWord}
                   aria-label="Add banned word button"
-                  className="px-2.5 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -1242,7 +1242,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                       nextRules[idx] = e.target.value;
                       updateProfileField({ summaryRules: nextRules });
                     }}
-                    className="flex-1 px-2.5 py-1.5 text-xs text-[#E2EBEF] bg-[#0D1418] border border-[#1E313B] focus:border-[#F28C28] rounded outline-none"
+                    className="flex-1 px-2.5 py-1.5 text-xs text-[#E2EBEF] bg-[#0D1418] border border-[#1E313B] focus:border-[#38bdf8] rounded outline-none"
                   />
                   <button
                     type="button"
@@ -1274,13 +1274,13 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 }}
                 placeholder='Add custom rule (e.g. "Never use emojis" or "Keep it blunt and dry")...'
                 aria-label="Add custom writing rule"
-                className="flex-1 px-3 py-1.5 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#F28C28] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
+                className="flex-1 px-3 py-1.5 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#38bdf8] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
               />
               <button
                 type="button"
                 data-testid="voice-dna-add-rule-btn"
                 onClick={handleAddRule}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Add Rule
@@ -1382,7 +1382,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 {/* Sample Instagram Story Sequence */}
                 <div className="bg-[#0D1418] border border-[#1E313B] rounded-md p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
                       Sample Instagram Story Sequence · {previewResult.storyTitle}
                     </span>
                     <span className="text-[10px] font-mono text-[#7D939E]">
@@ -1396,7 +1396,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                         className="p-2.5 rounded bg-[#090F13] border border-[#1A2830] space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-mono font-semibold text-[#F28C28]">
+                          <span className="text-[10px] font-mono font-semibold text-[#38bdf8]">
                             Frame {frame.frameNumber}
                           </span>
                           <span className="text-[10px] font-mono text-[#8CA0AB]">

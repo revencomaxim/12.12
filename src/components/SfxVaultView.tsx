@@ -760,7 +760,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             <button
               type="button"
               onClick={onBackToSoundsLibrary}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-[#F59E0B]/40 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-[#38bdf8]/40 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Sounds Library</span>
@@ -784,7 +784,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             type="button"
             onClick={() => void fetchCatalog()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-[#F59E0B]/40 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-[#38bdf8]/40 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] cursor-pointer transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -806,10 +806,10 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
 
       {/* Admin-only Storage Readiness Diagnostic Banner (env var NAMES only, never secret values) */}
       {isAdmin && !storageReady && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/35 flex flex-wrap items-start gap-3">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/35 flex flex-wrap items-start gap-3">
+          <AlertTriangle className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-xs font-semibold text-amber-200">
+            <p className="text-xs font-semibold text-sky-200">
               SFX Vault auto-fill paused — storage environment configuration is incomplete
             </p>
             <p className="text-xs text-[#CBD5E1]">
@@ -820,7 +820,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 {missingConfigKeys.map((keyName) => (
                   <code
                     key={keyName}
-                    className="px-2 py-0.5 rounded bg-[#0B0D10]/90 border border-amber-500/30 text-[11px] font-mono text-amber-300"
+                    className="px-2 py-0.5 rounded bg-[#0B0D10]/90 border border-sky-500/30 text-[11px] font-mono text-sky-300"
                   >
                     {keyName}
                   </code>
@@ -871,7 +871,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 {isFailed ? (
                   <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                 ) : (
-                  <Loader2 className="w-4 h-4 text-[#F59E0B] animate-spin shrink-0" />
+                  <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin shrink-0" />
                 )}
                 <span className="text-xs font-semibold text-[#F8FAFC] truncate">
                   {isFailed
@@ -888,7 +888,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
               <div className="flex items-center gap-2.5 text-[11px] font-mono text-[#94A3B8] shrink-0">
                 <span className="text-emerald-400">{uploadedCount} uploaded</span>
                 {skippedCount > 0 && (
-                  <span className="text-amber-300">{skippedCount} skipped</span>
+                  <span className="text-sky-300">{skippedCount} skipped</span>
                 )}
                 {failedCount > 0 && (
                   <span className="text-rose-400 font-semibold">{failedCount} failed</span>
@@ -896,7 +896,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 <button
                   type="button"
                   onClick={() => setImporterOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-[#F59E0B]/15 border border-white/[0.08] hover:border-[#F59E0B]/40 text-[11px] font-sans font-medium text-[#E2E8F0] hover:text-[#F59E0B] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-[#38bdf8]/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] font-sans font-medium text-[#E2E8F0] hover:text-[#38bdf8] cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>View Details</span>
@@ -906,7 +906,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                     type="button"
                     disabled={retryingBootstrap}
                     onClick={() => void handleRetryBootstrap()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[11px] font-sans font-semibold text-[#0B0D10] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[11px] font-sans font-semibold text-[#0B0D10] cursor-pointer transition-colors"
                   >
                     <RefreshCw className={`w-3 h-3 ${retryingBootstrap ? 'animate-spin' : ''}`} />
                     <span>Retry Failed Packs</span>
@@ -918,7 +918,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
               <div
                 className={`h-full transition-all duration-500 ${
-                  isFailed ? 'bg-rose-500' : 'bg-[#F59E0B]'
+                  isFailed ? 'bg-rose-500' : 'bg-[#38bdf8]'
                 } ${pct === null ? 'animate-pulse w-2/5' : ''}`}
                 style={pct !== null ? { width: `${pct}%` } : undefined}
               />
@@ -948,7 +948,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search whoosh, impact, click, shutter, riser..."
-            className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#111419]/90 border border-white/[0.08] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#64748B]"
+            className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#111419]/90 border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#64748B]"
           />
         </div>
 
@@ -958,7 +958,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             onClick={() => setSelectedCategory('all')}
             className={`px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
               selectedCategory === 'all'
-                ? 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#38bdf8]'
                 : 'bg-[#111419]/80 border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]'
             }`}
           >
@@ -974,7 +974,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                    ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#38bdf8]'
                     : 'bg-[#111419]/80 border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -995,14 +995,14 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
       {/* Catalog Grid */}
       {loading && items.length === 0 ? (
         <div className="py-20 flex items-center justify-center gap-2.5 text-sm text-[#94A3B8]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#F59E0B]" />
+          <Loader2 className="w-5 h-5 animate-spin text-[#38bdf8]" />
           <span>Loading SFX Vault...</span>
         </div>
       ) : items.length === 0 ? (
         <div className="py-16 px-6 rounded-2xl bg-[#111419]/80 border border-white/[0.08] text-center space-y-3">
           {isAdmin && bootstrapStatus?.active ? (
             <>
-              <Loader2 className="w-9 h-9 text-[#F59E0B] animate-spin mx-auto" />
+              <Loader2 className="w-9 h-9 text-[#38bdf8] animate-spin mx-auto" />
               <h3 className="text-sm font-semibold text-[#F8FAFC]">
                 Populating your SFX Vault right now...
               </h3>
@@ -1012,7 +1012,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             </>
           ) : (
             <>
-              <Waves className="w-10 h-10 text-[#F59E0B]/60 mx-auto" />
+              <Waves className="w-10 h-10 text-[#38bdf8]/60 mx-auto" />
               <h3 className="text-sm font-semibold text-[#F8FAFC]">
                 {searchQuery.trim() || selectedCategory !== 'all'
                   ? 'No sound effects match your current filter'
@@ -1027,7 +1027,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 <button
                   type="button"
                   onClick={() => setImporterOpen(true)}
-                  className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer"
+                  className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Package className="w-3.5 h-3.5" />
                   <span>Fill Vault / Import Packs</span>
@@ -1071,8 +1071,8 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                     }
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                       isPlaying
-                        ? 'bg-[#F59E0B] text-[#0B0D10]'
-                        : 'bg-[#0B0D10] border border-white/[0.08] text-[#F59E0B] hover:border-[#F59E0B]/40'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
+                        : 'bg-[#0B0D10] border border-white/[0.08] text-[#38bdf8] hover:border-[#38bdf8]/40'
                     }`}
                   >
                     {isLoadingAudio ? (
@@ -1097,7 +1097,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mt-1 text-[11px] text-[#94A3B8]">
-                      <span className="text-amber-300/90 font-medium">
+                      <span className="text-sky-300/90 font-medium">
                         {categoryLabelMap.get(item.category) || item.category}
                       </span>
                       <span className="text-white/20">•</span>
@@ -1144,7 +1144,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                   <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div
                       data-testid={`sfx-progress-fill-${item.id}`}
-                      className="h-full bg-[#F59E0B] will-change-[width]"
+                      className="h-full bg-[#38bdf8] will-change-[width]"
                       style={{ width: `${cardProgressPct}%` }}
                     />
                   </div>
@@ -1181,7 +1181,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                     <button
                       type="button"
                       onClick={() => void handleDownload(item)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-[#F59E0B]/15 border border-white/[0.08] hover:border-[#F59E0B]/40 text-[11px] font-medium text-[#E2E8F0] hover:text-[#F59E0B] cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-[#38bdf8]/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] font-medium text-[#E2E8F0] hover:text-[#38bdf8] cursor-pointer transition-colors"
                     >
                       <Download className="w-3 h-3" />
                       <span>Download</span>

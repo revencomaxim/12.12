@@ -387,7 +387,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                 )}
               </div>
               <div className="min-w-0 space-y-1">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#F28C28]">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#38bdf8]">
                   <Sparkles className="w-3 h-3" aria-hidden="true" />
                   Attach Reel Context Before Dissecting
                 </span>

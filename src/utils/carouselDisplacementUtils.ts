@@ -192,7 +192,7 @@ export const CAROUSEL_DISPLACEMENT_PRESETS: readonly CarouselDisplacementPreset[
     backgroundColor: '#FAF7F0',
     primaryText: '#1C1917',
     secondaryText: '#44403C',
-    accentText: '#B45309',
+    accentText: '#38bdf8',
     overlayEffects: {
       direction: 'bottom',
       stretchX: 104,
@@ -213,7 +213,7 @@ export const CAROUSEL_DISPLACEMENT_PRESETS: readonly CarouselDisplacementPreset[
     backgroundColor: '#0B1218',
     primaryText: '#FFFFFF',
     secondaryText: '#D7E2E7',
-    accentText: '#F28C28',
+    accentText: '#38bdf8',
     overlayEffects: {
       direction: 'bottom',
       stretchX: 110,
@@ -222,7 +222,7 @@ export const CAROUSEL_DISPLACEMENT_PRESETS: readonly CarouselDisplacementPreset[
       displacementPreset: 'liquid',
       displacementIntensity: 80,
     },
-    previewGradient: 'radial-gradient(circle at 30% 90%, #0B1218 42%, #F28C28 52%, #1E293B 80%)',
+    previewGradient: 'radial-gradient(circle at 30% 90%, #0B1218 42%, #38bdf8 52%, #1E293B 80%)',
   },
   {
     id: 'disp-side-left',
@@ -255,7 +255,7 @@ export const CAROUSEL_DISPLACEMENT_PRESETS: readonly CarouselDisplacementPreset[
     backgroundColor: '#070B0E',
     primaryText: '#F8FAFC',
     secondaryText: '#CBD5E1',
-    accentText: '#F28C28',
+    accentText: '#38bdf8',
     overlayEffects: {
       direction: 'right',
       stretchX: 100,

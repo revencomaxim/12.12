@@ -394,7 +394,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
               onClick={handlePullFromScript}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] hover:bg-[#192830] border border-[#24353F] rounded-md transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#F28C28]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
               Score Active Script
             </button>
           )}
@@ -505,7 +505,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
             <button
               type="submit"
               disabled={!prompt.trim() || isGenerating}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9D3D] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
             >
               {isGenerating ? (
                 <>
@@ -554,7 +554,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
               <div className="p-3 bg-[#090F13] border border-[#1E2E37] rounded-md space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                   <span className="text-[#2BB3C0] tabular-nums">{displayBpm} BPM</span>
-                  <span className="text-[#F28C28] tabular-nums">Drop @ {displayDropSec}s</span>
+                  <span className="text-[#38bdf8] tabular-nums">Drop @ {displayDropSec}s</span>
                   <span className="text-[#7D939E] tabular-nums">{displayDurationSec}s window</span>
                 </div>
                 <div className="relative h-16 flex items-end gap-[2px] pt-1">
@@ -572,7 +572,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                           isPlayed
                             ? 'bg-[#2BB3C0]'
                             : isNearDrop
-                              ? 'bg-[#F28C28]'
+                              ? 'bg-[#38bdf8]'
                               : 'bg-[#28404C] hover:bg-[#3A5B6B]'
                         }`}
                       />
@@ -613,7 +613,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       onClick={() => handleAuditionSynthMix(activeTrack)}
                       className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
                         isAuditioning
-                          ? 'bg-[#2B1712] border-[#F28C28] text-[#F28C28]'
+                          ? 'bg-[#2B1712] border-[#38bdf8] text-[#38bdf8]'
                           : 'bg-[#0C1D22] border-[#2BB3C0]/60 text-[#2BB3C0] hover:border-[#2BB3C0]'
                       }`}
                     >
@@ -663,7 +663,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       onClick={() => handleDownloadWavStem('subdrop')}
                       className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
                     >
-                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#F28C28]" />
+                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#38bdf8]" />
                       Sub-Drop WAV
                     </button>
                   </div>
@@ -715,7 +715,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                   <span className="px-2 py-0.5 bg-[#090F13] border border-[#24353F] rounded text-[#2BB3C0]">
                     {activeTrack.blueprint?.bpm || 105} BPM
                   </span>
-                  <span className="px-2 py-0.5 bg-[#090F13] border border-[#24353F] rounded text-[#F28C28]">
+                  <span className="px-2 py-0.5 bg-[#090F13] border border-[#24353F] rounded text-[#38bdf8]">
                     {activeTrack.blueprint?.musicalKey || 'D minor'}
                   </span>
                   <span className="px-2 py-0.5 bg-[#090F13] border border-[#24353F] rounded text-[#A2B3BC]">
@@ -744,7 +744,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                           key={`${cue.timestamp}-${idx}`}
                           className="p-2.5 bg-[#090F13] border border-[#1E2E37] rounded-md grid grid-cols-12 gap-2 items-start"
                         >
-                          <div className="col-span-3 font-mono text-[11px] text-[#F28C28] tabular-nums">
+                          <div className="col-span-3 font-mono text-[11px] text-[#38bdf8] tabular-nums">
                             {cue.timestamp}
                             <div className="text-[#7D939E] font-sans mt-0.5">{cue.section}</div>
                           </div>

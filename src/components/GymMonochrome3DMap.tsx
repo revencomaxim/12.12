@@ -2511,9 +2511,9 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
       {!show2D && isPlayingAnimatic && activeViewfinderShot && (
         <div
           data-testid="previs-animatic-banner"
-          className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-lg bg-[#09090b]/95 border border-[#E8922D]/70 text-center max-w-[90%] shadow-xl"
+          className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-lg bg-[#09090b]/95 border border-[#38bdf8]/70 text-center max-w-[90%] shadow-xl"
         >
-          <div className="text-[10px] font-mono uppercase tracking-wider text-[#E8922D]">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
             Pre-Vis Animatic · Shot {activeViewfinderShot.shotCode} · {focalMm}mm ({vfAspect})
           </div>
           <div className="text-xs font-medium text-white truncate">
@@ -2662,7 +2662,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
 
                     {/* Sun Time-of-Day & Kelvin Rig */}
                     <div className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#050608] px-2 py-0.5 ml-1">
-                      <Sun className="w-3 h-3 text-[#E8922D]" />
+                      <Sun className="w-3 h-3 text-[#38bdf8]" />
                       <input
                         type="range"
                         aria-label="Sun time of day"
@@ -2671,7 +2671,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                         step={0.5}
                         value={sunHour}
                         onChange={(e) => setSunHour(Number(e.target.value))}
-                        className="w-16 accent-[#E8922D] cursor-pointer"
+                        className="w-16 accent-[#38bdf8] cursor-pointer"
                       />
                       <span className="text-[10px] font-mono text-zinc-300 tabular-nums w-9">
                         {String(Math.floor(sunHour)).padStart(2, '0')}:{sunHour % 1 >= 0.5 ? '30' : '00'}
@@ -2698,7 +2698,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                         onClick={() => setIsPlayingAnimatic((p) => !p)}
                         className={`ml-1 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                           isPlayingAnimatic
-                            ? 'bg-[#E8922D] text-[#05080A]'
+                            ? 'bg-[#38bdf8] text-[#05080A]'
                             : 'bg-[#12222B] text-[#7DE3ED] border border-[#2BB3C0]/60 hover:bg-[#19303C]'
                         }`}
                       >

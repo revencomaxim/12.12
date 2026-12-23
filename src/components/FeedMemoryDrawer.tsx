@@ -173,15 +173,15 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             onClick={() => void onToggleEnabled(!memory.memoryEnabled)}
             className={`relative inline-flex items-center shrink-0 min-h-[44px] min-w-[56px] px-1.5 rounded-full transition-colors cursor-pointer disabled:opacity-60 ${
               memory.memoryEnabled
-                ? 'bg-[#E89D3C]/20 border border-[#E89D3C]/60'
-                : 'bg-[#1A212B] border border-[#2B3644]'
+                ? 'bg-[#22c55e]/20 border border-[#22c55e]/50'
+                : 'bg-[#191a1f] border border-white/[0.12]'
             }`}
           >
             <span
               className={`block w-6 h-6 rounded-full transition-transform ${
                 memory.memoryEnabled
-                  ? 'translate-x-5 bg-[#E89D3C]'
-                  : 'translate-x-0 bg-[#64748B]'
+                  ? 'translate-x-5 bg-[#22c55e]'
+                  : 'translate-x-0 bg-[#8a8f98]'
               }`}
             />
           </button>
@@ -254,13 +254,13 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             aria-label={`Add ${activeAddOption.label.toLowerCase()} to Feed Memory`}
             data-testid="feed-memory-add-input"
             maxLength={64}
-            className="flex-1 min-w-0 min-h-[44px] md:min-h-[38px] px-3 rounded-[8px] border border-[#26303B] bg-[#141A21] text-[16px] md:text-[13px] text-[#F3F5F7] placeholder:text-[#64748B] focus:outline-none focus:border-[#E89D3C]/60"
+            className="flex-1 min-w-0 min-h-[44px] md:min-h-[38px] px-3 rounded-[8px] border border-white/[0.12] bg-[#191a1f] text-[16px] md:text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"
           />
           <button
             type="submit"
             disabled={isUpdating || !addValue.trim()}
             data-testid="feed-memory-add-submit"
-            className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/15 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 rounded-[8px] bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-body text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add</span>
@@ -292,7 +292,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               >
                 {item.source === 'pinned' && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] mr-1.5 shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mr-1.5 shrink-0"
                     title="Pinned preference"
                   />
                 )}
@@ -335,7 +335,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               >
                 {item.source === 'pinned' && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] mr-1.5 shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mr-1.5 shrink-0"
                     title="Pinned preference"
                   />
                 )}
@@ -409,11 +409,11 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               <span
                 key={`creator:${item.handle}`}
                 data-testid={`feed-memory-chip-creator-${item.handle}`}
-                className="inline-flex items-center max-w-full rounded-[8px] bg-[#1C1914] border border-[#3B2E1C] pl-2.5 pr-0.5 text-[#FDE3C2]"
+                className="inline-flex items-center max-w-full rounded-[8px] bg-[#191a1f] border border-white/[0.12] pl-2.5 pr-0.5 text-[#f7f8f8]"
               >
                 {item.source === 'pinned' && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] mr-1.5 shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mr-1.5 shrink-0"
                     title="Pinned creator"
                   />
                 )}
@@ -426,7 +426,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                   aria-label={`Remove creator @${item.handle}`}
                   disabled={isUpdating}
                   onClick={() => void onRemoveItem('creator', item.handle)}
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] ml-0.5 rounded-[6px] text-[#C9A87C] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] ml-0.5 rounded-[6px] text-[#8a8f98] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
                 </button>
@@ -450,10 +450,10 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       <div className="space-y-2 pt-1 border-t border-white/[0.06]" data-testid="feed-memory-section-persona">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-            <UserRound className="w-3 h-3 text-[#E89D3C]" aria-hidden="true" />
+            <UserRound className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />
             On-Camera Persona
           </span>
-          <span className="font-mono text-[10px] text-[#64748B]">Synced with Creator DNA</span>
+          <span className="font-mono text-[10px] text-[#8a8f98]">Synced with Creator DNA</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {CREATOR_ON_CAMERA_PERSONA_OPTIONS.map((opt) => {
@@ -468,8 +468,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 onClick={() => onChangeCreatorPersona?.(opt.id)}
                 className={`min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-[8px] font-mono text-[11px] transition-colors cursor-pointer disabled:cursor-default ${
                   active
-                    ? 'bg-[#E89D3C]/18 border border-[#E89D3C]/55 text-[#FDE3C2] font-semibold'
-                    : 'bg-[#161D25] border border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
+                    ? 'bg-[#38bdf8]/12 border border-[#38bdf8]/35 text-[#38bdf8] font-semibold'
+                    : 'bg-[#191a1f] border border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 {opt.shortLabel}
@@ -495,7 +495,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               data-testid="feed-memory-clear-all-btn"
               disabled={isResetting}
               onClick={() => setConfirmClearStep(true)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-[8px] border border-[#2E3947] bg-[#161D25] hover:border-[#E89D3C]/50 hover:text-[#FDE3C2] text-[#CBD5E1] font-body text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-[8px] border border-white/[0.12] bg-[#191a1f] hover:border-[#f43f5e]/45 hover:text-[#fb7185] text-[#d0d6e0] font-body text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-60"
             >
               {isResetting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -505,8 +505,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               <span>{isResetting ? 'Clearing...' : 'Clear All Memory'}</span>
             </button>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 w-full justify-between rounded-[8px] border border-[#E89D3C]/45 bg-[#1E170D] px-2.5 py-2">
-              <span className="font-body text-[12px] text-[#FDE3C2]">
+            <div className="flex flex-wrap items-center gap-2 w-full justify-between rounded-[8px] border border-[#f43f5e]/35 bg-[#f43f5e]/10 px-2.5 py-2">
+              <span className="font-body text-[12px] text-[#fda4af]">
                 Clear all saved items?
               </span>
               <div className="flex items-center gap-1.5">
@@ -514,7 +514,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                   type="button"
                   data-testid="feed-memory-cancel-clear-btn"
                   onClick={() => setConfirmClearStep(false)}
-                  className="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-3 rounded-[7px] border border-white/[0.12] bg-[#141A21] text-[#CBD5E1] font-body text-[11px] font-medium cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-3 rounded-[7px] border border-white/[0.12] bg-[#191a1f] text-[#d0d6e0] font-body text-[11px] font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -523,7 +523,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                   data-testid="feed-memory-confirm-clear-btn"
                   disabled={isResetting}
                   onClick={() => void handleConfirmClear()}
-                  className="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-3 rounded-[7px] bg-[#E89D3C] hover:bg-[#F1AE56] text-[#0B0E11] font-body text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-3 rounded-[7px] bg-[#f43f5e] hover:bg-[#e11d48] text-[#ffffff] font-body text-[11px] font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {isResetting ? 'Clearing...' : 'Confirm Clear'}
                 </button>
@@ -562,8 +562,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-white/[0.06] shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-            <h3 className="font-body text-[14px] font-semibold text-[#F3F5F7]">Feed Memory</h3>
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" aria-hidden="true" />
+            <h3 className="font-body text-[14px] font-semibold text-[#f7f8f8]">Feed Memory</h3>
           </div>
           <p className="font-mono text-[10px] text-[#8D99A6] mt-0.5 truncate">{headerSubtitle}</p>
         </div>

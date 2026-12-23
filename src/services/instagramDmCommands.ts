@@ -179,7 +179,7 @@ export function createAuto3ZoneStrategyBoardFromDm(params: {
       y: 100,
       width: 360,
       height: 520,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
       createdAt: nowIso,
     },
     {
@@ -190,7 +190,7 @@ export function createAuto3ZoneStrategyBoardFromDm(params: {
       y: 100,
       width: 360,
       height: 520,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
       createdAt: nowIso,
     },
   ];
@@ -257,7 +257,7 @@ export function createAuto3ZoneStrategyBoardFromDm(params: {
       width: 320,
       height: 220,
       zIndex: 2,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
       content: breakdownLines,
       ...(params.sourceUrl ? { sourceUrl: params.sourceUrl, platform: 'instagram' } : {}),
       highlights: [
@@ -276,7 +276,7 @@ export function createAuto3ZoneStrategyBoardFromDm(params: {
       width: 320,
       height: 184,
       zIndex: 2,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
       content: hookPatternLines,
       highlights: params.extractedHookTemplate
         ? [params.extractedHookTemplate.template]
@@ -293,7 +293,7 @@ export function createAuto3ZoneStrategyBoardFromDm(params: {
       width: 320,
       height: 360,
       zIndex: 2,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
       content: shotPlanContent,
       highlights: [params.topConcept.hook, params.topConcept.angleSummary],
       createdAt: nowIso,
@@ -308,7 +308,7 @@ export function createAuto3ZoneStrategyBoardFromDm(params: {
       width: 480,
       height: 560,
       zIndex: 3,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
       content: '',
       chatProductionFormat: params.topConcept.productionFormat,
       chatMessages: initialMessages,

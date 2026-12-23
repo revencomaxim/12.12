@@ -110,7 +110,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
         id: null,
         key: '__all__',
         name: 'All Boards',
-        color: '#F59E0B',
+        color: '#38bdf8',
         boards: activeBoards,
         isAll: true,
       },
@@ -118,7 +118,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
         id: f.id,
         key: f.id,
         name: f.name,
-        color: f.color || '#F59E0B',
+        color: f.color || '#38bdf8',
         boards: boardsByFolder.get(f.id) || [],
         isAll: false,
       })),
@@ -312,7 +312,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           {/* Tray Header */}
           <div className="flex items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2 min-w-0">
-              <FolderOpen className="w-4 h-4 text-[#F59E0B] shrink-0" />
+              <FolderOpen className="w-4 h-4 text-[#38bdf8] shrink-0" />
               <span className="text-xs font-semibold tracking-tight truncate">
                 Board Folders
               </span>
@@ -364,8 +364,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 onClick={() => setCreatingFolder((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                   isLightTheme
-                    ? 'bg-[#F59E0B] text-white hover:bg-amber-500'
-                    : 'bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40 hover:bg-[#F59E0B]/25'
+                    ? 'bg-[#38bdf8] text-white hover:bg-sky-500'
+                    : 'bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/40 hover:bg-[#38bdf8]/25'
                 }`}
               >
                 <FolderPlus className="w-3.5 h-3.5" />
@@ -394,7 +394,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                   : 'bg-white/[0.04] border-white/[0.10]'
               }`}
             >
-              <FolderPlus className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+              <FolderPlus className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
               <input
                 autoFocus
                 data-testid="aiboard-new-folder-input"
@@ -406,7 +406,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
               <button
                 type="submit"
                 disabled={!newFolderName.trim()}
-                className="px-2.5 py-1 rounded-lg bg-[#F59E0B] text-[#0B0D10] text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                className="px-2.5 py-1 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-[11px] font-semibold cursor-pointer disabled:opacity-40"
               >
                 Create
               </button>
@@ -496,8 +496,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                           ? 'bg-violet-50 border-[#7c3aed]'
                           : 'bg-[#191a1f] border-[#7c3aed]/60'
                         : isLightTheme
-                          ? 'bg-slate-50/90 border-slate-900/10 hover:border-[#F59E0B]/45'
-                          : 'bg-white/[0.03] border-white/[0.08] hover:border-[#F59E0B]/40 hover:bg-white/[0.05]'
+                          ? 'bg-slate-50/90 border-slate-900/10 hover:border-[#38bdf8]/45'
+                          : 'bg-white/[0.03] border-white/[0.08] hover:border-[#38bdf8]/40 hover:bg-white/[0.05]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-1.5">
@@ -519,13 +519,13 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                                 if (e.key === 'Enter') handleSubmitRename(item.id!);
                                 if (e.key === 'Escape') setRenamingFolderId(null);
                               }}
-                              className="w-full min-w-0 bg-transparent border-b border-[#F59E0B] text-xs font-semibold focus:outline-none"
+                              className="w-full min-w-0 bg-transparent border-b border-[#38bdf8] text-xs font-semibold focus:outline-none"
                             />
                             <button
                               type="button"
                               aria-label="Save folder name"
                               onClick={() => handleSubmitRename(item.id!)}
-                              className="p-0.5 text-[#F59E0B] cursor-pointer"
+                              className="p-0.5 text-[#38bdf8] cursor-pointer"
                             >
                               <Check className="w-3 h-3" />
                             </button>
@@ -595,8 +595,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 style={{ width: '132px' }}
                 className={`shrink-0 rounded-xl border border-dashed p-2.5 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                   isLightTheme
-                    ? 'border-slate-900/20 text-slate-600 hover:border-[#F59E0B] hover:text-[#D97706]'
-                    : 'border-white/[0.14] text-[#A1A1AA] hover:border-[#F59E0B]/60 hover:text-[#F59E0B]'
+                    ? 'border-slate-900/20 text-slate-600 hover:border-[#38bdf8] hover:text-[#38bdf8]'
+                    : 'border-white/[0.14] text-[#A1A1AA] hover:border-[#38bdf8]/60 hover:text-[#38bdf8]'
                 }`}
               >
                 <FolderPlus className="w-4 h-4" />
@@ -631,8 +631,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                     className={`max-w-[160px] truncate px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer shrink-0 transition-colors ${
                       isCurrent
                         ? isLightTheme
-                          ? 'bg-[#F59E0B] text-white font-semibold'
-                          : 'bg-[#F59E0B]/20 border border-[#F59E0B]/50 text-[#F59E0B] font-semibold'
+                          ? 'bg-[#38bdf8] text-white font-semibold'
+                          : 'bg-[#38bdf8]/20 border border-[#38bdf8]/50 text-[#38bdf8] font-semibold'
                         : isLightTheme
                           ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
                           : 'bg-white/[0.05] hover:bg-white/[0.10] text-zinc-200'
@@ -651,8 +651,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
               }}
               className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0 transition-colors ${
                 isLightTheme
-                  ? 'text-[#D97706] hover:bg-amber-500/10'
-                  : 'text-[#F59E0B] hover:bg-[#F59E0B]/15'
+                  ? 'text-[#38bdf8] hover:bg-sky-500/10'
+                  : 'text-[#38bdf8] hover:bg-[#38bdf8]/15'
               }`}
             >
               <Plus className="w-3 h-3" />
@@ -670,7 +670,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           aria-label="Open board folders"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={`h-10 xl:h-11 px-2.5 xl:px-3 rounded-2xl border inline-flex items-center gap-1.5 xl:gap-2 cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 whitespace-nowrap shrink-0 ${
+          className={`h-10 xl:h-11 px-2.5 xl:px-3 rounded-2xl border inline-flex items-center gap-1.5 xl:gap-2 cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]/70 whitespace-nowrap shrink-0 ${
             open
               ? isLightTheme
                 ? 'bg-[#7c3aed] border-[#7c3aed] text-white'
@@ -681,7 +681,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           {open ? (
             <FolderOpen className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
           ) : (
-            <Folder className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-[#F59E0B] transition-transform duration-150 group-hover:scale-110" />
+            <Folder className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-[#38bdf8] transition-transform duration-150 group-hover:scale-110" />
           )}
           <span className="text-[11px] xl:text-xs font-semibold max-w-[76px] xl:max-w-[96px] truncate whitespace-nowrap">
             {activeFolderObj ? activeFolderObj.name : 'Folders'}

@@ -912,7 +912,7 @@ export const RO_EXACT_MAP: Record<string, string> = {
   'Transfer all slide headlines & body copy onto AI Photo Manager slide overlays': 'Transferă toate titlurile și textele slide-urilor în Editorul Foto AI',
   ', or leave both on Auto-Match so AI chooses the strongest pairing for your photos.': ', sau lasă ambele pe Potrivire Automată ca AI-ul să aleagă cea mai bună combinație.',
   'e.g. Moody Serif Diary or Bold Gym Hooks': 'ex. Jurnal Serif Minimal sau Hook-uri Puternice',
-  'Example: Big condensed uppercase Oswald hook in white + warm amber #F4A261 Caveat script accent word + soft bottom fade over portrait or product visuals...': 'Exemplu: Titlu mare condensat alb + cuvânt accent cald chihlimbariu + umbră fină jos peste portret sau vizual de produs...',
+  'Example: Big condensed uppercase Oswald hook in white + warm amber #38bdf8 Caveat script accent word + soft bottom fade over portrait or product visuals...': 'Exemplu: Titlu mare condensat alb + cuvânt accent cald chihlimbariu + umbră fină jos peste portret sau vizual de produs...',
   'e.g. v1 Minimal Darkroom...': 'ex. v1 Stil Minimal...',
   'Camera Placement': 'Poziționare Cameră',
   'e.g., ZERO NOISE.': 'ex., FĂRĂ ZGOMOT.',

@@ -28,7 +28,7 @@ interface BrainPreferenceConfirmCardProps {
 
 const CATEGORY_BADGE_STYLE: Record<BrainPreferenceCategory, string> = {
   taboo_word: 'bg-rose-500/12 text-rose-300 border-rose-400/25',
-  disliked_format: 'bg-amber-500/12 text-amber-300 border-amber-400/25',
+  disliked_format: 'bg-violet-500/12 text-violet-300 border-violet-400/25',
   disliked_style: 'bg-sky-500/12 text-sky-300 border-sky-400/25',
   disliked_archetype: 'bg-violet-500/12 text-violet-300 border-violet-400/25',
   memory_rule: 'bg-emerald-500/12 text-emerald-300 border-emerald-400/25',
@@ -261,7 +261,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
       }`}
     >
       <div className="flex items-center gap-2 min-w-0">
-        <Brain className="w-3.5 h-3.5 text-[#D6A662] shrink-0" />
+        <Brain className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
         <div className="text-[12px] font-semibold text-[#F3F4F6] truncate">
           Save to {safeProfileName}&apos;s Creator Brain?
         </div>
@@ -287,7 +287,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleItem(item.id)}
-                  className="mt-0.5 h-3.5 w-3.5 rounded border-white/25 bg-[#0B0C0E] accent-[#D6A662] cursor-pointer shrink-0"
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-white/25 bg-[#0B0C0E] accent-[#8b5cf6] cursor-pointer shrink-0"
                 />
               )}
               <div className="min-w-0 flex-1 space-y-0.5">
@@ -318,7 +318,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
           data-testid="brain-preference-save-btn"
           disabled={isSubmitting || (showCheckboxes && selectedIds.length === 0)}
           onClick={() => void handleSave()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D6A662] hover:bg-[#e1b370] text-[#0B0C0E] text-[11.5px] font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#8b5cf6] hover:bg-[#8b5cf6] text-[#0B0C0E] text-[11.5px] font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {isSubmitting ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

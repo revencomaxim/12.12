@@ -510,7 +510,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
                           {hasValidIgViews && (
                             <span
                               data-testid={`vault-item-views-${item.id}`}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold"
                             >
                               <Eye className="w-3 h-3 shrink-0" />
                               {formatCompactViews(igViews)}

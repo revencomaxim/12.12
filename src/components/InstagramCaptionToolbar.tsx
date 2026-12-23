@@ -196,7 +196,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
             data-testid={`${testIdPrefix}-copy-btn`}
             onClick={handleCopyForInstagram}
             disabled={!value.trim()}
-            className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
           >
             {copied ? (
               <>
@@ -219,10 +219,10 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           type="button"
           data-testid={`${testIdPrefix}-format-btn`}
           onClick={() => handleFormat()}
-          className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-semibold text-[#F1F5F6] bg-[#132028] hover:bg-[#192A34] border border-[#F28C28]/45 hover:border-[#F28C28] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-semibold text-[#F1F5F6] bg-[#132028] hover:bg-[#192A34] border border-[#38bdf8]/45 hover:border-[#38bdf8] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           title="Format caption top-to-bottom as an Instagram-ready vertical emoji list"
         >
-          <Wand2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+          <Wand2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
           <span>Format IG List</span>
         </button>
 
@@ -276,7 +276,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           aria-expanded={showEmojiTray}
           className={`inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
             showEmojiTray
-              ? 'bg-[#1A252C] text-[#F28C28] border-[#F28C28]/60'
+              ? 'bg-[#1A252C] text-[#38bdf8] border-[#38bdf8]/60'
               : 'bg-[#0D1418] text-[#A2B3BC] hover:text-[#F1F5F6] border-white/[0.1]'
           }`}
         >
@@ -289,7 +289,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
       {(statusNote || !compactInspector) && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#7C919C]">
           <span className="inline-flex items-center gap-1.5">
-            <ListOrdered className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <ListOrdered className="w-3 h-3 text-[#38bdf8] shrink-0" aria-hidden="true" />
             {statusNote ? (
               <span className="text-[#34D399]">{statusNote}</span>
             ) : (
@@ -324,7 +324,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
                 flashNote(`Inserted CTA${cta.label ? ` (${cta.label})` : ''}`);
               }}
               title={cta.text}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0D1418] hover:bg-[#15242C] border border-[#24353F] hover:border-[#F28C28]/50 text-[11px] text-[#D6E1E7] transition-colors cursor-pointer max-w-[220px] truncate"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0D1418] hover:bg-[#15242C] border border-[#24353F] hover:border-[#38bdf8]/50 text-[11px] text-[#D6E1E7] transition-colors cursor-pointer max-w-[220px] truncate"
             >
               <span className="truncate">{cta.label || cta.text}</span>
             </button>
@@ -345,7 +345,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
               type="button"
               onClick={() => handleEmojiTap(item.emoji)}
               title={`Insert ${item.label} (${item.emoji})`}
-              className="px-2 py-1 text-sm bg-[#0D1418] hover:bg-[#1A2830] border border-[#1E2E37] hover:border-[#F28C28]/60 rounded transition-colors cursor-pointer"
+              className="px-2 py-1 text-sm bg-[#0D1418] hover:bg-[#1A2830] border border-[#1E2E37] hover:border-[#38bdf8]/60 rounded transition-colors cursor-pointer"
             >
               {item.emoji}
             </button>

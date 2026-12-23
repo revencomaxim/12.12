@@ -2366,7 +2366,7 @@ export function buildNicheBrandProfile(
       },
     ],
     connectedWebsites: website ? [website] : [],
-    avatarColor: '#F28C28',
+    avatarColor: '#38bdf8',
     isDefault: true,
     socialLinks: {
       instagram: ig.url,

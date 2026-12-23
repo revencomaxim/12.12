@@ -148,12 +148,12 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
     : 'bg-[#0D1016]/94 backdrop-blur-2xl border-white/[0.09] text-[#F8FAFC] shadow-[0_20px_60px_rgba(0,0,0,0.72)]';
 
   const subtleCardClass = isLightTheme
-    ? 'bg-slate-900/[0.03] border-slate-900/10 hover:border-amber-500/45'
-    : 'bg-white/[0.03] border-white/[0.07] hover:border-[#F59E0B]/40';
+    ? 'bg-slate-900/[0.03] border-slate-900/10 hover:border-sky-500/45'
+    : 'bg-white/[0.03] border-white/[0.07] hover:border-[#38bdf8]/40';
 
   const inputClass = isLightTheme
-    ? 'bg-slate-900/[0.04] border-slate-900/12 text-slate-900 placeholder:text-slate-400 focus:border-amber-500/70'
-    : 'bg-white/[0.04] border-white/[0.09] text-white placeholder:text-zinc-500 focus:border-[#F59E0B]/60';
+    ? 'bg-slate-900/[0.04] border-slate-900/12 text-slate-900 placeholder:text-slate-400 focus:border-sky-500/70'
+    : 'bg-white/[0.04] border-white/[0.09] text-white placeholder:text-zinc-500 focus:border-[#38bdf8]/60';
 
   // Close on outside click or Escape
   useEffect(() => {
@@ -385,10 +385,10 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              {openTab === 'boards' && <LayoutGrid className="w-4 h-4 text-[#F59E0B] shrink-0" />}
-              {openTab === 'prompts' && <Terminal className="w-4 h-4 text-[#F59E0B] shrink-0" />}
-              {openTab === 'vault' && <Bookmark className="w-4 h-4 text-[#F59E0B] shrink-0" />}
-              {openTab === 'templates' && <LayoutTemplate className="w-4 h-4 text-[#F59E0B] shrink-0" />}
+              {openTab === 'boards' && <LayoutGrid className="w-4 h-4 text-[#38bdf8] shrink-0" />}
+              {openTab === 'prompts' && <Terminal className="w-4 h-4 text-[#38bdf8] shrink-0" />}
+              {openTab === 'vault' && <Bookmark className="w-4 h-4 text-[#38bdf8] shrink-0" />}
+              {openTab === 'templates' && <LayoutTemplate className="w-4 h-4 text-[#38bdf8] shrink-0" />}
               <h3 className="text-[13px] font-semibold tracking-tight capitalize truncate">
                 {openTab === 'boards'
                   ? 'Boards'
@@ -417,7 +417,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         : 'text-zinc-300 hover:bg-white/[0.07] hover:text-white'
                     }`}
                   >
-                    <Sparkles className="w-3 h-3 text-[#F59E0B]" />
+                    <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
                     <span>5-Step</span>
                   </button>
                   <button
@@ -427,7 +427,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                       onCreateBoard(selectedFolderId || undefined);
                       setOpenTab(null);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B] hover:bg-[#D97706] text-black cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#ffffff] hover:bg-[#e5e7eb] text-black cursor-pointer transition-colors"
                   >
                     <Plus className="w-3 h-3" />
                     <span>New</span>
@@ -440,7 +440,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                   type="button"
                   data-testid="library-prompts-new-btn"
                   onClick={() => setCreatingPrompt((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B] hover:bg-[#D97706] text-black cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#ffffff] hover:bg-[#e5e7eb] text-black cursor-pointer transition-colors"
                 >
                   <Plus className="w-3 h-3" />
                   <span>New</span>
@@ -452,7 +452,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                   type="button"
                   data-testid="library-templates-save-current-btn"
                   onClick={onSaveCurrentBoardAsTemplate}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#F59E0B] hover:bg-[#F59E0B]/28 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] hover:bg-[#38bdf8]/28 cursor-pointer transition-colors"
                 >
                   <Star className="w-3 h-3" />
                   <span>Save Current</span>
@@ -505,7 +505,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         onClick={() => setBoardFilter(f.id)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#F59E0B]/18 text-[#F59E0B] border border-[#F59E0B]/40'
+                            ? 'bg-[#38bdf8]/18 text-[#38bdf8] border border-[#38bdf8]/40'
                             : isLightTheme
                               ? 'text-slate-600 hover:bg-slate-900/6 border border-transparent'
                               : 'text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
@@ -535,8 +535,8 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         className={`rounded-xl border p-2.5 transition-colors ${
                           isCurrent
                             ? isLightTheme
-                              ? 'bg-amber-50/90 border-[#F59E0B]/60'
-                              : 'bg-[#F59E0B]/12 border-[#F59E0B]/45'
+                              ? 'bg-sky-100/90 border-[#38bdf8]/60'
+                              : 'bg-[#38bdf8]/12 border-[#38bdf8]/45'
                             : subtleCardClass
                         }`}
                       >
@@ -559,7 +559,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                               <button
                                 type="submit"
                                 aria-label="Save board name"
-                                className="w-6 h-6 rounded-lg bg-[#F59E0B] text-black inline-flex items-center justify-center cursor-pointer shrink-0"
+                                className="w-6 h-6 rounded-lg bg-[#ffffff] text-black inline-flex items-center justify-center cursor-pointer shrink-0"
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
@@ -578,7 +578,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                               className="flex-1 min-w-0 text-left cursor-pointer"
                             >
                               <div className="flex items-center gap-1.5">
-                                {isPinned && <Pin className="w-3 h-3 text-[#F59E0B] shrink-0" />}
+                                {isPinned && <Pin className="w-3 h-3 text-[#38bdf8] shrink-0" />}
                                 <span className="text-xs font-semibold truncate">{board.title}</span>
                               </div>
                               <div className="mt-0.5 text-[10px] opacity-60 flex items-center gap-2">
@@ -633,7 +633,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                     onClick={() => onTogglePinBoard(board)}
                                     className={`w-6 h-6 rounded-lg inline-flex items-center justify-center cursor-pointer ${
                                       isPinned
-                                        ? 'text-[#F59E0B]'
+                                        ? 'text-[#38bdf8]'
                                         : 'opacity-65 hover:opacity-100 hover:bg-white/[0.08]'
                                     }`}
                                   >
@@ -751,7 +751,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                       </button>
                       <button
                         type="submit"
-                        className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B] text-black hover:bg-[#D97706] cursor-pointer"
+                        className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#ffffff] text-black hover:bg-[#e5e7eb] cursor-pointer"
                       >
                         Save Prompt
                       </button>
@@ -772,7 +772,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[10px] font-semibold text-[#F59E0B]">
+                            <span className="font-mono text-[10px] font-semibold text-[#38bdf8]">
                               /{prompt.command}
                             </span>
                             <span className="text-xs font-semibold truncate">{prompt.label}</span>
@@ -814,7 +814,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                             onRunPromptInAgent(prompt);
                             setOpenTab(null);
                           }}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#F59E0B] hover:bg-[#F59E0B]/28 cursor-pointer transition-colors"
+                          className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] hover:bg-[#38bdf8]/28 cursor-pointer transition-colors"
                         >
                           <Play className="w-3 h-3" />
                           <span>Run in AI Agent</span>
@@ -859,7 +859,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         onClick={() => setVaultFilter(f.id)}
                         className={`px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#F59E0B]/18 text-[#F59E0B] border border-[#F59E0B]/40'
+                            ? 'bg-[#38bdf8]/18 text-[#38bdf8] border border-[#38bdf8]/40'
                             : isLightTheme
                               ? 'text-slate-600 hover:bg-slate-900/6 border border-transparent'
                               : 'text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
@@ -887,11 +887,11 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             {entry.entryKind === 'note' ? (
-                              <StickyNote className="w-3 h-3 text-amber-400 shrink-0" />
+                              <StickyNote className="w-3 h-3 text-sky-400 shrink-0" />
                             ) : entry.entryKind === 'script' ? (
                               <FileText className="w-3 h-3 text-cyan-400 shrink-0" />
                             ) : (
-                              <Bookmark className="w-3 h-3 text-[#F59E0B] shrink-0" />
+                              <Bookmark className="w-3 h-3 text-[#38bdf8] shrink-0" />
                             )}
                             <span className="text-xs font-semibold truncate">{entry.title}</span>
                           </div>
@@ -917,7 +917,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                           }
                           setOpenTab(null);
                         }}
-                        className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/16 border border-[#F59E0B]/40 text-[#F59E0B] hover:bg-[#F59E0B]/26 cursor-pointer transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/16 border border-[#38bdf8]/40 text-[#38bdf8] hover:bg-[#38bdf8]/26 cursor-pointer transition-colors"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Add to Canvas</span>
@@ -983,7 +983,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                           onLaunchTemplate(template);
                           setOpenTab(null);
                         }}
-                        className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/16 border border-[#F59E0B]/40 text-[#F59E0B] hover:bg-[#F59E0B]/26 cursor-pointer transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/16 border border-[#38bdf8]/40 text-[#38bdf8] hover:bg-[#38bdf8]/26 cursor-pointer transition-colors"
                       >
                         <Sparkles className="w-3 h-3" />
                         <span>Use Template</span>
@@ -1022,8 +1022,8 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                 } ${
                   isActive
                     ? isLightTheme
-                      ? 'bg-[#F59E0B] text-white font-semibold shadow-sm'
-                      : 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#F59E0B] font-semibold'
+                      ? 'bg-[#38bdf8] text-white font-semibold shadow-sm'
+                      : 'bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] font-semibold'
                     : isLightTheme
                       ? 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.05] border border-transparent'
                       : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] border border-transparent'

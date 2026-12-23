@@ -469,15 +469,15 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       )}
 
       {checkoutBanner === 'canceled' && (
-        <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-100 flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-4 py-3 text-xs sm:text-sm text-sky-100 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-sky-300 shrink-0" />
             <span className="truncate">Checkout was canceled — no charges were made.</span>
           </div>
           <button
             type="button"
             onClick={() => setCheckoutBanner(null)}
-            className="min-h-[44px] px-3 rounded-full border border-amber-400/30 bg-amber-500/15 text-xs font-medium text-amber-100 shrink-0 cursor-pointer"
+            className="min-h-[44px] px-3 rounded-full border border-sky-400/30 bg-sky-500/15 text-xs font-medium text-sky-100 shrink-0 cursor-pointer"
           >
             Dismiss
           </button>

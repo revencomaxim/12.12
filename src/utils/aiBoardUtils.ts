@@ -540,7 +540,7 @@ export function buildMindmapNodesAndEdges(params: {
   const { mindmap, anchorX, anchorY, baseZIndex, chatNodeId, nowIso = new Date().toISOString() } =
     params;
   const stamp = Date.now();
-  const branchColors = ['#F28C28', '#2BB3C0', '#6366F1', '#10B981', '#EC4899', '#EAB308'];
+  const branchColors = ['#38bdf8', '#2BB3C0', '#6366F1', '#10B981', '#EC4899', '#38bdf8'];
 
   const centerId = `mm-center-${stamp}`;
   const centerNode: AiBoardNode = {
@@ -654,7 +654,7 @@ export function instantiateBoardFromTemplate(params: {
   if (cat === 'Carousels' || template.toolMode === 'carousel') {
     spec = {
       accent1: '#2BB3C0',
-      accent2: '#F28C28',
+      accent2: '#38bdf8',
       accent3: '#6366F1',
       icon1: '🃏',
       icon2: '✍️',
@@ -676,7 +676,7 @@ export function instantiateBoardFromTemplate(params: {
   } else if (cat === 'YouTube' || template.toolMode === 'youtube-script') {
     spec = {
       accent1: '#EF4444',
-      accent2: '#F28C28',
+      accent2: '#38bdf8',
       accent3: '#10B981',
       icon1: '📺',
       icon2: '🎬',
@@ -698,7 +698,7 @@ export function instantiateBoardFromTemplate(params: {
   } else if (cat === 'Ads & Hooks' || cat === 'Sales' || template.toolMode === 'static-ad' || template.toolMode === 'hook-pack') {
     spec = {
       accent1: '#EC4899',
-      accent2: '#F28C28',
+      accent2: '#38bdf8',
       accent3: '#10B981',
       icon1: '⚡',
       icon2: '🎯',
@@ -721,7 +721,7 @@ export function instantiateBoardFromTemplate(params: {
     spec = {
       accent1: '#6366F1',
       accent2: '#2BB3C0',
-      accent3: '#F28C28',
+      accent3: '#38bdf8',
       icon1: '✉️',
       icon2: '🧠',
       icon3: '🚀',
@@ -742,7 +742,7 @@ export function instantiateBoardFromTemplate(params: {
   } else if (cat === 'Visuals' || template.toolMode === 'create-image') {
     spec = {
       accent1: '#A855F7',
-      accent2: '#F28C28',
+      accent2: '#38bdf8',
       accent3: '#2BB3C0',
       icon1: '🎨',
       icon2: '📷',
@@ -766,8 +766,8 @@ export function instantiateBoardFromTemplate(params: {
     const lowerTitle = `${template.title} ${template.description}`.toLowerCase();
     const isStory = lowerTitle.includes('story') || lowerTitle.includes('cinematic') || lowerTitle.includes('film');
     spec = {
-      accent1: isStory ? '#2BB3C0' : '#F28C28',
-      accent2: isStory ? '#F28C28' : '#10B981',
+      accent1: isStory ? '#2BB3C0' : '#38bdf8',
+      accent2: isStory ? '#38bdf8' : '#10B981',
       accent3: '#EC4899',
       icon1: isStory ? '🎞️' : '🔥',
       icon2: isStory ? '🎥' : '⚡',
@@ -1280,7 +1280,7 @@ export function sanitizeBrandProfileForCloud(brand: BrandProfile): BrandProfile 
             .filter(Boolean),
         }
       : {}),
-    avatarColor: /^#[0-9a-fA-F]{3,8}$/.test(brand.avatarColor || '') ? brand.avatarColor : '#F28C28',
+    avatarColor: /^#[0-9a-fA-F]{3,8}$/.test(brand.avatarColor || '') ? brand.avatarColor : '#38bdf8',
     isDefault: Boolean(brand.isDefault),
     socialLinks: {
       instagram: clampText(brand.socialLinks?.instagram, 300),
@@ -1398,7 +1398,7 @@ export function sanitizeAiBoardForCloud(board: AiBoard): AiBoard {
       width: Number.isFinite(n.width) ? Math.max(160, Math.min(1400, Math.round(n.width))) : 320,
       height: Number.isFinite(n.height) ? Math.max(64, Math.min(1400, Math.round(n.height))) : 180,
       zIndex: Number.isFinite(n.zIndex) ? Math.max(1, Math.min(999, Math.round(n.zIndex))) : idx + 1,
-      accentColor: /^#[0-9a-fA-F]{3,8}$/.test(n.accentColor || '') ? n.accentColor : '#F28C28',
+      accentColor: /^#[0-9a-fA-F]{3,8}$/.test(n.accentColor || '') ? n.accentColor : '#38bdf8',
       ...(n.collapsed ? { collapsed: true } : {}),
       ...(n.brandTagId ? { brandTagId: clampText(n.brandTagId, 120) } : {}),
       content: clampText(n.content, 6000),
@@ -1695,7 +1695,7 @@ export function sanitizeAiBoardForCloud(board: AiBoard): AiBoard {
     y: Number.isFinite(g.y) ? Math.max(-20000, Math.min(20000, Math.round(g.y))) : 40,
     width: Number.isFinite(g.width) ? Math.max(240, Math.min(2400, Math.round(g.width))) : 380,
     height: Number.isFinite(g.height) ? Math.max(120, Math.min(2400, Math.round(g.height))) : 320,
-    accentColor: /^#[0-9a-fA-F]{3,8}$/.test(g.accentColor || '') ? g.accentColor : '#F28C28',
+    accentColor: /^#[0-9a-fA-F]{3,8}$/.test(g.accentColor || '') ? g.accentColor : '#38bdf8',
     createdAt: clampText(g.createdAt || nowIso, 60),
   }));
 
@@ -2802,7 +2802,7 @@ export function buildDefaultShotFrames(
       visualDescription: video.openingHook || `Scroll-stopping opener for "${video.title}"`,
       onScreenText: hookWords.toUpperCase() || 'WATCH THIS',
       lightingCue: 'High-contrast key light · crisp subject separation',
-      colorMood: '#F28C28',
+      colorMood: '#38bdf8',
     },
     {
       timestamp: '0:04',
@@ -2850,7 +2850,7 @@ export function buildReferenceVideoPosterSvgDataUrl(
 ): string {
   const frames = buildDefaultShotFrames(video);
   const first = frames[0];
-  const mood = /^#[0-9a-fA-F]{6}$/.test(first?.colorMood || '') ? first.colorMood! : '#F28C28';
+  const mood = /^#[0-9a-fA-F]{6}$/.test(first?.colorMood || '') ? first.colorMood! : '#38bdf8';
   const hookLine = (first?.onScreenText || video.title || 'REFERENCE').slice(0, 34);
   const cueLine = (first?.lightingCue || video.formatStyle || 'Cinematic Reference').slice(0, 48);
   const plat = (video.platform || 'instagram').toUpperCase();
@@ -3502,7 +3502,7 @@ export function buildImageConceptSvgDataUrl(params: {
             ? [640, 480]
             : [640, 360];
 
-  const accents = ['#F28C28', '#2BB3C0', '#6366F1', '#10B981'];
+  const accents = ['#38bdf8', '#2BB3C0', '#6366F1', '#10B981'];
   const accent =
     params.accentColor && /^#[0-9a-fA-F]{6}$/.test(params.accentColor)
       ? params.accentColor
@@ -4496,7 +4496,7 @@ export function createDefaultGuidedBoard(params: {
         y: 44,
         width: 390,
         height: 310,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         createdAt: nowIso,
       },
       {
@@ -4523,7 +4523,7 @@ export function createDefaultGuidedBoard(params: {
         width: 342,
         height: 210,
         zIndex: 2,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         content:
           'Write your raw idea, paste an Instagram/TikTok/YouTube link, or upload a compressed reference video into this Inspiration box.\n\nWhen ready, click "Next Step →" or "AI Suggest Next" at the top of the board to unlock the ideal next step.',
         highlights: ['Paste link or upload video', 'Click Next Step → or AI Suggest Next', 'Type /done in chat to create Ready Post'],
@@ -4644,7 +4644,7 @@ export function getNextGuidedBoardStep(board: AiBoard): GuidedStepDescriptor | n
       icon: '🎬',
       groupTitle: `Step ${board.groups.length + 1} · New Video Ideas`,
       groupSubtitle: 'Type any rough ideas or angles here — AI blends them with your prior steps',
-      accentColor: '#F59E0B',
+      accentColor: '#38bdf8',
       buttonLabel: 'Next: New Video Ideas',
     };
   }
@@ -4785,7 +4785,7 @@ export function appendGuidedStepToBoard(params: {
         width: BOARD_STANDARD_CARD_WIDTH,
         height: h,
         zIndex: maxZ + 1 + idx,
-        accentColor: customSuggestion.accentColor || '#D6A662',
+        accentColor: customSuggestion.accentColor || '#38bdf8',
         content: c.content,
         highlights: c.highlights || [],
         createdAt: nowIso,
@@ -4809,7 +4809,7 @@ export function appendGuidedStepToBoard(params: {
       y: groupY,
       width: groupWidth,
       height: computedGroupHeight,
-      accentColor: customSuggestion.accentColor || '#D6A662',
+      accentColor: customSuggestion.accentColor || '#38bdf8',
       createdAt: nowIso,
     };
 
@@ -5053,7 +5053,7 @@ export function spawnReadyPostNodeFromChat(params: {
             ...n,
             title: postTitle,
             content: postBody,
-            accentColor: '#D6A662',
+            accentColor: '#38bdf8',
             contentProjectData: {
               ...n.contentProjectData,
               title: postTitle,
@@ -5113,7 +5113,7 @@ export function spawnReadyPostNodeFromChat(params: {
     width: cardWidth,
     height: cardHeight,
     zIndex: maxZ + 1,
-    accentColor: '#D6A662',
+    accentColor: '#38bdf8',
     content: postBody,
     contentProjectData: {
       title: postTitle,
@@ -5190,7 +5190,7 @@ export function createDedicatedBoardFromVaultItem(params: {
     width: 342,
     height: 220,
     zIndex: 3,
-    accentColor: '#F28C28',
+    accentColor: '#38bdf8',
     platform: item.platform,
     ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
     content: [item.content, item.whyItWorks ? `\nWhy it works: ${item.whyItWorks}` : '']
@@ -5344,7 +5344,7 @@ export function addNoteToGroup(
     width: BOARD_STANDARD_CARD_WIDTH,
     height: 175,
     zIndex: maxZ + 1,
-    accentColor: '#D6A662',
+    accentColor: '#38bdf8',
     content: options?.content ?? '',
     createdAt: nowIso,
     updatedAt: nowIso,

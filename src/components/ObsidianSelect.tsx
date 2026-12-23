@@ -275,7 +275,7 @@ export const ObsidianSelect: React.FC<ObsidianSelectProps> = ({
                         option.disabled
                           ? 'opacity-40 cursor-not-allowed text-zinc-500'
                           : isSelected
-                            ? 'bg-[#F59E0B]/15 text-[#F59E0B] font-medium cursor-pointer'
+                            ? 'bg-[#38bdf8]/15 text-[#38bdf8] font-medium cursor-pointer'
                             : isHighlighted
                               ? 'bg-white/[0.06] text-white cursor-pointer'
                               : 'text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer'
@@ -290,7 +290,7 @@ export const ObsidianSelect: React.FC<ObsidianSelectProps> = ({
                         )}
                       </div>
                       {isSelected && (
-                        <Check className="w-3.5 h-3.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
+                        <Check className="w-3.5 h-3.5 shrink-0 text-[#38bdf8]" aria-hidden="true" />
                       )}
                     </button>
                   );

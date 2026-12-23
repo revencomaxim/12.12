@@ -121,11 +121,11 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
     brandPack.accentColor,
     brandPack.swatchHex[1],
     '#F8FAFC',
-    '#E89D3C',
+    '#38bdf8',
     '#38BDF8',
     '#A3E635',
     '#EF4444',
-    '#E8D8C3',
+    '#7dd3fc',
     '#0B0E11',
   ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
 
@@ -164,7 +164,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
               onClick={() => onChangeTab(tab.id)}
               className={`flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#1A232E] text-[#F5F7FA] border border-[#E89D3C]/45'
+                  ? 'bg-[#1A232E] text-[#F5F7FA] border border-[#38bdf8]/45'
                   : 'text-[#8B9AA8] hover:text-[#DCE4EC] hover:bg-white/[0.04] border border-transparent'
               }`}
             >
@@ -210,7 +210,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onClick={() => onChangeLayoutMode(opt.id)}
                       className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-[#1A232E] border-[#E89D3C]/65 text-[#F5F7FA]'
+                          ? 'bg-[#1A232E] border-[#38bdf8]/65 text-[#F5F7FA]'
                           : 'bg-[#0C1016] border-white/[0.07] text-[#9BAAB8] hover:border-white/[0.16]'
                       }`}
                     >
@@ -237,7 +237,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <label className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md bg-[#18212C] hover:bg-[#222F3E] border border-white/[0.10] text-xs md:text-[11px] font-medium text-[#E6EDF3] cursor-pointer">
-                            <Upload className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#E89D3C]" />
+                            <Upload className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#38bdf8]" />
                             <span>{hasPhoto ? 'Replace' : 'Upload'}</span>
                             <input
                               type="file"
@@ -290,7 +290,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                               onChange={(e) =>
                                 onUpdatePhotoSlot(idx, { zoom: Number(e.target.value) })
                               }
-                              className="w-full accent-[#E89D3C]"
+                              className="w-full accent-[#38bdf8]"
                             />
                           </label>
                           <label className="space-y-0.5">
@@ -307,7 +307,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                               onChange={(e) =>
                                 onUpdatePhotoSlot(idx, { offsetX: Number(e.target.value) })
                               }
-                              className="w-full accent-[#E89D3C]"
+                              className="w-full accent-[#38bdf8]"
                             />
                           </label>
                           <label className="space-y-0.5">
@@ -324,7 +324,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                               onChange={(e) =>
                                 onUpdatePhotoSlot(idx, { offsetY: Number(e.target.value) })
                               }
-                              className="w-full accent-[#E89D3C]"
+                              className="w-full accent-[#38bdf8]"
                             />
                           </label>
                         </div>
@@ -341,7 +341,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
                   Creator DNA Kit
                 </h3>
-                <span className="text-[10px] font-mono text-[#E89D3C]">Auto-synced</span>
+                <span className="text-[10px] font-mono text-[#22c55e]">Auto-synced</span>
               </div>
               <button
                 type="button"
@@ -349,13 +349,13 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 onClick={() => onApplyTastePack('brand-kit')}
                 className={`w-full text-left p-2.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-2.5 ${
                   slide.tastePackId === 'brand-kit'
-                    ? 'bg-[#1C1A16] border-[#E89D3C] text-[#F5F7FA]'
+                    ? 'bg-[#191a1f] border-[#38bdf8] text-[#F5F7FA]'
                     : 'bg-[#0C1016] border-white/[0.08] text-[#D7E2E7] hover:border-white/[0.18]'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="text-xs font-semibold flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
                     <span>{brandPack.name}</span>
                   </div>
                   <p className="text-[11px] text-[#8A9AA8] truncate mt-0.5">{brandPack.tagline}</p>
@@ -388,7 +388,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onClick={() => onApplyTastePack(pack.id)}
                       className={`w-full text-left p-2.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-2.5 ${
                         selected
-                          ? 'bg-[#18222D] border-[#E89D3C]/80 text-[#F8FAFC]'
+                          ? 'bg-[#18222D] border-[#38bdf8]/80 text-[#F8FAFC]'
                           : 'bg-[#0C1016] border-white/[0.07] text-[#D7E2E7] hover:border-white/[0.18]'
                       }`}
                     >
@@ -442,7 +442,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       <span className="text-[#C8D4DF] font-medium">{slider.label}</span>
                       <span
                         className={`font-mono text-[11px] tabular-nums ${
-                          isDefault ? 'text-[#6D7E8F]' : 'text-[#E89D3C]'
+                          isDefault ? 'text-[#6D7E8F]' : 'text-[#38bdf8]'
                         }`}
                       >
                         {value > 0 && slider.min < 0 ? `+${value}` : value}
@@ -458,7 +458,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateGrade({ [slider.key]: Number(e.target.value) })
                       }
-                      className="w-full accent-[#E89D3C] h-1.5 bg-[#1D2733] rounded-lg cursor-pointer"
+                      className="w-full accent-[#38bdf8] h-1.5 bg-[#1D2733] rounded-lg cursor-pointer"
                     />
                   </label>
                 );
@@ -481,11 +481,11 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     type="button"
                     data-testid={`vs-add-graphic-${item.kind}`}
                     onClick={() => onAddGraphic(item.kind)}
-                    className="text-left px-2.5 py-2 rounded-lg bg-[#0C1016] hover:bg-[#161F2A] border border-white/[0.08] hover:border-[#E89D3C]/50 transition-colors cursor-pointer"
+                    className="text-left px-2.5 py-2 rounded-lg bg-[#0C1016] hover:bg-[#161F2A] border border-white/[0.08] hover:border-[#38bdf8]/50 transition-colors cursor-pointer"
                   >
                     <div className="text-[11px] font-semibold text-[#EDF2F7] flex items-center justify-between gap-1">
                       <span className="truncate">{item.label}</span>
-                      <Plus className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                      <Plus className="w-3 h-3 text-[#38bdf8] shrink-0" />
                     </div>
                     <div className="text-[10px] text-[#78899A] truncate mt-0.5">
                       {item.shortDesc}
@@ -515,7 +515,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         onClick={() => onSelectLayer(gfx.id)}
                         className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer ${
                           isSelected
-                            ? 'bg-[#18222E] border-[#E89D3C]/70 text-[#F8FAFC]'
+                            ? 'bg-[#18222E] border-[#38bdf8]/70 text-[#F8FAFC]'
                             : 'bg-[#0C1016] border-white/[0.07] text-[#B8C6D4]'
                         }`}
                       >
@@ -567,7 +567,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
             {selectedGraphic && (
               <section className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-3 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#E89D3C]">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                     Customize Selected
                   </span>
                   <button
@@ -577,7 +577,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     }
                     className={`inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded text-xs md:text-[11px] border cursor-pointer ${
                       selectedGraphic.flipX
-                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#141C25] border-white/[0.08] text-[#B8C6D4]'
                     }`}
                   >
@@ -601,7 +601,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         <span
                           className={`w-7 h-7 md:w-6 md:h-6 rounded-md border block ${
                             selectedGraphic.color.toLowerCase() === hex.toLowerCase()
-                              ? 'border-white ring-2 ring-[#E89D3C]'
+                              ? 'border-white ring-2 ring-[#38bdf8]'
                               : 'border-white/20'
                           }`}
                           style={{ backgroundColor: hex }}
@@ -621,7 +621,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateGraphic(selectedGraphic.id, { label: e.target.value })
                       }
-                      className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                      className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#38bdf8]"
                     />
                   </label>
                 )}
@@ -637,7 +637,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateGraphic(selectedGraphic.id, { sublabel: e.target.value })
                       }
-                      className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                      className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#38bdf8]"
                     />
                   </label>
                 )}
@@ -660,7 +660,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           sublabel: `${v}%`,
                         });
                       }}
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
                 )}
@@ -680,7 +680,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateGraphic(selectedGraphic.id, { scale: Number(e.target.value) })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
 
@@ -698,7 +698,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateGraphic(selectedGraphic.id, { opacity: Number(e.target.value) })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
 
@@ -718,7 +718,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           strokeWidth: Number(e.target.value),
                         })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
 
@@ -736,7 +736,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateGraphic(selectedGraphic.id, { rotation: Number(e.target.value) })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
                 </div>
@@ -767,7 +767,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     type="button"
                     data-testid={`vs-add-text-${item.role}`}
                     onClick={() => onAddText(item.role)}
-                    className="min-h-[44px] md:min-h-0 px-2.5 py-2 md:py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] hover:border-[#E89D3C]/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
+                    className="min-h-[44px] md:min-h-0 px-2.5 py-2 md:py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] hover:border-[#38bdf8]/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
                   >
                     {item.label}
                   </button>
@@ -788,12 +788,12 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     onClick={() => onSelectLayer(layer.id)}
                     className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer ${
                       isSelected
-                        ? 'bg-[#18222E] border-[#E89D3C]/70 text-[#F8FAFC]'
+                        ? 'bg-[#18222E] border-[#38bdf8]/70 text-[#F8FAFC]'
                         : 'bg-[#0C1016] border-white/[0.07] text-[#B6C5D3]'
                     }`}
                   >
                     <div className="min-w-0">
-                      <span className="text-[10px] font-mono uppercase text-[#E89D3C] mr-1.5">
+                      <span className="text-[10px] font-mono uppercase text-[#38bdf8] mr-1.5">
                         {layer.role}
                       </span>
                       <span className="text-xs truncate">{layer.text || '(empty)'}</span>
@@ -841,7 +841,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     data-testid="vs-active-text-input"
                     value={selectedText.text}
                     onChange={(e) => onUpdateText(selectedText.id, { text: e.target.value })}
-                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C] resize-none"
+                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#38bdf8] resize-none"
                   />
                 </label>
 
@@ -855,7 +855,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         fontId: e.target.value as CuratedFontId,
                       })
                     }
-                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-2 md:py-1.5 min-h-[44px] md:min-h-0 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-2 md:py-1.5 min-h-[44px] md:min-h-0 text-xs text-[#F5F7FA] outline-none focus:border-[#38bdf8]"
                   >
                     {CURATED_FONTS.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -875,7 +875,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onClick={() => onUpdateText(selectedText.id, { align })}
                       className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 rounded-md border cursor-pointer ${
                         selectedText.align === align
-                          ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5F7FA]'
+                          ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#F5F7FA]'
                           : 'bg-[#121A23] border-white/[0.08] text-[#8E9FAD]'
                       }`}
                     >
@@ -896,7 +896,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     }
                     className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] font-mono border cursor-pointer ${
                       selectedText.uppercase
-                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
                   >
@@ -909,7 +909,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     }
                     className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] border cursor-pointer ${
                       selectedText.shadow
-                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
                   >
@@ -922,7 +922,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     }
                     className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] border cursor-pointer ${
                       selectedText.outline
-                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
                   >
@@ -937,7 +937,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     }
                     className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] border cursor-pointer ${
                       selectedText.pillBackground
-                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
                   >
@@ -960,7 +960,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         <span
                           className={`w-7 h-7 md:w-6 md:h-6 rounded-md border block ${
                             selectedText.color.toLowerCase() === hex.toLowerCase()
-                              ? 'border-white ring-2 ring-[#E89D3C]'
+                              ? 'border-white ring-2 ring-[#38bdf8]'
                               : 'border-white/20'
                           }`}
                           style={{ backgroundColor: hex }}
@@ -987,7 +987,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           <span
                             className={`w-6 h-6 md:w-5 md:h-5 rounded-md border block ${
                               selectedText.pillColor.toLowerCase() === hex.toLowerCase()
-                                ? 'border-white ring-2 ring-[#E89D3C]'
+                                ? 'border-white ring-2 ring-[#38bdf8]'
                                 : 'border-white/20'
                             }`}
                             style={{ backgroundColor: hex }}
@@ -1013,7 +1013,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateText(selectedText.id, { fontSize: Number(e.target.value) })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
                   <label className="space-y-0.5">
@@ -1032,7 +1032,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           letterSpacing: Number(e.target.value),
                         })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
                   <label className="space-y-0.5">
@@ -1049,7 +1049,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       onChange={(e) =>
                         onUpdateText(selectedText.id, { lineHeight: Number(e.target.value) })
                       }
-                      className="w-full accent-[#E89D3C]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </label>
                 </div>

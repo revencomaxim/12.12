@@ -669,8 +669,8 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-[#0B0D10]/70">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center shrink-0">
-              <Package className="w-4 h-4 text-[#F59E0B]" />
+            <div className="w-9 h-9 rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/30 flex items-center justify-center shrink-0">
+              <Package className="w-4 h-4 text-[#38bdf8]" />
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-semibold text-[#F8FAFC] truncate">
@@ -699,12 +699,12 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               type="button"
               disabled={testingConn}
               onClick={() => void handleTestConnection()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-[#F59E0B]/15 border border-white/[0.1] hover:border-[#F59E0B]/40 disabled:opacity-50 text-xs font-medium text-[#E2E8F0] hover:text-[#F59E0B] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-[#38bdf8]/15 border border-white/[0.1] hover:border-[#38bdf8]/40 disabled:opacity-50 text-xs font-medium text-[#E2E8F0] hover:text-[#38bdf8] cursor-pointer transition-colors"
             >
               {testingConn ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F59E0B]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
               ) : (
-                <Database className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <Database className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
               <span>Test R2 &amp; DB Connection</span>
             </button>
@@ -824,7 +824,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     type="button"
                     disabled={actionBusy || isJobRunning}
                     onClick={() => void handleImportAllMissing(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[11px] font-semibold text-[#0B0D10] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[11px] font-semibold text-[#0B0D10] cursor-pointer transition-colors"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Re-Import &amp; Repair All Packs</span>
@@ -918,7 +918,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
             <div className="flex items-center justify-between gap-4 mb-2">
               <div className="flex items-center gap-2 min-w-0">
                 {isJobRunning ? (
-                  <Loader2 className="w-4 h-4 text-[#F59E0B] animate-spin shrink-0" />
+                  <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin shrink-0" />
                 ) : isZeroUploadFailure ? (
                   <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 ) : (
@@ -934,7 +934,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     className={`px-1.5 py-0.5 rounded border text-[10px] font-mono shrink-0 ${
                       isZeroUploadFailure
                         ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
-                        : 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]'
+                        : 'bg-[#38bdf8]/15 border-[#38bdf8]/30 text-[#38bdf8]'
                     }`}
                   >
                     {formatJobStatusLabel(isZeroUploadFailure ? 'failed' : trackedJob.status)}
@@ -948,7 +948,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   </span>
                 )}
                 <span className="text-emerald-400">{trackedJob.uploadedCount} uploaded</span>
-                <span className="text-amber-300">{trackedJob.skippedCount} skipped</span>
+                <span className="text-sky-300">{trackedJob.skippedCount} skipped</span>
                 {trackedJob.failedCount > 0 && (
                   <span className="text-rose-400 font-semibold">{trackedJob.failedCount} failed</span>
                 )}
@@ -957,7 +957,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     type="button"
                     disabled={actionBusy}
                     onClick={() => void handleImportAllMissing()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[11px] font-sans font-semibold text-[#0B0D10] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[11px] font-sans font-semibold text-[#0B0D10] cursor-pointer transition-colors"
                   >
                     <RefreshCw className={`w-3 h-3 ${actionBusy ? 'animate-spin' : ''}`} />
                     <span>Retry Failed Packs</span>
@@ -973,7 +973,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     ? 'bg-rose-500'
                     : trackedJob.status === 'completed'
                       ? 'bg-emerald-500'
-                      : 'bg-[#F59E0B]'
+                      : 'bg-[#38bdf8]'
                 } ${progressPct === null && isJobRunning ? 'animate-pulse w-2/5' : ''}`}
                 style={progressPct !== null ? { width: `${progressPct}%` } : undefined}
               />
@@ -985,7 +985,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               </p>
             )}
             {trackedJob.batch && trackedJob.batch.failedPacks.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-amber-300">
+              <p className="mt-1.5 text-[11px] text-sky-300">
                 {trackedJob.batch.failedPacks.length} pack(s) reported errors:{' '}
                 {trackedJob.batch.failedPacks.map((fp) => fp.label).join(', ')}
               </p>
@@ -1068,11 +1068,11 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'border-[#F59E0B] text-[#F8FAFC]'
+                    ? 'border-[#38bdf8] text-[#F8FAFC]'
                     : 'border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#F59E0B]' : 'text-[#64748B]'}`} />
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#38bdf8]' : 'text-[#64748B]'}`} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -1085,7 +1085,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
           {activeTab === 'presets' && (
             <div className="space-y-4">
               {/* Primary 1-Click Sequential "Import All Missing Packs" / Overwrite Action */}
-              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-gradient-to-r from-[#F59E0B]/12 via-[#111419] to-[#0B0D10]/90 border border-[#F59E0B]/35">
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-gradient-to-r from-[#38bdf8]/12 via-[#111419] to-[#0B0D10]/90 border border-[#38bdf8]/35">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-[#F8FAFC]">
@@ -1096,7 +1096,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                         All Packs Synced
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded bg-[#F59E0B]/20 border border-[#F59E0B]/35 text-[10px] font-semibold uppercase tracking-wide text-[#F59E0B]">
+                      <span className="px-2 py-0.5 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/35 text-[10px] font-semibold uppercase tracking-wide text-[#38bdf8]">
                         {missingPackCount > 0 ? `${missingPackCount} Missing` : 'Smallest First'}
                       </span>
                     )}
@@ -1109,7 +1109,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                       type="checkbox"
                       checked={overwriteAllPacks}
                       onChange={(e) => setOverwriteAllPacks(e.target.checked)}
-                      className="rounded border-white/20 bg-[#0B0D10] text-[#F59E0B] focus:ring-[#F59E0B]/40 cursor-pointer"
+                      className="rounded border-white/20 bg-[#0B0D10] text-[#38bdf8] focus:ring-[#38bdf8]/40 cursor-pointer"
                     />
                     <span>Overwrite / Re-Import All Packs (re-encode &amp; replace existing R2 audio files)</span>
                   </label>
@@ -1142,7 +1142,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     <span className="text-sm font-semibold text-[#F8FAFC]">
                       YouTuMax 24-Sound Starter Pack
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[10px] font-semibold uppercase tracking-wide text-[#F59E0B]">
+                    <span className="px-2 py-0.5 rounded bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[10px] font-semibold uppercase tracking-wide text-[#38bdf8]">
                       Original · Instant
                     </span>
                     {starterPack && starterPack.importedCount > 0 && (
@@ -1159,7 +1159,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   type="button"
                   disabled={actionBusy || isJobRunning}
                   onClick={() => void handleSeedStarter()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Seed 24 Starter Sounds</span>
@@ -1183,7 +1183,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
 
               {loadingPresets && presets.length === 0 ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#94A3B8]">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#F59E0B]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
                   <span>Loading curated packs...</span>
                 </div>
               ) : (
@@ -1191,7 +1191,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   {presets.map((preset) => (
                     <div
                       key={preset.id}
-                      className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#111419] border border-white/[0.08] hover:border-[#F59E0B]/35 transition-colors"
+                      className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#111419] border border-white/[0.08] hover:border-[#38bdf8]/35 transition-colors"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center flex-wrap gap-2">
@@ -1211,7 +1211,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                             href={preset.repoUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#94A3B8] hover:text-[#F59E0B] transition-colors"
+                            className="inline-flex items-center gap-1 text-[#94A3B8] hover:text-[#38bdf8] transition-colors"
                           >
                             <span>{preset.sourceName}</span>
                             <ExternalLink className="w-3 h-3" />
@@ -1234,7 +1234,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors ${
                           preset.isImported
                             ? 'bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-[#F8FAFC]'
-                            : 'bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10]'
+                            : 'bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10]'
                         }`}
                       >
                         <CloudUpload className="w-3.5 h-3.5" />
@@ -1253,7 +1253,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               <div className="p-3.5 rounded-xl bg-[#0B0D10]/80 border border-white/[0.08] text-xs text-[#94A3B8]">
                 Paste any direct <span className="text-[#F8FAFC] font-medium">HTTPS .zip</span> URL or a public{' '}
                 <span className="text-[#F8FAFC] font-medium">GitHub repository URL</span> (e.g.,{' '}
-                <code className="text-amber-300">https://github.com/owner/repo</code>). GitHub links automatically resolve{' '}
+                <code className="text-sky-300">https://github.com/owner/repo</code>). GitHub links automatically resolve{' '}
                 <code className="text-[#E2E8F0]">main.zip</code> with <code className="text-[#E2E8F0]">master.zip</code> fallback.
               </div>
 
@@ -1267,7 +1267,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder="https://github.com/owner/sound-pack or https://example.com/sfx-pack.zip"
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                 />
               </div>
 
@@ -1280,7 +1280,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={urlSourceName}
                     onChange={(e) => setUrlSourceName(e.target.value)}
                     placeholder="My CC0 Pack"
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1315,7 +1315,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={urlPathPrefix}
                     onChange={(e) => setUrlPathPrefix(e.target.value)}
                     placeholder="e.g. samples/sfx"
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                   />
                 </div>
               </div>
@@ -1324,7 +1324,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 <button
                   type="submit"
                   disabled={actionBusy || isJobRunning}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {actionBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
                   <span>Start URL Import</span>
@@ -1351,8 +1351,8 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 onClick={() => zipInputRef.current?.click()}
                 className={`p-8 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-colors ${
                   zipDragOver
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/10'
-                    : 'border-white/[0.12] bg-[#0B0D10]/70 hover:border-[#F59E0B]/40'
+                    ? 'border-[#38bdf8] bg-[#38bdf8]/10'
+                    : 'border-white/[0.12] bg-[#0B0D10]/70 hover:border-[#38bdf8]/40'
                 }`}
               >
                 <input
@@ -1362,7 +1362,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="hidden"
                   onChange={(e) => handleSelectZipFile(e.target.files?.[0] || null)}
                 />
-                <FolderArchive className="w-8 h-8 text-[#F59E0B] mx-auto mb-2.5" />
+                <FolderArchive className="w-8 h-8 text-[#38bdf8] mx-auto mb-2.5" />
                 {zipFile ? (
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-[#F8FAFC]">{zipFile.name}</p>
@@ -1373,7 +1373,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 ) : (
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-[#F8FAFC]">
-                      Drop a <span className="text-[#F59E0B]">.zip</span> SFX pack here or click to browse
+                      Drop a <span className="text-[#38bdf8]">.zip</span> SFX pack here or click to browse
                     </p>
                     <p className="text-xs text-[#94A3B8]">
                       Streams up to 150 MB directly to temp storage · Supports .mp3, .wav, .ogg inside nested folders
@@ -1386,11 +1386,11 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-[#CBD5E1]">
                     <span>Uploading ZIP to server...</span>
-                    <span className="font-mono text-[#F59E0B]">{zipUploadPct}%</span>
+                    <span className="font-mono text-[#38bdf8]">{zipUploadPct}%</span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className="h-full bg-[#F59E0B] transition-all duration-150"
+                      className="h-full bg-[#38bdf8] transition-all duration-150"
                       style={{ width: `${zipUploadPct}%` }}
                     />
                   </div>
@@ -1406,7 +1406,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={zipSourceName}
                     onChange={(e) => setZipSourceName(e.target.value)}
                     placeholder="My Uploaded Pack"
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1433,7 +1433,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 <button
                   type="submit"
                   disabled={!zipFile || actionBusy || isJobRunning}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {actionBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   <span>Upload &amp; Extract Pack</span>
@@ -1459,8 +1459,8 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 onClick={() => filesInputRef.current?.click()}
                 className={`p-7 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-colors ${
                   filesDragOver
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/10'
-                    : 'border-white/[0.12] bg-[#0B0D10]/70 hover:border-[#F59E0B]/40'
+                    ? 'border-[#38bdf8] bg-[#38bdf8]/10'
+                    : 'border-white/[0.12] bg-[#0B0D10]/70 hover:border-[#38bdf8]/40'
                 }`}
               >
                 <input
@@ -1471,9 +1471,9 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="hidden"
                   onChange={(e) => handleSelectIndividualFiles(e.target.files)}
                 />
-                <FileAudio className="w-8 h-8 text-[#F59E0B] mx-auto mb-2" />
+                <FileAudio className="w-8 h-8 text-[#38bdf8] mx-auto mb-2" />
                 <p className="text-sm font-medium text-[#F8FAFC]">
-                  Drop up to 20 <span className="text-[#F59E0B]">.mp3 / .wav / .ogg</span> files or click to browse
+                  Drop up to 20 <span className="text-[#38bdf8]">.mp3 / .wav / .ogg</span> files or click to browse
                 </p>
                 <p className="text-xs text-[#94A3B8] mt-1">Max 15 MB per file · Auto-categorized &amp; indexed</p>
               </div>
@@ -1507,7 +1507,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               {filesUploadSummary && (
                 <div className="flex items-center gap-4 px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] text-xs font-mono">
                   <span className="text-emerald-400">{filesUploadSummary.uploadedCount} uploaded</span>
-                  <span className="text-amber-300">{filesUploadSummary.skippedCount} skipped</span>
+                  <span className="text-sky-300">{filesUploadSummary.skippedCount} skipped</span>
                   <span className="text-rose-400">{filesUploadSummary.failedCount} failed</span>
                 </div>
               )}
@@ -1520,7 +1520,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={filesSourceName}
                     onChange={(e) => setFilesSourceName(e.target.value)}
                     placeholder="Admin Upload"
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-[#F8FAFC]"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1547,7 +1547,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 <button
                   type="submit"
                   disabled={soundFiles.length === 0 || filesUploading}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {filesUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   <span>Upload {soundFiles.length > 0 ? `${soundFiles.length} Sound(s)` : 'Sounds'}</span>

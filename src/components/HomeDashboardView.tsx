@@ -878,7 +878,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
-            <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#F28C28]">
+            <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#38bdf8]">
               {nextAction.eyebrow}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F1F5F6] leading-tight">
@@ -894,7 +894,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               type="button"
               data-testid="hq-primary-action-cta"
               onClick={handleTriggerNextAction}
-              className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-sm font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-sm font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
             >
               {nextAction.kind === 'film-ready-script' ? (
                 <Video className="w-4 h-4" aria-hidden="true" />
@@ -927,7 +927,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <span
                 className={`inline-flex items-center gap-1.5 ${
                   step.state === 'current'
-                    ? 'text-[#F28C28] font-semibold'
+                    ? 'text-[#38bdf8] font-semibold'
                     : step.state === 'done'
                       ? 'text-[#34D399]'
                       : 'text-[#6D828D]'
@@ -937,7 +937,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   aria-hidden="true"
                   className={`w-1.5 h-1.5 rounded-full ${
                     step.state === 'current'
-                      ? 'bg-[#F28C28]'
+                      ? 'bg-[#38bdf8]'
                       : step.state === 'done'
                         ? 'bg-[#34D399]'
                         : 'bg-[#2C404C]'
@@ -977,7 +977,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             </div>
             <div className="h-1.5 w-full bg-[#070B0E] rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#F28C28] transition-all duration-300"
+                className="h-full bg-[#38bdf8] transition-all duration-300"
                 style={{ width: `${videoGoal.percent}%` }}
               />
             </div>
@@ -1001,7 +1001,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               type="button"
               aria-label="Increase videos done"
               onClick={() => handleAdjustVideosDone(1)}
-              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-md bg-[#F28C28] hover:bg-[#FF9E3D] text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-md bg-[#38bdf8] hover:bg-[#7dd3fc] text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t('homePlusOneVideo')}</span>
@@ -1146,11 +1146,11 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           className="rounded-xl border border-[#1E2E38] bg-[#10181E]/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#D6A662]/15 border border-[#D6A662]/30 flex items-center justify-center shrink-0">
-              <Instagram className="w-4 h-4 text-[#D6A662]" aria-hidden="true" />
+            <div className="w-8 h-8 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/30 flex items-center justify-center shrink-0">
+              <Instagram className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#D6A662]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#38bdf8]">
                 Personal Outlier Detector
               </p>
               <p className="text-xs sm:text-sm text-[#D9E4EA] font-medium">
@@ -1168,7 +1168,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   void onSyncIgPulseNow(myNormalizedInstagramHandle, { forceRefresh: true });
                 }}
                 disabled={isSyncingIgPulse}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D6A662] text-[#0B0C0E] hover:bg-[#e1b574] disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#38bdf8] text-[#0B0C0E] hover:bg-[#38bdf8] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Instagram className="w-3.5 h-3.5" />
                 {isSyncingIgPulse
@@ -1186,7 +1186,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     onOpenSettings();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D6A662] text-[#0B0C0E] hover:bg-[#e1b574] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#38bdf8] text-[#0B0C0E] hover:bg-[#38bdf8] transition-colors cursor-pointer"
               >
                 <Instagram className="w-3.5 h-3.5" />
                 Connect &amp; Sync Instagram
@@ -1333,7 +1333,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             {/* Month Controls & Progress Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <CalendarDays className="w-5 h-5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                <CalendarDays className="w-5 h-5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                 <div>
                   <h2
                     data-testid="calendar-month-heading"
@@ -1363,7 +1363,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleJumpToDate(todayKey)}
-                  className="h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] border border-[#24353F] hover:border-[#F28C28] hover:text-[#F28C28] rounded-md transition-colors cursor-pointer"
+                  className="h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] border border-[#24353F] hover:border-[#38bdf8] hover:text-[#38bdf8] rounded-md transition-colors cursor-pointer"
                 >
                   {t('homeTodayBtn')}
                 </button>
@@ -1382,7 +1382,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             <div className="space-y-2">
               <div className="h-1.5 w-full bg-[#070B0E] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#F28C28] to-[#34D399] transition-all duration-300"
+                  className="h-full bg-[#22c55e] transition-all duration-300"
                   style={{ width: `${monthProgress.percent}%` }}
                 />
               </div>
@@ -1436,7 +1436,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       isSelected
                         ? 'bg-[#12242C] border-[#2BB3C0]'
                         : cell.isToday
-                          ? 'bg-[#141E24] border-[#F28C28]/70 hover:border-[#F28C28]'
+                          ? 'bg-[#141E24] border-[#38bdf8]/70 hover:border-[#38bdf8]'
                           : cell.isCurrentMonth
                             ? 'bg-[#090F13] border-[#18252D] hover:border-[#2C404C]'
                             : 'bg-[#070B0E]/60 border-[#121C22] text-[#4E626D] hover:border-[#1E2E37]'
@@ -1447,7 +1447,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       <span
                         className={`font-mono text-xs sm:text-sm tabular-nums leading-none ${
                           cell.isToday
-                            ? 'font-bold text-[#F28C28]'
+                            ? 'font-bold text-[#38bdf8]'
                             : isSelected
                               ? 'font-semibold text-[#F1F5F6]'
                               : cell.isCurrentMonth
@@ -1466,7 +1466,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       ) : cell.importantCount > 0 ? (
                         <span
                           title={`${cell.importantCount} important`}
-                          className="font-mono text-[10px] font-bold text-[#F28C28] leading-none"
+                          className="font-mono text-[10px] font-bold text-[#fb7185] leading-none"
                         >
                           !
                         </span>
@@ -1495,7 +1495,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             className="h-full transition-all duration-200"
                             style={{
                               width: `${Math.max(cell.completedCount > 0 ? 15 : 0, cell.completionPercent)}%`,
-                              backgroundColor: allDone ? '#34D399' : '#F28C28',
+                              backgroundColor: allDone ? '#22c55e' : '#38bdf8',
                             }}
                           />
                         </div>
@@ -1519,7 +1519,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#F28C28]">
+                <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#38bdf8]">
                   {selectedDateKey === todayKey ? t('homeWhatToDoToday') : t('homePlannedDay')}
                 </p>
                 <h2 className="font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
@@ -1575,7 +1575,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 <button
                   type="submit"
                   data-testid="day-plan-add-btn"
-                  className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>{t('homeAddToDayBtn')}</span>
@@ -1620,7 +1620,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer ${
                           taskPriority === opt.id
                             ? opt.id === 'important'
-                              ? 'bg-[#F28C28]/20 border-[#F28C28] text-[#F28C28]'
+                              ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#38bdf8]'
                               : opt.id === 'low'
                                 ? 'bg-[#17232A] border-[#4E6572] text-[#C6D4DB]'
                                 : 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
@@ -1712,7 +1712,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         task.completed
                           ? 'bg-[#090F13]/65 border-[#16232A]'
                           : task.priority === 'important'
-                            ? 'bg-[#0F171D] border-[#F28C28]/45'
+                            ? 'bg-[#0F171D] border-[#38bdf8]/45'
                             : 'bg-[#090F13] border-[#1E2E37]'
                       }`}
                     >
@@ -1746,7 +1746,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 <span aria-hidden="true" className="text-[#4E6572]">
                                   ·
                                 </span>
-                                <span className="text-[#F28C28] font-semibold">Important</span>
+                                <span className="text-[#38bdf8] font-semibold">Important</span>
                               </>
                             )}
                             {task.priority === 'low' && !task.completed && (
@@ -1814,7 +1814,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onSendNoteToBrainstorm(linkedNote)}
-                                className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                                className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                               >
                                 Brainstorm Note
                               </button>
@@ -1858,7 +1858,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                     updatedAt: task.updatedAt,
                                   })
                                 }
-                                className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                                className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                               >
                                 Brainstorm
                               </button>
@@ -1962,9 +1962,9 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
 
             {/* Carried-Over Unfinished Tasks (Zero-Guilt 1-Tap Rescue) */}
             {upcomingPlan.carriedOver.length > 0 && (
-              <div className="bg-[#16120C] border border-[#F28C28]/45 rounded-lg p-3 space-y-2">
+              <div className="bg-[#16120C] border border-[#38bdf8]/45 rounded-lg p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono font-semibold text-[#F28C28]">
+                  <span className="text-xs font-mono font-semibold text-[#38bdf8]">
                     {t('homeCarriedOver')} ({upcomingPlan.carriedOver.length})
                   </span>
                   <span className="text-[11px] text-[#A2B3BC]">
@@ -1978,7 +1978,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       className="flex items-center justify-between gap-2 text-xs bg-[#090F13] border border-[#24353F] rounded-md px-2.5 py-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <span className="font-mono text-[10px] text-[#F28C28] mr-2">
+                        <span className="font-mono text-[10px] text-[#38bdf8] mr-2">
                           {formatRelativeDayBadge(item.dateKey, todayKey)}
                         </span>
                         <span className="text-[#F1F5F6] font-medium">
@@ -1988,7 +1988,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateCalendarTask(item.id, { dateKey: todayKey })}
-                        className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {t('homeMoveToToday')}
                       </button>
@@ -2026,7 +2026,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           <span
                             className={`font-mono text-[11px] font-semibold uppercase tracking-wider ${
                               group.dateKey === todayKey
-                                ? 'text-[#F28C28]'
+                                ? 'text-[#38bdf8]'
                                 : allDone
                                   ? 'text-[#34D399]'
                                   : 'text-[#2BB3C0]'
@@ -2111,7 +2111,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <StickyNote className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+                <StickyNote className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                 <h2 className="font-display text-2xl font-bold text-[#F1F5F6] leading-none">
                   {t('homePriorityNotesTitle')}
                 </h2>
@@ -2151,7 +2151,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 className={`py-1.5 px-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap tabular-nums text-center ${
                   noteFilter === tab.id
                     ? tab.id === 'important'
-                      ? 'bg-[#F28C28]/20 text-[#F28C28] font-semibold'
+                      ? 'bg-[#38bdf8]/20 text-[#38bdf8] font-semibold'
                       : 'bg-[#172832] text-[#F1F5F6]'
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
@@ -2201,7 +2201,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer ${
                       quickNotePriority === opt.id
                         ? opt.id === 'important'
-                          ? 'bg-[#F28C28]/20 border-[#F28C28] text-[#F28C28] font-semibold'
+                          ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#38bdf8] font-semibold'
                           : opt.id === 'low'
                             ? 'bg-[#17232A] border-[#4E6572] text-[#C6D4DB]'
                             : 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
@@ -2216,7 +2216,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <button
                 type="submit"
                 data-testid="home-quick-note-save"
-                className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 {t('homeSaveNoteBtn')}
               </button>
@@ -2258,7 +2258,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     data-testid={`home-note-card-${note.id}`}
                     className={`rounded-lg border p-3 space-y-2.5 transition-colors ${
                       priority === 'important'
-                        ? 'bg-[#12191E] border-[#F28C28]/50'
+                        ? 'bg-[#12191E] border-[#38bdf8]/50'
                         : priority === 'low'
                           ? 'bg-[#090F13]/75 border-[#17232A]'
                           : 'bg-[#090F13] border-[#1E2E37]'
@@ -2270,7 +2270,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           <span
                             className={`inline-flex items-center gap-1 font-semibold ${
                               priority === 'important'
-                                ? 'text-[#F28C28]'
+                                ? 'text-[#38bdf8]'
                                 : priority === 'low'
                                   ? 'text-[#6D828D]'
                                   : 'text-[#2BB3C0]'
@@ -2284,7 +2284,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                               <span aria-hidden="true" className="text-[#4E6572]">
                                 ·
                               </span>
-                              <span className="text-[#F28C28]">
+                              <span className="text-[#38bdf8]">
                                 {formatReminderStatus(note, nowMs)}
                               </span>
                             </>
@@ -2352,7 +2352,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             className={`px-2 py-1 text-[10px] font-medium rounded border transition-colors cursor-pointer ${
                               priority === opt.id
                                 ? opt.id === 'important'
-                                  ? 'bg-[#F28C28]/20 border-[#F28C28] text-[#F28C28] font-semibold'
+                                  ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#38bdf8] font-semibold'
                                   : opt.id === 'low'
                                     ? 'bg-[#17232A] border-[#4E6572] text-[#C6D4DB]'
                                     : 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
@@ -2383,7 +2383,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSendNoteToBrainstorm(note)}
-                          className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                          className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                         >
                           Brainstorm
                         </button>

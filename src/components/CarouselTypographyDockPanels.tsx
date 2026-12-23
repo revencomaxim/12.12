@@ -222,7 +222,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 <button
                   type="button"
                   onClick={onToggleAccentWrap}
-                  className="text-[11px] font-mono text-[#F28C28] hover:text-[#FFA94D] cursor-pointer"
+                  className="text-[11px] font-mono text-[#38bdf8] hover:text-[#38bdf8] cursor-pointer"
                   title="Wrap selected words in *asterisks* for accent font & color"
                 >
                   *Wrap Accent*
@@ -329,7 +329,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 step={2}
                 value={activeLayer.fontSize}
                 onChange={(e) => onUpdateActiveLayer({ fontSize: Number(e.target.value) })}
-                className="w-full accent-[#F28C28]"
+                className="w-full accent-[#38bdf8]"
               />
             </div>
             <div>
@@ -345,7 +345,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 step={100}
                 value={activeLayer.fontWeight}
                 onChange={(e) => onUpdateActiveLayer({ fontWeight: Number(e.target.value) })}
-                className="w-full accent-[#F28C28]"
+                className="w-full accent-[#38bdf8]"
               />
             </div>
             <div>
@@ -399,7 +399,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 step={0.05}
                 value={activeLayer.shadowStrength}
                 onChange={(e) => onUpdateActiveLayer({ shadowStrength: Number(e.target.value) })}
-                className="w-full accent-[#F28C28]"
+                className="w-full accent-[#38bdf8]"
               />
             </div>
             <div>
@@ -460,8 +460,8 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       onClick={() => onToggleFavorite('fonts', activeLayer.fontFamily)}
                       className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] rounded border cursor-pointer ${
                         isFav
-                          ? 'bg-[#2A1B0E] text-[#FDBA74] border-[#F28C28]/70 font-semibold'
-                          : 'bg-[#080D11] text-[#7D939E] border-[#1E2E37] hover:text-[#FDBA74]'
+                          ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8]/70 font-semibold'
+                          : 'bg-[#080D11] text-[#7D939E] border-[#1E2E37] hover:text-[#7dd3fc]'
                       }`}
                     >
                       <Star className="w-2.5 h-2.5" fill={isFav ? 'currentColor' : 'none'} />
@@ -513,8 +513,8 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       onClick={() => onToggleFavorite('fonts', activeLayer.accentFontFamily)}
                       className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] rounded border cursor-pointer ${
                         isFav
-                          ? 'bg-[#2A1B0E] text-[#FDBA74] border-[#F28C28]/70 font-semibold'
-                          : 'bg-[#080D11] text-[#7D939E] border-[#1E2E37] hover:text-[#FDBA74]'
+                          ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8]/70 font-semibold'
+                          : 'bg-[#080D11] text-[#7D939E] border-[#1E2E37] hover:text-[#7dd3fc]'
                       }`}
                     >
                       <Star className="w-2.5 h-2.5" fill={isFav ? 'currentColor' : 'none'} />
@@ -555,7 +555,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
 
         {activeLayer && favoriteFontOptions.length > 0 && (
           <div data-testid="favorite-fonts-strip" className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-[#FDBA74]">
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-[#7dd3fc]">
               <Star className="w-2.5 h-2.5" fill="currentColor" />
               Fav Fonts:
             </span>
@@ -568,8 +568,8 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 style={{ fontFamily: `"${f.family}", sans-serif` }}
                 className={`px-2 py-0.5 text-[11px] rounded border cursor-pointer ${
                   activeLayer.fontFamily === f.family
-                    ? 'bg-[#2A1B0E] text-[#FDBA74] border-[#F28C28] font-semibold'
-                    : 'bg-[#080D11] text-[#C6D4DB] border-[#24353F] hover:border-[#F28C28]/70'
+                    ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8] font-semibold'
+                    : 'bg-[#080D11] text-[#C6D4DB] border-[#24353F] hover:border-[#38bdf8]/70'
                 }`}
               >
                 {f.family}
@@ -627,9 +627,9 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   data-testid={`font-combo-card-${combo.id}`}
                   className={`p-2 rounded border transition-colors ${
                     isApplied
-                      ? 'bg-[#122028] border-[#F28C28]'
+                      ? 'bg-[#122028] border-[#38bdf8]'
                       : isFav
-                        ? 'bg-[#0B1217] border-[#F28C28]/45'
+                        ? 'bg-[#0B1217] border-[#38bdf8]/45'
                         : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2C424E]'
                   }`}
                 >
@@ -640,7 +640,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                         style={{ fontFamily: `"${combo.headlineFont}", sans-serif` }}
                       >
                         {combo.name}
-                        {isApplied && <Check className="w-3 h-3 text-[#F28C28] shrink-0" />}
+                        {isApplied && <Check className="w-3 h-3 text-[#38bdf8] shrink-0" />}
                       </div>
                       <div className="text-[10px] text-[#7D939E] truncate">
                         {combo.headlineFont} + {combo.accentFont}
@@ -661,7 +661,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                         aria-pressed={isFav}
                         onClick={() => onToggleFavorite('stylePresets', combo.id)}
                         className={`p-0.5 cursor-pointer ${
-                          isFav ? 'text-[#F28C28]' : 'text-[#556A75] hover:text-[#FDBA74]'
+                          isFav ? 'text-[#38bdf8]' : 'text-[#556A75] hover:text-[#7dd3fc]'
                         }`}
                       >
                         <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
@@ -681,7 +681,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       type="button"
                       data-testid={`apply-combo-all-${combo.id}`}
                       onClick={() => onApplyFontCombination(combo, 'all', true)}
-                      className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+                      className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                     >
                       All
                     </button>
@@ -763,7 +763,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   type="button"
                   data-testid="invert-slide-contrast-btn"
                   onClick={onInvertSlideContrast}
-                  className="px-2 py-1 text-[10px] font-medium text-[#F28C28] bg-[#141A1E] hover:bg-[#1C262C] border border-[#24353F] rounded cursor-pointer"
+                  className="px-2 py-1 text-[10px] font-medium text-[#38bdf8] bg-[#141A1E] hover:bg-[#1C262C] border border-[#24353F] rounded cursor-pointer"
                 >
                   Invert Contrast
                 </button>
@@ -773,7 +773,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             {/* Style DNA Brand Palette */}
             <div data-testid="brand-palette-section" className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#F28C28]">
+                <span className="text-[11px] font-semibold text-[#38bdf8]">
                   Style DNA · {brandPalette.profileName}
                 </span>
               </div>
@@ -783,7 +783,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                     key={preset.id}
                     className={`p-1.5 rounded border bg-[#080D11] space-y-1 ${
                       activeDesign.appliedPresetId === preset.id
-                        ? 'border-[#F28C28]'
+                        ? 'border-[#38bdf8]'
                         : 'border-[#1E2E37]'
                     }`}
                   >
@@ -814,7 +814,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       <button
                         type="button"
                         onClick={() => onApplyBrandPalette(preset, 'all', true)}
-                        className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] rounded cursor-pointer"
+                        className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
                       >
                         All
                       </button>
@@ -910,7 +910,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   onClick={onTogglePaletteApplyAllSlides}
                   className={`px-1.5 py-0.5 text-[10px] font-mono rounded border cursor-pointer whitespace-nowrap ${
                     paletteApplyAllSlides
-                      ? 'bg-[#2A1B0E] text-[#FDBA74] border-[#F28C28]/70 font-semibold'
+                      ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8]/70 font-semibold'
                       : 'bg-[#080D11] text-[#7D939E] border-[#1E2E37] hover:text-[#D7E2E7]'
                   }`}
                 >
@@ -934,7 +934,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                     className={`px-2 py-0.5 text-[10px] font-medium rounded border cursor-pointer ${
                       paletteToneFilter === tone.id
                         ? tone.id === 'favorites'
-                          ? 'bg-[#2A1B0E] text-[#FDBA74] border-[#F28C28] font-semibold'
+                          ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8] font-semibold'
                           : 'bg-[#13222B] text-[#7DE3ED] border-[#2BB3C0] font-semibold'
                         : 'bg-[#080D11] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
                     }`}
@@ -961,7 +961,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       key={pal.id}
                       className={`flex items-center bg-[#080D11] border rounded overflow-hidden ${
                         isFav
-                          ? 'border-[#F28C28]/55 hover:border-[#F28C28]'
+                          ? 'border-[#38bdf8]/55 hover:border-[#38bdf8]'
                           : 'border-[#1E2E37] hover:border-[#2BB3C0]'
                       }`}
                     >
@@ -987,7 +987,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                         aria-pressed={isFav}
                         onClick={() => onToggleFavorite('colorCombos', pal.id)}
                         className={`px-1.5 py-1.5 shrink-0 border-l border-[#1A2830] hover:bg-[#111B21] cursor-pointer ${
-                          isFav ? 'text-[#F28C28]' : 'text-[#556A75] hover:text-[#FDBA74]'
+                          isFav ? 'text-[#38bdf8]' : 'text-[#556A75] hover:text-[#7dd3fc]'
                         }`}
                       >
                         <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
@@ -1044,7 +1044,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             onClick={() => onChangeStylePresetFavoritesOnly(true)}
             className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer ${
               stylePresetFavoritesOnly
-                ? 'bg-[#2A1B0E] text-[#FDBA74] border-[#F28C28] font-semibold'
+                ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8] font-semibold'
                 : 'bg-[#080D11] text-[#8CA0AB] border-[#1E2E37]'
             }`}
           >
@@ -1084,9 +1084,9 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
               type="button"
               data-testid="apply-visual-kit-btn"
               onClick={onApplyVisualKit}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#FBBF24] bg-[#2A1B0E] hover:bg-[#3A2512] border border-[#F28C28]/50 hover:border-[#F28C28] rounded cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7dd3fc] bg-[#2A1B0E] hover:bg-[#3A2512] border border-[#38bdf8]/50 hover:border-[#38bdf8] rounded cursor-pointer"
             >
-              <Check className="w-3 h-3 text-[#F28C28]" />
+              <Check className="w-3 h-3 text-[#38bdf8]" />
               Apply Visual Kit
             </button>
           )}
@@ -1094,9 +1094,9 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             type="button"
             data-testid="sync-style-all-slides-btn"
             onClick={onApplyStyleToAllSlides}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer"
           >
-            <Layers className="w-3 h-3 text-[#F28C28]" />
+            <Layers className="w-3 h-3 text-[#38bdf8]" />
             Sync to All {deckSlideCount}
           </button>
           <button
@@ -1157,7 +1157,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   data-testid={`visual-template-card-${tpl.id}`}
                   className={`p-2 rounded border ${
                     isApplied
-                      ? 'bg-[#122028] border-[#F28C28]'
+                      ? 'bg-[#122028] border-[#38bdf8]'
                       : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2C424E]'
                   }`}
                 >
@@ -1177,7 +1177,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       data-testid={`favorite-style-preset-${tpl.id}`}
                       onClick={() => onToggleFavorite('stylePresets', tpl.id)}
                       className={`p-0.5 cursor-pointer ${
-                        isFav ? 'text-[#F28C28]' : 'text-[#556A75]'
+                        isFav ? 'text-[#38bdf8]' : 'text-[#556A75]'
                       }`}
                     >
                       <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
@@ -1196,7 +1196,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       type="button"
                       data-testid={`apply-visual-template-all-${tpl.id}`}
                       onClick={() => onApplyVisualTemplate(tpl, 'all')}
-                      className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] rounded cursor-pointer"
+                      className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
                     >
                       All
                     </button>
@@ -1224,7 +1224,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   data-testid={`style-ref-card-${ref.id}`}
                   className={`p-2 rounded border ${
                     isApplied
-                      ? 'bg-[#122028] border-[#F28C28]'
+                      ? 'bg-[#122028] border-[#38bdf8]'
                       : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2C424E]'
                   }`}
                 >
@@ -1232,7 +1232,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-[#F1F5F6] truncate flex items-center gap-1">
                         {ref.name}
-                        {isApplied && <Check className="w-3 h-3 text-[#F28C28]" />}
+                        {isApplied && <Check className="w-3 h-3 text-[#38bdf8]" />}
                       </div>
                       <div className="text-[10px] font-mono text-[#7D939E] truncate">
                         {ref.headlineFont} + {ref.accentFont}
@@ -1252,7 +1252,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                         data-testid={`favorite-style-preset-${ref.id}`}
                         onClick={() => onToggleFavorite('stylePresets', ref.id)}
                         className={`p-0.5 cursor-pointer ${
-                          isFav ? 'text-[#F28C28]' : 'text-[#556A75]'
+                          isFav ? 'text-[#38bdf8]' : 'text-[#556A75]'
                         }`}
                       >
                         <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
@@ -1270,7 +1270,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                     <button
                       type="button"
                       onClick={() => onApplyVaultPreset(ref, 'both', 'all')}
-                      className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] rounded cursor-pointer"
+                      className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
                     >
                       All Slides
                     </button>

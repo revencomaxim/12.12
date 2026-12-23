@@ -858,13 +858,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   return (
     <div
       data-testid="onboarding-experience"
-      className="fixed inset-0 z-[95] flex flex-col h-[100dvh] w-full overflow-hidden bg-[#07090D] text-[#E6EEF2] selection:bg-[#F28C28]/25 selection:text-white"
+      className="fixed inset-0 z-[95] flex flex-col h-[100dvh] w-full overflow-hidden bg-[#07090D] text-[#E6EEF2] selection:bg-[#38bdf8]/25 selection:text-white"
     >
       {/* 1. Sticky Top Calibration Header */}
       <header className="shrink-0 w-full border-b border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex h-8 px-2 items-center justify-center rounded-md bg-[#F28C28] text-[#0A0F14] font-bold text-xs tracking-wider shrink-0">
+            <span className="inline-flex h-8 px-2 items-center justify-center rounded-md bg-[#38bdf8] text-[#0A0F14] font-bold text-xs tracking-wider shrink-0">
               YM
             </span>
             <div className="min-w-0">
@@ -892,7 +892,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 data-testid="onboarding-lang-en"
                 onClick={() => setLanguage('en')}
                 className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  language === 'en' ? 'bg-[#F28C28] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
+                  language === 'en' ? 'bg-[#38bdf8] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
                 }`}
               >
                 EN
@@ -902,7 +902,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 data-testid="onboarding-lang-ro"
                 onClick={() => setLanguage('ro')}
                 className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  language === 'ro' ? 'bg-[#F28C28] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
+                  language === 'ro' ? 'bg-[#38bdf8] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
                 }`}
               >
                 RO
@@ -971,7 +971,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div
                       className={`h-1 w-full rounded-full transition-colors ${
                         isActive
-                          ? 'bg-[#F28C28]'
+                          ? 'bg-[#38bdf8]'
                           : isDone
                             ? 'bg-[#2DD4BF]'
                             : 'bg-[#1B2831]'
@@ -980,7 +980,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <span
                       className={`hidden sm:block text-[10px] truncate transition-colors ${
                         isActive
-                          ? 'text-[#F28C28] font-medium'
+                          ? 'text-[#38bdf8] font-medium'
                           : isDone
                             ? 'text-[#9EB2BE]'
                             : 'text-[#556975]'
@@ -1016,7 +1016,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {isQuickStart && stepIndex === 0 && (
                     <div className="space-y-6" data-testid="onboarding-quick-step-1">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           Step 1 of 2 · Niche &amp; Primary Goal
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1046,7 +1046,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   }}
                                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-[#16232B] border-[#F28C28] text-white'
+                                      ? 'bg-[#16232B] border-[#38bdf8] text-white'
                                       : 'bg-[#080D11] border-[#24343E] text-[#9EB2BE] hover:border-[#2BB3C0] hover:text-white'
                                   }`}
                                 >
@@ -1065,7 +1065,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 setValidationError('');
                               }}
                               placeholder="e.g. Home Sourdough Baking, Personal Finance, Dog Training..."
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                             />
                             <input
                               type="text"
@@ -1093,16 +1093,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   onClick={() => setPrimaryGrowthObjective(goal.id)}
                                   className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                       : 'bg-[#080D11] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-semibold flex items-center gap-1.5">
-                                      <Target className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
+                                      <Target className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
                                       {goal.label}
                                     </span>
-                                    {selected && <Check className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />}
+                                    {selected && <Check className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />}
                                   </div>
                                 </button>
                               );
@@ -1117,7 +1117,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {isQuickStart && stepIndex === 1 && (
                     <div className="space-y-6" data-testid="onboarding-quick-step-2">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           Step 2 of 2 · Instagram Handle (Optional)
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1134,7 +1134,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                             htmlFor="quick-ig-handle"
                             className="flex items-center gap-2 text-xs font-medium text-[#C5D4DD]"
                           >
-                            <Instagram className="w-3.5 h-3.5 text-[#F28C28]" />
+                            <Instagram className="w-3.5 h-3.5 text-[#38bdf8]" />
                             Instagram @handle or profile URL (optional)
                           </label>
                           <input
@@ -1148,7 +1148,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               setValidationError('');
                             }}
                             placeholder="e.g. @yourhandle or https://instagram.com/yourhandle"
-                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
+                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                           />
                           {normalizedIg.handle && (
                             <p className="text-xs text-[#2DD4BF]">
@@ -1167,7 +1167,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.checked) setInstagramInput('');
                               setValidationError('');
                             }}
-                            className="h-4 w-4 rounded border-[#2E424F] bg-[#080D11] accent-[#F28C28]"
+                            className="h-4 w-4 rounded border-[#2E424F] bg-[#080D11] accent-[#38bdf8]"
                           />
                           <span>Starting fresh / skip Instagram for now</span>
                         </label>
@@ -1179,7 +1179,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {!isQuickStart && stepIndex === 0 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           01 / Instagram Identity
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1196,7 +1196,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                             htmlFor="onboarding-ig-handle"
                             className="flex items-center gap-2 text-xs font-medium text-[#C5D4DD]"
                           >
-                            <Instagram className="w-3.5 h-3.5 text-[#F28C28]" />
+                            <Instagram className="w-3.5 h-3.5 text-[#38bdf8]" />
                             Instagram @handle or profile URL
                           </label>
                           <input
@@ -1210,7 +1210,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               setValidationError('');
                             }}
                             placeholder="e.g. @yourhandle or https://instagram.com/yourhandle"
-                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
+                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                           />
                           {normalizedIg.handle ? (
                             <p className="text-xs text-[#2DD4BF]">
@@ -1226,7 +1226,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   setFreshAccountConfirmed(e.target.checked);
                                   setValidationError('');
                                 }}
-                                className="h-3.5 w-3.5 rounded border-[#2E424F] bg-[#080D11] accent-[#F28C28]"
+                                className="h-3.5 w-3.5 rounded border-[#2E424F] bg-[#080D11] accent-[#38bdf8]"
                               />
                               I’m launching a fresh Instagram account (no handle yet)
                             </label>
@@ -1254,7 +1254,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 }
                               }}
                               placeholder="https://yourwebsite.com or youtube.com/@channel"
-                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-sm text-white placeholder-[#556975] outline-none transition-colors"
+                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                             />
                             <button
                               type="button"
@@ -1296,7 +1296,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {!isQuickStart && stepIndex === 1 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           02 / Niches, Occupations & Business Models
                         </p>
                         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white text-balance">
@@ -1329,7 +1329,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 onClick={() => toggleNichePreset(preset.id)}
                                 className={`text-left p-3.5 rounded-xl border transition-colors ${
                                   selected
-                                    ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                    ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                     : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
                                 }`}
                               >
@@ -1338,7 +1338,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   <span
                                     className={`inline-flex h-4 w-4 items-center justify-center rounded border shrink-0 transition-colors ${
                                       selected
-                                        ? 'bg-[#F28C28] border-[#F28C28] text-[#080C0F]'
+                                        ? 'bg-[#38bdf8] border-[#38bdf8] text-[#080C0F]'
                                         : 'border-[#2E424F] bg-transparent'
                                     }`}
                                   >
@@ -1372,7 +1372,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 }
                               }}
                               placeholder="Add custom industry (e.g. Calisthenics, Real Estate, Specialty Coffee, Personal Finance...)"
-                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs sm:text-sm text-white placeholder-[#556975] outline-none"
+                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs sm:text-sm text-white placeholder-[#556975] outline-none"
                             />
                             <button
                               type="button"
@@ -1401,7 +1401,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                     key={id}
                                     type="button"
                                     onClick={() => toggleNichePreset(id)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F28C28]/15 border border-[#F28C28]/40 text-[11px] font-medium text-[#FFD3A8] hover:bg-[#F28C28]/25 transition-colors"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[11px] font-medium text-[#7dd3fc] hover:bg-[#38bdf8]/25 transition-colors"
                                   >
                                     {meta.shortLabel}
                                     <X className="w-3 h-3" />
@@ -1518,13 +1518,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 onClick={() => toggleBusinessModel(biz.label)}
                                 className={`text-left px-3.5 py-3 rounded-lg border transition-colors ${
                                   selected
-                                    ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                    ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                     : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-semibold">{biz.label}</span>
-                                  {selected && <Check className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />}
+                                  {selected && <Check className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />}
                                 </div>
                                 <div className="text-[11px] text-[#7D919E] mt-0.5">
                                   {biz.description}
@@ -1546,7 +1546,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               }
                             }}
                             placeholder="Optional custom model (e.g. Paid Newsletter, Sponsorships, Local Clinic...)"
-                            className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
+                            className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
                           />
                           <button
                             type="button"
@@ -1564,7 +1564,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 key={m}
                                 type="button"
                                 onClick={() => toggleBusinessModel(m)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F28C28]/15 border border-[#F28C28]/40 text-[11px] text-[#FFD3A8]"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[11px] text-[#7dd3fc]"
                               >
                                 {m}
                                 <X className="w-3 h-3" />
@@ -1580,7 +1580,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {stepIndex === 2 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           03 / Primary Growth Objective
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1602,16 +1602,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               onClick={() => setPrimaryGrowthObjective(goal.id)}
                               className={`text-left p-4 rounded-xl border transition-colors ${
                                 selected
-                                  ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                  ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                   : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span className="text-sm font-semibold flex items-center gap-2">
-                                  <Target className="w-4 h-4 text-[#F28C28] shrink-0" />
+                                  <Target className="w-4 h-4 text-[#38bdf8] shrink-0" />
                                   {goal.label}
                                 </span>
-                                {selected && <Check className="w-4 h-4 text-[#F28C28] shrink-0" />}
+                                {selected && <Check className="w-4 h-4 text-[#38bdf8] shrink-0" />}
                               </div>
                               <p className="text-xs text-[#8DA2AF] leading-relaxed">
                                 {goal.description}
@@ -1627,7 +1627,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {stepIndex === 3 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           04 / Target Metrics & Cadence
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1641,7 +1641,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       <div className="grid gap-6 bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 sm:p-6">
                         <div className="space-y-3">
                           <p className="text-xs font-medium text-[#C5D4DD] flex items-center gap-2">
-                            <TrendingUp className="w-3.5 h-3.5 text-[#F28C28]" />
+                            <TrendingUp className="w-3.5 h-3.5 text-[#38bdf8]" />
                             6–12 month milestone
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1654,7 +1654,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   onClick={() => setTargetFollowersMilestone(milestone)}
                                   className={`text-left px-3.5 py-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
                                     selected
-                                      ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                       : 'bg-[#090F13] border-[#1E2D36] text-[#B8C9D4] hover:border-[#2F4452]'
                                   }`}
                                 >
@@ -1680,7 +1680,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   onClick={() => setWeeklyCadence(cadence)}
                                   className={`px-3 py-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
                                     selected
-                                      ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                       : 'bg-[#090F13] border-[#1E2D36] text-[#B8C9D4] hover:border-[#2F4452]'
                                   }`}
                                 >
@@ -1698,7 +1698,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {stepIndex === 4 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           05 / Brand Voices & Delivery Style
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1712,7 +1712,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       <div className="grid gap-5 bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 sm:p-6">
                         <div className="space-y-2.5">
                           <p className="text-xs font-medium text-[#C5D4DD] flex items-center gap-2">
-                            <Volume2 className="w-3.5 h-3.5 text-[#F28C28]" />
+                            <Volume2 className="w-3.5 h-3.5 text-[#38bdf8]" />
                             Brand voices (select 1–5 or add custom)
                           </p>
                           <div className="flex flex-wrap gap-2">
@@ -1726,7 +1726,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   onClick={() => toggleBrandVoice(tone)}
                                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                                     active
-                                      ? 'bg-[#F28C28]/15 border-[#F28C28] text-[#FFD3A8]'
+                                      ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-[#7dd3fc]'
                                       : 'bg-[#090F13] border-[#1E2D36] text-[#A4B8C4] hover:border-[#2F4452]'
                                   }`}
                                 >
@@ -1759,7 +1759,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 }
                               }}
                               placeholder="Add custom brand voice (e.g. Dry Academic Wit, Empathetic Coach, Raw Lab Notes...)"
-                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
+                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
                             />
                             <button
                               type="button"
@@ -1784,7 +1784,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   onClick={() => setSpeakingCadence(opt.label)}
                                   className={`text-left px-3.5 py-2.5 rounded-lg border transition-colors ${
                                     active
-                                      ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                       : 'bg-[#090F13] border-[#1E2D36] text-[#B8C9D4] hover:border-[#2F4452]'
                                   }`}
                                 >
@@ -1812,7 +1812,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               value={targetAudience}
                               onChange={(e) => setTargetAudience(e.target.value)}
                               placeholder="e.g. Home bakers, solo creators, or everyday learners in your niche"
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
                             />
                           </div>
                           <div className="space-y-1.5">
@@ -1828,7 +1828,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               value={coreOffer}
                               onChange={(e) => setCoreOffer(e.target.value)}
                               placeholder="e.g. Newsletter, digital guide, product, or community"
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
                             />
                           </div>
                         </div>
@@ -1846,7 +1846,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                             value={writingSample}
                             onChange={(e) => setWritingSample(e.target.value)}
                             placeholder="Optional sample so AI mirrors your real sentence rhythm..."
-                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
                           />
                         </div>
                       </div>
@@ -1857,7 +1857,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {stepIndex === 5 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           06 / Proven Viral & Top-Performing Videos
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1875,16 +1875,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                           onClick={() => setHasViralVideos(true)}
                           className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                             hasViralVideos
-                              ? 'bg-[#161F25] border-[#F28C28] text-white'
+                              ? 'bg-[#161F25] border-[#38bdf8] text-white'
                               : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span className="text-sm font-semibold flex items-center gap-2">
-                              <Flame className="w-4 h-4 text-[#F28C28]" />
+                              <Flame className="w-4 h-4 text-[#38bdf8]" />
                               Yes — analyze my winners
                             </span>
-                            {hasViralVideos && <Check className="w-4 h-4 text-[#F28C28]" />}
+                            {hasViralVideos && <Check className="w-4 h-4 text-[#38bdf8]" />}
                           </div>
                           <p className="text-xs text-[#8DA2AF]">
                             Auto-scan your Instagram Reels, paste a video link, upload a clip, or add notes manually.
@@ -1946,7 +1946,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   {stepIndex === 6 && (
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                           07 / Current #1 Bottleneck
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -1968,13 +1968,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               onClick={() => setCurrentBottleneck(b.id)}
                               className={`text-left p-4 rounded-xl border transition-colors ${
                                 selected
-                                  ? 'bg-[#161F25] border-[#F28C28] text-white'
+                                  ? 'bg-[#161F25] border-[#38bdf8] text-white'
                                   : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span className="text-sm font-semibold">{b.label}</span>
-                                {selected && <Check className="w-4 h-4 text-[#F28C28] shrink-0" />}
+                                {selected && <Check className="w-4 h-4 text-[#38bdf8] shrink-0" />}
                               </div>
                               <p className="text-xs text-[#8DA2AF] leading-relaxed">
                                 {b.description}
@@ -2005,7 +2005,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             className="flex-1 flex flex-col items-center justify-center py-10 max-w-xl mx-auto w-full space-y-8"
           >
             <div className="text-center space-y-2">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#F28C28]/15 border border-[#F28C28]/40 text-[#F28C28] mx-auto">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8] mx-auto">
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
               <h2 className="text-xl sm:text-2xl font-semibold text-white">
@@ -2025,7 +2025,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     key={stageLabel}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors ${
                       isCurrent
-                        ? 'bg-[#141F26] border-[#F28C28]/50 text-white'
+                        ? 'bg-[#141F26] border-[#38bdf8]/50 text-white'
                         : isComplete
                           ? 'bg-[#0A1116] border-[#1A2932] text-[#C5D4DD]'
                           : 'bg-transparent border-transparent text-[#556975]'
@@ -2034,7 +2034,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     {isComplete ? (
                       <CheckCircle2 className="w-4 h-4 text-[#2DD4BF] shrink-0" />
                     ) : isCurrent ? (
-                      <Loader2 className="w-4 h-4 text-[#F28C28] animate-spin shrink-0" />
+                      <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin shrink-0" />
                     ) : (
                       <div className="w-4 h-4 rounded-full border border-[#2A3B46] shrink-0" />
                     )}
@@ -2086,7 +2086,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 {synthesizedProfile.aiContext.bottleneckLabel}
               </p>
               {synthesisNotice && (
-                <p className="text-xs text-[#F28C28]">{synthesisNotice}</p>
+                <p className="text-xs text-[#38bdf8]">{synthesisNotice}</p>
               )}
             </div>
 
@@ -2105,7 +2105,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             {/* 4-Quadrant Growth Brief Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F28C28]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                   Positioning
                 </p>
                 <p className="text-xs sm:text-sm text-[#E2ECEF] leading-relaxed">
@@ -2141,14 +2141,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             {/* Viral Winner DNA Summary if provided */}
             {(synthesizedProfile.viralVideoInsights ||
               (synthesizedProfile.provenWinners && synthesizedProfile.provenWinners.length > 0)) && (
-              <div className="bg-[#0D1418] border border-[#F28C28]/30 rounded-xl p-4 space-y-2">
+              <div className="bg-[#0D1418] border border-[#38bdf8]/30 rounded-xl p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F28C28]">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#38bdf8]">
                     <Flame className="w-3.5 h-3.5" />
                     Proven Viral Video DNA Active Across Your Workspace
                   </div>
                   {synthesizedProfile.provenWinners && synthesizedProfile.provenWinners.length > 0 && (
-                    <span className="text-[11px] font-mono text-[#FFD3A8]">
+                    <span className="text-[11px] font-mono text-[#7dd3fc]">
                       {synthesizedProfile.provenWinners.length} analyzed winner
                       {synthesizedProfile.provenWinners.length > 1 ? 's' : ''} saved
                     </span>
@@ -2166,7 +2166,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             {/* 3 Niche-Tailored Viral Hook Angles */}
             <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#F28C28]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#38bdf8]">
                   3 Tailored Viral Hook Angles Seeded Into Your Workspace
                 </p>
                 <span className="text-[11px] text-[#7D919E] tabular-nums">
@@ -2234,7 +2234,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               data-testid="onboarding-next-btn"
               disabled={isCompleting}
               onClick={handleNextStep}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#F79B3E] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
               {isCompleting ? (
                 <>
@@ -2284,7 +2284,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               data-testid="onboarding-start-tour-btn"
               disabled={isCompleting}
               onClick={() => void commitCompletion(synthesizedProfile, { launchTour: true })}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#F79B3E] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
               {isCompleting ? (
                 <>

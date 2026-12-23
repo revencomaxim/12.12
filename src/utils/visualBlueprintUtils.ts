@@ -30,9 +30,9 @@ export const SETUP_GROUP_META: Record<
     shortLabel: 'Tripod',
   },
   'Handheld / Gimbal': {
-    color: '#F28C28',
-    bg: 'rgba(242, 140, 40, 0.22)',
-    border: 'rgba(242, 140, 40, 0.55)',
+    color: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.22)',
+    border: 'rgba(56, 189, 248, 0.55)',
     shortLabel: 'Handheld',
   },
   'Slider / Smooth Move': {

@@ -130,10 +130,10 @@ export const AdminBillingTelemetryCard: React.FC = () => {
     display.grossMarginTone === 'emerald'
       ? 'text-emerald-300'
       : display.grossMarginTone === 'amber'
-        ? 'text-amber-300'
+        ? 'text-sky-300'
         : display.grossMarginTone === 'rose'
           ? 'text-rose-300'
-          : 'text-[#CBD5E1]';
+          : 'text-[#d0d6e0]';
 
   return (
     <section
@@ -194,7 +194,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
         <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
             <span>Est. Active MRR</span>
-            <Euro className="w-3.5 h-3.5 text-amber-400" />
+            <Euro className="w-3.5 h-3.5 text-[#34d399]" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {display.mrrLabel}
@@ -228,7 +228,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
         <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
             <span>Est. Stripe Fees</span>
-            <Activity className="w-3.5 h-3.5 text-amber-300" />
+            <Activity className="w-3.5 h-3.5 text-[#38bdf8]" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {display.stripeFeesLabel}
@@ -277,7 +277,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                     <tr key={row.actionKey} className="text-[#E2E8F0]">
                       <td className="py-1.5 pr-2 truncate max-w-[160px]">{row.actionKey}</td>
                       <td className="py-1.5 px-2 text-right text-[#94A3B8]">{row.calls}</td>
-                      <td className="py-1.5 px-2 text-right text-amber-200">{row.creditsBurned}</td>
+                      <td className="py-1.5 px-2 text-right text-[#d0d6e0]">{row.creditsBurned}</td>
                       <td className="py-1.5 pl-2 text-right text-cyan-200">
                         ${row.estimatedUsdCost.toFixed(4)}
                       </td>
@@ -339,7 +339,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           {/* Table 3: Top Cost Users */}
           <div className="lg:col-span-2 rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
             <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
-              <Users className="w-3.5 h-3.5 text-amber-400" />
+              <Users className="w-3.5 h-3.5 text-[#38bdf8]" />
               <span>Top Cost Users ({days}d)</span>
             </div>
             <div className="overflow-x-auto">
@@ -356,7 +356,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                   {(report?.topCostUsers || []).slice(0, 10).map((row) => (
                     <tr key={row.userId} className="text-[#E2E8F0]">
                       <td className="py-1.5 pr-2">{maskUserId(row.userId)}</td>
-                      <td className="py-1.5 px-2 uppercase text-[10.5px] text-amber-200">
+                      <td className="py-1.5 px-2 uppercase text-[10.5px] text-[#38bdf8]">
                         {row.planTier}
                       </td>
                       <td className="py-1.5 px-2 text-right text-[#CBD5E1]">{row.creditsBurned}</td>

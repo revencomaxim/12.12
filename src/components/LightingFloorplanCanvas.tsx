@@ -181,7 +181,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
               onClick={() => handleApplyPreset(preset.id)}
               className={`px-2.5 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer whitespace-nowrap ${
                 presetName === preset.name
-                  ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                  ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                   : 'bg-[#090F13] text-[#A2B3BC] border-[#24353F] hover:border-[#2BB3C0] hover:text-[#F1F5F6]'
               }`}
             >
@@ -293,7 +293,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                     <circle
                       r={node.kind === 'subject' ? 6.2 : 5.4}
                       fill="none"
-                      stroke="#F28C28"
+                      stroke="#38bdf8"
                       strokeWidth="0.7"
                       strokeDasharray="1.5 1"
                     />
@@ -463,7 +463,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                       <label htmlFor="camera-lens-mm" className="text-[#A2B3BC]">
                         Focal Length (FOV Cone)
                       </label>
-                      <span className="font-mono tabular-nums text-[#F28C28]">
+                      <span className="font-mono tabular-nums text-[#38bdf8]">
                         {selectedNode.lensMm || 28}mm
                       </span>
                     </div>
@@ -477,7 +477,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                       onChange={(e) =>
                         updateNode(selectedNode.id, { lensMm: Number(e.target.value) })
                       }
-                      className="w-full accent-[#F28C28] cursor-pointer"
+                      className="w-full accent-[#38bdf8] cursor-pointer"
                     />
                   </div>
                 ) : (
@@ -506,7 +506,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                           onChange={(e) =>
                             updateNode(selectedNode.id, { kelvin: Number(e.target.value) })
                           }
-                          className="w-full accent-[#F28C28] cursor-pointer"
+                          className="w-full accent-[#38bdf8] cursor-pointer"
                         />
                       </div>
 
@@ -580,7 +580,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
             onClick={() => setChecklistOpen((prev) => !prev)}
             className="text-left cursor-pointer"
           >
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
               3-Minute Solo Shoot Setup ({completedStepsCount}/{checklist.length} Ready)
             </div>
             <div className="text-xs text-[#8CA0AB]">
@@ -590,13 +590,13 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
 
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums bg-[#070B0E] border border-[#24353F] rounded text-[#F1F5F6]">
-              <Clock className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+              <Clock className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
               {formatTimer(secondsLeft)}
             </span>
             <button
               type="button"
               onClick={() => setTimerRunning((prev) => !prev)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
             >
               {timerRunning ? (
                 <>

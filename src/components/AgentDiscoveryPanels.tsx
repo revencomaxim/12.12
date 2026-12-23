@@ -249,7 +249,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
         }${isLight ? 'border-slate-200 bg-slate-50/80' : 'border-[#1B2832] bg-[#0F171D]'}`}
       >
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-violet-400 flex items-center gap-1.5">
             {activePanel === 'discover' && (
               <>
                 <Flame size={14} /> Find &amp; Save Top Creators (D)
@@ -319,7 +319,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                   }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                     discPlatform === pid
-                      ? 'border-amber-400 bg-amber-500/15 text-amber-400'
+                      ? 'border-violet-400 bg-violet-500/15 text-violet-400'
                       : isLight
                         ? 'border-slate-200 text-slate-600'
                         : 'border-[#1F2E38] text-slate-400 hover:text-slate-200'
@@ -353,7 +353,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 type="button"
                 data-testid="discover-creators-search-btn"
                 onClick={() => void runCreatorSearch()}
-                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
               >
                 {discLoading ? '...' : 'Search'}
               </button>
@@ -373,7 +373,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                     }}
                     className={`px-2 py-0.5 rounded border cursor-pointer ${
                       discMinViews === mv
-                        ? 'border-amber-400/60 bg-amber-500/15 text-amber-300 font-semibold'
+                        ? 'border-violet-400/60 bg-violet-500/15 text-violet-300 font-semibold'
                         : isLight
                           ? 'border-slate-200 text-slate-600'
                           : 'border-[#1E2C36] text-slate-400 hover:text-slate-200'
@@ -428,7 +428,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                       })
                     );
                   }}
-                  className="text-[11px] font-bold text-amber-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-[11px] font-bold text-violet-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Sparkles size={11} /> + Board Top 4
                 </button>
@@ -443,7 +443,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                   isLight ? 'border-slate-300 bg-slate-50 text-slate-600' : 'border-[#1E2E37] bg-[#0B1217] text-slate-400'
                 }`}
               >
-                <Search size={18} className="mx-auto text-amber-400" />
+                <Search size={18} className="mx-auto text-violet-400" />
                 <div className="text-xs font-semibold text-slate-200">
                   {hasSearchedCreators && discQuery.trim()
                     ? `No verified ${discPlatform === 'all' ? 'YouTube, Instagram, TikTok, or LinkedIn' : discPlatform.charAt(0).toUpperCase() + discPlatform.slice(1)} results for "${discQuery.trim()}"`
@@ -476,7 +476,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                             target="_blank"
                             rel="noreferrer"
                             title="Open creator/post link"
-                            className="text-slate-400 hover:text-amber-400"
+                            className="text-slate-400 hover:text-violet-400"
                           >
                             <ExternalLink size={11} />
                           </a>
@@ -539,7 +539,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                           sourceUrl: c.sourceUrl,
                         })
                       }
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-[11px] font-bold cursor-pointer"
                     >
                       + Post
                     </button>
@@ -613,7 +613,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 onClick={() => setAdSearchMode('keyword')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                   adSearchMode === 'keyword'
-                    ? 'border-amber-400 bg-amber-500/15 text-amber-400'
+                    ? 'border-violet-400 bg-violet-500/15 text-violet-400'
                     : isLight
                       ? 'border-slate-200 text-slate-600'
                       : 'border-[#1F2E38] text-slate-400'
@@ -626,7 +626,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 onClick={() => setAdSearchMode('facebook-page')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                   adSearchMode === 'facebook-page'
-                    ? 'border-amber-400 bg-amber-500/15 text-amber-400'
+                    ? 'border-violet-400 bg-violet-500/15 text-violet-400'
                     : isLight
                       ? 'border-slate-200 text-slate-600'
                       : 'border-[#1F2E38] text-slate-400'
@@ -661,7 +661,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
               <button
                 type="button"
                 onClick={() => void runMetaAdsSearch()}
-                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
               >
                 {adsLoading ? '...' : 'Search'}
               </button>
@@ -683,7 +683,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-bold text-amber-400">
+                    <span className="font-bold text-violet-400">
                       {ad.brandName} · {ad.format}
                     </span>
                     <span className="text-slate-400 tabular-nums">{ad.activeDays}d active</span>
@@ -713,7 +713,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                       <button
                         type="button"
                         onClick={() => onDropMetaAd(ad)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-[11px] font-bold cursor-pointer"
                       >
                         <Plus size={11} /> Board
                       </button>

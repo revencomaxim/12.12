@@ -2212,7 +2212,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               silenceThresholdDb: Number(e.target.value),
             }))
           }
-          className="w-full accent-[#F28C28] cursor-pointer h-8 md:h-5"
+          className="w-full accent-[#38bdf8] cursor-pointer h-8 md:h-5"
         />
         <div className="flex justify-between text-[10px] font-mono text-[#64748B]">
           <span>-50 dB (Quiet)</span>
@@ -2242,7 +2242,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               minSilenceSec: Number(e.target.value),
             }))
           }
-          className="w-full accent-[#F28C28] cursor-pointer h-8 md:h-5"
+          className="w-full accent-[#38bdf8] cursor-pointer h-8 md:h-5"
         />
       </div>
 
@@ -2296,7 +2296,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
             disabled={segments.length === 0}
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
             <span>Generate from Takes</span>
           </button>
 
@@ -2342,7 +2342,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 }}
                 className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
                 }`}
               >
@@ -2411,7 +2411,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 }}
                 className={`min-h-[38px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
                 }`}
               >
@@ -2425,7 +2425,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       {/* Inline Editable Caption Cues */}
       {captionCues.length === 0 ? (
         <p className="text-xs text-[#7D939E] bg-[#0D1418] border border-white/[0.06] rounded-lg px-3 py-3">
-          Run <span className="text-[#F28C28] font-medium">AI Script-Align</span> or tap{' '}
+          Run <span className="text-[#8b5cf6] font-medium">AI Script-Align</span> or tap{' '}
           <span className="text-[#F1F5F6] font-medium">Generate from Takes</span> to populate
           timed Creator DNA captions.
         </p>
@@ -2470,7 +2470,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
-                  <Music2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                  <Music2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                   <span className="truncate">{musicTrack.title}</span>
                 </div>
                 <p className="text-[11px] font-mono text-[#7DE3ED]">
@@ -2546,7 +2546,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         : prev
                     );
                   }}
-                  className="w-full accent-[#F28C28] cursor-pointer h-8 md:h-5"
+                  className="w-full accent-[#38bdf8] cursor-pointer h-8 md:h-5"
                 />
               </div>
 
@@ -2599,7 +2599,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         }
                         className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono rounded-md cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                            ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                             : 'text-[#94A3B8] hover:text-[#F1F5F6]'
                         }`}
                       >
@@ -2654,7 +2654,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 onClick={() => setMusicCatalogTab('sfx')}
                 className={`min-h-[44px] md:min-h-0 md:h-7 px-3 text-xs md:text-[11px] rounded-md cursor-pointer whitespace-nowrap ${
                   musicCatalogTab === 'sfx'
-                    ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F1F5F6]'
                 }`}
               >
@@ -2668,7 +2668,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               onClick={() => musicFileInputRef.current?.click()}
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
             >
-              <Upload className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+              <Upload className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
               <span>Local .MP3 / .WAV</span>
             </button>
           </div>
@@ -2773,7 +2773,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                     key={item.id}
                     className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 ${
                       selected
-                        ? 'bg-[#1B1308] border-[#F28C28]/60'
+                        ? 'bg-[#1B1308] border-[#38bdf8]/60'
                         : 'bg-[#0D1418] border-white/[0.08]'
                     }`}
                   >
@@ -2794,7 +2794,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                       onClick={() => void handleSelectSfxItem(item)}
                       className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-semibold rounded-md cursor-pointer whitespace-nowrap shrink-0 ${
                         selected
-                          ? 'bg-[#F28C28] text-[#070B0E]'
+                          ? 'bg-[#38bdf8] text-[#070B0E]'
                           : 'bg-[#131D24] text-[#E2EBEE] hover:bg-[#1A2730] border border-white/[0.1]'
                       }`}
                     >
@@ -2965,13 +2965,13 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
           }}
           className={`rounded-2xl border-2 border-dashed px-5 py-10 sm:px-10 sm:py-14 text-center transition-colors ${
             isDragOver
-              ? 'border-[#F28C28] bg-[#16120B]'
-              : 'border-white/[0.14] bg-[#090F13] hover:border-[#E89D3C]/50'
+              ? 'border-[#38bdf8] bg-[#16120B]'
+              : 'border-white/[0.14] bg-[#090F13] hover:border-[#38bdf8]/50'
           }`}
         >
           <div className="mx-auto max-w-md space-y-4">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-[#0D1418] border border-white/[0.1] flex items-center justify-center">
-              <Scissors className="w-5 h-5 text-[#E89D3C]" aria-hidden="true" />
+              <Scissors className="w-5 h-5 text-[#38bdf8]" aria-hidden="true" />
             </div>
 
             <div className="space-y-2">
@@ -3015,7 +3015,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                   type="button"
                   data-testid="rough-cut-pick-video-btn"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 text-sm font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Select Video Clips</span>
@@ -3027,16 +3027,16 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                   onClick={() => {
                     void handleLoadDemoClip();
                   }}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#E2EBEE] bg-[#111920] hover:bg-[#17222B] border border-white/[0.12] hover:border-[#E89D3C]/50 rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#E2EBEE] bg-[#111920] hover:bg-[#17222B] border border-white/[0.12] hover:border-[#38bdf8]/50 rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
                 >
                   {isCreatingDemoClip ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8] shrink-0" aria-hidden="true" />
                       <span>Building Demo Clip…</span>
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
                       <span>Try Demo Clip</span>
                     </>
                   )}
@@ -3155,7 +3155,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs">
-                      <Layers className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <Layers className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                       <span className="font-semibold text-[#F1F5F6]">
                         Media Pool ({clips.length})
                       </span>
@@ -3167,7 +3167,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         data-testid="rough-cut-assemble-btn"
                         disabled={isAssemblingMultiClip || isDecodingAudio}
                         onClick={() => void handleAssembleMultiClip()}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
                       >
                         {isAssemblingMultiClip ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
@@ -3212,7 +3212,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             onClick={() => handleToggleClipRole(clip.clipId)}
                             className={`min-h-[44px] md:min-h-0 md:h-7 px-2 text-[11px] font-mono font-semibold rounded-md border cursor-pointer whitespace-nowrap ${
                               clip.role === 'broll'
-                                ? 'bg-[#1D150A] border-[#E89D3C]/50 text-[#FDE68A]'
+                                ? 'bg-[#1D150A] border-[#38bdf8]/50 text-[#7dd3fc]'
                                 : 'bg-[#0F2429] border-[#2BB3C0]/50 text-[#7DE3ED]'
                             }`}
                           >
@@ -3250,7 +3250,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             onClick={() => handleToggleBrollOverlay(ov.id)}
                             className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
                               ov.enabled
-                                ? 'bg-[#1C140A] border-[#E89D3C]/50 text-[#FDE68A]'
+                                ? 'bg-[#191a1f] border-[#38bdf8]/50 text-[#7dd3fc]'
                                 : 'bg-[#090F13] border-white/[0.08] text-[#64748B] line-through'
                             }`}
                           >
@@ -3341,7 +3341,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                       />
 
                       {activeBrollMatch && activeBrollClip && (
-                        <div className="pointer-events-none absolute top-2 left-2 rounded-md bg-[#070B0E]/85 border border-[#E89D3C]/60 px-2 py-0.5 text-[10px] font-mono text-[#FDE68A]">
+                        <div className="pointer-events-none absolute top-2 left-2 rounded-md bg-[#070B0E]/85 border border-[#38bdf8]/60 px-2 py-0.5 text-[10px] font-mono text-[#7dd3fc]">
                           B-ROLL · {activeBrollClip.fileName}
                         </div>
                       )}
@@ -3358,8 +3358,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               Top UI · 14%
                             </span>
                           </div>
-                          <div className="absolute top-[14%] right-0 bottom-[26%] w-[18%] bg-[#F59E0B]/16 border-l border-dashed border-[#FDE68A]/70 flex items-center justify-center">
-                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FDE68A] [writing-mode:vertical-rl]">
+                          <div className="absolute top-[14%] right-0 bottom-[26%] w-[18%] bg-[#38bdf8]/16 border-l border-dashed border-[#7dd3fc]/70 flex items-center justify-center">
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#7dd3fc] [writing-mode:vertical-rl]">
                               Icons · 18%
                             </span>
                           </div>
@@ -3399,7 +3399,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                   ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-[11px] sm:text-base shadow-lg'
                                   : captionStylePreset === 'minimal_cinema'
                                     ? 'bg-[#070B0E]/65 font-semibold text-[10px] sm:text-sm tracking-wide'
-                                    : 'font-extrabold text-[11px] sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
+                                    : 'font-extrabold text-[11px] sm:text-base '
                               }`}
                               style={{
                                 opacity: anim.opacity,
@@ -3464,7 +3464,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         data-testid="rough-cut-play-btn"
                         onClick={handleTogglePlayPause}
                         aria-label={isPlaying ? 'Pause rough cut preview' : 'Play rough cut preview'}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {isPlaying ? (
                           <>
@@ -3530,7 +3530,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           onClick={() => setActiveEditorTab(tab.id)}
                           className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
                             active
-                              ? 'bg-[#E89D3C] text-[#070B0E]'
+                              ? 'bg-[#38bdf8] text-[#070B0E]'
                               : 'text-[#94A3B8] hover:text-[#F1F5F6] hover:bg-white/[0.03]'
                           }`}
                         >
@@ -3567,7 +3567,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 retentionAnalysis.retentionScore >= 80
                                   ? 'text-[#34D399]'
                                   : retentionAnalysis.retentionScore >= 55
-                                    ? 'text-[#FDE68A]'
+                                    ? 'text-[#7dd3fc]'
                                     : 'text-[#FCA5A5]'
                               }`}
                             >
@@ -3581,7 +3581,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               data-testid="rough-cut-ai-align-btn"
                               disabled={!decodedAudioBuffer || isDecodingAudio || isAligningAi}
                               onClick={() => void handleRunAiScriptAlign()}
-                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                             >
                               {isAligningAi ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
@@ -3637,7 +3637,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                       bucket.color === 'red'
                                         ? 'bg-[#EF4444]'
                                         : bucket.color === 'amber'
-                                          ? 'bg-[#F59E0B]'
+                                          ? 'bg-[#38bdf8]'
                                           : 'bg-[#34D399]/80';
                                     return (
                                       <button
@@ -3678,7 +3678,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                         className={`absolute -top-1.5 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-[#060A0D] flex items-center justify-center shadow cursor-pointer ${
                                           w.severity === 'red'
                                             ? 'bg-[#EF4444] text-white'
-                                            : 'bg-[#F59E0B] text-[#070B0E]'
+                                            : 'bg-[#38bdf8] text-[#070B0E]'
                                         }`}
                                       >
                                         <span className="text-[9px] font-bold">!</span>
@@ -3705,7 +3705,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                               ? 'bg-[#251315] border-[#EF4444] text-[#FEE2E2]'
                                               : w.severity === 'red'
                                                 ? 'bg-[#1D1012] border-[#EF4444]/40 text-[#FCA5A5]'
-                                                : 'bg-[#1B1408] border-[#F59E0B]/40 text-[#FDE68A]'
+                                                : 'bg-[#1B1408] border-[#38bdf8]/40 text-[#7dd3fc]'
                                           }`}
                                         >
                                           <AlertTriangle
@@ -3747,7 +3747,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                     if (!seg.enabled) {
                                       fill =
                                         seg.kind === 'retake' || seg.kind === 'filler'
-                                          ? 'rgba(245, 158, 11, 0.24)'
+                                          ? 'rgba(56, 189, 248, 0.24)'
                                           : 'rgba(239, 68, 68, 0.22)';
                                     }
                                     return (
@@ -3784,7 +3784,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                         fill={
                                           sIdx % 2 === 0
                                             ? 'rgba(43, 179, 192, 0.12)'
-                                            : 'rgba(242, 140, 40, 0.11)'
+                                            : 'rgba(56, 189, 248, 0.11)'
                                         }
                                       />
                                     );
@@ -3808,7 +3808,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                   if (seg && !seg.enabled) {
                                     color =
                                       seg.kind === 'retake' || seg.kind === 'filler'
-                                        ? '#D97706'
+                                        ? '#38bdf8'
                                         : '#64748B';
                                   }
                                   return (
@@ -3837,12 +3837,12 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             {selectedWarning && (
                               <div
                                 data-testid="rough-cut-retention-fix-card"
-                                className="rounded-lg border border-[#F59E0B]/45 bg-[#161209] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                                className="rounded-lg border border-[#38bdf8]/45 bg-[#161209] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                               >
                                 <div className="space-y-0.5 min-w-0">
-                                  <div className="flex items-center gap-2 text-xs font-semibold text-[#FDE68A]">
+                                  <div className="flex items-center gap-2 text-xs font-semibold text-[#7dd3fc]">
                                     <AlertTriangle
-                                      className="w-3.5 h-3.5 text-[#E89D3C] shrink-0"
+                                      className="w-3.5 h-3.5 text-[#38bdf8] shrink-0"
                                       aria-hidden="true"
                                     />
                                     <span>
@@ -3860,7 +3860,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                       type="button"
                                       data-testid="rough-cut-apply-fix-btn"
                                       onClick={() => handleApplyRetentionFix(selectedWarning)}
-                                      className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg cursor-pointer whitespace-nowrap"
+                                      className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg cursor-pointer whitespace-nowrap"
                                     >
                                       {selectedWarning.fixLabel || 'Apply Fix'}
                                     </button>
@@ -3889,7 +3889,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleBulkToggle('cut_retakes')}
-                                className="min-h-[44px] md:min-h-0 md:h-8 px-2 text-xs md:text-[11px] font-medium text-[#FDE68A] bg-[#1A1308] hover:bg-[#23190B] border border-[#E89D3C]/40 rounded-lg cursor-pointer whitespace-nowrap truncate"
+                                className="min-h-[44px] md:min-h-0 md:h-8 px-2 text-xs md:text-[11px] font-medium text-[#7dd3fc] bg-[#1A1308] hover:bg-[#23190B] border border-[#38bdf8]/40 rounded-lg cursor-pointer whitespace-nowrap truncate"
                               >
                                 Cut Retakes
                               </button>
@@ -3928,7 +3928,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         {aiError && (
                           <div
                             role="alert"
-                            className="rounded-lg border border-[#F59E0B]/40 bg-[#1B1408] px-3.5 py-2.5 text-xs text-[#FDE68A]"
+                            className="rounded-lg border border-[#38bdf8]/40 bg-[#1B1408] px-3.5 py-2.5 text-xs text-[#7dd3fc]"
                           >
                             {aiError}
                           </div>
@@ -3937,10 +3937,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         {missingBeats.length > 0 && (
                           <div
                             data-testid="rough-cut-missing-beats"
-                            className="rounded-lg border border-[#E89D3C]/40 bg-[#161109] px-3.5 py-2.5 text-xs text-[#FDE68A] flex items-start gap-2"
+                            className="rounded-lg border border-[#38bdf8]/40 bg-[#161109] px-3.5 py-2.5 text-xs text-[#7dd3fc] flex items-start gap-2"
                           >
                             <AlertTriangle
-                              className="w-3.5 h-3.5 text-[#E89D3C] shrink-0 mt-0.5"
+                              className="w-3.5 h-3.5 text-[#38bdf8] shrink-0 mt-0.5"
                               aria-hidden="true"
                             />
                             <span>
@@ -4037,7 +4037,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                             className={`font-semibold ${
                                               !seg.enabled
                                                 ? seg.kind === 'retake' || seg.kind === 'filler'
-                                                  ? 'text-[#F59E0B]'
+                                                  ? 'text-[#38bdf8]'
                                                   : 'text-[#FCA5A5]'
                                                 : 'text-[#34D399]'
                                             }`}
@@ -4111,11 +4111,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                       {/* 1-Click Viral Polish: Animated Captions + Zoom Punch-In + Broadcast Voice + SFX */}
                       <section
                         data-testid="rough-cut-viral-polish-card"
-                        className="rounded-xl border border-[#E89D3C]/30 bg-gradient-to-r from-[#17120A] via-[#10161B] to-[#0B1217] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="rounded-xl border border-[#38bdf8]/30 bg-gradient-to-r from-[#17120A] via-[#10161B] to-[#0B1217] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" aria-hidden="true" />
                             <span>1-Click Viral Polish</span>
                           </div>
                           <p className="text-xs text-[#9BB0BC] leading-relaxed">
@@ -4129,7 +4129,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             type="button"
                             data-testid="rough-cut-viral-polish-btn"
                             onClick={handleApplyOneClickViralPolish}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>
@@ -4236,7 +4236,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                       }
                                       className={`min-h-[44px] md:min-h-0 md:h-8 px-2.5 text-xs font-mono tabular-nums rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                                         active
-                                          ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                                          ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                                           : 'text-[#94A3B8] hover:text-[#F1F5F6]'
                                       }`}
                                     >
@@ -4270,7 +4270,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                       }
                                       className={`min-h-[38px] md:min-h-0 md:h-8 px-2.5 text-xs rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                                         active
-                                          ? 'bg-[#E89D3C]/20 border border-[#E89D3C]/50 text-[#F5B153] font-semibold'
+                                          ? 'bg-[#38bdf8]/20 border border-[#38bdf8]/50 text-[#7dd3fc] font-semibold'
                                           : 'text-[#94A3B8] hover:text-[#F1F5F6]'
                                       }`}
                                     >
@@ -4288,7 +4288,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               onClick={() => setSafeZoneOverlay((prev) => !prev)}
                               className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                                 safeZoneOverlay
-                                  ? 'bg-[#1C140A] text-[#FDE68A] border-[#E89D3C]/55'
+                                  ? 'bg-[#191a1f] text-[#7dd3fc] border-[#38bdf8]/55'
                                   : 'bg-[#0D1418] text-[#94A3B8] border-white/[0.1]'
                               }`}
                             >
@@ -4305,7 +4305,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
-                              <AudioLines className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                              <AudioLines className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                               <span>SFX Layer Track</span>
                               <span className="font-mono text-[11px] font-normal text-[#8CA0AB] tabular-nums">
                                 ({sfxCues.filter((c) => c.enabled).length} active)
@@ -4315,7 +4315,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               type="button"
                               data-testid="rough-cut-sfx-auto-place-btn"
                               onClick={handleAutoPlaceSfxLayer}
-                              className="inline-flex items-center gap-1.5 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-[#E89D3C]/45 bg-[#E89D3C]/12 hover:bg-[#E89D3C]/20 text-[11px] font-semibold text-[#F5B153] cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-[#38bdf8]/45 bg-[#38bdf8]/12 hover:bg-[#38bdf8]/20 text-[11px] font-semibold text-[#7dd3fc] cursor-pointer whitespace-nowrap"
                             >
                               <Wand2 className="w-3 h-3" aria-hidden="true" />
                               <span>Auto-Place Cut SFX</span>
@@ -4330,9 +4330,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 title={`${preset.description} — click to drop at playhead`}
                                 data-testid={`sfx-add-${preset.kind}`}
                                 onClick={() => handleAddSfxCueAtPlayhead(preset.kind)}
-                                className="inline-flex items-center gap-1 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-white/[0.1] bg-[#0D1418] hover:border-[#E89D3C]/50 text-[11px] font-medium text-[#E2E8F0] hover:text-white cursor-pointer whitespace-nowrap"
+                                className="inline-flex items-center gap-1 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-white/[0.1] bg-[#0D1418] hover:border-[#38bdf8]/50 text-[11px] font-medium text-[#E2E8F0] hover:text-white cursor-pointer whitespace-nowrap"
                               >
-                                <Plus className="w-3 h-3 text-[#E89D3C]" aria-hidden="true" />
+                                <Plus className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />
                                 <span>{preset.shortLabel}</span>
                               </button>
                             ))}
@@ -4349,9 +4349,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => playSfxCueAudition(cue.kind, cue.volumeDb)}
-                                    className="inline-flex items-center gap-2 min-w-0 text-left text-[#F1F5F6] hover:text-[#F5B153] cursor-pointer"
+                                    className="inline-flex items-center gap-2 min-w-0 text-left text-[#F1F5F6] hover:text-[#7dd3fc] cursor-pointer"
                                   >
-                                    <Play className="w-3 h-3 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                                    <Play className="w-3 h-3 text-[#38bdf8] shrink-0" aria-hidden="true" />
                                     <span className="font-mono text-[11px] text-[#7DE3ED] tabular-nums shrink-0">
                                       {formatDetailedTime(cue.timeSec)}
                                     </span>
@@ -4440,7 +4440,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             onClick={() => setMusicPanelExpanded((prev) => !prev)}
                             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
                           >
-                            <Music2 className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                            <Music2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                             <span>
                               {musicPanelExpanded
                                 ? 'Hide Picker'
@@ -4487,7 +4487,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               : 'Render hardware-accelerated video + -14 LUFS mastered voice locally via WebCodecs'
                         }
                         onClick={() => void handleExportVideo()}
-                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-xl transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-xl transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                       >
                         {isExportingVideo ? (
                           <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -4536,7 +4536,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
 
                           <div className="h-1.5 w-full rounded-full bg-[#060A0D] overflow-hidden">
                             <div
-                              className="h-full bg-[#E89D3C] transition-[width] duration-150"
+                              className="h-full bg-[#38bdf8] transition-[width] duration-150"
                               style={{
                                 width: `${Math.max(2, Math.min(100, exportProgress.pct))}%`,
                               }}
@@ -4548,7 +4548,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                       {gpuBlockedByBrowser && exportCapabilities?.reason && (
                         <p
                           data-testid="rough-cut-gpu-unsupported-note"
-                          className="text-xs text-[#FDE68A] bg-[#1B1408] border border-[#F59E0B]/35 rounded-lg px-3 py-2"
+                          className="text-xs text-[#7dd3fc] bg-[#1B1408] border border-[#38bdf8]/35 rounded-lg px-3 py-2"
                         >
                           {exportCapabilities.reason}
                         </p>
@@ -4663,7 +4663,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                         onClick={() => setExportResolution(opt.id)}
                                         className={`min-h-[44px] md:min-h-0 md:h-7 px-3 text-xs md:text-[11px] font-mono rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
                                           active
-                                            ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                                            ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                                             : 'text-[#94A3B8] hover:text-[#F1F5F6]'
                                         }`}
                                       >
@@ -4759,7 +4759,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                               >
                                 <Subtitles
-                                  className="w-3.5 h-3.5 text-[#E89D3C] shrink-0"
+                                  className="w-3.5 h-3.5 text-[#38bdf8] shrink-0"
                                   aria-hidden="true"
                                 />
                                 <span>Export .SRT</span>
@@ -4841,7 +4841,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
             <button
               type="button"
               onClick={() => setMobileTuneSheetOpen(false)}
-              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#E89D3C] rounded-lg cursor-pointer"
+              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#38bdf8] rounded-lg cursor-pointer"
             >
               Done
             </button>

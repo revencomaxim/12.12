@@ -712,13 +712,13 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               onClick={() => setActiveTool(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
-                  ? 'text-[#F1F5F6] border-[#F28C28] bg-[#0D1418]'
+                  ? 'text-[#F1F5F6] border-[#8b5cf6] bg-[#0D1418]'
                   : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6] hover:bg-[#0D1418]/60'
               }`}
             >
               <Icon
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isActive ? 'text-[#F28C28]' : 'text-[#6D828D]'
+                  isActive ? 'text-[#8b5cf6]' : 'text-[#6D828D]'
                 }`}
                 aria-hidden="true"
               />
@@ -974,7 +974,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                       }
                       className={`px-3 py-1.5 text-xs font-mono tabular-nums rounded-md border transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                          ? 'bg-[#8b5cf6] text-[#070B0E] border-[#8b5cf6] font-semibold'
                           : 'bg-[#090F13] text-[#C6D4DB] border-[#24353F] hover:border-[#2BB3C0]'
                       }`}
                     >
@@ -1083,7 +1083,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               type="button"
               onClick={() => handleGenerateQuestions(false)}
               disabled={isLoadingQuestions}
-              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
             >
               {isLoadingQuestions ? (
                 <>
@@ -1285,7 +1285,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               type="button"
               onClick={handleGenerateIdeas}
               disabled={isLoadingIdeas}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
             >
               {isLoadingIdeas ? (
                 <>
@@ -1341,7 +1341,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   data-testid="draft-script-retry-btn"
                   disabled={draftingIdeaId !== null}
                   onClick={() => void handleDraftIdeaClick(draftError.idea)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${draftingIdeaId === draftError.idea.id ? 'animate-spin' : ''}`} />
                   Retry
@@ -1405,7 +1405,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                     type="button"
                     onClick={() => void handleDraftIdeaClick(idea)}
                     disabled={draftingIdeaId !== null}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {isDrafting ? (
                       <>

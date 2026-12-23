@@ -332,7 +332,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     scrim: { ...prev.scrim, opacity: Number(e.target.value) },
                   }))
                 }
-                className="w-full accent-[#F28C28]"
+                className="w-full accent-[#38bdf8]"
               />
             </div>
           </div>
@@ -503,7 +503,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     <button
                       type="button"
                       onClick={onQuickFixActiveLayout}
-                      className="px-2 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] rounded cursor-pointer"
+                      className="px-2 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
                     >
                       Fix ({activeLayoutIssueCount})
                     </button>
@@ -573,7 +573,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                           align: ANCHOR_ALIGN[pt.id],
                         })
                       }
-                      className="h-6 flex items-center justify-center bg-[#0D1418] hover:bg-[#15222A] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer"
+                      className="h-6 flex items-center justify-center bg-[#0D1418] hover:bg-[#15222A] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer"
                     >
                       <span className="w-1.5 h-1.5 rounded-full bg-[#8CA0AB]" />
                     </button>
@@ -624,7 +624,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       step={2}
                       value={activeLayer.maxWidth}
                       onChange={(e) => onUpdateActiveLayer({ maxWidth: Number(e.target.value) })}
-                      className="w-full accent-[#F28C28]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </div>
                   <div>
@@ -640,7 +640,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       step={1}
                       value={activeLayer.rotation}
                       onChange={(e) => onUpdateActiveLayer({ rotation: Number(e.target.value) })}
-                      className="w-full accent-[#F28C28]"
+                      className="w-full accent-[#38bdf8]"
                     />
                   </div>
                 </div>
@@ -748,7 +748,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             type="button"
             disabled={isDesigningAi}
             onClick={onRunAiAutoDesign}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isDesigningAi ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -805,9 +805,9 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             type="button"
             data-testid="open-hook-variants-btn"
             onClick={onOpenHookVariantsModal}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer whitespace-nowrap"
           >
-            <Wand2 className="w-3.5 h-3.5 text-[#F28C28]" />
+            <Wand2 className="w-3.5 h-3.5 text-[#38bdf8]" />
             Hook A/B
           </button>
 
@@ -965,9 +965,9 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             type="button"
             data-testid="open-snapshots-btn"
             onClick={onOpenSnapshotsModal}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer whitespace-nowrap"
           >
-            <History className="w-3.5 h-3.5 text-[#F28C28]" />
+            <History className="w-3.5 h-3.5 text-[#38bdf8]" />
             History ({deck.snapshots?.length ?? 0})
           </button>
 
@@ -1000,7 +1000,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
           </button>
 
           {onExportReelVideo && (
-            <div className="inline-flex items-center gap-1 rounded bg-[#0D161C] border border-[#E8922D]/55 p-0.5">
+            <div className="inline-flex items-center gap-1 rounded bg-[#0D161C] border border-[#38bdf8]/55 p-0.5">
               <div className="w-24 shrink-0">
                 <ObsidianSelect
                   size="sm"
@@ -1021,7 +1021,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                 data-testid="export-carousel-reel-video-btn"
                 disabled={isExportingReelVideo}
                 onClick={() => onExportReelVideo(reelTransition)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#E8922D] hover:bg-[#F5A442] rounded cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 {isExportingReelVideo ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

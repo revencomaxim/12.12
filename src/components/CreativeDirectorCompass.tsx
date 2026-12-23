@@ -274,7 +274,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-[#94A3B8] tabular-nums">
-            <span className="uppercase tracking-[0.09em] text-[#E89D3C] font-medium">
+            <span className="uppercase tracking-[0.09em] text-[#8b5cf6] font-medium">
               Creative Director
             </span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">
@@ -326,7 +326,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
           <span
             className={
               diagnosis.formatMix.fatigue.hasFatigue
-                ? 'font-medium text-amber-300'
+                ? 'font-medium text-violet-300'
                 : 'font-medium text-[#CBD5E1]'
             }
           >
@@ -369,7 +369,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
               >
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-[11px] text-[#E89D3C] tabular-nums shrink-0">
+                    <span className="font-mono text-[11px] text-[#8b5cf6] tabular-nums shrink-0">
                       0{move.order}.
                     </span>
                     <span className="text-xs sm:text-[13px] font-medium text-[#F8FAFC] leading-snug">
@@ -386,10 +386,10 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   data-testid={`director-move-cta-${move.order}`}
                   disabled={isLaunchingPack}
                   onClick={() => handleRunBattlePlanMove(move)}
-                  className="ml-6 sm:ml-0 self-start sm:self-center min-h-[40px] sm:min-h-[34px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] hover:border-[#E89D3C]/60 hover:text-[#F8FAFC] disabled:opacity-50 text-xs font-medium text-[#CBD5E1] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="ml-6 sm:ml-0 self-start sm:self-center min-h-[40px] sm:min-h-[34px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] hover:border-[#8b5cf6]/60 hover:text-[#F8FAFC] disabled:opacity-50 text-xs font-medium text-[#CBD5E1] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>{move.actionLabel}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                  <ArrowRight className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -436,7 +436,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   if (launchError) setLaunchError(null);
                 }}
                 placeholder="e.g. 3 framing mistakes costing half your watch time"
-                className="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0B0E13] border border-white/[0.12] focus:border-[#E89D3C] focus:outline-none text-xs sm:text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0B0E13] border border-white/[0.12] focus:border-[#8b5cf6] focus:outline-none text-xs sm:text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
               />
             </div>
 
@@ -459,7 +459,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                         }}
                         className={`min-h-[34px] max-w-full px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer truncate ${
                           isPicked
-                            ? 'border-[#E89D3C] bg-[#E89D3C]/15 text-[#F8FAFC]'
+                            ? 'border-[#8b5cf6] bg-[#8b5cf6]/15 text-[#F8FAFC]'
                             : 'border-white/[0.1] bg-[#0B0E13] text-[#CBD5E1] hover:border-white/[0.22]'
                         }`}
                       >
@@ -514,7 +514,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
               type="submit"
               data-testid="director-launch-pack-btn"
               disabled={isLaunchingPack}
-              className="w-full min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-lg bg-[#E89D3C] hover:bg-[#F5AE52] disabled:opacity-60 text-xs sm:text-[13px] font-semibold text-[#0B0E13] transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-lg bg-[#8b5cf6] hover:bg-[#a78bfa] disabled:opacity-60 text-xs sm:text-[13px] font-semibold text-[#0B0E13] transition-colors cursor-pointer whitespace-nowrap"
             >
               {isLaunchingPack ? (
                 <>
@@ -551,9 +551,9 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   type="button"
                   data-testid="director-receipt-open-script-btn"
                   onClick={() => onOpenScript(lastReceipt.scriptId)}
-                  className="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:border-[#E89D3C]/60 text-xs font-medium text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:border-[#8b5cf6]/60 text-xs font-medium text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                  <FileText className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                   <span>Open Script</span>
                 </button>
                 <button

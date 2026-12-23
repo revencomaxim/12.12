@@ -503,7 +503,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                       className={`w-full min-h-[42px] px-3 py-2 rounded-lg border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
                         isActive
                           ? isRescue
-                            ? 'bg-[#2A170C] border-[#F28C28] text-[#F1F5F6]'
+                            ? 'bg-[#2A170C] border-[#38bdf8] text-[#F1F5F6]'
                             : 'bg-[#12242C] border-[#2BB3C0] text-[#F1F5F6]'
                           : 'bg-[#090F13] border-[#1A2830] text-[#A2B3BC] hover:border-[#2C404C] hover:text-[#F1F5F6]'
                       }`}
@@ -512,7 +512,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         className={`w-4 h-4 shrink-0 ${
                           isActive
                             ? isRescue
-                              ? 'text-[#F28C28]'
+                              ? 'text-[#38bdf8]'
                               : 'text-[#2BB3C0]'
                             : 'text-[#6D828D]'
                         }`}
@@ -654,7 +654,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     data-testid="run-frame-doctor-btn"
                     disabled={isRunning || !framePreviewUrl}
                     onClick={handleRunFrameDoctor}
-                    className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                    className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
                   >
                     {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Aperture className="w-4 h-4" />}
                     <span>{isRunning ? 'Inspecting Frame...' : 'Critique Frame & Lighting'}</span>
@@ -697,7 +697,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                     3 Instant 30-Second Fixes
                   </h3>
                   <div className="space-y-2">
@@ -706,7 +706,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         key={fix.step}
                         className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] flex items-start gap-3"
                       >
-                        <span className="w-6 h-6 rounded-md bg-[#F28C28]/15 border border-[#F28C28]/40 text-[#F28C28] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                        <span className="w-6 h-6 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8] font-mono text-xs font-bold flex items-center justify-center shrink-0">
                           {fix.step}
                         </span>
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -834,7 +834,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               data-testid="run-camera-recipe-btn"
               disabled={isRunning || !recipeLocation.trim()}
               onClick={handleRunCameraRecipe}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sliders className="w-4 h-4" />}
               <span>{isRunning ? 'Dialing Settings...' : 'Generate Exact Camera Recipe'}</span>
@@ -868,7 +868,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                  <div className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                     3-Shot Instant Mini-Plan
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -878,7 +878,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="text-[#F28C28] font-semibold">SHOT {shot.shotNumber}</span>
+                          <span className="text-[#38bdf8] font-semibold">SHOT {shot.shotNumber}</span>
                           <span className="text-[#8CA0AB] tabular-nums">{shot.duration}</span>
                         </div>
                         <p className="text-xs font-semibold text-[#F1F5F6]">{shot.framing}</p>
@@ -933,7 +933,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               data-testid="run-shot-list-btn"
               disabled={isRunning || (!selectedScript && !shotListCustomConcept.trim())}
               onClick={handleRunShotList}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clapperboard className="w-4 h-4" />}
               <span>{isRunning ? 'Blocking Solo Setups...' : 'Direct This Shoot (Batch Shot List)'}</span>
@@ -955,7 +955,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                       className="rounded-lg bg-[#090F13] border border-[#1E2E37] p-4 space-y-3"
                     >
                       <div className="space-y-1 border-b border-[#18252D] pb-2.5">
-                        <h3 className="font-display text-lg font-bold text-[#F28C28]">
+                        <h3 className="font-display text-lg font-bold text-[#38bdf8]">
                           {group.setupName}
                         </h3>
                         <p className="text-xs text-[#C6D4DB]">
@@ -1001,7 +1001,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                                   <span className="text-[#5B707B]">·</span>
                                   <span className="text-[#A2B3BC]">{shot.beatRef}</span>
                                   <span className="text-[#5B707B]">·</span>
-                                  <span className="text-[#F28C28]">{shot.movement}</span>
+                                  <span className="text-[#38bdf8]">{shot.movement}</span>
                                 </div>
                                 <p className={`text-sm font-medium ${done ? 'line-through text-[#6D828D]' : 'text-[#F1F5F6]'}`}>
                                   {shot.framing} — {shot.spokenOrAction}
@@ -1063,7 +1063,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 data-testid="run-hook-autopsy-btn"
                 disabled={isRunning || (!selectedScript && !hookDraftText.trim())}
                 onClick={handleRunHookAutopsy}
-                className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
               >
                 {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Flame className="w-4 h-4" />}
                 <span>{isRunning ? 'Auditing Retention...' : 'Run Hook & Retention Autopsy'}</span>
@@ -1077,8 +1077,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     <div className="text-[11px] font-mono text-[#2BB3C0]">FIRST 3 SECONDS VERDICT</div>
                     <p className="text-sm font-semibold text-[#F1F5F6]">{hookResult.first3SecondsVerdict}</p>
                   </div>
-                  <div className="md:col-span-4 p-4 rounded-lg bg-[#1D110E] border border-[#F28C28]/45 space-y-1">
-                    <div className="text-[11px] font-mono text-[#F28C28]">PREDICTED SWIPE POINT</div>
+                  <div className="md:col-span-4 p-4 rounded-lg bg-[#1D110E] border border-[#38bdf8]/45 space-y-1">
+                    <div className="text-[11px] font-mono text-[#38bdf8]">PREDICTED SWIPE POINT</div>
                     <p className="font-mono text-xl font-bold text-[#F1F5F6] tabular-nums">
                       {hookResult.predictedDropOffSecond}
                     </p>
@@ -1102,7 +1102,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="space-y-2.5">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                     3 Sharper Opening Rewrites
                   </h3>
                   <div className="space-y-2.5">
@@ -1122,13 +1122,13 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                                 `${op.angleName}\nOn-Screen: ${op.onScreenText}\nVisual: ${op.visualShot}\nOpening Line: ${op.spokenLine}`
                               )
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                           >
                             <span>Brainstorm This</span>
                             <ArrowRight className="w-3 h-3" />
                           </button>
                         </div>
-                        <p className="text-xs font-mono text-[#F28C28]">ON-SCREEN: {op.onScreenText}</p>
+                        <p className="text-xs font-mono text-[#38bdf8]">ON-SCREEN: {op.onScreenText}</p>
                         <p className="text-sm font-medium text-[#F1F5F6]">&ldquo;{op.spokenLine}&rdquo;</p>
                         <p className="text-xs text-[#A2B3BC]">Visual: {op.visualShot}</p>
                         <p className="text-xs text-[#7D939E]">Why it holds: {op.whyItHolds}</p>
@@ -1181,7 +1181,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               data-testid="run-packaging-btn"
               disabled={isRunning || (!selectedScript && !packagingTopic.trim())}
               onClick={handleRunPackaging}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackageCheck className="w-4 h-4" />}
               <span>{isRunning ? 'Building Launch Kit...' : 'Build Pre-Post Packaging Kit'}</span>
@@ -1199,7 +1199,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         key={idx}
                         className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] space-y-1.5"
                       >
-                        <div className="font-display text-lg font-bold text-[#F28C28]">
+                        <div className="font-display text-lg font-bold text-[#38bdf8]">
                           {c.gridSafeHeadline}
                         </div>
                         <p className="text-xs text-[#E2EBEE]">{c.visualFraming}</p>
@@ -1235,7 +1235,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
                   <div className="p-4 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-[#F28C28]">PINNED COMMENT (SPARK REPLIES)</span>
+                      <span className="text-[11px] font-mono text-[#38bdf8]">PINNED COMMENT (SPARK REPLIES)</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1254,7 +1254,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                     3-Angle Repurpose Plays
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -1273,7 +1273,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                           onClick={() =>
                             onSendToBrainstorm(`${play.format}: ${play.angleTitle}\nHook: ${play.hookIdea}`)
                           }
-                          className="self-start inline-flex items-center gap-1 text-xs font-semibold text-[#F28C28] hover:text-[#FF9E3D] cursor-pointer"
+                          className="self-start inline-flex items-center gap-1 text-xs font-semibold text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                         >
                           <span>Send to Brainstorm</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -1291,7 +1291,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
         {activeTool === 'set-rescue' && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <span className="text-[11px] font-mono text-[#F28C28]">
+              <span className="text-[11px] font-mono text-[#38bdf8]">
                 1-Tap Emergency Situations (instant single-step plan)
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1304,8 +1304,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     onClick={() => handleRunSetRescue(preset.blocker)}
                     className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-lg border text-left transition-colors cursor-pointer ${
                       rescueBlocker === preset.blocker
-                        ? 'bg-[#2A170C] border-[#F28C28] text-[#F1F5F6]'
-                        : 'bg-[#090F13] border-[#24353F] text-[#D7E2E7] hover:border-[#F28C28]'
+                        ? 'bg-[#2A170C] border-[#38bdf8] text-[#F1F5F6]'
+                        : 'bg-[#090F13] border-[#24353F] text-[#D7E2E7] hover:border-[#38bdf8]'
                     }`}
                   >
                     {preset.label}
@@ -1324,7 +1324,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   type="text"
                   value={rescueBlocker}
                   onChange={(e) => setRescueBlocker(e.target.value)}
-                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#F28C28]"
+                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#38bdf8]"
                 />
               </div>
               <div className="md:col-span-3 space-y-1">
@@ -1336,7 +1336,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   type="text"
                   value={rescueTimeLeft}
                   onChange={(e) => setRescueTimeLeft(e.target.value)}
-                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#F28C28]"
+                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#38bdf8]"
                 />
               </div>
               <div className="md:col-span-3 space-y-1">
@@ -1348,7 +1348,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   type="text"
                   value={rescueGearLoc}
                   onChange={(e) => setRescueGearLoc(e.target.value)}
-                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#F28C28]"
+                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#38bdf8]"
                 />
               </div>
             </div>
@@ -1359,7 +1359,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 data-testid="run-set-rescue-btn"
                 disabled={isRunning || !rescueBlocker.trim()}
                 onClick={() => handleRunSetRescue()}
-                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
               >
                 {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <LifeBuoy className="w-4 h-4" />}
                 <span>{isRunning ? 'Building 30s Rescue...' : 'Give Me ONE Shot Right Now'}</span>
@@ -1374,10 +1374,10 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
             {rescueResult && (
               <div
                 data-testid="set-rescue-result"
-                className="p-5 rounded-xl bg-[#14100C] border border-[#F28C28]/60 space-y-4"
+                className="p-5 rounded-xl bg-[#14100C] border border-[#38bdf8]/60 space-y-4"
               >
                 <div className="space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#F28C28]">
+                  <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#38bdf8]">
                     ONE SINGLE STEP · NO OVERTHINKING
                   </span>
                   <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#F1F5F6]">
@@ -1395,7 +1395,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     <p className="text-sm text-[#E2EBEE]">{rescueResult.exactCameraPlacement}</p>
                   </div>
                   <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] space-y-1">
-                    <div className="text-[10px] font-mono text-[#F28C28]">SAY / RECORD THIS</div>
+                    <div className="text-[10px] font-mono text-[#38bdf8]">SAY / RECORD THIS</div>
                     <p className="text-sm text-[#E2EBEE]">{rescueResult.exactSpokenOrVisualLine}</p>
                   </div>
                 </div>
@@ -1450,7 +1450,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               data-testid="run-transitions-btn"
               disabled={isRunning || (!selectedScript && !transitionCustomText.trim())}
               onClick={handleRunTransitions}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
               <span>{isRunning ? 'Choreographing Cuts...' : 'Plan Match-Cuts & Transitions'}</span>
@@ -1471,7 +1471,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="font-display text-lg font-bold text-[#F1F5F6]">{tr.name}</h3>
-                        <span className="font-mono text-xs text-[#F28C28]">
+                        <span className="font-mono text-xs text-[#38bdf8]">
                           {tr.betweenBeats} · {tr.type}
                         </span>
                       </div>
@@ -1482,7 +1482,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                           <p className="text-xs text-[#E2EBEE] leading-relaxed">{tr.inFrameInstructions}</p>
                         </div>
                         <div className="p-3 rounded-md bg-[#0D1418] border border-[#1E2E37] space-y-1">
-                          <div className="text-[10px] font-mono text-[#F28C28]">FILM SHOT B (IN-FRAME)</div>
+                          <div className="text-[10px] font-mono text-[#38bdf8]">FILM SHOT B (IN-FRAME)</div>
                           <p className="text-xs text-[#E2EBEE] leading-relaxed">{tr.outFrameInstructions}</p>
                         </div>
                       </div>
@@ -1524,9 +1524,9 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 type="button"
                 data-testid="director-save-important-note-btn"
                 onClick={() => handleSaveCurrentResultToNotes('important')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#1C140A] border border-[#F28C28]/65 hover:border-[#F28C28] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#191a1f] border border-[#38bdf8]/65 hover:border-[#38bdf8] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <StickyNote className="w-3.5 h-3.5 text-[#F28C28]" />
+                <StickyNote className="w-3.5 h-3.5 text-[#38bdf8]" />
                 <span>Save Important Note</span>
               </button>
 
@@ -1544,9 +1544,9 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 type="button"
                 data-testid="director-schedule-toggle-btn"
                 onClick={() => setScheduleOpen((prev) => !prev)}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#090F13] border border-[#24353F] hover:border-[#F28C28] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#090F13] border border-[#24353F] hover:border-[#38bdf8] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <CalendarPlus className="w-3.5 h-3.5 text-[#F28C28]" />
+                <CalendarPlus className="w-3.5 h-3.5 text-[#38bdf8]" />
                 <span>Add to Calendar</span>
               </button>
 
@@ -1588,7 +1588,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <button
                   type="button"
                   onClick={handleScheduleCurrentResult}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                 >
                   Schedule on Day
                 </button>

@@ -592,12 +592,12 @@ export const STUDIO_SHELF_CONFIGS: Record<StudioShelfId, StudioShelfConfig> = {
     defaultFormatId: 'talking_head',
     formatIds: ['talking_head'],
     accent: {
-      activePill: 'bg-[#F28C28] text-[#070B0E] border-[#F28C28]',
-      cardBorder: 'border-l-[#F28C28]',
-      cardDot: 'bg-[#F28C28]',
-      badge: 'border-[#F28C28]/40 bg-[#F28C28]/12 text-[#FDE68A]',
-      subtleBg: 'bg-[#F28C28]/10',
-      text: 'text-[#F5B153]',
+      activePill: 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8]',
+      cardBorder: 'border-l-[#38bdf8]',
+      cardDot: 'bg-[#38bdf8]',
+      badge: 'border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#7dd3fc]',
+      subtleBg: 'bg-[#38bdf8]/10',
+      text: 'text-[#7dd3fc]',
     },
   },
   shot_lists: {

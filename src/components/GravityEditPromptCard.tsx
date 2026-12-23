@@ -348,7 +348,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               {aiCutNotes?.markdown && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className={isAiCutNotesOutOfSync ? 'text-[#F28C28]' : 'text-[#34D399]'}>
+                  <span className={isAiCutNotesOutOfSync ? 'text-[#38bdf8]' : 'text-[#34D399]'}>
                     {isAiCutNotesOutOfSync ? 'AI Cut Notes out of sync' : 'AI Cut Notes attached'}
                   </span>
                 </>
@@ -367,7 +367,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
           {isAiCutNotesOutOfSync && (
             <span
               data-testid="gravity-cut-notes-out-of-sync"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F28C28] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38bdf8] whitespace-nowrap shrink-0"
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               Out of sync — Regenerate
@@ -784,7 +784,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                         key={lIdx}
                         className={
                           line.startsWith('[Beat ')
-                            ? 'font-mono text-[11px] font-semibold text-[#F28C28] pt-1.5 first:pt-0'
+                            ? 'font-mono text-[11px] font-semibold text-[#38bdf8] pt-1.5 first:pt-0'
                             : 'text-[#D7E2E7]'
                         }
                       >

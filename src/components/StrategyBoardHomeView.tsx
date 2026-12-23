@@ -394,14 +394,14 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
         <>
           <header className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#E89D3C] shrink-0">
+              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#38bdf8] shrink-0">
                 PINNED REEL
               </span>
-              <span className="text-[12px] text-[#F3F5F7] truncate">
+              <span className="text-[12px] text-[#f7f8f8] truncate">
                 @{String(p.creator_handle || 'creator').replace(/^@/, '')}
               </span>
             </div>
-            <span className="px-1.5 py-0.5 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] font-mono text-[11px] font-medium tabular-nums shrink-0">
+            <span className="px-1.5 py-0.5 rounded-[6px] bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#34d399] font-mono text-[11px] font-medium tabular-nums shrink-0">
               {formatOutlierMultiplier(p.outlier_score)}
             </span>
           </header>
@@ -448,7 +448,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                   e.stopPropagation();
                   onOpenReelByShortcode(shortcode);
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#E89D3C] hover:underline cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38bdf8] hover:underline cursor-pointer shrink-0"
               >
                 <span>Open</span>
                 <ExternalLink className="w-3 h-3" />
@@ -473,7 +473,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               </h2>
             </div>
             {item.is_selected && (
-              <span className="shrink-0 font-mono text-[10px] text-[#E89D3C]">
+              <span className="shrink-0 font-mono text-[10px] text-[#38bdf8]">
                 SELECTED
               </span>
             )}
@@ -497,7 +497,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 <ul className="space-y-1 font-mono text-[11px] tabular-nums">
                   {beats.slice(0, 3).map((b, idx) => (
                     <li key={idx} className="flex items-baseline justify-between gap-2">
-                      <span className="text-[#E89D3C] shrink-0">{b.timecode}</span>
+                      <span className="text-[#38bdf8] shrink-0">{b.timecode}</span>
                       <span className="font-body text-[#F3F5F7] text-right truncate">
                         {b.cue}
                       </span>
@@ -541,7 +541,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 e.stopPropagation();
                 onOpenScriptStudio(p.source_script_id || item.ref_id || undefined);
               }}
-              className="shrink-0 font-mono text-[11px] text-[#E89D3C] hover:underline cursor-pointer"
+              className="shrink-0 font-mono text-[11px] text-[#38bdf8] hover:underline cursor-pointer"
             >
               {p.duration_label || 'OPEN STUDIO →'}
             </button>
@@ -594,7 +594,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                   type="checkbox"
                   checked={chk.done}
                   onChange={() => void handleToggleChecklistItem(item, chk.id)}
-                  className="mt-0.5 rounded-[4px] bg-[#0B0E11] border-[#222B35] text-[#E89D3C] focus:ring-[#E89D3C] cursor-pointer"
+                  className="mt-0.5 rounded-[4px] bg-[#08090a] border-white/[0.14] text-[#38bdf8] focus:ring-[#38bdf8] cursor-pointer"
                 />
                 <span
                   className={`text-[12px] leading-[1.4] ${
@@ -640,9 +640,9 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               type="button"
               data-testid="board-add-note-btn"
               onClick={() => setNoteComposerOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#191a1f] border border-white/[0.10] hover:border-white/[0.20] text-[12px] font-medium text-[#f7f8f8] transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
               <span>Add Note</span>
             </button>
 
@@ -672,9 +672,9 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                     })
                   );
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#E89D3C]/15 border border-[#E89D3C]/50 hover:bg-[#E89D3C]/25 text-[12px] font-semibold text-[#F3F5F7] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#8b5cf6]/12 border border-[#8b5cf6]/30 hover:bg-[#8b5cf6]/20 text-[12px] font-semibold text-[#f7f8f8] transition-colors cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#a78bfa]" />
                 <span>Launch Starter Workspace</span>
               </button>
             )}
@@ -683,7 +683,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => void handleClearSelection()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#123138] border border-[#1D4D57] text-[11px] font-mono text-[#F3F5F7] hover:border-[#E89D3C] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#38bdf8]/12 border border-[#38bdf8]/30 text-[11px] font-mono text-[#38bdf8] hover:border-[#38bdf8]/50 cursor-pointer"
               >
                 <span>{selectedItems.length} selected</span>
                 <X className="w-3 h-3 text-[#8D99A6]" />
@@ -706,16 +706,16 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
         {noteComposerOpen && (
           <form
             onSubmit={(e) => void handleCreateNote(e)}
-            className="mb-4 max-w-md bg-[#13181E] border border-[#E89D3C] rounded-[10px] p-3.5 space-y-2.5 relative z-20"
+            className="mb-4 max-w-md bg-[#111215] border border-white/[0.14] rounded-[10px] p-3.5 space-y-2.5 relative z-20"
           >
             <div className="flex items-center justify-between">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#E89D3C]">
+              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#38bdf8]">
                 NEW STRATEGY BOARD NOTE
               </span>
               <button
                 type="button"
                 onClick={() => setNoteComposerOpen(false)}
-                className="text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                className="text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -725,27 +725,27 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               value={newNoteTitle}
               onChange={(e) => setNewNoteTitle(e.target.value)}
               placeholder="Note title (e.g. Q4 Hook Hypothesis)"
-              className="w-full px-3 py-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:outline-none focus:border-[#E89D3C]"
+              className="w-full px-3 py-1.5 rounded-[6px] bg-[#191a1f] border border-white/[0.10] text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"
             />
             <textarea
               rows={3}
               value={newNoteBody}
               onChange={(e) => setNewNoteBody(e.target.value)}
               placeholder="Write ideas or separate lines for checklist items..."
-              className="w-full px-3 py-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:outline-none focus:border-[#E89D3C]"
+              className="w-full px-3 py-1.5 rounded-[6px] bg-[#191a1f] border border-white/[0.10] text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setNoteComposerOpen(false)}
-                className="px-3 py-1.5 rounded-[6px] text-[12px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                className="px-3 py-1.5 rounded-[6px] text-[12px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 data-testid="board-save-note-btn"
-                className="px-3 py-1.5 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-[6px] bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[12px] font-semibold cursor-pointer"
               >
                 Pin to Board
               </button>
@@ -777,22 +777,22 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                     <g key={c.id}>
                       <path
                         d={`M ${c.x1} ${c.y1} C ${midX} ${c.y1}, ${midX} ${c.y2}, ${c.x2} ${c.y2}`}
-                        stroke={c.highlighted ? '#E89D3C' : '#222B35'}
+                        stroke={c.highlighted ? '#38bdf8' : 'rgba(255,255,255,0.14)'}
                         strokeWidth={1}
-                        strokeOpacity={c.highlighted ? 0.6 : 1}
+                        strokeOpacity={c.highlighted ? 0.65 : 1}
                         strokeDasharray={c.highlighted ? '4 4' : undefined}
                       />
                       <circle
                         cx={c.x1}
                         cy={c.y1}
                         r={3}
-                        fill={c.highlighted ? '#E89D3C' : '#222B35'}
+                        fill={c.highlighted ? '#38bdf8' : 'rgba(255,255,255,0.18)'}
                       />
                       <circle
                         cx={c.x2}
                         cy={c.y2}
                         r={3}
-                        fill={c.highlighted ? '#E89D3C' : '#222B35'}
+                        fill={c.highlighted ? '#38bdf8' : 'rgba(255,255,255,0.18)'}
                       />
                     </g>
                   );
@@ -871,10 +871,10 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                   data-canvas-card={item.item_type}
                   data-selected={String(Boolean(item.is_selected))}
                   onClick={() => void handleToggleSelect(item)}
-                  className={`bg-[#13181E] rounded-[10px] p-4 flex flex-col gap-3 cursor-pointer transition-colors ${
+                  className={`bg-[#111215] rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-colors ${
                     item.is_selected
-                      ? 'border border-[#E89D3C]'
-                      : 'border border-[#222B35]'
+                      ? 'border border-[#38bdf8]/60'
+                      : 'border border-white/[0.09]'
                   }`}
                 >
                   <div className="flex justify-end -mb-2">

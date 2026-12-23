@@ -51,7 +51,7 @@ export const DisplacementPresetThumbnail: React.FC<DisplacementPresetThumbnailPr
         </defs>
         <rect x="0" y="0" width="100" height="100" fill={`url(#${gradientId})`} />
         {/* Warm sunlit accent + horizon silhouette for high contrast against both light & dark overlays */}
-        <circle cx="72" cy="28" r="14" fill="#F28C28" fillOpacity="0.72" />
+        <circle cx="72" cy="28" r="14" fill="#38bdf8" fillOpacity="0.72" />
         <path
           d="M 0 68 L 28 46 L 56 62 L 82 40 L 100 58 L 100 100 L 0 100 Z"
           fill="#0F1921"
@@ -82,7 +82,7 @@ export const DisplacementPresetThumbnail: React.FC<DisplacementPresetThumbnailPr
                   transform="translate(-3, -2)"
                   strokeOpacity="0.85"
                 />
-                <rect x="14" y="47" width="28" height="4" fill="#F28C28" fillOpacity="0.85" />
+                <rect x="14" y="47" width="28" height="4" fill="#38bdf8" fillOpacity="0.85" />
                 <rect x="56" y="53" width="30" height="3.5" fill="#2BB3C0" fillOpacity="0.9" />
               </g>
             )}

@@ -209,7 +209,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
       metaTokens.push({
         key: 'rising',
         text: 'Rising',
-        className: 'text-amber-400',
+        className: 'text-sky-400',
       });
     }
 
@@ -218,7 +218,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
         data-testid={`sound-track-card-${track.audio_id}`}
         className={`rounded-xl border bg-[#111419] p-3.5 sm:p-4 space-y-3 min-w-0 transition-colors ${
           isActiveTrack
-            ? 'border-amber-500/45'
+            ? 'border-sky-500/45'
             : 'border-white/[0.08] hover:border-white/[0.15]'
         }`}
       >
@@ -230,8 +230,8 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             onClick={() => onTogglePlay(track)}
             className={`relative w-12 h-12 rounded-lg border shrink-0 flex items-center justify-center overflow-hidden cursor-pointer transition-colors ${
               isPlaying
-                ? 'border-amber-500 bg-amber-500/20 text-amber-300'
-                : 'border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC] hover:border-amber-500/50'
+                ? 'border-sky-500 bg-sky-500/20 text-sky-300'
+                : 'border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC] hover:border-sky-500/50'
             }`}
           >
             {proxiedCoverUrl && !coverFailed ? (
@@ -249,14 +249,14 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             ) : (
               <span
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-br from-amber-500/18 via-[#151A22] to-[#0B0D10]"
+                className="absolute inset-0 bg-gradient-to-br from-sky-500/18 via-[#151A22] to-[#0B0D10]"
               />
             )}
             <span className="relative z-10 flex items-center justify-center w-8 h-8 rounded-full bg-[#0B0D10]/75">
               {isLoadingAudio ? (
-                <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
               ) : isPlaying ? (
-                <Pause className="w-4 h-4 text-amber-400" />
+                <Pause className="w-4 h-4 text-sky-400" />
               ) : (
                 <Play className="w-4 h-4 translate-x-0.5" />
               )}
@@ -270,7 +270,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 {track.title || 'Untitled Audio'}
               </div>
               {track.dna_fit_reason && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-[10px] font-medium text-amber-300 shrink-0 max-w-[180px] truncate">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-500/30 bg-sky-500/10 text-[10px] font-medium text-sky-300 shrink-0 max-w-[180px] truncate">
                   <Dna className="w-2.5 h-2.5 shrink-0" />
                   <span className="truncate">{track.dna_fit_reason}</span>
                 </span>
@@ -282,7 +282,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
 
             {track.dna_fit_reason && (
               <div className="sm:hidden mt-1">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-[10px] font-medium text-amber-300 max-w-full truncate">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-500/30 bg-sky-500/10 text-[10px] font-medium text-sky-300 max-w-full truncate">
                   <Dna className="w-2.5 h-2.5 shrink-0" />
                   <span className="truncate">{track.dna_fit_reason}</span>
                 </span>
@@ -331,8 +331,8 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               onClick={() => onToggleSave(track)}
               className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg border text-xs font-medium whitespace-nowrap truncate cursor-pointer transition-colors ${
                 track.is_saved
-                  ? 'border-amber-500/45 bg-amber-500/12 text-amber-300'
-                  : 'border-white/[0.08] bg-[#0B0D10] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
+                  ? 'border-sky-500/45 bg-sky-500/12 text-sky-300'
+                  : 'border-white/[0.08] bg-[#0B0D10] text-[#D4D4D8] hover:border-sky-500/40 hover:text-[#F8FAFC]'
               }`}
             >
               {track.is_saved ? (
@@ -347,7 +347,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               type="button"
               data-testid={`sound-adapt-studio-btn-${track.audio_id}`}
               onClick={() => onAdaptSoundInStudio?.(track)}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">
@@ -378,7 +378,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 onClick={() => onToggleScrubber(track.audio_id)}
                 className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border text-xs md:text-[11px] font-medium cursor-pointer transition-colors ${
                   showScrubber
-                    ? 'border-amber-500/45 bg-amber-500/12 text-amber-300'
+                    ? 'border-sky-500/45 bg-sky-500/12 text-sky-300'
                     : 'border-white/[0.08] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -397,7 +397,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     : 'border-white/[0.09] bg-[#191a1f] text-[#d0d6e0] hover:border-white/[0.16] hover:text-[#f7f8f8]'
                 }`}
               >
-                <Flame className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-amber-400" />
+                <Flame className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-sky-400" />
                 <span>Peak Drop</span>
               </button>
             </div>
@@ -415,10 +415,10 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'wav')}
                     title="Download uncompressed 16-bit PCM .WAV ready for DaVinci Resolve / Premiere / CapCut"
-                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-sky-500/45 bg-sky-500/[0.12] text-sky-300 hover:border-sky-400/70 hover:bg-sky-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'wav' ? (
-                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-sky-400" />
                     ) : (
                       <Download className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     )}
@@ -428,7 +428,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                         : 'Download .WAV'}
                     </span>
                     {!isDownloading && (
-                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-amber-500/20 text-amber-200">
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">
                         NLE
                       </span>
                     )}
@@ -442,7 +442,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-3 md:px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-xs md:text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'm4a' ? (
-                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-sky-400" />
                     ) : (
                       <span>.M4A</span>
                     )}
@@ -456,10 +456,10 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'm4a')}
                     title="Download compact .M4A audio"
-                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-sky-500/45 bg-sky-500/[0.12] text-sky-300 hover:border-sky-400/70 hover:bg-sky-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'm4a' ? (
-                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-sky-400" />
                     ) : (
                       <Download className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     )}
@@ -469,7 +469,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                         : 'Download .M4A'}
                     </span>
                     {!isDownloading && (
-                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-amber-500/20 text-amber-200">
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">
                         Pref
                       </span>
                     )}
@@ -483,7 +483,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-3 md:px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-xs md:text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'wav' ? (
-                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-sky-400" />
                     ) : (
                       <span>.WAV</span>
                     )}
@@ -499,7 +499,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
           <div className="pt-2.5 border-t border-white/[0.06] space-y-2">
             {isLoadingReels ? (
               <div className="flex items-center gap-2 text-xs text-[#A1A1AA] py-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
                 <span>Loading Reels using this audio...</span>
               </div>
             ) : trackReels.length === 0 ? (
@@ -513,7 +513,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     key={reel.shortcode}
                     type="button"
                     onClick={() => onSelectReel?.(reel)}
-                    className="w-full flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0B0D10] hover:border-amber-500/40 px-2.5 py-2 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0B0D10] hover:border-sky-500/40 px-2.5 py-2 text-left cursor-pointer transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-medium text-[#F8FAFC] truncate">
@@ -1761,7 +1761,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               data-testid="sounds-pull-dna-mix-btn"
               disabled={pulling || loading}
               onClick={() => void fetchDnaMix({ page: 1, force: true, append: false })}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               {pulling ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1776,7 +1776,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               data-testid="sounds-pull-trending-btn"
               disabled={pulling}
               onClick={() => void handlePullAudio('trending')}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               {pulling ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1792,7 +1792,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
             <button
               type="button"
               onClick={onOpenDiscoverSounds}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <Music className="w-3.5 h-3.5" />
               <span>Browse Sounds Library</span>
@@ -1825,7 +1825,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   ? 'Filter saved tracks by title or artist...'
                   : 'Search songs, artists, or paste link...'
               }
-              className="w-full min-w-0 rounded-lg border border-white/[0.08] bg-[#111419] pl-9 pr-8 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:border-amber-500/60 focus:outline-none"
+              className="w-full min-w-0 rounded-lg border border-white/[0.08] bg-[#111419] pl-9 pr-8 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:border-sky-500/60 focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -1842,7 +1842,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
             <button
               type="submit"
               disabled={pulling || !searchQuery.trim()}
-              className="min-h-[42px] px-3.5 py-2 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/50 text-xs font-semibold text-[#F8FAFC] disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] px-3.5 py-2 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-sky-500/50 text-xs font-semibold text-[#F8FAFC] disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0"
             >
               {pulling ? 'Pulling...' : 'Pull Live'}
             </button>
@@ -1869,7 +1869,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                     }}
                     className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                        ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                         : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -1896,7 +1896,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   }}
                   className={`px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     !includeOriginalAudio
-                      ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                      ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                       : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -1911,7 +1911,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   }}
                   className={`px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     includeOriginalAudio
-                      ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                      ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                       : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -1927,14 +1927,14 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       {mode === 'library' && sort === 'dna' && !debouncedQuery && (
         <div
           data-testid="sounds-dna-context-banner"
-          className="rounded-xl border border-amber-500/25 bg-[#111419] px-3.5 py-3 space-y-2"
+          className="rounded-xl border border-sky-500/25 bg-[#111419] px-3.5 py-3 space-y-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Dna className="w-4 h-4 text-amber-400 shrink-0" />
+              <Dna className="w-4 h-4 text-sky-400 shrink-0" />
               <div className="text-xs text-[#F8FAFC] font-medium truncate">
                 Curated for your Creator DNA:{' '}
-                <span className="text-amber-300">
+                <span className="text-sky-300">
                   {dnaSummary || dnaContext.niche || 'Short-form Creator Mix'}
                 </span>
               </div>
@@ -1943,7 +1943,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               type="button"
               disabled={pulling || loading}
               onClick={() => void fetchDnaMix({ page: 1, force: true, append: false })}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-300 hover:text-sky-200 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${pulling ? 'animate-spin' : ''}`} />
               <span>Refresh DNA Mix</span>
@@ -1959,7 +1959,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                     setSearchQuery(plan.query);
                     void handlePullAudio('search', { queryOverride: plan.query });
                   }}
-                  className="px-2 py-1 rounded-md border border-white/[0.08] bg-[#0B0D10] hover:border-amber-500/40 text-[11px] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                  className="px-2 py-1 rounded-md border border-white/[0.08] bg-[#0B0D10] hover:border-sky-500/40 text-[11px] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
                 >
                   {plan.query}
                 </button>
@@ -1989,14 +1989,14 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         <div
           role="status"
           data-testid="sound-download-toast"
-          className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-[#111419] px-3.5 py-2.5 text-xs text-amber-200 shadow-lg"
+          className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/35 bg-[#111419] px-3.5 py-2.5 text-xs text-sky-200 shadow-lg"
         >
           <span>{downloadToast}</span>
           <button
             type="button"
             onClick={() => setDownloadToast(null)}
             aria-label="Dismiss download notice"
-            className="text-amber-300/80 hover:text-amber-100 cursor-pointer"
+            className="text-sky-300/80 hover:text-sky-100 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -2031,7 +2031,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         </div>
       ) : visibleTracks.length === 0 ? (
         <div className="rounded-xl border border-white/[0.08] bg-[#111419] px-5 py-12 text-center space-y-3">
-          <Volume2 className="w-7 h-7 text-amber-400 mx-auto" />
+          <Volume2 className="w-7 h-7 text-sky-400 mx-auto" />
           <div className="text-sm font-semibold text-[#F8FAFC]">
             {mode === 'saved'
               ? 'Saved Sounds'
@@ -2057,7 +2057,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   type="button"
                   disabled={pulling}
                   onClick={() => void handlePullAudio('search')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F59E0B] text-[#0B0D10] text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5" />
                   <span>{pulling ? 'Searching...' : 'Search Songs & Reels'}</span>
@@ -2068,7 +2068,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   type="button"
                   disabled={pulling}
                   onClick={() => void fetchDnaMix({ page: 1, force: true, append: false })}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F59E0B] text-[#0B0D10] text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Dna className="w-3.5 h-3.5" />
                   <span>Pull DNA Mix</span>
@@ -2080,8 +2080,8 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   onClick={() => void handlePullAudio('trending')}
                   className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                     searchQuery.trim()
-                      ? 'border border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC] hover:border-amber-500/40'
-                      : 'bg-[#F59E0B] text-[#0B0D10]'
+                      ? 'border border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC] hover:border-sky-500/40'
+                      : 'bg-[#38bdf8] text-[#0B0D10]'
                   }`}
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${pulling ? 'animate-spin' : ''}`} />
@@ -2094,7 +2094,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenDiscoverSounds}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F59E0B] text-[#0B0D10] text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-xs font-semibold cursor-pointer"
               >
                 <Music className="w-3.5 h-3.5" />
                 <span>Explore Sounds Library</span>
@@ -2176,7 +2176,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   data-testid="sounds-prefetch-spinner"
                   className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111419]/80 px-3.5 py-1.5 text-[11px] font-mono text-[#A1A1AA]"
                 >
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
                   <span>Loading more tracks...</span>
                 </div>
               ) : prefetchError ? (
@@ -2186,7 +2186,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                     consecutiveEmptyBatchesRef.current = 0;
                     void loadNextBatch({ ignoreCooldown: true });
                   }}
-                  className="text-xs text-[#A1A1AA] hover:text-amber-300 underline underline-offset-4 cursor-pointer transition-colors"
+                  className="text-xs text-[#A1A1AA] hover:text-sky-300 underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   Couldn&apos;t load next batch · Retry
                 </button>

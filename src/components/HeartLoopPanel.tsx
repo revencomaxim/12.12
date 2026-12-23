@@ -53,7 +53,7 @@ function formatKindMeta(kind: HeartLoopRuleView['sourceKind']): {
     case 'flop_guardrail':
       return { label: 'Flop Guardrail', toneClass: 'text-rose-300' };
     default:
-      return { label: 'Voice Habit', toneClass: 'text-[#D6A662]' };
+      return { label: 'Voice Habit', toneClass: 'text-[#38bdf8]' };
   }
 }
 
@@ -197,7 +197,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-[#94A3B8] tabular-nums">
-            <span className="uppercase tracking-[0.09em] text-[#E89D3C] font-medium">
+            <span className="uppercase tracking-[0.09em] text-[#a78bfa] font-medium">
               Learned Style Playbook
             </span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">
@@ -235,7 +235,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
               data-testid="heart-loop-sync-ig-btn"
               disabled={isSyncingIgPulse}
               onClick={onSyncIgPulseNow}
-              className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F2AD52] disabled:opacity-60 text-xs font-semibold text-[#0B0E13] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] disabled:opacity-60 text-xs font-semibold text-[#08090a] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isSyncingIgPulse ? 'animate-spin' : ''}`}
@@ -352,7 +352,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
                         <span className="text-white/25" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-[#E89D3C]">Pinned</span>
+                        <span className="text-[#38bdf8]">Pinned</span>
                       </>
                     )}
                     {typeof rule.evidenceCount === 'number' && rule.evidenceCount > 1 && (

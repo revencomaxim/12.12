@@ -455,8 +455,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
           isDesktopViewport ? 'cursor-grab active:cursor-grabbing' : ''
         } ${
           isSourceDragging
-            ? 'opacity-45 scale-[0.98] border-amber-500/50 bg-[#0B0D10]'
-            : 'bg-[#0B0D10] border-white/[0.08] hover:border-white/[0.18]'
+            ? 'opacity-45 scale-[0.98] border-[#38bdf8]/50 bg-[#08090a]'
+            : 'bg-[#08090a] border-white/[0.09] hover:border-white/[0.18]'
         }`}
       >
         <div className="flex items-start gap-2">
@@ -490,14 +490,14 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 }
               }
             }}
-            className="flex-1 min-w-0 text-left cursor-pointer space-y-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-md"
+            className="flex-1 min-w-0 text-left cursor-pointer space-y-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38bdf8] rounded-md"
           >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#A1A1AA]">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#8a8f98]">
               <span className="inline-flex items-center gap-1.5 truncate">
                 {card.kind === 'script' ? (
-                  <Clapperboard className="w-3 h-3 text-amber-400 shrink-0" aria-hidden="true" />
+                  <Clapperboard className="w-3 h-3 text-[#8b5cf6] shrink-0" aria-hidden="true" />
                 ) : (
-                  <Layers className="w-3 h-3 text-sky-400 shrink-0" aria-hidden="true" />
+                  <Layers className="w-3 h-3 text-[#38bdf8] shrink-0" aria-hidden="true" />
                 )}
                 <span className="truncate">{card.meta}</span>
               </span>
@@ -531,7 +531,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   e.stopPropagation();
                   onStartFilmingScript(card.id);
                 }}
-                className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 px-3 md:px-2 py-1 text-xs md:text-[11px] font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-lg cursor-pointer whitespace-nowrap transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 px-3 md:px-2 py-1 text-xs md:text-[11px] font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer whitespace-nowrap transition-colors shrink-0"
               >
                 <Video className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" aria-hidden="true" />
                 <span>Film</span>
@@ -555,8 +555,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 }}
                 className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 px-3 md:px-2 py-1 text-xs md:text-[11px] font-medium rounded-lg border cursor-pointer transition-colors whitespace-nowrap ${
                   isMoveMenuOpen
-                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                    : 'border-white/[0.08] bg-[#111419] text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.18]'
+                    ? 'border-[#38bdf8]/45 bg-[#38bdf8]/12 text-[#38bdf8]'
+                    : 'border-white/[0.09] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                 }`}
               >
                 <ArrowLeftRight className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" aria-hidden="true" />
@@ -589,8 +589,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                         }}
                         className={`w-full min-h-[44px] md:min-h-0 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors ${
                           isCurrent
-                            ? 'text-amber-400/70 bg-amber-500/10 cursor-default font-medium'
-                            : 'text-[#D4D4D8] hover:bg-white/[0.06] hover:text-[#F8FAFC] cursor-pointer'
+                            ? 'text-[#38bdf8] bg-[#38bdf8]/12 cursor-default font-medium'
+                            : 'text-[#d0d6e0] hover:bg-white/[0.06] hover:text-[#f7f8f8] cursor-pointer'
                         }`}
                       >
                         <span className="truncate">{stageOpt.shortLabel}</span>
@@ -614,7 +614,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 });
               }}
               aria-label={`Advance ${card.title} to ${nextCardStage}`}
-              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[28px] px-3 md:px-2 py-1 text-xs md:text-[11px] font-medium text-[#E4E4E7] bg-[#111419] hover:bg-[#171B22] border border-white/[0.1] hover:border-amber-500/50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[28px] px-3 md:px-2 py-1 text-xs md:text-[11px] font-medium text-[#f7f8f8] bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.10] hover:border-white/[0.22] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>{getStageMeta(nextCardStage).shortLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 md:w-3 md:h-3" aria-hidden="true" />
@@ -628,9 +628,9 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 e.stopPropagation();
                 setCheckinScript(card.script ?? null);
               }}
-              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[28px] px-3 md:px-2.5 py-1 text-xs md:text-[11px] font-semibold text-[#FDE3C2] bg-[#E89D3C]/12 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[28px] px-3 md:px-2.5 py-1 text-xs md:text-[11px] font-semibold text-[#c4b5fd] bg-[#8b5cf6]/12 hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/30 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#E89D3C]" aria-hidden="true" />
+              <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#8b5cf6]" aria-hidden="true" />
               <span>
                 {card.script.performanceLog && card.script.performanceLog.outcome !== 'untested'
                   ? 'Update Results'
@@ -684,8 +684,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 onClick={() => setFilter(opt.id)}
                 className={`min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   filter === opt.id
-                    ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
-                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                    : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 {opt.label}
@@ -707,8 +707,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               onClick={() => handleSelectViewMode('carousel')}
               className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 viewMode === 'carousel'
-                  ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
-                  : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                  ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                  : 'text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
               <GalleryHorizontalEnd className="w-3.5 h-3.5" aria-hidden="true" />
@@ -721,8 +721,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               onClick={() => handleSelectViewMode('columns')}
               className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 viewMode === 'columns'
-                  ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
-                  : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                  ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                  : 'text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
               <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -750,7 +750,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               aria-label="Previous stage"
               disabled={!prevStage}
               onClick={() => prevStage && setActiveStage(prevStage.id)}
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-xl border border-white/[0.08] bg-[#0B0D10] text-[#D4D4D8] hover:text-[#F8FAFC] hover:border-amber-500/40 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-xl border border-white/[0.09] bg-[#08090a] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.20] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -789,10 +789,10 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                     <span
                       className={`pointer-events-none font-mono text-[11px] tabular-nums ${
                         isDropHovered
-                          ? 'text-[#F59E0B]'
+                          ? 'text-[#c4b5fd]'
                           : isActive
-                            ? 'text-[#0B0D10]/80 font-bold'
-                            : 'text-[#71717A]'
+                            ? 'text-[#08090a]/80 font-bold'
+                            : 'text-[#8a8f98]'
                       }`}
                     >
                       {count}
@@ -807,7 +807,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               aria-label="Next stage"
               disabled={!nextStage}
               onClick={() => nextStage && setActiveStage(nextStage.id)}
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-xl border border-white/[0.08] bg-[#0B0D10] text-[#D4D4D8] hover:text-[#F8FAFC] hover:border-amber-500/40 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-xl border border-white/[0.09] bg-[#08090a] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.20] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -838,7 +838,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                         <ArrowLeft className="w-3 h-3" />
                         <span>Prev</span>
                       </span>
-                      <span className="tabular-nums text-amber-400/90">
+                      <span className="tabular-nums text-[#38bdf8]">
                         {itemsByStage[prevStage.id].length}
                       </span>
                     </div>
@@ -875,19 +875,19 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               onDragOver={(e) => handleDragOverStage(e, activeStage)}
               onDragLeave={(e) => handleDragLeaveStage(e, activeStage)}
               onDrop={(e) => handleDropToStage(e, activeStage)}
-              className={`flex-1 min-w-0 bg-[#111419] border rounded-2xl p-4 sm:p-5 space-y-4 transition-colors ${
+              className={`flex-1 min-w-0 bg-[#111215] border rounded-2xl p-4 sm:p-5 space-y-4 transition-colors ${
                 dragOverTarget === activeStage
-                  ? 'border-[#F59E0B] bg-[#F59E0B]/[0.05]'
-                  : 'border-white/[0.08]'
+                  ? 'border-[#38bdf8] bg-[#38bdf8]/[0.06]'
+                  : 'border-white/[0.09]'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
-                    <h3 className="text-base sm:text-lg font-semibold text-[#F8FAFC] truncate">
+                    <h3 className="text-base sm:text-lg font-semibold text-[#f7f8f8] truncate">
                       {activeStageMeta.label}
                     </h3>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-amber-400">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[#38bdf8]">
                       {activeStageCards.length} {activeStageCards.length === 1 ? 'item' : 'items'}
                     </span>
                   </div>
@@ -906,8 +906,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 <div
                   className={`min-h-[220px] rounded-xl border border-dashed flex flex-col items-center justify-center gap-3 px-5 py-10 text-center transition-colors ${
                     dragOverTarget === activeStage
-                      ? 'border-[#F59E0B] bg-[#F59E0B]/10'
-                      : 'border-white/[0.1] bg-[#0B0D10]/60'
+                      ? 'border-[#38bdf8] bg-[#38bdf8]/10'
+                      : 'border-white/[0.1] bg-[#08090a]/60'
                   }`}
                 >
                   <div className="text-sm font-semibold text-[#E4E4E7]">
@@ -928,7 +928,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => setActiveStage(prevStage.id)}
-                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/45 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.10] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                         >
                           <ArrowLeft className="w-3.5 h-3.5" />
                           <span>
@@ -940,7 +940,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => setActiveStage(nextStage.id)}
-                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/45 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.10] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                         >
                           <span>
                             View {nextStage.shortLabel} ({itemsByStage[nextStage.id].length})
@@ -981,7 +981,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                         <span>Next</span>
                         <ArrowRight className="w-3 h-3" />
                       </span>
-                      <span className="tabular-nums text-amber-400/90">
+                      <span className="tabular-nums text-[#38bdf8]">
                         {itemsByStage[nextStage.id].length}
                       </span>
                     </div>
@@ -1029,7 +1029,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   : 'border-[#7c3aed]/45 bg-[#08090a]/90 text-[#f7f8f8] shadow-2xl'
               }`}
             >
-              <ArrowLeft className="pointer-events-none w-5 h-5 text-amber-400" />
+              <ArrowLeft className="pointer-events-none w-5 h-5 text-[#a78bfa]" />
               <div className="pointer-events-none text-[11px] font-mono text-[#A1A1AA]">Move to</div>
               <div className="pointer-events-none text-xs font-semibold leading-tight">{prevStage.shortLabel}</div>
               <div className="pointer-events-none text-[11px] font-mono tabular-nums text-[#71717A]">
@@ -1051,7 +1051,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   : 'border-[#7c3aed]/45 bg-[#08090a]/90 text-[#f7f8f8] shadow-2xl'
               }`}
             >
-              <ArrowRight className="pointer-events-none w-5 h-5 text-amber-400" />
+              <ArrowRight className="pointer-events-none w-5 h-5 text-[#a78bfa]" />
               <div className="pointer-events-none text-[11px] font-mono text-[#A1A1AA]">Move to</div>
               <div className="pointer-events-none text-xs font-semibold leading-tight">{nextStage.shortLabel}</div>
               <div className="pointer-events-none text-[11px] font-mono tabular-nums text-[#71717A]">
@@ -1097,7 +1097,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                     </h3>
                     <p className="text-[11px] text-[#71717A] truncate">{stageMeta.hint}</p>
                   </div>
-                  <span className="font-mono text-xs font-semibold tabular-nums text-amber-400 shrink-0">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-[#38bdf8] shrink-0">
                     {cards.length}
                   </span>
                 </div>
@@ -1120,10 +1120,10 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
         <div
           role="status"
           data-testid="pipeline-move-toast"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] bg-[#111419]/95 backdrop-blur-md border border-amber-500/40 rounded-xl px-3.5 py-2.5 shadow-2xl flex flex-wrap items-center gap-2.5 text-xs text-[#F8FAFC]"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] bg-[#111215]/95 backdrop-blur-md border border-white/[0.14] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 text-xs text-[#f7f8f8]"
         >
           <span className="truncate max-w-[220px] sm:max-w-[300px]">
-            Moved <span className="font-semibold text-amber-300">{moveToast.itemTitle}</span> to{' '}
+            Moved <span className="font-semibold text-[#38bdf8]">{moveToast.itemTitle}</span> to{' '}
             <span className="font-semibold">{getStageMeta(moveToast.toStage).shortLabel}</span>
           </span>
 
@@ -1139,9 +1139,9 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   }
                   setMoveToast(null);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E89D3C] hover:bg-[#F5B04F] text-[#0B0E11] font-semibold cursor-pointer whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold cursor-pointer whitespace-nowrap transition-colors"
               >
-                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                <Sparkles className="w-3 h-3 text-[#8b5cf6]" aria-hidden="true" />
                 <span>Log 10s Results</span>
               </button>
             )}
@@ -1152,7 +1152,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   setActiveStage(moveToast.toStage);
                   setMoveToast(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] font-semibold cursor-pointer whitespace-nowrap transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold cursor-pointer whitespace-nowrap transition-colors"
               >
                 Go to {getStageMeta(moveToast.toStage).shortLabel}
               </button>
@@ -1160,7 +1160,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
             <button
               type="button"
               onClick={handleUndoLastMove}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/[0.12] bg-[#0B0D10] hover:border-amber-500/40 text-[#D4D4D8] hover:text-[#F8FAFC] font-medium cursor-pointer whitespace-nowrap transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.22] text-[#d0d6e0] hover:text-[#f7f8f8] font-medium cursor-pointer whitespace-nowrap transition-colors"
             >
               <Undo2 className="w-3 h-3" />
               <span>Undo</span>

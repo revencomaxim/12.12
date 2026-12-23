@@ -215,7 +215,7 @@ export function createCleanBoardWithImportedNode(params: {
     width: cardWidth,
     height: cardHeight,
     zIndex: 4,
-    accentColor: nodeSpec.accentColor || '#D6A662',
+    accentColor: nodeSpec.accentColor || '#38bdf8',
     content: nodeSpec.content,
     ...(nodeSpec.sourceUrl ? { sourceUrl: nodeSpec.sourceUrl } : {}),
     ...(nodeSpec.thumbnailUrl ? { thumbnailUrl: nodeSpec.thumbnailUrl } : {}),
@@ -242,7 +242,7 @@ export function createCleanBoardWithImportedNode(params: {
     width: 480,
     height: 560,
     zIndex: 5,
-    accentColor: '#D6A662',
+    accentColor: '#38bdf8',
     content: '',
     chatMessages: [
       {
@@ -341,7 +341,7 @@ export function placeImportedNodeIntoExistingBoard(
     width,
     height,
     zIndex: maxZ + 1,
-    accentColor: nodeSpec.accentColor || '#D6A662',
+    accentColor: nodeSpec.accentColor || '#38bdf8',
     content: nodeSpec.content,
     ...(nodeSpec.sourceUrl ? { sourceUrl: nodeSpec.sourceUrl } : {}),
     ...(nodeSpec.thumbnailUrl ? { thumbnailUrl: nodeSpec.thumbnailUrl } : {}),

@@ -110,7 +110,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
             onClick={() => onSelectSubType(null)}
             className={`px-2 py-0.5 rounded-md text-[10px] font-mono cursor-pointer transition-colors shrink-0 ${
               activeSubType === null
-                ? 'bg-[var(--ab-accent,#F28C28)] text-[#070B0E] font-bold'
+                ? 'bg-[var(--ab-accent,#38bdf8)] text-[#070B0E] font-bold'
                 : 'bg-[var(--ab-surface-elevated,#181D28)] text-[var(--ab-muted,#94A3B8)] hover:text-white'
             }`}
           >
@@ -124,7 +124,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
               onClick={() => onSelectSubType(st.id === activeSubType ? null : st.id)}
               className={`px-2 py-0.5 rounded-md text-[10px] font-mono cursor-pointer transition-colors shrink-0 ${
                 activeSubType === st.id
-                  ? 'bg-[var(--ab-accent,#F28C28)] text-[#070B0E] font-bold'
+                  ? 'bg-[var(--ab-accent,#38bdf8)] text-[#070B0E] font-bold'
                   : 'bg-[var(--ab-surface-elevated,#181D28)] text-[var(--ab-muted,#94A3B8)] hover:text-white'
               }`}
             >
@@ -147,7 +147,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
                 onClick={() => onSelectCategory(row.meta.id)}
                 className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2.5 text-xs cursor-pointer transition-colors ${
                   isActive
-                    ? 'bg-[var(--ab-accent-soft,rgba(242,140,40,0.14))] text-[var(--ab-text,#F3F4F6)]'
+                    ? 'bg-[var(--ab-accent-soft,rgba(56, 189, 248,0.14))] text-[var(--ab-text,#F3F4F6)]'
                     : 'hover:bg-[var(--ab-surface-elevated,#181D28)] text-[var(--ab-text,#F3F4F6)]'
                 }`}
               >
@@ -216,7 +216,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
                 onClick={() => onSelectItem(item)}
                 className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
                   isActive
-                    ? 'bg-[var(--ab-accent-soft,rgba(242,140,40,0.14))] text-[var(--ab-text,#F3F4F6)]'
+                    ? 'bg-[var(--ab-accent-soft,rgba(56, 189, 248,0.14))] text-[var(--ab-text,#F3F4F6)]'
                     : 'hover:bg-[var(--ab-surface-elevated,#181D28)] text-[var(--ab-text,#F3F4F6)]'
                 }`}
               >

@@ -315,7 +315,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
               : badge.corner === 'bottom-left'
                 ? 'bottom-2.5 left-2.5'
                 : 'bottom-2.5 right-2.5';
-        const accent = badge.accentColor || '#F28C28';
+        const accent = badge.accentColor || '#38bdf8';
 
         if (badge.kind === 'progress-dots') {
           return (
@@ -403,7 +403,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                 onClick={() => setPreviewMode('profile-grid')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded cursor-pointer whitespace-nowrap ${
                   previewMode === 'profile-grid'
-                    ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
               >
@@ -420,7 +420,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                 onClick={() => setIsAutoPlaying((p) => !p)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border cursor-pointer ${
                   isAutoPlaying
-                    ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                     : 'bg-[#121D24] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
                 }`}
               >
@@ -455,7 +455,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
               {/* IG Post Header */}
               <div className="flex items-center justify-between px-3 py-2.5 border-b border-[#1A1A1A]">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#F28C28] to-[#2BB3C0] p-[1.5px]">
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#38bdf8] to-[#2BB3C0] p-[1.5px]">
                     <div className="w-full h-full rounded-full bg-[#090F13] flex items-center justify-center text-[10px] font-mono font-bold text-[#F1F5F6]">
                       R
                     </div>
@@ -736,7 +736,7 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
       <div className="bg-[#000000] border border-[#262626] rounded-xl p-3 space-y-3">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#F28C28] to-[#2BB3C0] p-[2px]">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#38bdf8] to-[#2BB3C0] p-[2px]">
               <div className="w-full h-full rounded-full bg-[#090F13] flex items-center justify-center text-xs font-mono font-bold text-white">
                 R
               </div>
@@ -755,10 +755,10 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
             data-testid="ig-profile-grid-cover-slot"
             className={`relative w-full ${
               gridCropMode === '3:4' ? 'aspect-[3/4]' : 'aspect-square'
-            } bg-[#080D11] overflow-hidden ring-2 ring-[#F28C28]`}
+            } bg-[#080D11] overflow-hidden ring-2 ring-[#38bdf8]`}
           >
             {coverSlot}
-            <span className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-1.5 py-0.5 text-[7px] font-mono bg-[#F28C28] text-[#070B0E] font-bold rounded shadow">
+            <span className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-1.5 py-0.5 text-[7px] font-mono bg-[#38bdf8] text-[#070B0E] font-bold rounded shadow">
               NEW COVER
             </span>
           </div>

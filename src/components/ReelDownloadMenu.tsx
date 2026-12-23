@@ -30,7 +30,7 @@ const DOWNLOAD_OPTIONS: readonly DownloadOptionDescriptor[] = [
     loadingLabel: 'Preparing MP4...',
     successLabel: 'Downloaded Video + Audio (MP4)',
     Icon: Film,
-    iconColorClass: 'text-[#E89D3C]',
+    iconColorClass: 'text-[#38bdf8]',
   },
   {
     mode: 'video',
@@ -256,12 +256,12 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
     variant === 'modal'
       ? `inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] rounded-[8px] md:rounded-[6px] border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
           isOpen || isDownloading
-            ? 'bg-[#123138] border-[#E89D3C]/70 text-[#F3F5F7]'
+            ? 'bg-[#123138] border-[#38bdf8]/70 text-[#F3F5F7]'
             : 'bg-[#0B0E11] border-[#222B35] text-[#CBD5E1] hover:text-[#F3F5F7] hover:border-[#3A4756] hover:bg-white/[0.06]'
         }`
       : `inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 md:rounded-[6px] md:border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
           isOpen || isDownloading
-            ? 'md:bg-[#123138] md:border-[#E89D3C]/70 text-[#F3F5F7]'
+            ? 'md:bg-[#123138] md:border-[#38bdf8]/70 text-[#F3F5F7]'
             : 'md:bg-[#0B0E11]/85 md:border-[#222B35] text-[#CBD5E1] md:hover:text-[#F3F5F7] md:hover:border-[#3A4756]'
         }`;
 
@@ -286,18 +286,18 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
           <span
             className={`inline-flex items-center justify-center w-8 h-8 md:w-auto md:h-auto rounded-[8px] md:rounded-none border md:border-0 transition-colors duration-[120ms] ${
               isOpen || isDownloading
-                ? 'bg-[#123138]/95 border-[#E89D3C]/70 md:bg-transparent'
+                ? 'bg-[#123138]/95 border-[#38bdf8]/70 md:bg-transparent'
                 : 'bg-[#0B0E11]/85 border-[#222B35] md:bg-transparent'
             }`}
           >
             {isDownloading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
             ) : (
               <MoreHorizontal className="w-3.5 h-3.5" />
             )}
           </span>
         ) : isDownloading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
         ) : (
           <MoreHorizontal className="w-4 h-4" />
         )}
@@ -330,7 +330,7 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
                 >
                   <span className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-[#0B0E11] border border-[#222B35] shrink-0">
                     {isThisLoading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
                     ) : (
                       <Icon className={`w-3.5 h-3.5 ${option.iconColorClass}`} />
                     )}

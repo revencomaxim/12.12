@@ -416,7 +416,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             type="submit"
             disabled={!inputValue.trim() || isSending}
             aria-label="Send prompt to AI Agent"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#E89D3C] text-[#0B0E11] hover:opacity-90 disabled:opacity-45 transition-opacity cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#8b5cf6] text-[#0B0E11] hover:opacity-90 disabled:opacity-45 transition-opacity cursor-pointer"
           >
             <ArrowUp className="w-4 h-4" />
           </button>
@@ -500,7 +500,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
         {thread.messages.length === 0 ? (
           <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#E89D3C]">
+              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8b5cf6]">
                 READY TO SYNTHESIZE
               </span>
               <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
@@ -518,7 +518,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                     key={item.id}
                     className="flex items-center justify-between gap-2 text-[11px]"
                   >
-                    <span className="font-mono uppercase text-[#E89D3C] shrink-0">
+                    <span className="font-mono uppercase text-[#8b5cf6] shrink-0">
                       {item.item_type}
                     </span>
                     <span className="text-[#F3F5F7] truncate">{item.title}</span>
@@ -550,7 +550,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                 className="flex flex-col gap-3 bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#E89D3C] inline-flex items-center gap-1">
+                  <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8b5cf6] inline-flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
                     SYNTHESIS · {selectedCount > 0 ? `${selectedCount} SOURCES` : 'BOARD'}
                   </span>
@@ -581,7 +581,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                       className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-[12px] font-medium transition-colors cursor-pointer ${
                         isDropped
                           ? 'bg-[#123138] border-[#1D4D57] text-[#38B27A]'
-                          : 'bg-[#13181E] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
+                          : 'bg-[#13181E] border-[#222B35] text-[#F3F5F7] hover:border-[#8b5cf6]'
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -608,7 +608,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                   : 'Synthesize the active Strategy Board cards into a cohesive high-retention video concept.'
               )
             }
-            className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#E89D3C] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#8b5cf6] transition-colors cursor-pointer disabled:opacity-50"
           >
             Synthesize Selected
           </button>
@@ -622,7 +622,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                 }, with timecoded spoken lines and lighting/shot directions.`
               )
             }
-            className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#E89D3C] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#8b5cf6] transition-colors cursor-pointer disabled:opacity-50"
           >
             Shoot-Ready Script
           </button>
@@ -637,7 +637,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                 );
               }
             }}
-            className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#E89D3C] transition-colors cursor-pointer"
+            className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#8b5cf6] transition-colors cursor-pointer"
           >
             Find Niche Outliers
           </button>
@@ -648,7 +648,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             e.preventDefault();
             void sendPrompt(inputValue);
           }}
-          className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-[#0B0E11] border border-[#222B35] focus-within:border-[#E89D3C] transition-colors"
+          className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-[#0B0E11] border border-[#222B35] focus-within:border-[#8b5cf6] transition-colors"
         >
           <input
             id="agent-prompt-input"
@@ -664,7 +664,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             type="submit"
             disabled={!inputValue.trim() || isSending}
             aria-label="Send prompt to AI Agent"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] hover:opacity-90 disabled:opacity-45 transition-opacity shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-[#8b5cf6] text-[#0B0E11] hover:opacity-90 disabled:opacity-45 transition-opacity shrink-0 cursor-pointer"
           >
             {isSending ? (
               <Loader2 className="w-4 h-4 animate-spin" />

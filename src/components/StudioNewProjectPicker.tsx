@@ -40,11 +40,11 @@ const SHELF_CARD_STYLE: Record<
   { border: string; iconWrap: string; iconColor: string; hoverBg: string; chipActive: string }
 > = {
   scripts: {
-    border: 'border-[#F28C28]/30 hover:border-[#F28C28]/80',
-    iconWrap: 'bg-[#F28C28]/15 border-[#F28C28]/40',
-    iconColor: 'text-[#F5B153]',
+    border: 'border-[#38bdf8]/30 hover:border-[#38bdf8]/80',
+    iconWrap: 'bg-[#38bdf8]/15 border-[#38bdf8]/40',
+    iconColor: 'text-[#7dd3fc]',
     hoverBg: 'hover:bg-[#17120A]',
-    chipActive: 'border-[#F28C28]/35 bg-[#F28C28]/10 text-[#FDE68A] hover:bg-[#F28C28]/20',
+    chipActive: 'border-[#38bdf8]/35 bg-[#38bdf8]/10 text-[#7dd3fc] hover:bg-[#38bdf8]/20',
   },
   shot_lists: {
     border: 'border-[#2BB3C0]/30 hover:border-[#2BB3C0]/80',
@@ -99,7 +99,7 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
                 type="button"
                 data-testid={`new-project-shelf-btn-${shelfId}`}
                 onClick={() => onSelectFormat(config.defaultFormatId, shelfId)}
-                className="w-full p-3.5 sm:p-4 text-left flex items-start gap-3 min-h-[72px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#F28C28]"
+                className="w-full p-3.5 sm:p-4 text-left flex items-start gap-3 min-h-[72px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#38bdf8]"
               >
                 <span
                   className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${style.iconWrap}`}
@@ -151,9 +151,9 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
             type="button"
             data-testid="new-script-path-brief"
             onClick={() => onSelectQuickPath('brief')}
-            className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] text-left rounded-lg bg-[#090F13] border border-white/[0.08] hover:border-[#E89D3C]/55 hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] text-left rounded-lg bg-[#090F13] border border-white/[0.08] hover:border-[#38bdf8]/55 hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
-            <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
             <span className="text-xs font-semibold text-[#F1F5F6] truncate">Guided AI Brief</span>
           </button>
           <button

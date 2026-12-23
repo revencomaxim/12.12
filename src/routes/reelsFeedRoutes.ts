@@ -53,6 +53,7 @@ import {
   ingestReelByUrl,
   invalidateForYouFeedCache,
   listTrackedCreators,
+  listUserTrackedHandles,
   loadMoreReelsFromApi,
   normalizeInstagramHandle,
   normalizeInterestTagsList,
@@ -3180,6 +3181,133 @@ export function createReelsFeedRouter(routerOpts?: {
   };
   router.delete('/api/reels/track-channel', requireVerifiedUserOrGuest, handleUntrackChannel);
   router.delete('/api/reels/track-channel/:handle', requireVerifiedUserOrGuest, handleUntrackChannel);
+
+  /**
+   * POST /api/tracked-channels/auto-sync
+   * Silent, zero-button background intelligence refresh for tracked creators.
+   * Respects a strict 24h TTL per handle + in-memory dedupe lock so page views never hammer scraping APIs.
+   */
+  const TRACKED_AUTO_SYNC_TTL_MS = 24 * 60 * 60 * 1000;
+  const TRACKED_AUTO_SYNC_MAX_BATCH = 3;
+  const trackedAutoSyncInFlight = new Set<string>();
+  const trackedAutoSyncLastAttemptMs = new Map<string, number>();
+
+  router.post(
+    '/api/tracked-channels/auto-sync',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId || userId === 'guest') {
+          return res.json({
+            ok: true,
+            status: 'fresh',
+            trackedHandles: [],
+            staleQueued: [],
+            syncedRecentlyCount: 0,
+            lastUpdatedAt: null,
+          });
+        }
+
+        const deps = resolveReelsServiceDeps();
+        const trackedHandles = await listUserTrackedHandles(userId, deps);
+        if (trackedHandles.length === 0) {
+          return res.json({
+            ok: true,
+            status: 'fresh',
+            trackedHandles: [],
+            staleQueued: [],
+            syncedRecentlyCount: 0,
+            lastUpdatedAt: null,
+          });
+        }
+
+        const creators = await listTrackedCreators(userId, deps, {
+          limit: 100,
+          offset: 0,
+          includeEmpty: true,
+        });
+        const creatorByHandle = new Map<string, { last_synced_at?: string | null; last_reels_pulled_at?: string | null }>();
+        for (const c of creators) {
+          const norm = normalizeInstagramHandle(c.handle);
+          if (norm) creatorByHandle.set(norm, c as { last_synced_at?: string | null; last_reels_pulled_at?: string | null });
+        }
+
+        const nowMs = Date.now();
+        let newestSyncMs = 0;
+        let syncedRecentlyCount = 0;
+        const staleCandidates: string[] = [];
+
+        for (const handle of trackedHandles) {
+          const row = creatorByHandle.get(handle);
+          const dbSyncMs = Math.max(
+            row?.last_synced_at ? Date.parse(row.last_synced_at) || 0 : 0,
+            row?.last_reels_pulled_at ? Date.parse(row.last_reels_pulled_at) || 0 : 0
+          );
+          const memAttemptMs = trackedAutoSyncLastAttemptMs.get(handle) || 0;
+          const effectiveLastMs = Math.max(dbSyncMs, memAttemptMs);
+          if (dbSyncMs > newestSyncMs) newestSyncMs = dbSyncMs;
+
+          const isFresh = effectiveLastMs > 0 && nowMs - effectiveLastMs < TRACKED_AUTO_SYNC_TTL_MS;
+          if (isFresh) {
+            syncedRecentlyCount += 1;
+          } else if (!trackedAutoSyncInFlight.has(handle)) {
+            staleCandidates.push(handle);
+          }
+        }
+
+        const tierCtx = await resolveRadarTierContext(req);
+        const allowLiveSync = tierCtx.planTier !== 'free' || tierCtx.isUnlimitedOwner;
+        if (!allowLiveSync) {
+          return res.json({
+            ok: true,
+            status: 'fresh',
+            trackedHandles,
+            staleQueued: [],
+            syncedRecentlyCount,
+            lastUpdatedAt: newestSyncMs > 0 ? new Date(newestSyncMs).toISOString() : null,
+            skippedReason: 'free_tier_cached_only',
+          });
+        }
+
+        const queued = staleCandidates.slice(0, TRACKED_AUTO_SYNC_MAX_BATCH);
+        if (queued.length > 0) {
+          for (const handle of queued) {
+            trackedAutoSyncInFlight.add(handle);
+            trackedAutoSyncLastAttemptMs.set(handle, nowMs);
+          }
+          // Fire-and-forget background ingestion through existing ShortVidAPI -> Herascrape -> ScrapeCreators router
+          void (async () => {
+            for (const handle of queued) {
+              try {
+                await syncCreatorChannel({ handle, force: false }, deps);
+              } catch (err) {
+                console.warn(
+                  `[TrackedAutoSync] background sync skipped for @${handle}:`,
+                  err instanceof Error ? err.message : String(err)
+                );
+              } finally {
+                trackedAutoSyncInFlight.delete(handle);
+              }
+            }
+          })();
+        }
+
+        const anyInFlight = queued.length > 0 || trackedHandles.some((h) => trackedAutoSyncInFlight.has(h));
+        return res.json({
+          ok: true,
+          status: anyInFlight ? 'syncing' : 'fresh',
+          trackedHandles,
+          staleQueued: queued,
+          syncedRecentlyCount,
+          lastUpdatedAt: newestSyncMs > 0 ? new Date(newestSyncMs).toISOString() : null,
+        });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
 
   /**
    * POST /api/reels/sync-channel

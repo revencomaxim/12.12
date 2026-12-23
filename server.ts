@@ -1472,6 +1472,7 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
   if (p.startsWith('/api/auth/')) return true;
   if (p.startsWith('/api/studio-sync/')) return true; // strictly gated by requireAuth inside router
   if (p.startsWith('/api/reels/')) return true; // self-guarded inside createReelsFeedRouter (requireVerifiedUserOrGuest on JSON routes; IP rate-limit + SSRF guard on native <video>/<img> stream & thumb routes)
+  if (p.startsWith('/api/tracked-channels/')) return true; // strictly self-guarded by requireVerifiedUserOrGuest inside createReelsFeedRouter
   if (
     p === '/api/audio/library' ||
     p === '/api/audio/pull' ||

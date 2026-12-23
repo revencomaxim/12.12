@@ -556,7 +556,7 @@ function sanitizeHexColor(hex: string | undefined, fallback: string): string {
 export function buildSvgConceptArtDataUrl(art: ConceptArtDirection): string {
   const bg = sanitizeHexColor(art.shadowHex, '#080D11');
   const primary = sanitizeHexColor(art.primaryHex, '#1B3A46');
-  const accent = sanitizeHexColor(art.accentHex, '#F28C28');
+  const accent = sanitizeHexColor(art.accentHex, '#38bdf8');
   const lx = Math.max(10, Math.min(90, Number(art.lightOriginX) || 26)) * 3.6;
   const ly = Math.max(8, Math.min(75, Number(art.lightOriginY) || 22)) * 6.4;
   const sx = Math.max(22, Math.min(78, Number(art.subjectX) || 50)) * 3.6;

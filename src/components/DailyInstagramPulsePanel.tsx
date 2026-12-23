@@ -1050,7 +1050,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                                   ? openViewsEditor(post.shortcode, post.viewCount)
                                   : undefined
                               }
-                              className="inline-flex items-center gap-0.5 text-white font-semibold hover:text-[#F28C28] transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-0.5 text-white font-semibold hover:text-[#38bdf8] transition-colors cursor-pointer"
                               title={
                                 post.viewSource === 'scrapecreators_api'
                                   ? `${post.viewCount.toLocaleString()} — ${PUBLIC_IG_PLAYS_NOTE}`
@@ -1061,7 +1061,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                                       : `${post.viewCount.toLocaleString()} — ${t('igPulseIgPlayVerifiedTip')}`
                               }
                             >
-                              <Eye className="w-3 h-3 text-[#F28C28]" />
+                              <Eye className="w-3 h-3 text-[#38bdf8]" />
                               {fmtNum(post.viewCount)}
                               {vDelta && <span className="text-emerald-400 text-[9px]">({vDelta})</span>}
                               {onUpdatePostVerifiedViews && (
@@ -1141,7 +1141,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                     <ul className="space-y-1 pt-1">
                       {(analysis.weeklyPatterns || []).map((pat, i) => (
                         <li key={i} className="text-[11px] text-[#9EB2BE] flex items-start gap-1.5">
-                          <span className="text-[#F28C28] font-bold">•</span>
+                          <span className="text-[#38bdf8] font-bold">•</span>
                           <span>{pat}</span>
                         </li>
                       ))}
@@ -1151,7 +1151,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
 
                 <div className="pt-2.5 border-t border-[#18252E] space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                       {t('igPulseReminders')} ({(analysis.reminders || []).length})
                     </span>
                     {unscheduledReminders.length > 0 && (
@@ -1159,7 +1159,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                         type="button"
                         data-testid="ig-pulse-schedule-all-btn"
                         onClick={() => onScheduleAllReminders(unscheduledReminders)}
-                        className="px-2 py-1 rounded-lg bg-[#F28C28]/15 border border-[#F28C28]/40 text-[#F28C28] hover:bg-[#F28C28]/25 text-[10px] font-semibold cursor-pointer"
+                        className="px-2 py-1 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8] hover:bg-[#38bdf8]/25 text-[10px] font-semibold cursor-pointer"
                       >
                         {t('igPulseScheduleAll')} ({unscheduledReminders.length})
                       </button>
@@ -1199,7 +1199,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                             {done ? (
                               <Check className="w-3 h-3" />
                             ) : (
-                              <CalendarPlus className="w-3 h-3 text-[#F28C28]" />
+                              <CalendarPlus className="w-3 h-3 text-[#38bdf8]" />
                             )}
                             {done ? t('igPulseScheduled') : t('igPulseSchedule')}
                           </button>
@@ -1214,7 +1214,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
               <div className="lg:col-span-7 rounded-xl border border-[#1E2E37] bg-[#080E13] p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                       {t('igPulseBoardSuggestions')} ({(analysis.boardSuggestions || []).length})
                     </div>
                     <p className="text-[11px] text-[#7E96A3]">
@@ -1261,7 +1261,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                             {sug.title}
                           </h4>
                           {sug.hook && (
-                            <p className="text-[11px] text-[#F2C98A] italic leading-snug">
+                            <p className="text-[11px] text-[#7dd3fc] italic leading-snug">
                               &ldquo;{sug.hook}&rdquo;
                             </p>
                           )}
@@ -1285,7 +1285,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                             </>
                           ) : (
                             <>
-                              <Send className="w-3 h-3 text-[#F28C28]" /> {t('igPulseDropAndWire')}
+                              <Send className="w-3 h-3 text-[#38bdf8]" /> {t('igPulseDropAndWire')}
                             </>
                           )}
                         </button>

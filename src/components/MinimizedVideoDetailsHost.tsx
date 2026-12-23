@@ -130,9 +130,9 @@ export const MinimizedVideoDetailsHost: React.FC = () => {
             restoreMinimizedVideoDetails();
           }
         }}
-        className="bg-[#111419]/95 backdrop-blur-md border border-[#F59E0B]/35 shadow-[0_8px_30px_rgba(0,0,0,0.55)] rounded-full pl-2.5 pr-1.5 py-1.5 flex items-center gap-2 max-w-[min(280px,calc(100vw-32px))] active:scale-95 transition-transform cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F59E0B]"
+        className="bg-[#111419]/95 backdrop-blur-md border border-[#38bdf8]/35 shadow-[0_8px_30px_rgba(0,0,0,0.55)] rounded-full pl-2.5 pr-1.5 py-1.5 flex items-center gap-2 max-w-[min(280px,calc(100vw-32px))] active:scale-95 transition-transform cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38bdf8]"
       >
-        <ArrowUp className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
+        <ArrowUp className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
         {safeThumbUrl && !thumbFailed && (
           <img
             src={safeThumbUrl}

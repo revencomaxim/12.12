@@ -373,7 +373,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     hookSelectionMode === 'reference_default'
                       ? 'bg-[#10242A] border-[#2BB3C0]/55 text-[#8CE9F2]'
-                      : 'bg-[#0F171D] border-[#243540] text-[#C6D4DB] hover:border-[#F28C28]/60 hover:text-[#FDE68A]'
+                      : 'bg-[#0F171D] border-[#243540] text-[#C6D4DB] hover:border-[#38bdf8]/60 hover:text-[#7dd3fc]'
                   }`}
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
@@ -403,7 +403,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Sparkles className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+                  <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
                   <h4 className="text-xs sm:text-[13px] font-bold text-[#F1F5F6]">
                     Recommended for Your Topic &amp; DNA
                   </h4>
@@ -421,7 +421,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                   onClick={() => void runHookBankRanking()}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                     isContextStale
-                      ? 'bg-[#261B0D] border-[#F28C28]/70 text-[#FDE68A]'
+                      ? 'bg-[#261B0D] border-[#38bdf8]/70 text-[#7dd3fc]'
                       : 'bg-[#0A1116] border-[#22323C] text-[#7DE3ED] hover:border-[#2BB3C0]/60 hover:text-[#E6FAFC]'
                   }`}
                 >
@@ -453,7 +453,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
               {rankingNotice && (
                 <p
                   data-testid="brief-hook-bank-ranking-notice"
-                  className="text-[11px] text-[#F2B872]"
+                  className="text-[11px] text-[#7dd3fc]"
                 >
                   {rankingNotice}
                 </p>
@@ -501,7 +501,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                         <div className="flex flex-wrap items-start justify-between gap-2.5">
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#F28C28]/15 border border-[#F28C28]/40 font-mono text-[10px] font-bold text-[#FDE68A]">
+                              <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#38bdf8]/15 border border-[#38bdf8]/40 font-mono text-[10px] font-bold text-[#7dd3fc]">
                                 #{idx + 1}
                               </span>
                               <span className="px-1.5 py-0.5 rounded bg-[#142028] border border-[#22323C] text-[10px] text-[#B8C7CF]">
@@ -511,7 +511,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                                 {hook.category.split('&')[0].trim()}
                               </span>
                               {isBookmarked && (
-                                <span className="text-[10px] text-[#F28C28] font-medium">
+                                <span className="text-[10px] text-[#38bdf8] font-medium">
                                   · {hook.isCustom ? 'Custom' : 'Saved'}
                                 </span>
                               )}
@@ -536,7 +536,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                               isSelected
                                 ? 'bg-[#2BB3C0]/20 border border-[#2BB3C0] text-[#8CE9F2]'
-                                : 'bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E]'
+                                : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E]'
                             }`}
                           >
                             {isSelected ? (
@@ -617,7 +617,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                   onClick={() => setActiveCategory('ALL')}
                   className={`px-2.5 py-1 rounded-full text-[11px] border whitespace-nowrap transition-colors cursor-pointer ${
                     activeCategory === 'ALL'
-                      ? 'bg-[#F28C28]/15 border-[#F28C28]/60 text-[#FDE68A] font-semibold'
+                      ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 text-[#7dd3fc] font-semibold'
                       : 'bg-[#090E12] border-[#22323C] text-[#9FB1BA] hover:text-[#F1F5F6]'
                   }`}
                 >
@@ -630,7 +630,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                     onClick={() => setActiveCategory(cat)}
                     className={`px-2.5 py-1 rounded-full text-[11px] border whitespace-nowrap transition-colors cursor-pointer ${
                       activeCategory === cat
-                        ? 'bg-[#F28C28]/15 border-[#F28C28]/60 text-[#FDE68A] font-semibold'
+                        ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 text-[#7dd3fc] font-semibold'
                         : 'bg-[#090E12] border-[#22323C] text-[#9FB1BA] hover:text-[#F1F5F6]'
                     }`}
                   >
@@ -695,7 +695,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                         {isBookmarked && (
                           <>
                             <span>·</span>
-                            <span className="inline-flex items-center gap-1 text-[#F28C28] font-medium">
+                            <span className="inline-flex items-center gap-1 text-[#38bdf8] font-medium">
                               <Sparkles className="w-2.5 h-2.5" />
                               {hook.isCustom ? 'Custom' : 'Saved'}
                             </span>

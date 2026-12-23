@@ -43,12 +43,12 @@ function paintStudioDemoFrame(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  ctx.fillStyle = isSilentPause ? 'rgba(148, 163, 184, 0.12)' : 'rgba(232, 157, 60, 0.16)';
+  ctx.fillStyle = isSilentPause ? 'rgba(148, 163, 184, 0.12)' : 'rgba(56, 189, 248, 0.16)';
   ctx.beginPath();
   ctx.arc(width / 2, 260, 175, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = isSilentPause ? '#1E293B' : '#E89D3C';
+  ctx.fillStyle = isSilentPause ? '#1E293B' : '#38bdf8';
   ctx.fillRect(150, 110, 240, 36);
   ctx.fillStyle = isSilentPause ? '#CBD5E1' : '#0B0D10';
   ctx.font = 'bold 16px system-ui, sans-serif';
@@ -75,7 +75,7 @@ function paintStudioDemoFrame(
   const startX = (width - totalW) / 2;
   for (let i = 0; i < barCount; i++) {
     const amp = isSilentPause ? 8 : 22 + Math.abs(Math.sin(elapsedSec * 9 + i * 0.7)) * 70;
-    ctx.fillStyle = isSilentPause ? '#334155' : '#E89D3C';
+    ctx.fillStyle = isSilentPause ? '#334155' : '#38bdf8';
     ctx.fillRect(startX + i * (barW + gap), 740 - amp / 2, barW, amp);
   }
 }

@@ -344,7 +344,7 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
       activeSection: 'discover',
       activeSubTabs: { ...DEFAULT_SUB_TABS, discover: 'videoradar' },
     }).map((t) => t.id),
-    ['videoradar', 'sounds']
+    ['videoradar', 'tracked', 'saved', 'sounds']
   );
 
   // My Channel Pulse hides Discover sub-tabs completely
@@ -357,19 +357,19 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
     []
   );
 
-  // Vault desktop shows ONLY Saved Reels | Blueprints | Saved Sounds
+  // Vault desktop shows Projects | Blueprints / Hooks | Saved Sounds
   assert.deepEqual(
     getDesktopSubTabsForView({
       activeSection: 'vault',
-      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'saved-reels' },
+      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'projects' },
     }).map((t) => t.id),
-    ['saved-reels', 'blueprints', 'saved-sounds']
+    ['projects', 'blueprints', 'saved-sounds']
   );
 
-  // Mobile Vault preserves all 4 tabs including Quick Notes
+  // Mobile Vault preserves all 4 tabs starting with Projects
   assert.deepEqual(
     getMobileSubTabsForSection('vault', false).map((t) => t.id),
-    ['saved-reels', 'blueprints', 'saved-sounds', 'quick-notes']
+    ['projects', 'blueprints', 'saved-sounds', 'quick-notes']
   );
 
   // Standalone Notes hides Vault sub-tabs completely
@@ -559,15 +559,15 @@ test('Core Loop (advancedMode=false) hides secondary studios while keeping Disco
   assert.deepEqual(
     getDesktopSubTabsForView({
       activeSection: 'vault',
-      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'saved-reels' },
+      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'projects' },
       advancedMode: false,
     }).map((t) => t.id),
-    ['saved-reels', 'blueprints', 'saved-sounds']
+    ['projects', 'blueprints', 'saved-sounds']
   );
   assert.deepEqual(getMobileSubTabsForSection('studio', false, false), []);
   assert.deepEqual(
     getMobileSubTabsForSection('discover', false, false).map((t) => t.id),
-    ['videoradar', 'sounds']
+    ['videoradar', 'tracked', 'saved']
   );
 });
 

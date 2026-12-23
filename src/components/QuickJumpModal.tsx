@@ -455,7 +455,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
                     <div className="flex items-center gap-3 min-w-0">
                       <Icon
                         className={`w-4 h-4 shrink-0 ${
-                          active ? 'text-[#E89D3C]' : 'text-[#8D99A6]'
+                          active ? 'text-[#38bdf8]' : 'text-[#8D99A6]'
                         }`}
                       />
                       <div className="min-w-0">

@@ -479,7 +479,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             onClick={() => onChangeTab('critique')}
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'critique'
-                ? 'bg-[#F28C28] text-[#060A0D]'
+                ? 'bg-[#38bdf8] text-[#060A0D]'
                 : 'text-[#8CA0AB] hover:text-white'
             }`}
           >
@@ -559,7 +559,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             {isTranscriptOnly && (
               <span
                 data-testid="blueprint-partial-transcript-badge"
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#FBBF24] font-semibold text-[11px]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#7dd3fc] font-semibold text-[11px]"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>Partial / Transcript-Only Analysis</span>
@@ -596,13 +596,13 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       className="w-full max-h-[250px] sm:max-h-[270px] object-contain bg-black"
                     />
                     {activeCutRange && (
-                      <div className="absolute top-2 left-2 z-20 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#070B0E]/90 border border-[#F28C28]/70 text-[10px] font-mono text-[#F7B267]">
+                      <div className="absolute top-2 left-2 z-20 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#070B0E]/90 border border-[#38bdf8]/70 text-[10px] font-mono text-[#7dd3fc]">
                         <span>Loop #{activeCutRange.sceneNumber}</span>
                         <button
                           type="button"
                           aria-label="Stop cut loop"
                           onClick={onStopSceneCut}
-                          className="text-white hover:text-[#F28C28] cursor-pointer"
+                          className="text-white hover:text-[#38bdf8] cursor-pointer"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -712,7 +712,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     </p>
                   )}
                   {frameExtractionError && (
-                    <p className="text-[11px] text-[#F7B267] leading-snug">
+                    <p className="text-[11px] text-[#7dd3fc] leading-snug">
                       {frameExtractionError}
                     </p>
                   )}
@@ -746,7 +746,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
                     First 3s
                   </div>
-                  <div className="text-base font-bold font-mono tabular-nums text-[#F7B267] mt-0.5">
+                  <div className="text-base font-bold font-mono tabular-nums text-[#7dd3fc] mt-0.5">
                     {summary.hookCutsFirst3Sec} {summary.hookCutsFirst3Sec === 1 ? 'cut' : 'cuts'}
                   </div>
                 </div>
@@ -829,9 +829,9 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
                 >
                   {showLookAudioNotes ? (
-                    <ChevronUp className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <ChevronUp className="w-3.5 h-3.5 text-[#38bdf8]" />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#38bdf8]" />
                   )}
                   <span>{showLookAudioNotes ? 'Hide Look & Audio Notes' : 'Look & Audio Notes'}</span>
                 </button>
@@ -839,9 +839,9 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                 {showLookAudioNotes && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="rounded-lg border border-white/[0.08] bg-[#090C11] px-3 py-2 flex items-start gap-2 min-w-0">
-                      <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0 mt-0.5" />
                       <p className="text-xs text-zinc-200 leading-snug min-w-0 break-words">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#F59E0B] mr-1.5">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
                           Look
                         </span>
                         {visualLookText}
@@ -849,9 +849,9 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     </div>
 
                     <div className="rounded-lg border border-white/[0.08] bg-[#090C11] px-3 py-2 flex items-start gap-2 min-w-0">
-                      <Volume2 className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                      <Volume2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0 mt-0.5" />
                       <p className="text-xs text-zinc-200 leading-snug min-w-0 break-words">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#F59E0B] mr-1.5">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
                           Audio
                         </span>
                         {audioPaceText}
@@ -897,7 +897,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                 )}
 
                 {onSendToFilmingMode && (
-                  <div className="inline-flex items-center rounded-md border border-[#F28C28]/55 bg-[#16100A] overflow-hidden">
+                  <div className="inline-flex items-center rounded-md border border-[#38bdf8]/55 bg-[#16100A] overflow-hidden">
                     <button
                       type="button"
                       onClick={() =>
@@ -906,7 +906,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                         )
                       }
                       title="Toggle filming order: chronological 1→N vs grouped by camera setup"
-                      className="px-2 py-1.5 text-[10px] font-mono text-[#F7B267] hover:bg-[#24190F] border-r border-[#F28C28]/35 cursor-pointer whitespace-nowrap"
+                      className="px-2 py-1.5 text-[10px] font-mono text-[#7dd3fc] hover:bg-[#24190F] border-r border-[#38bdf8]/35 cursor-pointer whitespace-nowrap"
                     >
                       {filmingOrderMode === 'chronological' ? '1→N' : 'By Setup'}
                     </button>
@@ -914,7 +914,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       type="button"
                       data-testid="blueprint-send-filming-btn"
                       onClick={() => onSendToFilmingMode(normalized, filmingOrderMode)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F28C28] hover:bg-[#FF9E3D] text-[#060A0D] text-xs font-bold cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#060A0D] text-xs font-bold cursor-pointer whitespace-nowrap"
                     >
                       <Clapperboard className="w-3.5 h-3.5" />
                       <span>Filming Mode</span>
@@ -941,7 +941,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       title="Export DaVinci Resolve Timeline Markers CSV"
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-mono text-[#C5D4DC] hover:text-white cursor-pointer whitespace-nowrap"
                     >
-                      <Download className="w-3 h-3 text-[#F28C28]" />
+                      <Download className="w-3 h-3 text-[#38bdf8]" />
                       <span>CSV</span>
                     </button>
                   )}
@@ -1074,7 +1074,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   data-testid={`blueprint-scene-card-${sc.sceneNumber}`}
                   className={`rounded-xl border transition-colors overflow-hidden min-w-0 ${
                     isPlaying
-                      ? 'border-[#F28C28] bg-[#11171C]'
+                      ? 'border-[#38bdf8] bg-[#11171C]'
                       : 'border-[#192831] bg-[#0A1116] hover:border-[#263C49]'
                   }`}
                 >
@@ -1136,7 +1136,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                               : 'bg-black/30 opacity-0 group-hover:opacity-100'
                           }`}
                         >
-                          <span className="w-8 h-8 rounded-full bg-[#060A0D]/90 border border-[#F28C28] flex items-center justify-center text-[#F28C28]">
+                          <span className="w-8 h-8 rounded-full bg-[#060A0D]/90 border border-[#38bdf8] flex items-center justify-center text-[#38bdf8]">
                             {isPlaying ? (
                               <Square className="w-3.5 h-3.5 fill-current" />
                             ) : (
@@ -1217,7 +1217,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                           {actionLine}
                         </p>
                         <p className="text-[#B5C8D1] leading-snug break-words">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#F7B267] mr-1.5">
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7dd3fc] mr-1.5">
                             Cut / Audio:
                           </span>{' '}
                           {cutAudioLine}
@@ -1247,7 +1247,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                               Your Recreation
                             </span>
                             {voLine && (
-                              <span className="text-[10px] font-mono text-[#F7B267] truncate">
+                              <span className="text-[10px] font-mono text-[#7dd3fc] truncate">
                                 VO: &ldquo;{voLine}&rdquo;
                               </span>
                             )}
@@ -1292,7 +1292,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                         </div>
 
                         <div className="rounded-lg border border-[#192831] bg-[#0A1217] p-2.5 space-y-0.5">
-                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#F7B267]">
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7dd3fc]">
                             Solo Tip
                           </div>
                           <p className="text-[#DCE6EA] leading-snug break-words">{soloTipLine}</p>
@@ -1301,7 +1301,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
 
                       {voLine && (
                         <div className="rounded-lg border border-[#2A2218] bg-[#130E09] px-3 py-2 text-xs text-[#F4E3D1]">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#F7B267] mr-1.5">
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7dd3fc] mr-1.5">
                             Beat VO
                           </span>
                           &ldquo;{voLine}&rdquo;
@@ -1384,7 +1384,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
               className="rounded-xl border border-[#1B2B34] bg-[#0A1116] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5"
             >
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#7DE3ED]">
-                <Zap className="w-3.5 h-3.5 text-[#F28C28]" />
+                <Zap className="w-3.5 h-3.5 text-[#38bdf8]" />
                 <span>Next Moves</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1436,7 +1436,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             </div>
 
             <div className="rounded-xl border border-[#442C1F] bg-[#160F0B] p-3.5 space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#F28C28]">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#38bdf8]">
                 <AlertCircle className="w-4 h-4" />
                 <span>What&apos;s Not Working</span>
               </div>
@@ -1506,7 +1506,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
 
           {normalized.adaptedIdeas.length > 0 && (
             <div className="space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+              <div className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                 <Lightbulb className="w-3.5 h-3.5" />
                 <span>Adapted Original Concepts</span>
               </div>
@@ -1530,7 +1530,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                             type="button"
                             disabled={draftingIdeaId === idea.id}
                             onClick={() => void onDraftFromIdea(idea, targetSeconds, brandNotes)}
-                            className="flex-1 px-2.5 py-1.5 rounded bg-[#F28C28] hover:bg-[#FF9E3D] text-[#060A0D] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                            className="flex-1 px-2.5 py-1.5 rounded bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#060A0D] text-[11px] font-bold cursor-pointer disabled:opacity-50"
                           >
                             {draftingIdeaId === idea.id ? 'Drafting...' : 'Draft Script'}
                           </button>

@@ -99,7 +99,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
       >
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#1C2A32] bg-[#080D11]">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
               Slide 01 Hook Lab
             </div>
             <h3 className="text-sm sm:text-base font-bold text-[#F1F5F6]">
@@ -111,7 +111,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
               type="button"
               disabled={isLoading}
               onClick={() => void handleGenerate()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               {isLoading ? (
                 <>
@@ -176,7 +176,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
                       onClick={() => setSelectedId(v.id)}
                       className={`w-full text-left p-3 rounded-lg border transition-colors cursor-pointer space-y-1.5 ${
                         selected
-                          ? 'bg-[#12212A] border-[#F28C28]'
+                          ? 'bg-[#12212A] border-[#38bdf8]'
                           : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2BB3C0]/70'
                       }`}
                     >
@@ -184,7 +184,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
                         <span className="font-mono text-[10px] uppercase tracking-wider text-[#2BB3C0]">
                           {v.angleLabel} Angle
                         </span>
-                        {selected && <Check className="w-3.5 h-3.5 text-[#F28C28]" />}
+                        {selected && <Check className="w-3.5 h-3.5 text-[#38bdf8]" />}
                       </div>
                       <div className="text-sm font-bold text-[#F1F5F6] leading-snug">
                         {v.coverHeadline.replace(/\*/g, '')}
@@ -201,7 +201,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
               {activeVariant && (
                 <div className="md:col-span-7 bg-[#080D11] border border-[#1E2E37] rounded-lg p-4 space-y-3.5">
                   <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
                       Slide 01 Preview ({activeVariant.angleLabel})
                     </div>
                     <div className="p-4 rounded-md bg-gradient-to-b from-[#0E181E] to-[#070B0E] border border-[#24353F] space-y-1.5">

@@ -115,7 +115,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
             onClick={() => setMode('new')}
             className={`rounded-xl border p-3.5 transition-colors cursor-pointer ${
               mode === 'new'
-                ? 'border-[#D6A662]/55 bg-[#14171C]'
+                ? 'border-[#38bdf8]/55 bg-[#14171C]'
                 : 'border-white/[0.08] bg-[#111317] hover:border-white/[0.16]'
             }`}
           >
@@ -123,7 +123,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
               <div className="flex items-center gap-2">
                 <FolderPlus
                   className={`w-4 h-4 shrink-0 ${
-                    mode === 'new' ? 'text-[#D6A662]' : 'text-zinc-400'
+                    mode === 'new' ? 'text-[#38bdf8]' : 'text-zinc-400'
                   }`}
                 />
                 <span className="text-xs font-semibold text-[#F3F4F6]">
@@ -136,7 +136,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
               <span
                 className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                   mode === 'new'
-                    ? 'border-[#D6A662] bg-[#D6A662] text-[#0B0C0E]'
+                    ? 'border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
                     : 'border-white/[0.20]'
                 }`}
               >
@@ -161,7 +161,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                   value={newBoardTitle}
                   onChange={(e) => setNewBoardTitle(e.target.value)}
                   placeholder="Enter a title for the new board..."
-                  className="w-full px-3 py-2 rounded-lg border border-white/[0.10] bg-[#0B0C0E] text-xs text-[#F3F4F6] placeholder-zinc-500 focus:outline-none focus:border-[#D6A662]/60"
+                  className="w-full px-3 py-2 rounded-lg border border-white/[0.10] bg-[#0B0C0E] text-xs text-[#F3F4F6] placeholder-zinc-500 focus:outline-none focus:border-[#38bdf8]/60"
                 />
               </div>
             )}
@@ -174,7 +174,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
               onClick={() => setMode('existing')}
               className={`rounded-xl border p-3.5 transition-colors cursor-pointer ${
                 mode === 'existing'
-                  ? 'border-[#D6A662]/55 bg-[#14171C]'
+                  ? 'border-[#38bdf8]/55 bg-[#14171C]'
                   : 'border-white/[0.08] bg-[#111317] hover:border-white/[0.16]'
               }`}
             >
@@ -182,7 +182,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                 <div className="flex items-center gap-2">
                   <LayoutGrid
                     className={`w-4 h-4 shrink-0 ${
-                      mode === 'existing' ? 'text-[#D6A662]' : 'text-zinc-400'
+                      mode === 'existing' ? 'text-[#38bdf8]' : 'text-zinc-400'
                     }`}
                   />
                   <span className="text-xs font-semibold text-[#F3F4F6]">
@@ -192,7 +192,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                 <span
                   className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                     mode === 'existing'
-                      ? 'border-[#D6A662] bg-[#D6A662] text-[#0B0C0E]'
+                      ? 'border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
                       : 'border-white/[0.20]'
                   }`}
                 >
@@ -219,7 +219,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                         onClick={() => setSelectedBoardId(b.id)}
                         className={`w-full px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                           isPicked
-                            ? 'border-[#D6A662]/50 bg-[#0B0C0E] text-white'
+                            ? 'border-[#38bdf8]/50 bg-[#0B0C0E] text-white'
                             : 'border-white/[0.07] bg-[#0B0C0E]/60 text-zinc-300 hover:border-white/[0.16]'
                         }`}
                       >
@@ -256,7 +256,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
             type="submit"
             data-testid="board-import-confirm-btn"
             disabled={mode === 'existing' && !selectedBoardId}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D6A662] text-[#0B0C0E] hover:opacity-90 text-xs font-semibold transition-opacity cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#38bdf8] text-[#0B0C0E] hover:opacity-90 text-xs font-semibold transition-opacity cursor-pointer disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{mode === 'new' ? 'Create Board & Open' : 'Add to Board'}</span>

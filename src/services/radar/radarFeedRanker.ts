@@ -610,6 +610,7 @@ export interface VideoRadarV2FeedResult {
   };
   taste: RadarFeedTasteDiagnostics;
   likedVideoIds: string[];
+  trackedHandles?: string[];
   timings: VideoRadarV2Timings;
   composition: VideoRadarV2Composition;
   warning?: string;
@@ -3269,6 +3270,13 @@ async function executeServeVideoRadarV2Feed(
       topClusters: tasteProfile.summary.topClusters,
     },
     likedVideoIds: tasteProfile.likedVideoIds,
+    trackedHandles: Array.from(
+      new Set(
+        trackedHandles
+          .map((h) => String(h || '').trim().replace(/^@+/, '').toLowerCase())
+          .filter(Boolean)
+      )
+    ),
     timings: {
       dbMs,
       rankMs,

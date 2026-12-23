@@ -32,7 +32,7 @@ export const CarouselDeckReadinessBar: React.FC<CarouselDeckReadinessBarProps> =
                 idx === 0
                   ? 'font-mono tabular-nums text-[#E2E8F0] font-medium'
                   : segment.startsWith('Needs') || segment.endsWith('empty')
-                    ? 'text-[#F59E0B]'
+                    ? 'text-[#38bdf8]'
                     : 'text-[#94A3B8]'
               }
             >
@@ -48,7 +48,7 @@ export const CarouselDeckReadinessBar: React.FC<CarouselDeckReadinessBarProps> =
             type="button"
             data-testid="carousel-jump-empty-slide-btn"
             onClick={() => onJumpToSlide(report.firstEmptySlideIndex!)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#F59E0B] hover:text-[#FBBF24] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer whitespace-nowrap"
           >
             <span>Jump to Slide {report.firstEmptySlideIndex + 1}</span>
             <ArrowRight className="w-3.5 h-3.5" />

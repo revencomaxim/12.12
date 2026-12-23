@@ -68,7 +68,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
         return {
           label: 'Needs Context',
           icon: HelpCircle,
-          className: 'bg-[#261B0D] text-[#F5B06B] border-[#F28C28]/40',
+          className: 'bg-[#261B0D] text-[#7dd3fc] border-[#38bdf8]/40',
           title: 'Attach a script, Reel video, or quick hook summary before AI dissects.',
         };
     }
@@ -83,7 +83,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
       } rounded-lg overflow-hidden border ${
         isWinner
           ? 'border-[#34D399]/35 bg-[#091210]'
-          : 'border-[#F28C28]/35 bg-[#150E08]'
+          : 'border-[#38bdf8]/35 bg-[#150E08]'
       } flex items-center justify-center group`}
     >
       {showThumb ? (
@@ -119,7 +119,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
       } flex flex-col md:flex-row md:items-center justify-between gap-3.5 ${
         isWinner
           ? 'border-[#34D399]/40 bg-[#0A1814]'
-          : 'border-[#F28C28]/40 bg-[#18110A]'
+          : 'border-[#38bdf8]/40 bg-[#18110A]'
       }`}
     >
       {/* Left side: 9:16 Thumbnail + Natural Title + Metadata & Context Badge */}
@@ -156,7 +156,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider ${
-                isWinner ? 'text-[#34D399]' : 'text-[#F28C28]'
+                isWinner ? 'text-[#34D399]' : 'text-[#38bdf8]'
               }`}
             >
               <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -215,7 +215,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
             className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               isWinner
                 ? 'bg-[#34D399]/18 border border-[#34D399]/55 text-[#6EE7B7] hover:bg-[#34D399]/28'
-                : 'bg-[#F28C28]/18 border border-[#F28C28]/55 text-[#F5B06B] hover:bg-[#F28C28]/28'
+                : 'bg-[#38bdf8]/18 border border-[#38bdf8]/55 text-[#7dd3fc] hover:bg-[#38bdf8]/28'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

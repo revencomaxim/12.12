@@ -285,7 +285,7 @@ const VideoCardEmbeddedStage: React.FC<{
   const firstFrame = frames[0];
   const moodColor = /^#[0-9a-fA-F]{6}$/.test(firstFrame?.colorMood || '')
     ? firstFrame.colorMood!
-    : '#F28C28';
+    : '#38bdf8';
 
   const platformBadgeText =
     video.platform === 'instagram'
@@ -434,7 +434,7 @@ const VideoCardEmbeddedStage: React.FC<{
                         e.stopPropagation();
                         setIsPlayingInline(true);
                       }}
-                      className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-xl border border-white/35 transition-transform hover:scale-105 bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] my-auto cursor-pointer"
+                      className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-xl border border-white/35 transition-transform hover:scale-105 bg-gradient-to-tr from-[#38bdf8] via-[#DD2A7B] to-[#8134AF] my-auto cursor-pointer"
                     >
                       <Play className="w-5 h-5 fill-current ml-0.5" />
                     </button>
@@ -446,7 +446,7 @@ const VideoCardEmbeddedStage: React.FC<{
                       data-testid={`ref-video-open-native-${video.id}`}
                       aria-label={`Watch ${video.title} on Instagram`}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-xl border border-white/35 transition-transform hover:scale-105 bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] my-auto"
+                      className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-xl border border-white/35 transition-transform hover:scale-105 bg-gradient-to-tr from-[#38bdf8] via-[#DD2A7B] to-[#8134AF] my-auto"
                     >
                       <Play className="w-5 h-5 fill-current ml-0.5" />
                     </a>
@@ -1431,7 +1431,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
           data-testid="video-workspace-tab-reels-feed"
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
             workspaceMode === 'reels-feed'
-              ? 'bg-[#D6A662] text-[#0B0C0E]'
+              ? 'bg-[#38bdf8] text-[#0B0C0E]'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
@@ -1443,7 +1443,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
           data-testid="video-workspace-tab-radar"
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
             workspaceMode === 'radar'
-              ? 'bg-[#D6A662] text-[#0B0C0E]'
+              ? 'bg-[#38bdf8] text-[#0B0C0E]'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
@@ -2592,7 +2592,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     const mood =
                       frame?.colorMood && /^#[0-9a-fA-F]{6}$/.test(frame.colorMood)
                         ? frame.colorMood
-                        : '#F28C28';
+                        : '#38bdf8';
                     return (
                       <div className="space-y-2.5">
                         <div

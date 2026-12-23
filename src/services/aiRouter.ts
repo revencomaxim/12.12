@@ -58,6 +58,7 @@ export type AiRouterTask =
   | 'storyboard-art'
   | 'director-tool'
   | 'sparks'
+  | 'brief-copilot'
   | 'hook-battle'
   | 'hook-rank'
   | 'structure-compile'
@@ -158,6 +159,7 @@ const TIER_3_UTILITY_TASKS = new Set<AiRouterTask>([
 
 const TIER_2_LIGHT_IDEATION_TASKS = new Set<AiRouterTask>([
   'sparks',
+  'brief-copilot',
   'hook-battle',
   'daily-pulse',
   'text-hooks',
@@ -200,6 +202,7 @@ export const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   'storyboard-art': 2400,
   'director-tool': 2800,
   sparks: 1800,
+  'brief-copilot': 2400,
   'hook-battle': 1800,
   'hook-rank': 1200,
   'structure-compile': 2400,
@@ -260,6 +263,7 @@ const VERTEX_POWER_TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   'director-tool': 6144,
   // Tier 2 Fast (Hydrogen LOW)
   sparks: 4096,
+  'brief-copilot': 4096,
   'hook-battle': 4096,
   'hook-rank': 1200,
   'structure-compile': 2600,

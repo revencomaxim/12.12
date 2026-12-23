@@ -925,7 +925,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               type="button"
               data-testid="carousel-retry-cleanly-btn"
               onClick={() => void handleRunCarouselDirectorPolish()}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" aria-hidden="true" />
               Retry cleanly
@@ -954,7 +954,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     type="button"
                     data-testid="carousel-retry-cleanly-btn"
                     onClick={() => void handleRunCarouselDirectorPolish()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F28C28] bg-[#1A130B] border border-[#F28C28]/45 rounded-md md:rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#38bdf8] bg-[#191a1f] border border-[#38bdf8]/45 rounded-md md:rounded-lg cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" aria-hidden="true" />
                     Retry cleanly
@@ -965,9 +965,9 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     type="button"
                     data-testid="director-polish-undo-btn"
                     onClick={handleUndoCarouselDirectorPolish}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] md:bg-white/[0.05] border border-[#24353F] md:border-white/[0.08] hover:border-[#F59E0B]/50 rounded-md md:rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] md:bg-white/[0.05] border border-[#24353F] md:border-white/[0.08] hover:border-[#38bdf8]/50 rounded-md md:rounded-lg cursor-pointer"
                   >
-                    <Undo2 className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                    <Undo2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                     Undo
                   </button>
                 )}
@@ -1042,7 +1042,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 data-testid="carousel-mode-photo-btn"
                 aria-selected={true}
                 onClick={() => setWorkspaceMode('photo-designer')}
-                className="min-h-[36px] px-3 py-1 text-xs font-semibold rounded-md bg-[#E89D3C] text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-3 py-1 text-xs font-semibold rounded-md bg-[#38bdf8] text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="sm:hidden">Photo</span>
                 <span className="hidden sm:inline">Photo Designer</span>
@@ -1068,7 +1068,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               aria-label="New carousel deck"
               className="inline-flex items-center justify-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#192832] border border-white/[0.1] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
               <span>New</span>
             </button>
 
@@ -1079,7 +1079,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               onClick={() => setMobileStudioActionsOpen(true)}
               className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#131B24] hover:bg-[#1B2632] border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <MoreHorizontal className="w-4 h-4 text-[#E89D3C]" />
+              <MoreHorizontal className="w-4 h-4 text-[#38bdf8]" />
               <span>Actions</span>
             </button>
           </div>
@@ -1097,7 +1097,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             <Suspense
               fallback={
                 <div className="flex-1 flex items-center justify-center bg-[#0B0E11] text-[#8D99A6] text-xs font-mono gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
                   <span>Loading Carousel Designer...</span>
                 </div>
               }
@@ -1139,7 +1139,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 gap-4">
               <div className="bg-[#0D1418] md:bg-[#0D1016]/88 md:backdrop-blur-xl border border-[#1C2A32] md:border-white/[0.08] rounded-lg md:rounded-3xl p-8 text-center space-y-4 max-w-sm md:shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
-                <Layers className="w-8 h-8 text-[#F59E0B] mx-auto" />
+                <Layers className="w-8 h-8 text-[#38bdf8] mx-auto" />
                 <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
                   Start a Photo Carousel Deck
                 </h2>
@@ -1147,7 +1147,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCreateBlankDeck}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-md md:rounded-xl cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-md md:rounded-xl cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Create Blank Deck
@@ -1216,7 +1216,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     })),
                   });
                 }}
-                className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2.5">
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
@@ -1271,7 +1271,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     {inPipeline ? (
                       <Check className="w-4 h-4 shrink-0" />
                     ) : (
-                      <Clapperboard className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                      <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" />
                     )}
                     <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
                   </span>
@@ -1291,14 +1291,14 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 }}
                 className={`w-full min-h-[46px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-3 text-sm font-medium cursor-pointer ${
                   activeDeck.isFavorite
-                    ? 'bg-[#2A1F0B] text-[#FCD34D] border-[#E89D3C]/60'
+                    ? 'bg-[#191a1f] text-[#7dd3fc] border-[#38bdf8]/60'
                     : 'bg-[#0C1016] text-[#CBD5E1] border-white/[0.1]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2.5">
                   <Star
                     className={`w-4 h-4 ${
-                      activeDeck.isFavorite ? 'fill-[#E89D3C] text-[#E89D3C]' : 'text-[#8CA0AB]'
+                      activeDeck.isFavorite ? 'fill-[#38bdf8] text-[#38bdf8]' : 'text-[#8CA0AB]'
                     }`}
                   />
                   <span>{activeDeck.isFavorite ? 'Favorited Deck' : 'Favorite Deck'}</span>
@@ -1348,7 +1348,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               role="tab"
               aria-selected={true}
               onClick={() => setWorkspaceMode('script-planner')}
-              className="px-3 py-1.5 text-xs font-medium rounded md:rounded-lg transition-colors cursor-pointer whitespace-nowrap bg-[#17242C] md:bg-[#F59E0B] text-[#F1F5F6] md:text-[#0B0D10] font-semibold"
+              className="px-3 py-1.5 text-xs font-medium rounded md:rounded-lg transition-colors cursor-pointer whitespace-nowrap bg-[#17242C] md:bg-[#38bdf8] text-[#F1F5F6] md:text-[#0B0D10] font-semibold"
             >
               Copy Planner
             </button>
@@ -1367,14 +1367,14 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               onClick={() => onSaveDeck(toggleDeckFavorite(activeDeck))}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border rounded-md md:rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                 activeDeck.isFavorite
-                  ? 'bg-[#2A1F0B] text-[#FCD34D] border-[#F28C28]'
-                  : 'bg-[#111B21] md:bg-white/[0.04] text-[#8CA0AB] border-[#24353F] md:border-white/[0.08] hover:border-[#F28C28] hover:text-[#F1F5F6]'
+                  ? 'bg-[#191a1f] text-[#7dd3fc] border-[#38bdf8]'
+                  : 'bg-[#111B21] md:bg-white/[0.04] text-[#8CA0AB] border-[#24353F] md:border-white/[0.08] hover:border-[#38bdf8] hover:text-[#F1F5F6]'
               }`}
               title={activeDeck.isFavorite ? 'Remove deck from favorites' : 'Star favorite carousel deck'}
             >
               <Star
                 className={`w-3.5 h-3.5 ${
-                  activeDeck.isFavorite ? 'fill-[#F28C28] text-[#F28C28]' : ''
+                  activeDeck.isFavorite ? 'fill-[#38bdf8] text-[#38bdf8]' : ''
                 }`}
               />
               {activeDeck.isFavorite ? 'Favorited' : 'Favorite'}
@@ -1398,9 +1398,9 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
           <button
             type="button"
             onClick={handleCreateBlankDeck}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#E2EBEE] bg-[#111B21] md:bg-white/[0.04] hover:bg-[#192832] md:hover:bg-white/[0.08] border border-[#24353F] md:border-white/[0.08] hover:border-[#F59E0B]/50 rounded-md md:rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#E2EBEE] bg-[#111B21] md:bg-white/[0.04] hover:bg-[#192832] md:hover:bg-white/[0.08] border border-[#24353F] md:border-white/[0.08] hover:border-[#38bdf8]/50 rounded-md md:rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
             New Deck
           </button>
         </div>
@@ -1581,7 +1581,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                       onClick={() => handleSelectTopicPillar(pillar.id)}
                       className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                          ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                           : 'bg-[#090F13] text-[#C6D4DB] border-[#1E2E37] hover:border-[#2BB3C0]/60 hover:text-[#F1F5F6]'
                       }`}
                     >
@@ -1613,7 +1613,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                       }}
                       className={`p-3 text-left rounded-md md:rounded-xl border transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#122028] md:bg-[#F59E0B]/10 border-[#F28C28] md:border-[#F59E0B]/60'
+                          ? 'bg-[#122028] md:bg-[#38bdf8]/10 border-[#38bdf8] md:border-[#38bdf8]/60'
                           : 'bg-[#090F13] md:bg-white/[0.03] border-[#1E2E37] md:border-white/[0.07] hover:border-[#2C404C] md:hover:border-white/[0.16]'
                       }`}
                     >
@@ -1713,7 +1713,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     onClick={() => setSlideCount(n)}
                     className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded md:rounded-lg border transition-colors cursor-pointer ${
                       slideCount === n
-                        ? 'bg-[#F28C28] md:bg-[#F59E0B] text-[#070B0E] border-[#F28C28] md:border-[#F59E0B] font-semibold'
+                        ? 'bg-[#38bdf8] md:bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] md:border-[#38bdf8] font-semibold'
                         : 'bg-[#090F13] md:bg-white/[0.03] text-[#8CA0AB] border-[#24353F] md:border-white/[0.08] hover:border-[#2BB3C0]'
                     }`}
                   >
@@ -1805,7 +1805,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               type="button"
               disabled={isGeneratingIdeas}
               onClick={() => void handleGenerateIdeas()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#0B0D10] bg-[#F28C28] md:bg-[#F59E0B] hover:bg-[#FF9E3D] md:hover:bg-amber-400 rounded-md md:rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#0B0D10] bg-[#38bdf8] md:bg-[#38bdf8] hover:bg-[#7dd3fc] md:hover:bg-sky-400 rounded-md md:rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
               {isGeneratingIdeas ? (
                 <>
@@ -1865,7 +1865,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           {idea.slideCount} {idea.slideCount === 1 ? 'slide' : 'slides'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#F28C28] font-medium">
+                      <p className="text-xs text-[#38bdf8] font-medium">
                         Cover: &ldquo;{idea.coverHook}&rdquo;
                       </p>
                       <p className="text-xs text-[#A2B3BC] leading-relaxed">
@@ -1898,7 +1898,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           data-testid={`send-idea-to-photo-btn-${idea.id}`}
                           disabled={Boolean(buildingIdeaId)}
                           onClick={() => void handleBuildDeckFromIdea(idea, { openPhotoDesigner: true })}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {isBuilding && buildingIdeaTarget === 'photo' ? (
                             <>
@@ -1950,7 +1950,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   onClick={() => setDeckFilterMode('favorites')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded cursor-pointer ${
                     deckFilterMode === 'favorites'
-                      ? 'bg-[#2A1F0B] text-[#FCD34D] font-semibold'
+                      ? 'bg-[#191a1f] text-[#7dd3fc] font-semibold'
                       : 'text-[#7D939E] hover:text-[#D7E2E7]'
                   }`}
                 >
@@ -1997,11 +1997,11 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         onClick={() => onSaveDeck(toggleDeckFavorite(d))}
                         className={`p-1.5 cursor-pointer shrink-0 ${
                           d.isFavorite
-                            ? 'text-[#F28C28]'
-                            : 'text-[#6D828D] hover:text-[#F28C28]'
+                            ? 'text-[#38bdf8]'
+                            : 'text-[#6D828D] hover:text-[#38bdf8]'
                         }`}
                       >
-                        <Star className={`w-3.5 h-3.5 ${d.isFavorite ? 'fill-[#F28C28]' : ''}`} />
+                        <Star className={`w-3.5 h-3.5 ${d.isFavorite ? 'fill-[#38bdf8]' : ''}`} />
                       </button>
                       <button
                         type="button"
@@ -2023,7 +2023,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
         <div ref={deckEditorRef} className="lg:col-span-7 scroll-mt-24">
           {!activeDeck ? (
             <div className="bg-[#0D1418] md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-[#1C2A32] md:border-white/[0.08] rounded-lg md:rounded-3xl p-10 text-center space-y-4 md:shadow-[0_20px_56px_rgba(0,0,0,0.55)]">
-              <Layers className="w-8 h-8 text-[#F59E0B] mx-auto" />
+              <Layers className="w-8 h-8 text-[#38bdf8] mx-auto" />
               <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
                 Build Your First Carousel Deck
               </h2>
@@ -2033,7 +2033,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               <button
                 type="button"
                 onClick={handleCreateBlankDeck}
-                className="px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-md md:rounded-xl cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-md md:rounded-xl cursor-pointer"
               >
                 Create Blank {slideCount}-Slide Deck
               </button>
@@ -2094,7 +2094,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     type="button"
                     data-testid="sync-planner-to-photo-btn"
                     onClick={handlePushActiveDeckCopyToPhotoManager}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-bold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F3AE52] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-bold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                     title="Transfer all slide headlines & body copy onto Photo Designer overlays"
                   >
                     <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -2123,7 +2123,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                       className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#E2E8F0] bg-[#10161E] hover:bg-[#17202B] border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                       title="Open slides in Visual Story Studio"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                       <span>Design Visual</span>
                     </button>
                   )}
@@ -2172,7 +2172,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         {inPipeline ? (
                           <Check className="w-3.5 h-3.5 shrink-0" />
                         ) : (
-                          <Clapperboard className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                          <Clapperboard className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
                         )}
                         <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
                       </button>
@@ -2281,7 +2281,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                             </div>
 
                             <div className="space-y-3 my-auto">
-                              <div className="text-[10px] font-mono uppercase tracking-widest text-[#F28C28]">
+                              <div className="text-[10px] font-mono uppercase tracking-widest text-[#38bdf8]">
                                 {currentSlide.role}
                               </div>
                               <div className="font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
@@ -2361,7 +2361,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                               draggedPlannerIdx !== idx
                                 ? 'border-[#2BB3C0] ring-2 ring-[#2BB3C0]/80 bg-[#132630] text-[#F1F5F6]'
                                 : idx === safeSlideIdx
-                                  ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                                  ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                                   : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:border-[#2BB3C0]'
                             }`}
                           >
@@ -2441,7 +2441,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         onChange={(e) =>
                           handleUpdateSlideField(currentSlide.id, 'role', e.target.value)
                         }
-                        className="w-full px-3 py-2 text-xs font-mono text-[#F28C28] bg-[#090F13] md:bg-[#0B0D10]/70 border border-[#24353F] md:border-white/[0.08] rounded-md md:rounded-xl focus:outline-none focus:border-[#2BB3C0]"
+                        className="w-full px-3 py-2 text-xs font-mono text-[#38bdf8] bg-[#090F13] md:bg-[#0B0D10]/70 border border-[#24353F] md:border-white/[0.08] rounded-md md:rounded-xl focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
 

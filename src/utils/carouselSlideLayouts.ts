@@ -76,7 +76,7 @@ export const CAROUSEL_SLIDE_LAYOUTS: readonly CarouselSlideLayoutBlueprint[] = [
     backgroundColor: '#070B0E',
     frameStyle: 'hairline',
     filmGrain: 0.08,
-    accentHex: '#F28C28',
+    accentHex: '#38bdf8',
   },
   {
     id: 'layout-step-by-step',
@@ -121,7 +121,7 @@ export const CAROUSEL_SLIDE_LAYOUTS: readonly CarouselSlideLayoutBlueprint[] = [
     backgroundColor: '#070B0E',
     frameStyle: 'none',
     filmGrain: 0.06,
-    accentHex: '#F28C28',
+    accentHex: '#38bdf8',
   },
   {
     id: 'layout-action-checklist',
@@ -151,7 +151,7 @@ export const CAROUSEL_SLIDE_LAYOUTS: readonly CarouselSlideLayoutBlueprint[] = [
     backgroundColor: '#070B0E',
     frameStyle: 'none',
     filmGrain: 0.05,
-    accentHex: '#F28C28',
+    accentHex: '#38bdf8',
   },
   {
     id: 'layout-editorial-cover',
@@ -166,7 +166,7 @@ export const CAROUSEL_SLIDE_LAYOUTS: readonly CarouselSlideLayoutBlueprint[] = [
     backgroundColor: '#070B0E',
     frameStyle: 'hairline',
     filmGrain: 0.08,
-    accentHex: '#F28C28',
+    accentHex: '#38bdf8',
   },
   {
     id: 'layout-cta-card',
@@ -181,7 +181,7 @@ export const CAROUSEL_SLIDE_LAYOUTS: readonly CarouselSlideLayoutBlueprint[] = [
     backgroundColor: '#070B0E',
     frameStyle: 'hairline',
     filmGrain: 0.06,
-    accentHex: '#F28C28',
+    accentHex: '#38bdf8',
   },
 ];
 
@@ -314,8 +314,8 @@ function buildLayoutLayers(
           fontWeight: 700,
           lineHeight: 0.95,
           align: 'center',
-          color: '#F28C28',
-          accentColor: '#F28C28',
+          color: '#38bdf8',
+          accentColor: '#38bdf8',
           shadowStrength: 0.35,
         }),
         toTextLayer(slideNumber, {
@@ -333,7 +333,7 @@ function buildLayoutLayers(
           align: 'center',
           italic: true,
           color: '#F8FAFC',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.65,
         }),
         toTextLayer(slideNumber, {
@@ -350,7 +350,7 @@ function buildLayoutLayers(
           letterSpacing: 0.04,
           align: 'center',
           color: '#CBD5E1',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.45,
         }),
       ];
@@ -573,8 +573,8 @@ function buildLayoutLayers(
           lineHeight: 0.96,
           letterSpacing: 0.02,
           align: 'center',
-          color: '#F28C28',
-          accentColor: '#F28C28',
+          color: '#38bdf8',
+          accentColor: '#38bdf8',
           shadowStrength: 0.65,
         }),
         toTextLayer(slideNumber, {
@@ -591,7 +591,7 @@ function buildLayoutLayers(
           lineHeight: 1.15,
           align: 'center',
           color: '#FFFFFF',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.55,
         }),
         toTextLayer(slideNumber, {
@@ -607,7 +607,7 @@ function buildLayoutLayers(
           lineHeight: 1.4,
           align: 'center',
           color: '#CBD5E1',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.45,
         }),
       ];
@@ -715,7 +715,7 @@ function buildLayoutLayers(
           align: 'left',
           textTransform: 'uppercase',
           color: '#FFFFFF',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.6,
         }),
         toTextLayer(slideNumber, {
@@ -751,7 +751,7 @@ function buildLayoutLayers(
           lineHeight: 1.4,
           align: 'left',
           color: '#FFFFFF',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           backdrop: 'solid',
           backdropColor: '#13212A',
           shadowStrength: 0.25,
@@ -784,7 +784,7 @@ function buildLayoutLayers(
           letterSpacing: -0.02,
           align: 'left',
           color: '#FFFFFF',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.72,
         }),
         toTextLayer(slideNumber, {
@@ -800,7 +800,7 @@ function buildLayoutLayers(
           lineHeight: 1.38,
           align: 'left',
           color: '#CBD5E1',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.55,
         }),
       ];
@@ -831,7 +831,7 @@ function buildLayoutLayers(
           lineHeight: 1.1,
           align: 'center',
           color: '#FFFFFF',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.6,
         }),
         toTextLayer(slideNumber, {
@@ -847,7 +847,7 @@ function buildLayoutLayers(
           lineHeight: 1.42,
           align: 'center',
           color: '#D7E2E7',
-          accentColor: '#F28C28',
+          accentColor: '#38bdf8',
           shadowStrength: 0.45,
         }),
         toTextLayer(slideNumber, {
@@ -867,7 +867,7 @@ function buildLayoutLayers(
           color: '#070B0E',
           accentColor: '#070B0E',
           backdrop: 'solid',
-          backdropColor: '#F28C28',
+          backdropColor: '#38bdf8',
           shadowStrength: 0,
         }),
       ];

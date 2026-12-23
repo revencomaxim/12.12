@@ -104,7 +104,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
             onClick={() => setRemainingOnly((v) => !v)}
             className={`min-h-[38px] rounded-lg px-3 text-xs font-medium transition-colors cursor-pointer ${
               remainingOnly
-                ? 'bg-amber-400 text-black font-semibold'
+                ? 'bg-[#ffffff] text-black font-semibold'
                 : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'
             }`}
           >
@@ -163,7 +163,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                             {shot.title}
                           </h3>
                           {shot.isImpossibleAngle && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider text-amber-300">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider text-sky-300">
                               <Sparkles className="w-3 h-3" />
                               Impossible
                             </span>

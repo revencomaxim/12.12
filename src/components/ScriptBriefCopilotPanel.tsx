@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   ArrowUp,
   Check,
   Loader2,
@@ -10,22 +11,14 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import {
+  sanitizeCopilotDisplayText,
+  type BriefCopilotIdeaOption,
+  type BriefCopilotNormalizedPatch,
+} from '../utils/briefCopilotUtils';
 
-export interface BriefCopilotPatch {
-  expressTopic?: string;
-  expressProof?: string;
-  expressVideoGoal?: string;
-  expressDeliveryFormat?: string;
-  subject?: string;
-  hook_angle?: string;
-  personal_proof?: string;
-  video_goal?: string;
-  shoot_style?: string;
-  storyAngleAnswer?: string;
-  mustIncludeLine?: string;
-  targetDurationSec?: 20 | 35 | 45 | 60 | 90;
-  patchSummary?: string;
-}
+export type { BriefCopilotIdeaOption };
+export type BriefCopilotPatch = BriefCopilotNormalizedPatch;
 
 export interface BriefCopilotContextUsed {
   hasDna: boolean;
@@ -37,6 +30,8 @@ export interface BriefCopilotMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  ideaOptions?: BriefCopilotIdeaOption[];
+  selectedIdeaIdx?: number | null;
   suggestedPatch?: BriefCopilotPatch | null;
   followUpChips?: string[];
   applied?: boolean;
@@ -44,9 +39,9 @@ export interface BriefCopilotMessage {
 }
 
 export const BRIEF_COPILOT_STARTER_PROMPTS = [
-  'Give me 3 raw hooks for my niche',
-  'Flip this angle to my story',
-  'Sharpen my brief for retention',
+  'Give me 5 ideas in my niche for this format',
+  'Break down why this Reel went viral',
+  'Help me write a real proof detail',
 ] as const;
 
 const PATCH_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -107,8 +102,10 @@ export interface ScriptBriefCopilotPanelProps {
   mode: 'express' | 'advanced';
   sourceReelHandle?: string | null;
   contextUsed?: BriefCopilotContextUsed | null;
+  groundedNiche?: string | null;
   onChangeInput: (val: string) => void;
   onSendMessage: (messageText?: string) => void;
+  onSelectIdea?: (messageId: string, ideaIndex: number, idea: BriefCopilotIdeaOption) => void;
   onApplyPatch: (messageId: string, patch: BriefCopilotPatch) => void;
   onUndoPatch: (messageId?: string) => void;
   onRetryLast?: () => void;
@@ -125,8 +122,10 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   mode,
   sourceReelHandle,
   contextUsed,
+  groundedNiche,
   onChangeInput,
   onSendMessage,
+  onSelectIdea,
   onApplyPatch,
   onUndoPatch,
   onRetryLast,
@@ -143,26 +142,29 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || isLoading) return;
-    onSendMessage(inputValue);
+    // Pass no overrideText so parent clears composer immediately on send
+    onSendMessage();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (inputValue.trim() && !isLoading) {
-        onSendMessage(inputValue);
+        onSendMessage();
       }
     }
   };
 
   const latestAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
-  const activeContextSources = contextUsed
-    ? [
-        contextUsed.hasDna ? 'DNA' : null,
-        contextUsed.hasBrainMemory ? 'Brain' : null,
-        contextUsed.hasChannelPulse ? 'Channel Pulse' : null,
-      ].filter((label): label is string => Boolean(label))
-    : [];
+  const cleanNiche = (groundedNiche || '').trim();
+  const hasDna = Boolean(contextUsed?.hasDna || cleanNiche);
+  const activeContextSources = [
+    hasDna ? (cleanNiche ? `DNA (${cleanNiche})` : 'DNA') : null,
+    contextUsed?.hasBrainMemory ? 'Brain' : null,
+    contextUsed?.hasChannelPulse ? 'Channel Pulse' : null,
+  ].filter((label): label is string => Boolean(label));
+
+  const showContextPill = Boolean(contextUsed || cleanNiche);
 
   return (
     <section
@@ -174,63 +176,63 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
     >
       {/* Sub-header (always on desktop; on mobile only when Undo is available to avoid duplicating the tab bar) */}
       {(!isMobile || canUndo) && (
-      <div className="px-3.5 py-2.5 border-b border-white/[0.09] bg-[#111215] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="h-6 w-6 rounded-md bg-[#191a1f] border border-white/[0.12] flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-xs font-semibold text-[#f7f8f8] truncate">
-                Ask AI Co-Pilot
-              </span>
-              <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium bg-[#22c55e]/12 border border-[#22c55e]/35 text-[#22c55e] shrink-0 tabular-nums">
-                0 cr
-              </span>
+        <div className="px-3.5 py-2.5 border-b border-white/[0.09] bg-[#111215] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-6 w-6 rounded-md bg-[#191a1f] border border-white/[0.12] flex items-center justify-center shrink-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
             </div>
-            <p className="text-[11px] text-[#8a8f98] truncate leading-tight">
-              {sourceReelHandle
-                ? `Sharpening ${mode === 'express' ? 'Express' : 'Advanced'} brief from @${sourceReelHandle}`
-                : `Sharpening your ${mode === 'express' ? 'Express' : 'Advanced'} brief`}
-            </p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs font-semibold text-[#f7f8f8] truncate">
+                  Ask AI Co-Pilot
+                </span>
+                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#22c55e] shrink-0 tabular-nums">
+                  0 cr
+                </span>
+              </div>
+              <p className="text-[11px] text-[#8a8f98] truncate leading-tight">
+                {sourceReelHandle
+                  ? `Sharpening ${mode === 'express' ? 'Express' : 'Advanced'} brief from @${sourceReelHandle}`
+                  : `Sharpening your ${mode === 'express' ? 'Express' : 'Advanced'} brief`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {canUndo && (
+              <button
+                type="button"
+                data-testid="copilot-header-undo-btn"
+                onClick={() => onUndoPatch()}
+                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[30px] px-2.5 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Undo2 className="w-3 h-3 text-[#d0d6e0]" aria-hidden="true" />
+                <span>Undo</span>
+              </button>
+            )}
+            {!isMobile && onCloseDesktop && (
+              <button
+                type="button"
+                aria-label="Close Ask AI panel"
+                data-testid="copilot-close-desktop-btn"
+                onClick={onCloseDesktop}
+                className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {canUndo && (
-            <button
-              type="button"
-              data-testid="copilot-header-undo-btn"
-              onClick={() => onUndoPatch()}
-              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[30px] px-2.5 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Undo2 className="w-3 h-3 text-[#d0d6e0]" aria-hidden="true" />
-              <span>Undo</span>
-            </button>
-          )}
-          {!isMobile && onCloseDesktop && (
-            <button
-              type="button"
-              aria-label="Close Ask AI panel"
-              data-testid="copilot-close-desktop-btn"
-              onClick={onCloseDesktop}
-              className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
       )}
 
-      {/* Grounding Status Pill (always visible on both desktop & mobile once Ask AI replies) */}
-      {contextUsed && (
+      {/* Grounding Status Pill (always synced with the exact active DNA niche used on the left Brief) */}
+      {showContextPill && (
         <div className="px-3.5 py-1.5 border-b border-white/[0.09] bg-[#111215]/70 shrink-0">
           <div
             data-testid="copilot-context-pill"
             className={`inline-flex items-center gap-1.5 max-w-full rounded-md border px-2 py-0.5 text-[10.5px] font-medium leading-tight ${
               activeContextSources.length > 0
-                ? 'border-[#22c55e]/35 bg-[#22c55e]/10 text-[#bbf7d0]'
+                ? 'border-[#22c55e]/30 bg-[#22c55e]/12 text-[#bbf7d0]'
                 : 'border-white/[0.1] bg-[#191a1f] text-[#8a8f98]'
             }`}
           >
@@ -255,12 +257,12 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           <div className="py-3 space-y-3.5">
             <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8f8]">
-                <MessageSquare className="w-3.5 h-3.5 text-[#7c3aed]" aria-hidden="true" />
+                <MessageSquare className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                 <span>Direct before you generate</span>
               </div>
               <p className="text-xs text-[#8a8f98] leading-relaxed">
-                Brainstorm raw hooks, flip the viral angle to your own story, and apply suggestions
-                straight into your brief — free before spending script credits.
+                Brainstorm niche-specific ideas, break down why this Reel worked, and send winning
+                angles straight into your brief — free before spending script credits.
               </p>
             </div>
 
@@ -280,7 +282,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                   >
                     <span className="min-w-0 leading-snug">{starter}</span>
                     <Sparkles
-                      className="w-3.5 h-3.5 text-[#8a8f98] shrink-0"
+                      className="w-3.5 h-3.5 text-[#a78bfa] shrink-0"
                       aria-hidden="true"
                     />
                   </button>
@@ -291,6 +293,9 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
         ) : (
           messages.map((msg) => {
             const patchEntries = getPatchEntries(msg.suggestedPatch);
+            const ideaOptions = Array.isArray(msg.ideaOptions) ? msg.ideaOptions : [];
+            const safeDisplayText =
+              msg.role === 'assistant' ? sanitizeCopilotDisplayText(msg.text) : msg.text;
             const showFollowUps =
               msg.role === 'assistant' &&
               msg.id === latestAssistantId &&
@@ -306,15 +311,90 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                 }
                 className={`space-y-2 ${msg.role === 'user' ? 'flex flex-col items-end' : ''}`}
               >
-                <div
-                  className={
-                    msg.role === 'user'
-                      ? 'max-w-[88%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-[#191a1f] border border-white/[0.12] text-xs text-[#f7f8f8] leading-relaxed whitespace-pre-wrap break-words'
-                      : 'w-full rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-[#111215] border border-white/[0.09] text-xs text-[#d0d6e0] leading-relaxed whitespace-pre-wrap break-words'
-                  }
-                >
-                  {msg.text}
-                </div>
+                {safeDisplayText && (
+                  <div
+                    className={
+                      msg.role === 'user'
+                        ? 'max-w-[88%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-[#191a1f] border border-white/[0.12] text-xs text-[#f7f8f8] leading-relaxed whitespace-pre-wrap break-words'
+                        : 'w-full rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-[#111215] border border-white/[0.09] text-xs text-[#d0d6e0] leading-relaxed whitespace-pre-wrap break-words'
+                    }
+                  >
+                    {safeDisplayText}
+                  </div>
+                )}
+
+                {/* Clickable Niche-Tailored Idea Cards */}
+                {msg.role === 'assistant' && ideaOptions.length > 0 && (
+                  <div data-testid="copilot-idea-cards" className="space-y-2">
+                    {ideaOptions.map((idea, idx) => {
+                      const isSelected = msg.selectedIdeaIdx === idx && !msg.undone;
+                      return (
+                        <div
+                          key={`${msg.id}-idea-${idx}`}
+                          data-testid={`copilot-idea-card-${idx}`}
+                          className={`rounded-xl border p-3 space-y-2 transition-colors ${
+                            isSelected
+                              ? 'border-[#22c55e]/40 bg-[#0d1912]'
+                              : 'border-white/[0.09] bg-[#111215] hover:border-white/[0.18]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2 min-w-0">
+                              <span className="mt-0.5 inline-flex h-5 min-w-[22px] items-center justify-center rounded-md bg-[#38bdf8]/12 border border-[#38bdf8]/30 px-1 font-mono text-[10px] font-semibold text-[#38bdf8] shrink-0 tabular-nums">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="text-xs font-semibold text-[#f7f8f8] leading-snug break-words">
+                                  {idea.title}
+                                </div>
+                                <p className="text-[11.5px] text-[#d0d6e0] leading-snug break-words">
+                                  {idea.topic}
+                                </p>
+                              </div>
+                            </div>
+                            {isSelected && (
+                              <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#34d399] shrink-0">
+                                <Check className="w-3 h-3" aria-hidden="true" />
+                                <span>Used</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {idea.whyItFits && (
+                            <p className="text-[11px] text-[#8a8f98] leading-snug break-words">
+                              {idea.whyItFits}
+                            </p>
+                          )}
+
+                          {idea.proofPrompt && (
+                            <div className="rounded-lg bg-[#08090a] border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#8a8f98] leading-snug break-words">
+                              <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
+                                Proof cue
+                              </span>
+                              <span className="text-[#d0d6e0]">{idea.proofPrompt}</span>
+                            </div>
+                          )}
+
+                          {onSelectIdea && (
+                            <button
+                              type="button"
+                              data-testid={`copilot-use-idea-btn-${idx}`}
+                              onClick={() => onSelectIdea(msg.id, idx, idea)}
+                              className={`w-full min-h-[44px] md:min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                isSelected
+                                  ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8] hover:border-white/[0.24]'
+                                  : 'bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a]'
+                              }`}
+                            >
+                              <span>{isSelected ? 'Use this idea again' : 'Use this idea'}</span>
+                              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Suggested Brief Patch Card */}
                 {msg.role === 'assistant' && msg.suggestedPatch && patchEntries.length > 0 && (
@@ -336,7 +416,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                         </div>
                       </div>
                       {msg.applied && !msg.undone ? (
-                        <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold bg-[#22c55e]/15 border border-[#22c55e]/40 text-[#22c55e] shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#34d399] shrink-0">
                           <Check className="w-3 h-3" aria-hidden="true" />
                           <span>Applied</span>
                         </span>
@@ -367,10 +447,10 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                           type="button"
                           data-testid="copilot-apply-brief-btn"
                           onClick={() => onApplyPatch(msg.id, msg.suggestedPatch!)}
-                          className="flex-1 min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                          className="flex-1 min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Apply to Brief</span>
+                          <span>Apply changes to Brief</span>
                         </button>
                       ) : (
                         <button
@@ -415,7 +495,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
             data-testid="copilot-loading-indicator"
             className="rounded-xl border border-white/[0.09] bg-[#111215] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#8a8f98]"
           >
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7c3aed] shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8b5cf6] shrink-0" />
             <span>Thinking like a director…</span>
           </div>
         )}
@@ -424,17 +504,17 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           <div
             role="alert"
             data-testid="copilot-error-banner"
-            className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-3 py-2.5 text-xs text-[#fecaca] flex items-center justify-between gap-2 flex-wrap"
+            className="rounded-xl border border-[#f43f5e]/30 bg-[#f43f5e]/12 px-3 py-2.5 text-xs text-[#fda4af] flex items-center justify-between gap-2 flex-wrap"
           >
             <div className="flex items-start gap-1.5 min-w-0 flex-1">
-              <AlertCircle className="w-3.5 h-3.5 text-[#ef4444] shrink-0 mt-0.5" />
+              <AlertCircle className="w-3.5 h-3.5 text-[#fb7185] shrink-0 mt-0.5" />
               <span className="break-words">{errorMessage}</span>
             </div>
             {onRetryLast && (
               <button
                 type="button"
                 onClick={onRetryLast}
-                className="min-h-[44px] md:min-h-[30px] px-3 rounded-lg bg-[#ef4444]/20 hover:bg-[#ef4444]/30 border border-[#ef4444]/40 text-xs font-semibold text-[#fecaca] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                className="min-h-[44px] md:min-h-[30px] px-3 rounded-lg bg-[#f43f5e]/20 hover:bg-[#f43f5e]/30 border border-[#f43f5e]/40 text-xs font-semibold text-[#fda4af] inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Retry</span>
@@ -460,15 +540,15 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           value={inputValue}
           onChange={(e) => onChangeInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask for hooks, angle flips..."
-          className="flex-1 min-w-0 min-h-[44px] max-h-[104px] px-3 py-2.5 rounded-xl bg-[#191a1f] border border-white/[0.1] focus:border-[#7c3aed] focus:outline-none text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] resize-none leading-snug disabled:opacity-60"
+          placeholder="Ask for ideas, hooks, or brief edits..."
+          className="flex-1 min-w-0 min-h-[44px] max-h-[104px] px-3 py-2.5 rounded-xl bg-[#191a1f] border border-white/[0.1] focus:border-[#8b5cf6] focus:outline-none text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] resize-none leading-snug disabled:opacity-60"
         />
         <button
           type="submit"
           aria-label="Send message to Ask AI"
           data-testid="copilot-send-btn"
           disabled={isLoading || !inputValue.trim()}
-          className="h-[44px] w-[44px] rounded-xl bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="h-[44px] w-[44px] rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {isLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />

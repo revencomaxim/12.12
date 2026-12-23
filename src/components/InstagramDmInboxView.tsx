@@ -1068,7 +1068,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
         <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4 min-w-0">
           <div className="space-y-1.5 min-w-[260px] flex-1">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                 Send to @{botHandle}
               </span>
               {status?.paired ? (
@@ -1076,7 +1076,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   data-testid="ig-dm-paired-badge"
                   className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] font-medium text-zinc-200"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D6A662]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
                   Connected · Ready for shared Reels
                   {status.igUsernameHint ? ` (@${status.igUsernameHint})` : ''}
                 </span>
@@ -1125,7 +1125,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     : 'Synthesize last 5 ready DM Reels into 2 original Flagship Shoot Concepts'
                   : 'Requires at least 2 ready DM Inbox items'
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isSynthesizingBrief ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1146,9 +1146,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
             >
               {refreshingTasteDna ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A662]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
               ) : (
-                <Wand2 className="w-3.5 h-3.5 text-[#D6A662]" />
+                <Wand2 className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
               Refresh Visual Taste DNA
             </button>
@@ -1162,9 +1162,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                 className={`${activeCode ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-100 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50`}
               >
                 {generatingCode ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A662]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
                 ) : (
-                  <Link2 className="w-3.5 h-3.5 text-[#D6A662]" />
+                  <Link2 className="w-3.5 h-3.5 text-[#38bdf8]" />
                 )}
                 {activeCode ? 'Regenerate Code' : 'Generate Code'}
               </button>
@@ -1200,7 +1200,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               title="Refresh DM Inbox"
               className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-zinc-300 transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#D6A662]' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#38bdf8]' : ''}`} />
             </button>
           </div>
         </div>
@@ -1215,7 +1215,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTasteDnaDrawer((prev) => !prev)}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-[#D6A662] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-[#38bdf8] hover:underline cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Visual Taste DNA ({tasteDnaRules.length} Distilled Creator Memory Rules · Workspace
@@ -1238,7 +1238,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     key={idx}
                     className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-200 flex items-start gap-2"
                   >
-                    <span className="font-mono text-[10px] text-[#D6A662] mt-0.5">
+                    <span className="font-mono text-[10px] text-[#38bdf8] mt-0.5">
                       0{idx + 1}
                     </span>
                     <span>{rule}</span>
@@ -1261,7 +1261,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span
                     data-testid="ig-dm-mobile-active-code"
-                    className="font-mono text-xl font-bold tracking-[0.22em] text-[#D6A662] tabular-nums"
+                    className="font-mono text-xl font-bold tracking-[0.22em] text-[#38bdf8] tabular-nums"
                   >
                     {activeCode}
                   </span>
@@ -1276,7 +1276,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                 <p className="text-xs text-zinc-300">
                   Scan to open DM with{' '}
                   <span className="text-zinc-100 font-medium">@{botHandle}</span> and send{' '}
-                  <span className="font-mono font-semibold text-[#D6A662]">{activeCode}</span>.
+                  <span className="font-mono font-semibold text-[#38bdf8]">{activeCode}</span>.
                 </p>
 
                 <a
@@ -1285,7 +1285,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   rel="noopener noreferrer"
                   onClick={() => void handleCopyPairingCode(activeCode)}
                   data-testid="ig-dm-mobile-copy-open-btn"
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6A662] hover:bg-[#e0b370] text-[#0B0C0E] text-xs font-semibold transition-colors whitespace-nowrap"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold transition-colors whitespace-nowrap"
                 >
                   Copy {activeCode} &amp; Open @{botHandle} DM &rarr;
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -1298,7 +1298,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       className="inline-flex items-center gap-2 text-xs text-zinc-400"
                     >
                       <span
-                        className={`w-2 h-2 rounded-full bg-[#D6A662] ${
+                        className={`w-2 h-2 rounded-full bg-[#38bdf8] ${
                           isPollingPairing ? 'animate-pulse' : ''
                         }`}
                       />
@@ -1326,12 +1326,12 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     data-testid="ig-dm-mobile-qr-toggle"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
                   >
-                    <QrCode className="w-3.5 h-3.5 text-[#D6A662]" />
+                    <QrCode className="w-3.5 h-3.5 text-[#38bdf8]" />
                     {showMobileQr ? 'Hide QR code' : 'Show QR code'}
                   </button>
                 </div>
                 {status?.pairingStoreMode === 'ram_fallback' && (
-                  <p className="text-[11px] text-amber-300/90 leading-snug">
+                  <p className="text-[11px] text-sky-300/90 leading-snug">
                     Temporary storage mode: live webhook pairing requires shared database setup in Settings → Instagram DM Bot.
                   </p>
                 )}
@@ -1375,7 +1375,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   <div className="inline-flex items-center gap-3 bg-[#121417] border border-white/[0.1] rounded-xl px-4 py-2">
                     <span
                       data-testid="ig-dm-active-code-text"
-                      className="font-mono text-xl font-bold tracking-[0.22em] text-[#D6A662] tabular-nums"
+                      className="font-mono text-xl font-bold tracking-[0.22em] text-[#38bdf8] tabular-nums"
                     >
                       {activeCode}
                     </span>
@@ -1387,7 +1387,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     >
                       {copiedCode ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                          <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
                           Copied
                         </>
                       ) : (
@@ -1407,20 +1407,20 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-zinc-100 transition-colors whitespace-nowrap shrink-0"
                   >
                     Open @{botHandle} DM &rarr;
-                    <ExternalLink className="w-3.5 h-3.5 text-[#D6A662]" />
+                    <ExternalLink className="w-3.5 h-3.5 text-[#38bdf8]" />
                   </a>
                 </div>
 
                 <p className="hidden md:block text-xs text-zinc-300">
                   Scan to open DM with{' '}
                   <span className="text-zinc-100 font-medium">@{botHandle}</span> and send{' '}
-                  <span className="font-mono font-semibold text-[#D6A662]">{activeCode}</span>.
+                  <span className="font-mono font-semibold text-[#38bdf8]">{activeCode}</span>.
                 </p>
 
                 {/* 3 Ultra-Short Inline Micro-Steps */}
                 <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-zinc-300">
                   <li className="flex items-start gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-[#D6A662] tabular-nums mt-0.5">
+                    <span className="font-mono text-[11px] font-semibold text-[#38bdf8] tabular-nums mt-0.5">
                       01.
                     </span>
                     <span className="leading-snug">
@@ -1431,18 +1431,18 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-[#D6A662] tabular-nums mt-0.5">
+                    <span className="font-mono text-[11px] font-semibold text-[#38bdf8] tabular-nums mt-0.5">
                       02.
                     </span>
                     <span className="leading-snug">
                       <strong className="text-zinc-100 font-medium">
-                        Send <span className="font-mono text-[#D6A662]">{activeCode}</span>
+                        Send <span className="font-mono text-[#38bdf8]">{activeCode}</span>
                       </strong>{' '}
                       <span className="text-zinc-400">as a DM message</span>
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-[#D6A662] tabular-nums mt-0.5">
+                    <span className="font-mono text-[11px] font-semibold text-[#38bdf8] tabular-nums mt-0.5">
                       03.
                     </span>
                     <span className="leading-snug">
@@ -1461,7 +1461,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                 >
                   <div className="inline-flex items-center gap-2.5 text-zinc-300">
                     <span
-                      className={`w-2 h-2 rounded-full bg-[#D6A662] ${
+                      className={`w-2 h-2 rounded-full bg-[#38bdf8] ${
                         isPollingPairing ? 'animate-pulse' : ''
                       }`}
                     />
@@ -1486,7 +1486,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   </span>
                 </div>
                 {status?.pairingStoreMode === 'ram_fallback' && (
-                  <p className="hidden md:block text-[11px] text-amber-300/90 leading-snug">
+                  <p className="hidden md:block text-[11px] text-sky-300/90 leading-snug">
                     Temporary storage mode: live webhook pairing requires shared database setup in Settings → Instagram DM Bot.
                   </p>
                 )}
@@ -1516,7 +1516,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                 onClick={handleGeneratePairingCode}
                 disabled={generatingCode}
                 data-testid="ig-dm-onboarding-generate-code-btn"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6A662] hover:bg-[#e0b370] text-[#0B0C0E] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
               >
                 {generatingCode ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1538,11 +1538,11 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
         <button
           type="button"
           onClick={() => setWorkspaceTab('inbox')}
-          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#E89D3C]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
+          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#38bdf8]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400">
             <span>DM Reels Ready</span>
-            <Inbox className="w-3.5 h-3.5 text-[#D6A662]" aria-hidden="true" />
+            <Inbox className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-zinc-100">
             {summaryMetrics.readyDmCount}
@@ -1557,13 +1557,13 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
         <button
           type="button"
           onClick={() => setWorkspaceTab('hooks')}
-          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#E89D3C]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
+          className="text-left rounded-2xl bg-[#111419]/90 border border-white/[0.08] hover:border-[#38bdf8]/35 p-3.5 sm:p-4 space-y-1 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400">
             <span>Reusable Hooks</span>
-            <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
           </div>
-          <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F5B153]">
+          <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#7dd3fc]">
             {summaryMetrics.reusableHooksCount}
           </div>
           <p className="text-[11px] text-zinc-500">Search &amp; reuse in 1 tap</p>
@@ -1611,7 +1611,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           onClick={() => setWorkspaceTab('inbox')}
           className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-4 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             workspaceTab === 'inbox'
-              ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+              ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc]'
               : 'bg-[#111419] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
           }`}
         >
@@ -1628,7 +1628,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           onClick={() => setWorkspaceTab('hooks')}
           className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-4 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             workspaceTab === 'hooks'
-              ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+              ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc]'
               : 'bg-[#111419] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
           }`}
         >
@@ -1645,7 +1645,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           onClick={() => setWorkspaceTab('automation')}
           className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-4 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             workspaceTab === 'automation'
-              ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
+              ? 'bg-[#38bdf8]/16 border-[#38bdf8]/45 text-[#7dd3fc]'
               : 'bg-[#111419] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
           }`}
         >
@@ -1691,7 +1691,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   onChange={(e) => setDmSearchQuery(e.target.value)}
                   placeholder="Search DM Reels, hooks, or notes..."
                   data-testid="ig-dm-search-input"
-                  className="w-full min-h-[38px] pl-9 pr-8 rounded-xl bg-[#0B0C0E] border border-white/[0.1] focus:border-[#E89D3C] text-xs text-zinc-100 placeholder-zinc-500 outline-none"
+                  className="w-full min-h-[38px] pl-9 pr-8 rounded-xl bg-[#0B0C0E] border border-white/[0.1] focus:border-[#38bdf8] text-xs text-zinc-100 placeholder-zinc-500 outline-none"
                 />
                 {dmSearchQuery && (
                   <button
@@ -1722,7 +1722,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       data-testid={`ig-dm-filter-${tab.id}`}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         filter === tab.id
-                          ? 'bg-[#D6A662] text-[#0B0C0E]'
+                          ? 'bg-[#38bdf8] text-[#0B0C0E]'
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
@@ -1761,7 +1761,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     onClick={() => setDmModeFilter(m.id)}
                     className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       dmModeFilter === m.id
-                        ? 'bg-white/[0.1] border-[#D6A662]/45 text-[#F5B153]'
+                        ? 'bg-white/[0.1] border-[#38bdf8]/45 text-[#7dd3fc]'
                         : 'bg-[#0B0C0E] border-white/[0.07] text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
@@ -1780,12 +1780,12 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   >
                     {allExpanded ? (
                       <>
-                        <ChevronUp className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <ChevronUp className="w-3.5 h-3.5 text-[#38bdf8]" />
                         Collapse All
                       </>
                     ) : (
                       <>
-                        <ChevronDown className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <ChevronDown className="w-3.5 h-3.5 text-[#38bdf8]" />
                         Expand All
                       </>
                     )}
@@ -1808,7 +1808,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           {/* Inbox Feed */}
           {loading ? (
             <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-12 flex flex-col items-center justify-center text-center gap-3">
-              <Loader2 className="w-6 h-6 animate-spin text-[#D6A662]" />
+              <Loader2 className="w-6 h-6 animate-spin text-[#38bdf8]" />
               <p className="text-xs text-zinc-400">Loading your Instagram DM Inbox…</p>
             </div>
           ) : visibleDmItems.length === 0 ? (
@@ -1816,7 +1816,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               data-testid="ig-dm-empty-state"
               className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-8 sm:p-10 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-3.5"
             >
-              <div className="w-11 h-11 rounded-2xl bg-[#E89D3C]/12 border border-[#E89D3C]/30 flex items-center justify-center text-[#D6A662]">
+              <div className="w-11 h-11 rounded-2xl bg-[#38bdf8]/12 border border-[#38bdf8]/30 flex items-center justify-center text-[#38bdf8]">
                 <Inbox className="w-5 h-5" />
               </div>
               <h3 className="text-base font-semibold text-zinc-100">
@@ -1837,7 +1837,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       setDmSearchQuery('');
                       setDmModeFilter('all');
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold cursor-pointer"
                   >
                     Reset Filters
                   </button>
@@ -1846,7 +1846,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setWorkspaceTab('hooks')}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                       Browse Saved Hooks ({summaryMetrics.reusableHooksCount})
@@ -1856,7 +1856,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       onClick={() => setWorkspaceTab('automation')}
                       className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-100 text-xs font-semibold cursor-pointer"
                     >
-                      <Zap className="w-3.5 h-3.5 text-[#D6A662]" aria-hidden="true" />
+                      <Zap className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                       Growth Commands
                     </button>
                   </>
@@ -1921,10 +1921,10 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                         onClick={() => handleToggleSelectItem(item.id)}
                         data-testid={`ig-dm-select-item-${item.id}`}
                         title="Select for Cross-Reel Shoot Brief synthesis"
-                        className="inline-flex items-center justify-center text-zinc-400 hover:text-[#F59E0B] transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center justify-center text-zinc-400 hover:text-[#38bdf8] transition-colors cursor-pointer shrink-0"
                       >
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-[#F59E0B]" />
+                          <CheckSquare className="w-4 h-4 text-[#38bdf8]" />
                         ) : (
                           <Square className="w-4 h-4" />
                         )}
@@ -1954,7 +1954,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
                         />
                       ) : isRefreshingThumb ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-[#F59E0B]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
                       ) : (
                         <Film className="w-5 h-5 text-zinc-600" />
                       )}
@@ -1986,7 +1986,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
 
                       <div className="flex items-center gap-2 flex-wrap">
                         {item.status === 'ready' ? (
-                          <span className="px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-semibold text-[#F59E0B]">
+                          <span className="px-2 py-0.5 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[11px] font-semibold text-[#38bdf8]">
                             {item.command_mode === 'hook'
                               ? '5 Hooks + Template Ready'
                               : item.command_mode === 'board'
@@ -1995,7 +1995,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           </span>
                         ) : item.status === 'processing' ? (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-300">
-                            <Loader2 className="w-3 h-3 animate-spin text-[#F59E0B]" />
+                            <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" />
                             Analyzing Reel…
                           </span>
                         ) : (
@@ -2027,7 +2027,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-[#F59E0B] transition-colors"
+                            className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-[#38bdf8] transition-colors"
                           >
                             Source Reel
                             <ExternalLink className="w-3 h-3" />
@@ -2046,10 +2046,10 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                         disabled={isRefreshingThumb}
                         title="Refresh real Reel cover thumbnail"
                         data-testid={`ig-dm-refresh-thumb-${item.id}`}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-400 hover:text-[#F59E0B] transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-400 hover:text-[#38bdf8] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw
-                          className={`w-3.5 h-3.5 ${isRefreshingThumb ? 'animate-spin text-[#F59E0B]' : ''}`}
+                          className={`w-3.5 h-3.5 ${isRefreshingThumb ? 'animate-spin text-[#38bdf8]' : ''}`}
                         />
                       </button>
                     )}
@@ -2094,7 +2094,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       data-testid={`ig-dm-toggle-expand-${item.id}`}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                         isExpanded
-                          ? 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                          ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#38bdf8]'
                           : 'bg-white/[0.05] hover:bg-white/[0.09] border-white/[0.10] text-zinc-100'
                       }`}
                     >
@@ -2122,7 +2122,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           type="button"
                           onClick={() => onOpenAutoCreatedBoard(autoBoard)}
                           data-testid={`ig-dm-open-auto-board-${item.id}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer"
                         >
                           <Layers className="w-3.5 h-3.5" />
                           Open 3-Zone Strategy Board
@@ -2133,7 +2133,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     {/* Optional Sender Note */}
                     {item.sender_note && (
                       <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl px-4 py-3 flex items-start gap-3">
-                        <MessageSquare className="w-4 h-4 text-[#D6A662] shrink-0 mt-0.5" />
+                        <MessageSquare className="w-4 h-4 text-[#38bdf8] shrink-0 mt-0.5" />
                         <div className="space-y-0.5">
                           <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                             Your DM Note ({cmdBadge})
@@ -2156,7 +2156,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                           <div className="space-y-2 flex-1">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D6A662]">
+                              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#38bdf8]">
                                 Why This Reel Worked
                               </span>
                               <span className="text-[11px] text-zinc-400">
@@ -2226,7 +2226,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                           Extracted Structural Hook Pattern
                         </span>
                         <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] text-zinc-300">
@@ -2254,12 +2254,12 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     >
                       {isPatternSaved ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                          <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
                           Saved to Hook Bank
                         </>
                       ) : (
                         <>
-                          <Bookmark className="w-3.5 h-3.5 text-[#D6A662]" />
+                          <Bookmark className="w-3.5 h-3.5 text-[#38bdf8]" />
                           Save Pattern to Hook Bank
                         </>
                       )}
@@ -2273,7 +2273,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     data-testid={`ig-dm-adapted-hooks-list-${item.id}`}
                     className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-2.5"
                   >
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                       5 Brand-Adapted Hooks (Mode: Hook)
                     </div>
                     <div className="space-y-2">
@@ -2287,7 +2287,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                             className="bg-[#121417] border border-white/[0.06] rounded-lg px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                           >
                             <div className="text-xs text-zinc-100 leading-relaxed min-w-0">
-                              <span className="font-mono text-[#D6A662] mr-2">0{hIdx + 1}</span>
+                              <span className="font-mono text-[#38bdf8] mr-2">0{hIdx + 1}</span>
                               {hookLine}
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -2297,7 +2297,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                                 aria-label={isPinned ? 'Unpin hook' : 'Pin hook'}
                                 className={`inline-flex items-center justify-center w-7 h-7 rounded-md border cursor-pointer ${
                                   isPinned
-                                    ? 'bg-[#E89D3C]/20 border-[#E89D3C]/50 text-[#F5B153]'
+                                    ? 'bg-[#38bdf8]/20 border-[#38bdf8]/50 text-[#7dd3fc]'
                                     : 'bg-white/[0.03] border-white/[0.08] text-zinc-400 hover:text-white'
                                 }`}
                               >
@@ -2340,7 +2340,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     data-testid={`ig-dm-lighting-breakdown-${item.id}`}
                     className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-3"
                   >
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                       Lighting, Look &amp; Solo Gear Replication Breakdown
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -2374,7 +2374,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       </div>
                     </div>
                     <div className="bg-[#090C11] border border-white/[0.08] rounded-xl p-3 text-xs">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                         Solo Replication Cues (Adapted to Your Saved Gear)
                       </div>
                       <div className="text-zinc-100 mt-1">
@@ -2402,7 +2402,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                               <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
                                 Concept 0{idx + 1}
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[10px] font-medium text-[#D6A662]">
+                              <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[10px] font-medium text-[#38bdf8]">
                                 {formatMeta?.shortLabel || concept.productionFormat}
                               </span>
                             </div>
@@ -2412,7 +2412,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                             </h4>
 
                             <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3 space-y-1">
-                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                                 {concept.productionFormat === 'cinematic_visual'
                                   ? 'Visual Pattern-Interrupt Hook'
                                   : 'Opening Hook'}
@@ -2436,7 +2436,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                                   key={beat.id}
                                   className="text-[11px] text-zinc-300 bg-white/[0.02] rounded-lg px-2.5 py-1.5 border border-white/[0.04]"
                                 >
-                                  <span className="font-mono text-[#D6A662] mr-1.5">
+                                  <span className="font-mono text-[#38bdf8] mr-1.5">
                                     {beat.timing}
                                   </span>
                                   <span className="font-medium text-zinc-200 mr-1">
@@ -2462,7 +2462,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                                   })
                                 }
                                 data-testid={`ig-dm-send-to-board-${idx}`}
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer"
                               >
                                 <Send className="w-3.5 h-3.5" />
                                 Send to Board
@@ -2481,7 +2481,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                                 data-testid={`ig-dm-open-studio-${idx}`}
                                 className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer"
                               >
-                                <Film className="w-3.5 h-3.5 text-[#D6A662]" />
+                                <Film className="w-3.5 h-3.5 text-[#38bdf8]" />
                                 Open in Studio
                               </button>
                             </div>
@@ -2494,7 +2494,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                             >
                               {isSavedHook ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                                  <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
                                   Saved to Hook Bank
                                 </>
                               ) : (
@@ -2526,9 +2526,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
                     >
                       {isReplyOpen ? (
-                        <ChevronUp className="w-3.5 h-3.5 text-[#D6A662]" />
+                        <ChevronUp className="w-3.5 h-3.5 text-[#38bdf8]" />
                       ) : (
-                        <ChevronDown className="w-3.5 h-3.5 text-[#D6A662]" />
+                        <ChevronDown className="w-3.5 h-3.5 text-[#38bdf8]" />
                       )}
                       Bot DM Reply Preview ({new TextEncoder().encode(item.bot_reply_preview).length}{' '}
                       / 1000 UTF-8 bytes)
@@ -2570,7 +2570,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
             >
               <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.08]">
                 <div className="space-y-1">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                     Cross-Reel Synthesis · Weekly Shoot Brief
                   </div>
                   <h3 className="text-lg font-semibold text-zinc-100">
@@ -2613,7 +2613,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
                             Flagship Brief 0{idx + 1}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[10px] font-medium text-[#D6A662]">
+                          <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[10px] font-medium text-[#38bdf8]">
                             {formatMeta?.shortLabel || concept.productionFormat}
                           </span>
                         </div>
@@ -2641,7 +2641,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                         )}
 
                         <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3 space-y-1">
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                             Opening Hook
                           </div>
                           <p className="text-xs text-zinc-100 leading-relaxed">{concept.hook}</p>
@@ -2660,7 +2660,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                               key={beat.id}
                               className="text-[11px] text-zinc-300 bg-white/[0.02] rounded-lg px-2.5 py-1.5 border border-white/[0.04]"
                             >
-                              <span className="font-mono text-[#D6A662] mr-1.5">{beat.timing}</span>
+                              <span className="font-mono text-[#38bdf8] mr-1.5">{beat.timing}</span>
                               <span className="font-medium text-zinc-200 mr-1">{beat.label}:</span>
                               <span className="text-zinc-400">{beat.visualDirection}</span>
                             </div>
@@ -2681,7 +2681,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                             });
                           }}
                           data-testid={`ig-dm-synth-send-to-board-${idx}`}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
                           Send to Board
@@ -2701,7 +2701,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           data-testid={`ig-dm-synth-open-studio-${idx}`}
                           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer"
                         >
-                          <Film className="w-3.5 h-3.5 text-[#D6A662]" />
+                          <Film className="w-3.5 h-3.5 text-[#38bdf8]" />
                           Open in Studio
                         </button>
                       </div>

@@ -64,7 +64,7 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
         }`}
       >
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-400">
             <FileText size={14} />
             <span>Board Notes</span>
             <span className="text-[11px] font-medium text-slate-400">· Shortcut N</span>
@@ -381,7 +381,7 @@ export const AgentShortcutsModal: React.FC<AgentShortcutsModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <Keyboard size={18} className="text-amber-400" />
+            <Keyboard size={18} className="text-violet-400" />
             <div>
               <h3 className="text-sm font-bold">YouTuMax Agent Keyboard Shortcuts</h3>
               <p className="text-xs text-slate-400">Fast spatial control for canvas, chat, and side drawers</p>
@@ -405,7 +405,7 @@ export const AgentShortcutsModal: React.FC<AgentShortcutsModalProps> = ({
                 isLight ? 'border-slate-200 bg-slate-50/70' : 'border-[#1C2A33] bg-[#0F171D]/70'
               }`}
             >
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-violet-400 mb-2.5">
                 {grp.title}
               </h4>
               <div className="space-y-2">
@@ -416,7 +416,7 @@ export const AgentShortcutsModal: React.FC<AgentShortcutsModalProps> = ({
                       className={`px-2 py-0.5 rounded border font-mono text-[11px] shrink-0 ${
                         isLight
                           ? 'bg-white border-slate-300 text-slate-800'
-                          : 'bg-[#070B0E] border-[#263744] text-amber-200'
+                          : 'bg-[#070B0E] border-[#263744] text-violet-200'
                       }`}
                     >
                       {item.keys}
@@ -479,12 +479,12 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
       <div
         className={`rounded-2xl border shadow-2xl p-4 ${
           isLight
-            ? 'bg-white border-amber-300 text-slate-900'
-            : 'bg-[#0B1115] border-amber-500/45 text-slate-100'
+            ? 'bg-white border-violet-300 text-slate-900'
+            : 'bg-[#0B1115] border-violet-500/45 text-slate-100'
         }`}
       >
         <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-400 tabular-nums">
+          <div className="flex items-center gap-2 text-xs font-bold text-violet-400 tabular-nums">
             <Compass size={14} />
             <span>Interactive Agent Walkthrough · {stepIdx + 1}/{TOUR_STEPS.length}</span>
           </div>
@@ -498,7 +498,7 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
           </button>
         </div>
         <h4 className="text-sm font-bold flex items-center gap-1.5">
-          <Sparkles size={14} className="text-amber-400 shrink-0" />
+          <Sparkles size={14} className="text-violet-400 shrink-0" />
           {current.title}
         </h4>
         <p className={`text-xs leading-relaxed mt-1.5 ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
@@ -510,7 +510,7 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
               <span
                 key={i}
                 className={`h-1.5 rounded-full transition-all ${
-                  i === stepIdx ? 'w-5 bg-amber-400' : 'w-1.5 bg-slate-600'
+                  i === stepIdx ? 'w-5 bg-violet-400' : 'w-1.5 bg-slate-600'
                 }`}
               />
             ))}
@@ -536,7 +536,7 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
                   setStepIdx((s) => s + 1);
                 }
               }}
-              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors"
+              className="px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold transition-colors"
             >
               {isLast ? 'Finish Tour' : 'Next Tip'}
             </button>

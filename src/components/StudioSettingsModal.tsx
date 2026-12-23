@@ -587,7 +587,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       >
         <div className="px-5 py-4 border-b border-[#1A2830] flex items-center justify-between gap-3 bg-[#090F13]">
           <div className="flex items-center gap-2">
-            <Settings className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+            <Settings className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
             <h2 className="font-display text-xl font-bold text-[#F1F5F6]">{t('settingsTitle')}</h2>
           </div>
           <button
@@ -614,7 +614,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('general')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'general'
-                ? 'text-[#F1F5F6] border-[#F28C28]'
+                ? 'text-[#F1F5F6] border-[#38bdf8]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
             }`}
           >
@@ -629,17 +629,17 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('voice-dna')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'voice-dna'
-                ? 'text-[#F1F5F6] border-[#F28C28]'
+                ? 'text-[#F1F5F6] border-[#38bdf8]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
             }`}
           >
-            <Mic className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+            <Mic className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
             <span>Voice DNA</span>
             {voiceDna && (
               <span
                 className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
                   voiceDna.enabled
-                    ? 'bg-[#F28C28]/15 text-[#F28C28]'
+                    ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
                     : 'bg-[#1A2830] text-[#8CA0AB]'
                 }`}
               >
@@ -655,7 +655,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('ai-engine')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'ai-engine'
-                ? 'text-[#F1F5F6] border-[#F28C28]'
+                ? 'text-[#F1F5F6] border-[#38bdf8]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
             }`}
           >
@@ -679,13 +679,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('integrations')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'integrations'
-                ? 'text-[#F1F5F6] border-[#D6A662]'
+                ? 'text-[#F1F5F6] border-[#38bdf8]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#D6A662]" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
             <span>Integrations</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-[#D6A662]">
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-[#38bdf8]">
               IG DM Bot
             </span>
           </button>
@@ -818,7 +818,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         setIsTestingByok(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{isTestingByok ? 'Testing Key...' : 'Test & Save Key'}</span>
@@ -862,7 +862,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#0D161C] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
-                    <Cpu className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+                    <Cpu className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                     <span className="text-sm font-semibold text-[#F1F5F6]">
                       Advanced / Usage Diagnostics
                     </span>
@@ -922,7 +922,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         }}
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                           deepReasoningEnabled
-                            ? 'bg-[#F28C28] border-[#F28C28]'
+                            ? 'bg-[#38bdf8] border-[#38bdf8]'
                             : 'bg-[#111B21] border-[#2C404C]'
                         }`}
                       >
@@ -1017,7 +1017,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                           </div>
                           <div
                             data-testid="diag-db-cache-hits"
-                            className="text-sm font-mono font-bold tabular-nums text-[#F28C28] mt-0.5"
+                            className="text-sm font-mono font-bold tabular-nums text-[#38bdf8] mt-0.5"
                           >
                             {(routerDiagnostics?.cacheHits ?? 0).toLocaleString()}
                           </div>
@@ -1061,7 +1061,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                               data-testid="diag-active-routing-profile"
                               className={
                                 !hasSavedByok && activeRoutingProfileLabel === 'Vertex Max Power'
-                                  ? 'text-[#F28C28] font-semibold'
+                                  ? 'text-[#38bdf8] font-semibold'
                                   : 'text-[#6EE7B7] font-semibold'
                               }
                             >
@@ -1126,7 +1126,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-2">
-                              <Server className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                              <Server className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                               <span className="text-xs font-semibold text-[#F1F5F6]">
                                 Developer Mode
                               </span>
@@ -1203,7 +1203,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
                                       providerReadiness?.aiStudio.ready
                                         ? 'bg-[#34D399]/15 border-[#34D399]/40 text-[#6EE7B7]'
-                                        : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#FCD34D]'
+                                        : 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#7dd3fc]'
                                     }`}
                                   >
                                     {providerReadiness?.aiStudio.ready
@@ -1224,7 +1224,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                 onClick={() => void handleSelectServerProvider('vertex_ai')}
                                 className={`text-left rounded-lg border p-3 transition-colors cursor-pointer disabled:opacity-60 ${
                                   activeServerProvider === 'vertex_ai'
-                                    ? 'bg-[#13222A] border-[#F28C28]'
+                                    ? 'bg-[#13222A] border-[#38bdf8]'
                                     : 'bg-[#090F13] border-[#1E2E37] hover:border-[#2C404C]'
                                 }`}
                               >
@@ -1236,7 +1236,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
                                       providerReadiness?.vertexAi.ready
                                         ? 'bg-[#34D399]/15 border-[#34D399]/40 text-[#6EE7B7]'
-                                        : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#FCD34D]'
+                                        : 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#7dd3fc]'
                                     }`}
                                   >
                                     {providerReadiness?.vertexAi.ready
@@ -1257,7 +1257,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             {providerReadiness && (!providerReadiness.vertexAi.ready || providerReadiness.vertexAi.projectWarning) && (
                               <div
                                 data-testid="vertex-missing-env-checklist"
-                                className="rounded-md border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-2.5 text-[11px] text-[#FDE68A] space-y-1.5"
+                                className="rounded-md border border-[#38bdf8]/35 bg-[#38bdf8]/10 p-2.5 text-[11px] text-[#7dd3fc] space-y-1.5"
                               >
                                 <div className="flex items-center gap-1.5 font-semibold">
                                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1281,7 +1281,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   </li>
                                   {providerReadiness.vertexAi.projectConfigured &&
                                     providerReadiness.vertexAi.projectWarning && (
-                                      <li className="text-[#FCD34D]">
+                                      <li className="text-[#7dd3fc]">
                                         [NOTE] {providerReadiness.vertexAi.projectWarning} Using credentials.project_id instead.
                                       </li>
                                     )}
@@ -1314,7 +1314,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             {activeServerProvider === 'vertex_ai' && (
                               <div
                                 data-testid="vertex-power-mode-card"
-                                className="rounded-md border border-[#F28C28]/35 bg-[#090F13] px-3 py-2.5 flex items-start justify-between gap-3"
+                                className="rounded-md border border-[#38bdf8]/35 bg-[#090F13] px-3 py-2.5 flex items-start justify-between gap-3"
                               >
                                 <div className="space-y-0.5">
                                   <div className="text-xs font-semibold text-[#F1F5F6]">
@@ -1333,7 +1333,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   onClick={() => void handleToggleVertexPowerMode()}
                                   className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-60 ${
                                     vertexPowerMode
-                                      ? 'bg-[#F28C28] border-[#F28C28]'
+                                      ? 'bg-[#38bdf8] border-[#38bdf8]'
                                       : 'bg-[#111B21] border-[#2C404C]'
                                   }`}
                                 >
@@ -1400,13 +1400,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                       <div>{providerTestResult.error}</div>
                                       {providerTestResult.provider === 'vertex_ai' &&
                                         providerTestResult.errorCode === 403 && (
-                                          <div className="text-[10px] text-[#FDE68A]">
+                                          <div className="text-[10px] text-[#7dd3fc]">
                                             Verify GOOGLE_CLOUD_PROJECT is the lowercase GCP Project ID (not display name), Vertex AI API is enabled, billing is linked, and the service account / Cloud Run ADC has roles/aiplatform.user.
                                           </div>
                                         )}
                                       {providerTestResult.provider === 'ai_studio' &&
                                         /spending cap|spend cap/i.test(providerTestResult.error) && (
-                                          <div className="text-[10px] text-[#FDE68A]">
+                                          <div className="text-[10px] text-[#7dd3fc]">
                                             Google AI Studio monthly project spending cap reached (ai.studio/spend). Raise the cap, switch to Vertex AI, or add a personal BYOK key.
                                           </div>
                                         )}
@@ -1449,7 +1449,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     onClick={() => setLanguage(langOpt.code)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
                       language === langOpt.code
-                        ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28]'
+                        ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8]'
                         : 'bg-[#0D1418] text-[#C6D4DB] border-[#24353F] hover:border-[#2BB3C0]'
                     }`}
                   >
@@ -1469,7 +1469,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+                  <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[#F1F5F6]">
                     {t('settingsProfileTourTitle')}
                   </h3>
@@ -1480,7 +1480,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     calibrationSummary.status === 'completed'
                       ? 'text-[#2BB3C0]'
                       : calibrationSummary.status === 'skipped'
-                        ? 'text-[#F28C28]'
+                        ? 'text-[#38bdf8]'
                         : 'text-[#8CA0AB]'
                   }`}
                 >
@@ -1541,7 +1541,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       onClose();
                       onRecalibrateProfile();
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     {calibrationSummary.status === 'skipped'
@@ -1726,7 +1726,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+                  <CalendarDays className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[#F1F5F6]">
                     Series Mode (Day X of Y)
                   </h3>
@@ -1746,7 +1746,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 onClick={() => updateField('seriesModeEnabled', !settings.seriesModeEnabled)}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                   settings.seriesModeEnabled
-                    ? 'bg-[#F28C28] border-[#F28C28]'
+                    ? 'bg-[#38bdf8] border-[#38bdf8]'
                     : 'bg-[#111B21] border-[#2C404C]'
                 }`}
               >
@@ -1988,7 +1988,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             <div className="pt-1 flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                  <FileText className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                   <span className="text-xs font-semibold text-[#F1F5F6]">
                     Auto Google Docs Sync
                   </span>
@@ -2012,7 +2012,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 onClick={() => onRequestToggleAutoDocSync?.(!autoDocSyncEnabled)}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                   autoDocSyncEnabled
-                    ? 'bg-[#F28C28] border-[#F28C28]'
+                    ? 'bg-[#38bdf8] border-[#38bdf8]'
                     : 'bg-[#111B21] border-[#2C404C]'
                 }`}
               >
@@ -2109,7 +2109,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 {cloudQuotaPaused ? (
-                  <CloudOff className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />
+                  <CloudOff className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                 ) : (
                   <ShieldCheck className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
                 )}
@@ -2232,7 +2232,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             {cloudQuotaPaused && firestoreUpgradeUrl && (
               <div className="pt-2 border-t border-[#1A2830] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
                 <span className="inline-flex items-center gap-1.5">
-                  <HardDriveDownload className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+                  <HardDriveDownload className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                   Need higher daily database reads immediately?
                 </span>
                 <a
@@ -2255,7 +2255,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
           >
             Done
           </button>

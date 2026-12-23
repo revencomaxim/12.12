@@ -100,7 +100,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
               destructive
                 ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white'
-                : 'bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E]'
+                : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E]'
             }`}
           >
             {isBusy ? 'Working...' : confirmLabel}

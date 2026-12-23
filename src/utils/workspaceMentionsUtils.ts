@@ -25,7 +25,7 @@ export const WORKSPACE_MENTION_CATEGORIES: WorkspaceMentionCategoryMeta[] = [
     label: 'Scripts',
     shortLabel: 'Script',
     description: 'Tag a script by stage (Idea, Scripted, Shot, Edited, Posted)',
-    accentColor: '#F28C28',
+    accentColor: '#38bdf8',
   },
   {
     id: 'brainstorms',

@@ -583,7 +583,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
                     sceneReadiness.percentFilmed >= 100
                       ? 'bg-[#34D399]'
                       : sceneReadiness.percentFilmed > 0
-                        ? 'bg-[#E89D3C]'
+                        ? 'bg-[#38bdf8]'
                         : 'bg-[#2BB3C0]'
                   }`}
                   style={{ width: `${sceneReadiness.percentFilmed}%` }}
@@ -594,7 +594,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
               {filmedCount}/{activePlan?.shots.length || 0}
               <span className="hidden sm:inline"> filmed</span>
               {sceneReadiness.totalShots > 0 && (
-                <span className="hidden md:inline text-[#E89D3C]"> · {sceneReadiness.percentFilmed}%</span>
+                <span className="hidden md:inline text-[#38bdf8]"> · {sceneReadiness.percentFilmed}%</span>
               )}
             </span>
           </div>
@@ -633,7 +633,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveDockGroup((curr) => (curr === 'ai' ? null : 'ai'))}
-            className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded bg-[#F28C28] hover:bg-[#FFA142] px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded bg-[#38bdf8] hover:bg-[#38bdf8] px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] cursor-pointer whitespace-nowrap"
           >
             <Sparkles className="w-3 h-3" />
             <span>AI Shoot</span>

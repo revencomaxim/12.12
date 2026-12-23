@@ -45,7 +45,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
       <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div className="space-y-0.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#E89D3C]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#38bdf8]">
               <Zap className="w-3.5 h-3.5" aria-hidden="true" />
               <span>DM Forward Commands · @{botHandle}</span>
             </div>
@@ -64,7 +64,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 href={botDmUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold"
               >
                 Open @{botHandle} DM
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -76,7 +76,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 onClick={onOpenSettingsIntegrations}
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.1] text-xs font-medium text-zinc-200 cursor-pointer"
               >
-                <Settings2 className="w-3.5 h-3.5 text-[#E89D3C]" />
+                <Settings2 className="w-3.5 h-3.5 text-[#38bdf8]" />
                 <span>Connection Settings</span>
               </button>
             )}
@@ -93,7 +93,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-[#E89D3C]/15 border border-[#E89D3C]/35 text-[11px] font-mono font-semibold text-[#F5B153]">
+                    <span className="px-2 py-0.5 rounded bg-[#38bdf8]/15 border border-[#38bdf8]/35 text-[11px] font-mono font-semibold text-[#7dd3fc]">
                       {preset.command}
                     </span>
                     <span className="text-[10.5px] font-mono text-zinc-500">
@@ -183,7 +183,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                         `Copied "${tpl.triggerKeyword}" DM reply template.`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-[#E89D3C]/15 hover:bg-[#E89D3C]/25 border border-[#E89D3C]/40 text-[#F5B153] text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/40 text-[#7dd3fc] text-xs font-semibold cursor-pointer"
                   >
                     {isCopied ? (
                       <>

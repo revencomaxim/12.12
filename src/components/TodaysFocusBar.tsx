@@ -210,7 +210,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
               aria-expanded={!collapsed}
               className="inline-flex items-center gap-1.5 text-left cursor-pointer group"
             >
-              <span className="text-[11px] font-mono uppercase tracking-[0.12em] font-semibold text-[#F28C28]">
+              <span className="text-[11px] font-mono uppercase tracking-[0.12em] font-semibold text-[#38bdf8]">
                 {t('focusTitle')}
               </span>
               <span className="text-[#6D828D] group-hover:text-[#F1F5F6] transition-colors">
@@ -277,7 +277,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                 <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
                   <StickyNote
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      focus.focusNote?.isDue ? 'text-[#F28C28]' : 'text-[#2BB3C0]'
+                      focus.focusNote?.isDue ? 'text-[#38bdf8]' : 'text-[#2BB3C0]'
                     }`}
                     aria-hidden="true"
                   />
@@ -298,7 +298,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   <button
                     type="button"
                     onClick={() => onSendNoteToBrainstorm(focus.focusNote!.note)}
-                    className="px-2 py-1.5 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded transition-colors cursor-pointer whitespace-nowrap"
+                    className="px-2 py-1.5 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Brainstorm
                   </button>
@@ -330,7 +330,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
             <div className="bg-[#0D1418] border border-[#1C2A32] rounded-md px-3 py-2.5 flex items-center justify-between gap-2.5 min-w-0">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                  <Clapperboard className="w-3.5 h-3.5 shrink-0 text-[#F28C28]" aria-hidden="true" />
+                  <Clapperboard className="w-3.5 h-3.5 shrink-0 text-[#38bdf8]" aria-hidden="true" />
                   <span>
                     {focus.nextScriptToFilm
                       ? `${focus.nextScriptToFilm.reason} · ${getStageMeta(focus.nextScriptToFilm.stage).shortLabel}`
@@ -457,7 +457,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                       }}
                       className={`px-2.5 py-1 text-xs rounded border transition-colors cursor-pointer whitespace-nowrap ${
                         selected
-                          ? 'bg-[#122028] text-[#F1F5F6] border-[#F28C28] font-medium'
+                          ? 'bg-[#122028] text-[#F1F5F6] border-[#38bdf8] font-medium'
                           : 'bg-[#090F13] text-[#8CA0AB] border-[#1E2E37] hover:border-[#2C404C]'
                       }`}
                     >
@@ -483,7 +483,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsRunning((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {isRunning ? (
                     <>
@@ -522,7 +522,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
             {/* Quiet Progress Line */}
             <div className="h-1 w-full bg-[#070B0E] rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#F28C28] to-[#2BB3C0] transition-all duration-500"
+                className="h-full bg-gradient-to-r from-[#38bdf8] to-[#2BB3C0] transition-all duration-500"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>

@@ -43,7 +43,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     shortLabel: 'Cinematic B-Roll',
     description: 'Visual-first sequences, moody shots, transitions, and aesthetic montages',
     queryModifiers: ['color grading', 'speed ramp', 'shot on iphone', 'behind the lens', 'moody edit'],
-    badgeClass: 'border-amber-400/35 bg-amber-500/12 text-amber-200',
+    badgeClass: 'border-sky-400/35 bg-sky-500/12 text-sky-200',
   },
   {
     id: 'voiceover_broll',
@@ -83,7 +83,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     shortLabel: 'Split-Screen / Vs',
     description: 'Side-by-side comparisons, green-screen reactions, and X vs Y breakdowns',
     queryModifiers: ['expectation vs reality', 'beginner vs pro', 'cheap vs expensive', 'before vs now', 'you vs them'],
-    badgeClass: 'border-orange-400/35 bg-orange-500/12 text-orange-200',
+    badgeClass: 'border-sky-400/35 bg-sky-500/12 text-sky-200',
   },
   {
     id: 'street_interview',
@@ -115,7 +115,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     shortLabel: 'Before & After',
     description: 'Dramatic makeovers, raw-to-final edits, and measurable transformations',
     queryModifiers: ['before and after', 'raw vs edited', 'transformation', 'glow up', 'room makeover'],
-    badgeClass: 'border-yellow-400/35 bg-yellow-500/12 text-yellow-200',
+    badgeClass: 'border-sky-400/35 bg-sky-500/12 text-sky-200',
   },
 ] as const;
 

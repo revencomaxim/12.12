@@ -648,8 +648,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/[0.08] flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />
+              <div className="w-8 h-8 rounded-full bg-sky-500/15 border border-sky-500/35 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -688,7 +688,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   onClose();
                   onOpenInBrainstorm();
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#F59E0B] hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#38bdf8] hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Open in Brainstorm</span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -730,7 +730,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 }}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   activeTab === 'daily'
-                    ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-sm'
+                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold shadow-sm'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
               >
@@ -754,7 +754,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 }}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   activeTab === 'repurpose'
-                    ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-sm'
+                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold shadow-sm'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
               >
@@ -790,7 +790,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     }
                   }}
                   placeholder="What are you sharing today? (leave blank for an instant DNA-grounded arc)"
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#F59E0B]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none transition-colors"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#38bdf8]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none transition-colors"
                 />
               </div>
 
@@ -811,7 +811,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                         onClick={() => setSelectedAngleId(angle.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                           active
-                            ? 'bg-amber-500/15 border-[#F59E0B]/60 text-[#FDE68A]'
+                            ? 'bg-sky-500/15 border-[#38bdf8]/60 text-[#7dd3fc]'
                             : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1]'
                         }`}
                       >
@@ -821,7 +821,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   })}
                 </div>
                 {activeAngleMeta.usesSavedCta && savedCtas.length > 0 && (
-                  <p className="text-[11px] text-[#F59E0B]/90">
+                  <p className="text-[11px] text-[#38bdf8]/90">
                     Pulling from your Creator DNA CTA: {savedCtas[0]}
                   </p>
                 )}
@@ -866,7 +866,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     value={pastedText}
                     onChange={(e) => setPastedText(e.target.value)}
                     placeholder="Paste any script excerpt, transcript, or raw idea to turn into tap-through Stories..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#F59E0B]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none resize-y transition-colors"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#38bdf8]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none resize-y transition-colors"
                   />
                 </div>
               ) : selectedSource ? (
@@ -902,7 +902,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                         onClick={() => setSelectedPurposeId(purpose.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                           active
-                            ? 'bg-amber-500/15 border-[#F59E0B]/60 text-[#FDE68A]'
+                            ? 'bg-sky-500/15 border-[#38bdf8]/60 text-[#7dd3fc]'
                             : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1]'
                         }`}
                       >
@@ -965,7 +965,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                         onClick={() => setFrameCount(opt.value)}
                         className={`h-8 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                           active
-                            ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
+                            ? 'bg-sky-500/20 text-[#7dd3fc] border border-[#38bdf8]/50'
                             : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                         }`}
                       >
@@ -987,7 +987,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     data-testid="story-studio-include-stickers"
                     checked={includeStickers}
                     onChange={(e) => setIncludeStickers(e.target.checked)}
-                    className="accent-[#F59E0B] rounded cursor-pointer"
+                    className="accent-[#38bdf8] rounded cursor-pointer"
                   />
                   <span>Native IG stickers (1–3)</span>
                 </label>
@@ -1009,7 +1009,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                       onClick={() => setSelectedVisualMix(mix.id)}
                       className={`h-8 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap truncate ${
                         active
-                          ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
+                          ? 'bg-sky-500/20 text-[#7dd3fc] border border-[#38bdf8]/50'
                           : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                       }`}
                     >
@@ -1103,7 +1103,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                       ? 'e.g. PLAN, GUIDE, LIGHT (or leave blank to pull from Creator DNA)'
                       : 'e.g. Grab the free setup map (grounded in your Creator DNA offer)'
                   }
-                  className="w-full h-9 px-3 rounded-xl bg-[#0B0D10]/90 border border-white/[0.1] focus:border-[#F59E0B]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
+                  className="w-full h-9 px-3 rounded-xl bg-[#0B0D10]/90 border border-white/[0.1] focus:border-[#38bdf8]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
                 />
                 {savedCtas.length > 0 && (
                   <p className="mt-1 text-[11px] text-[#94A3B8] truncate">
@@ -1132,7 +1132,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     onClick={() => setFrameCount(count)}
                     className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
+                        ? 'bg-sky-500/20 text-[#7dd3fc] border border-[#38bdf8]/50'
                         : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                     }`}
                   >
@@ -1235,7 +1235,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     {sequence.pillarNiche && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#FDE68A]">{sequence.pillarNiche}</span>
+                        <span className="text-[#7dd3fc]">{sequence.pillarNiche}</span>
                       </>
                     )}
                   </div>
@@ -1290,7 +1290,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <Copy className="w-3.5 h-3.5 text-[#38bdf8]" />
                     <span>Copy All Frames</span>
                   </>
                 )}
@@ -1340,7 +1340,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               data-testid="quick-ig-regenerate"
               disabled={isGenerating || regeneratingFrameIndex !== null}
               onClick={() => void runGeneration(Date.now())}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-[#F59E0B]/40 text-xs font-semibold text-[#FDE68A] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-[#38bdf8]/40 text-xs font-semibold text-[#7dd3fc] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
               <span>Regenerate All</span>

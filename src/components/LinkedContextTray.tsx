@@ -24,13 +24,13 @@ interface LinkedContextTrayProps {
 export function renderLinkedAssetTypeIcon(type: LinkedAssetType, className = 'w-3 h-3 shrink-0') {
   switch (type) {
     case 'reel':
-      return <Film className={`${className} text-[#E89D3C]`} />;
+      return <Film className={`${className} text-[#38bdf8]`} />;
     case 'template':
       return <LayoutTemplate className={`${className} text-[#38B27A]`} />;
     case 'script':
       return <FileText className={`${className} text-[#7DD3FC]`} />;
     case 'hook':
-      return <Bookmark className={`${className} text-[#E89D3C]`} />;
+      return <Bookmark className={`${className} text-[#38bdf8]`} />;
     case 'timeline':
       return <CalendarClock className={`${className} text-[#38B27A]`} />;
     case 'board_item':
@@ -61,7 +61,7 @@ export const LinkedContextTray: React.FC<LinkedContextTrayProps> = ({ assets }) 
               key={key}
               data-testid={`linked-context-chip-${asset.type}-${asset.id}`}
               title={asset.subtitle ? `${asset.title} — ${asset.subtitle}` : asset.title}
-              className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-[6px] bg-[#123138] border border-[#1D4D57] text-[11px] text-[#F3F5F7] shrink-0 max-w-[215px] transition-colors hover:border-[#E89D3C]/60"
+              className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-[6px] bg-[#123138] border border-[#1D4D57] text-[11px] text-[#F3F5F7] shrink-0 max-w-[215px] transition-colors hover:border-[#38bdf8]/60"
             >
               {renderLinkedAssetTypeIcon(asset.type, 'w-3 h-3 shrink-0')}
               <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#8CC5CF] shrink-0">
@@ -86,7 +86,7 @@ export const LinkedContextTray: React.FC<LinkedContextTrayProps> = ({ assets }) 
         type="button"
         data-testid="linked-context-clear-btn"
         onClick={() => clearLinkedAssets()}
-        className="text-[10.5px] font-mono text-[#8D99A6] hover:text-[#E89D3C] px-1.5 py-0.5 rounded hover:bg-[#13181E] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+        className="text-[10.5px] font-mono text-[#8D99A6] hover:text-[#38bdf8] px-1.5 py-0.5 rounded hover:bg-[#13181E] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
       >
         Clear
       </button>

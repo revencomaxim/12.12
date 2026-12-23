@@ -14,10 +14,10 @@ interface StoryboardTimelineBarProps {
 }
 
 const CUE_TYPE_OPTIONS: Array<{ id: TimelineCueType; label: string; color: string }> = [
-  { id: 'shot', label: 'Shot', color: '#F28C28' },
+  { id: 'shot', label: 'Shot', color: '#38bdf8' },
   { id: 'text', label: 'Text', color: '#2BB3C0' },
   { id: 'broll', label: 'B-Roll', color: '#34D399' },
-  { id: 'lighting', label: 'Lighting', color: '#FBBF24' },
+  { id: 'lighting', label: 'Lighting', color: '#7dd3fc' },
   { id: 'audio', label: 'Audio/SFX', color: '#A78BFA' },
 ];
 
@@ -111,7 +111,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
           <button
             type="button"
             onClick={() => setIsPlaying((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
           >
             {isPlaying ? (
               <>
@@ -174,7 +174,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
             </div>
           )}
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
               Live @ {formatSecondsCompact(currentSecond)}
             </div>
             <div className="text-xs font-semibold text-[#F1F5F6] line-clamp-2">
@@ -184,7 +184,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
               {activeCues[0]?.actionNote || activeFrame?.visualCue || 'Scrub ruler to inspect cues'}
             </div>
             {(activeCues[0]?.onScreenText || activeFrame?.onScreenText) && (
-              <div className="text-[10px] font-mono text-[#F28C28] truncate">
+              <div className="text-[10px] font-mono text-[#38bdf8] truncate">
                 TXT: {activeCues[0]?.onScreenText || activeFrame?.onScreenText}
               </div>
             )}
@@ -263,15 +263,15 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
                     style={{
                       left: `${leftPct}%`,
                       width: `${Math.min(100 - leftPct, widthPct)}%`,
-                      borderLeftColor: cue.color || '#F28C28',
+                      borderLeftColor: cue.color || '#38bdf8',
                     }}
                     className={`absolute top-0 h-8 px-1.5 rounded-xs border border-l-2 text-left truncate text-[10px] transition-colors cursor-pointer ${
                       isSel
-                        ? 'bg-[#221810] border-[#F28C28] text-[#F1F5F6] font-semibold'
-                        : 'bg-[#0B1217] border-[#1E2E37] text-[#C6D4DB] hover:border-[#F28C28]/70'
+                        ? 'bg-[#221810] border-[#38bdf8] text-[#F1F5F6] font-semibold'
+                        : 'bg-[#0B1217] border-[#1E2E37] text-[#C6D4DB] hover:border-[#38bdf8]/70'
                     }`}
                   >
-                    <span className="font-mono uppercase text-[9px] text-[#F28C28] mr-1">
+                    <span className="font-mono uppercase text-[9px] text-[#38bdf8] mr-1">
                       {cue.cueType}
                     </span>
                     {cue.title}
@@ -284,9 +284,9 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
             <div
               aria-hidden="true"
               style={{ left: `${playheadPercent}%` }}
-              className="absolute top-0 bottom-0 w-0.5 bg-[#F28C28] pointer-events-none"
+              className="absolute top-0 bottom-0 w-0.5 bg-[#38bdf8] pointer-events-none"
             >
-              <span className="block w-2.5 h-2.5 -ml-[4px] bg-[#F28C28] rotate-45" />
+              <span className="block w-2.5 h-2.5 -ml-[4px] bg-[#38bdf8] rotate-45" />
             </div>
           </div>
 
@@ -365,7 +365,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
                   value={selectedCue.onScreenText}
                   onChange={(e) => handleUpdateCue(selectedCue.id, { onScreenText: e.target.value })}
                   placeholder="OVERLAY TEXT"
-                  className="w-full px-2 py-1 text-xs font-mono text-[#F28C28] bg-[#0D1418] border border-[#24353F] rounded"
+                  className="w-full px-2 py-1 text-xs font-mono text-[#38bdf8] bg-[#0D1418] border border-[#24353F] rounded"
                 />
               </div>
               <div className="sm:col-span-1 flex justify-end">

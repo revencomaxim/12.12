@@ -395,7 +395,7 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
             {checkoutToast.tone === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
             ) : (
-              <Info className="w-4 h-4 text-amber-300 shrink-0" />
+              <Info className="w-4 h-4 text-sky-300 shrink-0" />
             )}
             <span className="min-w-0 flex-1 leading-snug">{checkoutToast.message}</span>
             <button

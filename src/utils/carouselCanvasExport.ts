@@ -792,7 +792,7 @@ function drawSlideBadges(
 
   for (const badge of badges.slice(0, 4)) {
     ctx.save();
-    const accent = badge.accentColor || '#F28C28';
+    const accent = badge.accentColor || '#38bdf8';
     const stackShift = cornerOffsets[badge.corner] || 0;
     cornerOffsets[badge.corner] = stackShift + pillH + Math.round(fontSize * 0.45);
 

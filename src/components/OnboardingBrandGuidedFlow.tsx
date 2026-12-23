@@ -580,7 +580,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30';
     }
     if (conf === 'low') {
-      return 'bg-amber-500/15 text-amber-300 border-amber-400/30';
+      return 'bg-sky-500/15 text-sky-300 border-sky-400/30';
     }
     return 'bg-cyan-500/15 text-cyan-200 border-cyan-400/30';
   }, [draftProfile?.confidence]);
@@ -596,10 +596,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="font-display text-lg font-bold tracking-tight text-white">
-              YouTu<span className="text-[#F28C28]">Max</span>
+              YouTu<span className="text-[#38bdf8]">Max</span>
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10181E] border border-[#1E2C36] text-[11px] font-mono text-[#8DA2AF]">
-              <Sparkles className="w-3 h-3 text-[#F28C28]" />
+              <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
               {isRecalibrating ? 'Brand Auto-Detect' : 'Creator Calibration'}
             </span>
           </div>
@@ -614,7 +614,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 onClick={onSwitchToDeepWizard}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10181E] border border-[#1E2C36] hover:border-[#2F4452] text-xs text-[#C5D4DD] cursor-pointer"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#F28C28]" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#38bdf8]" />
                 Deep 7-Step Wizard
               </button>
             )}
@@ -659,7 +659,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   item.done
                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                     : item.active
-                      ? 'bg-[#172129] border-[#F28C28]/60 text-white'
+                      ? 'bg-[#172129] border-[#38bdf8]/60 text-white'
                       : 'bg-[#0C1217] border-[#1A252D] text-[#6B808E]'
                 }`}
               >
@@ -681,7 +681,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         {step === 'connect' && (
           <div className="space-y-6" data-testid="onboarding-step-connect">
             <div className="space-y-2.5 max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                 60-Second Creator Setup
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
@@ -719,7 +719,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         : 'English'
                     }
                     onChange={(e) => setContentOutputLanguage(e.target.value)}
-                    className="min-h-[44px] bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-base sm:text-xs text-white outline-none"
+                    className="min-h-[44px] bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white outline-none"
                   >
                     {LANGUAGE_OPTIONS.map((lang) => (
                       <option key={lang} value={lang}>
@@ -746,7 +746,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       }}
                       className={`min-h-[44px] px-3 py-2 rounded-xl border text-left text-xs font-medium transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-[#1D160B] border-[#F28C28] text-white'
+                          ? 'bg-[#1D160B] border-[#38bdf8] text-white'
                           : 'bg-[#080D11] border-[#1F2E38] text-[#B8C7D1] hover:border-[#354B59] hover:text-white'
                       }`}
                     >
@@ -787,7 +787,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         }
                         className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                           selected
-                            ? 'bg-[#1D160B] border-[#F28C28] text-white'
+                            ? 'bg-[#1D160B] border-[#38bdf8] text-white'
                             : 'bg-[#080D11] border-[#1F2E38] text-[#B8C7D1] hover:border-[#354B59] hover:text-white'
                         }`}
                       >
@@ -816,7 +816,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={gearFormat}
                     onChange={(e) => setGearFormat(e.target.value)}
                     placeholder="e.g. iPhone + clip-on mic, Sony FX3"
-                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
+                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
                   />
                 </div>
                 <div className="space-y-1">
@@ -832,7 +832,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={voiceAndTone}
                     onChange={(e) => setVoiceAndTone(e.target.value)}
                     placeholder="e.g. Direct, calm, zero fluff"
-                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
+                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
                   />
                 </div>
               </div>
@@ -851,7 +851,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       {chosenFormatLabel ? (
                         <>
                           {' '}
-                          · <strong className="text-[#F59E0B]">{chosenFormatLabel}</strong>
+                          · <strong className="text-[#38bdf8]">{chosenFormatLabel}</strong>
                         </>
                       ) : null}{' '}
                       ({contentOutputLanguage}) so you can adapt your first viral outlier immediately.
@@ -864,7 +864,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         clearLandingPlanSeed();
                         void handleConfirmAndLaunch({ quickStartPreset: chosenPreset });
                       }}
-                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
                     >
                       {isConfirming ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -922,11 +922,11 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         onClick={() => setPlatform(opt.id)}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#17232B] border-[#F28C28] text-white'
+                            ? 'bg-[#17232B] border-[#38bdf8] text-white'
                             : 'bg-[#090F13] border-[#1F2E38] text-[#8DA2AF] hover:border-[#2F4452] hover:text-white'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5 text-[#F28C28]" />
+                        <Icon className="w-3.5 h-3.5 text-[#38bdf8]" />
                         <span>{opt.label}</span>
                       </button>
                     );
@@ -967,7 +967,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                           : 'https://yourbrand.com'
                   }
                   disabled={isAnalyzing}
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-4 py-3 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
+                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-4 py-3 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
                 />
               </div>
 
@@ -987,7 +987,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   onChange={(e) => setOptionalContext(e.target.value)}
                   placeholder="e.g. I share simple high-protein recipes and weekly meal-prep guides"
                   disabled={isAnalyzing}
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
+                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
                 />
               </div>
 
@@ -995,9 +995,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               {isAnalyzing && (
                 <div
                   data-testid="onboarding-analyzing-progress"
-                  className="rounded-xl bg-[#091015] border border-[#F28C28]/40 px-4 py-3.5 flex items-center gap-3"
+                  className="rounded-xl bg-[#091015] border border-[#38bdf8]/40 px-4 py-3.5 flex items-center gap-3"
                 >
-                  <Loader2 className="w-4 h-4 text-[#F28C28] animate-spin shrink-0" />
+                  <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin shrink-0" />
                   <div className="space-y-0.5">
                     <p className="text-xs font-semibold text-white">
                       {ANALYZE_PROGRESS_STAGES[analyzeStageIndex]}
@@ -1023,7 +1023,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   type="submit"
                   data-testid="onboarding-analyze-brand-btn"
                   disabled={isAnalyzing}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isAnalyzing ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1055,7 +1055,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
           <div className="space-y-6" data-testid="onboarding-step-review">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                   Step 2 · Review AI Findings
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -1112,7 +1112,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     Primary Niche &amp; Secondary Niches
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F28C28]/15 border border-[#F28C28]/50 text-xs font-semibold text-[#F8B26A]">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/50 text-xs font-semibold text-[#7dd3fc]">
                       {draftProfile.primaryNiche}
                     </span>
                     {draftProfile.secondaryNiches.slice(0, 3).map((sec) => (
@@ -1164,7 +1164,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               {/* Top Spotted Winners (up to 3 grounded real posts) */}
               {draftProfile.topWinnerHighlights.length > 0 && (
                 <div className="pt-4 border-t border-[#18252E] space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                     <Trophy className="w-3.5 h-3.5" />
                     <span>Top Spotted Winners From Your Account</span>
                   </div>
@@ -1211,7 +1211,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 type="button"
                 data-testid="onboarding-confirm-accurate-btn"
                 onClick={() => setShowOptionalDetails(true)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Yes, this is accurate</span>
@@ -1226,7 +1226,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 }}
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#10181E] hover:bg-[#17232B] border border-[#243642] text-sm font-medium text-[#E5EDF2] transition-colors cursor-pointer"
               >
-                <Edit3 className="w-4 h-4 text-[#F28C28]" />
+                <Edit3 className="w-4 h-4 text-[#38bdf8]" />
                 <span>Not quite — edit manually</span>
               </button>
             </div>
@@ -1235,7 +1235,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
             {showOptionalDetails && (
               <div
                 data-testid="onboarding-optional-details-panel"
-                className="bg-[#0B1217] border border-[#F28C28]/40 rounded-2xl p-5 sm:p-6 space-y-5"
+                className="bg-[#0B1217] border border-[#38bdf8]/40 rounded-2xl p-5 sm:p-6 space-y-5"
               >
                 <div className="space-y-1">
                   <h3 className="text-base font-semibold text-white">
@@ -1260,7 +1260,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       value={extraOfferAddon}
                       onChange={(e) => setExtraOfferAddon(e.target.value)}
                       placeholder="e.g. Digital guide, coaching program, SaaS, or brand sponsorships"
-                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
                     />
                   </div>
 
@@ -1277,7 +1277,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       value={gearFormat}
                       onChange={(e) => setGearFormat(e.target.value)}
                       placeholder="e.g. Phone camera + clip-on mic, or mirrorless camera + desk light"
-                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
                     />
                   </div>
 
@@ -1294,7 +1294,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       value={tabooWordsText}
                       onChange={(e) => setTabooWordsText(e.target.value)}
                       placeholder="e.g. game-changer, unlock, crush it, hustle"
-                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
                     />
                   </div>
 
@@ -1328,7 +1328,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                             ? 'Max 3 secondary niches reached'
                             : 'Add a secondary niche...'
                         }
-                        className="flex-1 bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
+                        className="flex-1 bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
                       />
                       <button
                         type="button"
@@ -1376,7 +1376,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={extraNotes}
                     onChange={(e) => setExtraNotes(e.target.value)}
                     placeholder="e.g. Keep hooks under 6 words, never use clickbait countdowns, always ground tips in studio examples"
-                    className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#F28C28] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                    className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
                   />
                 </div>
 
@@ -1395,7 +1395,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     data-testid="onboarding-save-details-launch-btn"
                     disabled={isConfirming}
                     onClick={() => void handleConfirmAndLaunch({ useDraftAsIs: false })}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     {isConfirming ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1413,7 +1413,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#10181E] hover:bg-[#17232B] border border-[#243642] text-sm font-medium text-white transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     <span>Launch Workspace &amp; Train AI</span>
-                    <ArrowRight className="w-4 h-4 text-[#F28C28]" />
+                    <ArrowRight className="w-4 h-4 text-[#38bdf8]" />
                   </button>
                 </div>
               </div>
@@ -1428,7 +1428,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
           <div className="space-y-6" data-testid="onboarding-manual-form">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F28C28]">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                   Step 2 · Customize Your Creator DNA
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -1463,7 +1463,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
             {insufficientDataBanner && (
               <div
                 data-testid="onboarding-insufficient-data-banner"
-                className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-4 py-3 text-xs text-amber-200 leading-relaxed"
+                className="rounded-xl bg-sky-500/10 border border-sky-400/35 px-4 py-3 text-xs text-sky-200 leading-relaxed"
               >
                 {insufficientDataBanner}
               </div>
@@ -1482,7 +1482,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   htmlFor="manual-primary-niche"
                   className="block text-xs font-semibold text-white"
                 >
-                  Primary Niche <span className="text-[#F28C28]">*</span>
+                  Primary Niche <span className="text-[#38bdf8]">*</span>
                 </label>
                 <input
                   id="manual-primary-niche"
@@ -1495,7 +1495,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     setErrorMessage('');
                   }}
                   placeholder="e.g. Cinematic Filmmaking, Strength Training, SaaS Growth"
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                 />
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {QUICK_NICHE_SUGGESTIONS.map((s) => (
@@ -1508,7 +1508,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       }}
                       className={`px-2.5 py-1 rounded-full border text-[11px] transition-colors cursor-pointer ${
                         primaryNiche.toLowerCase() === s.toLowerCase()
-                          ? 'bg-[#F28C28]/15 border-[#F28C28] text-[#F8B26A]'
+                          ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-[#7dd3fc]'
                           : 'bg-[#090F13] border-[#1D2B34] text-[#8DA2AF] hover:border-[#2F4452] hover:text-white'
                       }`}
                     >
@@ -1551,7 +1551,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                           ? 'Maximum 3 reached'
                           : 'e.g. Quick Tips, Behind the Scenes'
                       }
-                      className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
+                      className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
                     />
                     <button
                       type="button"
@@ -1603,7 +1603,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         onClick={() => setNicheAllocationMode(m.id)}
                         className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
                           nicheAllocationMode === m.id
-                            ? 'bg-[#17232B] border-[#F28C28] text-white'
+                            ? 'bg-[#17232B] border-[#38bdf8] text-white'
                             : 'bg-[#080D11] border-[#22323D] text-[#8DA2AF] hover:border-[#2F4452]'
                         }`}
                       >
@@ -1631,7 +1631,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={brandSummary}
                     onChange={(e) => setBrandSummary(e.target.value)}
                     placeholder="e.g. Strength coach helping busy professionals stay consistent in 20 minutes"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                   />
                 </div>
 
@@ -1649,7 +1649,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={businessModelAndOffer}
                     onChange={(e) => setBusinessModelAndOffer(e.target.value)}
                     placeholder="e.g. 1-on-1 coaching, SaaS founder, or Building personal audience"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                   />
                 </div>
               </div>
@@ -1670,7 +1670,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={targetAudience}
                     onChange={(e) => setTargetAudience(e.target.value)}
                     placeholder="e.g. Busy founders, everyday athletes, or first-time home cooks"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                   />
                 </div>
 
@@ -1690,7 +1690,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         : 'English'
                     }
                     onChange={(e) => setContentOutputLanguage(e.target.value)}
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
                   >
                     {LANGUAGE_OPTIONS.map((lang) => (
                       <option key={lang} value={lang}>
@@ -1720,7 +1720,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         onClick={() => setCreatorPersona(opt.id)}
                         className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#F28C28]/15 border-[#F28C28]/60 text-[#FDE3C2]'
+                            ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 text-[#7dd3fc]'
                             : 'bg-[#080D11] border-[#24343E] text-[#9EB2BE] hover:text-white'
                         }`}
                       >
@@ -1749,7 +1749,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={voiceAndTone}
                     onChange={(e) => setVoiceAndTone(e.target.value)}
                     placeholder="e.g. Direct, calm, proof-driven"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
                   />
                 </div>
 
@@ -1766,7 +1766,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={gearFormat}
                     onChange={(e) => setGearFormat(e.target.value)}
                     placeholder="e.g. Phone + clip-on mic, or mirrorless camera + window light"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
                   />
                 </div>
 
@@ -1783,7 +1783,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     value={tabooWordsText}
                     onChange={(e) => setTabooWordsText(e.target.value)}
                     placeholder="e.g. game-changer, hustle, secret"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
+                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
                   />
                 </div>
               </div>
@@ -1801,7 +1801,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   value={extraNotes}
                   onChange={(e) => setExtraNotes(e.target.value)}
                   placeholder="Any guardrails, signature series, or positioning rules you want the AI to follow"
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
                 />
               </div>
 
@@ -1833,16 +1833,16 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         );
                       }, 350);
                     }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#F28C28]/45 bg-[#F28C28]/12 hover:bg-[#F28C28]/20 text-[#F3F5F7] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 hover:bg-[#38bdf8]/20 text-[#F3F5F7] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4 text-[#F28C28]" />
+                    <Sparkles className="w-4 h-4 text-[#8b5cf6]" />
                     <span>Launch Starter Workspace</span>
                   </button>
                   <button
                     type="submit"
                     data-testid="onboarding-manual-save-btn"
                     disabled={isConfirming}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
                   >
                     {isConfirming ? (
                       <Loader2 className="w-4 h-4 animate-spin" />

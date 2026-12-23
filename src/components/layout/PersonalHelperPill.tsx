@@ -56,11 +56,11 @@ const CATEGORY_LABELS: Record<CalendarPlanCategory, string> = {
 };
 
 const CATEGORY_STYLES: Record<CalendarPlanCategory, string> = {
-  film: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/30',
-  edit: 'bg-sky-500/15 text-sky-300 border-sky-400/25',
-  script: 'bg-violet-500/15 text-violet-300 border-violet-400/25',
-  post: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25',
-  task: 'bg-white/[0.06] text-[#CBD5E1] border-white/[0.12]',
+  film: 'bg-[#38bdf8]/12 text-[#38bdf8] border-[#38bdf8]/30',
+  edit: 'bg-[#8b5cf6]/12 text-[#a78bfa] border-[#8b5cf6]/30',
+  script: 'bg-white/[0.08] text-[#f7f8f8] border-white/[0.16]',
+  post: 'bg-[#22c55e]/12 text-[#34d399] border-[#22c55e]/30',
+  task: 'bg-white/[0.06] text-[#d0d6e0] border-white/[0.12]',
 };
 
 function formatReminderTime(iso?: string | null): string {
@@ -139,14 +139,14 @@ const PersonalHelperHeaderRow: React.FC<{
             onChange={(e) => setNameDraft(e.target.value)}
             className={`${
               mobileLayout ? 'min-h-[44px] w-36 text-base' : 'w-40 text-[13px]'
-            } rounded-lg bg-[#0B0D10] border border-[#F59E0B]/55 px-2.5 py-1 font-medium text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F59E0B]`}
+            } rounded-lg bg-[#191a1f] border border-[#38bdf8]/45 px-2.5 py-1 font-medium text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:ring-1 focus:ring-[#38bdf8]`}
           />
           <button
             type="submit"
             data-testid="helper-rename-save-btn"
             className={`inline-flex items-center justify-center ${
               mobileLayout ? 'min-h-[44px] px-3 text-xs' : 'h-7 px-2.5 text-[11px]'
-            } rounded-lg bg-[#F59E0B] text-[#0B0D10] font-semibold hover:bg-[#FBBF24] transition-colors cursor-pointer`}
+            } rounded-lg bg-[#ffffff] text-[#08090a] font-semibold hover:bg-[#e5e7eb] transition-colors cursor-pointer`}
           >
             Save
           </button>
@@ -164,8 +164,8 @@ const PersonalHelperHeaderRow: React.FC<{
       ) : (
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#F59E0B] shrink-0" />
-            <h2 className="text-[14px] font-semibold text-[#F8FAFC] truncate">
+            <span className="h-2 w-2 rounded-full bg-[#8b5cf6] shrink-0" />
+            <h2 className="text-[14px] font-semibold text-[#f7f8f8] truncate">
               {brief.helperName}
             </h2>
             <button
@@ -206,9 +206,9 @@ const PersonalHelperHeaderRow: React.FC<{
         onClick={onAsk}
         className={`inline-flex items-center gap-1.5 shrink-0 ${
           mobileLayout ? 'min-h-[44px] px-3.5' : 'px-3 py-1.5'
-        } rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-[12px] font-semibold transition-colors cursor-pointer`}
+        } rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[12px] font-semibold transition-colors cursor-pointer`}
       >
-        <Sparkles className="w-3.5 h-3.5" />
+        <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
         <span>Ask {brief.helperName}</span>
         <ArrowRight className="w-3.5 h-3.5" />
       </button>
@@ -290,7 +290,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                 Next Best Move
               </span>
               {brief.readyScriptsCount > 0 && (
-                <span className="font-mono text-[10px] text-[#FBBF24]">
+                <span className="font-mono text-[10px] text-[#38bdf8]">
                   {brief.readyScriptsCount} ready to film
                 </span>
               )}
@@ -299,13 +299,13 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
               {brief.nextBestMoves.map((move) => (
                 <div
                   key={move.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/[0.08] hover:border-[#F59E0B]/30 px-3.5 py-2.5 transition-colors"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/[0.09] hover:border-white/[0.18] px-3.5 py-2.5 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12.5px] font-medium text-[#F8FAFC] truncate">
+                    <div className="text-[12.5px] font-medium text-[#f7f8f8] truncate">
                       {stripMarkdownForPreview(move.title)}
                     </div>
-                    <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">
+                    <div className="text-[11px] text-[#8a8f98] truncate mt-0.5">
                       {stripMarkdownForPreview(move.detail)}
                     </div>
                   </div>
@@ -317,7 +317,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                     }}
                     className={`shrink-0 inline-flex items-center gap-1 ${
                       mobileLayout ? 'min-h-[40px] px-3' : 'px-2.5 py-1.5'
-                    } rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[11px] font-semibold text-[#FBBF24] transition-colors cursor-pointer`}
+                    } rounded-lg bg-[#191a1f] hover:bg-white/[0.1] border border-white/[0.12] text-[11px] font-semibold text-[#f7f8f8] transition-colors cursor-pointer`}
                   >
                     <span>{move.ctaLabel}</span>
                   </button>
@@ -343,14 +343,14 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                 mobileLayout ? 'min-h-[36px] px-2' : ''
               } text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer`}
             >
-              <Plus className="w-3 h-3 text-[#F59E0B]" />
+              <Plus className="w-3 h-3 text-[#38bdf8]" />
               <span>Quick Note</span>
             </button>
           </div>
 
           {!hasTodayItems ? (
             <div className="rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-3 flex items-center justify-between gap-3">
-              <p className="text-[12px] text-[#94A3B8]">
+              <p className="text-[12px] text-[#8a8f98]">
                 All clear for today — no due reminders or open tasks.
               </p>
               <button
@@ -359,7 +359,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                   onDismissSurface();
                   onOpenCalendarDate(brief.todayKey);
                 }}
-                className="shrink-0 text-[11px] font-medium text-[#FBBF24] hover:text-[#FDE68A] transition-colors cursor-pointer"
+                className="shrink-0 text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] transition-colors cursor-pointer"
               >
                 Plan Today →
               </button>
@@ -391,13 +391,13 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                   <div
                     key={note.id}
                     data-testid={`helper-due-reminder-${note.id}`}
-                    className="rounded-xl bg-[#F59E0B]/[0.06] border border-[#F59E0B]/25 px-3 py-2.5 space-y-2"
+                    className="rounded-xl bg-[#f43f5e]/[0.07] border border-[#f43f5e]/25 px-3 py-2.5 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <Clock className="w-3 h-3 text-[#F59E0B] shrink-0" />
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#FBBF24]">
+                          <Clock className="w-3 h-3 text-[#fb7185] shrink-0" />
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#fb7185]">
                             Reminder · {formatReminderTime(note.remindAt)}
                           </span>
                         </div>
@@ -441,7 +441,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                           onDismissSurface();
                           onSendReminderToBrainstorm(note);
                         }}
-                        className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/30 text-[11px] font-medium text-[#FBBF24] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-[#8b5cf6]/12 hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/30 text-[11px] font-medium text-[#a78bfa] transition-colors cursor-pointer"
                       >
                         <Sparkles className="w-3 h-3" />
                         <span>Build in Brainstorm</span>
@@ -469,7 +469,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                     onDismissSurface();
                     onOpenNotes();
                   }}
-                  className="w-full text-center min-h-[40px] py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-[11.5px] font-medium text-[#FBBF24] transition-colors cursor-pointer"
+                  className="w-full text-center min-h-[40px] py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-[11.5px] font-medium text-[#38bdf8] transition-colors cursor-pointer"
                 >
                   +{extraDueCount} more due in Notes →
                 </button>
@@ -495,7 +495,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
               }}
               className="inline-flex items-center gap-1 min-h-[36px] text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
             >
-              <Calendar className="w-3 h-3 text-[#F59E0B]" />
+              <Calendar className="w-3 h-3 text-[#38bdf8]" />
               <span>Open Timeline</span>
             </button>
           </div>
@@ -552,7 +552,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                     onDismissSurface();
                     onOpenCalendarDate(brief.tomorrowKey);
                   }}
-                  className="text-[11px] font-medium text-[#94A3B8] hover:text-[#FBBF24] transition-colors cursor-pointer pl-1"
+                  className="text-[11px] font-medium text-[#8a8f98] hover:text-[#38bdf8] transition-colors cursor-pointer pl-1"
                 >
                   +{brief.tomorrowTasks.length - 4} more on tomorrow&apos;s timeline →
                 </button>
@@ -651,15 +651,15 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
         }}
         className={`inline-flex items-center gap-2 rounded-full ${
           compact ? 'h-10 px-3' : 'px-3.5 py-1.5'
-        } bg-[#111419]/80 backdrop-blur-xl border ${
-          open ? 'border-[#E89D3C]/55' : 'border-white/[0.11] hover:border-[#E89D3C]/45'
-        } shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70`}
+        } bg-[#111215]/90 backdrop-blur-xl border ${
+          open ? 'border-white/[0.22]' : 'border-white/[0.10] hover:border-white/[0.20]'
+        } transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8b5cf6]/70`}
       >
         <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
           {brief.hasUrgentPulse && (
-            <span className="absolute inline-flex h-full w-full rounded-full bg-[#E89D3C]/60 animate-ping motion-reduce:hidden" />
+            <span className="absolute inline-flex h-full w-full rounded-full bg-[#8b5cf6]/60 animate-ping motion-reduce:hidden" />
           )}
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E89D3C]" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#8b5cf6]" />
         </span>
 
         <span
@@ -698,15 +698,15 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
         {brief.badgeCount > 0 && (
           <span
             data-testid="desktop-personal-helper-badge"
-            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E89D3C]/15 border border-[#E89D3C]/35 font-mono text-[10px] font-semibold text-[#FBBF24] shrink-0"
+            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-[10px] font-semibold text-[#38bdf8] shrink-0"
           >
             {brief.badgeCount}
           </span>
         )}
 
         <ChevronDown
-          className={`w-3.5 h-3.5 text-[#94A3B8] shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[#E89D3C]' : ''
+          className={`w-3.5 h-3.5 text-[#8a8f98] shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180 text-[#f7f8f8]' : ''
           }`}
         />
       </button>
@@ -866,7 +866,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
               ? `Mark "${stripMarkdownForPreview(task.title)}" incomplete`
               : `Complete "${stripMarkdownForPreview(task.title)}"`
           }
-          className="shrink-0 text-[#94A3B8] hover:text-[#F59E0B] transition-colors cursor-pointer"
+          className="shrink-0 text-[#8a8f98] hover:text-[#22c55e] transition-colors cursor-pointer"
         >
           {task.completed ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -889,7 +889,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
               {CATEGORY_LABELS[cat]}
             </span>
             {carriedOver && (
-              <span className="px-1.5 py-0.2 rounded border border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[9.5px] font-semibold text-[#FBBF24]">
+              <span className="px-1.5 py-0.2 rounded border border-[#f43f5e]/30 bg-[#f43f5e]/12 text-[9.5px] font-semibold text-[#fb7185]">
                 Carried Over
               </span>
             )}
@@ -901,7 +901,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
         <button
           type="button"
           onClick={onMoveToToday}
-          className="shrink-0 px-2 py-1 rounded-md bg-white/[0.05] hover:bg-[#F59E0B]/15 border border-white/[0.09] hover:border-[#F59E0B]/35 text-[10.5px] font-medium text-[#CBD5E1] hover:text-[#FBBF24] transition-colors cursor-pointer"
+          className="shrink-0 px-2 py-1 rounded-md bg-[#191a1f] hover:bg-white/[0.1] border border-white/[0.10] hover:border-white/[0.22] text-[10.5px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
         >
           Move to Today
         </button>

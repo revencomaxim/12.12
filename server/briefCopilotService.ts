@@ -2,8 +2,8 @@
  * Brief Co-Pilot service (`POST /api/scripts/brief-copilot`).
  *
  * Powers the interactive, zero-credit "Ask AI" Co-Pilot inside ScriptBriefInterviewModal
- * so creators adapting any VideoRadar Reel can brainstorm raw hooks, flip angles to their
- * own story, and apply structured suggestions directly into brief fields (with instant Undo)
+ * so creators adapting any VideoRadar Reel can brainstorm niche-authentic ideas, raw hooks,
+ * and brief edits — applying 1-click Idea Cards or structured Brief Patches (with instant Undo)
  * BEFORE spending generation credits on the full script.
  *
  * Node 22 native ESM rule: explicit `.ts` extensions on every relative runtime import.
@@ -14,6 +14,23 @@ import {
   FAST_STRUCTURED_LITE_MODEL,
   executeRoutedGenerateContent,
 } from '../src/services/aiRouter.ts';
+import { getSupabaseAdminClient } from '../src/services/reelsDatabaseService.ts';
+import {
+  BRIEF_COPILOT_CANONICAL_PATCH_FIELDS,
+  BRIEF_COPILOT_MAX_CHIP_CHARS,
+  BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS,
+  VALID_BRIEF_COPILOT_DURATIONS,
+  parseBriefCopilotResponse,
+  resolveUnifiedBriefDnaContext,
+  sanitizeCopilotFollowUpChips,
+  sanitizeCopilotIdeaOptions,
+  sanitizeCopilotSuggestedPatch,
+  snapCopilotDurationSec,
+  type BriefCopilotCanonicalPatchField,
+  type BriefCopilotIdeaOption,
+  type BriefCopilotNormalizedPatch,
+  type ValidBriefCopilotDurationSec,
+} from '../src/utils/briefCopilotUtils.ts';
 import {
   buildBrainContext,
   compileBrainPromptBlock,
@@ -21,51 +38,24 @@ import {
 } from './creatorBrain.ts';
 
 export const BRIEF_COPILOT_MODEL = FAST_STRUCTURED_LITE_MODEL; // 'gemini-3.1-flash-lite'
-export const BRIEF_COPILOT_TIMEOUT_MS = 20_000;
+export const BRIEF_COPILOT_TASK = 'brief-copilot' as const;
+export const BRIEF_COPILOT_MAX_OUTPUT_TOKENS = 2_400;
+export const BRIEF_COPILOT_TIMEOUT_MS = 22_000;
 export const BRIEF_COPILOT_MAX_MESSAGE_CHARS = 800;
 export const BRIEF_COPILOT_MAX_HISTORY_TURNS = 8;
-export const BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS = 3;
-export const BRIEF_COPILOT_MAX_CHIP_CHARS = 32;
+export { BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS, BRIEF_COPILOT_MAX_CHIP_CHARS };
 export const BRIEF_COPILOT_RATE_LIMIT_MAX = 20;
 export const BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX = 5;
 export const BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 export const BRIEF_COPILOT_MAX_SERVER_CONTEXT_CHARS = 4_400; // ~1,100 tokens cap
 
-export const VALID_BRIEF_DURATIONS = [20, 35, 45, 60, 90] as const;
-export type ValidBriefDurationSec = (typeof VALID_BRIEF_DURATIONS)[number];
+export const VALID_BRIEF_DURATIONS = VALID_BRIEF_COPILOT_DURATIONS;
+export type ValidBriefDurationSec = ValidBriefCopilotDurationSec;
 
-export const BRIEF_COPILOT_PATCH_FIELDS = [
-  'expressTopic',
-  'expressProof',
-  'expressVideoGoal',
-  'expressDeliveryFormat',
-  'subject',
-  'hook_angle',
-  'personal_proof',
-  'video_goal',
-  'shoot_style',
-  'storyAngleAnswer',
-  'mustIncludeLine',
-  'targetDurationSec',
-] as const;
-
-export type BriefCopilotPatchField = (typeof BRIEF_COPILOT_PATCH_FIELDS)[number];
-
-export interface BriefCopilotSuggestedPatch {
-  expressTopic?: string;
-  expressProof?: string;
-  expressVideoGoal?: string;
-  expressDeliveryFormat?: string;
-  subject?: string;
-  hook_angle?: string;
-  personal_proof?: string;
-  video_goal?: string;
-  shoot_style?: string;
-  storyAngleAnswer?: string;
-  mustIncludeLine?: string;
-  targetDurationSec?: ValidBriefDurationSec;
-  patchSummary?: string;
-}
+export const BRIEF_COPILOT_PATCH_FIELDS = BRIEF_COPILOT_CANONICAL_PATCH_FIELDS;
+export type BriefCopilotPatchField = BriefCopilotCanonicalPatchField;
+export type BriefCopilotSuggestedPatch = BriefCopilotNormalizedPatch;
+export type { BriefCopilotIdeaOption };
 
 export interface BriefCopilotHistoryTurn {
   role: 'user' | 'assistant';
@@ -73,22 +63,38 @@ export interface BriefCopilotHistoryTurn {
 }
 
 export interface BriefCopilotSourceReel {
+  shortcode?: string;
+  url?: string;
   title?: string;
   caption?: string;
   creatorHandle?: string;
   videoFormat?: string;
+  durationSeconds?: number;
   views?: number;
   outlierScore?: number;
   hook?: string;
+  hookFormula?: string;
+  storyStructure?: string;
+  pacingNotes?: string;
+  beats?: string[];
   transcriptSnippet?: string;
 }
 
 export interface BriefCopilotCreatorDna {
+  brandName?: string;
+  handle?: string;
+  primaryNiche?: string;
   niche?: string;
+  secondaryNiches?: string[];
   audience?: string;
+  coreOffers?: string;
   tone?: string;
   voice?: string;
   goal?: string;
+  gearFormat?: string;
+  contentOutputLanguage?: string;
+  tabooWords?: string[];
+  creatorMemoryRules?: string[];
 }
 
 export interface BriefCopilotContextUsed {
@@ -111,10 +117,28 @@ export interface BriefCopilotResponsePayload {
   ok: true;
   model: string;
   reply: string;
+  ideaOptions: BriefCopilotIdeaOption[];
   suggestedPatch: BriefCopilotSuggestedPatch | null;
   followUpChips: string[];
   contextUsed: BriefCopilotContextUsed;
+  groundedNiche: string | null;
+  hasReelTranscript: boolean;
   latencyMs: number;
+}
+
+export interface CachedReelEnrichment {
+  transcript?: string | null;
+  caption?: string | null;
+  durationSeconds?: number | null;
+  views?: number | null;
+  outlierScore?: number | null;
+  videoFormat?: string | null;
+  creatorHandle?: string | null;
+  hook?: string | null;
+  hookFormula?: string | null;
+  storyStructure?: string | null;
+  pacingNotes?: string | null;
+  beats?: string[];
 }
 
 export class BriefCopilotError extends Error {
@@ -144,8 +168,6 @@ const STRING_PATCH_MAX_LEN: Readonly<Record<Exclude<BriefCopilotPatchField, 'tar
     mustIncludeLine: 240,
   });
 
-const ALLOWED_PATCH_FIELD_SET = new Set<string>(BRIEF_COPILOT_PATCH_FIELDS);
-
 function cleanStr(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
   return val.trim().slice(0, maxLen);
@@ -157,19 +179,20 @@ function cleanPositiveNum(val: unknown): number | undefined {
   return n;
 }
 
-function snapToValidDuration(val: unknown): ValidBriefDurationSec | undefined {
-  const n = Number(val);
-  if (!Number.isFinite(n) || n <= 0) return undefined;
-  let closest: ValidBriefDurationSec = 35;
-  let minDiff = Number.POSITIVE_INFINITY;
-  for (const d of VALID_BRIEF_DURATIONS) {
-    const diff = Math.abs(d - n);
-    if (diff < minDiff) {
-      minDiff = diff;
-      closest = d;
-    }
+function cleanStrList(val: unknown, maxItems: number, maxItemLen: number): string[] {
+  if (!Array.isArray(val)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of val) {
+    const clean = cleanStr(item, maxItemLen);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= maxItems) break;
   }
-  return closest;
+  return out;
 }
 
 /**
@@ -203,18 +226,30 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
   let sourceReel: BriefCopilotSourceReel | null = null;
   if (body.sourceReel && typeof body.sourceReel === 'object' && !Array.isArray(body.sourceReel)) {
     const r = body.sourceReel as Record<string, unknown>;
+    const beats = cleanStrList(r.beats, 8, 160);
     sourceReel = {
+      ...(cleanStr(r.shortcode, 64) ? { shortcode: cleanStr(r.shortcode, 64) } : {}),
+      ...(cleanStr(r.url, 320) ? { url: cleanStr(r.url, 320) } : {}),
       ...(cleanStr(r.title, 200) ? { title: cleanStr(r.title, 200) } : {}),
       ...(cleanStr(r.caption, 800) ? { caption: cleanStr(r.caption, 800) } : {}),
       ...(cleanStr(r.creatorHandle, 80) ? { creatorHandle: cleanStr(r.creatorHandle, 80) } : {}),
       ...(cleanStr(r.videoFormat, 80) ? { videoFormat: cleanStr(r.videoFormat, 80) } : {}),
-      ...(cleanPositiveNum(r.views) !== undefined ? { views: Math.round(cleanPositiveNum(r.views)!) } : {}),
+      ...(cleanPositiveNum(r.durationSeconds) !== undefined
+        ? { durationSeconds: Math.round(cleanPositiveNum(r.durationSeconds)!) }
+        : {}),
+      ...(cleanPositiveNum(r.views) !== undefined
+        ? { views: Math.round(cleanPositiveNum(r.views)!) }
+        : {}),
       ...(cleanPositiveNum(r.outlierScore) !== undefined
         ? { outlierScore: Number(cleanPositiveNum(r.outlierScore)!.toFixed(2)) }
         : {}),
       ...(cleanStr(r.hook, 320) ? { hook: cleanStr(r.hook, 320) } : {}),
-      ...(cleanStr(r.transcriptSnippet, 900)
-        ? { transcriptSnippet: cleanStr(r.transcriptSnippet, 900) }
+      ...(cleanStr(r.hookFormula, 240) ? { hookFormula: cleanStr(r.hookFormula, 240) } : {}),
+      ...(cleanStr(r.storyStructure, 320) ? { storyStructure: cleanStr(r.storyStructure, 320) } : {}),
+      ...(cleanStr(r.pacingNotes, 240) ? { pacingNotes: cleanStr(r.pacingNotes, 240) } : {}),
+      ...(beats.length > 0 ? { beats } : {}),
+      ...(cleanStr(r.transcriptSnippet, 1400)
+        ? { transcriptSnippet: cleanStr(r.transcriptSnippet, 1400) }
         : {}),
     };
   }
@@ -222,13 +257,31 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
   let creatorDna: BriefCopilotCreatorDna | null = null;
   if (body.creatorDna && typeof body.creatorDna === 'object' && !Array.isArray(body.creatorDna)) {
     const d = body.creatorDna as Record<string, unknown>;
+    const unified = resolveUnifiedBriefDnaContext(d);
+    const goal = cleanStr(d.goal, 180);
+    const primaryNiche = unified.primaryNiche || cleanStr(d.primaryNiche, 180) || cleanStr(d.niche, 180);
     creatorDna = {
-      ...(cleanStr(d.niche, 180) ? { niche: cleanStr(d.niche, 180) } : {}),
-      ...(cleanStr(d.audience, 180) ? { audience: cleanStr(d.audience, 180) } : {}),
-      ...(cleanStr(d.tone, 180) ? { tone: cleanStr(d.tone, 180) } : {}),
-      ...(cleanStr(d.voice, 180) ? { voice: cleanStr(d.voice, 180) } : {}),
-      ...(cleanStr(d.goal, 180) ? { goal: cleanStr(d.goal, 180) } : {}),
+      ...(unified.brandName ? { brandName: unified.brandName } : {}),
+      ...(unified.handle ? { handle: unified.handle } : {}),
+      ...(primaryNiche ? { primaryNiche, niche: primaryNiche } : {}),
+      ...(unified.secondaryNiches.length > 0 ? { secondaryNiches: unified.secondaryNiches } : {}),
+      ...(unified.audience ? { audience: unified.audience } : {}),
+      ...(unified.coreOffers ? { coreOffers: unified.coreOffers } : {}),
+      ...(unified.tone ? { tone: unified.tone } : {}),
+      ...(unified.voice ? { voice: unified.voice } : {}),
+      ...(goal ? { goal } : {}),
+      ...(unified.gearFormat ? { gearFormat: unified.gearFormat } : {}),
+      ...(unified.contentOutputLanguage
+        ? { contentOutputLanguage: unified.contentOutputLanguage }
+        : {}),
+      ...(unified.tabooWords.length > 0 ? { tabooWords: unified.tabooWords } : {}),
+      ...(unified.creatorMemoryRules.length > 0
+        ? { creatorMemoryRules: unified.creatorMemoryRules }
+        : {}),
     };
+    if (Object.keys(creatorDna).length === 0) {
+      creatorDna = null;
+    }
   }
 
   const currentBrief: Record<string, string | number> = {};
@@ -236,7 +289,7 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
     const b = body.currentBrief as Record<string, unknown>;
     for (const key of BRIEF_COPILOT_PATCH_FIELDS) {
       if (key === 'targetDurationSec') {
-        const dur = snapToValidDuration(b[key]);
+        const dur = snapCopilotDurationSec(b[key]);
         if (dur !== undefined) currentBrief[key] = dur;
       } else {
         const val = cleanStr(b[key], STRING_PATCH_MAX_LEN[key]);
@@ -251,85 +304,18 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
   return { userMessage, history, mode, profileId, sourceReel, creatorDna, currentBrief };
 }
 
-/**
- * Strips any unknown/non-whitelisted keys from the model's `suggestedPatch` so untrusted
- * or hallucinated keys can NEVER pollute ScriptBriefInterviewModal form state.
- */
 export function sanitizeBriefSuggestedPatch(
-  rawPatch: unknown
+  rawPatch: unknown,
+  mode: 'express' | 'advanced' = 'express'
 ): BriefCopilotSuggestedPatch | null {
-  if (!rawPatch || typeof rawPatch !== 'object' || Array.isArray(rawPatch)) return null;
-  const rec = rawPatch as Record<string, unknown>;
-  const cleaned: BriefCopilotSuggestedPatch = {};
-  let fieldCount = 0;
-
-  for (const [key, rawVal] of Object.entries(rec)) {
-    if (!ALLOWED_PATCH_FIELD_SET.has(key)) continue;
-    if (key === 'targetDurationSec') {
-      const dur = snapToValidDuration(rawVal);
-      if (dur !== undefined) {
-        cleaned.targetDurationSec = dur;
-        fieldCount += 1;
-      }
-    } else {
-      const typedKey = key as Exclude<BriefCopilotPatchField, 'targetDurationSec'>;
-      const val = cleanStr(rawVal, STRING_PATCH_MAX_LEN[typedKey]);
-      if (val) {
-        cleaned[typedKey] = val;
-        fieldCount += 1;
-      }
-    }
-  }
-
-  if (fieldCount === 0) return null;
-
-  const rawSummary = cleanStr(rec.patchSummary, 100);
-  if (rawSummary) {
-    cleaned.patchSummary = rawSummary;
-  } else {
-    const labels: Record<BriefCopilotPatchField, string> = {
-      expressTopic: 'topic',
-      expressProof: 'proof / mood',
-      expressVideoGoal: 'goal',
-      expressDeliveryFormat: 'delivery',
-      subject: 'idea',
-      hook_angle: 'opening hook',
-      personal_proof: 'personal proof',
-      video_goal: 'goal',
-      shoot_style: 'delivery',
-      storyAngleAnswer: 'story angle',
-      mustIncludeLine: 'must-include line',
-      targetDurationSec: 'duration',
-    };
-    const changed = BRIEF_COPILOT_PATCH_FIELDS.filter((k) => cleaned[k] !== undefined).map(
-      (k) => labels[k]
-    );
-    cleaned.patchSummary = `Updates ${changed.slice(0, 3).join(' + ')}`;
-  }
-
-  return cleaned;
+  return sanitizeCopilotSuggestedPatch(rawPatch, mode);
 }
 
 export function sanitizeFollowUpChips(rawChips: unknown): string[] {
-  if (!Array.isArray(rawChips)) return [];
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const item of rawChips) {
-    if (typeof item !== 'string') continue;
-    let chip = item.replace(/\s+/g, ' ').trim();
-    if (!chip) continue;
-    if (chip.length > BRIEF_COPILOT_MAX_CHIP_CHARS) {
-      chip = chip.slice(0, BRIEF_COPILOT_MAX_CHIP_CHARS).replace(/\s+\S*$/, '').trim() ||
-        chip.slice(0, BRIEF_COPILOT_MAX_CHIP_CHARS);
-    }
-    const lower = chip.toLowerCase();
-    if (seen.has(lower)) continue;
-    seen.add(lower);
-    out.push(chip);
-    if (out.length >= BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS) break;
-  }
-  return out;
+  return sanitizeCopilotFollowUpChips(rawChips);
 }
+
+export { sanitizeCopilotIdeaOptions, parseBriefCopilotResponse };
 
 export interface SlidingRateLimitResult {
   allowed: boolean;
@@ -396,24 +382,50 @@ export const defaultBriefCopilotGuestIpLimiter = new BriefCopilotRateLimiter(
   BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS
 );
 
-const BRIEF_COPILOT_SYSTEM_INSTRUCTION = `You are a sharp, raw, high-retention short-form video director sitting beside the creator while they build their Reel brief.
+const BRIEF_COPILOT_SYSTEM_INSTRUCTION = `You are a sharp, high-retention short-form video director sitting beside the creator inside YouTuMax's Adapt Script modal.
 
-RULES:
-- NO generic motivational clichés, NO corporate filler, NO robotic intros like "Here are 5 amazing ideas!" or "Great question!".
-- Write tight, concrete, filmable coaching (2–5 sentences or crisp short bullets).
-- Anchor EVERY suggestion directly to the reference Reel's visual/hook mechanics + the creator's actual niche/audience/tone.
-- When you propose concrete text for the creator's brief, include a \`suggestedPatch\` containing ONLY the exact valid fields that should change (omit fields you are not changing).
-- Valid \`express\` mode patch keys: expressTopic, expressProof, expressVideoGoal, expressDeliveryFormat, targetDurationSec.
-- Valid \`advanced\` mode patch keys: subject, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
-- \`targetDurationSec\` must be one of: 20, 35, 45, 60, 90.
-- Include a crisp \`patchSummary\` (under 60 chars, e.g. "Updates topic + proof detail").
-- Provide 2–3 short tappable \`followUpChips\` (STRICTLY <= 32 characters each, e.g. "Make hook punchier", "Swap to contrarian take", "Cut to 20s pacing").
-- Respond strictly with valid JSON matching the schema.`;
+YOUTUMAX WORKFLOW & SYSTEM GROUNDING (ACCURATE PRODUCT KNOWLEDGE):
+- Express Adapt: Fast 1-2 field flow ("What is your video about?" + optional "Your real proof or story detail") that automatically matches the reference Reel's pacing, delivery format, duration, and CTA.
+- Advanced Brief: Full control over Idea, Opening Hook, Story Angle, Personal Proof, Delivery Format, Target Duration (20/35/45/60/90s), Video Goal / CTA, and Must-Include Line.
+- Credits & Auto-Extract: Ask AI Co-Pilot is 0 cr (free brainstorming & brief editing). Clicking "Adapt Script" costs 5 cr, automatically extracts the reference Reel's transcript & beat blueprint if not yet cached ("Auto-Extract on Generate"), and applies active Creator DNA + Brain Memory + Channel Pulse winning patterns.
+- Pipeline after script generation: Script Studio -> Shot List (9:16 Visual Studio) -> optional Local Video Editor (0 cr) -> Insights / Channel Pulse.
+
+STRICT NICHE & FORMAT RULES:
+- ACTIVE CREATOR DNA NICHE IS LAW: 100% of ideas, hooks, and brief updates MUST belong to the creator's ACTIVE CREATOR DNA niche (primaryNiche + secondaryNiches). NEVER copy or drift into the reference Reel's topic/niche (e.g., if the reference Reel is fitness/gym and the creator's DNA is filmmaking, borrow ONLY the hook psychology and beat pacing and translate 100% of ideas into filmmaking!).
+- HONEST TRANSCRIPT GROUNDING: If SOURCE REEL has a transcript or beat blueprint, reference its exact structure/hook mechanics. If TRANSCRIPT STATUS says not yet transcribed, ground your format advice honestly in the available caption, duration, views, and format metadata — NEVER invent fake spoken quotes from the Reel.
+- NO generic motivational clichés, NO corporate filler, NO robotic intros ("Great question!").
+- NEVER invent fake personal metrics or achievements for the creator; if a proof detail is needed, prompt them cleanly in \`proofPrompt\`.
+
+STRUCTURED OUTPUT RULES (CRITICAL):
+- Return STRICT valid JSON matching the schema. \`reply\` MUST be clean plain English (NEVER nested JSON or markdown code fences).
+- MULTI-IDEA REQUESTS (e.g. "give me 5 video ideas", "3 angles", "ideas for my niche"):
+  * ALWAYS populate \`ideaOptions\` with ALL requested complete, distinct ideas (up to 6).
+  * Each idea MUST have: \`title\` (crisp 4–8 word headline), \`topic\` (ready to fill "What is your video about?"), \`proofPrompt\` (1-line real proof or story cue for "Your real proof or story detail"), and \`whyItFits\` (1 concise line explaining how it uses the reference Reel's hook/format).
+  * Keep \`reply\` tight (1–3 sentences introducing the angle) so the JSON stays crisp and never truncates.
+- BRIEF EDITS: Whenever the creator asks to fill, tighten, or change brief settings (topic, proof, format, duration, CTA, hook), include \`suggestedPatch\` containing ONLY the fields that should change:
+  * Valid \`express\` keys: expressTopic, expressProof, expressVideoGoal, expressDeliveryFormat, targetDurationSec.
+  * Valid \`advanced\` keys: subject, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
+  * \`targetDurationSec\` must be one of: 20, 35, 45, 60, 90.
+  * Include a crisp \`patchSummary\` (<= 60 chars, e.g. "Updates format + comment CTA").
+- Always provide 2–3 short tappable \`followUpChips\` (STRICTLY <= 32 characters each).`;
 
 const BRIEF_COPILOT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     reply: { type: 'STRING' },
+    ideaOptions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          title: { type: 'STRING' },
+          topic: { type: 'STRING' },
+          proofPrompt: { type: 'STRING' },
+          whyItFits: { type: 'STRING' },
+        },
+        required: ['title', 'topic'],
+      },
+    },
     suggestedPatch: {
       type: 'OBJECT',
       nullable: true,
@@ -441,15 +453,137 @@ const BRIEF_COPILOT_RESPONSE_SCHEMA = {
   required: ['reply', 'followUpChips'],
 };
 
+function extractCachedReelFromDbRow(row: Record<string, unknown>): CachedReelEnrichment {
+  const deep =
+    row.deep_analysis && typeof row.deep_analysis === 'object' && !Array.isArray(row.deep_analysis)
+      ? (row.deep_analysis as Record<string, unknown>)
+      : null;
+
+  const hookAnalysis =
+    deep?.hook_analysis && typeof deep.hook_analysis === 'object'
+      ? (deep.hook_analysis as Record<string, unknown>)
+      : null;
+
+  const beatsRaw = Array.isArray(deep?.beats)
+    ? deep.beats
+    : Array.isArray(deep?.beat_breakdown)
+      ? deep.beat_breakdown
+      : [];
+
+  const beats: string[] = [];
+  for (const b of beatsRaw.slice(0, 6)) {
+    if (typeof b === 'string' && b.trim()) {
+      beats.push(b.trim().slice(0, 140));
+    } else if (b && typeof b === 'object') {
+      const rec = b as Record<string, unknown>;
+      const seg = cleanStr(rec.time_range || rec.timecode || rec.label || rec.section, 32);
+      const desc = cleanStr(rec.description || rec.summary || rec.function || rec.visual || rec.spoken, 120);
+      const line = [seg, desc].filter(Boolean).join(': ');
+      if (line) beats.push(line);
+    }
+  }
+
+  return {
+    transcript: cleanStr(row.transcript, 1400) || cleanStr(deep?.transcript, 1400) || null,
+    caption: cleanStr(row.caption, 800) || null,
+    durationSeconds: cleanPositiveNum(row.duration_seconds ?? row.duration_sec) ?? null,
+    views: cleanPositiveNum(row.views ?? row.play_count) ?? null,
+    outlierScore: cleanPositiveNum(row.outlier_score) ?? null,
+    videoFormat: cleanStr(row.video_format ?? deep?.detected_format, 80) || null,
+    creatorHandle: cleanStr(row.creator_handle, 80) || null,
+    hook:
+      cleanStr(hookAnalysis?.opening_line, 320) ||
+      cleanStr(deep?.hook_line, 320) ||
+      null,
+    hookFormula:
+      cleanStr(hookAnalysis?.hook_formula || hookAnalysis?.mechanism, 240) ||
+      cleanStr(deep?.hook_formula, 240) ||
+      null,
+    storyStructure:
+      cleanStr(deep?.story_structure || deep?.structure_formula || deep?.summary, 320) ||
+      null,
+    pacingNotes: cleanStr(deep?.pacing_notes || deep?.pacing, 240) || null,
+    beats,
+  };
+}
+
+async function defaultLoadCachedReel(shortcode: string): Promise<CachedReelEnrichment | null> {
+  const sc = cleanStr(shortcode, 64);
+  if (!sc) return null;
+  try {
+    const supabase = getSupabaseAdminClient();
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from('global_reels')
+      .select('transcript, deep_analysis, caption, duration_seconds, views, outlier_score, video_format, creator_handle')
+      .eq('shortcode', sc)
+      .maybeSingle();
+    if (error || !data || typeof data !== 'object') return null;
+    return extractCachedReelFromDbRow(data as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+function mergeSourceReelWithCache(
+  sourceReel: BriefCopilotSourceReel | null,
+  cached: CachedReelEnrichment | null
+): BriefCopilotSourceReel | null {
+  if (!sourceReel) return null;
+  if (!cached) return sourceReel;
+  return {
+    ...sourceReel,
+    ...(sourceReel.caption || !cached.caption ? {} : { caption: cached.caption }),
+    ...(sourceReel.creatorHandle || !cached.creatorHandle ? {} : { creatorHandle: cached.creatorHandle }),
+    ...(sourceReel.videoFormat || !cached.videoFormat ? {} : { videoFormat: cached.videoFormat }),
+    ...(sourceReel.durationSeconds || !cached.durationSeconds
+      ? {}
+      : { durationSeconds: Math.round(cached.durationSeconds) }),
+    ...(sourceReel.views || !cached.views ? {} : { views: Math.round(cached.views) }),
+    ...(sourceReel.outlierScore || !cached.outlierScore
+      ? {}
+      : { outlierScore: Number(cached.outlierScore.toFixed(2)) }),
+    ...(sourceReel.hook || !cached.hook ? {} : { hook: cached.hook }),
+    ...(sourceReel.hookFormula || !cached.hookFormula ? {} : { hookFormula: cached.hookFormula }),
+    ...(sourceReel.storyStructure || !cached.storyStructure
+      ? {}
+      : { storyStructure: cached.storyStructure }),
+    ...(sourceReel.pacingNotes || !cached.pacingNotes ? {} : { pacingNotes: cached.pacingNotes }),
+    ...((sourceReel.beats && sourceReel.beats.length > 0) || !cached.beats || cached.beats.length === 0
+      ? {}
+      : { beats: cached.beats }),
+    ...(sourceReel.transcriptSnippet || !cached.transcript
+      ? {}
+      : { transcriptSnippet: cached.transcript.slice(0, 1400) }),
+  };
+}
+
 export function buildBriefCopilotPrompt(
   input: BriefCopilotRequestPayload,
-  serverBrainPromptBlock?: string
+  serverBrainPromptBlock?: string,
+  resolvedNicheLabel?: string | null
 ): string {
+  const hasTranscript = Boolean(input.sourceReel?.transcriptSnippet?.trim());
+  const reelStatusNote = input.sourceReel
+    ? hasTranscript
+      ? 'TRANSCRIPT STATUS: Cached transcript available below — use its real pacing and hook mechanics.'
+      : 'TRANSCRIPT STATUS: Not yet transcribed (Auto-Extract runs on Generate). Base format advice strictly on available caption, duration, views, and metadata — DO NOT invent fake spoken quotes.'
+    : 'TRANSCRIPT STATUS: Original concept (no reference Reel).';
+
   const sections: string[] = [
     `MODE: ${input.mode}`,
-    `SOURCE REEL: ${input.sourceReel ? JSON.stringify(input.sourceReel) : 'None (original concept)'}`,
+    `ACTIVE CREATOR NICHE (MUST USE THIS EXACT NICHE FOR ALL IDEAS & PATCHES): ${
+      resolvedNicheLabel ||
+      input.creatorDna?.primaryNiche ||
+      input.creatorDna?.niche ||
+      'Not specified yet'
+    }`,
+    `SOURCE REEL (BORROW STRUCTURE/PACING ONLY — DO NOT COPY ITS TOPIC/NICHE): ${
+      input.sourceReel ? JSON.stringify(input.sourceReel) : 'None (original concept)'
+    }`,
+    reelStatusNote,
     `CREATOR DNA: ${input.creatorDna ? JSON.stringify(input.creatorDna) : 'Not set'}`,
-    `CURRENT BRIEF FIELDS: ${JSON.stringify(input.currentBrief)}`,
+    `CURRENT BRIEF FIELDS (LIVE FORM STATE): ${JSON.stringify(input.currentBrief)}`,
   ];
 
   const trimmedServerBlock = (serverBrainPromptBlock || '').trim();
@@ -469,40 +603,28 @@ export function buildBriefCopilotPrompt(
   }
 
   sections.push(`CREATOR MESSAGE: ${input.userMessage}`);
-  sections.push('Return strict JSON with { reply, suggestedPatch, followUpChips }.');
+  sections.push(
+    'Return strict JSON with { reply, ideaOptions, suggestedPatch, followUpChips }. Never return raw JSON inside reply.'
+  );
   return sections.join('\n\n');
 }
 
-export function extractCopilotJsonObject(rawText: string): Record<string, unknown> {
-  const trimmed = rawText.trim();
+export function extractCopilotJsonObject(
+  rawText: string,
+  mode: 'express' | 'advanced' = 'express'
+): Record<string, unknown> {
+  const trimmed = (rawText || '').trim();
   if (!trimmed) {
     throw new BriefCopilotError('UPSTREAM_EMPTY', 503, 'Ask AI returned an empty reply. Please retry.');
   }
-  const fenceStripped = trimmed
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '')
-    .trim();
-  try {
-    const parsed = JSON.parse(fenceStripped);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    const firstBrace = fenceStripped.indexOf('{');
-    const lastBrace = fenceStripped.lastIndexOf('}');
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      try {
-        const sliced = JSON.parse(fenceStripped.slice(firstBrace, lastBrace + 1));
-        if (sliced && typeof sliced === 'object' && !Array.isArray(sliced)) {
-          return sliced as Record<string, unknown>;
-        }
-      } catch {
-        // fall through
-      }
-    }
-  }
-  // If model returned plain prose unexpectedly, surface it cleanly without crashing
-  return { reply: fenceStripped.slice(0, 1200), suggestedPatch: null, followUpChips: [] };
+  const parsed = parseBriefCopilotResponse(trimmed, mode);
+  return {
+    reply: parsed.reply,
+    ideaOptions: parsed.ideaOptions,
+    suggestedPatch: parsed.suggestedPatch,
+    followUpChips: parsed.followUpChips,
+    recoveredFromTruncatedJson: parsed.recoveredFromTruncatedJson,
+  };
 }
 
 export interface BriefCopilotServiceDeps {
@@ -515,6 +637,7 @@ export interface BriefCopilotServiceDeps {
     creatorDna?: Record<string, unknown> | null;
     topicHint?: string;
   }) => Promise<CreatorBrainContext | null>;
+  loadCachedReelFn?: (shortcode: string) => Promise<CachedReelEnrichment | null>;
   nowMs?: () => number;
   isGuest?: boolean;
   clientIp?: string;
@@ -545,6 +668,7 @@ function computeBriefCopilotContextUsed(
       brainCtx?.dna?.targetAudience ||
       brainCtx?.dna?.toneOfVoice ||
       brainCtx?.dna?.coreOffers ||
+      clientDna?.primaryNiche ||
       clientDna?.niche ||
       clientDna?.audience ||
       clientDna?.tone
@@ -566,11 +690,31 @@ function mapClientDnaToBrainOverrides(
 ): Record<string, unknown> | null {
   if (!clientDna) return null;
   const overrides: Record<string, unknown> = {};
-  if (clientDna.niche) overrides.primaryNiche = clientDna.niche;
+  const primaryNiche = clientDna.primaryNiche || clientDna.niche;
+  if (clientDna.brandName) overrides.brandName = clientDna.brandName;
+  if (clientDna.handle) overrides.handle = clientDna.handle;
+  if (primaryNiche) {
+    overrides.primaryNiche = primaryNiche;
+    overrides.niche = primaryNiche;
+  }
+  if (Array.isArray(clientDna.secondaryNiches) && clientDna.secondaryNiches.length > 0) {
+    overrides.secondaryNiches = clientDna.secondaryNiches;
+  }
   if (clientDna.audience) overrides.targetAudience = clientDna.audience;
+  if (clientDna.coreOffers) overrides.coreOffers = clientDna.coreOffers;
   if (clientDna.tone) overrides.toneOfVoice = clientDna.tone;
   if (clientDna.voice) overrides.visualVibe = clientDna.voice;
   if (clientDna.goal) overrides.goal = clientDna.goal;
+  if (clientDna.gearFormat) overrides.gearFormat = clientDna.gearFormat;
+  if (clientDna.contentOutputLanguage) {
+    overrides.contentOutputLanguage = clientDna.contentOutputLanguage;
+  }
+  if (Array.isArray(clientDna.tabooWords) && clientDna.tabooWords.length > 0) {
+    overrides.tabooWords = clientDna.tabooWords;
+  }
+  if (Array.isArray(clientDna.creatorMemoryRules) && clientDna.creatorMemoryRules.length > 0) {
+    overrides.creatorMemoryRules = clientDna.creatorMemoryRules;
+  }
   return Object.keys(overrides).length > 0 ? overrides : null;
 }
 
@@ -579,7 +723,7 @@ async function defaultBriefCopilotModelCaller(
   systemInstruction: string
 ): Promise<string> {
   const { response } = await executeRoutedGenerateContent({
-    task: 'title-tag-extract',
+    task: BRIEF_COPILOT_TASK,
     modelOverride: BRIEF_COPILOT_MODEL,
     reasoningOverride: 'low',
     timeoutMs: BRIEF_COPILOT_TIMEOUT_MS,
@@ -591,7 +735,7 @@ async function defaultBriefCopilotModelCaller(
         responseMimeType: 'application/json',
         responseSchema: BRIEF_COPILOT_RESPONSE_SCHEMA,
         temperature: 0.65,
-        maxOutputTokens: 1024,
+        maxOutputTokens: BRIEF_COPILOT_MAX_OUTPUT_TOKENS,
       },
     },
   });
@@ -660,17 +804,35 @@ export async function generateBriefCopilotReply(
     }
   }
 
-  // Guests NEVER trigger DB Brain V2 / Channel Pulse hydration.
+  // Guests NEVER trigger DB Brain V2 / Channel Pulse / Reel hydration.
   let brainCtx: CreatorBrainContext | null = null;
   let serverBrainPromptBlock = '';
+  let enrichedSourceReel = payload.sourceReel;
+
   if (!isGuest) {
     const loadBrain = deps?.loadBrainContextFn ?? defaultLoadBrainContext;
-    brainCtx = await loadBrain({
-      userId,
-      profileId: resolvedProfileId,
-      creatorDna: mapClientDnaToBrainOverrides(payload.creatorDna),
-      topicHint: payload.userMessage.slice(0, 120),
-    }).catch(() => null);
+    const needsCachedReel = Boolean(
+      payload.sourceReel?.shortcode &&
+        (!payload.sourceReel.transcriptSnippet || !payload.sourceReel.storyStructure)
+    );
+    const loadCachedReel = deps?.loadCachedReelFn ?? defaultLoadCachedReel;
+
+    const [loadedBrain, cachedReel] = await Promise.all([
+      loadBrain({
+        userId,
+        profileId: resolvedProfileId,
+        creatorDna: mapClientDnaToBrainOverrides(payload.creatorDna),
+        topicHint: payload.userMessage.slice(0, 120),
+      }).catch(() => null),
+      needsCachedReel && payload.sourceReel?.shortcode
+        ? loadCachedReel(payload.sourceReel.shortcode).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    brainCtx = loadedBrain;
+    if (cachedReel) {
+      enrichedSourceReel = mergeSourceReelWithCache(payload.sourceReel, cachedReel);
+    }
 
     if (brainCtx) {
       serverBrainPromptBlock = compileBrainPromptBlock(brainCtx, {
@@ -682,13 +844,30 @@ export async function generateBriefCopilotReply(
 
   const contextUsed = isGuest
     ? {
-        hasDna: Boolean(payload.creatorDna?.niche || payload.creatorDna?.audience || payload.creatorDna?.tone),
+        hasDna: Boolean(
+          payload.creatorDna?.primaryNiche ||
+            payload.creatorDna?.niche ||
+            payload.creatorDna?.audience ||
+            payload.creatorDna?.tone
+        ),
         hasBrainMemory: false,
         hasChannelPulse: false,
       }
     : computeBriefCopilotContextUsed(brainCtx, payload.creatorDna);
 
-  const prompt = buildBriefCopilotPrompt(payload, serverBrainPromptBlock);
+  const groundedNiche =
+    cleanStr(payload.creatorDna?.primaryNiche || payload.creatorDna?.niche, 120) ||
+    cleanStr(brainCtx?.dna?.primaryNiche, 120) ||
+    null;
+
+  const hasReelTranscript = Boolean(enrichedSourceReel?.transcriptSnippet?.trim());
+
+  const enrichedPayload: BriefCopilotRequestPayload = {
+    ...payload,
+    sourceReel: enrichedSourceReel,
+  };
+
+  const prompt = buildBriefCopilotPrompt(enrichedPayload, serverBrainPromptBlock, groundedNiche);
   const caller = deps?.modelCaller ?? defaultBriefCopilotModelCaller;
 
   let rawModelText: string;
@@ -703,9 +882,17 @@ export async function generateBriefCopilotReply(
     );
   }
 
-  const parsed = extractCopilotJsonObject(rawModelText);
-  const reply = cleanStr(parsed.reply, 1800);
-  if (!reply) {
+  if (!rawModelText || !rawModelText.trim()) {
+    throw new BriefCopilotError(
+      'UPSTREAM_UNAVAILABLE',
+      503,
+      'Ask AI returned an empty response. Your brief is untouched — try again.'
+    );
+  }
+
+  const parsed = parseBriefCopilotResponse(rawModelText, payload.mode);
+  const reply = cleanStr(parsed.reply, 2400);
+  if (!reply && parsed.ideaOptions.length === 0 && !parsed.suggestedPatch) {
     throw new BriefCopilotError(
       'UPSTREAM_UNAVAILABLE',
       503,
@@ -713,16 +900,20 @@ export async function generateBriefCopilotReply(
     );
   }
 
-  const suggestedPatch = sanitizeBriefSuggestedPatch(parsed.suggestedPatch);
-  const followUpChips = sanitizeFollowUpChips(parsed.followUpChips);
-
   return {
     ok: true,
     model: BRIEF_COPILOT_MODEL,
-    reply,
-    suggestedPatch,
-    followUpChips,
+    reply:
+      reply ||
+      (parsed.ideaOptions.length > 0
+        ? `Here are ${parsed.ideaOptions.length} ideas tailored to your niche — tap any card to fill your brief.`
+        : 'Here is a suggested update you can apply straight to your brief.'),
+    ideaOptions: parsed.ideaOptions,
+    suggestedPatch: parsed.suggestedPatch,
+    followUpChips: parsed.followUpChips,
     contextUsed,
+    groundedNiche,
+    hasReelTranscript,
     latencyMs: Math.max(0, nowFn() - startedAt),
   };
 }

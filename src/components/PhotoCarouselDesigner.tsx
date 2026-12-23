@@ -1590,7 +1590,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
       textTransform: 'none',
       italic: false,
       color: activeLayer?.color || '#FFFFFF',
-      accentColor: activeLayer?.accentColor || visualKit?.primaryAccentHex || '#F59E0B',
+      accentColor: activeLayer?.accentColor || visualKit?.primaryAccentHex || '#38bdf8',
       shadowStrength: 0.6,
       backdrop: 'none',
       backdropColor: '#0B1116',
@@ -2071,7 +2071,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
 
   // Feature 4: One-Click Visual Badges & Progress Indicators
   const handleAddBadge = (kind: CarouselBadgeKind) => {
-    const accent = activeLayer?.accentColor || '#F28C28';
+    const accent = activeLayer?.accentColor || '#38bdf8';
     updateActiveDesign((prev) => addOrUpdateBadgeOnDesign(prev, kind, accent));
   };
 
@@ -2835,7 +2835,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 onClick={() => onChangeWorkspaceMode('photo-designer')}
                 className={`px-2.5 py-1 text-[11px] rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   workspaceMode === 'photo-designer'
-                    ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -2849,7 +2849,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 onClick={() => onChangeWorkspaceMode('script-planner')}
                 className={`px-2.5 py-1 text-[11px] rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   workspaceMode === 'script-planner'
-                    ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -2879,7 +2879,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
                 }
                 placeholder="Untitled Carousel..."
-                className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg min-w-[200px] md:max-w-[260px] xl:max-w-[340px] focus:outline-none focus:border-[#F59E0B]/60 truncate"
+                className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg min-w-[200px] md:max-w-[260px] xl:max-w-[340px] focus:outline-none focus:border-[#38bdf8]/60 truncate"
               />
             ) : (
               <div
@@ -2911,7 +2911,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 onClick={() => setIsEditingDeckTitle((v) => !v)}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                   isEditingDeckTitle
-                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                    ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#38bdf8]'
                     : 'bg-transparent border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
                 }`}
               >
@@ -2926,9 +2926,9 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               onClick={onCreateNewDeck}
               aria-label="New carousel deck"
               title="Create new carousel deck"
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#F8FAFC] bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] hover:border-[#F59E0B]/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#F8FAFC] bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] hover:border-[#38bdf8]/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
               <span>New</span>
             </button>
           )}
@@ -2942,11 +2942,11 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             onClick={() => onSaveDeck(toggleDeckFavorite(deck))}
             className={`p-1.5 rounded-xl border transition-colors cursor-pointer shrink-0 ${
               deck.isFavorite
-                ? 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/45'
-                : 'bg-transparent text-[#A1A1AA] border-transparent hover:text-[#F59E0B] hover:bg-white/[0.06]'
+                ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/45'
+                : 'bg-transparent text-[#A1A1AA] border-transparent hover:text-[#38bdf8] hover:bg-white/[0.06]'
             }`}
           >
-            <Star className={`w-3.5 h-3.5 ${deck.isFavorite ? 'fill-[#F59E0B]' : ''}`} />
+            <Star className={`w-3.5 h-3.5 ${deck.isFavorite ? 'fill-[#38bdf8]' : ''}`} />
           </button>
 
           <span className="w-px h-5 bg-white/[0.08] shrink-0" aria-hidden="true" />
@@ -2967,7 +2967,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   activeReadability.status === 'high'
                     ? 'text-emerald-400'
                     : activeReadability.status === 'medium'
-                      ? 'text-amber-300'
+                      ? 'text-sky-300'
                       : 'text-rose-400'
                 }`}
                 title={activeReadability.recommendation}
@@ -3030,7 +3030,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 }
                 className={`px-2 py-1 text-[10px] font-mono tabular-nums rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   aspectRatio === ratio
-                    ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -3047,7 +3047,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             title="Toggle AI placement guides & safe margins"
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
               showSafeZones
-                ? 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40'
+                ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/40'
                 : 'bg-transparent text-[#A1A1AA] border-transparent hover:text-[#F8FAFC] hover:bg-white/[0.06]'
             }`}
           >
@@ -3084,11 +3084,11 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             title="Save Version Snapshot"
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
               snapshotSavedPulse
-                ? 'bg-[#F59E0B] text-[#0B0D10] border-[#F59E0B] font-semibold'
+                ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8] font-semibold'
                 : 'bg-transparent text-[#D4D4D8] border-transparent hover:bg-white/[0.06] hover:text-[#F8FAFC]'
             }`}
           >
-            {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#F59E0B]" />}
+            {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#38bdf8]" />}
             <span>{snapshotSavedPulse ? 'Saved' : 'Snapshot'}</span>
           </button>
 
@@ -3139,7 +3139,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 deckInPipeline
                   ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/20'
-                  : 'text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400'
+                  : 'text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400'
               }`}
             >
               {deckInPipeline ? (
@@ -3165,13 +3165,13 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                 exportMenuOpen
                   ? 'bg-white/[0.12] text-white border-white/[0.18]'
-                  : 'bg-white/[0.05] text-[#F8FAFC] border-white/[0.09] hover:border-[#F59E0B]/45 hover:bg-white/[0.08]'
+                  : 'bg-white/[0.05] text-[#F8FAFC] border-white/[0.09] hover:border-[#38bdf8]/45 hover:bg-white/[0.08]'
               }`}
             >
               {isExportingSingle || isExportingZip ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F59E0B]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
               ) : (
-                <Download className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <Download className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
               <span>Export</span>
               <ChevronDown className="w-3 h-3 text-[#A1A1AA]" />
@@ -3207,7 +3207,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     setExportMenuOpen(false);
                     void handleExportAllZip();
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-[#F59E0B] hover:bg-[#F59E0B]/12 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-[#38bdf8] hover:bg-[#38bdf8]/12 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span className="inline-flex items-center gap-2">
                     <FolderArchive className="w-3.5 h-3.5" />
@@ -3238,7 +3238,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <History className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <History className="w-3.5 h-3.5 text-[#38bdf8]" />
                     Version Snapshots
                   </span>
                   <span className="font-mono text-[10px] text-[#71717A]">
@@ -3286,7 +3286,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 activeReadability.status === 'high'
                   ? 'text-[#6EE7B7]'
                   : activeReadability.status === 'medium'
-                    ? 'text-[#FCD34D]'
+                    ? 'text-[#7dd3fc]'
                     : 'text-[#FCA5A5]'
               }`}
               title={activeReadability.recommendation}
@@ -3491,12 +3491,12 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 <div
                   data-testid="carousel-desktop-status-toast"
                   className={`hidden md:flex fixed bottom-5 right-5 z-[85] max-w-md px-3.5 py-2 rounded-xl bg-[#0D1016]/95 border ${
-                    aiError ? 'border-[#F87171]/60' : 'border-[#F59E0B]/40'
+                    aiError ? 'border-[#F87171]/60' : 'border-[#38bdf8]/40'
                   } shadow-[0_16px_48px_rgba(0,0,0,0.72)] items-center gap-2.5 text-xs backdrop-blur-xl`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      aiError ? 'bg-[#F87171]' : 'bg-[#F59E0B]'
+                      aiError ? 'bg-[#F87171]' : 'bg-[#38bdf8]'
                     }`}
                   />
                   {aiError ? (
@@ -3504,7 +3504,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       {aiError}
                     </p>
                   ) : (
-                    <p role="status" className="text-[#FDE68A] truncate">
+                    <p role="status" className="text-[#7dd3fc] truncate">
                       {exportToast || aiStatus}
                     </p>
                   )}
@@ -3534,7 +3534,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               setIsPlayingPreview(false);
               navigateToSlide(Math.max(0, safeSlideIdx - 1));
             }}
-            className="absolute left-1.5 sm:left-4 z-20 w-10 h-10 rounded-full flex items-center justify-center bg-[#0A1116]/80 md:bg-[#0D1016]/75 md:backdrop-blur-xl hover:bg-[#14232C] md:hover:bg-[#161B24] border border-[#233440]/85 md:border-white/[0.09] md:hover:border-[#F59E0B]/45 text-[#D7E2E7] hover:text-white disabled:opacity-25 transition-all cursor-pointer shadow-lg"
+            className="absolute left-1.5 sm:left-4 z-20 w-10 h-10 rounded-full flex items-center justify-center bg-[#0A1116]/80 md:bg-[#0D1016]/75 md:backdrop-blur-xl hover:bg-[#14232C] md:hover:bg-[#161B24] border border-[#233440]/85 md:border-white/[0.09] md:hover:border-[#38bdf8]/45 text-[#D7E2E7] hover:text-white disabled:opacity-25 transition-all cursor-pointer shadow-lg"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -3550,7 +3550,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               setIsPlayingPreview(false);
               navigateToSlide(Math.min(deck.slides.length - 1, safeSlideIdx + 1));
             }}
-            className="absolute right-1.5 sm:right-4 z-20 w-10 h-10 rounded-full flex items-center justify-center bg-[#0A1116]/80 md:bg-[#0D1016]/75 md:backdrop-blur-xl hover:bg-[#14232C] md:hover:bg-[#161B24] border border-[#233440]/85 md:border-white/[0.09] md:hover:border-[#F59E0B]/45 text-[#D7E2E7] hover:text-white disabled:opacity-25 transition-all cursor-pointer shadow-lg"
+            className="absolute right-1.5 sm:right-4 z-20 w-10 h-10 rounded-full flex items-center justify-center bg-[#0A1116]/80 md:bg-[#0D1016]/75 md:backdrop-blur-xl hover:bg-[#14232C] md:hover:bg-[#161B24] border border-[#233440]/85 md:border-white/[0.09] md:hover:border-[#38bdf8]/45 text-[#D7E2E7] hover:text-white disabled:opacity-25 transition-all cursor-pointer shadow-lg"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -3775,7 +3775,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     <React.Fragment key={`zone-${zIdx}`}>
                       <div
                         data-testid="carousel-protected-zone-safe-margin"
-                        className="absolute z-14 border border-dotted border-[#F28C28]/55 bg-[#F28C28]/[0.05] pointer-events-none rounded-sm"
+                        className="absolute z-14 border border-dotted border-[#38bdf8]/55 bg-[#38bdf8]/[0.05] pointer-events-none rounded-sm"
                         style={{
                           left: `${bufLeft}%`,
                           top: `${bufTop}%`,
@@ -3785,7 +3785,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       />
                       <div
                         data-testid="carousel-protected-zone"
-                        className="absolute z-15 border border-dashed border-[#F28C28]/90 bg-[#F28C28]/15 pointer-events-none"
+                        className="absolute z-15 border border-dashed border-[#38bdf8]/90 bg-[#38bdf8]/15 pointer-events-none"
                         style={{
                           left: `${zone.x}%`,
                           top: `${zone.y}%`,
@@ -3793,7 +3793,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                           height: `${zone.h}%`,
                         }}
                       >
-                        <span className="inline-block px-1 py-0.5 text-[9px] font-mono bg-black/85 text-[#F28C28]">
+                        <span className="inline-block px-1 py-0.5 text-[9px] font-mono bg-black/85 text-[#38bdf8]">
                           Key Visual: {zone.label} (+{CAROUSEL_VISUAL_ELEMENT_SAFE_MARGIN_PCT}% margin)
                         </span>
                       </div>
@@ -3820,7 +3820,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               {snapGuides.x !== null && (
                 <div
                   data-testid="carousel-snap-guide-x"
-                  className="absolute top-0 bottom-0 w-px bg-[#2BB3C0] shadow-[0_0_8px_rgba(43,179,192,0.85)] pointer-events-none z-30"
+                  className="absolute top-0 bottom-0 w-px bg-[#2BB3C0] pointer-events-none z-30"
                   style={{ left: `${snapGuides.x}%` }}
                 >
                   {snapGuides.labelX && (
@@ -3833,7 +3833,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               {snapGuides.y !== null && (
                 <div
                   data-testid="carousel-snap-guide-y"
-                  className="absolute left-0 right-0 h-px bg-[#2BB3C0] shadow-[0_0_8px_rgba(43,179,192,0.85)] pointer-events-none z-30"
+                  className="absolute left-0 right-0 h-px bg-[#2BB3C0] pointer-events-none z-30"
                   style={{ top: `${snapGuides.y}%` }}
                 >
                   {snapGuides.labelY && (
@@ -3985,7 +3985,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       : badge.corner === 'bottom-left'
                         ? 'bottom-3 left-3'
                         : 'bottom-3 right-3';
-                const accent = badge.accentColor || '#F28C28';
+                const accent = badge.accentColor || '#38bdf8';
 
                 if (badge.kind === 'progress-dots') {
                   return (
@@ -4033,7 +4033,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             data-testid="carousel-quick-layer-bar"
             className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-md md:rounded-full bg-[#0A131A]/92 md:bg-[#0D1016]/90 border border-[#243742] md:border-white/[0.09] shadow-lg md:shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-xl max-w-[94%] overflow-x-auto no-scrollbar"
           >
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED] md:text-[#F59E0B] px-1 whitespace-nowrap">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED] md:text-[#38bdf8] px-1 whitespace-nowrap">
               {activeLayer.role}
             </span>
             <button
@@ -4115,7 +4115,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       type="button"
                       data-testid="carousel-collapse-preview-btn"
                       onClick={() => setIsPreviewExpanded(false)}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#070B0E] text-xs font-semibold cursor-pointer shadow-lg shrink-0"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 text-[#070B0E] text-xs font-semibold cursor-pointer shadow-lg shrink-0"
                     >
                       <Minimize2 className="w-3.5 h-3.5" />
                       <span>Done</span>
@@ -4136,7 +4136,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             ref={stageContainerRef}
             data-testid="carousel-live-preview-stage"
             data-expanded="false"
-            className="flex-1 min-h-0 relative flex items-center justify-center overflow-hidden px-1.5 sm:px-6 py-1 sm:py-2 bg-[radial-gradient(circle_at_50%_40%,#0E1820_0%,#060A0D_78%)] md:bg-[radial-gradient(circle_at_50%_46%,rgba(245,158,11,0.045)_0%,rgba(43,179,192,0.032)_28%,rgba(11,13,16,0)_66%)]"
+            className="flex-1 min-h-0 relative flex items-center justify-center overflow-hidden px-1.5 sm:px-6 py-1 sm:py-2 bg-[radial-gradient(circle_at_50%_40%,#0E1820_0%,#060A0D_78%)] md:bg-[radial-gradient(circle_at_50%_46%,rgba(56, 189, 248,0.045)_0%,rgba(43,179,192,0.032)_28%,rgba(11,13,16,0)_66%)]"
           >
             {previewCanvasInner}
           </div>
@@ -4162,7 +4162,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             <button
               type="button"
               onClick={() => bulkUploadInputRef.current?.click()}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-[#0B0D10] md:bg-[#F59E0B] md:hover:bg-amber-400 bg-[#10242D] text-[#7DE3ED] md:text-[#0B0D10] border border-[#2BB3C0]/55 md:border-transparent rounded-lg cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-[#0B0D10] md:bg-[#38bdf8] md:hover:bg-sky-400 bg-[#10242D] text-[#7DE3ED] md:text-[#0B0D10] border border-[#2BB3C0]/55 md:border-transparent rounded-lg cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-3 h-3" />
               Upload

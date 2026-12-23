@@ -298,7 +298,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
                 isBeingDragged
                   ? 'ring-2 ring-white shadow-lg opacity-95 scale-[0.99] z-20 cursor-grabbing'
                   : isBeingResized
-                    ? 'ring-2 ring-[#F28C28] z-20'
+                    ? 'ring-2 ring-[#38bdf8] z-20'
                     : isSelected
                       ? 'ring-2 ring-white z-10 cursor-grab'
                       : 'cursor-grab'
@@ -309,7 +309,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
                 <span
                   data-testid="beat-drop-indicator"
                   aria-hidden="true"
-                  className="pointer-events-none absolute -left-[3px] -top-1 -bottom-1 w-[3px] rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] z-30"
+                  className="pointer-events-none absolute -left-[3px] -top-1 -bottom-1 w-[3px] rounded-full bg-white z-30"
                 />
               )}
 
@@ -318,7 +318,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
                 <span
                   data-testid="beat-drop-indicator"
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-[3px] -top-1 -bottom-1 w-[3px] rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] z-30"
+                  className="pointer-events-none absolute -right-[3px] -top-1 -bottom-1 w-[3px] rounded-full bg-white z-30"
                 />
               )}
 
@@ -366,7 +366,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
       {resizingState && (
         <div
           data-testid="beat-resize-live-readout"
-          className="text-[11px] font-mono tabular-nums text-[#F28C28] flex items-center justify-end"
+          className="text-[11px] font-mono tabular-nums text-[#38bdf8] flex items-center justify-end"
         >
           Resizing target duration: {resizingState.seconds}s (Total ~{totalEstimatedSeconds}s /{' '}
           {targetSeconds}s)

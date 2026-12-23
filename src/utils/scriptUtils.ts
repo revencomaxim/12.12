@@ -1031,7 +1031,7 @@ const DOC_RGB = {
   obsidian: { red: 0.043, green: 0.071, blue: 0.082 }, // #0B1215
   headerBg: { red: 0.059, green: 0.114, blue: 0.141 }, // #0F1D24
   cinemaTeal: { red: 0.059, green: 0.239, blue: 0.29 }, // #0F3D4A
-  amberAccent: { red: 0.722, green: 0.353, blue: 0.051 }, // #B85A0D
+  amberAccent: { red: 0.722, green: 0.353, blue: 0.051 }, // #38bdf8
   bodyInk: { red: 0.11, green: 0.157, blue: 0.176 }, // #1C282D
   mutedSlate: { red: 0.286, green: 0.365, blue: 0.4 }, // #495D66
   white: { red: 1, green: 1, blue: 1 },

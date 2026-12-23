@@ -213,8 +213,8 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
               left: targetRect.left,
               width: targetRect.width,
               height: targetRect.height,
-              boxShadow: '0 0 0 9999px rgba(5, 8, 12, 0.72), 0 0 28px rgba(232, 157, 60, 0.28)',
-              border: '2px solid rgba(232, 157, 60, 0.95)',
+              boxShadow: 'none',
+              border: '2px solid rgba(56, 189, 248, 0.95)',
             }}
           />
         ) : (
@@ -245,10 +245,10 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
           {/* Card Header: Step Kicker + EN/RO + Skip */}
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 min-w-0">
-              <Compass className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+              <Compass className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
               <span
                 data-testid="tour-step-indicator"
-                className="font-mono text-[11px] font-semibold text-[#F5B153] whitespace-nowrap tabular-nums"
+                className="font-mono text-[11px] font-semibold text-[#7dd3fc] whitespace-nowrap tabular-nums"
               >
                 {currentStep.label} · {stepIndex + 1}/{steps.length}
               </span>
@@ -264,7 +264,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                     aria-label={`Switch tour language to ${code.toUpperCase()}`}
                     className={`min-h-[26px] px-2 rounded-md font-mono text-[10px] font-semibold uppercase transition-colors cursor-pointer ${
                       language === code
-                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -299,7 +299,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
           <ul className="mt-3 space-y-1.5">
             {currentStep.highlights.map((tip) => (
               <li key={tip} className="flex items-start gap-2 text-[12px] text-[#94A3B8] leading-snug">
-                <Check className="w-3.5 h-3.5 text-[#E89D3C] shrink-0 mt-0.5" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5 text-[#38bdf8] shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{tip}</span>
               </li>
             ))}
@@ -317,9 +317,9 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                 onClick={() => setStepIndex(idx)}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
                   idx === stepIndex
-                    ? 'w-6 bg-[#E89D3C]'
+                    ? 'w-6 bg-[#38bdf8]'
                     : idx < stepIndex
-                      ? 'w-2.5 bg-[#E89D3C]/50'
+                      ? 'w-2.5 bg-[#38bdf8]/50'
                       : 'w-2 bg-white/[0.16] hover:bg-white/[0.3]'
                 }`}
               />
@@ -357,7 +357,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                   type="button"
                   data-testid="tour-finish-btn"
                   onClick={handleFinish}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{language === 'ro' ? 'Gata, să începem' : 'Got it, let’s start'}</span>
@@ -367,7 +367,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                   type="button"
                   data-testid="tour-next-btn"
                   onClick={() => setStepIndex((idx) => Math.min(steps.length - 1, idx + 1))}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <span>{language === 'ro' ? 'Următorul' : 'Next'}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

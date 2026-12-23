@@ -75,13 +75,13 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.99 }}
             transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-            className={`rounded-xl border border-[#E89D3C]/35 bg-[#0C1217] px-3 py-2.5 space-y-2.5 overflow-hidden ${className}`}
+            className={`rounded-xl border border-[#38bdf8]/35 bg-[#0C1217] px-3 py-2.5 space-y-2.5 overflow-hidden ${className}`}
           >
             {/* Header row */}
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-5 h-5 rounded-md bg-[#E89D3C]/15 border border-[#E89D3C]/40 flex items-center justify-center shrink-0">
-                  <Loader2 className="w-3 h-3 animate-spin text-[#F5B153]" aria-hidden="true" />
+                <span className="w-5 h-5 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 flex items-center justify-center shrink-0">
+                  <Loader2 className="w-3 h-3 animate-spin text-[#7dd3fc]" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <motion.div
@@ -103,7 +103,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
             {/* Smooth Progress Track */}
             <div className="h-1.5 w-full rounded-full bg-[#152028] overflow-hidden">
               <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-[#E89D3C] via-[#F7B963] to-[#2BB3C0]"
+                className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] via-[#7dd3fc] to-[#2BB3C0]"
                 initial={{ width: '3%' }}
                 animate={{ width: `${visualBarWidthPct}%` }}
                 transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
@@ -123,7 +123,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                       isDone
                         ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-300'
                         : isCurrent
-                          ? 'bg-[#E89D3C]/12 border-[#E89D3C]/50 text-[#FDE68A]'
+                          ? 'bg-[#38bdf8]/12 border-[#38bdf8]/50 text-[#7dd3fc]'
                           : 'bg-[#090E12] border-white/[0.06] text-[#6A7F8B]'
                     }`}
                   >
@@ -131,7 +131,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                       {isDone ? (
                         <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
                       ) : isCurrent ? (
-                        <span className="block w-1.5 h-1.5 rounded-full bg-[#F28C28] animate-pulse" />
+                        <span className="block w-1.5 h-1.5 rounded-full bg-[#38bdf8] animate-pulse" />
                       ) : (
                         <span className="block w-1.5 h-1.5 rounded-full bg-[#3A4D58]" />
                       )}
@@ -162,7 +162,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
           className={`relative rounded-xl border p-3.5 space-y-2.5 overflow-hidden ${
             isTeal
               ? 'border-[#2BB3C0]/35 bg-[#0A1318]'
-              : 'border-[#F28C28]/40 bg-[#110F0B]'
+              : 'border-[#38bdf8]/40 bg-[#110F0B]'
           } ${className}`}
         >
           {/* Header Row */}
@@ -172,7 +172,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                 className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
                   isTeal
                     ? 'bg-[#2BB3C0]/15 border-[#2BB3C0]/45 text-[#7DE3ED]'
-                    : 'bg-[#F28C28]/15 border-[#F28C28]/45 text-[#F8B665]'
+                    : 'bg-[#38bdf8]/15 border-[#38bdf8]/45 text-[#7dd3fc]'
                 }`}
               >
                 <Sparkles className="w-4 h-4 animate-pulse" aria-hidden="true" />
@@ -197,7 +197,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
             </div>
 
             <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums shrink-0">
-              <span className={isTeal ? 'text-[#7DE3ED] font-semibold' : 'text-[#F5B062] font-semibold'}>
+              <span className={isTeal ? 'text-[#7DE3ED] font-semibold' : 'text-[#7dd3fc] font-semibold'}>
                 Step {activeStepIndex + 1} of {config.steps.length}
               </span>
               <span className="text-[#5F7480]">·</span>
@@ -213,7 +213,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
               className={`h-full rounded-full ${
                 isTeal
                   ? 'bg-gradient-to-r from-[#2BB3C0] via-[#6EE7F0] to-[#34D399]'
-                  : 'bg-gradient-to-r from-[#F28C28] via-[#F7B963] to-[#2BB3C0]'
+                  : 'bg-gradient-to-r from-[#38bdf8] via-[#7dd3fc] to-[#2BB3C0]'
               }`}
               initial={{ width: '3%' }}
               animate={{ width: `${visualBarWidthPct}%` }}
@@ -242,7 +242,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                     isCurrent
                       ? isTeal
                         ? 'bg-[#0F1E26] border-[#2BB3C0]/45'
-                        : 'bg-[#19150E] border-[#F28C28]/45'
+                        : 'bg-[#19150E] border-[#38bdf8]/45'
                       : isDone
                         ? 'bg-emerald-500/[0.06] border-emerald-400/20'
                         : 'bg-transparent border-transparent opacity-60'
@@ -255,7 +255,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                         : isCurrent
                           ? isTeal
                             ? 'bg-[#2BB3C0]/20 border-[#2BB3C0] text-[#7DE3ED]'
-                            : 'bg-[#F28C28]/20 border-[#F28C28] text-[#F8B665]'
+                            : 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                           : 'bg-[#0D151B] border-[#24343F] text-[#667C88]'
                     }`}
                   >

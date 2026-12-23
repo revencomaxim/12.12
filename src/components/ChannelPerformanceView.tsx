@@ -178,7 +178,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#222B35]">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#E89D3C]" />
+              <TrendingUp className="w-4 h-4 text-[#38bdf8]" />
               <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
                 CHANNEL ANALYTICS · PERSONAL FEED
               </span>
@@ -197,9 +197,9 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
             <button
               type="button"
               onClick={onOpenProfileSettings}
-              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-[#38bdf8] text-[12px] font-medium text-[#D6DEE6] cursor-pointer"
             >
-              <Instagram className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <Instagram className="w-3.5 h-3.5 text-[#38bdf8]" />
               <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
             </button>
             <button

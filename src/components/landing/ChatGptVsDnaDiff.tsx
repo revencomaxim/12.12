@@ -37,7 +37,7 @@ export const ChatGptVsDnaDiff: React.FC = () => {
             onClick={() => setMobileSide('youtumax')}
             className={`min-h-[44px] rounded-md px-3 text-xs font-semibold transition-colors ${
               mobileSide === 'youtumax'
-                ? 'bg-[#F59E0B] text-[#090B0E]'
+                ? 'bg-[#38bdf8] text-[#090B0E]'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -94,7 +94,7 @@ export const ChatGptVsDnaDiff: React.FC = () => {
         <div
           className={`${
             mobileSide === 'youtumax' ? 'block' : 'hidden md:block'
-          } rounded-xl border border-[#F59E0B]/30 bg-[#11151B] overflow-hidden`}
+          } rounded-xl border border-[#38bdf8]/30 bg-[#11151B] overflow-hidden`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#161B23] px-3.5 py-2.5">
             <div>
@@ -115,7 +115,7 @@ export const ChatGptVsDnaDiff: React.FC = () => {
                 className="rounded-lg border border-white/[0.07] bg-[#161B23]/75 p-2.5 sm:p-3"
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+                  <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
                     {line.section}
                   </span>
                   <span className="font-mono text-[11px] text-zinc-400">{line.time}</span>

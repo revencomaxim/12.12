@@ -136,8 +136,8 @@ interface ProductionFreeformCanvasProps {
 
 type CanvasMode = 'select' | 'pan' | CanvasDrawTool;
 
-const DARK_SWATCHES = ['#F28C28', '#2BB3C0', '#34D399', '#FBBF24', '#F87171', '#E2EBEE'];
-const WHITE_SWATCHES = ['#F28C28', '#0E7490', '#059669', '#D97706', '#DC2626', '#0F172A'];
+const DARK_SWATCHES = ['#38bdf8', '#2BB3C0', '#34D399', '#7dd3fc', '#F87171', '#E2EBEE'];
+const WHITE_SWATCHES = ['#38bdf8', '#0E7490', '#059669', '#38bdf8', '#DC2626', '#0F172A'];
 const PORTS: Array<Exclude<ConnectorPort, 'auto'>> = ['top', 'right', 'bottom', 'left'];
 
 export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> = ({
@@ -603,7 +603,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             ? 'Prep notes before rolling...'
             : 'Write lighting tweaks, story sparks, or audio cues...',
       accentColor:
-        kind === 'cue-card' ? '#2BB3C0' : kind === 'checklist' ? '#34D399' : '#F28C28',
+        kind === 'cue-card' ? '#2BB3C0' : kind === 'checklist' ? '#34D399' : '#38bdf8',
       linkedSecond: Math.round(currentSecond * 10) / 10,
       zIndex: items.reduce((m, it) => Math.max(m, it.zIndex || 1), 1) + 1,
       ...(activeBeatLane ? { lane: activeBeatLane } : {}),
@@ -1448,7 +1448,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
       );
       const isSelected = selectedConnectorId === stroke.id;
       const strokeHex = isSelected
-        ? '#F28C28'
+        ? '#38bdf8'
         : resolveInkColor(stroke.color || (isWhite ? '#0E7490' : '#2BB3C0'));
       const headLen = 11;
       const hx1 = geo.end.x - headLen * Math.cos(headAngleRad - Math.PI / 6);
@@ -1746,7 +1746,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             aria-label="Add director memo"
             onClick={() => handleAddCard('memo')}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
-              isWhite ? 'text-[#D97706] hover:bg-[#FFF7ED]' : 'text-[#F28C28] hover:bg-[#1A150E]'
+              isWhite ? 'text-[#38bdf8] hover:bg-[#FFF7ED]' : 'text-[#38bdf8] hover:bg-[#1A150E]'
             }`}
           >
             <StickyNote className="w-4 h-4" aria-hidden="true" />
@@ -1795,10 +1795,10 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             onClick={() => setMode('text')}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
               mode === 'text'
-                ? 'bg-[#FBBF24] text-[#070B0E]'
+                ? 'bg-[#7dd3fc] text-[#070B0E]'
                 : isWhite
-                  ? 'text-[#B45309] hover:bg-[#FFFBEB]'
-                  : 'text-[#FBBF24] hover:bg-[#1E1A0E]'
+                  ? 'text-[#38bdf8] hover:bg-[#FFFBEB]'
+                  : 'text-[#7dd3fc] hover:bg-[#1E1A0E]'
             }`}
           >
             <TypeIcon className="w-4 h-4" aria-hidden="true" />
@@ -1853,7 +1853,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             disabled={isOrganizingAi || items.length === 0}
             onClick={onAiAutoOrganize}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer disabled:opacity-40 shrink-0 ${
-              isWhite ? 'text-[#D97706] hover:bg-[#FFF7ED]' : 'text-[#F28C28] hover:bg-[#1A150E]'
+              isWhite ? 'text-[#38bdf8] hover:bg-[#FFF7ED]' : 'text-[#38bdf8] hover:bg-[#1A150E]'
             }`}
           >
             <Sparkles className="w-4 h-4" aria-hidden="true" />
@@ -2090,8 +2090,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   onClick={() => handleDistribute('horizontal')}
                   className={`p-1.5 rounded cursor-pointer ${
                     isWhite
-                      ? 'text-[#334155] hover:text-[#F28C28] hover:bg-[#F1F5F9]'
-                      : 'text-[#D7E2E7] hover:text-[#F28C28] hover:bg-[#13222B]'
+                      ? 'text-[#334155] hover:text-[#38bdf8] hover:bg-[#F1F5F9]'
+                      : 'text-[#D7E2E7] hover:text-[#38bdf8] hover:bg-[#13222B]'
                   }`}
                 >
                   <AlignHorizontalDistributeCenter className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2103,8 +2103,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   onClick={() => handleDistribute('vertical')}
                   className={`p-1.5 rounded cursor-pointer ${
                     isWhite
-                      ? 'text-[#334155] hover:text-[#F28C28] hover:bg-[#F1F5F9]'
-                      : 'text-[#D7E2E7] hover:text-[#F28C28] hover:bg-[#13222B]'
+                      ? 'text-[#334155] hover:text-[#38bdf8] hover:bg-[#F1F5F9]'
+                      : 'text-[#D7E2E7] hover:text-[#38bdf8] hover:bg-[#13222B]'
                   }`}
                 >
                   <AlignVerticalDistributeCenter className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2184,7 +2184,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 <path
                   d={pathD}
                   fill="none"
-                  stroke="#F28C28"
+                  stroke="#38bdf8"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                 />
@@ -2289,14 +2289,14 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   isWhite
                     ? `bg-white shadow-sm ${
                         isConnectTarget
-                          ? 'border-[#F28C28] ring-2 ring-[#F28C28]/45'
+                          ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/45'
                           : isSelected
                             ? 'border-[#0E7490] ring-1 ring-[#0E7490]/40'
                             : 'border-[#CBD5E1] hover:border-[#94A3B8]'
                       }`
                     : `bg-[#0D1418]/96 ${
                         isConnectTarget
-                          ? 'border-[#F28C28] ring-2 ring-[#F28C28]/45'
+                          ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/45'
                           : isSelected
                             ? 'border-[#2BB3C0] ring-1 ring-[#2BB3C0]/40'
                             : 'border-[#1E2E37] hover:border-[#2E4450]'
@@ -2343,7 +2343,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                             : 'border-[#2BB3C0] bg-[#070B0E] hover:bg-[#2BB3C0]'
                         } ${
                           highlighted
-                            ? 'opacity-100 scale-125 bg-[#F28C28] border-[#F28C28]'
+                            ? 'opacity-100 scale-125 bg-[#38bdf8] border-[#38bdf8]'
                             : isSelected || connectingDraft
                               ? 'opacity-95'
                               : 'opacity-0 group-hover:opacity-95 focus:opacity-95'
@@ -2392,7 +2392,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: item.accentColor || '#F28C28' }}
+                      style={{ backgroundColor: item.accentColor || '#38bdf8' }}
                       aria-hidden="true"
                     />
                     <span
@@ -2686,9 +2686,9 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   type="button"
                   title="Duplicate Card (Cmd/Ctrl+D)"
                   onClick={() => handleDuplicateCard(selCard)}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded hover:bg-[#13222B] hover:text-[#F28C28] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded hover:bg-[#13222B] hover:text-[#38bdf8] cursor-pointer whitespace-nowrap"
                 >
-                  <Copy className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                  <Copy className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                   <span>Copy</span>
                 </button>
                 <button
@@ -2837,7 +2837,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
               left: Math.min(320, Math.max(12, pendingCalloutPos.x * zoom + pan.x)),
               top: Math.min(440, Math.max(12, pendingCalloutPos.y * zoom + pan.y)),
             }}
-            className={`absolute z-50 border border-[#F28C28] rounded-md p-2 shadow-2xl flex items-center gap-1.5 ${
+            className={`absolute z-50 border border-[#38bdf8] rounded-md p-2 shadow-2xl flex items-center gap-1.5 ${
               isWhite ? 'bg-white' : 'bg-[#0D1418]'
             }`}
           >
@@ -2856,7 +2856,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             />
             <button
               type="submit"
-              className="px-2 py-1 text-xs font-semibold text-[#070B0E] bg-[#F28C28] rounded cursor-pointer"
+              className="px-2 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
             >
               Pin
             </button>
@@ -2934,7 +2934,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     }}
                     className={`w-full ${menuBtnClass}`}
                   >
-                    <Copy className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                    <Copy className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                     <span>Duplicate Card</span>
                   </button>
 
@@ -3130,7 +3130,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       }}
                       className={menuBtnClass}
                     >
-                      <StickyNote className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                      <StickyNote className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                       <span>+ Memo</span>
                     </button>
                     <button
@@ -3165,7 +3165,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       }}
                       className={menuBtnClass}
                     >
-                      <TypeIcon className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                      <TypeIcon className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
                       <span>+ Callout</span>
                     </button>
                     <button
@@ -3259,7 +3259,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                         }}
                         className={`${menuBtnClass} disabled:opacity-45`}
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                        <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                         <span>AI Organize</span>
                       </button>
                       {onToggleBoardTheme && (
@@ -3273,9 +3273,9 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                           className={menuBtnClass}
                         >
                           {isWhite ? (
-                            <Moon className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                            <Moon className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
                           ) : (
-                            <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                            <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
                           )}
                           <span>{isWhite ? 'Black Board' : 'White Board'}</span>
                         </button>
@@ -3321,10 +3321,10 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
               className={`absolute z-50 pointer-events-none flex items-center gap-2 px-2.5 py-1.5 rounded-lg border shadow-2xl ${
                 isWhite
                   ? isSelectReady
-                    ? 'bg-white/95 border-[#F28C28] text-[#0F172A]'
+                    ? 'bg-white/95 border-[#38bdf8] text-[#0F172A]'
                     : 'bg-white/95 border-[#0E7490] text-[#0F172A]'
                   : isSelectReady
-                    ? 'bg-[#0B1115]/95 border-[#F28C28] text-[#F1F5F6]'
+                    ? 'bg-[#0B1115]/95 border-[#38bdf8] text-[#F1F5F6]'
                     : 'bg-[#0B1115]/95 border-[#2BB3C0] text-[#F1F5F6]'
               }`}
             >
@@ -3342,7 +3342,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   cy="18"
                   r={ringRadius}
                   fill="none"
-                  stroke={isSelectReady ? '#F28C28' : isWhite ? '#0E7490' : '#2BB3C0'}
+                  stroke={isSelectReady ? '#38bdf8' : isWhite ? '#0E7490' : '#2BB3C0'}
                   strokeWidth="3"
                   strokeLinecap="round"
                   strokeDasharray={circumference}

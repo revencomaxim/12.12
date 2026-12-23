@@ -204,9 +204,9 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                 isDropTarget
                   ? 'border-[#2BB3C0] ring-2 ring-[#2BB3C0]/80 bg-[#122631]'
                   : isActive
-                    ? 'border-[#F28C28] bg-[#131F27]'
+                    ? 'border-[#38bdf8] bg-[#131F27]'
                     : 'border-[#1B2A33] bg-[#0C1318] hover:border-[#2C424E]'
-              } ${isDragged ? 'opacity-50 ring-1 ring-[#F28C28]/60' : ''} ${
+              } ${isDragged ? 'opacity-50 ring-1 ring-[#38bdf8]/60' : ''} ${
                 slides.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
               }`}
             >
@@ -244,7 +244,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                 <span
                   className={`shrink-0 w-6 h-5 inline-flex items-center justify-center rounded text-[10px] font-mono tabular-nums font-bold ${
                     isActive
-                      ? 'bg-[#F28C28] text-[#070B0E]'
+                      ? 'bg-[#38bdf8] text-[#070B0E]'
                       : 'bg-[#131F27] text-[#2BB3C0] border border-[#22343F]'
                   }`}
                 >

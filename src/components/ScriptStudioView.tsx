@@ -129,6 +129,7 @@ import {
   type StudioShelfId,
 } from '../utils/scriptStudioUtils';
 import { StudioNewProjectPicker } from './StudioNewProjectPicker';
+import { CreateProjectLaunchpad } from './CreateProjectLaunchpad';
 import {
   VIDEO_RADAR_FORMAT_BY_ID,
   type VideoRadarFormatId,
@@ -352,6 +353,9 @@ interface ScriptStudioViewProps {
   onDismissPostAdaptToast?: () => void;
   autoSelectShelfForScriptId?: string | null;
   openNewProjectNonce?: number;
+  showCreateLaunchpad?: boolean;
+  onDismissCreateLaunchpad?: () => void;
+  onOpenLibraryProjects?: () => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -428,6 +432,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onDismissPostAdaptToast,
   autoSelectShelfForScriptId = null,
   openNewProjectNonce = 0,
+  showCreateLaunchpad = false,
+  onDismissCreateLaunchpad,
+  onOpenLibraryProjects,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -2817,12 +2824,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         onClick={() => handleFavoriteAction(item, !favorited)}
                         className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 rounded-md transition-colors cursor-pointer ${
                           favorited
-                            ? 'text-[#FBBF24] hover:text-[#FCD34D]'
-                            : 'text-[#6D828D] hover:text-[#FBBF24]'
+                            ? 'text-[#7dd3fc] hover:text-[#7dd3fc]'
+                            : 'text-[#6D828D] hover:text-[#7dd3fc]'
                         }`}
                       >
                         <Star
-                          className={`w-3.5 h-3.5 ${favorited ? 'fill-[#FBBF24]' : ''}`}
+                          className={`w-3.5 h-3.5 ${favorited ? 'fill-[#7dd3fc]' : ''}`}
                           aria-hidden="true"
                         />
                       </button>
@@ -2862,7 +2869,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     if (inMobileSheet) setMobileLibrarySheetOpen(false);
                     onChangeMobileScreen?.('editor');
                   }}
-                  className="w-full min-w-0 min-h-[44px] md:min-h-0 flex flex-col justify-center text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F28C28] gap-1"
+                  className="w-full min-w-0 min-h-[44px] md:min-h-0 flex flex-col justify-center text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38bdf8] gap-1"
                 >
                   <div
                     className={`text-[13.5px] leading-snug line-clamp-2 ${
@@ -2924,8 +2931,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         onClick={() => openNewScriptAction('brief')}
         className="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
       >
-        <span className="w-8 h-8 rounded-lg bg-[#E89D3C]/15 border border-[#E89D3C]/35 flex items-center justify-center shrink-0">
-          <Sparkles className="w-4 h-4 text-[#E89D3C]" aria-hidden="true" />
+        <span className="w-8 h-8 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/35 flex items-center justify-center shrink-0">
+          <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
         </span>
         <div className="min-w-0">
           <div className="text-xs font-semibold text-[#F1F5F6]">Guided AI Brief</div>
@@ -3049,7 +3056,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           }}
           className={itemCls}
         >
-          <LayoutTemplate className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          <LayoutTemplate className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-[#F1F5F6]">10 Proven Blueprints</div>
             <div className="text-[11px] text-[#7D939E]">Start a script from a viral template</div>
@@ -3068,9 +3075,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           }}
           className={itemCls}
         >
-          <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F8C27A]">
+            <div className="text-xs font-semibold text-[#7dd3fc]">
               AI Playbook ({playbookBadgeCount})
             </div>
             <div className="text-[11px] text-[#7D939E]">Learned preferences &amp; golden examples</div>
@@ -3091,7 +3098,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         >
           <Bookmark
             className={`w-4 h-4 shrink-0 ${
-              isActiveScriptGolden ? 'text-[#E89D3C] fill-[#E89D3C]' : 'text-[#E89D3C]'
+              isActiveScriptGolden ? 'text-[#38bdf8] fill-[#38bdf8]' : 'text-[#38bdf8]'
             }`}
             aria-hidden="true"
           />
@@ -3139,7 +3146,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           }}
           className={itemCls}
         >
-          <Activity className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+          <Activity className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#F1F5F6]">
@@ -3163,8 +3170,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className={itemCls}
           >
-            <Undo2 className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
-            <div className="text-xs font-semibold text-[#FDE68A]">Undo Rhythm Pass</div>
+            <Undo2 className="w-4 h-4 text-[#7dd3fc] shrink-0" aria-hidden="true" />
+            <div className="text-xs font-semibold text-[#7dd3fc]">Undo Rhythm Pass</div>
           </button>
         )}
 
@@ -3221,7 +3228,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className={itemCls}
           >
-            <Layers className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-[#F1F5F6]">Draft 3 Launch Stories</div>
               <div className="text-[11px] text-[#7D939E]">Teaser Story frames + sticker prompts</div>
@@ -3239,7 +3246,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           }}
           className={itemCls}
         >
-          <Sparkles className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+          <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-[#F1F5F6]">
               {isMultiplyingCampaign ? 'Multiplying...' : 'Multiply Campaign'}
@@ -3276,11 +3283,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               closeMenu();
               onOpenVideoEditor(activeScript.id);
             }}
-            className={`${itemCls} text-[#F8C27A] bg-[#E89D3C]/10 border border-[#E89D3C]/30 hover:bg-[#E89D3C]/20`}
+            className={`${itemCls} text-[#7dd3fc] bg-[#38bdf8]/10 border border-[#38bdf8]/30 hover:bg-[#38bdf8]/20`}
           >
-            <Scissors className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <Scissors className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <span className="flex-1 font-semibold">Edit Footage in Video Editor</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
           </button>
         )}
 
@@ -3295,7 +3302,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className={itemCls}
           >
-            <Clapperboard className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <span>Storyboard</span>
           </button>
         )}
@@ -3380,7 +3387,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className={itemCls}
           >
-            <Clapperboard className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <span>
               {isInPipeline
                 ? `In Pipeline · ${getStageMeta(stageNow).shortLabel}`
@@ -3413,9 +3420,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           {isEditorFullscreen ? (
-            <Minimize2 className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <Minimize2 className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           ) : (
-            <Maximize2 className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <Maximize2 className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           )}
           <span>{isEditorFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}</span>
         </button>
@@ -3542,7 +3549,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           }}
           className={itemCls}
         >
-          <Link2 className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          <Link2 className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           <span>Client Review Link &amp; Feedback</span>
         </button>
 
@@ -3583,7 +3590,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         >
           <Star
             className={`w-4 h-4 shrink-0 ${
-              isFavorited ? 'text-[#FBBF24] fill-[#FBBF24]' : 'text-[#8CA0AB]'
+              isFavorited ? 'text-[#7dd3fc] fill-[#7dd3fc]' : 'text-[#8CA0AB]'
             }`}
             aria-hidden="true"
           />
@@ -3691,7 +3698,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       })()}
 
       {/* Unified 4-Shelf Production Studio Filter Bar */}
-      {!isEditorFullscreen && studioViewMode !== 'pipeline' && (
+      {!showCreateLaunchpad && !isEditorFullscreen && studioViewMode !== 'pipeline' && (
         <div className="space-y-2 min-w-0">
           <div
             role="tablist"
@@ -3812,10 +3819,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <button
               type="button"
               onClick={() => setStudioViewMode('editor')}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] border border-white/[0.12] hover:border-[#E89D3C]/60 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] border border-white/[0.12] hover:border-[#38bdf8]/60 rounded-lg cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
-              <span>Back to Script Studio</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
+              <span>Back to Projects</span>
             </button>
           </div>
           <PipelineBoardSection
@@ -3844,6 +3851,24 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }
           />
         </div>
+      ) : showCreateLaunchpad && !isEditorFullscreen ? (
+        <CreateProjectLaunchpad
+          savedScripts={scripts}
+          onSelectFormat={(formatId, shelfId) => {
+            onDismissCreateLaunchpad?.();
+            handleCreateFromFormatPicker(formatId, shelfId);
+          }}
+          onSelectQuickPath={(path) => {
+            onDismissCreateLaunchpad?.();
+            openNewScriptAction(path);
+          }}
+          onContinueProject={(scriptId) => {
+            onSelectScript(scriptId);
+            onDismissCreateLaunchpad?.();
+            onChangeMobileScreen?.('editor');
+          }}
+          onOpenLibraryProjects={() => onOpenLibraryProjects?.()}
+        />
       ) : (
       <div className="flex flex-col md:flex-row gap-5 items-start min-w-0 max-w-full overflow-x-clip">
         {/* Left Library Rail on Desktop (hidden on < md; mobile uses MobileSheet) */}
@@ -3874,29 +3899,42 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             data-testid="mobile-script-top-strip"
             className="flex items-center justify-between gap-2 min-w-0"
           >
-            <button
-              type="button"
-              data-testid="mobile-scripts-sheet-btn"
-              onClick={() => {
-                if (isMobileViewport) {
-                  setMobileLibrarySheetOpen(true);
-                } else {
-                  setIsLibraryCollapsed((prev) => !prev);
-                }
-              }}
-              className="flex-1 min-w-0 md:flex-none md:max-w-[360px] inline-flex items-center justify-between md:justify-start gap-2 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-semibold text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-xl cursor-pointer transition-colors"
-            >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <PanelLeft className="w-4 h-4 text-[#8a8f98] shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {activeScript?.title?.trim() || 'Select Script'}
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {onOpenLibraryProjects && (
+                <button
+                  type="button"
+                  data-testid="studio-back-to-library-btn"
+                  onClick={onOpenLibraryProjects}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.18] rounded-xl cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Library</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="mobile-scripts-sheet-btn"
+                onClick={() => {
+                  if (isMobileViewport) {
+                    setMobileLibrarySheetOpen(true);
+                  } else {
+                    setIsLibraryCollapsed((prev) => !prev);
+                  }
+                }}
+                className="flex-1 min-w-0 md:flex-none md:max-w-[360px] inline-flex items-center justify-between md:justify-start gap-2 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-semibold text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-xl cursor-pointer transition-colors"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <PanelLeft className="w-4 h-4 text-[#8a8f98] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {activeScript?.title?.trim() || 'Select Project'}
+                  </span>
                 </span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8a8f98] shrink-0">
-                <span> ({activeScripts.length})</span>
-                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
-            </button>
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8a8f98] shrink-0">
+                  <span> ({activeScripts.length})</span>
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </button>
+            </div>
 
             <div ref={newScriptMenuRef} className="relative shrink-0">
               <button
@@ -4077,7 +4115,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         <>
                           <span
                             data-testid="studio-hybrid-storyboard-badge"
-                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#F28C28]/40 bg-[#21170C] text-[#FDE68A] whitespace-nowrap"
+                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded border border-[#38bdf8]/40 bg-[#21170C] text-[#7dd3fc] whitespace-nowrap"
                           >
                             {getHybridStoryboardBadgeLabel(activeScript)}
                           </span>
@@ -4092,7 +4130,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                 ? 'text-[#34D399]'
                                 : pacing.status === 'long'
                                   ? 'text-[#F87171]'
-                                  : 'text-[#FBBF24]'
+                                  : 'text-[#7dd3fc]'
                             }
                           >
                             {pacing.label}
@@ -4117,7 +4155,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                 ? 'text-[#34D399]'
                                 : pacing.status === 'long'
                                   ? 'text-[#F87171]'
-                                  : 'text-[#FBBF24]'
+                                  : 'text-[#7dd3fc]'
                             }
                           >
                             {pacing.label}
@@ -4135,7 +4173,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                 ? 'text-[#34D399]'
                                 : pacing.status === 'long'
                                   ? 'text-[#F87171]'
-                                  : 'text-[#FBBF24]'
+                                  : 'text-[#7dd3fc]'
                             }
                           >
                             {pacing.label}
@@ -4172,7 +4210,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                               }
                               setDesktopInspectorTab('brief');
                             }}
-                            className="text-[11px] font-sans text-[#F28C28] hover:text-[#FFB162] hover:underline cursor-pointer"
+                            className="text-[11px] font-sans text-[#38bdf8] hover:text-[#38bdf8] hover:underline cursor-pointer"
                           >
                             {formatReferenceBlueprintBadge(activeScript)}
                           </button>
@@ -4231,11 +4269,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         activeScript.reviewFeedback?.status === 'approved'
                           ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40 hover:bg-emerald-500/15'
                           : activeScript.reviewFeedback?.status === 'changes_requested'
-                            ? 'text-[#F8C27A] bg-[#E89D3C]/15 border-[#E89D3C]/50 hover:bg-[#E89D3C]/20'
-                            : 'text-[#CBD5E1] hover:text-white bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-[#E89D3C]/45'
+                            ? 'text-[#7dd3fc] bg-[#38bdf8]/15 border-[#38bdf8]/50 hover:bg-[#38bdf8]/20'
+                            : 'text-[#CBD5E1] hover:text-white bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-[#38bdf8]/45'
                       }`}
                     >
-                      <Link2 className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <Link2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                       <span className="inline">
                         {activeScript.reviewFeedback?.status === 'approved'
                           ? 'Approved'
@@ -4246,7 +4284,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           (c) => !c.resolved
                         ).length;
                         return openNotes > 0 ? (
-                          <span className="font-mono text-[10px] text-[#E89D3C] tabular-nums">
+                          <span className="font-mono text-[10px] text-[#38bdf8] tabular-nums">
                             {openNotes}
                           </span>
                         ) : null;
@@ -4321,7 +4359,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                     label: 'Plain Text',
                                     ext: '.txt',
                                     desc: 'Clean notes & teleprompter copy',
-                                    accent: 'text-[#F5B153] border-[#E89D3C]/35 bg-[#E89D3C]/10',
+                                    accent: 'text-[#7dd3fc] border-[#38bdf8]/35 bg-[#38bdf8]/10',
                                   },
                                   {
                                     fmt: 'pdf' as const,
@@ -4403,12 +4441,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                   role="menuitem"
                                   data-testid="export-copy-txt"
                                   onClick={() => void handleCopyPlainText()}
-                                  className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 rounded-lg border border-white/[0.1] bg-[#111B21] hover:border-[#E89D3C]/55 text-xs font-medium text-[#E2EBEE] transition-colors cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 rounded-lg border border-white/[0.1] bg-[#111B21] hover:border-[#38bdf8]/55 text-xs font-medium text-[#E2EBEE] transition-colors cursor-pointer"
                                 >
                                   {copiedPlainText ? (
                                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                                   ) : (
-                                    <FileText className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                                    <FileText className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                                   )}
                                   <span>{copiedPlainText ? 'Copied!' : 'Plain Text'}</span>
                                 </button>
@@ -4492,18 +4530,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             setAiEnhanceMenuOpen((prev) => !prev);
                           }
                         }}
-                        className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 text-xs font-semibold text-[#F8C27A] bg-[#16140F] hover:bg-[#221D13] border border-[#E89D3C]/45 hover:border-[#E89D3C] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 text-xs font-semibold text-[#7dd3fc] bg-[#16140F] hover:bg-[#221D13] border border-[#38bdf8]/45 hover:border-[#38bdf8] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {isPolishingScript ||
                         isRunningRhythmPass ||
                         isRepurposingToCarousel ||
                         isMultiplyingCampaign ? (
                           <Loader2
-                            className="w-3.5 h-3.5 animate-spin text-[#E89D3C]"
+                            className="w-3.5 h-3.5 animate-spin text-[#38bdf8]"
                             aria-hidden="true"
                           />
                         ) : (
-                          <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                          <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                         )}
                         <span>AI</span>
                       </button>
@@ -4629,7 +4667,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     type="button"
                     data-testid="script-retry-cleanly-btn"
                     onClick={() => void handleRunDirectorPolish()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" aria-hidden="true" />
                     Retry cleanly
@@ -4659,9 +4697,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           type="button"
                           data-testid="director-polish-undo-btn"
                           onClick={handleUndoDirectorPolish}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded-md cursor-pointer"
                         >
-                          <Undo2 className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                          <Undo2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                           Undo
                         </button>
                       )}
@@ -4703,8 +4741,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   aria-label="Rhythm & Liveness pass summary"
                   className={`bg-[#15120B] border rounded-lg p-3.5 space-y-2 ${
                     rhythmReviewReport.isFlashActive
-                      ? 'border-[#F28C28] ring-1 ring-[#F28C28]/45'
-                      : 'border-[#F28C28]/40'
+                      ? 'border-[#38bdf8] ring-1 ring-[#38bdf8]/45'
+                      : 'border-[#38bdf8]/40'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -4720,9 +4758,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           type="button"
                           data-testid="rhythm-liveness-undo-btn"
                           onClick={handleUndoRhythmPass}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#FDE68A] bg-[#1C160C] border border-[#F28C28]/50 rounded-md cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7dd3fc] bg-[#1C160C] border border-[#38bdf8]/50 rounded-md cursor-pointer"
                         >
-                          <Undo2 className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                          <Undo2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                           Undo Rhythm Pass
                         </button>
                       )}
@@ -4730,7 +4768,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         type="button"
                         data-testid="rhythm-liveness-keep-btn"
                         onClick={handleDismissRhythmReview}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] rounded-md cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] rounded-md cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         Keep
@@ -4777,11 +4815,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 <section
                   aria-label="Redo and adjust script"
                   data-testid="redo-script-panel"
-                  className="bg-[#090F13] border border-[#F28C28]/45 rounded-xl p-4 space-y-3"
+                  className="bg-[#090F13] border border-[#38bdf8]/45 rounded-xl p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                         Redo / Adjust Script
                       </div>
                       <p className="text-xs text-[#8CA0AB] mt-0.5">
@@ -4830,7 +4868,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       type="button"
                       disabled={isRevisingScript}
                       onClick={() => void handleRunScriptRedo('replace')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer disabled:opacity-50"
                     >
                       {isRevisingScript ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -4861,7 +4899,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       className="rounded-2xl border border-white/[0.08] bg-[#0D1418] p-5 sm:p-8 space-y-5"
                     >
                       <div className="space-y-1.5 max-w-xl">
-                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#E89D3C]">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#38bdf8]">
                           Ready to Write
                         </div>
                         <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F6]">
@@ -4877,13 +4915,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           type="button"
                           data-testid="empty-state-guided-script-btn"
                           onClick={() => openNewScriptAction('brief')}
-                          className="group flex items-start gap-3.5 p-4 min-h-[76px] text-left rounded-xl border border-[#E89D3C]/35 bg-[#15120B] hover:border-[#E89D3C] hover:bg-[#1B160D] transition-all cursor-pointer"
+                          className="group flex items-start gap-3.5 p-4 min-h-[76px] text-left rounded-xl border border-[#38bdf8]/35 bg-[#15120B] hover:border-[#38bdf8] hover:bg-[#1B160D] transition-all cursor-pointer"
                         >
-                          <span className="w-10 h-10 rounded-xl bg-[#E89D3C]/15 border border-[#E89D3C]/40 flex items-center justify-center shrink-0">
-                            <Sparkles className="w-5 h-5 text-[#E89D3C]" aria-hidden="true" />
+                          <span className="w-10 h-10 rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/40 flex items-center justify-center shrink-0">
+                            <Sparkles className="w-5 h-5 text-[#8b5cf6]" aria-hidden="true" />
                           </span>
                           <div className="min-w-0 space-y-0.5">
-                            <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#F8C27A] transition-colors">
+                            <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#7dd3fc] transition-colors">
                               Write with AI Guide
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
@@ -5315,7 +5353,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <div className="w-full max-w-4xl max-h-[90dvh] bg-[#0D1418] border border-[#24353F] rounded-xl shadow-2xl flex flex-col overflow-hidden">
             <div className="px-4 sm:px-6 py-4 border-b border-[#1A2830] flex items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
                   One-Shoot Campaign Multiplier
                 </span>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-[#F1F5F6]">
@@ -5346,7 +5384,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleMultiplyCampaign()}
-                    className="px-3 py-1.5 bg-[#F28C28] text-[#070B0E] font-semibold rounded cursor-pointer"
+                    className="px-3 py-1.5 bg-[#38bdf8] text-[#070B0E] font-semibold rounded cursor-pointer"
                   >
                     Retry
                   </button>
@@ -5355,7 +5393,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 <>
                   {/* 3 Trial Reel A/B Hooks */}
                   <section className="space-y-2.5">
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                       3 Trial Reel A/B Hooks
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -5365,7 +5403,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-3.5 space-y-2 flex flex-col justify-between"
                         >
                           <div className="space-y-1.5">
-                            <span className="inline-block px-2 py-0.5 text-[10px] font-mono font-semibold text-[#F28C28] bg-[#1D150B] border border-[#F28C28]/40 rounded">
+                            <span className="inline-block px-2 py-0.5 text-[10px] font-mono font-semibold text-[#38bdf8] bg-[#1D150B] border border-[#38bdf8]/40 rounded">
                               {hook.angle}
                             </span>
                             <p className="text-xs font-semibold text-[#F1F5F6] leading-snug">
@@ -5425,9 +5463,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                               })),
                             })
                           }
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/50 text-[11px] font-semibold text-[#F5D29A] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1A2430] hover:bg-[#233142] border border-[#38bdf8]/50 text-[11px] font-semibold text-[#7dd3fc] cursor-pointer"
                         >
-                          <Sparkles className="w-3 h-3 text-[#E89D3C]" />
+                          <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
                           <span>Design Visual</span>
                         </button>
                       )}
@@ -5514,7 +5552,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           key={idx}
                           className="bg-[#0D1418] border border-[#1E2E37] rounded-md p-2.5 space-y-1"
                         >
-                          <div className="text-[10px] font-mono text-[#F28C28]">
+                          <div className="text-[10px] font-mono text-[#38bdf8]">
                             0{slide.slideNumber || idx + 1} · {slide.role}
                           </div>
                           <div className="text-xs font-semibold text-[#F1F5F6] leading-snug">
@@ -5657,7 +5695,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   }}
                   className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#111B21] text-sm font-semibold text-[#F1F5F6] cursor-pointer"
                 >
-                  <FileText className="w-4 h-4 text-[#E89D3C]" aria-hidden="true" />
+                  <FileText className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                   <span>Plain Text</span>
                 </button>
               </div>
@@ -5744,7 +5782,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <div className="w-full max-w-5xl max-h-[90dvh] bg-[#0D1418] border border-white/[0.12] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
               <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#E89D3C]">
+                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#38bdf8]">
                     10 Proven Blueprints
                   </div>
                   <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6]">
@@ -5858,7 +5896,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   data-testid="voice-brainstorm-generate-btn"
                   disabled={isGeneratingQuick || voiceBrainstormText.trim().length < 3}
                   onClick={() => void handleRunVoiceBrainstorm()}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 text-xs font-bold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F3AD4E] rounded-xl cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 text-xs font-bold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-xl cursor-pointer disabled:opacity-50"
                 >
                   {isGeneratingQuick ? (
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -5983,7 +6021,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           role="status"
           aria-live="polite"
           data-testid="playbook-learning-toast"
-          className={`fixed bottom-4 right-4 left-4 md:left-auto md:max-w-md flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#0F181D] border border-[#E89D3C]/45 shadow-2xl text-xs text-[#EEF4F7] ${LAYER_CLASS.TOAST_TOOLTIP}`}
+          className={`fixed bottom-4 right-4 left-4 md:left-auto md:max-w-md flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#0F181D] border border-[#38bdf8]/45 shadow-2xl text-xs text-[#EEF4F7] ${LAYER_CLASS.TOAST_TOOLTIP}`}
         >
           <span className="leading-snug">{learningToast.message}</span>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -5995,7 +6033,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 setIsPlaybookOpen(true);
                 setLearningToast(null);
               }}
-              className="min-h-[36px] md:min-h-[26px] px-2.5 rounded-md font-semibold bg-[#E89D3C] text-[#080C0F] hover:bg-[#F3AB4B] cursor-pointer"
+              className="min-h-[36px] md:min-h-[26px] px-2.5 rounded-md font-semibold bg-[#38bdf8] text-[#080C0F] hover:bg-[#38bdf8] cursor-pointer"
             >
               View
             </button>

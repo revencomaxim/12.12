@@ -4,16 +4,20 @@ import {
   BRIEF_COPILOT_MAX_CHIP_CHARS,
   BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS,
   BRIEF_COPILOT_MAX_HISTORY_TURNS,
+  BRIEF_COPILOT_MAX_OUTPUT_TOKENS,
   BRIEF_COPILOT_MODEL,
   BRIEF_COPILOT_RATE_LIMIT_MAX,
   BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS,
+  BRIEF_COPILOT_TASK,
   BriefCopilotRateLimiter,
   generateBriefCopilotReply,
   handleBriefCopilotRequest,
   parseBriefCopilotRequest,
+  parseBriefCopilotResponse,
   sanitizeBriefSuggestedPatch,
   sanitizeFollowUpChips,
 } from './briefCopilotService.ts';
+import { resolveMaxOutputTokensForTask } from '../src/services/aiRouter.ts';
 
 function createMockRes() {
   const headers: Record<string, string> = {};
@@ -256,4 +260,184 @@ test('upstream Gemini failure and empty reply return clean 503 UPSTREAM_UNAVAILA
 
   assert.equal(emptyRes.getStatus(), 503);
   assert.equal(emptyRes.getBody().ok, false);
+});
+
+test('brief-copilot task budget is >= 2048 tokens on both lean and vertex_power profiles', () => {
+  assert.ok(BRIEF_COPILOT_MAX_OUTPUT_TOKENS >= 2048);
+  assert.ok(resolveMaxOutputTokensForTask(BRIEF_COPILOT_TASK, 'lean') >= 2048);
+  assert.ok(resolveMaxOutputTokensForTask(BRIEF_COPILOT_TASK, 'vertex_power') >= 2048);
+});
+
+test('handleBriefCopilotRequest parses 5-idea structured response with zero JSON syntax leakage', async () => {
+  const limiter = new BriefCopilotRateLimiter(20, BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS);
+  let capturedPrompt = '';
+  let capturedSystem = '';
+
+  const req = {
+    verifiedActor: { uid: 'filmmaker-1', kind: 'user' },
+    body: {
+      userMessage: 'i want 5 video ideas from my niche that will fit with this type of script format',
+      mode: 'express',
+      profileId: 'prof-film',
+      creatorDna: {
+        primaryNiche: 'Cinematic Filmmaking',
+        secondaryNiches: ['Visual Storytelling', 'Travel Videography'],
+        audience: 'Indie creators filming on mirrorless cameras',
+        tone: 'Direct, raw, tactical',
+      },
+      sourceReel: {
+        shortcode: 'GYM_REEL_99',
+        creatorHandle: 'gym_persistence',
+        caption: 'Day 1 vs Day 100 persistence mindset',
+        views: 910000,
+        outlierScore: 5.2,
+        durationSeconds: 36,
+      },
+    },
+  } as any;
+  const res = createMockRes();
+
+  await handleBriefCopilotRequest(req, res as any, {
+    rateLimiter: limiter,
+    loadBrainContextFn: async () => null,
+    loadCachedReelFn: async (sc) => {
+      assert.equal(sc, 'GYM_REEL_99');
+      return {
+        transcript: 'Most people quit on day four when nothing looks cinematic yet.',
+        hook: 'Most people quit on day four.',
+        storyStructure: 'Contrast opener -> 3 proof cuts -> persistence payoff',
+      };
+    },
+    modelCaller: async (prompt, system) => {
+      capturedPrompt = prompt;
+      capturedSystem = system;
+      return JSON.stringify({
+        reply: 'Here are 5 filmmaking angles mapped to that persistence structure — pick one to fill your brief.',
+        ideaOptions: [
+          {
+            title: '30 Days Shooting 1-Light Cinema',
+            topic: 'How forcing a single tungsten key light for 30 days fixed my framing',
+            proofPrompt: 'Show Day 1 flat footage vs Day 30 contrast frame',
+            whyItFits: 'Mirrors the Day 1 vs Day 100 visual contrast opener',
+          },
+          {
+            title: 'Why Travel Reels Feel Empty',
+            topic: 'Stop filming 40 random travel clips—shoot 3 story beats instead',
+            proofPrompt: 'Compare an old 20-clip montage against a 3-beat sequence',
+            whyItFits: 'Uses the same contrarian pattern interrupt at second 2',
+          },
+          {
+            title: 'The 5AM Solo Shoot Rule',
+            topic: 'Why waking up 90 minutes before sunrise beats a $4,000 lens',
+            proofPrompt: 'Show natural blue-hour light on an entry-level lens',
+            whyItFits: 'Pairs persistence proof with immediate visual payoff',
+          },
+          {
+            title: 'Cutting 4 Hours of Color Grading',
+            topic: 'My 3-node darkroom color pipeline that stays consistent in any city',
+            proofPrompt: 'Split-screen log footage to finished grade in 10 seconds',
+            whyItFits: 'Fast beat pacing matches the 36s reference duration',
+          },
+          {
+            title: 'Sound Design Before Cuts',
+            topic: 'Why I lay down ambient room tone before cutting a single frame',
+            proofPrompt: 'Play the same 6-second shot muted vs with layered room tone',
+            whyItFits: 'High-retention mid-reel sensory turn',
+          },
+        ],
+        suggestedPatch: null,
+        followUpChips: ['Fill brief with idea #2', 'Tighten to 20s', 'Add a comment CTA'],
+      });
+    },
+  });
+
+  assert.equal(res.getStatus(), 200);
+  const body = res.getBody();
+  assert.equal(body.ok, true);
+  assert.equal(body.groundedNiche, 'Cinematic Filmmaking');
+  assert.equal(body.hasReelTranscript, true);
+  const reply = String(body.reply);
+  assert.equal(reply.includes('{'), false);
+  assert.equal(reply.includes('"reply"'), false);
+
+  const ideas = body.ideaOptions as Array<{ title: string; topic: string }>;
+  assert.equal(ideas.length, 5);
+  assert.equal(ideas[1]?.title, 'Why Travel Reels Feel Empty');
+
+  // Verify cached DB transcript & active Creator DNA niche lock were injected into prompt
+  assert.ok(capturedPrompt.includes('Cinematic Filmmaking'));
+  assert.ok(capturedPrompt.includes('Visual Storytelling'));
+  assert.ok(capturedPrompt.includes('Most people quit on day four when nothing looks cinematic yet.'));
+  assert.ok(capturedSystem.includes('ACTIVE CREATOR DNA NICHE IS LAW'));
+  assert.ok(capturedSystem.includes('Express Adapt'));
+});
+
+test('truncated mid-sentence JSON from LLM recovers clean prose and NEVER leaks raw JSON syntax', async () => {
+  const limiter = new BriefCopilotRateLimiter(20, BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS);
+  const brokenTruncated =
+    '{\n  "reply": "Here are five ways to adapt that persistence hook for your cinematic filmmaking channel without sounding cliché';
+
+  const parsedDirect = parseBriefCopilotResponse(brokenTruncated, 'express');
+  assert.equal(parsedDirect.recoveredFromTruncatedJson, true);
+  assert.equal(
+    parsedDirect.reply,
+    'Here are five ways to adapt that persistence hook for your cinematic filmmaking channel without sounding cliché'
+  );
+  assert.equal(parsedDirect.reply.includes('{'), false);
+  assert.equal(parsedDirect.reply.includes('"reply"'), false);
+
+  const req = {
+    verifiedActor: { uid: 'trunc-user', kind: 'user' },
+    body: {
+      userMessage: 'Give me 5 video ideas',
+      mode: 'express',
+      creatorDna: { primaryNiche: 'Cinematic Filmmaking' },
+    },
+  } as any;
+  const res = createMockRes();
+  await handleBriefCopilotRequest(req, res as any, {
+    rateLimiter: limiter,
+    loadBrainContextFn: async () => null,
+    modelCaller: async () => brokenTruncated,
+  });
+
+  assert.equal(res.getStatus(), 200);
+  const body = res.getBody();
+  assert.equal(String(body.reply).includes('{'), false);
+  assert.equal(String(body.reply).includes('"reply"'), false);
+  assert.ok(String(body.reply).includes('cinematic filmmaking'));
+});
+
+test('markdown-fenced JSON and partial ideaOptions array recover cleanly', () => {
+  const fenced = [
+    '```json',
+    '{',
+    '  "reply": "Two sharp filmmaking angles ready to shoot.",',
+    '  "ideaOptions": [',
+    '    { "title": "1-Light Framing", "topic": "Why one side light beats three softboxes" },',
+    '    { "title": "Cut Half Your B-Roll", "topic": "Drop every transition that hides weak pacing" }',
+    '  ],',
+    '  "briefPatch": { "format": "B-Roll + Voiceover", "duration": "45s", "cta": "Spark Discussion" },',
+    '  "suggestedFollowUps": ["Make hook sharper", "Swap to 20s"]',
+    '}',
+    '```',
+  ].join('\n');
+
+  const out = parseBriefCopilotResponse(fenced, 'express');
+  assert.equal(out.reply, 'Two sharp filmmaking angles ready to shoot.');
+  assert.equal(out.ideaOptions.length, 2);
+  assert.equal(out.suggestedPatch?.expressDeliveryFormat, 'B-Roll + Voiceover');
+  assert.equal(out.suggestedPatch?.targetDurationSec, 45);
+  assert.equal(out.suggestedPatch?.expressVideoGoal, 'Spark Discussion');
+  assert.deepEqual(out.followUpChips, ['Make hook sharper', 'Swap to 20s']);
+
+  // Partial array where 3rd idea is cut off mid-object
+  const partialArray =
+    '{"reply":"Three angles for your lens kit.","ideaOptions":[{"title":"Idea 1","topic":"Topic 1"},{"title":"Idea 2","topic":"Topic 2"},{"title":"Idea 3","topic":"Cut off mid';
+  const recovered = parseBriefCopilotResponse(partialArray, 'express');
+  assert.equal(recovered.recoveredFromTruncatedJson, true);
+  assert.equal(recovered.reply, 'Three angles for your lens kit.');
+  assert.equal(recovered.ideaOptions.length, 2);
+  assert.equal(recovered.ideaOptions[0]?.topic, 'Topic 1');
+  assert.equal(recovered.ideaOptions[1]?.topic, 'Topic 2');
 });

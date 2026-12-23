@@ -1361,7 +1361,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D131B] hover:bg-[#16202C] border border-white/[0.09] text-xs font-medium text-[#CBD5E1] cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isPinningBoard ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
             ) : (
               <Pin className="w-3.5 h-3.5 text-[#94A3B8]" />
             )}
@@ -1493,9 +1493,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               <button
                 type="button"
                 onClick={() => applyCtaSuggestion(aiDirection.ctaSuggestion)}
-                className="text-left p-2 rounded-lg bg-[#141A12] hover:bg-[#1B2418] border border-[#E89D3C]/35 hover:border-[#E89D3C] transition-colors cursor-pointer"
+                className="text-left p-2 rounded-lg bg-[#141A12] hover:bg-[#1B2418] border border-[#38bdf8]/35 hover:border-[#38bdf8] transition-colors cursor-pointer"
               >
-                <div className="text-[10px] font-mono text-[#E89D3C]">CTA Pill · Tap to apply</div>
+                <div className="text-[10px] font-mono text-[#38bdf8]">CTA Pill · Tap to apply</div>
                 <div className="text-xs text-[#F5F7FA] font-semibold mt-0.5">
                   {aiDirection.ctaSuggestion}
                 </div>
@@ -1545,8 +1545,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               {/* Quick Photo Upload CTA Pill when slot 0 has no image yet */}
               {!hasAnyPhoto && (
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-[#0B0E11]/88 backdrop-blur-md border border-white/[0.14] rounded-lg px-2.5 py-1.5 shadow-lg">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F5F7FA] hover:text-[#E89D3C] cursor-pointer whitespace-nowrap">
-                    <ImagePlus className="w-3.5 h-3.5 text-[#E89D3C]" />
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F5F7FA] hover:text-[#38bdf8] cursor-pointer whitespace-nowrap">
+                    <ImagePlus className="w-3.5 h-3.5 text-[#38bdf8]" />
                     <span>Upload Photo</span>
                     <input
                       type="file"
@@ -1812,7 +1812,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             <div className="p-4 overflow-y-auto">
               {isLoadingNotes ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#8A9AA8]">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
                   <span>Loading saved Image Notes...</span>
                 </div>
               ) : imageNotesList.length === 0 ? (
@@ -1831,7 +1831,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                         key={note.id}
                         type="button"
                         onClick={() => void handleSelectNoteIntoSlot(note)}
-                        className="group text-left rounded-xl bg-[#0A0E14] border border-white/[0.09] hover:border-[#E89D3C] overflow-hidden transition-colors cursor-pointer"
+                        className="group text-left rounded-xl bg-[#0A0E14] border border-white/[0.09] hover:border-[#38bdf8] overflow-hidden transition-colors cursor-pointer"
                       >
                         <div className="h-32 bg-[#070A0E] flex items-center justify-center overflow-hidden">
                           {thumb ? (
@@ -1881,7 +1881,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#0C1016] border border-white/[0.1] text-left flex items-center justify-between gap-3 text-sm font-medium text-[#E2E8F0] cursor-pointer"
             >
               <span className="inline-flex items-center gap-2.5">
-                <ArrowLeft className="w-4 h-4 text-[#E89D3C]" />
+                <ArrowLeft className="w-4 h-4 text-[#38bdf8]" />
                 <span>Open Carousel Studio</span>
               </span>
               <span className="text-[11px] text-[#8A9AA8]">Copy &amp; Slides</span>
@@ -1945,9 +1945,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           >
             <span className="inline-flex items-center gap-2.5">
               {isPinningBoard ? (
-                <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
               ) : (
-                <Pin className="w-4 h-4 text-[#E89D3C]" />
+                <Pin className="w-4 h-4 text-[#38bdf8]" />
               )}
               <span>Pin to Board</span>
             </span>
@@ -1964,7 +1964,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 setMobileActionsSheetOpen(false);
                 void handleDownload('png');
               }}
-              className="min-h-[48px] px-3 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[48px] px-3 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>Export PNG</span>
@@ -1980,7 +1980,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               }}
               className="min-h-[48px] px-3 rounded-xl bg-[#161F2A] border border-white/[0.12] text-[#E2E8F0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-[#E89D3C]" />
+              <Download className="w-4 h-4 text-[#38bdf8]" />
               <span>Export JPG</span>
             </button>
           </div>

@@ -29,7 +29,7 @@ export const STORYBOARD_LANES: StoryboardLaneDefinition[] = [
     indexLabel: '01.',
     title: 'Hook',
     subtitle: '0–4s interrupt & contrast',
-    accentColor: '#F28C28',
+    accentColor: '#38bdf8',
     x: LANE_START_X,
   },
   {

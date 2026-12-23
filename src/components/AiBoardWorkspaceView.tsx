@@ -700,7 +700,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
         name: userDisplayName?.trim() || 'My Workspace',
         handle: '@creator',
         niche: 'Short-form content',
-        avatarColor: '#E89D3C',
+        avatarColor: '#38bdf8',
         socialLinks: {},
         voiceSummary: '',
         toneAttributes: [],
@@ -907,7 +907,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       content: payload.content,
       width: 340,
       height: 220,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
     };
     if (onRequestBoardImport) {
       onRequestBoardImport({ sourceLabel: 'Studio', nodeSpec });
@@ -941,7 +941,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
         sourceUrl,
         width: 350,
         height: 290,
-        accentColor: '#D6A662',
+        accentColor: '#38bdf8',
       });
       placedNodeId = placed.importedNodeId;
       return {
@@ -971,7 +971,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       ...(post.sourceUrl ? { sourceUrl: post.sourceUrl } : {}),
       width: 345,
       height: 230,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
     };
     if (onRequestBoardImport) {
       onRequestBoardImport({ sourceLabel: 'Discovery', nodeSpec });
@@ -1000,7 +1000,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       highlights: [ad.hookAngle, ad.whyItConverts, `${ad.activeDays}d active`],
       width: 350,
       height: 240,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
     };
     if (onRequestBoardImport) {
       onRequestBoardImport({ sourceLabel: 'Ad Library', nodeSpec });
@@ -1044,7 +1044,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       highlights: [video.openingHook, video.visualFormula, video.voiceFitReason].filter(Boolean),
       width: 355,
       height: 300,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
     };
 
     if (!openChatWithRemix && onRequestBoardImport) {
@@ -1104,7 +1104,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
       width: 345,
       height: 220,
-      accentColor: '#D6A662',
+      accentColor: '#38bdf8',
     };
     if (onRequestBoardImport) {
       onRequestBoardImport({
@@ -1192,7 +1192,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
         content: prompt.promptText,
         width: 340,
         height: 210,
-        accentColor: '#F59E0B',
+        accentColor: '#38bdf8',
       });
       placedNodeId = placed.importedNodeId;
       return placed.board;
@@ -1212,7 +1212,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
         content: note.content || '',
         width: 330,
         height: 210,
-        accentColor: '#F59E0B',
+        accentColor: '#38bdf8',
       });
       placedNodeId = placed.importedNodeId;
       return placed.board;
@@ -1496,11 +1496,11 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 type="button"
                 data-testid="sidebar-momentum-btn"
                 onClick={() => setMomentumOpen(true)}
-                className="w-full rounded-xl border border-[var(--ab-border)] px-2.5 py-2 text-left hover:border-amber-400/50 cursor-pointer space-y-1.5"
+                className="w-full rounded-xl border border-[var(--ab-border)] px-2.5 py-2 text-left hover:border-sky-400/50 cursor-pointer space-y-1.5"
                 style={{ backgroundColor: 'var(--ab-surface)' }}
               >
                 <div className="flex items-center justify-between text-[11px] font-semibold">
-                  <span className="inline-flex items-center gap-1 text-amber-400">
+                  <span className="inline-flex items-center gap-1 text-sky-400">
                     <Flame className="w-3.5 h-3.5" /> {language === 'ro' ? 'Ritm' : 'Momentum'}
                   </span>
                   <span className="font-mono tabular-nums text-[var(--ab-muted)]">
@@ -1509,7 +1509,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-black/30 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+                    className="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all"
                     style={{ width: `${momentum.percent}%` }}
                   />
                 </div>
@@ -1733,7 +1733,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           className="flex-1 min-w-0 min-h-[44px] md:min-h-[28px] text-left text-xs truncate cursor-pointer flex items-center gap-1.5"
                         >
                           {isPinned && (
-                            <Pin className="w-3 h-3 shrink-0 text-[#D6A662] fill-[#D6A662]" />
+                            <Pin className="w-3 h-3 shrink-0 text-[#38bdf8] fill-[#38bdf8]" />
                           )}
                           <span className="truncate">{b.title}</span>
                         </button>
@@ -1762,7 +1762,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                               handleTogglePinBoard(b);
                             }}
                             className={`p-1 rounded hover:bg-white/[0.08] cursor-pointer ${
-                              isPinned ? 'text-[#D6A662]' : 'text-[var(--ab-muted)] hover:text-[#D6A662]'
+                              isPinned ? 'text-[#38bdf8]' : 'text-[var(--ab-muted)] hover:text-[#38bdf8]'
                             }`}
                           >
                             <Pin className="w-3 h-3" />
@@ -1811,7 +1811,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           >
             {themeMode === 'dark' ? (
               <>
-                <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <Sun className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                 {(!sidebarCollapsed || mobileSidebarOpen) && <span>Light Whiteboard</span>}
               </>
             ) : (
@@ -1863,7 +1863,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSection('canvas')}
-                  className="min-h-[44px] px-2.5 rounded-xl border border-[#E89D3C]/40 bg-[#E89D3C]/12 text-[#E89D3C] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  className="min-h-[44px] px-2.5 rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Canvas</span>
@@ -1890,12 +1890,12 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 onClick={() => handleTogglePinBoard(activeBoard)}
                 className={`min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                   activeBoard.pinned || activeBoard.starred
-                    ? 'border-[#D6A662]/50 text-[#D6A662] bg-[#D6A662]/12'
-                    : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[#D6A662]'
+                    ? 'border-[#38bdf8]/50 text-[#38bdf8] bg-[#38bdf8]/12'
+                    : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[#38bdf8]'
                 }`}
               >
                 <Pin
-                  className={`w-4 h-4 ${activeBoard.pinned || activeBoard.starred ? 'fill-[#D6A662]' : ''}`}
+                  className={`w-4 h-4 ${activeBoard.pinned || activeBoard.starred ? 'fill-[#38bdf8]' : ''}`}
                 />
               </button>
             )}
@@ -1960,8 +1960,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 onClick={() => setSection('canvas')}
                 className={`h-8 px-2.5 rounded-xl inline-flex items-center gap-1 text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                   isLightTheme
-                    ? 'bg-[#F59E0B] text-white hover:bg-[#D97706]'
-                    : 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#F59E0B] hover:bg-[#F59E0B]/28'
+                    ? 'bg-[#38bdf8] text-white hover:bg-[#38bdf8]'
+                    : 'bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] hover:bg-[#38bdf8]/28'
                 }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -2103,7 +2103,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
                     }`}
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
                     <span>New Board</span>
                   </button>
 
@@ -2119,7 +2119,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
                       }`}
                     >
-                      <Pin className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      <Pin className="w-3.5 h-3.5 text-[#38bdf8]" />
                       <span>{activeBoard.pinned || activeBoard.starred ? 'Unpin Board' : 'Pin Board'}</span>
                     </button>
                   )}
@@ -2135,7 +2135,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
                     }`}
                   >
-                    <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                    <Share2 className="w-3.5 h-3.5 text-sky-400" />
                     <span>Share Board</span>
                   </button>
 
@@ -2154,7 +2154,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
                         }`}
                       >
-                        <FileText className="w-3.5 h-3.5 text-amber-400" />
+                        <FileText className="w-3.5 h-3.5 text-sky-400" />
                         <span>Board Notes</span>
                         <span className="ml-auto font-mono text-[10px] opacity-55">N</span>
                       </button>
@@ -2219,7 +2219,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
                     }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
                     <span>5-Step Content System</span>
                   </button>
 
@@ -2443,7 +2443,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {section === 'canvas' && !activeBoard && (
             <div className="flex-1 flex flex-col items-center justify-center p-6">
               <div className="max-w-md w-full rounded-2xl border border-white/[0.08] bg-[#10141A]/95 md:bg-[#0D1016]/88 md:backdrop-blur-xl p-8 text-center space-y-4 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
-                <div className="w-11 h-11 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[#38bdf8] flex items-center justify-center mx-auto">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
@@ -2458,7 +2458,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   type="button"
                   data-testid="empty-ai-board-create-btn"
                   onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   New Strategy Board
@@ -2586,8 +2586,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-amber-400" />
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                      <Sparkles className="w-4 h-4 text-violet-400" />
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-sky-400">
                         Learn How to Use YouTuMax Agent ({AGENT_TUTORIAL_COURSES.length} Interactive Workflows)
                       </h2>
                     </div>
@@ -2817,10 +2817,10 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                                   title={b.pinned || b.starred ? 'Unpin board' : 'Pin board to top'}
                                   aria-label={b.pinned || b.starred ? `Unpin ${b.title}` : `Pin ${b.title}`}
                                   onClick={() => handleTogglePinBoard(b)}
-                                  className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[#D6A662] hover:bg-white/[0.06] cursor-pointer"
+                                  className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[#38bdf8] hover:bg-white/[0.06] cursor-pointer"
                                 >
                                   <Pin
-                                    className={`w-3.5 h-3.5 ${b.pinned || b.starred ? 'fill-[#D6A662] text-[#D6A662]' : ''}`}
+                                    className={`w-3.5 h-3.5 ${b.pinned || b.starred ? 'fill-[#38bdf8] text-[#38bdf8]' : ''}`}
                                   />
                                 </button>
                                 <button
@@ -2830,7 +2830,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                                   onClick={() => handleToggleArchiveBoard(b)}
                                   className={`p-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer ${
                                     b.archived
-                                      ? 'text-[#D6A662] hover:text-[#E8C184]'
+                                      ? 'text-[#38bdf8] hover:text-[#7dd3fc]'
                                       : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
                                   }`}
                                 >
@@ -3204,7 +3204,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               onClick={() => runMobileBoardAction(() => setSection('boards'))}
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
-              <LayoutGrid className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <LayoutGrid className="w-4 h-4 text-[#38bdf8] shrink-0" />
               <span>All Boards</span>
             </button>
             <button
@@ -3215,7 +3215,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               }
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
-              <Wand2 className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <Wand2 className="w-4 h-4 text-[#38bdf8] shrink-0" />
               <span>Repurpose</span>
             </button>
             <button
@@ -3244,7 +3244,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               }
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
-              <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+              <FileText className="w-4 h-4 text-sky-400 shrink-0" />
               <span>Board Notes</span>
             </button>
             <button
@@ -3268,7 +3268,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               onClick={() => runMobileBoardAction(() => handleLaunchFiveStepSystem())}
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
-              <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" />
               <span>5-Step Content System</span>
             </button>
             <button
@@ -3286,7 +3286,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               onClick={() => runMobileBoardAction(() => setShareModalOpen(true))}
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
-              <Share2 className="w-4 h-4 text-amber-400 shrink-0" />
+              <Share2 className="w-4 h-4 text-sky-400 shrink-0" />
               <span>Share Board</span>
             </button>
             <button
@@ -3323,7 +3323,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 <Pin
                   className={`w-4 h-4 shrink-0 ${
                     activeBoard.pinned || activeBoard.starred
-                      ? 'text-[#E89D3C] fill-[#E89D3C]'
+                      ? 'text-[#38bdf8] fill-[#38bdf8]'
                       : 'text-[#9FB0BA]'
                   }`}
                 />
@@ -3336,7 +3336,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
               >
                 {activeBoard.archived ? (
-                  <ArchiveRestore className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                  <ArchiveRestore className="w-4 h-4 text-[#38bdf8] shrink-0" />
                 ) : (
                   <Archive className="w-4 h-4 text-[#9FB0BA] shrink-0" />
                 )}
@@ -3397,7 +3397,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               onChange={(e) => setMobileLibrarySearch(e.target.value)}
               placeholder={`Search ${mobileLibraryTab}...`}
               aria-label="Search library"
-              className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-sm text-[#E9EEF2] placeholder:text-[#667885] focus:outline-none focus:border-[#E89D3C]"
+              className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-sm text-[#E9EEF2] placeholder:text-[#667885] focus:outline-none focus:border-[#38bdf8]"
             />
           </div>
 
@@ -3427,7 +3427,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   onClick={() => setMobileLibraryTab(id)}
                   className={`min-h-[44px] px-1 py-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#E89D3C]/18 text-[#E89D3C] border border-[#E89D3C]/35'
+                      ? 'bg-[#38bdf8]/18 text-[#38bdf8] border border-[#38bdf8]/35'
                       : 'text-[#8FA0AC] hover:text-[#E9EEF2]'
                   }`}
                 >
@@ -3468,7 +3468,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         handleDropVaultItemOnBoard(item);
                         setMobileLibrarySheetOpen(false);
                       }}
-                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#38bdf8]/50 flex items-center justify-between gap-2.5 cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-semibold text-[#E9EEF2] truncate">
@@ -3478,7 +3478,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           {item.content || item.whyItWorks || item.platform || 'Swipe Vault item'}
                         </div>
                       </div>
-                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
                         <Plus className="w-3.5 h-3.5" /> Add
                       </span>
                     </button>
@@ -3512,7 +3512,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         handleDropQuickNoteToBoard(note);
                         setMobileLibrarySheetOpen(false);
                       }}
-                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#38bdf8]/50 flex items-center justify-between gap-2.5 cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-semibold text-[#E9EEF2] truncate">
@@ -3522,7 +3522,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           {note.content || 'Empty note'}
                         </div>
                       </div>
-                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
                         <Plus className="w-3.5 h-3.5" /> Add
                       </span>
                     </button>
@@ -3558,7 +3558,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         handleDropScriptToBoard(script);
                         setMobileLibrarySheetOpen(false);
                       }}
-                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#38bdf8]/50 flex items-center justify-between gap-2.5 cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-semibold text-[#E9EEF2] truncate">
@@ -3571,7 +3571,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                             'Script Blueprint'}
                         </div>
                       </div>
-                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
                         <Plus className="w-3.5 h-3.5" /> Add
                       </span>
                     </button>
@@ -3600,7 +3600,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-mono text-[#E89D3C]">
+                          <span className="text-[11px] font-mono text-[#38bdf8]">
                             {prompt.command}
                           </span>
                           <span className="text-xs font-semibold text-[#E9EEF2] truncate">
@@ -3620,7 +3620,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           }}
                           className="flex-1 min-h-[44px] px-3 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-xs font-semibold text-[#E9EEF2] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#E89D3C]" /> Add Card
+                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" /> Add Card
                         </button>
                         <button
                           type="button"
@@ -3628,7 +3628,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                             handleRunPromptInChat(prompt);
                             setMobileLibrarySheetOpen(false);
                           }}
-                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" /> Run AI
                         </button>
@@ -3656,7 +3656,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       handleSaveBoardAsTemplate();
                       setMobileLibrarySheetOpen(false);
                     }}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#E89D3C]/40 bg-[#E89D3C]/12 text-[#E89D3C] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Star className="w-4 h-4" /> Save Current Board as Template
                   </button>
@@ -3670,7 +3670,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       handleLaunchTemplate(tpl);
                       setMobileLibrarySheetOpen(false);
                     }}
-                    className="w-full min-h-[52px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                    className="w-full min-h-[52px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#38bdf8]/50 flex items-center justify-between gap-2.5 cursor-pointer"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-semibold text-[#E9EEF2] truncate">
@@ -3680,7 +3680,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         {tpl.description}
                       </div>
                     </div>
-                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
                       Use
                     </span>
                   </button>
@@ -3715,7 +3715,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               <Pin
                 className={`w-4 h-4 ${
                   mobileBoardItemActionTarget.pinned || mobileBoardItemActionTarget.starred
-                    ? 'text-[#E89D3C] fill-[#E89D3C]'
+                    ? 'text-[#38bdf8] fill-[#38bdf8]'
                     : 'text-[#9FB0BA]'
                 }`}
               />
@@ -3735,7 +3735,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               {mobileBoardItemActionTarget.archived ? (
-                <ArchiveRestore className="w-4 h-4 text-[#E89D3C]" />
+                <ArchiveRestore className="w-4 h-4 text-[#38bdf8]" />
               ) : (
                 <Archive className="w-4 h-4 text-[#9FB0BA]" />
               )}

@@ -104,7 +104,7 @@ function LayoutWireframeThumbnail({ kind, accentHex }: { kind: CarouselSlideLayo
               <div className="w-1/3 h-0.5 rounded-full bg-[#FCA5A5] mb-0.5" />
               <div className="w-4/5 h-0.5 rounded-full bg-white/55" />
             </div>
-            <div className="p-1 rounded-[2px] bg-[#13212A] border border-[#F28C28]/45">
+            <div className="p-1 rounded-[2px] bg-[#13212A] border border-[#38bdf8]/45">
               <div className="w-2/5 h-0.5 rounded-full mb-0.5" style={{ backgroundColor: accentHex }} />
               <div className="w-5/6 h-0.5 rounded-full bg-white/80" />
             </div>
@@ -207,7 +207,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
               data-applied={isApplied ? 'true' : 'false'}
               className={`p-2 rounded-md border transition-colors flex flex-col justify-between gap-2 ${
                 isApplied
-                  ? 'bg-[#112028] border-[#F28C28]'
+                  ? 'bg-[#112028] border-[#38bdf8]'
                   : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2C424E]'
               }`}
             >
@@ -233,7 +233,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                           {layout.name}
                         </span>
                         {isApplied && (
-                          <Check className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
+                          <Check className="w-3 h-3 text-[#38bdf8] shrink-0" aria-hidden="true" />
                         )}
                       </div>
                       <span className="inline-block mt-0.5 text-[9px] font-mono uppercase tracking-wider text-[#7DE3ED]">
@@ -248,7 +248,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                       aria-pressed={isFav}
                       onClick={() => onToggleFavorite(layout.id)}
                       className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
-                        isFav ? 'text-[#F28C28]' : 'text-[#5B707B] hover:text-[#FDBA74]'
+                        isFav ? 'text-[#38bdf8]' : 'text-[#5B707B] hover:text-[#7dd3fc]'
                       }`}
                     >
                       <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
@@ -275,7 +275,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                     type="button"
                     data-testid={`apply-layout-all-${layout.id}`}
                     onClick={() => onApplyLayout(layout, 'all', preserveCopy)}
-                    className="px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+                    className="px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                     title={`Apply ${layout.name} layout across all ${totalSlides} slides`}
                   >
                     All

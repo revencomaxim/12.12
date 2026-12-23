@@ -75,14 +75,14 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
     readiness.score >= 88
       ? 'text-emerald-300 bg-emerald-500/12 border-emerald-400/30'
       : readiness.score >= 60
-        ? 'text-amber-300 bg-amber-500/12 border-amber-400/30'
+        ? 'text-sky-300 bg-sky-500/12 border-sky-400/30'
         : 'text-cyan-200 bg-cyan-500/12 border-cyan-400/30';
 
   const barTone =
     readiness.score >= 88
       ? 'bg-emerald-400'
       : readiness.score >= 60
-        ? 'bg-amber-400'
+        ? 'bg-sky-400'
         : 'bg-cyan-400';
 
   return (
@@ -132,11 +132,11 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
             onClick={() => setPresetsOpen((v) => !v)}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
               presetsOpen
-                ? 'bg-amber-500/18 border-amber-400/50 text-amber-200'
-                : 'bg-[#07090D] border-amber-400/35 hover:border-amber-400/65 text-amber-200'
+                ? 'bg-sky-500/18 border-sky-400/50 text-sky-200'
+                : 'bg-[#07090D] border-sky-400/35 hover:border-sky-400/65 text-sky-200'
             }`}
           >
-            <Wand2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <Wand2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
             <span>Quick-Start Presets</span>
             {presetsOpen ? (
               <ChevronUp className="w-3.5 h-3.5 shrink-0" />
@@ -169,9 +169,9 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
               type="button"
               data-testid="dna-open-pulse-btn"
               onClick={onOpenChannelPulse}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[36px] px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:border-amber-400/45 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[36px] px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:border-sky-400/45 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
-              <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <TrendingUp className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span>Channel Pulse</span>
             </button>
           )}
@@ -205,8 +205,8 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                 onClick={() => onSelectSubTab(item.tab)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                   isCurrentTab
-                    ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
-                    : 'border-white/[0.08] bg-[#07090D]/80 text-[#CBD5E1] hover:border-amber-400/40 hover:text-amber-200'
+                    ? 'border-sky-400/45 bg-sky-500/12 text-sky-200'
+                    : 'border-white/[0.08] bg-[#07090D]/80 text-[#CBD5E1] hover:border-sky-400/40 hover:text-sky-200'
                 }`}
               >
                 <span>{item.label}</span>
@@ -221,12 +221,12 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
       {presetsOpen && (
         <div
           data-testid="dna-presets-strip"
-          className="rounded-2xl bg-[#07090D] border border-amber-400/25 p-4 space-y-3.5"
+          className="rounded-2xl bg-[#07090D] border border-sky-400/25 p-4 space-y-3.5"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
                 <span>1-Tap Creator DNA Archetypes</span>
               </div>
               <p className="text-[11px] text-[#94A3B8]">
@@ -245,7 +245,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                 onClick={() => setApplyMode('fill-missing')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
                   applyMode === 'fill-missing'
-                    ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                    ? 'bg-sky-500 text-[#090B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -257,7 +257,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                 onClick={() => setApplyMode('replace')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
                   applyMode === 'replace'
-                    ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                    ? 'bg-sky-500 text-[#090B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -272,14 +272,14 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
               return (
                 <div
                   key={preset.id}
-                  className="rounded-xl bg-[#0D1117] border border-white/[0.08] hover:border-amber-400/40 p-3 flex flex-col justify-between gap-3 transition-colors"
+                  className="rounded-xl bg-[#0D1117] border border-white/[0.08] hover:border-sky-400/40 p-3 flex flex-col justify-between gap-3 transition-colors"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#F8FAFC]">
                         {preset.label}
                       </span>
-                      <span className="text-[10px] font-mono text-amber-300 shrink-0">
+                      <span className="text-[10px] font-mono text-sky-300 shrink-0">
                         {preset.formatBadge}
                       </span>
                     </div>
@@ -295,7 +295,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                     className={`w-full min-h-[36px] px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       justApplied
                         ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
-                        : 'bg-white/[0.05] hover:bg-amber-500 hover:text-[#090B0E] border border-white/[0.10] text-[#F8FAFC]'
+                        : 'bg-white/[0.05] hover:bg-sky-500 hover:text-[#090B0E] border border-white/[0.10] text-[#F8FAFC]'
                     }`}
                   >
                     {justApplied ? (

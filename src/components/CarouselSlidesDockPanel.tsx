@@ -140,7 +140,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 onClick={() => onSetSlideCount(n)}
                 className={`px-1.5 py-0.5 text-[11px] font-mono tabular-nums rounded md:rounded-lg border cursor-pointer ${
                   deck.slides.length === n
-                    ? 'bg-[#F28C28] md:bg-[#F59E0B] text-[#070B0E] border-[#F28C28] md:border-[#F59E0B] font-semibold'
+                    ? 'bg-[#38bdf8] md:bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] md:border-[#38bdf8] font-semibold'
                     : 'bg-[#080D11] md:bg-white/[0.04] text-[#8CA0AB] border-[#24353F] md:border-white/[0.08] hover:border-[#2BB3C0]'
                 }`}
               >
@@ -257,7 +257,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
             aria-pressed={isPlayingPreview}
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
               isPlayingPreview
-                ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                 : 'bg-[#111B21] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
             }`}
           >
@@ -283,10 +283,10 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 data-testid="split-pano-2-btn"
                 disabled={deck.slides.length < 2}
                 onClick={() => onSplitPanoramic(2)}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer disabled:opacity-40 whitespace-nowrap"
                 title="Split photo seamlessly across 2 slides"
               >
-                <Columns3 className="w-3 h-3 text-[#F28C28]" />
+                <Columns3 className="w-3 h-3 text-[#38bdf8]" />
                 Pano 2×
               </button>
               <button
@@ -294,7 +294,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 data-testid="split-pano-3-btn"
                 disabled={deck.slides.length < 3}
                 onClick={() => onSplitPanoramic(3)}
-                className="px-2 py-1 text-[10px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] hover:border-[#F28C28] rounded cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                className="px-2 py-1 text-[10px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer disabled:opacity-40 whitespace-nowrap"
               >
                 3×
               </button>
@@ -421,7 +421,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   : isRecentlyMoved
                     ? 'border-[#2BB3C0] ring-2 ring-[#2BB3C0]/60 bg-[#11242D]'
                     : isSelected
-                      ? 'border-[#F28C28] md:border-[#F59E0B] bg-[#132028] md:bg-white/[0.06]'
+                      ? 'border-[#38bdf8] md:border-[#38bdf8] bg-[#132028] md:bg-white/[0.06]'
                       : 'border-[#1E2E37] md:border-white/[0.08] bg-[#0D1418] md:bg-white/[0.03] hover:border-[#2C424E] md:hover:border-white/[0.18]'
               } ${isDragged ? 'opacity-45 scale-[0.97]' : ''}`}
             >
@@ -472,7 +472,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   {slide.design?.panoramic && (
                     <div
                       data-testid={`filmstrip-slide-pano-${displaySlideNum}`}
-                      className="absolute bottom-1 right-1 px-1 py-0.5 text-[8px] font-mono uppercase bg-[#F28C28] text-[#070B0E] font-bold rounded"
+                      className="absolute bottom-1 right-1 px-1 py-0.5 text-[8px] font-mono uppercase bg-[#38bdf8] text-[#070B0E] font-bold rounded"
                     >
                       P{slide.design.panoramic.sliceIndex + 1}/{slide.design.panoramic.spanCount}
                     </div>
@@ -549,7 +549,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
           <button
             type="button"
             onClick={onAddSlide}
-            className="shrink-0 w-16 flex flex-col items-center justify-center gap-1 rounded md:rounded-xl border border-dashed border-[#24353F] md:border-white/[0.12] hover:border-[#F28C28] bg-[#080D11] md:bg-white/[0.02] text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
+            className="shrink-0 w-16 flex flex-col items-center justify-center gap-1 rounded md:rounded-xl border border-dashed border-[#24353F] md:border-white/[0.12] hover:border-[#38bdf8] bg-[#080D11] md:bg-white/[0.02] text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span className="text-[10px] font-medium">Add</span>

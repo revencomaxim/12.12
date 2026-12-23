@@ -247,7 +247,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             onClick={() => setShowToneControls((v) => !v)}
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer disabled:opacity-35 ${
               showToneControls || hasToneChanges
-                ? 'bg-[#15242E] text-[#F28C28] border-[#F28C28]/70'
+                ? 'bg-[#15242E] text-[#38bdf8] border-[#38bdf8]/70'
                 : 'bg-[#080D11] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
             }`}
           >
@@ -309,7 +309,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
               step={2}
               value={adj.brightness}
               onChange={(e) => updateAdjustments({ brightness: Number(e.target.value) })}
-              className="w-full accent-[#F28C28]"
+              className="w-full accent-[#38bdf8]"
             />
           </div>
 
@@ -327,7 +327,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
               step={2}
               value={adj.contrast}
               onChange={(e) => updateAdjustments({ contrast: Number(e.target.value) })}
-              className="w-full accent-[#F28C28]"
+              className="w-full accent-[#38bdf8]"
             />
           </div>
 

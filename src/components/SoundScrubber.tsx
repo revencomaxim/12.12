@@ -547,14 +547,14 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
       {/* Top Scrubber Telemetry Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-[#D4D4D8]">
-          <span className={isActiveTrack && isPlaying ? 'text-amber-400 font-semibold' : ''}>
+          <span className={isActiveTrack && isPlaying ? 'text-sky-400 font-semibold' : ''}>
             {formatAudioSeconds(isActiveTrack ? currentTime : 0)}
           </span>
           <span className="text-[#52525B]">/</span>
           <span className="text-[#A1A1AA]">{formatAudioSeconds(effectiveDuration)}</span>
           {analyzingWave && (
             <span className="inline-flex items-center gap-1 text-[10px] text-[#71717A]">
-              <Loader2 className="w-2.5 h-2.5 animate-spin text-amber-400" />
+              <Loader2 className="w-2.5 h-2.5 animate-spin text-sky-400" />
               <span>Analyzing</span>
             </span>
           )}
@@ -565,9 +565,9 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           data-testid={`sound-scrubber-peak-btn-${trackId}`}
           onClick={handleSnapToHighlight}
           title="Jump straight to Peak Drop and play"
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-[10px] font-mono tabular-nums text-amber-300 cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-500/35 bg-sky-500/12 hover:bg-sky-500/20 text-[10px] font-mono tabular-nums text-sky-300 cursor-pointer transition-colors"
         >
-          <Flame className="w-3 h-3 shrink-0 text-amber-400" />
+          <Flame className="w-3 h-3 shrink-0 text-sky-400" />
           <span className="truncate">{highlight.label}</span>
         </button>
       </div>
@@ -594,7 +594,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             left: `${highlightLeftPct}%`,
             width: `${highlightWidthPct}%`,
           }}
-          className="pointer-events-none absolute inset-y-0 rounded-sm bg-amber-500/[0.09] border-x border-amber-500/25"
+          className="pointer-events-none absolute inset-y-0 rounded-sm bg-sky-500/[0.09] border-x border-sky-500/25"
         />
 
         {/* Waveform Energy Bars */}
@@ -609,9 +609,9 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
                 style={{ height: `${Math.max(16, Math.round(heightRatio * 100))}%` }}
                 className={`flex-1 rounded-full transition-colors ${
                   passedPlayhead
-                    ? 'bg-amber-400'
+                    ? 'bg-sky-400'
                     : inClip
-                      ? 'bg-amber-300/80'
+                      ? 'bg-sky-300/80'
                       : 'bg-white/[0.22]'
                 }`}
               />
@@ -643,9 +643,9 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 flex items-center gap-[2px] opacity-70"
           >
-            <span className="w-[1.5px] h-1.5 rounded-full bg-amber-200/90" />
-            <span className="w-[1.5px] h-1.5 rounded-full bg-amber-200/90" />
-            <span className="w-[1.5px] h-1.5 rounded-full bg-amber-200/90" />
+            <span className="w-[1.5px] h-1.5 rounded-full bg-sky-200/90" />
+            <span className="w-[1.5px] h-1.5 rounded-full bg-sky-200/90" />
+            <span className="w-[1.5px] h-1.5 rounded-full bg-sky-200/90" />
           </span>
 
           {/* Zone 2A: Outer-left IN Handle (zero inward overlap with center drag zone) */}
@@ -660,8 +660,8 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             className="absolute inset-y-0 -left-3.5 z-30 w-3.5 flex items-center justify-end pr-0.5 cursor-ew-resize select-none touch-none group"
           >
             <span
-              className={`w-1.5 h-9 rounded-full bg-[#F59E0B] border border-[#0B0D10] shadow-sm transition-transform ${
-                activeDragMode === 'resize-start' ? 'scale-115 bg-amber-300' : 'group-hover:scale-110'
+              className={`w-1.5 h-9 rounded-full bg-[#38bdf8] border border-[#0B0D10] shadow-sm transition-transform ${
+                activeDragMode === 'resize-start' ? 'scale-115 bg-sky-300' : 'group-hover:scale-110'
               }`}
             />
           </div>
@@ -678,8 +678,8 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             className="absolute inset-y-0 -right-3.5 z-30 w-3.5 flex items-center justify-start pl-0.5 cursor-ew-resize select-none touch-none group"
           >
             <span
-              className={`w-1.5 h-9 rounded-full bg-[#F59E0B] border border-[#0B0D10] shadow-sm transition-transform ${
-                activeDragMode === 'resize-end' ? 'scale-115 bg-amber-300' : 'group-hover:scale-110'
+              className={`w-1.5 h-9 rounded-full bg-[#38bdf8] border border-[#0B0D10] shadow-sm transition-transform ${
+                activeDragMode === 'resize-end' ? 'scale-115 bg-sky-300' : 'group-hover:scale-110'
               }`}
             />
           </div>
@@ -703,8 +703,8 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           onClick={handleTogglePreviewClip}
           className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
             isActiveTrack && isPlaying && isLoopingRange
-              ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-              : 'border-white/[0.1] bg-[#111419] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
+              ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
+              : 'border-white/[0.1] bg-[#111419] text-[#D4D4D8] hover:border-sky-500/40 hover:text-[#F8FAFC]'
           }`}
         >
           <Repeat className="w-3 h-3 shrink-0" />
@@ -718,7 +718,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           disabled={exportingClip}
           data-testid={`sound-download-clip-btn-${trackId}`}
           onClick={() => void handleDownloadClip()}
-          className="inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-md bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] font-semibold font-mono tabular-nums cursor-pointer disabled:opacity-60 transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-md bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-[11px] font-semibold font-mono tabular-nums cursor-pointer disabled:opacity-60 transition-colors"
         >
           {exportingClip ? (
             <Loader2 className="w-3 h-3 animate-spin shrink-0" />
@@ -743,7 +743,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
               setClipError(null);
               void ensureDecodedBuffer();
             }}
-            className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-[10px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-[10px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
           >
             <RotateCcw className="w-2.5 h-2.5" />
             <span>Retry</span>

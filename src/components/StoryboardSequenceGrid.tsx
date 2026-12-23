@@ -196,7 +196,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       readinessPercent >= 85
                         ? 'bg-[#34D399]'
                         : readinessPercent >= 55
-                          ? 'bg-[#E89D3C]'
+                          ? 'bg-[#38bdf8]'
                           : 'bg-[#2BB3C0]'
                     }`}
                     style={{ width: `${readinessPercent}%` }}
@@ -230,11 +230,11 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                 onClick={() => setShowTemplateBar((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap transition-colors ${
                   showTemplateBar
-                    ? 'bg-[#E89D3C]/15 text-[#E89D3C] border-[#E89D3C]/60'
-                    : 'text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border-[#24353F] hover:border-[#E89D3C]/60'
+                    ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/60'
+                    : 'text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border-[#24353F] hover:border-[#38bdf8]/60'
                 }`}
               >
-                <LayoutTemplate className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                 Templates
               </button>
             )}
@@ -294,7 +294,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
               data-testid="shots-load-to-canvas-btn"
               disabled={frames.length === 0}
               onClick={onLoadAllBeatsToCanvas}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F5AE52] rounded cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
               Sync Canvas
@@ -317,7 +317,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                   onApplyTemplate(tpl.id);
                   setShowTemplateBar(false);
                 }}
-                className="text-left p-2.5 rounded-lg bg-[#070B0E] border border-[#1E2E37] hover:border-[#E89D3C]/70 hover:bg-[#10181F] transition-colors cursor-pointer space-y-1 min-w-0"
+                className="text-left p-2.5 rounded-lg bg-[#070B0E] border border-[#1E2E37] hover:border-[#38bdf8]/70 hover:bg-[#10181F] transition-colors cursor-pointer space-y-1 min-w-0"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#F1F5F6] truncate">
@@ -329,7 +329,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     aria-hidden="true"
                   />
                 </div>
-                <div className="font-mono text-[10px] text-[#E89D3C]">{tpl.durationLabel}</div>
+                <div className="font-mono text-[10px] text-[#38bdf8]">{tpl.durationLabel}</div>
                 <p className="text-[11px] text-[#8CA0AB] line-clamp-2">{tpl.bestFor}</p>
               </button>
             ))}
@@ -342,7 +342,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
         {frames.length === 0 ? (
           <div className="max-w-2xl mx-auto my-6 sm:my-10 p-5 sm:p-6 bg-[#0B1217] border border-[#1E2E37] rounded-xl space-y-4">
             <div className="text-center space-y-1.5">
-              <Clapperboard className="w-8 h-8 text-[#E89D3C] mx-auto" aria-hidden="true" />
+              <Clapperboard className="w-8 h-8 text-[#38bdf8] mx-auto" aria-hidden="true" />
               <p className="text-base font-semibold text-[#F1F5F6]">
                 Start from a battle-tested beat blueprint
               </p>
@@ -358,11 +358,11 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     type="button"
                     data-testid={`empty-apply-template-${tpl.id}`}
                     onClick={() => onApplyTemplate(tpl.id)}
-                    className="text-left p-3.5 rounded-lg bg-[#070B0E] border border-[#24353F] hover:border-[#E89D3C] hover:bg-[#111921] transition-colors cursor-pointer space-y-1"
+                    className="text-left p-3.5 rounded-lg bg-[#070B0E] border border-[#24353F] hover:border-[#38bdf8] hover:bg-[#111921] transition-colors cursor-pointer space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#F1F5F6]">{tpl.label}</span>
-                      <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" aria-hidden="true" />
                     </div>
                     <div className="font-mono text-[10px] text-[#2BB3C0]">{tpl.durationLabel}</div>
                     <p className="text-[11px] text-[#8CA0AB]">{tpl.bestFor}</p>
@@ -411,7 +411,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                 <div className="flex-1 min-w-0 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <span className="font-mono text-xs font-bold text-[#F28C28] tabular-nums shrink-0">
+                      <span className="font-mono text-xs font-bold text-[#38bdf8] tabular-nums shrink-0">
                         #{idx + 1}
                       </span>
                       <input

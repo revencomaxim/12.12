@@ -66,7 +66,7 @@ function formatRuleSourceBadge(source: ScriptPlaybookRule['source']): {
     case 'banger_result':
       return {
         label: 'Banger Result',
-        className: 'bg-[#F28C28]/15 text-[#F5B060] border-[#F28C28]/35',
+        className: 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/35',
       };
     case 'flop_guardrail':
       return {
@@ -94,7 +94,7 @@ function formatExemplarSourceBadge(source: GoldenExemplar['source']): {
     case 'banger_result':
       return {
         label: 'Banger Result',
-        className: 'bg-[#F28C28]/15 text-[#F5B060] border-[#F28C28]/35',
+        className: 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/35',
       };
     case 'filmed_clean':
       return {
@@ -104,7 +104,7 @@ function formatExemplarSourceBadge(source: GoldenExemplar['source']): {
     default:
       return {
         label: 'Pinned',
-        className: 'bg-[#E89D3C]/20 text-[#F8C27A] border-[#E89D3C]/45',
+        className: 'bg-[#38bdf8]/20 text-[#7dd3fc] border-[#38bdf8]/45',
       };
   }
 }
@@ -299,7 +299,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
           <div className="flex items-start justify-between gap-3 px-4 md:px-5 pt-2 md:pt-4 pb-3 border-b border-white/[0.08] shrink-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#E89D3C]/15 border border-[#E89D3C]/40 text-[#E89D3C] shrink-0">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8] shrink-0">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <h2 className="text-base font-semibold tracking-tight text-[#F4F8FA]">
@@ -337,7 +337,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 onClick={() => setActiveTab('rules')}
                 className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[30px] px-3 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   activeTab === 'rules'
-                    ? 'bg-[#E89D3C] text-[#080C0F]'
+                    ? 'bg-[#38bdf8] text-[#080C0F]'
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
@@ -360,7 +360,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 onClick={() => setActiveTab('exemplars')}
                 className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[30px] px-3 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   activeTab === 'exemplars'
-                    ? 'bg-[#E89D3C] text-[#080C0F]'
+                    ? 'bg-[#38bdf8] text-[#080C0F]'
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
@@ -383,7 +383,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 onClick={() => setActiveTab('results')}
                 className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[30px] px-3 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   activeTab === 'results'
-                    ? 'bg-[#E89D3C] text-[#080C0F]'
+                    ? 'bg-[#38bdf8] text-[#080C0F]'
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
@@ -425,7 +425,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     onClick={() => setRuleFilter(chip.id)}
                     className={`min-h-[36px] md:min-h-[26px] px-2.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-[#E89D3C]/15 border-[#E89D3C]/50 text-[#F8C27A]'
+                        ? 'bg-[#38bdf8]/15 border-[#38bdf8]/50 text-[#7dd3fc]'
                         : 'bg-[#10191F] border-white/[0.08] text-[#8CA0AB] hover:text-[#E9F0F3] hover:border-white/[0.16]'
                     }`}
                   >
@@ -443,7 +443,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
           >
             {loading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-[#8CA0AB]">
-                <Loader2 className="w-5 h-5 animate-spin text-[#E89D3C]" />
+                <Loader2 className="w-5 h-5 animate-spin text-[#38bdf8]" />
                 <span className="text-xs">Loading your AI Playbook…</span>
               </div>
             ) : activeTab === 'rules' ? (
@@ -452,7 +452,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   data-testid="playbook-rules-empty"
                   className="py-10 px-4 text-center rounded-xl border border-dashed border-white/[0.1] bg-[#0D161B]/60"
                 >
-                  <Sparkles className="w-6 h-6 mx-auto text-[#E89D3C]/80 mb-2" />
+                  <Sparkles className="w-6 h-6 mx-auto text-[#8b5cf6]/80 mb-2" />
                   <p className="text-sm font-medium text-[#E9F0F3]">
                     {rules.length === 0
                       ? 'Your AI Playbook learns automatically'
@@ -477,7 +477,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                       data-testid={`playbook-rule-card-${rule.id}`}
                       className={`p-3.5 rounded-xl border transition-colors ${
                         rule.pinned
-                          ? 'bg-[#151813] border-[#E89D3C]/35'
+                          ? 'bg-[#151813] border-[#38bdf8]/35'
                           : 'bg-[#0F181D] border-white/[0.08]'
                       }`}
                     >
@@ -512,7 +512,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                             onClick={() => void handlePinRuleClick(rule)}
                             className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer disabled:opacity-50 ${
                               rule.pinned
-                                ? 'bg-[#E89D3C]/20 border-[#E89D3C]/50 text-[#F8C27A]'
+                                ? 'bg-[#38bdf8]/20 border-[#38bdf8]/50 text-[#7dd3fc]'
                                 : 'bg-white/[0.03] border-white/[0.08] text-[#8CA0AB] hover:text-white hover:border-white/20'
                             }`}
                           >
@@ -559,7 +559,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                             value={editingRuleText}
                             onChange={(e) => setEditingRuleText(e.target.value)}
                             data-testid="playbook-edit-rule-input"
-                            className="w-full px-3 py-2 rounded-lg bg-[#080E12] border border-[#E89D3C]/50 text-[16px] md:text-xs text-[#F4F8FA] focus:outline-none focus:border-[#E89D3C]"
+                            className="w-full px-3 py-2 rounded-lg bg-[#080E12] border border-[#38bdf8]/50 text-[16px] md:text-xs text-[#F4F8FA] focus:outline-none focus:border-[#38bdf8]"
                           />
                           <div className="flex items-center justify-end gap-2">
                             <button
@@ -577,7 +577,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                               disabled={isBusy || editingRuleText.trim().length < 6}
                               data-testid="playbook-save-rule-btn"
                               onClick={() => void handleSaveEdit(rule.id)}
-                              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-3 rounded-md text-xs font-semibold bg-[#E89D3C] text-[#080C0F] hover:bg-[#F3AB4B] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-3 rounded-md text-xs font-semibold bg-[#38bdf8] text-[#080C0F] hover:bg-[#38bdf8] disabled:opacity-50 cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
                               <span>Save</span>
@@ -605,11 +605,11 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                             style={{ width: `${Math.max(8, Math.min(100, utilityPct))}%` }}
                             className={`h-full rounded-full ${
                               rule.pinned
-                                ? 'bg-[#E89D3C]'
+                                ? 'bg-[#38bdf8]'
                                 : utilityPct >= 70
                                   ? 'bg-[#2BB3C0]'
                                   : utilityPct >= 40
-                                    ? 'bg-[#E89D3C]/80'
+                                    ? 'bg-[#38bdf8]/80'
                                     : 'bg-rose-400/80'
                             }`}
                           />
@@ -628,7 +628,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   data-testid="playbook-results-empty"
                   className="py-10 px-4 text-center rounded-xl border border-dashed border-white/[0.1] bg-[#0D161B]/60"
                 >
-                  <BarChart3 className="w-6 h-6 mx-auto text-[#E89D3C]/80 mb-2" />
+                  <BarChart3 className="w-6 h-6 mx-auto text-[#38bdf8]/80 mb-2" />
                   <p className="text-sm font-medium text-[#E9F0F3]">
                     No post-publish results logged yet
                   </p>
@@ -657,7 +657,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     </div>
                     <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
                       <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Followers</div>
-                      <div className="text-base font-semibold font-mono text-[#F5B153] mt-0.5">
+                      <div className="text-base font-semibold font-mono text-[#7dd3fc] mt-0.5">
                         +{formatCompactMetric(resultsAnalytics.totalFollowers)}
                       </div>
                     </div>
@@ -665,7 +665,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
 
                   {resultsAnalytics.hookLeaderboard.length > 0 && (
                     <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3.5 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#E89D3C]">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                         Top-Performing Hook Styles
                       </div>
                       {resultsAnalytics.hookLeaderboard.slice(0, 4).map((entry) => (
@@ -686,8 +686,8 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   )}
 
                   {resultsAnalytics.synthesizedTakeaways.length > 0 && (
-                    <div className="rounded-xl bg-[#151813] border border-[#E89D3C]/30 p-3.5 space-y-1.5">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#F5B153]">
+                    <div className="rounded-xl bg-[#151813] border border-[#38bdf8]/30 p-3.5 space-y-1.5">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc]">
                         Active Playbook Signals
                       </div>
                       {resultsAnalytics.synthesizedTakeaways.map((item, idx) => (
@@ -704,11 +704,11 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 data-testid="playbook-exemplars-empty"
                 className="py-10 px-4 text-center rounded-xl border border-dashed border-white/[0.1] bg-[#0D161B]/60"
               >
-                <Bookmark className="w-6 h-6 mx-auto text-[#E89D3C]/80 mb-2" />
+                <Bookmark className="w-6 h-6 mx-auto text-[#38bdf8]/80 mb-2" />
                 <p className="text-sm font-medium text-[#E9F0F3]">No Top Examples yet</p>
                 <p className="mt-1 text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">
                   Click <strong className="text-[#E9F0F3]">Pin as Top Example</strong> on any
-                  script you love — or log a standout <strong className="text-[#F5B060]">Banger</strong>{' '}
+                  script you love — or log a standout <strong className="text-[#22c55e]">Banger</strong>{' '}
                   in Results. Untested drafts are never auto-promoted.
                 </p>
               </div>
@@ -722,7 +722,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     data-testid={`playbook-exemplar-card-${ex.id}`}
                     className={`p-3.5 rounded-xl border ${
                       ex.pinned
-                        ? 'bg-[#151813] border-[#E89D3C]/35'
+                        ? 'bg-[#151813] border-[#38bdf8]/35'
                         : 'bg-[#0F181D] border-white/[0.08]'
                     }`}
                   >
@@ -761,7 +761,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                             onClick={() => void onTogglePinExemplar(ex)}
                             className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer disabled:opacity-50 ${
                               ex.pinned
-                                ? 'bg-[#E89D3C]/20 border-[#E89D3C]/50 text-[#F8C27A]'
+                                ? 'bg-[#38bdf8]/20 border-[#38bdf8]/50 text-[#7dd3fc]'
                                 : 'bg-white/[0.03] border-white/[0.08] text-[#8CA0AB] hover:text-white'
                             }`}
                           >
@@ -793,7 +793,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                             key={`${ex.id}-beat-${beat.index}`}
                             className="flex items-start gap-2 text-[11px] leading-snug"
                           >
-                            <span className="font-mono text-[10px] text-[#E89D3C] shrink-0 pt-0.5">
+                            <span className="font-mono text-[10px] text-[#38bdf8] shrink-0 pt-0.5">
                               {beat.index + 1}. {beat.label}:
                             </span>
                             <span className="text-[#C8D6DD] break-words">{beat.excerpt}</span>

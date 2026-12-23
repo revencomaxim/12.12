@@ -64,7 +64,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
     shortLabel: '30s Hook',
     durationLabel: '30s · 5 beats',
     bestFor: 'Fast pattern-interrupt pacing built for watch-through',
-    accentHex: '#F28C28',
+    accentHex: '#38bdf8',
     subtitle: '9:16 high-retention cut · 24mm + 50mm punch-in',
     beats: [
       {
@@ -80,7 +80,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Snap zoom on the first syllable.',
         framingMood: 'teal-amber',
         cueType: 'shot',
-        cueColor: '#F28C28',
+        cueColor: '#38bdf8',
       },
       {
         section: 'Stakes & Context',
@@ -142,7 +142,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'End on motion matching Beat 1 for seamless loop.',
         framingMood: 'darkroom-warm',
         cueType: 'shot',
-        cueColor: '#F28C28',
+        cueColor: '#38bdf8',
       },
     ],
   },
@@ -185,7 +185,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Lock camera tripod so match-cut aligns perfectly.',
         framingMood: 'high-contrast',
         cueType: 'lighting',
-        cueColor: '#FBBF24',
+        cueColor: '#7dd3fc',
       },
       {
         section: 'Single Change Reveal',
@@ -202,7 +202,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'On-screen wipe every 3 seconds.',
         framingMood: 'teal-amber',
         cueType: 'lighting',
-        cueColor: '#FBBF24',
+        cueColor: '#7dd3fc',
       },
       {
         section: 'Final Hero Frame',
@@ -217,7 +217,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Hold 1.5s clean tail for export flexibility.',
         framingMood: 'darkroom-warm',
         cueType: 'shot',
-        cueColor: '#F28C28',
+        cueColor: '#38bdf8',
       },
     ],
   },
@@ -243,7 +243,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Subtitle pop on the key contrarian word.',
         framingMood: 'teal-amber',
         cueType: 'shot',
-        cueColor: '#F28C28',
+        cueColor: '#38bdf8',
       },
       {
         section: 'Relatable Friction B-Roll',
@@ -305,7 +305,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Hold crisp ending pose 1s.',
         framingMood: 'darkroom-warm',
         cueType: 'shot',
-        cueColor: '#F28C28',
+        cueColor: '#38bdf8',
       },
     ],
   },
@@ -315,7 +315,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
     shortLabel: 'Tutorial',
     durationLabel: '40s · 5 beats',
     bestFor: 'Save-worthy how-tos, gear walkthroughs, and playbooks',
-    accentHex: '#FBBF24',
+    accentHex: '#7dd3fc',
     subtitle: '9:16 step-numbered teaching sequence · High save rate',
     beats: [
       {
@@ -331,7 +331,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Whoosh + pop card overlay.',
         framingMood: 'teal-amber',
         cueType: 'shot',
-        cueColor: '#F28C28',
+        cueColor: '#38bdf8',
       },
       {
         section: 'Step 1 — Anchor Hook',
@@ -361,7 +361,7 @@ export const STORYBOARD_QUICK_TEMPLATES: StoryboardQuickTemplate[] = [
         bRollNote: 'Add quick label callout for distance.',
         framingMood: 'darkroom-warm',
         cueType: 'lighting',
-        cueColor: '#FBBF24',
+        cueColor: '#7dd3fc',
       },
       {
         section: 'Step 3 — Action Cutaways',

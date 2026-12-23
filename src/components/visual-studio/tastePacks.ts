@@ -106,11 +106,11 @@ export const UNIVERSAL_TASTE_PACKS: TastePackPreset[] = [
   {
     id: 'night-cinema',
     name: 'Night Cinema',
-    tagline: 'Deep tungsten contrast, subtle halation & crisp 24fps HUD',
-    swatchHex: ['#0A0E14', '#1E3446', '#E89D3C'],
-    backgroundColor: '#070A0E',
-    accentColor: '#E89D3C',
-    textColor: '#F5F7FA',
+    tagline: 'Deep studio contrast, subtle halation & crisp 24fps HUD',
+    swatchHex: ['#08090A', '#191A1F', '#38BDF8'],
+    backgroundColor: '#08090A',
+    accentColor: '#38BDF8',
+    textColor: '#F7F8F8',
     headlineFont: 'oswald',
     subheadFont: 'inter',
     tagFont: 'jetbrains-mono',
@@ -211,9 +211,9 @@ export const UNIVERSAL_TASTE_PACKS: TastePackPreset[] = [
     id: 'editorial-magazine',
     name: 'Editorial Magazine',
     tagline: 'Refined serif hierarchy, hairline framing & print-ready tone',
-    swatchHex: ['#141210', '#3A332D', '#E8D8C3'],
+    swatchHex: ['#141210', '#3A332D', '#7dd3fc'],
     backgroundColor: '#12100E',
-    accentColor: '#E8D8C3',
+    accentColor: '#7dd3fc',
     textColor: '#FAF7F2',
     headlineFont: 'playfair',
     subheadFont: 'inter',
@@ -237,9 +237,9 @@ export const UNIVERSAL_TASTE_PACKS: TastePackPreset[] = [
     id: 'warm-minimalist',
     name: 'Warm Minimalist',
     tagline: 'Sunlit matte warmth, soft grain & understated studio framing',
-    swatchHex: ['#1A1612', '#6B5847', '#F2C694'],
+    swatchHex: ['#1A1612', '#6B5847', '#7dd3fc'],
     backgroundColor: '#171411',
-    accentColor: '#F2C694',
+    accentColor: '#7dd3fc',
     textColor: '#FDF8F2',
     headlineFont: 'inter',
     subheadFont: 'playfair',
@@ -282,11 +282,11 @@ export function buildBrandKitTastePack(visualKit?: VisualKitSummary | null): Tas
   const primary =
     visualKit?.primaryAccentHex && /^#[0-9a-fA-F]{3,8}$/.test(visualKit.primaryAccentHex)
       ? visualKit.primaryAccentHex
-      : '#E89D3C';
+      : '#38BDF8';
   const secondary =
     visualKit?.secondaryAccentHex && /^#[0-9a-fA-F]{3,8}$/.test(visualKit.secondaryAccentHex)
       ? visualKit.secondaryAccentHex
-      : '#2BB3C0';
+      : '#8B5CF6';
   const fonts = mapVisualKitFontPairing(visualKit?.fontPairingId);
   const rawScrim = visualKit?.scrimIntensity;
   const scrim =
@@ -364,7 +364,7 @@ let overlayCounter = 1;
 
 export function createGraphicOverlay(
   kind: GraphicOverlayKind,
-  accentColor = '#E89D3C'
+  accentColor = '#38BDF8'
 ): GraphicOverlayLayer {
   const id = `gfx-${kind}-${Date.now().toString(36)}-${overlayCounter++}`;
   switch (kind) {

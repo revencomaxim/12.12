@@ -113,7 +113,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-2">
-            <Share2 size={16} className="text-amber-400" />
+            <Share2 size={16} className="text-violet-400" />
             <h3 className="text-sm font-bold">Share &amp; Publish Board</h3>
           </div>
           <button
@@ -132,7 +132,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
             onClick={() => setTab('share')}
             className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
               tab === 'share'
-                ? 'border-amber-400 text-amber-400'
+                ? 'border-violet-400 text-violet-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -143,7 +143,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
             onClick={() => setTab('template')}
             className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
               tab === 'template'
-                ? 'border-amber-400 text-amber-400'
+                ? 'border-violet-400 text-violet-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -172,8 +172,8 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                   className={`w-full text-left rounded-xl border p-3 transition-colors flex items-center justify-between gap-3 ${
                     shareMode === modeVal
                       ? isLight
-                        ? 'border-amber-400 bg-amber-50'
-                        : 'border-amber-500/60 bg-amber-500/10'
+                        ? 'border-violet-400 bg-violet-100'
+                        : 'border-violet-500/60 bg-violet-500/10'
                       : isLight
                         ? 'border-slate-200 hover:bg-slate-50'
                         : 'border-[#1E2C36] hover:bg-[#101920]'
@@ -183,7 +183,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                     <div className="text-xs font-bold">{heading}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">{sub}</div>
                   </div>
-                  {shareMode === modeVal && <Check size={16} className="text-amber-400 shrink-0" />}
+                  {shareMode === modeVal && <Check size={16} className="text-violet-400 shrink-0" />}
                 </button>
               ))}
             </div>
@@ -202,7 +202,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
               <button
                 type="button"
                 onClick={copyShareUrl}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold shrink-0"
               >
                 {copiedLink ? <Check size={13} /> : <Link2 size={13} />}
                 {copiedLink ? 'Copied' : 'Copy Public Link'}
@@ -291,7 +291,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 });
                 onClose();
               }}
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors"
+              className="w-full py-2.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold transition-colors"
             >
               Publish Template to Gallery
             </button>
@@ -815,7 +815,7 @@ export const AgentMomentumModal: React.FC<AgentMomentumModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-2">
-            <Flame size={17} className="text-amber-400" />
+            <Flame size={17} className="text-violet-400" />
             <div>
               <h3 className="text-sm font-bold tabular-nums">
                 Your Agent Momentum · {completedCount}/{totalCount}
@@ -838,7 +838,7 @@ export const AgentMomentumModal: React.FC<AgentMomentumModalProps> = ({
         <div className="p-4 space-y-3">
           <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+              className="h-full bg-gradient-to-r from-violet-500 to-emerald-400 transition-all"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -876,7 +876,7 @@ export const AgentMomentumModal: React.FC<AgentMomentumModalProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-amber-400 font-semibold">{task.rewardLabel}</span>
+                  <span className="text-[11px] text-violet-400 font-semibold">{task.rewardLabel}</span>
                   {!task.completed && task.actionSection && (
                     <button
                       type="button"
@@ -965,7 +965,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
             isLight ? 'border-slate-200' : 'border-[#1B2832]'
           }`}
         >
-          <Search size={16} className="text-amber-400 shrink-0" />
+          <Search size={16} className="text-violet-400 shrink-0" />
           <input
             autoFocus
             type="text"
@@ -996,7 +996,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
                   isLight ? 'hover:bg-slate-100' : 'hover:bg-[#131F28]'
                 }`}
               >
-                <Plus size={14} className="text-amber-400" /> New Board
+                <Plus size={14} className="text-violet-400" /> New Board
               </button>
               <button
                 type="button"

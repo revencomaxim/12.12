@@ -256,7 +256,7 @@ export const DEFAULT_CREATOR_PERSONALIZATION: CreatorPersonalization = {
     defaultRuntimeSec: 30,
   },
   visualKit: {
-    primaryAccentHex: '#F59E0B',
+    primaryAccentHex: '#38bdf8',
     secondaryAccentHex: '#22D3EE',
     fontPairingId: 'combo-editorial-noir',
     defaultAspectRatio: '4:5',

@@ -39,8 +39,8 @@ export const DnaTransitionBridge: React.FC<DnaTransitionBridgeProps> = ({
       }`}
     >
       <div className="max-w-sm w-full rounded-2xl border border-white/[0.1] bg-[#111419] p-6 text-center space-y-3 shadow-[0_24px_80px_rgba(0,0,0,0.7)]">
-        <div className="mx-auto w-10 h-10 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center">
-          <Sparkles className="w-5 h-5 text-[#F59E0B]" aria-hidden="true" />
+        <div className="mx-auto w-10 h-10 rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/40 flex items-center justify-center">
+          <Sparkles className="w-5 h-5 text-[#8b5cf6]" aria-hidden="true" />
         </div>
         <h2 className="font-display text-lg font-semibold text-[#F8FAFC] tracking-tight">
           Opening VideoRadar for {nicheLabel}

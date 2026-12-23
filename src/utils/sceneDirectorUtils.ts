@@ -1109,7 +1109,7 @@ export function scenePlanToStoryboard(
     actionNote: f.visualCue.slice(0, 220),
     onScreenText: f.onScreenText,
     cueType: (idx === 0 ? 'lighting' : 'shot') as 'shot' | 'lighting',
-    color: idx % 2 === 0 ? '#e4e4e7' : '#fbbf24',
+    color: idx % 2 === 0 ? '#e4e4e7' : '#7dd3fc',
     frameId: f.id,
   }));
 
@@ -1123,7 +1123,7 @@ export function scenePlanToStoryboard(
       height: 170,
       title: `Scene Director · ${location.name}`,
       body: `${plan.visualStoryArc}\n\nLighting: ${plan.lightingBlueprint}`,
-      accentColor: '#fbbf24',
+      accentColor: '#7dd3fc',
       zIndex: 1,
     },
     {

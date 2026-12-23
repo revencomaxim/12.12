@@ -133,7 +133,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
             data-testid="hub-search-input"
             aria-label="Filter workspaces and tools"
             placeholder="Find a tool (e.g. captions, calendar, DMs)…"
-            className="w-full min-h-[44px] pl-10 pr-10 rounded-xl bg-[#0B0E11] border border-white/[0.1] text-base text-[#F3F5F7] placeholder:text-[#64748B] focus:outline-none focus:border-[#E89D3C]/60"
+            className="w-full min-h-[44px] pl-10 pr-10 rounded-xl bg-[#191a1f] border border-white/[0.10] text-base text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-white/[0.22]"
           />
           {query && (
             <button
@@ -161,12 +161,12 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                   handleClose();
                   onOpenDailyBrief();
                 }}
-                className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-xl bg-[#161B22] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-semibold text-[#F8FAFC] cursor-pointer transition-colors"
+                className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-[#f7f8f8] cursor-pointer transition-colors"
               >
-                <span className="h-2 w-2 rounded-full bg-[#E89D3C] shrink-0" />
+                <span className="h-2 w-2 rounded-full bg-[#38bdf8] shrink-0" />
                 <span className="truncate">Today&apos;s Plan</span>
                 {helperBrief.badgeCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E89D3C]/20 border border-[#E89D3C]/40 font-mono text-[10px] font-semibold text-[#FBBF24]">
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-[10px] font-semibold text-[#38bdf8]">
                     {helperBrief.badgeCount}
                   </span>
                 )}
@@ -180,9 +180,9 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                   handleClose();
                   onStartTour();
                 }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-[#161B22] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-semibold text-[#E4E4E7] cursor-pointer transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-[#d0d6e0] cursor-pointer transition-colors shrink-0"
               >
-                <Compass className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                <Compass className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                 <span>Tour</span>
               </button>
             )}
@@ -194,9 +194,9 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                   handleClose();
                   onAskHelper();
                 }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#E89D3C] hover:bg-[#F5B153] text-xs font-semibold text-[#0B0E11] cursor-pointer transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-xs font-semibold text-[#08090a] cursor-pointer transition-colors shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
                 <span>Ask AI</span>
               </button>
             )}
@@ -237,11 +237,11 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                       }}
                       className={`flex flex-col items-center justify-center gap-1 min-h-[60px] px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153]'
-                          : 'bg-[#161B22]/85 border-white/[0.08] hover:border-white/[0.16] text-[#E4E4E7]'
+                          ? 'bg-[#38bdf8]/12 border-[#38bdf8]/35 text-[#f7f8f8]'
+                          : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] hover:bg-[#191a1f] text-[#d0d6e0]'
                       }`}
                     >
-                      <Icon className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#38bdf8]' : 'text-[#d0d6e0]'}`} aria-hidden="true" />
                       <span className="text-[11px] font-medium leading-tight line-clamp-1">
                         {item.id === 'calendar'
                           ? 'Calendar'
@@ -274,27 +274,27 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 }}
                 className={`w-full flex items-center gap-3.5 min-h-[60px] p-3.5 rounded-2xl border text-left cursor-pointer transition-colors ${
                   isEditorActive
-                    ? 'bg-[#E89D3C]/14 border-[#E89D3C]/65'
-                    : 'bg-gradient-to-r from-[#161B22] via-[#131820] to-[#17130D] border-[#E89D3C]/30 hover:border-[#E89D3C]/60'
+                    ? 'bg-[#38bdf8]/12 border-[#38bdf8]/40'
+                    : 'bg-[#111215] border-white/[0.10] hover:border-white/[0.20] hover:bg-[#191a1f]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-xl bg-[#E89D3C]/15 border border-[#E89D3C]/40 flex items-center justify-center text-[#E89D3C] shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#191a1f] border border-white/[0.10] flex items-center justify-center text-[#f7f8f8] shrink-0">
                   <Scissors className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13.5px] font-semibold text-[#F8FAFC]">
+                    <span className="text-[13.5px] font-semibold text-[#f7f8f8]">
                       Video Editor
                     </span>
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#E89D3C]">
+                    <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#38bdf8]">
                       Rough Cut Studio
                     </span>
                   </div>
-                  <p className="text-[11.5px] text-[#94A3B8] truncate mt-0.5">
+                  <p className="text-[11.5px] text-[#8a8f98] truncate mt-0.5">
                     Cut silence, add captions &amp; export MP4
                   </p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                <ArrowRight className="w-4 h-4 text-[#8a8f98] shrink-0" />
               </button>
             );
           })()}
@@ -339,15 +339,15 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                         }}
                         className={`w-full flex items-center gap-3 min-h-[52px] px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-[#E89D3C]/14 border-[#E89D3C]/45 text-[#F8FAFC]'
-                            : 'bg-[#161B22]/85 border-white/[0.07] hover:border-white/[0.16] text-[#F3F5F7]'
+                            ? 'bg-[#38bdf8]/12 border-[#38bdf8]/35 text-[#f7f8f8]'
+                            : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] hover:bg-[#191a1f] text-[#f7f8f8]'
                         }`}
                       >
                         <div
                           className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                             isActive
-                              ? 'bg-[#E89D3C] text-[#0B0E11]'
-                              : 'bg-[#0B0E11] border border-white/[0.08] text-[#E89D3C]'
+                              ? 'bg-[#ffffff] text-[#08090a]'
+                              : 'bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0]'
                           }`}
                         >
                           <Icon className="w-4 h-4" />
@@ -358,7 +358,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                               {item.label}
                             </span>
                             {isActive && (
-                              <span className="text-[11px] font-medium text-[#E89D3C] shrink-0">
+                              <span className="text-[11px] font-medium text-[#38bdf8] shrink-0">
                                 · Active
                               </span>
                             )}
@@ -385,13 +385,13 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
             aria-checked={advancedMode}
             data-testid="hub-advanced-mode-toggle"
             onClick={() => onToggleAdvancedMode(!advancedMode)}
-            className="w-full flex items-center justify-between gap-3 min-h-[52px] px-3.5 py-2.5 rounded-xl bg-[#13181E] border border-white/[0.08] text-left cursor-pointer transition-colors hover:border-[#E89D3C]/40"
+            className="w-full flex items-center justify-between gap-3 min-h-[52px] px-3.5 py-2.5 rounded-xl bg-[#111215] border border-white/[0.09] text-left cursor-pointer transition-colors hover:border-white/[0.18]"
           >
             <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-[#F3F5F7]">
+              <div className="text-[13px] font-semibold text-[#f7f8f8]">
                 Show Extra Tabs in Top Bar
               </div>
-              <p className="text-[11.5px] text-[#8D99A6] truncate">
+              <p className="text-[11.5px] text-[#8a8f98] truncate">
                 {advancedMode
                   ? 'Strategy Board, Visual Studio & Blueprints pinned to top bar'
                   : 'Keep top bar simple (every tool is always right here)'}
@@ -400,11 +400,11 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
             <span
               aria-hidden="true"
               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                advancedMode ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
+                advancedMode ? 'bg-[#22c55e]' : 'bg-[#2a2c34]'
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-[#0B0E11] transition-transform ${
+                className={`inline-block h-4 w-4 transform rounded-full bg-[#08090a] transition-transform ${
                   advancedMode ? 'translate-x-6' : 'translate-x-1'
                 }`}
               />

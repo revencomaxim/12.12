@@ -2705,7 +2705,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             }}
             className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg border border-white/[0.08] bg-[#13181E] text-zinc-200 hover:text-white hover:border-white/[0.20] transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#E89D3C]" />
+            <Plus className="w-4 h-4 text-[#8b5cf6]" />
           </button>
 
           <button
@@ -2721,7 +2721,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             }}
             className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               historyOpen
-                ? 'border-[#E89D3C]/60 bg-[#E89D3C]/12 text-[#E89D3C]'
+                ? 'border-[#8b5cf6]/60 bg-[#8b5cf6]/12 text-[#8b5cf6]'
                 : 'border-white/[0.08] bg-[#13181E] text-zinc-300 hover:text-white hover:border-white/[0.18]'
             }`}
           >
@@ -2741,7 +2741,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             }}
             className={`relative min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               settingsPopoverOpen || memoryOpen
-                ? 'border-[#E89D3C]/60 bg-[#E89D3C]/12 text-[#E89D3C]'
+                ? 'border-[#8b5cf6]/60 bg-[#8b5cf6]/12 text-[#8b5cf6]'
                 : 'border-white/[0.08] bg-[#13181E] text-zinc-300 hover:text-white hover:border-white/[0.18]'
             }`}
           >
@@ -2749,7 +2749,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             {hasSettingsCustomization && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E89D3C]"
+                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#8b5cf6]"
               />
             )}
           </button>
@@ -2850,10 +2850,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               {activeSkill && (
                 <div
                   data-testid="mr-copilot-active-skill-banner"
-                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[#E89D3C]/35 bg-[#0B0E11] text-xs"
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[#8b5cf6]/35 bg-[#0B0E11] text-xs"
                 >
                   <div className="min-w-0 flex items-center gap-1.5 flex-1">
-                    <GraduationCap className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                    <GraduationCap className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
                     <span className="truncate font-medium text-zinc-100">{activeSkill.name}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -2864,7 +2864,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           setSettingsPopoverOpen(false);
                           onOpenSkillTrainer();
                         }}
-                        className="text-[11px] text-[#E89D3C] hover:underline cursor-pointer"
+                        className="text-[11px] text-[#8b5cf6] hover:underline cursor-pointer"
                       >
                         Inspect
                       </button>
@@ -2893,7 +2893,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     className="w-full min-h-[38px] flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-white/[0.08] bg-[#0B0E11] hover:border-white/[0.18] text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
                   >
                     <span className="inline-flex items-center gap-2">
-                      <GraduationCap className="w-3.5 h-3.5 text-[#E89D3C]" />
+                      <GraduationCap className="w-3.5 h-3.5 text-[#8b5cf6]" />
                       <span>Skills Trainer</span>
                     </span>
                     <span className="text-[10.5px] font-mono text-zinc-400">
@@ -2913,12 +2913,12 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   }}
                   className={`w-full min-h-[38px] flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                     memoryOpen
-                      ? 'border-[#E89D3C]/50 bg-[#E89D3C]/10 text-[#E89D3C]'
+                      ? 'border-[#8b5cf6]/50 bg-[#8b5cf6]/10 text-[#8b5cf6]'
                       : 'border-white/[0.08] bg-[#0B0E11] text-zinc-200 hover:border-white/[0.18]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Brain className="w-3.5 h-3.5 text-[#E89D3C]" />
+                    <Brain className="w-3.5 h-3.5 text-[#8b5cf6]" />
                     <span>Memory &amp; Brand Rules</span>
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-[10px] font-mono text-zinc-200 tabular-nums">
@@ -2979,7 +2979,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
                 placeholder="Search threads..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#121417] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#D6A662]/60"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-white/[0.08] bg-[#121417] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#8b5cf6]/60"
               />
             </div>
 
@@ -2999,7 +2999,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           key={t.id}
                           className={`group rounded-lg border px-2.5 py-2 transition-colors min-w-0 ${
                             isCurrent
-                              ? 'border-[#D6A662]/50 bg-[#14171B]'
+                              ? 'border-[#8b5cf6]/50 bg-[#14171B]'
                               : 'border-white/[0.08] bg-[#121417] hover:border-white/[0.18]'
                           }`}
                         >
@@ -3062,7 +3062,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                     }
                                     setRenamingThreadId(null);
                                   }}
-                                  className="px-2 py-0.5 rounded bg-[#D6A662] text-[#0B0C0E] text-[10.5px] font-semibold cursor-pointer"
+                                  className="px-2 py-0.5 rounded bg-[#8b5cf6] text-[#0B0C0E] text-[10.5px] font-semibold cursor-pointer"
                                 >
                                   Save
                                 </button>
@@ -3201,7 +3201,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       type="checkbox"
                       checked={newMemoryPinned}
                       onChange={(e) => setNewMemoryPinned(e.target.checked)}
-                      className="accent-[#D6A662]"
+                      className="accent-[#8b5cf6]"
                     />
                     Pin
                   </label>
@@ -3213,7 +3213,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     value={newMemoryText}
                     onChange={(e) => setNewMemoryText(e.target.value)}
                     placeholder="Add rule (e.g. Always keep reels silent with moody color grade)"
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-[#0B0C0E] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#D6A662]/60"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-[#0B0C0E] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#8b5cf6]/60"
                   />
                   <button
                     type="button"
@@ -3239,7 +3239,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       setNewMemoryText('');
                       setNewMemoryPinned(false);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-[#8b5cf6] text-[#0B0C0E] text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer shrink-0"
                   >
                     Add
                   </button>
@@ -3314,7 +3314,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                         }
                                         setEditingRuleId(null);
                                       }}
-                                      className="px-2 py-1 rounded bg-[#D6A662] text-[#0B0C0E] text-[10.5px] font-semibold cursor-pointer"
+                                      className="px-2 py-1 rounded bg-[#8b5cf6] text-[#0B0C0E] text-[10.5px] font-semibold cursor-pointer"
                                     >
                                       Save
                                     </button>
@@ -3339,7 +3339,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                           }
                                           className={`p-1 rounded cursor-pointer ${
                                             rule.pinned
-                                              ? 'text-[#D6A662]'
+                                              ? 'text-[#8b5cf6]'
                                               : 'text-zinc-500 hover:text-zinc-200'
                                           }`}
                                         >
@@ -3418,7 +3418,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     className="pt-3 border-t border-white/[0.08] space-y-2"
                   >
                     <div className="flex items-center justify-between px-1">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#D6A662]">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#8b5cf6]">
                         Learned From Recent Chats ({episodicMemories.length})
                       </span>
                       <span className="text-[10px] text-zinc-500">Creator DNA always takes priority</span>
@@ -3488,7 +3488,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         ) : messages.length === 0 ? (
           <div className="min-h-full flex flex-col justify-center items-center text-center space-y-5 py-6 px-2 min-w-0">
             <div className="space-y-2 max-w-sm">
-              <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center border border-white/[0.10] bg-[#13181E] text-[#E89D3C]">
+              <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center border border-white/[0.10] bg-[#191a1f] text-[#8b5cf6]">
                 <Sparkles className="w-5 h-5" />
               </div>
               <h2 className="text-lg font-display font-semibold tracking-tight text-[#F3F5F7]">
@@ -3524,7 +3524,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 data-testid="copilot-proactive-nudges"
                 className="w-full max-w-md space-y-1.5 text-left min-w-0"
               >
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#D6A662] px-1">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#8b5cf6] px-1">
                   Director&apos;s Next Moves
                 </div>
                 <div className="space-y-1.5">
@@ -3547,7 +3547,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         setContextScope('workspace');
                         void handleSend(nudge.prompt);
                       }}
-                      className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-[#D6A662]/25 bg-[#12161C] hover:border-[#D6A662]/60 hover:bg-[#171D25] text-left transition-colors cursor-pointer min-w-0"
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-[#8b5cf6]/25 bg-[#12161C] hover:border-[#8b5cf6]/60 hover:bg-[#171D25] text-left transition-colors cursor-pointer min-w-0"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -3555,7 +3555,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             {nudge.title || nudge.label}
                           </span>
                           {nudge.badge && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#D6A662]/15 text-[#D6A662] text-[9.5px] font-mono uppercase shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-[#8b5cf6]/15 text-[#8b5cf6] text-[9.5px] font-mono uppercase shrink-0">
                               {nudge.badge}
                             </span>
                           )}
@@ -3564,7 +3564,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           {nudge.subtitle || nudge.detail}
                         </p>
                       </div>
-                      <ArrowUp className="w-3.5 h-3.5 text-[#D6A662] rotate-45 shrink-0" />
+                      <ArrowUp className="w-3.5 h-3.5 text-[#8b5cf6] rotate-45 shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -3588,7 +3588,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     else setFocusPreset('poppy-balanced');
                     void handleSend(pill.prompt, pill.id);
                   }}
-                  className="min-h-[38px] px-3.5 py-2 rounded-xl border border-white/[0.10] bg-[#13181E] hover:border-[#E89D3C]/60 hover:bg-[#182028] text-xs font-medium text-[#F3F5F7] transition-colors cursor-pointer"
+                  className="min-h-[38px] px-3.5 py-2 rounded-xl border border-white/[0.10] bg-[#13181E] hover:border-[#8b5cf6]/60 hover:bg-[#182028] text-xs font-medium text-[#F3F5F7] transition-colors cursor-pointer"
                 >
                   {pill.label}
                 </button>
@@ -3642,7 +3642,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         className="flex items-center justify-between gap-2 py-0.5 min-w-0"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#D6A662] animate-pulse shrink-0" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#8b5cf6] animate-pulse shrink-0" />
                           <span className="text-xs font-medium text-zinc-300 truncate">
                             {minimalPhaseLabel}
                           </span>
@@ -3693,7 +3693,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 onClick={() =>
                                   setOpenFormatDropdownMsgId(isMenuOpen ? null : msg.id)
                                 }
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#222B35] bg-[#0B0E11] hover:border-[#E89D3C]/50 text-[11px] font-mono text-[#E89D3C] cursor-pointer transition-colors"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#222B35] bg-[#0B0E11] hover:border-[#8b5cf6]/50 text-[11px] font-mono text-[#8b5cf6] cursor-pointer transition-colors"
                               >
                                 <span className="text-[#94A3B8]">Format:</span>
                                 <span className="font-semibold">
@@ -3756,7 +3756,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                       })
                                     )
                                   }
-                                  className="px-2.5 py-1 rounded-lg bg-[#E89D3C] hover:bg-[#F2AA4C] text-[#0B0E11] text-[10.5px] font-semibold cursor-pointer transition-colors shadow-sm"
+                                  className="px-2.5 py-1 rounded-lg bg-[#8b5cf6] hover:bg-[#8b5cf6] text-[#0B0E11] text-[10.5px] font-semibold cursor-pointer transition-colors shadow-sm"
                                 >
                                   Export to Script Studio
                                 </button>
@@ -3864,7 +3864,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 msg.undone
                                   ? 'border-white/[0.06] text-zinc-500 cursor-default'
                                   : undoingMsgId === msg.id
-                                    ? 'border-[#D6A662]/40 bg-[#D6A662]/10 text-[#D6A662] cursor-wait'
+                                    ? 'border-[#8b5cf6]/40 bg-[#8b5cf6]/10 text-[#8b5cf6] cursor-wait'
                                     : 'border-white/[0.12] bg-white/[0.04] text-zinc-300 hover:text-white hover:border-white/[0.22]'
                               }`}
                             >
@@ -3895,9 +3895,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               type="button"
                               data-testid={`copilot-open-asset-${mut.assetLink!.kind}`}
                               onClick={() => mut.assetLink && onNavigateAssetLink?.(mut.assetLink)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.10] bg-[#0B0C0E] hover:border-[#D6A662]/50 text-zinc-200 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full min-w-0"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.10] bg-[#0B0C0E] hover:border-[#8b5cf6]/50 text-zinc-200 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full min-w-0"
                             >
-                              <Check className="w-3 h-3 text-[#D6A662] shrink-0" />
+                              <Check className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                               <span className="truncate">{mut.assetLink!.label}</span>
                               <ExternalLink className="w-2.5 h-2.5 text-zinc-500 shrink-0" />
                             </button>
@@ -3942,7 +3942,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
                                 alreadySaved
                                   ? 'border border-emerald-500/35 bg-emerald-500/12 text-emerald-300 cursor-default'
-                                  : 'bg-[#E89D3C] hover:bg-[#F2AA4C] text-[#0B0E11]'
+                                  : 'bg-[#8b5cf6] hover:bg-[#8b5cf6] text-[#0B0E11]'
                               }`}
                             >
                               {alreadySaved ? (
@@ -3967,7 +3967,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             <div
                               key={conf.id}
                               data-testid="copilot-confirm-card"
-                              className="p-2.5 rounded-lg border border-[#D6A662]/35 bg-[#0B0C0E] space-y-2"
+                              className="p-2.5 rounded-lg border border-[#8b5cf6]/35 bg-[#0B0C0E] space-y-2"
                             >
                               <div className="text-xs font-semibold text-[#F3F4F6]">{conf.title}</div>
                               <p className="text-[11px] text-zinc-400 leading-relaxed">
@@ -4000,7 +4000,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                         )
                                       );
                                     }}
-                                    className="px-2.5 py-1 rounded bg-[#D6A662] hover:opacity-90 text-[#0B0C0E] text-[11px] font-semibold cursor-pointer"
+                                    className="px-2.5 py-1 rounded bg-[#8b5cf6] hover:opacity-90 text-[#0B0C0E] text-[11px] font-semibold cursor-pointer"
                                   >
                                     Confirm
                                   </button>
@@ -4120,9 +4120,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 type="button"
                                 data-testid={`copilot-retry-chip-${chip.id}`}
                                 onClick={() => void handleSend(chip.prompt)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.12] bg-[#0B0C0E] hover:border-[#D6A662]/50 text-zinc-200 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.12] bg-[#0B0C0E] hover:border-[#8b5cf6]/50 text-zinc-200 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full"
                               >
-                                <Search className="w-3 h-3 text-[#D6A662] shrink-0" />
+                                <Search className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                                 <span className="truncate">{chip.label}</span>
                               </button>
                             ))}
@@ -4167,7 +4167,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                   }}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.10] bg-[#0B0C0E] hover:border-white/[0.22] text-zinc-300 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full"
                                 >
-                                  <Sparkles className="w-3 h-3 text-[#D6A662] shrink-0" />
+                                  <Sparkles className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                                   <span className="truncate">{chip.label}</span>
                                 </button>
                               ))}
@@ -4184,7 +4184,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           className="mt-3 rounded-[10px] bg-[#0B0E11] border border-[#222B35] p-3 space-y-2.5 min-w-0 overflow-x-hidden"
                         >
                           <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#222B35]/80 min-w-0">
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#E89D3C] truncate">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8b5cf6] truncate">
                               <Layers className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate">
                                 {msg.isStreaming ? 'Production Chain Running' : 'Production Chain'}
@@ -4223,9 +4223,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 >
                                   <div className="flex items-start gap-2 min-w-0 flex-1">
                                     {cStep.status === 'running' ? (
-                                      <Loader2 className="w-3.5 h-3.5 text-[#E89D3C] animate-spin shrink-0 mt-0.5" />
+                                      <Loader2 className="w-3.5 h-3.5 text-[#8b5cf6] animate-spin shrink-0 mt-0.5" />
                                     ) : cStep.status === 'failed' ? (
-                                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                                      <AlertTriangle className="w-3.5 h-3.5 text-violet-400 shrink-0 mt-0.5" />
                                     ) : (
                                       <CheckCircle2 className="w-3.5 h-3.5 text-[#38B27A] shrink-0 mt-0.5" />
                                     )}
@@ -4234,7 +4234,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                         {cStep.label}
                                       </div>
                                       {cStep.status === 'failed' && cStep.error && (
-                                        <p className="text-[10.5px] text-amber-300/90 break-words mt-0.5">
+                                        <p className="text-[10.5px] text-violet-300/90 break-words mt-0.5">
                                           {cStep.error}
                                         </p>
                                       )}
@@ -4256,7 +4256,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                           }
                                         }
                                       }}
-                                      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#E89D3C] text-[10.5px] font-mono text-[#F3F5F7] hover:text-[#E89D3C] transition-colors shrink-0 cursor-pointer"
+                                      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#8b5cf6] text-[10.5px] font-mono text-[#F3F5F7] hover:text-[#8b5cf6] transition-colors shrink-0 cursor-pointer"
                                     >
                                       <span>{chipLabel}</span>
                                       <ExternalLink className="w-3 h-3" />
@@ -4283,8 +4283,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                   msg.undone
                                     ? 'border-white/[0.06] bg-white/[0.02] text-zinc-500 cursor-default'
                                     : serverUndoingBatchId === msg.undoBatchId
-                                      ? 'border-[#E89D3C]/40 bg-[#E89D3C]/10 text-[#E89D3C] cursor-wait'
-                                      : 'border-[#E89D3C]/45 bg-[#13181E] text-[#F3F5F7] hover:border-[#E89D3C] hover:text-[#E89D3C] cursor-pointer'
+                                      ? 'border-[#8b5cf6]/40 bg-[#8b5cf6]/10 text-[#8b5cf6] cursor-wait'
+                                      : 'border-[#8b5cf6]/45 bg-[#13181E] text-[#F3F5F7] hover:border-[#8b5cf6] hover:text-[#8b5cf6] cursor-pointer'
                                 }`}
                               >
                                 <Undo2 className="w-3.5 h-3.5" />
@@ -4316,9 +4316,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               type="button"
                               data-testid={`copilot-follow-up-chip-${chip.id}`}
                               onClick={() => void handleSend(chip.prompt)}
-                              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[30px] px-2.5 py-1 rounded-md border border-[#E89D3C]/40 bg-[#13181E] hover:border-[#E89D3C] text-[#F3F5F7] text-[11px] font-medium cursor-pointer transition-colors max-w-full min-w-0"
+                              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[30px] px-2.5 py-1 rounded-md border border-[#8b5cf6]/40 bg-[#13181E] hover:border-[#8b5cf6] text-[#F3F5F7] text-[11px] font-medium cursor-pointer transition-colors max-w-full min-w-0"
                             >
-                              <RefreshCw className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                              <RefreshCw className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                               <span className="truncate">{chip.label}</span>
                             </button>
                           ))}
@@ -4357,8 +4357,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               msg.undone
                                 ? 'border-white/[0.06] bg-white/[0.02] text-zinc-500 cursor-default'
                                 : serverUndoingBatchId === msg.undoBatchId
-                                  ? 'border-[#D6A662]/40 bg-[#D6A662]/10 text-[#D6A662] cursor-wait'
-                                  : 'border-white/[0.14] bg-[#0B0C0E] text-zinc-200 hover:text-white hover:border-[#D6A662]/60 cursor-pointer'
+                                  ? 'border-[#8b5cf6]/40 bg-[#8b5cf6]/10 text-[#8b5cf6] cursor-wait'
+                                  : 'border-white/[0.14] bg-[#0B0C0E] text-zinc-200 hover:text-white hover:border-[#8b5cf6]/60 cursor-pointer'
                             }`}
                           >
                             <Undo2 className="w-3 h-3" />
@@ -4374,7 +4374,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         {msg.undoConflictNotice && (
                           <div
                             data-testid="copilot-server-undo-conflict"
-                            className="px-2.5 py-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-200"
+                            className="px-2.5 py-1.5 rounded-md border border-violet-500/35 bg-violet-500/10 text-[11px] text-violet-200"
                           >
                             {msg.undoConflictNotice}
                           </div>
@@ -4403,7 +4403,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               key={act.id}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#0B0C0E] text-zinc-300 text-[11px] max-w-full"
                             >
-                              <Check className="w-3 h-3 text-[#D6A662] shrink-0" />
+                              <Check className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                               <span className="truncate">
                                 {act.type.replace(/_/g, ' ')}: {act.title}
                                 {act.targetDateKey || act.scheduledDateKey
@@ -4446,7 +4446,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                   const first = msg.discoveredVideos?.[0];
                                   if (first) onSendVideoToInspiration(first);
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D6A662] text-[#0B0C0E] text-[10px] font-semibold hover:opacity-90 cursor-pointer transition-opacity"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#8b5cf6] text-[#0B0C0E] text-[10px] font-semibold hover:opacity-90 cursor-pointer transition-opacity"
                               >
                                 <Plus className="w-2.5 h-2.5" />
                                 Board
@@ -4500,7 +4500,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                         onClick={() => handleSaveVideoToVault(vid)}
                                         className={`inline-flex items-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
                                           isSaved
-                                            ? 'text-[#D6A662]'
+                                            ? 'text-[#8b5cf6]'
                                             : 'text-zinc-400 hover:text-zinc-100'
                                         }`}
                                       >
@@ -4521,7 +4521,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => onSendVideoToInspiration(vid)}
-                                        className="text-[10.5px] font-medium text-zinc-300 hover:text-[#D6A662] cursor-pointer transition-colors"
+                                        className="text-[10.5px] font-medium text-zinc-300 hover:text-[#8b5cf6] cursor-pointer transition-colors"
                                       >
                                         + Send to Board
                                       </button>
@@ -4562,7 +4562,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[10.5px] font-medium transition-colors cursor-pointer ${
                             savedDnaMsgIds[msg.id]
                               ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300 cursor-default'
-                              : 'border-[#E89D3C]/40 bg-[#E89D3C]/10 hover:bg-[#E89D3C]/18 text-[#E89D3C]'
+                              : 'border-[#8b5cf6]/40 bg-[#8b5cf6]/10 hover:bg-[#8b5cf6]/18 text-[#8b5cf6]'
                           }`}
                         >
                           {savedDnaMsgIds[msg.id] ? (
@@ -4595,7 +4595,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           onClick={() => handleSaveReplyToVault(msg)}
                           className={`px-2 py-0.5 rounded-md border text-[10.5px] font-medium cursor-pointer transition-colors ${
                             savedVaultIds[msg.id]
-                              ? 'border-[#D6A662]/40 bg-[#D6A662]/10 text-[#D6A662]'
+                              ? 'border-[#8b5cf6]/40 bg-[#8b5cf6]/10 text-[#8b5cf6]'
                               : 'border-white/[0.08] bg-[#121417] text-zinc-400 hover:text-zinc-100 hover:border-white/[0.16]'
                           }`}
                         >
@@ -4768,7 +4768,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           >
             <div className="px-3 py-2 border-b border-white/[0.08] bg-[#0B0E11]/80 flex items-center justify-between gap-2 shrink-0">
               {isSlashTyping ? (
-                <span className="text-[11px] font-mono font-semibold text-[#E89D3C] flex items-center gap-1.5">
+                <span className="text-[11px] font-mono font-semibold text-[#8b5cf6] flex items-center gap-1.5">
                   <Terminal className="w-3.5 h-3.5" />
                   Slash Prompts ({filteredSlashPrompts.length})
                 </span>
@@ -4787,7 +4787,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       onClick={() => setSlashPopoverTab(t.id)}
                       className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         effectiveSlashTab === t.id
-                          ? 'bg-[#E89D3C]/18 text-[#E89D3C]'
+                          ? 'bg-[#8b5cf6]/18 text-[#8b5cf6]'
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
@@ -4814,7 +4814,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     type="button"
                     data-testid="mr-copilot-new-prompt-btn"
                     onClick={() => setNewPromptOpen((v) => !v)}
-                    className="px-2 py-1 rounded-md border border-[#E89D3C]/45 text-[10.5px] font-semibold text-[#E89D3C] hover:bg-[#E89D3C]/10 cursor-pointer inline-flex items-center gap-1"
+                    className="px-2 py-1 rounded-md border border-[#8b5cf6]/45 text-[10.5px] font-semibold text-[#8b5cf6] hover:bg-[#8b5cf6]/10 cursor-pointer inline-flex items-center gap-1"
                   >
                     <Plus className="w-3 h-3" />
                     New
@@ -4866,7 +4866,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           }}
                           className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-[#E89D3C] text-[#0B0E11] border-[#E89D3C] font-semibold'
+                              ? 'bg-[#8b5cf6] text-[#0B0E11] border-[#8b5cf6] font-semibold'
                               : 'bg-[#0B0E11] text-zinc-200 border-white/[0.10] hover:border-white/[0.22]'
                           }`}
                         >
@@ -4888,7 +4888,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     }}
                     className={`w-full min-h-[38px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                       brainstormMode
-                        ? 'border-[#E89D3C]/60 bg-[#E89D3C]/12 text-[#E89D3C]'
+                        ? 'border-[#8b5cf6]/60 bg-[#8b5cf6]/12 text-[#8b5cf6]'
                         : 'border-white/[0.08] bg-[#0B0E11] text-zinc-200 hover:border-white/[0.20]'
                     }`}
                   >
@@ -4915,10 +4915,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           'director-audit'
                         );
                       }}
-                      className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-white/[0.08] bg-[#0B0E11] hover:border-[#E89D3C]/50 text-xs font-medium text-zinc-100 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50"
+                      className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-white/[0.08] bg-[#0B0E11] hover:border-[#8b5cf6]/50 text-xs font-medium text-zinc-100 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50"
                     >
                       <span className="inline-flex items-center gap-2 min-w-0">
-                        <Film className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                        <Film className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
                         <span className="truncate">
                           Audit Script: {activeProjectContext.title}
                         </span>
@@ -4941,9 +4941,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       setSlashDrawerOpen(false);
                       void handleSend(card.prompt);
                     }}
-                    className="w-full text-left rounded-lg border border-white/[0.08] bg-[#0B0E11] hover:border-[#E89D3C]/50 px-3 py-2 flex items-start gap-2.5 transition-colors cursor-pointer"
+                    className="w-full text-left rounded-lg border border-white/[0.08] bg-[#0B0E11] hover:border-[#8b5cf6]/50 px-3 py-2 flex items-start gap-2.5 transition-colors cursor-pointer"
                   >
-                    <div className="w-6 h-6 rounded-md flex items-center justify-center bg-white/[0.05] text-[#E89D3C] shrink-0 mt-0.5">
+                    <div className="w-6 h-6 rounded-md flex items-center justify-center bg-white/[0.05] text-[#8b5cf6] shrink-0 mt-0.5">
                       {renderCardIcon(card.iconKey)}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -4971,14 +4971,14 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         }
                         placeholder="/command (e.g. cold-open)"
                         data-testid="mr-copilot-new-prompt-cmd"
-                        className="px-2 py-1.5 rounded border border-white/[0.10] bg-[#13181E] text-xs text-zinc-100 focus:outline-none focus:border-[#E89D3C]"
+                        className="px-2 py-1.5 rounded border border-white/[0.10] bg-[#13181E] text-xs text-zinc-100 focus:outline-none focus:border-[#8b5cf6]"
                       />
                       <input
                         value={newPromptLabel}
                         onChange={(e) => setNewPromptLabel(e.target.value)}
                         placeholder="Short Label"
                         data-testid="mr-copilot-new-prompt-label"
-                        className="px-2 py-1.5 rounded border border-white/[0.10] bg-[#13181E] text-xs text-zinc-100 focus:outline-none focus:border-[#E89D3C]"
+                        className="px-2 py-1.5 rounded border border-white/[0.10] bg-[#13181E] text-xs text-zinc-100 focus:outline-none focus:border-[#8b5cf6]"
                       />
                     </div>
                     <textarea
@@ -4997,7 +4997,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       }}
                       placeholder="Write your reusable AI prompt template..."
                       data-testid="mr-copilot-new-prompt-text"
-                      className="w-full px-2 py-1.5 rounded border border-white/[0.10] bg-[#13181E] text-xs text-zinc-100 focus:outline-none focus:border-[#E89D3C] resize-none whitespace-pre-wrap break-words overflow-x-hidden"
+                      className="w-full px-2 py-1.5 rounded border border-white/[0.10] bg-[#13181E] text-xs text-zinc-100 focus:outline-none focus:border-[#8b5cf6] resize-none whitespace-pre-wrap break-words overflow-x-hidden"
                     />
                     <div className="flex justify-end gap-1.5">
                       <button
@@ -5032,7 +5032,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           setNewPromptText('');
                           requestAnimationFrame(() => inputRef.current?.focus());
                         }}
-                        className="px-2.5 py-1 rounded text-[11px] font-semibold bg-[#E89D3C] text-[#0B0E11] disabled:opacity-40 cursor-pointer"
+                        className="px-2.5 py-1 rounded text-[11px] font-semibold bg-[#8b5cf6] text-[#0B0E11] disabled:opacity-40 cursor-pointer"
                       >
                         Save Prompt
                       </button>
@@ -5057,12 +5057,12 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             requestAnimationFrame(() => inputRef.current?.focus());
                           }}
                           className={`px-3 py-2 flex items-start justify-between gap-2 cursor-pointer transition-colors ${
-                            active ? 'bg-[#E89D3C]/12' : 'hover:bg-white/[0.04]'
+                            active ? 'bg-[#8b5cf6]/12' : 'hover:bg-white/[0.04]'
                           }`}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-[11px] font-bold text-[#E89D3C]">
+                              <span className="font-mono text-[11px] font-bold text-[#8b5cf6]">
                                 /{p.command.replace(/^\/+/, '')}
                               </span>
                               <span className="text-xs font-semibold text-zinc-100 truncate">
@@ -5142,10 +5142,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   inputRef.current?.setSelectionRange(next.length, next.length);
                 });
               }}
-              className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[#E89D3C]/35 bg-[#123138]/60 hover:bg-[#123138] text-xs font-medium text-[#F3F5F7] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+              className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[#8b5cf6]/35 bg-[#123138]/60 hover:bg-[#123138] text-xs font-medium text-[#F3F5F7] flex items-center justify-between gap-2 cursor-pointer transition-colors"
             >
               <span>@ Tag Workspace Asset (Reels, Scripts, Notes, Hooks)</span>
-              <span className="font-mono text-[10px] text-[#E89D3C]">@</span>
+              <span className="font-mono text-[10px] text-[#8b5cf6]">@</span>
             </button>
 
             <div className="space-y-1.5">
@@ -5168,7 +5168,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   }}
                   className={`min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
                     effectiveBoardScope === 'chat_only'
-                      ? 'bg-[#E89D3C]/20 text-[#E89D3C] border-[#E89D3C]/50'
+                      ? 'bg-[#8b5cf6]/20 text-[#8b5cf6] border-[#8b5cf6]/50'
                       : 'bg-[#0B0E11] text-zinc-300 border-white/[0.08] hover:border-white/[0.18]'
                   }`}
                 >
@@ -5227,7 +5227,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         setContextPopoverOpen(false);
                         void handleSend(qc.prompt);
                       }}
-                      className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-[#0B0E11] text-zinc-200 hover:text-white hover:border-[#E89D3C]/50 text-[11px] font-medium cursor-pointer transition-colors"
+                      className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-[#0B0E11] text-zinc-200 hover:text-white hover:border-[#8b5cf6]/50 text-[11px] font-medium cursor-pointer transition-colors"
                     >
                       {qc.label}
                     </button>
@@ -5255,7 +5255,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     data-testid="mr-copilot-context-chip"
                     className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-[6px] bg-[#123138] border border-[#1D4D57] text-[11px] text-[#F3F5F7] shrink-0 max-w-[220px]"
                   >
-                    <Film className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                    <Film className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                     <span className="truncate font-medium">{selectedContext.title}</span>
                     <button
                       type="button"
@@ -5269,13 +5269,13 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 )}
 
                 {attachmentImageDataUrl && (
-                  <span className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-0.5 rounded-[6px] border border-[#E89D3C]/45 bg-[#E89D3C]/12 text-[11px] text-[#F3F5F7] shrink-0">
+                  <span className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-0.5 rounded-[6px] border border-[#8b5cf6]/45 bg-[#8b5cf6]/12 text-[11px] text-[#F3F5F7] shrink-0">
                     <img
                       src={attachmentImageDataUrl}
                       alt="Attached preview"
                       className="w-5 h-5 rounded object-cover"
                     />
-                    <span className="font-mono text-[10px] text-[#E89D3C]">IMG</span>
+                    <span className="font-mono text-[10px] text-[#8b5cf6]">IMG</span>
                     <button
                       type="button"
                       aria-label="Remove attached image"
@@ -5313,7 +5313,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => setContextPopoverOpen(true)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-white/[0.12] bg-[#13181E] text-[10.5px] font-mono text-zinc-200 hover:border-[#E89D3C]/50 shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-white/[0.12] bg-[#13181E] text-[10.5px] font-mono text-zinc-200 hover:border-[#8b5cf6]/50 shrink-0 cursor-pointer"
                   >
                     {effectiveBoardScope === 'selected'
                       ? `Board · ${selectedBoardCards.length}`
@@ -5322,7 +5322,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 )}
 
                 {brainstormMode && (
-                  <span className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-[6px] border border-[#E89D3C]/45 bg-[#E89D3C]/12 text-[10.5px] font-mono text-[#E89D3C] shrink-0">
+                  <span className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-[6px] border border-[#8b5cf6]/45 bg-[#8b5cf6]/12 text-[10.5px] font-mono text-[#8b5cf6] shrink-0">
                     Brainstorm
                     <button
                       type="button"
@@ -5336,7 +5336,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 )}
 
                 {activeQuickModeMeta && (
-                  <span className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-[6px] border border-[#E89D3C]/40 bg-[#13181E] text-[10.5px] font-medium text-[#E89D3C] shrink-0">
+                  <span className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-[6px] border border-[#8b5cf6]/40 bg-[#13181E] text-[10.5px] font-medium text-[#8b5cf6] shrink-0">
                     {activeQuickModeMeta.shortLabel}
                     <button
                       type="button"
@@ -5470,7 +5470,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 }}
                 className={`min-w-[36px] min-h-[36px] px-2 rounded-lg border font-mono text-xs font-semibold inline-flex items-center justify-center cursor-pointer transition-colors ${
                   showSlashPopup
-                    ? 'border-[#E89D3C]/60 bg-[#E89D3C]/15 text-[#E89D3C]'
+                    ? 'border-[#8b5cf6]/60 bg-[#8b5cf6]/15 text-[#8b5cf6]'
                     : 'border-white/[0.08] bg-[#0B0E11] text-zinc-300 hover:text-white hover:border-white/[0.18]'
                 }`}
               >
@@ -5490,7 +5490,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 }}
                 className={`min-w-[36px] min-h-[36px] px-2 rounded-lg border font-mono text-xs font-semibold inline-flex items-center justify-center cursor-pointer transition-colors ${
                   contextPopoverOpen || showMentionPopup
-                    ? 'border-[#E89D3C]/60 bg-[#123138] text-[#E89D3C]'
+                    ? 'border-[#8b5cf6]/60 bg-[#123138] text-[#8b5cf6]'
                     : 'border-white/[0.08] bg-[#0B0E11] text-zinc-300 hover:text-white hover:border-white/[0.18]'
                 }`}
               >

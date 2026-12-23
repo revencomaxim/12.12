@@ -1523,7 +1523,7 @@ export function buildBoardNodeFromInstagramSuggestion(
     width: 300,
     height: 215,
     zIndex: 5 + index,
-    accentColor: '#F28C28',
+    accentColor: '#38bdf8',
     platform: 'instagram',
     content: bodyLines.join('\n\n'),
     highlights: suggestion.highlights.slice(0, 4),

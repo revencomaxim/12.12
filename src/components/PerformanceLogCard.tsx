@@ -437,7 +437,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
                     : existing.outcome === 'flop'
                       ? 'text-[#FCA5A5] font-semibold'
                       : existing.outcome === 'solid'
-                        ? 'text-[#F28C28] font-semibold'
+                        ? 'text-[#38bdf8] font-semibold'
                         : 'text-[#7DE3ED] font-semibold'
                 }
               >
@@ -591,7 +591,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               aria-pressed={outcome === 'solid'}
               className={`inline-flex items-center justify-center gap-1 min-w-0 py-2 px-1.5 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
                 outcome === 'solid'
-                  ? 'bg-[#1D170E] text-[#F28C28] border-[#F28C28]'
+                  ? 'bg-[#1D170E] text-[#38bdf8] border-[#38bdf8]'
                   : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.1] hover:text-[#F1F5F6]'
               }`}
             >
@@ -788,7 +788,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
                   : 'Fetch live Reel results or log numeric metrics to unlock Learning Lab'
               }
               onClick={() => void handleDeepAnalyze()}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isAnalyzingWithAI ? (
                 <>
@@ -820,7 +820,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
             className="pt-2.5 border-t border-[#18252C] space-y-2 min-w-0"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>✦ Learned by Brain</span>
               </span>

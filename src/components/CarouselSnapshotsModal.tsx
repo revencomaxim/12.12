@@ -131,7 +131,7 @@ export const CarouselSnapshotsModal: React.FC<CarouselSnapshotsModalProps> = ({
                         onRestoreSnapshot(snap.id);
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw className="w-3 h-3" />
                       Restore

@@ -896,7 +896,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 disabled={isSyncing}
                 data-testid="desktop-pulse-retry-btn"
                 onClick={() => submitHandleAndSync(cleanHandle || handleDraft)}
-                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[32px] px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
@@ -1501,7 +1501,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             {analytics.reels.some(
               (p) => p.isVideo && p.enrichmentStatus === 'pending' && p.viewCount === null
             ) && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#F59E0B]">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#38bdf8]">
                 <Loader2 className="w-3 h-3 animate-spin" />
                 <span>Enriching views…</span>
               </span>

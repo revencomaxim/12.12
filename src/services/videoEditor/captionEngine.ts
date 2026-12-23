@@ -145,7 +145,7 @@ export function resolveCreatorDnaCaptionTheme(
 ): CreatorDnaCaptionTheme {
   const accentHex = isValidHexColor(visualKit?.primaryAccentHex)
     ? visualKit!.primaryAccentHex!.trim().toUpperCase()
-    : '#E89D3C';
+    : '#38bdf8';
 
   const rawFont = String(visualKit?.fontPairingId || '').toLowerCase();
   if (rawFont.includes('editorial') || rawFont.includes('serif') || rawFont.includes('luxury')) {

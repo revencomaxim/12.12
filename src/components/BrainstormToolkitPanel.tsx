@@ -492,7 +492,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 data-testid="banger-remix-ai-btn"
                 onClick={() => void handleRunBangerRemixAi()}
                 disabled={!activeBanger || aiLoadingMode === 'banger-remix'}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 {aiLoadingMode === 'banger-remix' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -606,7 +606,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           })
                         )
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
                       {isDrafting ? 'Drafting...' : 'Draft Script'}
@@ -651,9 +651,9 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   type="button"
                   data-testid="toggle-doc-playbook-btn"
                   onClick={() => setShowDocPlaybook((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#E2EBEE] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#E2EBEE] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#8b5cf6] rounded-md transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#F28C28]" />
+                  <BookOpen className="w-3.5 h-3.5 text-[#8b5cf6]" />
                   Documentary Strategy DNA (10 Pillars)
                   {showDocPlaybook ? (
                     <ChevronUp className="w-3.5 h-3.5 text-[#7D939E]" />
@@ -680,7 +680,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#1A2830] pb-2.5">
-                  <p className="text-xs font-mono text-[#F28C28]">
+                  <p className="text-xs font-mono text-[#8b5cf6]">
                     Self-Documentary Storytelling System · 10-Pillar Breakdown
                   </p>
                   <span className="text-[11px] font-mono text-[#7D939E]">
@@ -734,7 +734,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           onClick={() => setStoryArcId(arc.id)}
                           className={`text-left px-3 py-2.5 rounded-md border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#111B21] border-[#F28C28] text-[#F1F5F6]'
+                              ? 'bg-[#111B21] border-[#8b5cf6] text-[#F1F5F6]'
                               : 'bg-[#090F13] border-[#1E2E37] text-[#A2B3BC] hover:border-[#2BB3C0]/60'
                           }`}
                         >
@@ -827,7 +827,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     data-testid="story-location-ai-btn"
                     onClick={() => void handleGenerateStoryPairsAi()}
                     disabled={aiLoadingMode === 'location-story'}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                   >
                     {aiLoadingMode === 'location-story' ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -863,7 +863,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     </div>
 
                     <div>
-                      <p className="text-[11px] font-mono text-[#F28C28]">{pair.hookShapeLabel}</p>
+                      <p className="text-[11px] font-mono text-[#8b5cf6]">{pair.hookShapeLabel}</p>
                       <h3 className="mt-0.5 font-display text-xl font-bold text-[#F1F5F6] leading-snug">
                         {pair.title}
                       </h3>
@@ -875,7 +875,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
                     <div className="space-y-2 pt-2 border-t border-[#1A2830] text-xs leading-relaxed">
                       <div>
-                        <span className="font-semibold text-[#F28C28]">Active Distraction: </span>
+                        <span className="font-semibold text-[#8b5cf6]">Active Distraction: </span>
                         <span className="text-[#E2EBEE]">{pair.activeDistractionTask}</span>
                       </div>
                       <div>
@@ -933,7 +933,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           })
                         )
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                       {isDrafting ? 'Drafting...' : 'Draft Doc Script'}
@@ -978,7 +978,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 data-testid="flop-rescue-ai-btn"
                 onClick={() => void handleRunFlopRescueAi()}
                 disabled={!activeRescueScript || aiLoadingMode === 'flop-rescue'}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 {aiLoadingMode === 'flop-rescue' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1049,7 +1049,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 >
                   <div className="space-y-3">
                     <div className="flex items-baseline justify-between gap-2 text-xs font-mono tabular-nums">
-                      <span className="text-[#F28C28] font-semibold">{rescue.strategyLabel}</span>
+                      <span className="text-[#8b5cf6] font-semibold">{rescue.strategyLabel}</span>
                       <span className="text-[#7D939E]">~{rescue.targetSeconds}s</span>
                     </div>
                     <h3 className="font-display text-xl font-bold text-[#F1F5F6] leading-snug">
@@ -1091,7 +1091,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           })
                         )
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
                       {isDrafting ? 'Drafting...' : 'Draft Rescued Script'}
@@ -1228,7 +1228,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     data-testid="cluster-ai-btn"
                     onClick={() => void handleClusterAi()}
                     disabled={aiLoadingMode === 'note-cluster'}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                   >
                     {aiLoadingMode === 'note-cluster' ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1302,7 +1302,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         >
                           <div className="space-y-2">
                             <div className="flex items-baseline justify-between gap-2 text-xs font-mono tabular-nums">
-                              <span className="text-[#F28C28] font-semibold">{ep.roleLabel}</span>
+                              <span className="text-[#8b5cf6] font-semibold">{ep.roleLabel}</span>
                               <span className="text-[#7D939E]">~{ep.targetSeconds}s</span>
                             </div>
                             <h4 className="text-sm font-semibold text-[#F1F5F6] leading-snug">
@@ -1335,7 +1335,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                                 })
                               )
                             }
-                            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                           >
                             {isDrafting ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1363,7 +1363,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
               <div>
-                <p className="text-xs font-mono text-[#F28C28]">
+                <p className="text-xs font-mono text-[#8b5cf6]">
                   Hook Battle Matrix (5 Archetypes) · Benchmarked against {winnerCandidates.length} Vault & Banger winners
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
@@ -1402,7 +1402,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   data-testid="hook-battle-ai-btn"
                   onClick={() => void handleRunHookBattleAi()}
                   disabled={aiLoadingMode === 'hook-battle'}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                 >
                   {aiLoadingMode === 'hook-battle' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1476,7 +1476,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       <div className="flex items-baseline gap-2 font-mono tabular-nums">
                         <span
                           className={`text-2xl font-bold ${
-                            isWinner ? 'text-[#34D399]' : 'text-[#F28C28]'
+                            isWinner ? 'text-[#34D399]' : 'text-[#8b5cf6]'
                           }`}
                         >
                           {rubric.overall.toFixed(1)}
@@ -1497,7 +1497,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       </p>
                       <div className="text-xs text-[#A2B3BC] space-y-1">
                         <div>
-                          <span className="font-mono text-[#F28C28]">ON-SCREEN:</span>{' '}
+                          <span className="font-mono text-[#8b5cf6]">ON-SCREEN:</span>{' '}
                           <span className="font-semibold text-[#E2EBEE]">{item.onScreenText}</span>
                         </div>
                         <div>
@@ -1542,7 +1542,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
                           isWinner
                             ? 'text-[#070B0E] bg-[#34D399] hover:bg-[#6EE7B7]'
-                            : 'text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D]'
+                            : 'text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa]'
                         }`}
                       >
                         {isDrafting ? (
@@ -1584,7 +1584,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+                  <Smartphone className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
                   <h2 className="text-base font-bold text-[#F1F5F6]">
                     Raw Instagram Story Sequences
                   </h2>
@@ -1610,7 +1610,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   value={igStoryTopic}
                   onChange={(e) => setIgStoryTopic(e.target.value)}
                   placeholder="e.g. Behind the scenes testing a new workflow, or reacting to a common myth..."
-                  className="w-full px-3 py-2 text-sm bg-[#090F13] border border-[#24353F] focus:border-[#F28C28] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
+                  className="w-full px-3 py-2 text-sm bg-[#090F13] border border-[#24353F] focus:border-[#8b5cf6] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
                 />
               </div>
               <div className="md:col-span-5">
@@ -1647,7 +1647,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 data-testid="ig-story-generate-btn"
                 disabled={aiLoadingMode === 'ig-stories' || (!igStoryTopic.trim() && !igStoryScriptId)}
                 onClick={() => void handleGenerateIgStories()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors cursor-pointer disabled:opacity-50"
               >
                 {aiLoadingMode === 'ig-stories' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1700,7 +1700,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           className="p-2.5 rounded-md bg-[#090F13] border border-[#1A2830] space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-mono font-semibold text-[#F28C28]">
+                            <span className="text-[10px] font-mono font-semibold text-[#8b5cf6]">
                               FRAME {frame.frameNumber}
                             </span>
                             <span className="text-[10px] font-mono text-[#8CA0AB]">
@@ -1741,7 +1741,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                             })),
                           })
                         }
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B0E11] bg-[#E89D3C] hover:bg-[#F3AE52] rounded-md transition-colors cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B0E11] bg-[#8b5cf6] hover:bg-[#8b5cf6] rounded-md transition-colors cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         Design Visual
@@ -1764,7 +1764,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                               .join('\n'),
                           })
                         }
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md transition-colors cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#8b5cf6] rounded-md transition-colors cursor-pointer"
                       >
                         <BookmarkPlus className="w-3.5 h-3.5" />
                         Save Sequence to Notes

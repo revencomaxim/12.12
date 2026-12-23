@@ -866,7 +866,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
         return (
           <span
             key={i}
-            className="inline-flex items-center align-middle mx-1 px-2 py-0.5 rounded-md bg-[#E89D3C]/18 border border-[#E89D3C]/45 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.07em] text-[#F5B153]"
+            className="inline-flex items-center align-middle mx-1 px-2 py-0.5 rounded-md bg-[#38bdf8]/18 border border-[#38bdf8]/45 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.07em] text-[#7dd3fc]"
           >
             {tok.value}
           </span>
@@ -874,7 +874,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
       }
       if (tok.kind === 'emphasis') {
         return (
-          <strong key={i} className="text-[#F5B153] font-bold underline decoration-[#E89D3C]/45 underline-offset-4">
+          <strong key={i} className="text-[#7dd3fc] font-bold underline decoration-[#38bdf8]/45 underline-offset-4">
             {tok.value}
           </strong>
         );
@@ -907,10 +907,10 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
       {directorEyeOpen && (
         <div
           data-testid="director-eye-panel"
-          className="bg-[#0E1218] border border-[#E89D3C]/40 rounded-xl p-3.5 space-y-3"
+          className="bg-[#0E1218] border border-[#38bdf8]/40 rounded-xl p-3.5 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F5B153]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc]">
               <Eye className="w-3.5 h-3.5" />
               Director&apos;s Eye Live Check
             </span>
@@ -946,8 +946,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             {/* Instagram Reels Safe Zone HUD Overlay */}
             {showSafeZoneHud && cameraReady && (
               <div className="pointer-events-none absolute inset-0">
-                <div className="absolute inset-x-0 top-0 h-[13%] border-b border-dashed border-[#E89D3C]/50 bg-black/20" />
-                <div className="absolute inset-x-0 bottom-0 h-[24%] border-t border-dashed border-[#E89D3C]/50 bg-black/25" />
+                <div className="absolute inset-x-0 top-0 h-[13%] border-b border-dashed border-[#38bdf8]/50 bg-black/20" />
+                <div className="absolute inset-x-0 bottom-0 h-[24%] border-t border-dashed border-[#38bdf8]/50 bg-black/25" />
                 <div className="absolute right-0 top-[26%] bottom-[24%] w-[16%] border-l border-dashed border-emerald-400/45" />
               </div>
             )}
@@ -958,7 +958,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             disabled={!cameraReady || isCheckingFrame}
             onClick={() => void handleCheckMyFrame()}
             data-testid="director-check-frame-btn"
-            className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] disabled:opacity-50 rounded-xl cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:opacity-50 rounded-xl cursor-pointer"
           >
             {isCheckingFrame ? (
               <>
@@ -977,7 +977,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             <div className="p-2.5 bg-[#090B0E] border border-white/[0.08] rounded-lg text-xs space-y-1">
               <div className="flex items-center justify-between font-mono text-[11px]">
                 <span className="text-emerald-400 font-semibold">{frameFeedback.verdict}</span>
-                <span className="text-[#F5B153]">{frameFeedback.score}/10</span>
+                <span className="text-[#7dd3fc]">{frameFeedback.score}/10</span>
               </div>
               <p className="text-[#E2EBEE] leading-snug">{frameFeedback.framingFix}</p>
               <p className="text-[#8D99A6] leading-snug">{frameFeedback.lightingFix}</p>
@@ -988,7 +988,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
 
       {/* Framing & Lighting Cue */}
       <div className="bg-[#0E1218] border border-white/[0.08] rounded-xl p-3.5 space-y-1.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F5B153]">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc]">
           <Camera className="w-3.5 h-3.5" aria-hidden="true" />
           Framing &amp; Lighting Setup
         </div>
@@ -1004,7 +1004,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#F5B153] truncate">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc] truncate">
                 {isBlueprintMode
                   ? `${blueprintOrderMode === 'setup-grouped' ? 'Setup Batches' : 'Scene Shot List'} (${checkedCount}/${checklist.length})`
                   : `Shot Checklist (${checkedCount}/${checklist.length})`}
@@ -1012,7 +1012,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               {retakeCount > 0 && (
                 <span
                   data-testid="filming-retake-count-badge"
-                  className="px-1.5 py-0.5 rounded bg-[#E89D3C]/18 border border-[#E89D3C]/45 text-[10px] font-mono font-semibold text-[#F5B153] shrink-0"
+                  className="px-1.5 py-0.5 rounded bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[10px] font-mono font-semibold text-[#7dd3fc] shrink-0"
                 >
                   {retakeCount} Retake
                 </span>
@@ -1046,8 +1046,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       checked
                         ? 'bg-emerald-500/[0.08] border-emerald-500/35 text-[#8D99A6]'
                         : needsRetake
-                          ? 'bg-[#E89D3C]/[0.1] border-[#E89D3C]/55 text-[#F8FAFC]'
-                          : 'bg-[#0E1218] border-white/[0.08] hover:border-[#E89D3C]/45 text-[#E2EBEE]'
+                          ? 'bg-[#38bdf8]/[0.1] border-[#38bdf8]/55 text-[#F8FAFC]'
+                          : 'bg-[#0E1218] border-white/[0.08] hover:border-[#38bdf8]/45 text-[#E2EBEE]'
                     }`}
                   >
                     <button
@@ -1073,7 +1073,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       ) : (
                         <Square
                           className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            needsRetake ? 'text-[#E89D3C]' : 'text-[#64748B]'
+                            needsRetake ? 'text-[#38bdf8]' : 'text-[#64748B]'
                           }`}
                           aria-hidden="true"
                         />
@@ -1099,7 +1099,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                           {item.label}
                         </div>
                         {item.voLine && (
-                          <div className="mt-1 text-[11px] text-[#F5B153]">
+                          <div className="mt-1 text-[11px] text-[#7dd3fc]">
                             VO: “{item.voLine}”
                           </div>
                         )}
@@ -1119,8 +1119,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border transition-colors cursor-pointer shrink-0 ${
                         needsRetake
-                          ? 'bg-[#E89D3C] text-[#0B0D10] border-[#E89D3C]'
-                          : 'bg-[#090B0E] text-[#8D99A6] border-white/[0.1] hover:border-[#E89D3C] hover:text-[#F5B153]'
+                          ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8]'
+                          : 'bg-[#090B0E] text-[#8D99A6] border-white/[0.1] hover:border-[#38bdf8] hover:text-[#7dd3fc]'
                       }`}
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
@@ -1164,7 +1164,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             </button>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#F5B153] truncate">
+              <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#7dd3fc] truncate">
                 <span className="truncate font-semibold">
                   {isBlueprintMode ? 'SHOT' : 'BEAT'} {safeIndex + 1}/{Math.max(1, beats.length)}
                   {' · '}
@@ -1206,8 +1206,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               onClick={() => setControlsOpen((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                 controlsOpen
-                  ? 'bg-[#E89D3C]/18 text-[#F5B153] border-[#E89D3C]/50'
-                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#E89D3C]/45'
+                  ? 'bg-[#38bdf8]/18 text-[#7dd3fc] border-[#38bdf8]/50'
+                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#38bdf8]/45'
               }`}
               title="Teleprompter speed, font size, eye-line, countdown & mirror"
             >
@@ -1244,8 +1244,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               title="Director Eye live framing check"
               className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                 directorEyeOpen
-                  ? 'bg-[#E89D3C] text-[#0B0D10] border-[#E89D3C] font-semibold'
-                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#E89D3C]/45'
+                  ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8] font-semibold'
+                  : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#38bdf8]/45'
               }`}
             >
               <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1260,7 +1260,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               aria-expanded={showShotList}
               className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                 showShotList
-                  ? 'bg-[#E89D3C]/16 text-[#F5B153] border-[#E89D3C]/45'
+                  ? 'bg-[#38bdf8]/16 text-[#7dd3fc] border-[#38bdf8]/45'
                   : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1]'
               }`}
             >
@@ -1276,7 +1276,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 type="button"
                 data-testid="filming-complete-mark-shot-btn"
                 onClick={handleCompleteFilmingClick}
-                className="inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3.5 text-xs font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="sm:hidden">Done</span>
@@ -1299,7 +1299,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   }}
                   className={`px-2 py-1 text-[11px] font-medium rounded-lg cursor-pointer whitespace-nowrap ${
                     blueprintOrderMode === 'chronological'
-                      ? 'bg-[#E89D3C] text-[#0B0D10] font-bold'
+                      ? 'bg-[#38bdf8] text-[#0B0D10] font-bold'
                       : 'text-[#8D99A6] hover:text-white'
                   }`}
                 >
@@ -1345,7 +1345,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     }}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                       prefs.readMode === 'beat-cards'
-                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -1360,7 +1360,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     }}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                       prefs.readMode === 'continuous-scroll'
-                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -1382,7 +1382,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       onClick={() => updatePrefs({ wpm })}
                       className={`px-2 py-1 rounded-md font-mono text-[11px] font-semibold cursor-pointer ${
                         prefs.wpm === wpm
-                          ? 'bg-[#E89D3C] text-[#0B0D10]'
+                          ? 'bg-[#38bdf8] text-[#0B0D10]'
                           : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                       }`}
                     >
@@ -1409,7 +1409,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       aria-pressed={prefs.fontSize === sz}
                       className={`px-2 py-1 rounded-md font-mono text-[11px] uppercase font-semibold cursor-pointer ${
                         prefs.fontSize === sz
-                          ? 'bg-[#E89D3C] text-[#0B0D10]'
+                          ? 'bg-[#38bdf8] text-[#0B0D10]'
                           : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                       }`}
                     >
@@ -1429,7 +1429,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     onClick={() => updatePrefs({ eyeLine: 'lens-top' })}
                     className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                       prefs.eyeLine === 'lens-top'
-                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -1441,7 +1441,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     onClick={() => updatePrefs({ eyeLine: 'center' })}
                     className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                       prefs.eyeLine === 'center'
-                        ? 'bg-[#E89D3C] text-[#0B0D10]'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -1462,7 +1462,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       onClick={() => updatePrefs({ countdownSec: sec })}
                       className={`px-2 py-1 rounded-md font-mono text-[11px] font-semibold cursor-pointer ${
                         prefs.countdownSec === sec
-                          ? 'bg-[#E89D3C] text-[#0B0D10]'
+                          ? 'bg-[#38bdf8] text-[#0B0D10]'
                           : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                       }`}
                     >
@@ -1480,7 +1480,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 onClick={() => updatePrefs({ mirrorHorizontal: !prefs.mirrorHorizontal })}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                   prefs.mirrorHorizontal
-                    ? 'bg-[#E89D3C]/20 border-[#E89D3C]/60 text-[#F5B153]'
+                    ? 'bg-[#38bdf8]/20 border-[#38bdf8]/60 text-[#7dd3fc]'
                     : 'bg-[#07090C] border-white/[0.1] text-[#8D99A6] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -1512,10 +1512,10 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
           checkedCount < checklist.length && (
             <div
               data-testid="filming-complete-confirm-bar"
-              className="bg-[#1C140A] border-b border-[#E89D3C]/50 px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0"
+              className="bg-[#191a1f] border-b border-[#38bdf8]/50 px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0"
             >
-              <span className="text-xs text-[#F5D0A9]">
-                <strong className="text-[#F5B153]">
+              <span className="text-xs text-[#7dd3fc]">
+                <strong className="text-[#7dd3fc]">
                   {checklist.length - checkedCount} of {checklist.length} shots
                 </strong>{' '}
                 are still unchecked ({checkedCount}/{checklist.length}). Mark all completed and move
@@ -1582,7 +1582,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               aria-label="Skip countdown and start immediately"
               className="absolute inset-0 z-30 bg-[#06080B]/92 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 cursor-pointer"
             >
-              <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#F5B153]">
+              <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#7dd3fc]">
                 Eyes on Lens · Beat {safeIndex + 1} · Take #{currentTakeNum}
               </span>
               <div
@@ -1601,13 +1601,13 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             {prefs.eyeLine === 'lens-top' && (
               <div
                 data-testid="filming-lens-guide"
-                className="shrink-0 flex items-center justify-center gap-2 py-1.5 bg-gradient-to-b from-[#E89D3C]/[0.08] to-transparent border-b border-[#E89D3C]/15"
+                className="shrink-0 flex items-center justify-center gap-2 py-1.5 bg-gradient-to-b from-[#38bdf8]/[0.08] to-transparent border-b border-[#38bdf8]/15"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5B153]/90">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7dd3fc]/90">
                   Lens Eye-Line Zone
                 </span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
               </div>
             )}
 
@@ -1616,7 +1616,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               <div
                 role="status"
                 data-testid="filming-action-toast"
-                className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-[#131820]/95 border border-[#E89D3C]/45 text-[11px] font-mono font-semibold text-[#F5B153] shadow-lg whitespace-nowrap"
+                className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-[#131820]/95 border border-[#38bdf8]/45 text-[11px] font-mono font-semibold text-[#7dd3fc] shadow-lg whitespace-nowrap"
               >
                 {actionToast}
               </div>
@@ -1628,7 +1628,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 {/* Fixed Amber Reading Focus Band in Upper Third */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-[14%] h-24 sm:h-28 border-y border-[#E89D3C]/30 bg-[#E89D3C]/[0.045] z-10"
+                  className="pointer-events-none absolute inset-x-0 top-[14%] h-24 sm:h-28 border-y border-[#38bdf8]/30 bg-[#38bdf8]/[0.045] z-10"
                 />
                 <div
                   ref={scrollContainerRef}
@@ -1640,7 +1640,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   <div className="max-w-3xl mx-auto space-y-8">
                     {beats.map((b, idx) => (
                       <div key={b.id} className="space-y-2">
-                        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#F5B153]/80">
+                        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#7dd3fc]/80">
                           <span>
                             {String(idx + 1).padStart(2, '0')} · {b.section}
                           </span>
@@ -1679,10 +1679,10 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         }}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono tabular-nums rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                           isCurrent
-                            ? 'bg-[#E89D3C] text-[#0B0D10] border-[#E89D3C] font-bold'
+                            ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8] font-bold'
                             : rec?.nailed
                               ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/35 hover:border-emerald-400'
-                              : 'bg-[#0E1218] text-[#8D99A6] border-white/[0.08] hover:border-[#E89D3C]/45 hover:text-[#F8FAFC]'
+                              : 'bg-[#0E1218] text-[#8D99A6] border-white/[0.08] hover:border-[#38bdf8]/45 hover:text-[#F8FAFC]'
                         }`}
                       >
                         {rec?.nailed && !isCurrent && (
@@ -1724,7 +1724,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     {/* Beat Metadata + Take Counter Badge (Single compact row near lens) */}
                     <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                       <div className="flex items-center gap-1.5 min-w-0 text-[#8D99A6]">
-                        <span className="text-[#F5B153] font-semibold uppercase truncate">
+                        <span className="text-[#7dd3fc] font-semibold uppercase truncate">
                           {currentBeat.section}
                         </span>
                         <span aria-hidden="true" className="shrink-0">·</span>
@@ -1753,7 +1753,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     </div>
 
                     {currentBeat.onScreenText && (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E89D3C]/12 border border-[#E89D3C]/30 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider text-[#F5B153]">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider text-[#7dd3fc]">
                         <span>TEXT:</span>
                         <span>{currentBeat.onScreenText}</span>
                       </div>
@@ -1774,7 +1774,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                                   idx < matchedWordCount
                                     ? 'text-emerald-400 opacity-50 transition-colors'
                                     : idx === matchedWordCount
-                                      ? 'text-[#F5B153] underline decoration-2 underline-offset-4'
+                                      ? 'text-[#7dd3fc] underline decoration-2 underline-offset-4'
                                       : 'text-[#F8FAFC]'
                                 }
                               >
@@ -1790,7 +1790,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     <div className="space-y-1">
                       <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-[#E89D3C] to-emerald-400 transition-all duration-150"
+                          className="h-full bg-gradient-to-r from-[#38bdf8] to-emerald-400 transition-all duration-150"
                           style={{ width: `${pacePercent}%` }}
                         />
                       </div>
@@ -1828,7 +1828,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                             className="w-36 aspect-video rounded-lg object-cover border border-white/[0.1] shrink-0"
                           />
                           <div className="space-y-1 text-xs">
-                            <div className="font-mono text-[#F5B153] font-semibold">
+                            <div className="font-mono text-[#7dd3fc] font-semibold">
                               Reference Frame · Scene #{currentBlueprintScene.sceneNumber}
                             </div>
                             <div className="text-[#E2EBEE]">
@@ -1852,7 +1852,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                           onClick={() => setCueExpandedMobile((v) => !v)}
                           className="w-full sm:cursor-default px-3.5 py-2.5 flex items-center justify-between gap-2 text-left"
                         >
-                          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-[#F5B153]">
+                          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-[#7dd3fc]">
                             <Camera className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>
                               {isBlueprintMode
@@ -1881,7 +1881,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                                 </span>
                               )}
                               {currentBeat.audioOrCutCue && (
-                                <span className="px-2 py-0.5 rounded bg-[#E89D3C]/12 border border-[#E89D3C]/30 text-[#F5B153]">
+                                <span className="px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/30 text-[#7dd3fc]">
                                   Cut: {currentBeat.audioOrCutCue}
                                 </span>
                               )}
@@ -1922,7 +1922,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               className="lg:hidden absolute inset-0 z-20 bg-[#06080B]/95 backdrop-blur-md flex flex-col overflow-hidden"
             >
               <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/[0.08] bg-[#0B0E13] shrink-0">
-                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F5B153]">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#7dd3fc]">
                   {directorEyeOpen && showShotList
                     ? 'Director Eye & Shot Checklist'
                     : directorEyeOpen
@@ -1972,8 +1972,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               onClick={handleTogglePlayPause}
               className={`inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                 autoPaceRunning
-                  ? 'bg-[#E89D3C]/20 text-[#F5B153] border-[#E89D3C]/60'
-                  : 'bg-[#131820] text-[#F8FAFC] border-white/[0.14] hover:border-[#E89D3C]/55'
+                  ? 'bg-[#38bdf8]/20 text-[#7dd3fc] border-[#38bdf8]/60'
+                  : 'bg-[#131820] text-[#F8FAFC] border-white/[0.14] hover:border-[#38bdf8]/55'
               }`}
             >
               {autoPaceRunning ? (
@@ -1983,7 +1983,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                  <Play className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
                   <span>
                     {prefs.readMode === 'continuous-scroll'
                       ? 'Scroll'
@@ -2000,7 +2000,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               data-testid="filming-retake-beat-btn"
               onClick={handleRetakeCurrentBeat}
               title="Reset this beat and launch instant 3-2-1 countdown (Shortcut: R)"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#F5B153] bg-[#E89D3C]/12 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/40 rounded-xl cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#7dd3fc] bg-[#38bdf8]/12 hover:bg-[#38bdf8]/22 border border-[#38bdf8]/40 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Retake</span>
@@ -2038,7 +2038,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               data-testid="filming-nail-next-btn"
               disabled={safeIndex >= beats.length - 1}
               onClick={handleNailBeatAndNext}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold text-[#0B0D10] bg-[#E89D3C] hover:bg-[#F5AE52] rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <span className="sm:hidden">Next</span>
               <span className="hidden sm:inline">Nail &amp; Next</span>

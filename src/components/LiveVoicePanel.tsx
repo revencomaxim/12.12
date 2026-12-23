@@ -657,7 +657,7 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
           className={`inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold rounded-md transition-colors cursor-pointer shrink-0 disabled:opacity-45 ${
             isRecording
               ? 'bg-[#DC3545] hover:bg-[#E54B5A] text-white'
-              : 'bg-[#F28C28] hover:bg-[#FF9D3D] text-[#070B0E]'
+              : 'bg-[#38bdf8] hover:bg-[#38bdf8] text-[#070B0E]'
           }`}
         >
           {isSending ? (
@@ -685,7 +685,7 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
               Full-duplex streaming active — speak naturally or interrupt anytime.
             </span>
           ) : isRecording ? (
-            <span className="text-[#F28C28] font-medium">
+            <span className="text-[#38bdf8] font-medium">
               Recording microphone audio... click &ldquo;Stop &amp; Send&rdquo; when finished.
             </span>
           ) : (

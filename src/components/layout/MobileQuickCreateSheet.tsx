@@ -123,16 +123,16 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
                 onClose();
                 action.onClick();
               }}
-              className="w-full flex items-center gap-3 min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[#161B22] border border-white/[0.08] hover:border-[#E89D3C]/45 text-left transition-colors cursor-pointer"
+              className="w-full flex items-center gap-3 min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[#111215] border border-white/[0.09] hover:border-white/[0.18] hover:bg-[#191a1f] text-left transition-colors cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-[#0B0E11] border border-white/[0.08] flex items-center justify-center text-[#E89D3C] shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-[#191a1f] border border-white/[0.09] flex items-center justify-center text-[#d0d6e0] shrink-0">
                 <Icon className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[13.5px] font-semibold text-[#F8FAFC] truncate">
+                <div className="text-[13.5px] font-semibold text-[#f7f8f8] truncate">
                   {action.label}
                 </div>
-                <div className="text-[11.5px] text-[#94A3B8] truncate mt-0.5">
+                <div className="text-[11.5px] text-[#8a8f98] truncate mt-0.5">
                   {action.subtitle}
                 </div>
               </div>

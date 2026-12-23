@@ -106,14 +106,14 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
       data-testid={`quick-ig-frame-${frame.frameNumber}`}
       className={`rounded-2xl bg-[#111419]/90 border transition-colors p-4 space-y-3 ${
         isRegenerating
-          ? 'border-[#F59E0B]/50 opacity-85'
+          ? 'border-[#38bdf8]/50 opacity-85'
           : 'border-white/[0.08] hover:border-white/[0.14]'
       }`}
     >
       {/* Top Row: Frame index + clean unboxed metadata + per-frame actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-          <span className="font-mono text-xs font-semibold text-[#F59E0B] tabular-nums whitespace-nowrap">
+          <span className="font-mono text-xs font-semibold text-[#38bdf8] tabular-nums whitespace-nowrap">
             Frame {frameNumStr}/{totalStr}
           </span>
           <span aria-hidden="true" className="text-white/20">
@@ -155,11 +155,11 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             onClick={() => setRegenPopoverOpen((prev) => !prev)}
             aria-label={`Regenerate Frame ${frameNumStr}`}
             aria-expanded={regenPopoverOpen}
-            className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-amber-500/15 border border-white/[0.08] hover:border-[#F59E0B]/40 text-[11px] text-[#CBD5E1] hover:text-[#FDE68A] cursor-pointer transition-colors whitespace-nowrap disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-sky-500/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] text-[#CBD5E1] hover:text-[#7dd3fc] cursor-pointer transition-colors whitespace-nowrap disabled:opacity-50"
           >
             {isRegenerating ? (
               <>
-                <Loader2 className="w-3 h-3 animate-spin text-[#F59E0B]" />
+                <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" />
                 <span>Regenerating...</span>
               </>
             ) : (
@@ -181,7 +181,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             aria-label={isEditing ? `Done editing Frame ${frameNumStr}` : `Edit Frame ${frameNumStr}`}
             className={`hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors whitespace-nowrap disabled:opacity-50 ${
               isEditing
-                ? 'bg-amber-500/15 border-[#F59E0B]/45 text-[#FDE68A]'
+                ? 'bg-sky-500/15 border-[#38bdf8]/45 text-[#7dd3fc]'
                 : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-[#CBD5E1]'
             }`}
           >
@@ -214,10 +214,10 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
       {regenPopoverOpen && !isRegenerating && (
         <div
           data-testid={`story-frame-regen-panel-${frame.frameNumber}`}
-          className="hidden md:block rounded-xl bg-[#0B0D10]/90 border border-[#F59E0B]/30 p-3 space-y-2.5"
+          className="hidden md:block rounded-xl bg-[#0B0D10]/90 border border-[#38bdf8]/30 p-3 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#FDE68A]">
+            <span className="text-xs font-medium text-[#7dd3fc]">
               Regenerate Frame {frameNumStr} only (surrounding frames stay intact)
             </span>
             <button
@@ -235,7 +235,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
                 key={preset}
                 type="button"
                 onClick={() => void handleRunRegen(preset)}
-                className="px-2.5 py-1 rounded-lg bg-[#151922] hover:bg-amber-500/15 border border-white/[0.08] hover:border-[#F59E0B]/40 text-[11px] text-[#CBD5E1] hover:text-[#FDE68A] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-[#151922] hover:bg-sky-500/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] text-[#CBD5E1] hover:text-[#7dd3fc] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {preset}
               </button>
@@ -254,13 +254,13 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
                 }
               }}
               placeholder="Optional tweak (e.g. shorter, add Question Box, B-roll shot)..."
-              className="flex-1 h-8 px-2.5 rounded-lg bg-[#111419] border border-white/[0.1] focus:border-[#F59E0B]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
+              className="flex-1 h-8 px-2.5 rounded-lg bg-[#111419] border border-white/[0.1] focus:border-[#38bdf8]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
             />
             <button
               type="button"
               data-testid={`story-frame-regen-submit-${frame.frameNumber}`}
               onClick={() => void handleRunRegen(tweakText)}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Run</span>
@@ -284,7 +284,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
               type="text"
               value={frame.visualCue}
               onChange={(e) => onUpdateFrame({ visualCue: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#F59E0B]/60 text-xs text-[#F8FAFC] outline-none"
+              className="w-full h-9 px-3 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#38bdf8]/60 text-xs text-[#F8FAFC] outline-none"
             />
           </div>
           <div>
@@ -299,7 +299,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
               rows={2}
               value={frame.onScreenText}
               onChange={(e) => onUpdateFrame({ onScreenText: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#F59E0B]/60 text-sm text-[#F8FAFC] outline-none resize-y"
+              className="w-full px-3 py-2 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#38bdf8]/60 text-sm text-[#F8FAFC] outline-none resize-y"
             />
           </div>
           {frame.visualType !== 'static_photo' && (
@@ -320,7 +320,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
                   })
                 }
                 placeholder="Optional spoken line for camera clip..."
-                className="w-full px-3 py-2 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#F59E0B]/60 text-xs text-[#E2E8F0] outline-none resize-y"
+                className="w-full px-3 py-2 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#38bdf8]/60 text-xs text-[#E2E8F0] outline-none resize-y"
               />
             </div>
           )}

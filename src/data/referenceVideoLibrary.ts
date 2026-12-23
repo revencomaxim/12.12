@@ -51,7 +51,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Moody diffused shadow portrait establishing instant visual credibility.',
           onScreenText: 'HOW THIS FRAME WAS LIT',
           lightingCue: 'Soft directional key with controlled negative fill',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:08',
@@ -111,7 +111,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Organic dancing light reflections sweeping smoothly across the subject.',
           onScreenText: 'THIS LOOK COSTS $4',
           lightingCue: 'Hard focusable source bounced off reflective surface',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:05',
@@ -171,7 +171,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Split-screen comparing theatrical film still with DP studio recreation.',
           onScreenText: 'RECREATING THIS FILM LOOK',
           lightingCue: 'Deep moody key with motivated backlight',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:09',
@@ -231,7 +231,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Bold episode counter over moody cinema frame grabs instant scroll attention.',
           onScreenText: 'DAY 12/30 · LIGHTING',
           lightingCue: 'High-contrast moody teaser frame',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:07',
@@ -291,7 +291,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'High-contrast stylized shots that look like a full-crew production.',
           onScreenText: 'ZERO-BUDGET MUSIC VIDEO',
           lightingCue: 'Hard practical gelled accents + dark background',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:06',
@@ -351,7 +351,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Subject framed inside moody shadow with warm practical glow.',
           onScreenText: 'LET THE LIGHT TELL THE STORY',
           lightingCue: 'Warm practical highlight in cool dark space',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:09',
@@ -422,7 +422,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Top clip stalls saying "Hey guys"; bottom clip starts mid-gesture.',
           onScreenText: 'START MID-ACTION',
           lightingCue: 'High-contrast talking-head frame',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:17',
@@ -475,7 +475,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Morning coffee walk holding phone close recording raw messy voice spark.',
           onScreenText: '1 VOICE NOTE → 5 PIECES',
           lightingCue: 'Warm low morning sun flare',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:07',
@@ -536,7 +536,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Black espresso cup lid snaps cleanly into circular lens barrel rotation.',
           onScreenText: '3 ZERO-VFX MATCH CUTS',
           lightingCue: 'Top softbox highlighting circular edge',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:07',
@@ -605,7 +605,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Physically wheel chair forward 4 feet creating instant bokeh separation.',
           onScreenText: 'STEP 1: 4 FEET OFF THE WALL',
           lightingCue: 'Subject separates cleanly from dim background',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:17',
@@ -659,7 +659,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Open straight on the finished cinematic shot without saying hello.',
           onScreenText: 'TRY THIS FILMMAKER HACK',
           lightingCue: 'Crisp natural directional light',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:04',
@@ -719,7 +719,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Show the unusual physical camera placement that sparks immediate curiosity.',
           onScreenText: 'WATCH THE SETUP',
           lightingCue: 'Bright clear outdoor backlight',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:05',
@@ -779,7 +779,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Action begins immediately in frame with zero preamble.',
           onScreenText: 'WAIT FOR THE REVEAL',
           lightingCue: 'Even daylight for seamless cut matching',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:06',
@@ -839,7 +839,7 @@ export function createStarterReferenceVideos(
           visualDescription: 'Intimate eye-level framing opening on a clear emotional thesis.',
           onScreenText: 'WHY ORIGINAL STORIES HIT',
           lightingCue: 'Soft natural side light',
-          colorMood: '#F28C28',
+          colorMood: '#38bdf8',
         },
         {
           timestamp: '0:25',

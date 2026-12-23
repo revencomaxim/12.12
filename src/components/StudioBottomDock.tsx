@@ -106,10 +106,10 @@ export function StudioBottomDock<TId extends string>({
               <span
                 className={`flex items-center justify-center w-6 h-6 sm:w-5 sm:h-5 rounded-md shrink-0 ${
                   isFloatingPill
-                    ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
+                    ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
                     : activeItem.accent === 'teal'
                       ? 'bg-[#2BB3C0]/15 text-[#2BB3C0]'
-                      : 'bg-[#F28C28]/15 text-[#F28C28]'
+                      : 'bg-[#38bdf8]/15 text-[#38bdf8]'
                 }`}
               >
                 {activeItem.icon}
@@ -190,7 +190,7 @@ export function StudioBottomDock<TId extends string>({
           const activeColor =
             item.accent === 'teal'
               ? 'text-[#2BB3C0] border-t-[#2BB3C0] bg-[#2BB3C0]/[0.08]'
-              : 'text-[#F28C28] border-t-[#F28C28] bg-[#F28C28]/[0.08]';
+              : 'text-[#38bdf8] border-t-[#38bdf8] bg-[#38bdf8]/[0.08]';
 
           return (
             <button
@@ -222,10 +222,10 @@ export function StudioBottomDock<TId extends string>({
                     aria-hidden="true"
                     className={`absolute -top-1 -right-1.5 w-2 h-2 rounded-full ${
                       isFloatingPill
-                        ? 'bg-[#F59E0B]'
+                        ? 'bg-[#38bdf8]'
                         : item.accent === 'teal'
                           ? 'bg-[#2BB3C0]'
-                          : 'bg-[#F28C28]'
+                          : 'bg-[#38bdf8]'
                     }`}
                   />
                 )}
@@ -239,14 +239,14 @@ export function StudioBottomDock<TId extends string>({
                     isFloatingPill
                       ? `absolute top-1.5 right-1.5 md:static md:ml-0.5 px-1.5 min-w-[16px] h-[16px] inline-flex items-center justify-center rounded-md font-mono text-[10px] font-semibold leading-none ${
                           isActive
-                            ? 'bg-[#F59E0B] text-[#070B0E]'
+                            ? 'bg-[#38bdf8] text-[#070B0E]'
                             : 'bg-white/[0.08] text-zinc-300'
                         }`
                       : `absolute top-1.5 right-1.5 px-1 min-w-[16px] h-[15px] inline-flex items-center justify-center rounded font-mono text-[9px] font-semibold leading-none ${
                           isActive
                             ? item.accent === 'teal'
                               ? 'bg-[#2BB3C0] text-[#070B0E]'
-                              : 'bg-[#F28C28] text-[#070B0E]'
+                              : 'bg-[#38bdf8] text-[#070B0E]'
                             : 'bg-[#16232B] text-[#9EB2BE]'
                         }`
                   }

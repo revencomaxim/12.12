@@ -180,7 +180,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             onClick={onCreateQuickStarterPlan}
             className="min-h-[36px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2BB3C0]/60 bg-[#0D1E26] hover:bg-[#142D38] px-3 py-2 text-xs font-semibold text-[#7DE3ED] transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Zap className="w-3.5 h-3.5 text-[#E89D3C]" />
+            <Zap className="w-3.5 h-3.5 text-[#38bdf8]" />
             <span>Instant 5-Shot Starter</span>
           </button>
         )}
@@ -190,7 +190,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           disabled={isGeneratingPlan}
           onClick={() => onGenerateScenePlan()}
           aria-label={`Generate Scenes for ${activeLocation.name} (${panelName})`}
-          className="min-h-[36px] sm:min-h-0 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F28C28] hover:bg-[#FFA142] px-3.5 py-2 text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          className="min-h-[36px] sm:min-h-0 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] px-3.5 py-2 text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
         >
           {isGeneratingPlan ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -231,8 +231,8 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               onClick={() => onChangeCategoryFilter('impossible')}
               className={`shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 categoryFilter === 'impossible'
-                  ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
-                  : 'bg-[#0C1419] text-[#F28C28] border border-[#F28C28]/35 hover:border-[#F28C28]'
+                  ? 'bg-[#38bdf8] text-[#070B0E] font-semibold'
+                  : 'bg-[#0C1419] text-[#38bdf8] border border-[#38bdf8]/35 hover:border-[#38bdf8]'
               }`}
             >
               <Sparkles className="w-3 h-3" />
@@ -362,7 +362,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                         e.stopPropagation();
                         onInspectShot(shot.id, shot.zoneId);
                       }}
-                      className="text-[#F28C28] hover:text-[#FFA94D] font-semibold uppercase tracking-wider shrink-0 cursor-pointer"
+                      className="text-[#38bdf8] hover:text-[#38bdf8] font-semibold uppercase tracking-wider shrink-0 cursor-pointer"
                     >
                       Frame →
                     </button>
@@ -436,7 +436,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">
                 SHOT [{selectedShot.shotCode}] · {selectedShot.timecode} · {selectedShot.phase}
                 {sceneReadiness && (
-                  <span className="text-[#E89D3C] ml-1.5">· {sceneReadiness.statusLabel}</span>
+                  <span className="text-[#38bdf8] ml-1.5">· {sceneReadiness.statusLabel}</span>
                 )}
               </div>
               <h3 className="text-sm font-semibold text-white truncate">{selectedShot.title}</h3>
@@ -482,7 +482,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   data-testid="scene-inspector-copy-list-btn"
                   title="Copy full scene shot list"
                   onClick={onCopyShotList}
-                  className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded border border-[#24353F] bg-[#0D1418] hover:border-[#E89D3C]/70 px-2 py-1 text-[11px] font-medium text-[#D7E2E7] hover:text-white cursor-pointer"
+                  className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded border border-[#24353F] bg-[#0D1418] hover:border-[#38bdf8]/70 px-2 py-1 text-[11px] font-medium text-[#D7E2E7] hover:text-white cursor-pointer"
                 >
                   <span className="hidden sm:inline">Copy List</span>
                   <span className="sm:hidden">List</span>
@@ -524,10 +524,10 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               </p>
             </div>
             <div className="rounded border border-[#1A2932] bg-[#0B1217] p-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
                 Foreground / Impossible Trick
               </span>
-              <p className="text-[11px] text-[#FDE68A] mt-0.5 leading-snug">
+              <p className="text-[11px] text-[#7dd3fc] mt-0.5 leading-snug">
                 {selectedShot.foregroundTrick}
               </p>
             </div>
@@ -613,7 +613,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             </p>
           </div>
           <div className="rounded-lg border border-[#1B2A33] bg-[#0B1217] p-2.5">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
               Lighting · {activeVibeShortLabel}
             </p>
             <p className="text-[11px] text-[#D7E2E7] mt-1 leading-relaxed">
@@ -722,7 +722,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               onClick={() => onChangeVibe(v.id)}
               className={`shrink-0 rounded border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
                 vibe === v.id
-                  ? 'border-[#F28C28] bg-[#F28C28]/15 text-white'
+                  ? 'border-[#38bdf8] bg-[#38bdf8]/15 text-white'
                   : 'border-[#1E2E37] bg-[#0B1217] text-[#8CA0AB] hover:text-white'
               }`}
             >
@@ -743,7 +743,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             type="button"
             onClick={() => onGenerateScenePlan()}
             disabled={isGeneratingPlan}
-            className="inline-flex items-center justify-center gap-1.5 rounded bg-[#F28C28] hover:bg-[#FFA142] px-4 py-1.5 text-xs font-semibold text-[#070B0E] disabled:opacity-50 cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 rounded bg-[#38bdf8] hover:bg-[#38bdf8] px-4 py-1.5 text-xs font-semibold text-[#070B0E] disabled:opacity-50 cursor-pointer shrink-0"
           >
             {isGeneratingPlan ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -911,16 +911,16 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
         <button
           type="button"
           onClick={() => onSendToStoryboard(activePlan, activeLocation)}
-          className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-[#243742] bg-[#0D171D] hover:border-[#F28C28] px-3 py-2 text-xs font-semibold text-[#E2EBEE] cursor-pointer"
+          className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-[#243742] bg-[#0D171D] hover:border-[#38bdf8] px-3 py-2 text-xs font-semibold text-[#E2EBEE] cursor-pointer"
         >
-          <Layers className="w-4 h-4 text-[#F28C28]" />
+          <Layers className="w-4 h-4 text-[#38bdf8]" />
           <span>Send to Storyboard</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSendToScript(activePlan, activeLocation)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#F28C28] hover:bg-[#FFA142] px-3.5 py-2 text-xs font-semibold text-[#070B0E] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] px-3.5 py-2 text-xs font-semibold text-[#070B0E] cursor-pointer"
         >
           <Send className="w-4 h-4" />
           <span>Send to Script Writer</span>

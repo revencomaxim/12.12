@@ -177,7 +177,7 @@ export const AiBoardMobileSegmentedBar: React.FC<{
         aria-label="Add from Library"
         title="Add from Library (Vault, Notes, Scripts, Prompts, Templates)"
         onClick={onOpenMobileLibrary}
-        className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-[#E89D3C]/45 bg-[#E89D3C]/12 text-[#E89D3C] hover:bg-[#E89D3C]/20 inline-flex items-center justify-center gap-1 text-xs font-semibold cursor-pointer active:scale-[0.97]"
+        className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 text-[#38bdf8] hover:bg-[#38bdf8]/20 inline-flex items-center justify-center gap-1 text-xs font-semibold cursor-pointer active:scale-[0.97]"
       >
         <Library className="w-4 h-4 shrink-0" />
       </button>
@@ -658,13 +658,13 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 type="button"
                 data-testid="ai-board-mobile-add-library-btn"
                 onClick={onOpenMobileLibrary}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E89D3C]/45 bg-[#E89D3C]/10 hover:bg-[#E89D3C]/18 text-[#E89D3C] text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/18 text-[#38bdf8] text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <Library className="w-4 h-4 shrink-0" />
                   <span className="truncate">+ Add from Library</span>
                 </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#E89D3C]/80 shrink-0">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]/80 shrink-0">
                   Vault · Notes · Scripts · Templates
                 </span>
               </button>
@@ -712,7 +712,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                           onClick={() => onAddNoteToGroup(group.id)}
                           className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-text)] inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#D6A662]" /> Note
+                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" /> Note
                         </button>
                       )}
                       {primaryChat && (
@@ -745,9 +745,9 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onAddNoteToGroup(group.id)}
-                          className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[#D6A662]/45 bg-[#D6A662]/10 text-xs font-medium text-[#E9EEF2] inline-flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/10 text-xs font-medium text-[#E9EEF2] inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#D6A662]" /> Add Note
+                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" /> Add Note
                         </button>
                       )}
                       <span className="text-[11px] text-[var(--ab-muted)]">
@@ -789,7 +789,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 type="button"
                 data-testid="ai-board-mobile-add-bar-library-btn"
                 onClick={onOpenMobileLibrary}
-                className="min-h-[44px] px-3 py-2 rounded-xl border border-[#E89D3C]/45 bg-[#E89D3C]/12 text-xs font-semibold text-[#E89D3C] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-3 py-2 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 text-xs font-semibold text-[#38bdf8] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Library className="w-4 h-4 shrink-0" /> + Library
               </button>
@@ -828,7 +828,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
               onClick={onAddGroup}
               className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-elevated)] text-xs font-semibold text-[var(--ab-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <FolderPlus className="w-4 h-4 text-amber-400" /> Group
+              <FolderPlus className="w-4 h-4 text-sky-400" /> Group
             </button>
           </div>
         </div>

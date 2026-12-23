@@ -25,7 +25,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
 
   const keyHex = keyLight ? kelvinToColorHex(keyLight.kelvin) : '#E2EBEE';
   const keyOnRight = keyLight ? keyLight.x > 55 : false;
-  const practicalHex = practicalLight ? kelvinToColorHex(practicalLight.kelvin) : '#F28C28';
+  const practicalHex = practicalLight ? kelvinToColorHex(practicalLight.kelvin) : '#38bdf8';
   const rimHex = rimLight ? kelvinToColorHex(rimLight.kelvin) : '#2BB3C0';
 
   const bgGradient =
@@ -153,7 +153,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
               <rect x="0" y="160" width="180" height="160" fill={`url(#key-${frame.id})`} />
               <rect x="0" y="160" width="180" height="160" fill={`url(#prac-${frame.id})`} />
               <g transform="translate(0, 95) scale(1, 0.72)">{renderSubjectSvg('#F1F5F6', false)}</g>
-              <line x1="0" y1="160" x2="180" y2="160" stroke="#F28C28" strokeWidth="2" />
+              <line x1="0" y1="160" x2="180" y2="160" stroke="#38bdf8" strokeWidth="2" />
             </>
           ) : frame.splitScreenMode !== 'none' ? (
             <>
@@ -165,7 +165,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
               <rect x="90" y="0" width="90" height="320" fill={`url(#rim-${frame.id})`} />
               <circle cx="152" cy="72" r="8" fill={practicalHex} fillOpacity="0.4" />
               {renderSubjectSvg('#E2EBEE', false)}
-              <line x1="90" y1="0" x2="90" y2="320" stroke="#F28C28" strokeWidth="2" />
+              <line x1="90" y1="0" x2="90" y2="320" stroke="#38bdf8" strokeWidth="2" />
             </>
           ) : (
             <>
@@ -188,7 +188,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
             </g>
           )}
           {(frame.cameraMove === 'Slide' || frame.cameraMove === 'Whip-Pan') && (
-            <g stroke="#F28C28" strokeWidth="1.3" strokeOpacity="0.75" fill="none">
+            <g stroke="#38bdf8" strokeWidth="1.3" strokeOpacity="0.75" fill="none">
               <path d="M48 256 L132 256 M122 250 L132 256 L122 262" />
             </g>
           )}
@@ -208,7 +208,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
           <span
             className={`absolute ${
               frame.splitScreenMode === 'top-bottom' ? 'top-[52%] left-2' : 'top-8 right-1.5'
-            } px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider bg-[#070B0E]/82 text-[#F28C28] border border-[#F28C28]/50 rounded`}
+            } px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider bg-[#070B0E]/82 text-[#38bdf8] border border-[#38bdf8]/50 rounded`}
           >
             {frame.splitRightLabel || 'AFTER'}
           </span>
@@ -231,10 +231,10 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
       {showSafeZones && !thumbnail && (
         <div className="absolute inset-0 pointer-events-none">
           {/* Right UI icon rail danger zone */}
-          <div className="absolute right-1 bottom-14 w-6 h-24 border border-dashed border-[#F28C28]/35 rounded-xs flex flex-col items-center justify-around py-1">
-            <span className="w-2.5 h-2.5 rounded-full border border-[#F28C28]/40" />
-            <span className="w-2.5 h-2.5 rounded-full border border-[#F28C28]/40" />
-            <span className="w-2.5 h-2.5 rounded-full border border-[#F28C28]/40" />
+          <div className="absolute right-1 bottom-14 w-6 h-24 border border-dashed border-[#38bdf8]/35 rounded-xs flex flex-col items-center justify-around py-1">
+            <span className="w-2.5 h-2.5 rounded-full border border-[#38bdf8]/40" />
+            <span className="w-2.5 h-2.5 rounded-full border border-[#38bdf8]/40" />
+            <span className="w-2.5 h-2.5 rounded-full border border-[#38bdf8]/40" />
           </div>
           {/* Bottom caption danger zone */}
           <div className="absolute inset-x-1 bottom-1 h-11 border border-dashed border-[#2BB3C0]/35 rounded-xs bg-[#070B0E]/25 flex items-end px-1.5 pb-1">
@@ -252,7 +252,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
             thumbnail ? 'bottom-2' : compact ? 'bottom-12' : 'bottom-14'
           } flex justify-center pointer-events-none`}
         >
-          <div className="px-1.5 py-0.5 bg-[#070B0E]/86 border border-[#F28C28]/50 rounded text-center shadow-lg max-w-full">
+          <div className="px-1.5 py-0.5 bg-[#070B0E]/86 border border-[#38bdf8]/50 rounded text-center shadow-lg max-w-full">
             <p
               className={`font-display font-bold uppercase tracking-wide text-[#F1F5F6] leading-tight line-clamp-2 ${
                 thumbnail ? 'text-[7px]' : compact ? 'text-[10px]' : 'text-xs'

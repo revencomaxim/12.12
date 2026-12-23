@@ -1028,7 +1028,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         {isRenamingProfile && (
           <form
             onSubmit={(e) => void handleSubmitRename(e)}
-            className="rounded-2xl bg-[#090C11] border border-amber-400/30 p-3.5 flex flex-wrap items-center gap-2"
+            className="rounded-2xl bg-[#090C11] border border-sky-400/30 p-3.5 flex flex-wrap items-center gap-2"
           >
             <input
               type="text"
@@ -1036,11 +1036,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               value={renameDraft}
               onChange={(e) => setRenameDraft(e.target.value)}
               placeholder="Profile name"
-              className="flex-1 min-w-[200px] rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-amber-400 focus:outline-none"
+              className="flex-1 min-w-[200px] rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-sky-400 focus:outline-none"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-amber-500 text-[#090B0E] text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-sky-500 text-[#090B0E] text-xs font-semibold cursor-pointer"
             >
               Apply Name
             </button>
@@ -1129,8 +1129,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/[0.06]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
-                  <UserCheck className="w-4 h-4 text-amber-400" />
+                <div className="w-8 h-8 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
+                  <UserCheck className="w-4 h-4 text-sky-400" />
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-[#F8FAFC]">
@@ -1299,7 +1299,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         }
                         className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-amber-500/15 border-amber-400/55 text-amber-200 font-semibold'
+                            ? 'bg-sky-500/15 border-sky-400/55 text-sky-200 font-semibold'
                             : 'bg-[#0E131B] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.16]'
                         }`}
                       >
@@ -1386,7 +1386,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       </span>
                       <span
                         data-testid="creator-dna-niche-counter"
-                        className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[10px] text-amber-300"
+                        className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[10px] text-sky-300"
                       >
                         1 Primary + {draftSecondaryNiches.length}/{MAX_SECONDARY_NICHES} Secondary
                       </span>
@@ -1431,14 +1431,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             ? 'Maximum 3 secondary niches reached for this profile'
                             : 'Add a secondary content pillar (e.g. Behind the Scenes, Myths & Fixes)...'
                         }
-                        className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none disabled:opacity-50"
+                        className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none disabled:opacity-50"
                       />
                       <button
                         type="button"
                         data-testid="creator-dna-add-secondary-niche-btn"
                         disabled={!canAddSecondary}
                         onClick={handleAddSecondaryNiche}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs font-medium text-[#F8FAFC] hover:border-amber-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shrink-0"
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs font-medium text-[#F8FAFC] hover:border-sky-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add</span>
@@ -1446,7 +1446,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     </div>
 
                     {isDuplicateCandidate && (
-                      <p className="text-[11px] text-amber-300">
+                      <p className="text-[11px] text-sky-300">
                         That niche is already active on this profile.
                       </p>
                     )}
@@ -1481,12 +1481,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             }
                             className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
                               draftAllocationMode === 'weighted'
-                                ? 'bg-amber-500/12 border-amber-400/45 text-[#F8FAFC]'
+                                ? 'bg-sky-500/12 border-sky-400/45 text-[#F8FAFC]'
                                 : 'bg-[#0B0F17] border-white/[0.08] text-[#94A3B8] hover:border-white/20'
                             }`}
                           >
                             <div className="text-xs font-semibold">Weighted (Primary-First)</div>
-                            <div className="text-[11px] font-mono text-amber-300/90 mt-0.5">
+                            <div className="text-[11px] font-mono text-sky-300/90 mt-0.5">
                               {weightedPreview.map((q) => q.quota).join(' / ')} videos
                             </div>
                           </button>
@@ -1499,7 +1499,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             }
                             className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
                               draftAllocationMode === 'balanced'
-                                ? 'bg-amber-500/12 border-amber-400/45 text-[#F8FAFC]'
+                                ? 'bg-sky-500/12 border-sky-400/45 text-[#F8FAFC]'
                                 : 'bg-[#0B0F17] border-white/[0.08] text-[#94A3B8] hover:border-white/20'
                             }`}
                           >
@@ -1685,13 +1685,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }
                   }}
                   placeholder="Add word or phrase to never say..."
-                  className="flex-1 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="flex-1 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
                 />
                 <button
                   type="button"
                   data-testid="taboo-word-add-btn"
                   onClick={() => handleAddTabooWord()}
-                  className="px-3.5 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/30 cursor-pointer"
+                  className="px-3.5 py-2 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-xs font-semibold text-sky-300 hover:bg-sky-500/30 cursor-pointer"
                 >
                   Add
                 </button>
@@ -1735,7 +1735,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       key={suggestion}
                       type="button"
                       onClick={() => handleAddTabooWord(suggestion)}
-                      className="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-amber-400/40 text-[11px] text-[#94A3B8] hover:text-amber-200 cursor-pointer transition-colors"
+                      className="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-sky-400/40 text-[11px] text-[#94A3B8] hover:text-sky-200 cursor-pointer transition-colors"
                     >
                       + {suggestion}
                     </button>
@@ -1813,7 +1813,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             {CTA_TYPE_LABELS[cta.type]}
                           </span>
                           {cta.isDefault && (
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">
                               Default
                             </span>
                           )}
@@ -1827,8 +1827,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                           title="Set as default CTA"
                           className={`p-1.5 rounded-xl cursor-pointer transition-colors ${
                             cta.isDefault
-                              ? 'text-amber-400 bg-amber-500/15'
-                              : 'text-[#64748B] hover:text-amber-300 bg-white/[0.03]'
+                              ? 'text-sky-400 bg-sky-500/15'
+                              : 'text-[#64748B] hover:text-sky-300 bg-white/[0.03]'
                           }`}
                         >
                           <Star className="w-3.5 h-3.5" />
@@ -1866,7 +1866,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <section className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
                   ACTIVE NICHE &amp; VIDEORADAR CALIBRATION
                 </div>
                 <h3 className="text-base font-semibold text-[#F8FAFC] mt-0.5">
@@ -1883,7 +1883,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-cyan-500/12 border border-cyan-400/35 hover:border-cyan-400 text-xs font-medium text-cyan-200 cursor-pointer disabled:opacity-50"
                   >
                     {reanalyzing ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
                     ) : (
                       <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
                     )}
@@ -1895,18 +1895,18 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     type="button"
                     data-testid="profile-rerun-brand-autodetect-btn"
                     onClick={onRerunBrandAutoDetect}
-                    className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/12 border border-amber-400/35 hover:border-amber-400 text-xs font-medium text-amber-200 cursor-pointer"
+                    className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/12 border border-sky-400/35 hover:border-sky-400 text-xs font-medium text-sky-200 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-violet-400" />
                     <span>Auto-Detect Brand</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onRecalibrateProfile}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-amber-400/40 text-xs font-medium text-[#CBD5E1] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-sky-400/40 text-xs font-medium text-[#CBD5E1] cursor-pointer"
                 >
-                  <Compass className="w-3.5 h-3.5 text-amber-400" />
+                  <Compass className="w-3.5 h-3.5 text-sky-400" />
                   <span>Recalibrate</span>
                 </button>
               </div>
@@ -1951,7 +1951,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               >
                 <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.06]">
                   <div className="flex items-center gap-2.5">
-                    <Brain className="w-4 h-4 text-[#D6A662] shrink-0" />
+                    <Brain className="w-4 h-4 text-[#8b5cf6] shrink-0" />
                     <div>
                       <h2 className="text-sm font-semibold text-[#F8FAFC]">
                         Learned Dislikes &amp; Preferences
@@ -1986,7 +1986,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             <span
                               key={fmt}
                               data-testid={`dna-disliked-format-chip-${fmt}`}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/12 border border-amber-400/30 text-xs text-amber-200"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/12 border border-sky-400/30 text-xs text-sky-200"
                             >
                               <span>{label}</span>
                               <button
@@ -2094,7 +2094,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           {/* Voice DNA & Creator Memory */}
           <section className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 md:p-6">
             <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-white/[0.06]">
-              <Mic className="w-4 h-4 text-amber-400" />
+              <Mic className="w-4 h-4 text-sky-400" />
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
                 Voice DNA &amp; Creator Memory
               </h2>
@@ -2119,8 +2119,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 space-y-6"
         >
           <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
-            <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
-              <Camera className="w-4 h-4 text-amber-400" />
+            <div className="w-8 h-8 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
+              <Camera className="w-4 h-4 text-sky-400" />
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
@@ -2186,7 +2186,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onClick={() => updatePersonalization('gearFormat', { lightingStyle: preset })}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                     gear.lightingStyle === preset
-                      ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                      ? 'bg-sky-500 text-[#090B0E] font-semibold'
                       : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                   }`}
                 >
@@ -2204,7 +2204,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 }
               }}
               placeholder="Or describe your custom lighting setup..."
-              className="w-full sm:max-w-md rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+              className="w-full sm:max-w-md rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
             />
           </div>
 
@@ -2249,7 +2249,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }
                     className={`flex-1 py-2 px-3 rounded-2xl text-xs font-mono font-semibold cursor-pointer transition-all ${
                       gear.defaultAudioFormat === fmt
-                        ? 'bg-amber-500 text-[#090B0E]'
+                        ? 'bg-sky-500 text-[#090B0E]'
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
@@ -2307,7 +2307,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }
                     className={`text-left rounded-2xl p-3 border transition-all cursor-pointer ${
                       gear.primaryFormat === fmt.id
-                        ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                        ? 'bg-sky-500/15 border-sky-400/50 text-sky-200'
                         : 'bg-[#07090D] border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2]'
                     }`}
                   >
@@ -2334,7 +2334,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }
                     className={`py-2.5 rounded-2xl text-xs font-mono font-semibold cursor-pointer transition-all ${
                       gear.defaultRuntimeSec === sec
-                        ? 'bg-amber-500 text-[#090B0E]'
+                        ? 'bg-sky-500 text-[#090B0E]'
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
@@ -2490,7 +2490,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       }
                       className={`flex-1 py-2 rounded-xl text-xs font-mono font-semibold cursor-pointer ${
                         visualKit.defaultSlideCount === count
-                          ? 'bg-amber-500 text-[#090B0E]'
+                          ? 'bg-sky-500 text-[#090B0E]'
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
                       }`}
                     >
@@ -2514,7 +2514,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       }
                       className={`flex-1 py-2 rounded-xl text-[11px] capitalize font-medium cursor-pointer ${
                         visualKit.scrimIntensity === scrim
-                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          ? 'bg-sky-500 text-[#090B0E] font-semibold'
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
                       }`}
                     >
@@ -2583,8 +2583,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 space-y-6"
         >
           <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
-            <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
-              <Calendar className="w-4 h-4 text-amber-400" />
+            <div className="w-8 h-8 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
+              <Calendar className="w-4 h-4 text-sky-400" />
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
@@ -2603,7 +2603,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 Active Publishing Channels (Min 1)
               </span>
               {platformGuardNote && (
-                <span className="text-xs text-amber-300">{platformGuardNote}</span>
+                <span className="text-xs text-sky-300">{platformGuardNote}</span>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -2617,7 +2617,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     onClick={() => handleTogglePlatform(plat.id)}
                     className={`px-4 py-2 rounded-full text-xs font-medium transition-none cursor-pointer ${
                       selected
-                        ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                        ? 'bg-sky-500 text-[#090B0E] font-semibold'
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
@@ -2706,7 +2706,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 >
                   −
                 </button>
-                <span className="flex-1 text-center font-mono text-sm font-semibold text-amber-300">
+                <span className="flex-1 text-center font-mono text-sm font-semibold text-sky-300">
                   {channels.weeklyPostingGoal} posts / wk
                 </span>
                 <button
@@ -2736,7 +2736,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     defaultPostingTime: e.target.value,
                   })
                 }
-                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 font-mono text-sm text-[#F8FAFC] focus:border-amber-400/60 focus:outline-none"
+                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 font-mono text-sm text-[#F8FAFC] focus:border-sky-400/60 focus:outline-none"
               />
             </label>
 
@@ -2755,7 +2755,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       onClick={() => handleToggleFilmingDay(day)}
                       className={`py-1.5 px-1 rounded-xl text-[11px] font-mono text-center cursor-pointer transition-colors ${
                         selected
-                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          ? 'bg-sky-500 text-[#090B0E] font-semibold'
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:border-white/[0.18]'
                       }`}
                     >
@@ -2777,7 +2777,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {([
-                { key: 'attract', label: 'Attract (Reach)', color: 'text-amber-300' },
+                { key: 'attract', label: 'Attract (Reach)', color: 'text-sky-300' },
                 { key: 'nurture', label: 'Nurture (Depth)', color: 'text-cyan-300' },
                 { key: 'positioning', label: 'Positioning (Offer)', color: 'text-emerald-300' },
               ] as const).map((item) => (
@@ -2914,7 +2914,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         onClick={() => handleToggleDmFormat(fmt.id)}
                         className={`py-2.5 px-3 rounded-2xl text-xs font-medium text-left cursor-pointer transition-none ${
                           active
-                            ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200'
+                            ? 'bg-sky-500/20 border border-sky-400/50 text-sky-200'
                             : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
                         }`}
                       >
@@ -2946,7 +2946,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       }
                       className={`py-2 px-3 rounded-2xl text-xs font-medium cursor-pointer ${
                         aiWs.coachingStyle === opt.id
-                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          ? 'bg-sky-500 text-[#090B0E] font-semibold'
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
                       }`}
                     >
@@ -3020,8 +3020,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               <div className="rounded-2xl bg-[#07090D] border border-white/[0.08] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-center shrink-0">
-                      <Brain className="w-3.5 h-3.5 text-amber-400" />
+                    <div className="w-7 h-7 rounded-xl bg-sky-500/10 border border-sky-400/25 flex items-center justify-center shrink-0">
+                      <Brain className="w-3.5 h-3.5 text-violet-400" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -3088,15 +3088,15 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       className="p-1.5 rounded-xl bg-[#11161F] border border-white/[0.08] text-[#94A3B8] hover:text-white hover:border-white/20 disabled:opacity-40 cursor-pointer transition-colors"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 ${isLoadingPlaybook ? 'animate-spin text-amber-400' : ''}`}
+                        className={`w-3.5 h-3.5 ${isLoadingPlaybook ? 'animate-spin text-sky-400' : ''}`}
                       />
                     </button>
                   </div>
                 </div>
 
                 {learnedPlaybookStatus === 'learning' && (
-                  <div className="flex items-center gap-2.5 rounded-xl bg-[#0D1117] border border-amber-500/20 px-3 py-2 text-xs text-amber-200">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400 shrink-0" />
+                  <div className="flex items-center gap-2.5 rounded-xl bg-[#0D1117] border border-sky-500/20 px-3 py-2 text-xs text-sky-200">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400 shrink-0" />
                     <span>
                       Learning your niche patterns in the background (
                       {learnedActiveJob?.completedVideos ?? 0} /{' '}
@@ -3135,7 +3135,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0D1117] border border-white/[0.08] text-[11px] text-[#CBD5E1]"
                         >
                           <span className="font-medium text-[#F8FAFC]">{pillar.niche}</span>
-                          <span className="font-mono text-[10px] text-amber-300">
+                          <span className="font-mono text-[10px] text-sky-300">
                             {pillar.videoCount}v
                           </span>
                         </span>
@@ -3163,7 +3163,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             onClick={() => setActivePlaybookTab(tab.id)}
                             className={`px-3 py-1 rounded-xl text-[11px] font-medium border cursor-pointer transition-colors ${
                               activePlaybookTab === tab.id
-                                ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                                ? 'bg-sky-500/15 border-sky-400/40 text-sky-200'
                                 : 'bg-[#0D1117] border-white/[0.08] text-[#94A3B8] hover:text-white'
                             }`}
                           >
@@ -3185,7 +3185,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#F8FAFC]">
                                   <span>{fmt.format_subtype}</span>
                                   {fmt.share_label && (
-                                    <span className="text-[11px] font-mono text-amber-400">
+                                    <span className="text-[11px] font-mono text-sky-400">
                                       {fmt.share_label}
                                     </span>
                                   )}
@@ -3216,7 +3216,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                   key={`${hk.hook_type}-${idx}`}
                                   className="rounded-xl bg-[#0D1117] border border-white/[0.06] p-3 space-y-1"
                                 >
-                                  <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                                  <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
                                     {hk.hook_type}
                                   </div>
                                   <p className="text-xs text-[#F8FAFC]">{hk.spoken_template}</p>
@@ -3336,7 +3336,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#07090D] border border-white/[0.08] px-3.5 py-2">
                 <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-                  <Globe className="w-3.5 h-3.5 text-amber-400" />
+                  <Globe className="w-3.5 h-3.5 text-sky-400" />
                   <span>Workspace UI Language</span>
                   <span className="text-[10px] text-[#64748B]">(menus only)</span>
                 </div>
@@ -3348,7 +3348,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       onClick={() => setLanguage(langOpt.code)}
                       className={`px-3 py-1 text-[11px] font-mono rounded-full cursor-pointer transition-colors ${
                         language === langOpt.code
-                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          ? 'bg-sky-500 text-[#090B0E] font-semibold'
                           : 'text-[#94A3B8] hover:text-white'
                       }`}
                     >
@@ -3398,9 +3398,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   type="button"
                   data-testid="dna-admin-system-status-btn"
                   onClick={onOpenSystemStatus}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.1] hover:border-amber-400/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.1] hover:border-sky-400/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
                 >
-                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <Shield className="w-3.5 h-3.5 text-sky-400" />
                   <Activity className="w-3.5 h-3.5 text-cyan-400" />
                   <span>System Status (Admin)</span>
                 </button>
@@ -3421,7 +3421,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     type="button"
                     disabled={isSigningIn}
                     onClick={() => void onSignIn()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 text-[#090B0E] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sky-500 text-[#090B0E] text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>{isSigningIn ? 'Signing in...' : 'Sign In with Google'}</span>

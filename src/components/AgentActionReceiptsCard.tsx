@@ -20,7 +20,7 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
     >
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#222B35]/80">
         <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-          <Sparkles className="w-3 h-3 text-[#E89D3C]" />
+          <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
           <span>ACTIONS COMPLETED</span>
         </span>
         <span className="font-mono text-[10px] tabular-nums text-[#38B27A]">
@@ -65,7 +65,7 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
                   data-testid={`agent-receipt-open-btn-${index}`}
                   onClick={() => onOpenReceipt(receipt)}
                   aria-label={`Open ${receipt.label}`}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#E89D3C] hover:text-[#E89D3C] font-mono text-[10px] font-medium text-[#F3F5F7] transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#8b5cf6] hover:text-[#8b5cf6] font-mono text-[10px] font-medium text-[#F3F5F7] transition-colors shrink-0 cursor-pointer"
                 >
                   <span>Open</span>
                   <ArrowUpRight className="w-3 h-3" />
@@ -96,10 +96,10 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
                           searchQuery: undefined,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 max-w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#E89D3C] px-2 py-1 text-left transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 max-w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#8b5cf6] px-2 py-1 text-left transition-colors cursor-pointer"
                       title={found.title}
                     >
-                      <span className="font-mono text-[10px] text-[#E89D3C] shrink-0">
+                      <span className="font-mono text-[10px] text-[#8b5cf6] shrink-0">
                         {viewsLabel}
                       </span>
                       <span className="font-body text-[11px] text-[#F3F5F7] truncate max-w-[140px]">

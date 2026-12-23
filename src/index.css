@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-obsidian-slate: #0B0E11;
-  --color-dot-grid: #1A222B;
-  --color-elevated-charcoal: #13181E;
-  --color-hairline-border: #222B35;
-  --color-petrol-teal-deep: #123138;
-  --color-petrol-teal: #1D4D57;
-  --color-tungsten-amber: #E89D3C;
-  --color-on-tungsten-amber: #0B0E11;
-  --color-sage-emerald: #38B27A;
-  --color-rec-crimson: #E04F4F;
-  --color-text-primary: #F3F5F7;
-  --color-text-secondary: #8D99A6;
+  --color-obsidian-slate: #08090a;
+  --color-dot-grid: #191a1f;
+  --color-elevated-charcoal: #111215;
+  --color-hairline-border: rgba(255, 255, 255, 0.09);
+  --color-petrol-teal-deep: #111215;
+  --color-petrol-teal: #191a1f;
+  --color-tungsten-amber: #38bdf8;
+  --color-on-tungsten-amber: #08090a;
+  --color-sage-emerald: #22c55e;
+  --color-rec-crimson: #fb7185;
+  --color-text-primary: #f7f8f8;
+  --color-text-secondary: #8a8f98;
 
   --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
   --font-label: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
@@ -28,15 +28,19 @@
   --ym-surface-1: #111215;
   --ym-surface-2: #191a1f;
   --ym-border: rgba(255, 255, 255, 0.09);
-  --ym-border-strong: rgba(255, 255, 255, 0.16);
+  --ym-border-strong: rgba(255, 255, 255, 0.18);
   --ym-text-primary: #f7f8f8;
   --ym-text-secondary: #d0d6e0;
   --ym-text-muted: #8a8f98;
   --ym-cta-bg: #ffffff;
   --ym-cta-ink: #08090a;
-  --ym-accent: #7c3aed;
+  --ym-accent: #8b5cf6;
+  --ym-sky: #38bdf8;
+  --ym-violet: #8b5cf6;
+  --ym-emerald: #22c55e;
+  --ym-rose: #fb7185;
   --ym-signal-positive: #22c55e;
-  --ym-signal-danger: #ef4444;
+  --ym-signal-danger: #fb7185;
 
   --ytm-z-canvas-nodes: 10;
   --ytm-z-canvas-hud: 20;
@@ -59,11 +63,7 @@
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: radial-gradient(
-    60% 30% at 50% -8%,
-    rgba(124, 58, 237, 0.05) 0%,
-    rgba(8, 9, 10, 0) 70%
-  );
+  background: transparent;
 }
 
 @keyframes ytmShimmerSweep {
@@ -452,21 +452,21 @@
 
 /* Luxury Monochrome Visual AI Board Scoped Dual Theme (Dark Studio <-> Light Whiteboard) */
 [data-board-theme="dark"] {
-  --ab-canvas-bg: #0B0C0E;
-  --ab-sidebar-bg: #0E1013;
-  --ab-surface: #121417;
-  --ab-surface-elevated: #171A1F;
-  --ab-surface-subtle: #0D0F12;
-  --ab-border: rgba(255, 255, 255, 0.08);
+  --ab-canvas-bg: #08090a;
+  --ab-sidebar-bg: #0c0d10;
+  --ab-surface: #111215;
+  --ab-surface-elevated: #191a1f;
+  --ab-surface-subtle: #0d0e11;
+  --ab-border: rgba(255, 255, 255, 0.09);
   --ab-group-bg: rgba(255, 255, 255, 0.025);
   --ab-group-border: rgba(255, 255, 255, 0.10);
   --ab-card-border: rgba(255, 255, 255, 0.09);
   --ab-wire-default: rgba(255, 255, 255, 0.18);
-  --ab-text: #F4F4F5;
-  --ab-muted: #8E95A0;
-  --ab-accent: #D6A662;
-  --ab-accent-soft: rgba(214, 166, 98, 0.14);
-  --ab-grid-dot: rgba(255, 255, 255, 0.09);
+  --ab-text: #f7f8f8;
+  --ab-muted: #8a8f98;
+  --ab-accent: #38bdf8;
+  --ab-accent-soft: rgba(56, 189, 248, 0.12);
+  --ab-grid-dot: rgba(255, 255, 255, 0.08);
   color-scheme: dark;
 }
 
@@ -483,8 +483,8 @@
   --ab-wire-default: rgba(100, 116, 139, 0.28);
   --ab-text: #0F172A;
   --ab-muted: #64748B;
-  --ab-accent: #B45309;
-  --ab-accent-soft: rgba(180, 83, 9, 0.10);
+  --ab-accent: #0284c7;
+  --ab-accent-soft: rgba(2, 132, 199, 0.10);
   --ab-grid-dot: rgba(100, 116, 139, 0.22);
   color-scheme: light;
 }
@@ -590,12 +590,10 @@
   z-index: 10;
   transform: translate3d(0, -4px, 0) scale(1.018);
   border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.78);
 }
 
 .weekly-day-col-card--today:hover {
-  border-color: rgba(124, 58, 237, 0.55);
-  box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.82);
+  border-color: rgba(56, 189, 248, 0.45);
 }
 
 @keyframes filmingCountdownPop {

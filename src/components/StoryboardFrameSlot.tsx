@@ -154,7 +154,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
         >
           <ImageIcon className="w-3.5 h-3.5 text-[#7DE3ED]" aria-hidden="true" />
           <span className="text-[10px] font-medium text-[#CBD5E1] leading-tight">+ Frame</span>
-          <span className="font-mono text-[9.5px] tabular-nums text-[#F5B153]">{creditCost} cr</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-[#7dd3fc]">{creditCost} cr</span>
         </button>
         {error && (
           <span
@@ -209,7 +209,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
           compact ? 'min-h-[44px] md:min-h-[24px] py-1 md:py-0.5' : 'min-h-[44px] md:min-h-[26px] py-1 md:py-0.5'
         } ${
           stylePreset === 'director_sketch'
-            ? 'bg-[#F28C28]/18 text-[#FDE68A] border border-[#F28C28]/45'
+            ? 'bg-[#38bdf8]/18 text-[#7dd3fc] border border-[#38bdf8]/45'
             : 'text-[#8CA0AB] hover:text-[#E2EBEE] border border-transparent'
         }`}
       >
@@ -265,7 +265,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
           className="flex items-center gap-3 min-w-0"
         >
           <div className="relative w-[84px] sm:w-[92px] aspect-[9/16] shrink-0 rounded-lg border border-[#2BB3C0]/40 bg-[#090F13] overflow-hidden flex flex-col items-center justify-center gap-1.5">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#2BB3C0]/12 via-white/[0.06] to-[#F28C28]/10 animate-pulse" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#2BB3C0]/12 via-white/[0.06] to-[#38bdf8]/10 animate-pulse" />
             <Sparkles className="w-4 h-4 text-[#7DE3ED] animate-pulse relative z-10" aria-hidden="true" />
             <span className="font-mono text-[9.5px] text-[#7DE3ED] relative z-10">9:16</span>
           </div>
@@ -323,7 +323,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5 text-[#7DE3ED] shrink-0" aria-hidden="true" />
                 <span>Regenerate</span>
-                <span className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-[#090F13]/85 text-[#F5B153] border border-[#F28C28]/30 whitespace-nowrap shrink-0">
+                <span className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-[#090F13]/85 text-[#7dd3fc] border border-[#38bdf8]/30 whitespace-nowrap shrink-0">
                   {creditCost} cr
                 </span>
               </button>
@@ -371,7 +371,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
             <span>Generate Frame</span>
             <span
               data-testid={`storyboard-generate-credit-badge-${beatIndex}`}
-              className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-[#090F13]/90 text-[#F5B153] border border-[#F28C28]/35 whitespace-nowrap shrink-0"
+              className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-[#090F13]/90 text-[#7dd3fc] border border-[#38bdf8]/35 whitespace-nowrap shrink-0"
             >
               {creditCost} cr
             </span>

@@ -14,8 +14,8 @@ export type WorkspaceSection =
   | 'pipeline'
   | 'dna';
 
-export type DiscoverSubTab = 'videoradar' | 'sounds' | 'tracked';
-export type VaultSubTab = 'saved-reels' | 'blueprints' | 'saved-sounds' | 'quick-notes';
+export type DiscoverSubTab = 'videoradar' | 'tracked' | 'saved' | 'sounds';
+export type VaultSubTab = 'projects' | 'blueprints' | 'saved-sounds' | 'quick-notes' | 'saved-reels';
 export type DmInboxSubTab = 'inbox';
 export type VideoAnalyzerSubTab = 'analyzer';
 export type StudioSubTab = 'ai-agent' | 'scripts' | 'visual-studio' | 'carousels';
@@ -54,7 +54,7 @@ export interface WorkspaceSubTabMap {
 
 export const DEFAULT_SUB_TABS: WorkspaceSubTabMap = {
   discover: 'videoradar',
-  vault: 'saved-reels',
+  vault: 'projects',
   'dm-inbox': 'inbox',
   'video-analyzer': 'analyzer',
   studio: 'scripts',
@@ -76,20 +76,21 @@ export const SECTION_SUB_TABS: {
   dna: SubTabDescriptor<DnaSubTab>[];
 } = {
   discover: [
-    { id: 'videoradar', label: 'VideoRadar' },
-    { id: 'sounds', label: 'Sounds Library' },
-    { id: 'tracked', label: 'Tracked Channels' },
+    { id: 'videoradar', label: 'Feed' },
+    { id: 'tracked', label: 'Tracked' },
+    { id: 'saved', label: 'Saved' },
+    { id: 'sounds', label: 'Sounds' },
   ],
   vault: [
-    { id: 'saved-reels', label: 'Saved Reels' },
-    { id: 'blueprints', label: 'Blueprints' },
+    { id: 'projects', label: 'Projects' },
+    { id: 'blueprints', label: 'Blueprints / Hooks' },
     { id: 'saved-sounds', label: 'Saved Sounds' },
     { id: 'quick-notes', label: 'Quick Notes' },
   ],
   'dm-inbox': [],
   'video-analyzer': [],
   studio: [
-    { id: 'scripts', label: 'Script Studio' },
+    { id: 'scripts', label: 'Projects' },
     { id: 'ai-agent', label: 'Strategy Board' },
     { id: 'visual-studio', label: 'Visual Studio' },
     { id: 'carousels', label: 'Carousels' },
@@ -145,10 +146,10 @@ export function getDesktopSubTabsForView({
   advancedMode = true,
 }: DesktopSubTabContext): SubTabDescriptor[] {
   if (activeSection === 'discover') {
-    if (activeSubTabs.discover === 'tracked') {
+    if (activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
       return [];
     }
-    return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'tracked');
+    return SECTION_SUB_TABS.discover;
   }
 
   if (activeSection === 'vault') {
@@ -204,10 +205,10 @@ export function getMobileSubTabsForSection(
   }
   if (!advancedMode) {
     if (section === 'discover') {
-      return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'tracked');
+      return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'sounds');
     }
     if (section === 'studio') {
-      // Single focused Script Studio in Core Loop — omit redundant 1-item sub-tab bar to preserve mobile viewport
+      // Single focused Projects launchpad/workspace in Core Loop — omit redundant 1-item sub-tab bar to preserve mobile viewport
       return [];
     }
   }
@@ -289,6 +290,7 @@ export function isValidSubTabForSection(
   if (section === 'dm-inbox') return tab === 'inbox';
   if (section === 'video-analyzer') return tab === 'analyzer';
   if (section === 'video-editor') return tab === 'editor';
+  if (section === 'vault' && tab === 'saved-reels') return true;
   return SECTION_SUB_TABS[section].some((item) => item.id === tab);
 }
 
@@ -777,12 +779,11 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'tracked',
     label: 'Tracked Channels',
-    description: 'Follow favorite creators for ideas',
+    description: 'Automatic competitor breakouts & X-ray audits',
     icon: 'users',
     group: 'discover',
     surfaceKey: 'tracked',
     discoverTrackedMode: 'creators',
-    advancedOnly: true,
     keywords: ['tracked', 'creators', 'competitors', 'watchlist'],
   },
 
@@ -791,13 +792,13 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'studio',
     section: 'studio',
     subTab: 'scripts',
-    label: 'Script Studio',
-    description: 'Write scripts and film easily',
+    label: 'Projects',
+    description: 'Scripts, dialogues, shot lists & storyboards',
     icon: 'file-text',
     group: 'create',
     surfaceKey: 'studio',
     studioScriptsMode: 'scripts',
-    keywords: ['script', 'write', 'teleprompter', 'beats', 'editor'],
+    keywords: ['project', 'projects', 'script', 'write', 'teleprompter', 'beats', 'editor'],
   },
   {
     id: 'video-editor',
@@ -1075,8 +1076,8 @@ const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
     subtitle: 'Capture ideas, photos, and reminders before they slip away.',
   },
   studio: {
-    title: 'Script Studio',
-    subtitle: 'Write your script beat-by-beat, then shoot with the built-in teleprompter.',
+    title: 'Projects',
+    subtitle: 'Create and edit scripts, dialogues, shot lists, and storyboards in one workspace.',
   },
   'video-editor': {
     title: 'Video Editor',

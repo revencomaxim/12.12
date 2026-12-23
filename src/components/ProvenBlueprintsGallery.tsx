@@ -19,9 +19,9 @@ export interface ProvenBlueprintsGalleryProps {
 
 const BEAT_SEGMENT_COLORS: Record<BlueprintBeatRoleColor, { bar: string; dot: string; text: string }> = {
   amber: {
-    bar: 'bg-[#E89D3C]/90 hover:bg-[#F5B04C]',
-    dot: 'bg-[#E89D3C]',
-    text: 'text-[#F6C87E]',
+    bar: 'bg-[#38bdf8]/90 hover:bg-[#38bdf8]',
+    dot: 'bg-[#38bdf8]',
+    text: 'text-[#7dd3fc]',
   },
   sky: {
     bar: 'bg-[#38BDF8]/85 hover:bg-[#56CCFC]',
@@ -80,7 +80,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
       <div className="rounded-xl bg-[#10141A] border border-white/[0.08] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#E89D3C]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Interactive Script Craft Lab · 10 Proven Architectures</span>
             </div>
@@ -121,7 +121,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search hooks, tension, formats..."
                 aria-label="Search proven script blueprints"
-                className="w-full min-h-[44px] md:min-h-[38px] pl-9 pr-9 py-2 rounded-lg bg-[#0B0E11] border border-white/[0.10] text-base md:text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#E89D3C]"
+                className="w-full min-h-[44px] md:min-h-[38px] pl-9 pr-9 py-2 rounded-lg bg-[#0B0E11] border border-white/[0.10] text-base md:text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#38bdf8]"
               />
               {searchQuery && (
                 <button
@@ -152,7 +152,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                     onClick={() => setGoalFilter(goal)}
                     className={`min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
                       active
-                        ? 'bg-[#E89D3C] text-[#0B0E11] border-[#E89D3C]'
+                        ? 'bg-[#38bdf8] text-[#0B0E11] border-[#38bdf8]'
                         : 'bg-[#0B0E11] text-[#CBD5E1] border-white/[0.08] hover:border-white/[0.2] hover:text-white'
                     }`}
                   >
@@ -181,7 +181,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                     onClick={() => setFormatFilter(fmt)}
                     className={`min-h-[44px] md:min-h-[30px] px-3 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
                       active
-                        ? 'bg-[#1F2937] text-[#FDE68A] border-[#E89D3C]/60'
+                        ? 'bg-[#1F2937] text-[#7dd3fc] border-[#38bdf8]/60'
                         : 'bg-transparent text-[#94A3B8] border-white/[0.08] hover:border-white/[0.18] hover:text-[#E2E8F0]'
                     }`}
                   >
@@ -218,7 +218,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                 setFormatFilter('All Formats');
                 setSearchQuery('');
               }}
-              className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-4 py-2 rounded-lg text-xs font-semibold bg-[#E89D3C] text-[#0B0E11] hover:bg-[#F5AE4D] cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-4 py-2 rounded-lg text-xs font-semibold bg-[#38bdf8] text-[#0B0E11] hover:bg-[#38bdf8] cursor-pointer"
             >
               Reset Filters
             </button>
@@ -237,13 +237,13 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
               <article
                 key={bp.id}
                 data-testid={`blueprint-card-${bp.id}`}
-                className="group rounded-xl bg-[#10141A] border border-white/[0.08] hover:border-[#E89D3C]/45 transition-colors p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0"
+                className="group rounded-xl bg-[#10141A] border border-white/[0.08] hover:border-[#38bdf8]/45 transition-colors p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0"
               >
                 <div className="space-y-3 min-w-0">
                   {/* Card Top Meta Row (quiet · separated metadata per design system) */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                     <div className="flex flex-wrap items-center gap-1.5 text-[#94A3B8] min-w-0">
-                      <span className="text-[#E89D3C] font-semibold">
+                      <span className="text-[#38bdf8] font-semibold">
                         #{String(bp.order).padStart(2, '0')}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -264,7 +264,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
 
                   {/* Title & Subtitle */}
                   <div className="space-y-1">
-                    <h3 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] leading-snug group-hover:text-[#FDE68A] transition-colors">
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] leading-snug group-hover:text-[#7dd3fc] transition-colors">
                       {bp.name}
                     </h3>
                     <p className="text-xs sm:text-[13px] text-[#94A3B8] leading-relaxed">
@@ -338,7 +338,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                     type="button"
                     data-testid={`inspect-blueprint-btn-${bp.id}`}
                     onClick={() => onSelectBlueprint(bp)}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 py-2 rounded-lg text-xs font-semibold bg-[#18202A] hover:bg-[#E89D3C] text-[#FDE68A] hover:text-[#0B0E11] border border-[#E89D3C]/35 hover:border-[#E89D3C] transition-colors cursor-pointer shrink-0"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 py-2 rounded-lg text-xs font-semibold bg-[#18202A] hover:bg-[#ffffff] text-[#7dd3fc] hover:text-[#0B0E11] border border-[#38bdf8]/35 hover:border-[#38bdf8] transition-colors cursor-pointer shrink-0"
                   >
                     <span>Inspect &amp; Adapt</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

@@ -93,8 +93,8 @@ function getKeyBadgeStyle(status: MaskedScrapeCreatorsKeyMetrics['status']): {
   }
   if (status === 'rate_limited') {
     return {
-      container: 'bg-amber-500/12 border-amber-400/35 text-amber-300',
-      dot: 'bg-amber-400',
+      container: 'bg-[#f43f5e]/12 border-[#f43f5e]/30 text-[#fb7185]',
+      dot: 'bg-[#fb7185]',
       label: 'Cooling Down',
     };
   }
@@ -292,8 +292,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
     status === 'healthy'
       ? 'bg-[#22c55e]/12 border-[#22c55e]/35 text-[#22c55e]'
       : status === 'degraded' || status === 'auth-required'
-        ? 'bg-amber-500/12 border-amber-400/35 text-amber-300'
-        : 'bg-[#ef4444]/12 border-[#ef4444]/40 text-[#fecaca]';
+        ? 'bg-[#38bdf8]/12 border-[#38bdf8]/30 text-[#38bdf8]'
+        : 'bg-[#f43f5e]/12 border-[#f43f5e]/35 text-[#fb7185]';
 
   return (
     <main
@@ -326,8 +326,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                 status === 'healthy'
                   ? 'bg-[#22c55e]'
                   : status === 'degraded'
-                    ? 'bg-amber-400'
-                    : 'bg-[#ef4444]'
+                    ? 'bg-[#38bdf8]'
+                    : 'bg-[#fb7185]'
               }`}
             />
             {badgeLabel}
@@ -513,7 +513,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       })}
                     </div>
                   ) : (
-                    <div className="text-[11px] font-mono text-[#E89D3C]/90">
+                    <div className="text-[11px] font-mono text-[#38bdf8]">
                       Add SCRAPECREATORS_API_KEY_1, _2, etc. in Doppler then click Sync Keys.
                     </div>
                   )}
@@ -572,8 +572,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                           title={`${item.varName} (${item.maskedKey})\nReason: ${item.reason}\nDoppler: ${item.dopplerNote || (item.dopplerDeleted ? 'Deleted' : 'Not deleted')}`}
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border ${
                             item.dopplerDeleted
-                              ? 'bg-[#1A1D24] border-white/[0.08] text-[#9AA6B2]'
-                              : 'bg-[#261D12] border-[#E89D3C]/35 text-[#E89D3C]'
+                              ? 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98]'
+                              : 'bg-[#f43f5e]/12 border-[#f43f5e]/30 text-[#fb7185]'
                           }`}
                         >
                           <span>{formatCompactKeyLabel(item.varName)}</span>
@@ -588,7 +588,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                   {pool.dopplerWriteWarning && (
                     <div
                       data-testid="scrapecreators-doppler-write-warning"
-                      className="text-[11px] font-mono px-2.5 py-1.5 rounded-[6px] border bg-[#261D12] border-[#E89D3C]/45 text-[#E89D3C]"
+                      className="text-[11px] font-mono px-2.5 py-1.5 rounded-[6px] border bg-[#f43f5e]/12 border-[#f43f5e]/30 text-[#fb7185]"
                     >
                       {pool.dopplerWriteWarning}
                     </div>
@@ -601,7 +601,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                         syncNotice.tone === 'success'
                           ? 'bg-[#10262B] border-[#1D4D57] text-[#38B27A]'
                           : syncNotice.tone === 'warn'
-                            ? 'bg-[#261D12] border-[#E89D3C]/45 text-[#E89D3C]'
+                            ? 'bg-[#38bdf8]/12 border-[#38bdf8]/30 text-[#38bdf8]'
                             : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#F8B4B4]'
                       }`}
                     >

@@ -26,7 +26,7 @@ interface AiBoardBrandsViewProps {
   onSelectCopilotContext?: (ctx: CopilotSelectedContext) => void;
 }
 
-const BRAND_COLORS = ['#F28C28', '#2BB3C0', '#6366F1', '#10B981', '#EC4899', '#EAB308'];
+const BRAND_COLORS = ['#38bdf8', '#2BB3C0', '#6366F1', '#10B981', '#EC4899', '#38bdf8'];
 
 export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
   brands,
@@ -461,7 +461,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                   <div className="min-w-0">
                     <div className="text-xs font-semibold flex items-center gap-1.5">
                       <span>{b.name}</span>
-                      {b.isDefault && <Star className="w-3 h-3 fill-amber-400 text-amber-400" />}
+                      {b.isDefault && <Star className="w-3 h-3 fill-sky-400 text-sky-400" />}
                     </div>
                     <div className="text-[11px] font-mono text-[var(--ab-muted)]">{b.handle}</div>
                   </div>
@@ -474,10 +474,10 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
             <button
               type="button"
               onClick={handleSetDefaultBrand}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-semibold hover:border-amber-400 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-semibold hover:border-sky-400 cursor-pointer"
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
-              <Check className="w-3.5 h-3.5 text-amber-400" />
+              <Check className="w-3.5 h-3.5 text-sky-400" />
               {selectedBrand.isDefault ? 'Default Brand' : 'Set as Default'}
             </button>
             <button
@@ -635,7 +635,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               {/* Dual Continuous Personality Sliders */}
               <div className="rounded-xl border border-[var(--ab-border)] p-3.5 space-y-3 bg-[var(--ab-surface-subtle)]">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
                   Tone Personality Sliders
                 </div>
                 <div>
@@ -653,7 +653,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                     max={100}
                     value={chillHype}
                     onChange={(e) => updateField({ toneChillHype: Number(e.target.value) })}
-                    className="w-full accent-[#F28C28] cursor-pointer"
+                    className="w-full accent-[#38bdf8] cursor-pointer"
                   />
                 </div>
                 <div>

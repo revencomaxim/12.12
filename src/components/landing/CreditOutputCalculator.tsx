@@ -31,7 +31,7 @@ export const CreditOutputCalculator: React.FC<CreditOutputCalculatorProps> = ({
     >
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#F59E0B]">
+          <div className="font-['Barlow_Condensed',sans-serif] text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
             WHAT YOUR CREDITS ACTUALLY BUY
           </div>
           <p className="mt-0.5 text-xs sm:text-sm text-zinc-300">
@@ -56,7 +56,7 @@ export const CreditOutputCalculator: React.FC<CreditOutputCalculatorProps> = ({
                 onClick={() => setSelectedPresetId(preset.id)}
                 className={`min-h-[44px] rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   active
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#FDE68A]'
+                    ? 'border-[#38bdf8] bg-[#38bdf8]/15 text-[#7dd3fc]'
                     : 'border-white/[0.08] bg-[#161B23] text-zinc-300 hover:border-white/20 hover:text-white'
                 }`}
               >
@@ -100,7 +100,7 @@ export const CreditOutputCalculator: React.FC<CreditOutputCalculatorProps> = ({
             type="button"
             data-testid="credit-calculator-cta"
             onClick={() => onSelectRecommendedPlan(recommendation.recommendedTier)}
-            className="w-full md:w-auto min-h-[44px] rounded-lg bg-[#F59E0B] px-4 py-2 text-xs sm:text-sm font-bold text-[#090B0E] hover:bg-[#D97706] transition-colors whitespace-nowrap"
+            className="w-full md:w-auto min-h-[44px] rounded-lg bg-[#38bdf8] px-4 py-2 text-xs sm:text-sm font-bold text-[#090B0E] hover:bg-[#38bdf8] transition-colors whitespace-nowrap"
           >
             Start with {recommendation.planName}
           </button>

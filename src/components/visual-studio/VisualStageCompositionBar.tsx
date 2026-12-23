@@ -66,13 +66,13 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
               onClick={() => onApplyPreset(preset.id)}
               className={`min-h-[40px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 ${
                 isActive
-                  ? 'bg-[#1D2734] border-[#E89D3C]/65 text-[#F8FAFC]'
-                  : 'bg-[#090D12] border-white/[0.07] hover:border-white/[0.18] text-[#B8C7D6] hover:text-[#F8FAFC]'
+                  ? 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#f7f8f8]'
+                  : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'
               }`}
             >
               <LayoutGrid
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isActive ? 'text-[#E89D3C]' : 'text-[#64748B]'
+                  isActive ? 'text-[#38bdf8]' : 'text-[#8a8f98]'
                 }`}
               />
               <span className="text-xs font-medium truncate">{preset.label}</span>

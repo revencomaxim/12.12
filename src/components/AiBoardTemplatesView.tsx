@@ -109,7 +109,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
               <button
                 type="button"
                 onClick={onStartGuidedTour}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-400 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-400 text-xs font-semibold cursor-pointer"
               >
                 <Compass className="w-3.5 h-3.5" /> Try Guided Tour
               </button>
@@ -407,7 +407,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-[11px] font-mono text-amber-400 uppercase">
+                <div className="text-[11px] font-mono text-sky-400 uppercase">
                   {previewTemplate.category} · {previewTemplate.formatLabel}
                 </div>
                 <h3 className="text-base font-bold mt-0.5">{previewTemplate.title}</h3>

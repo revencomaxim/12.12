@@ -37,7 +37,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#8C9AA6] whitespace-nowrap shrink-0">
-            <Tag className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+            <Tag className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
             <span>Category Tag</span>
           </span>
           <div className="w-48 sm:w-56 min-w-0">
@@ -58,7 +58,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
               type="button"
               data-testid="vault-subnav-category-reset"
               onClick={() => onChangeCategoryFilter('All')}
-              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md bg-[#11161C] hover:bg-[#19212A] border border-white/[0.1] text-[11px] font-medium text-[#E89D3C] hover:text-[#F5B963] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md bg-[#11161C] hover:bg-[#19212A] border border-white/[0.1] text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <X className="w-3 h-3" aria-hidden="true" />
               <span>Clear</span>
@@ -86,7 +86,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
                 onClick={() => onSelectMode(item.id)}
                 className={`relative min-h-[44px] md:min-h-[38px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
-                    ? 'bg-amber-500/12 border-amber-500/35 text-amber-200 font-semibold'
+                    ? 'bg-sky-500/12 border-sky-500/35 text-sky-200 font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.15]'
                 }`}
               >
@@ -96,7 +96,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
                     layoutId="vault-blueprints-active-underline"
                     data-testid="vault-submode-active-underline"
                     transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    className="pointer-events-none absolute left-2.5 right-2.5 -bottom-[1px] h-[2px] rounded-full bg-[#E89D3C]"
+                    className="pointer-events-none absolute left-2.5 right-2.5 -bottom-[1px] h-[2px] rounded-full bg-[#38bdf8]"
                   />
                 )}
               </button>

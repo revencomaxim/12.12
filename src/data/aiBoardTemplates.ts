@@ -42,7 +42,7 @@ export function createDefaultOtterCrewBrand(nowIso = new Date().toISOString()): 
       },
     ],
     connectedWebsites: [],
-    avatarColor: '#F28C28',
+    avatarColor: '#38bdf8',
     isDefault: true,
     socialLinks: {
       instagram: '',
@@ -194,7 +194,7 @@ export function createStarterOtterCrewBoard(
         y: 36,
         width: 392,
         height: 448,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         createdAt: nowIso,
       },
       {
@@ -221,7 +221,7 @@ export function createStarterOtterCrewBoard(
         width: 344,
         height: 186,
         zIndex: 2,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         platform: 'instagram',
         sourceUrl: hasViralData ? undefined : 'https://instagram.com/reels',
         content: inspCardContent,
@@ -340,7 +340,7 @@ export function createStarterFiveStepAgentBoard(
         y: 86,
         width: 390,
         height: 410,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         createdAt: nowIso,
       },
       {
@@ -402,7 +402,7 @@ export function createStarterFiveStepAgentBoard(
         width: 960,
         height: 54,
         zIndex: 2,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         content: isGenericBrand
           ? 'Short-Form Content System ⚡ Built with YouTuMax AI Agent'
           : `${cleanBrand}’s Short-Form Content System ⚡ Built with YouTuMax AI Agent`,
@@ -428,7 +428,7 @@ export function createStarterFiveStepAgentBoard(
         width: 350,
         height: 156,
         zIndex: 3,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         content:
           'Connect your landing page or offer link during onboarding so every script and CTA aligns directly with your funnel.',
         createdAt: nowIso,
@@ -443,7 +443,7 @@ export function createStarterFiveStepAgentBoard(
         width: 350,
         height: 154,
         zIndex: 3,
-        accentColor: '#F28C28',
+        accentColor: '#38bdf8',
         content:
           'Goal: 4 high-retention Reels + 2 carousels per week turning cinematic breakdowns into inbound studio & product leads.',
         createdAt: nowIso,

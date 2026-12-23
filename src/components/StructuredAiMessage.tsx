@@ -11,7 +11,7 @@ interface StructuredAiMessageProps {
   compact?: boolean;
 }
 
-const STUDIO_ACCENT = '#D6A662';
+const STUDIO_ACCENT = '#38bdf8';
 
 function formatDomainBadge(rawUrl: string): string {
   try {
@@ -58,7 +58,7 @@ function renderInlineTokens(rawText: string): React.ReactNode {
           href={href}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded border border-white/[0.10] bg-white/[0.04] text-[#E5E7EB] text-[11px] font-medium hover:border-[#D6A662]/50 hover:text-white transition-colors max-w-full"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded border border-white/[0.10] bg-white/[0.04] text-[#E5E7EB] text-[11px] font-medium hover:border-[#38bdf8]/50 hover:text-white transition-colors max-w-full"
         >
           <span className="truncate max-w-[180px]">{label}</span>
           <ExternalLink className="w-2.5 h-2.5 shrink-0 text-zinc-400" />

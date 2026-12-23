@@ -94,7 +94,7 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Film className="w-3.5 h-3.5 text-[#E8922D]" />
+          <Film className="w-3.5 h-3.5 text-[#38bdf8]" />
           <span className="text-[11px] font-semibold text-[#F1F5F6]">
             Film Stock &amp; Color DNA → .cube LUT
           </span>
@@ -123,7 +123,7 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
             type="button"
             data-testid="download-cube-lut-btn"
             onClick={handleDownloadCubeLut}
-            className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#E8922D] hover:bg-[#F5A442] rounded cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded cursor-pointer"
           >
             <Download className="w-3 h-3" />
             Export .cube LUT

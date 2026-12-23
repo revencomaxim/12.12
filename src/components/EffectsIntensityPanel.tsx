@@ -128,7 +128,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
-            <Sparkles className="w-3.5 h-3.5 text-[#F28C28]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
             Visual Displacement Presets
           </span>
           <span className="text-[10px] font-mono text-[#7D939E]">
@@ -145,7 +145,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
                 data-testid={`displacement-preset-${preset.id}`}
                 className={`p-1.5 rounded border transition-colors ${
                   isApplied
-                    ? 'bg-[#122028] border-[#F28C28]'
+                    ? 'bg-[#122028] border-[#38bdf8]'
                     : 'bg-[#080D11] border-[#1E2E37] hover:border-[#2C424E]'
                 }`}
               >
@@ -180,7 +180,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
                     type="button"
                     data-testid={`displacement-preset-all-${preset.id}`}
                     onClick={() => onApplyPreset(preset, 'all')}
-                    className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+                    className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                   >
                     All
                   </button>
@@ -248,7 +248,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
                 onClick={() => patchEffects({ displacementPreset: mode.id })}
                 className={`py-1 px-1.5 text-[10px] rounded border cursor-pointer truncate ${
                   fx.displacementPreset === mode.id
-                    ? 'bg-[#1F170F] text-[#FDBA74] border-[#F28C28] font-semibold'
+                    ? 'bg-[#1F170F] text-[#7dd3fc] border-[#38bdf8] font-semibold'
                     : 'bg-[#0B1116] text-[#8CA0AB] border-[#1E2E37] hover:text-white'
                 }`}
               >
@@ -320,7 +320,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
               step={2}
               value={fx.curveDepth}
               onChange={(e) => patchEffects({ curveDepth: Number(e.target.value) })}
-              className="w-full accent-[#F28C28]"
+              className="w-full accent-[#38bdf8]"
             />
           </div>
 
@@ -340,7 +340,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
               step={2}
               value={fx.displacementIntensity}
               onChange={(e) => patchEffects({ displacementIntensity: Number(e.target.value) })}
-              className="w-full accent-[#F28C28]"
+              className="w-full accent-[#38bdf8]"
             />
           </div>
         </div>
@@ -362,7 +362,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
             type="button"
             data-testid="overlay-effects-apply-all-btn"
             onClick={() => onApplyEffectsToAllSlides(fx)}
-            className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+            className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
           >
             Apply Effects to All Slides
           </button>

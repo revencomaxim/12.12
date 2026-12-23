@@ -171,7 +171,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                 onClick={() => onTargetSecondsChange(sec)}
                 className={`px-2 py-0.5 text-[11px] font-mono tabular-nums rounded border transition-colors cursor-pointer disabled:opacity-60 ${
                   targetSeconds === sec
-                    ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                    ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
                     : 'bg-[#090F13] text-[#C6D4DB] border-[#24353F] hover:border-[#2BB3C0]'
                 }`}
               >
@@ -225,7 +225,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
             type="button"
             disabled={isRunning || !selectedFile}
             onClick={() => onStartAnalysis()}
-            className="sm:w-[230px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded transition-colors cursor-pointer disabled:opacity-45 shrink-0"
+            className="sm:w-[230px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded transition-colors cursor-pointer disabled:opacity-45 shrink-0"
           >
             {isRunning ? (
               <>
@@ -285,7 +285,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
                 placeholder="Search saved analyses..."
-                className="w-full pl-8 pr-2.5 py-1 rounded-lg bg-[#090C11] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#F59E0B]/50"
+                className="w-full pl-8 pr-2.5 py-1 rounded-lg bg-[#090C11] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#38bdf8]/50"
               />
             </div>
             <span className="text-[11px] font-mono text-zinc-500">
@@ -321,7 +321,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   key={item.id}
                   className={`group flex items-center gap-2.5 p-2 rounded-xl border transition-colors ${
                     isCurrent
-                      ? 'bg-[#F59E0B]/12 border-[#F59E0B]/45 text-white'
+                      ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-white'
                       : 'bg-[#111419]/90 border-white/[0.08] text-zinc-200 hover:border-white/[0.18]'
                   }`}
                 >
@@ -448,7 +448,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                 <span className="px-2 py-0.5 bg-[#0D161C] border border-[#24353F] rounded text-[#F1F5F6]">
                   {pacingProfile.pacingVerdict}
                 </span>
-                <span className="text-[#F28C28] tabular-nums">
+                <span className="text-[#38bdf8] tabular-nums">
                   {pacingProfile.avgShotLengthSec}s avg cut · {pacingProfile.cutsPerMinute} cuts/min
                 </span>
                 <span className="text-[#7DE3ED] tabular-nums">
@@ -495,7 +495,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   style={{ height: `${Math.max(12, pt.energy)}%` }}
                   className={`flex-1 rounded-t-xs transition-colors ${
                     pt.isCut
-                      ? 'bg-[#F28C28] hover:bg-[#FFAE57]'
+                      ? 'bg-[#38bdf8] hover:bg-[#7dd3fc]'
                       : 'bg-[#1D3B47] hover:bg-[#2BB3C0]'
                   } ${hasLiveVideo ? 'cursor-pointer' : 'cursor-default'}`}
                 />
@@ -528,7 +528,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                     type="button"
                     data-testid="clone-pacing-script-btn"
                     onClick={() => onClonePacingToScript(analysis, cloneTopic)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                   >
                     <Copy className="w-3 h-3" />
                     Clone to Script
@@ -568,7 +568,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
           </dl>
 
           <div className="space-y-1.5">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#F28C28]">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
               Retention Triggers Detected
             </div>
             <ul className="space-y-1.5">
@@ -577,7 +577,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   key={i}
                   className="text-[11px] text-[#E2EBEE] bg-[#090F13] border border-[#1E2E37] rounded px-2.5 py-1.5 leading-snug"
                 >
-                  <span className="font-mono text-[10px] text-[#F28C28] mr-1.5">
+                  <span className="font-mono text-[10px] text-[#38bdf8] mr-1.5">
                     {String(i + 1).padStart(2, '0')}
                   </span>
                   {trigger}
@@ -624,7 +624,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                     {hasLiveVideo && seekSec !== null && <Play className="w-2.5 h-2.5" />}
                     <span>{shot.timestamp}</span>
                   </button>
-                  <span className="text-[10px] font-semibold text-[#F28C28] truncate">
+                  <span className="text-[10px] font-semibold text-[#38bdf8] truncate">
                     {shot.shotType}
                   </span>
                 </div>
@@ -716,7 +716,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                       `Adapted from analyzed viral video "${analysis.fileName}". Key winning mechanics: ${analysis.overallScoreWhyItWorked}`
                     )
                   }
-                  className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isDrafting ? (
                     <>

@@ -657,7 +657,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
         <div className="mt-6 pt-5 border-t border-[#1A2830] grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-4">
             <div className="space-y-1.5">
-              <h3 className="text-xs font-semibold text-[#F28C28]">
+              <h3 className="text-xs font-semibold text-[#38bdf8]">
                 Location & Framing Parameters
               </h3>
               <p className="text-sm text-[#C6D4DB] leading-relaxed">
@@ -1045,7 +1045,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                         <p className="text-sm text-[#F1F5F6] leading-relaxed">
                           “{beat.spokenScript}”
                         </p>
-                        <div className="font-mono text-xs font-medium text-[#F28C28]">
+                        <div className="font-mono text-xs font-medium text-[#38bdf8]">
                           {beat.onScreenText}
                         </div>
                         <p className="text-xs text-[#A2B3BC] leading-relaxed">{beat.visualCue}</p>

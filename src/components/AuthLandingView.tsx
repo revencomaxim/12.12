@@ -169,7 +169,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
         {/* Top Wordmark + EN/RO Switcher */}
         <header className="relative z-10 px-6 sm:px-10 pt-6 sm:pt-8 pt-safe flex items-center justify-between gap-3">
           <div className="font-display text-2xl sm:text-3xl font-bold tracking-[0.03em] text-[#F1F5F6]">
-            YouTu<span className="text-[#F28C28]">Max</span>
+            YouTu<span className="text-[#38bdf8]">Max</span>
           </div>
           <div className="flex items-center gap-2.5">
             <div
@@ -182,7 +182,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
                 data-testid="auth-lang-en"
                 onClick={() => setLanguage('en')}
                 className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  language === 'en' ? 'bg-[#F28C28] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
+                  language === 'en' ? 'bg-[#38bdf8] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
                 }`}
               >
                 EN
@@ -192,7 +192,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
                 data-testid="auth-lang-ro"
                 onClick={() => setLanguage('ro')}
                 className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  language === 'ro' ? 'bg-[#F28C28] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
+                  language === 'ro' ? 'bg-[#38bdf8] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
                 }`}
               >
                 RO
@@ -233,8 +233,8 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
           )}
 
           {selectedPlan && (
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#F28C28]/40 bg-[#F28C28]/10 px-3 py-1 font-mono text-[11px] font-semibold text-[#FBBF24]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/10 px-3 py-1 font-mono text-[11px] font-semibold text-[#7dd3fc]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#38bdf8]" />
               <span>
                 Selected plan: {selectedPlan.tier.charAt(0).toUpperCase() + selectedPlan.tier.slice(1)} ·{' '}
                 {selectedPlan.billingCycle === 'yearly' ? 'Yearly' : 'Monthly'}
@@ -271,9 +271,9 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
               <div
                 role="status"
                 data-testid="guest-session-notice"
-                className="p-3 text-xs text-[#FDE3C2] bg-[#1C140A] border border-[#F28C28]/45 rounded-md flex items-start gap-2 leading-relaxed"
+                className="p-3 text-xs text-[#7dd3fc] bg-[#191a1f] border border-[#38bdf8]/45 rounded-md flex items-start gap-2 leading-relaxed"
               >
-                <Clock className="w-4 h-4 text-[#F28C28] shrink-0 mt-0.5" aria-hidden="true" />
+                <Clock className="w-4 h-4 text-[#38bdf8] shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{guestNotice}</span>
               </div>
             )}
@@ -378,7 +378,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
                     onClick={() => switchMode('login')}
                     className={`min-h-[40px] text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                       mode === 'login'
-                        ? 'bg-[#F28C28] text-[#070B0E]'
+                        ? 'bg-[#38bdf8] text-[#070B0E]'
                         : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                     }`}
                   >
@@ -391,7 +391,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
                     onClick={() => switchMode('register')}
                     className={`min-h-[40px] text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                       mode === 'register'
-                        ? 'bg-[#F28C28] text-[#070B0E]'
+                        ? 'bg-[#38bdf8] text-[#070B0E]'
                         : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                     }`}
                   >
@@ -533,7 +533,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {isSubmitting ? (
                       <>

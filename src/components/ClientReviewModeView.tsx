@@ -43,7 +43,7 @@ function getStatusMeta(status: ScriptReviewState['status']): {
   if (status === 'changes_requested') {
     return {
       label: 'Changes Requested',
-      className: 'bg-amber-500/15 border-[#E89D3C]/45 text-[#F5B153]',
+      className: 'bg-sky-500/15 border-[#38bdf8]/45 text-[#7dd3fc]',
     };
   }
   return {
@@ -152,11 +152,11 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
               </button>
             )}
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-[#E89D3C]/15 border border-[#E89D3C]/40 flex items-center justify-center shrink-0">
-                <Film className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+              <div className="w-7 h-7 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/40 flex items-center justify-center shrink-0">
+                <Film className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#E89D3C] truncate">
+                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#38bdf8] truncate">
                   YouTuMax · Client Script Review
                   {snapshot.config.clientLabel ? ` · ${snapshot.config.clientLabel}` : ''}
                 </div>
@@ -202,7 +202,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#94A3B8]">
-                <span className="text-[#E89D3C] uppercase tracking-wider">Script Blueprint</span>
+                <span className="text-[#38bdf8] uppercase tracking-wider">Script Blueprint</span>
                 <span className="tabular-nums">{snapshot.targetLength}</span>
                 <span className="tabular-nums">{snapshot.beats.length} beats</span>
               </div>
@@ -228,7 +228,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   onClick={() => handleDecision('changes_requested')}
                   className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                     reviewState.status === 'changes_requested'
-                      ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F8C27A]'
+                      ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                       : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.12] text-[#E2E8F0]'
                   }`}
                 >
@@ -242,7 +242,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                     reviewState.status === 'approved'
                       ? 'bg-emerald-500 text-[#05110B]'
-                      : 'bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#080B0E]'
+                      : 'bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080B0E]'
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -277,13 +277,13 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   data-testid={`client-review-beat-${idx}`}
                   className={`rounded-2xl border p-4 space-y-2.5 transition-colors ${
                     isSelected
-                      ? 'bg-[#141A23] border-[#E89D3C]/65'
+                      ? 'bg-[#141A23] border-[#38bdf8]/65'
                       : 'bg-[#10151C] border-white/[0.08] hover:border-white/[0.15]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[11px] font-mono font-semibold text-[#E89D3C] tabular-nums">
+                      <span className="text-[11px] font-mono font-semibold text-[#38bdf8] tabular-nums">
                         {beat.timeSegment}
                       </span>
                       <span className="text-xs font-semibold text-[#F8FAFC] truncate">
@@ -295,7 +295,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                         type="button"
                         data-testid={`client-review-select-beat-${idx}`}
                         onClick={() => setSelectedBeatId(beat.id)}
-                        className="inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-lg bg-white/[0.05] hover:bg-[#E89D3C]/15 border border-white/[0.08] hover:border-[#E89D3C]/45 text-[11px] font-medium text-[#CBD5E1] hover:text-[#F8C27A] whitespace-nowrap cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-lg bg-white/[0.05] hover:bg-[#38bdf8]/15 border border-white/[0.08] hover:border-[#38bdf8]/45 text-[11px] font-medium text-[#CBD5E1] hover:text-[#7dd3fc] whitespace-nowrap cursor-pointer transition-colors"
                       >
                         <MessageSquarePlus className="w-3 h-3" aria-hidden="true" />
                         <span>
@@ -315,7 +315,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
 
                   {beat.onScreenText && (
                     <div className="rounded-lg bg-[#090D12] border border-white/[0.07] px-3 py-2">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#E89D3C] block mb-0.5">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8] block mb-0.5">
                         On-Screen Text
                       </span>
                       <span className="text-xs font-medium text-[#E2E8F0]">
@@ -347,7 +347,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                             <span
                               className={
                                 comment.kind === 'edit_request'
-                                  ? 'text-[#F5B153] font-mono uppercase'
+                                  ? 'text-[#7dd3fc] font-mono uppercase'
                                   : 'text-[#94A3B8] font-mono uppercase'
                               }
                             >
@@ -385,7 +385,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                     <h2 className="text-sm font-semibold text-[#F8FAFC]">Leave Script Feedback</h2>
                   </div>
                   <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
@@ -402,7 +402,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                       value={reviewerName}
                       onChange={(e) => setReviewerName(e.target.value)}
                       placeholder="e.g. Alex (Brand Lead)"
-                      className="w-full min-h-[38px] px-3 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#E89D3C] focus:outline-none text-xs text-[#F8FAFC] placeholder:text-[#475569]"
+                      className="w-full min-h-[38px] px-3 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs text-[#F8FAFC] placeholder:text-[#475569]"
                     />
                   </label>
 
@@ -412,7 +412,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                       data-testid="client-review-beat-select"
                       value={selectedBeatId}
                       onChange={(e) => setSelectedBeatId(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#E89D3C] focus:outline-none text-xs text-[#F8FAFC]"
+                      className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs text-[#F8FAFC]"
                     >
                       <option value="__general__">Overall Script</option>
                       {snapshot.beats.map((b, i) => (
@@ -437,7 +437,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                       onClick={() => setCommentKind(option.id)}
                       className={`flex-1 min-h-[34px] px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                         commentKind === option.id
-                          ? 'bg-[#E89D3C]/15 border-[#E89D3C]/55 text-[#F8C27A]'
+                          ? 'bg-[#38bdf8]/15 border-[#38bdf8]/55 text-[#7dd3fc]'
                           : 'bg-[#090D12] border-white/[0.08] text-[#94A3B8] hover:text-white'
                       }`}
                     >
@@ -456,14 +456,14 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                       ? `Suggest a tighter line or pacing change for ${selectedBeat.section}...`
                       : 'Add overall script notes, CTA tweaks, or brand compliance feedback...'
                   }
-                  className="w-full p-3 rounded-xl bg-[#090D12] border border-white/[0.1] focus:border-[#E89D3C] focus:outline-none text-xs sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] resize-y"
+                  className="w-full p-3 rounded-xl bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] resize-y"
                 />
 
                 <button
                   type="submit"
                   data-testid="client-review-submit-comment-btn"
                   disabled={!commentBody.trim()}
-                  className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] disabled:opacity-45 disabled:cursor-not-allowed text-[#080B0E] text-xs font-semibold cursor-pointer transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] disabled:opacity-45 disabled:cursor-not-allowed text-[#080B0E] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Post Feedback</span>
@@ -491,7 +491,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                         <span className="font-semibold text-[#F8FAFC] truncate">
                           {comment.authorName}
                         </span>
-                        <span className="text-[10px] font-mono text-[#E89D3C] shrink-0">
+                        <span className="text-[10px] font-mono text-[#38bdf8] shrink-0">
                           {comment.beatLabel || 'Overall'}
                         </span>
                       </div>

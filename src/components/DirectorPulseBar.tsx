@@ -102,17 +102,17 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
     <section
       aria-label="Director Pulse"
       data-testid={`director-pulse-bar-${surface}`}
-      className="rounded-xl border border-[#243944] bg-[#0B1318] px-3.5 py-2.5 sm:px-4 transition-colors"
+      className="rounded-xl border border-white/[0.09] bg-[#111215] px-3.5 py-2.5 sm:px-4 transition-colors"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 min-w-0">
         <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
           <Sparkles
-            className="w-4 h-4 text-[#D6A662] shrink-0 mt-0.5 sm:mt-0"
+            className="w-4 h-4 text-[#8b5cf6] shrink-0 mt-0.5 sm:mt-0"
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono text-[#8CA0AB]">
-              <span className="text-[#D6A662] font-medium">Director Pulse</span>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono text-[#8a8f98]">
+              <span className="text-[#a78bfa] font-medium">Director Pulse</span>
               <span aria-hidden="true">·</span>
               <span>{categoryLabel}</span>
               {visibleNudges.length > 1 && (
@@ -147,7 +147,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
                     prev <= 0 ? visibleNudges.length - 1 : prev - 1
                   )
                 }
-                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-[#1E2E37] bg-[#0D161C] hover:border-[#2BB3C0]/50 text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -158,7 +158,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
                 onClick={() =>
                   setActiveIndex((prev) => (prev + 1) % visibleNudges.length)
                 }
-                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-[#1E2E37] bg-[#0D161C] hover:border-[#2BB3C0]/50 text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -169,7 +169,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
             type="button"
             data-testid={`director-pulse-action-${surface}`}
             onClick={() => onRunNudge(current)}
-            className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D6A662] hover:bg-[#E2B676] text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-xs font-semibold text-[#08090a] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>{actionLabel}</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -180,7 +180,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
             aria-label={`Dismiss ${headline || 'suggestion'}`}
             data-testid={`director-pulse-dismiss-${surface}`}
             onClick={() => dismissDirectorNudge(userId, profileId, current.id)}
-            className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-[#1E2E37] bg-[#0D161C] hover:border-[#F28C28]/50 text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer shrink-0"
+            className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>

@@ -119,7 +119,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
           {/* Header */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.1em] text-[#E89D3C]">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.1em] text-[#38bdf8]">
                 <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Shareable Client Review Mode</span>
               </div>
@@ -148,7 +148,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 {mergedState.status === 'approved' ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
                 ) : mergedState.status === 'changes_requested' ? (
-                  <AlertCircle className="w-4 h-4 text-[#E89D3C]" aria-hidden="true" />
+                  <AlertCircle className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                 ) : (
                   <Clock className="w-4 h-4 text-[#94A3B8]" aria-hidden="true" />
                 )}
@@ -173,7 +173,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 type="button"
                 data-testid="copy-client-review-link-btn"
                 onClick={() => void handleCopyShareLink()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#080B0E] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080B0E] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 {copiedLink ? (
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -189,7 +189,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 onClick={() => onOpenPreviewMode(config)}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] text-[#F1F5F9] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
-                <Eye className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                <Eye className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                 <span>Open Review Mode</span>
               </button>
             </div>
@@ -210,7 +210,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 value={config.clientLabel || ''}
                 onChange={(e) => persistConfig({ clientLabel: e.target.value })}
                 placeholder="e.g. Nike Fitness Campaign"
-                className="w-full min-h-[38px] px-3 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#E89D3C] focus:outline-none text-xs text-[#F8FAFC] placeholder:text-[#475569]"
+                className="w-full min-h-[38px] px-3 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs text-[#F8FAFC] placeholder:text-[#475569]"
               />
             </label>
 
@@ -228,7 +228,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                   onClick={() => persistConfig({ [toggle.key]: !config[toggle.key] })}
                   className={`flex items-center justify-between gap-2 min-h-[38px] px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                     config[toggle.key]
-                      ? 'bg-[#E89D3C]/12 border-[#E89D3C]/45 text-[#F8C27A]'
+                      ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#7dd3fc]'
                       : 'bg-[#090D12] border-white/[0.08] text-[#94A3B8]'
                   }`}
                 >
@@ -245,7 +245,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                <MessageSquare className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                <MessageSquare className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                 <span>Client Feedback Inbox ({mergedState.comments.length})</span>
               </div>
             </div>
@@ -273,7 +273,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                         <span className="font-semibold text-[#F8FAFC] truncate">
                           {comment.authorName}
                         </span>
-                        <span className="text-[10px] font-mono text-[#E89D3C]">
+                        <span className="text-[10px] font-mono text-[#38bdf8]">
                           {comment.beatLabel || 'Overall Script'}
                         </span>
                       </div>
@@ -293,7 +293,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                           onApplyFeedbackToBeat(comment.beatId!, comment.body);
                           handleToggleResolve(comment.id, false);
                         }}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E89D3C] hover:text-[#F5B153] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                       >
                         <Sparkles className="w-3 h-3" aria-hidden="true" />
                         <span>Append Note to Beat Delivery Cue</span>

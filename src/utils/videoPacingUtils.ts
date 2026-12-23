@@ -144,7 +144,7 @@ export function clonePacingToStoryboardBoard(
       height: 190,
       title: `Beat ${String(idx + 1).padStart(2, '0')} (${cut.durationSec}s)`,
       body: `[${cut.startSec.toFixed(1)}s–${(cut.startSec + cut.durationSec).toFixed(1)}s] ${cut.retentionPurpose}. Ref: ${cut.label}`,
-      accentColor: idx === 0 ? '#F28C28' : '#2BB3C0',
+      accentColor: idx === 0 ? '#38bdf8' : '#2BB3C0',
       linkedSecond: Number(cut.startSec.toFixed(1)),
       zIndex: idx + 1,
       lane: idx === 0 ? 'hook' : idx < 3 ? 'setup' : idx < profile.cuts.length - 1 ? 'escalation' : 'payoff',
@@ -160,7 +160,7 @@ export function clonePacingToStoryboardBoard(
       actionNote: `${cut.label} (${cut.retentionPurpose})`,
       onScreenText: cut.audioCue,
       cueType: idx === 0 ? 'shot' : 'broll',
-      color: idx === 0 ? '#F28C28' : '#2BB3C0',
+      color: idx === 0 ? '#38bdf8' : '#2BB3C0',
     });
   });
 

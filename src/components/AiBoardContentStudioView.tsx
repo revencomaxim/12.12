@@ -768,7 +768,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               onClick={() => setSubTab('studio')}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
                 subTab === 'studio'
-                  ? 'bg-[#F59E0B] text-black font-semibold shadow-sm'
+                  ? 'bg-[#ffffff] text-black font-semibold shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
               }`}
             >
@@ -784,7 +784,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               onClick={() => setSubTab('my-content')}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
                 subTab === 'my-content'
-                  ? 'bg-[#F59E0B] text-black font-semibold shadow-sm'
+                  ? 'bg-[#ffffff] text-black font-semibold shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
               }`}
             >
@@ -808,9 +808,9 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
           <div
             role="status"
             data-testid="repurpose-toast"
-            className="fixed bottom-20 md:bottom-8 right-6 z-[80] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#111419]/95 border border-[#F59E0B]/40 text-zinc-100 text-xs font-medium shadow-[0_14px_36px_rgba(0,0,0,0.55)] backdrop-blur-md"
+            className="fixed bottom-20 md:bottom-8 right-6 z-[80] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#111419]/95 border border-[#38bdf8]/40 text-zinc-100 text-xs font-medium shadow-[0_14px_36px_rgba(0,0,0,0.55)] backdrop-blur-md"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#F59E0B] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#38bdf8] shrink-0" />
             <span>{toast.message}</span>
             {toast.actionLabel && toast.onAction && (
               <button
@@ -819,7 +819,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   toast.onAction?.();
                   setToast(null);
                 }}
-                className="ml-1 px-2.5 py-1 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 text-[#FBBF24] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="ml-1 px-2.5 py-1 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 text-[#7dd3fc] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 {toast.actionLabel}
               </button>
@@ -843,7 +843,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/30 flex items-center justify-center text-[#38bdf8] shrink-0">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
@@ -876,9 +876,9 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
 
               {/* Active imported source badge */}
               {importedSourceLabel && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-[#F59E0B]/25 text-xs">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-[#38bdf8]/25 text-xs">
                   <span className="text-zinc-300 truncate">
-                    <span className="text-[#F59E0B] font-medium">Imported:</span>{' '}
+                    <span className="text-[#38bdf8] font-medium">Imported:</span>{' '}
                     {importedSourceLabel}
                   </span>
                   <button
@@ -903,7 +903,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   value={repurposeTitle}
                   onChange={(e) => setRepurposeTitle(e.target.value)}
                   placeholder="Topic or working title (e.g., 3 Beginner Mistakes to Avoid)"
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
                 />
 
                 <AutoResizeTextarea
@@ -913,7 +913,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   placeholder="Paste a script, rough idea, video transcript, or voice note dump (20+ chars)…"
                   rows={4}
                   maxHeight={280}
-                  className="w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
+                  className="w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
                 />
               </div>
 
@@ -934,7 +934,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         onClick={() => toggleOutputTarget(target.id)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FBBF24]'
+                            ? 'bg-[#38bdf8]/15 border-[#38bdf8]/45 text-[#7dd3fc]'
                             : 'bg-white/[0.03] border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06]'
                         }`}
                       >
@@ -956,13 +956,13 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       onClick={() => setApplyVoiceDna((v) => !v)}
                       className={`inline-flex items-center gap-2.5 h-9 px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                         applyVoiceDna
-                          ? 'bg-[#F59E0B]/10 border-[#F59E0B]/35 text-zinc-100'
+                          ? 'bg-[#38bdf8]/10 border-[#38bdf8]/35 text-zinc-100'
                           : 'bg-[#0B0D11] border-white/[0.10] text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
                       <span
                         className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
-                          applyVoiceDna ? 'bg-[#F59E0B] justify-end' : 'bg-zinc-700 justify-start'
+                          applyVoiceDna ? 'bg-[#38bdf8] justify-end' : 'bg-zinc-700 justify-start'
                         }`}
                       >
                         <span className="w-3 h-3 rounded-full bg-black shadow-sm" />
@@ -1005,7 +1005,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     data-testid="repurpose-generate-btn"
                     disabled={isRepurposing || repurposeInput.trim().length < 20}
                     onClick={handleRunRepurpose}
-                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 disabled:opacity-45 disabled:cursor-not-allowed text-black text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#ffffff] hover:bg-[#38bdf8]/90 disabled:opacity-45 disabled:cursor-not-allowed text-black text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {isRepurposing ? (
                       <>
@@ -1039,7 +1039,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   {/* Top Result Bar */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-[#F59E0B]">
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-[#38bdf8]">
                         Generated Content Pack
                       </p>
                       <h3 className="text-base font-semibold text-zinc-100">
@@ -1050,9 +1050,9 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       type="button"
                       data-testid="repurpose-save-full-pack-btn"
                       onClick={handleSaveFullRepurposePack}
-                      className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] hover:border-[#F59E0B]/40 text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] hover:border-[#38bdf8]/40 text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <Bookmark className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      <Bookmark className="w-3.5 h-3.5 text-[#38bdf8]" />
                       <span>Save Full Pack to My Content</span>
                     </button>
                   </div>
@@ -1061,7 +1061,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   {selectedTargets.includes('reels') && repurposePack.reelsScripts?.length > 0 && (
                     <div className="space-y-2.5">
                       <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
-                        <Film className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <Film className="w-3.5 h-3.5 text-[#38bdf8]" />
                         <span>Short-Form Reel Scripts ({repurposePack.reelsScripts.length})</span>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1082,7 +1082,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                     0{idx + 1}
                                   </span>
                                 </div>
-                                <p className="text-xs font-medium text-[#FBBF24] leading-relaxed">
+                                <p className="text-xs font-medium text-[#7dd3fc] leading-relaxed">
                                   “{reel.hook}”
                                 </p>
                                 <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
@@ -1105,7 +1105,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   type="button"
                                   data-testid={`repurpose-open-script-${idx}`}
                                   onClick={() => onSendToScriptStudio(reel.title, fullScriptText)}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-semibold transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-semibold transition-colors cursor-pointer"
                                 >
                                   <span>Open in Script Studio</span>
                                   <ArrowRight className="w-3 h-3" />
@@ -1135,7 +1135,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer ml-auto"
                                 >
                                   {copiedKey === copyId ? (
-                                    <Check className="w-3 h-3 text-[#F59E0B]" />
+                                    <Check className="w-3 h-3 text-[#38bdf8]" />
                                   ) : (
                                     <Copy className="w-3 h-3" />
                                   )}
@@ -1155,7 +1155,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       <div className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <Layers className="w-4 h-4 text-[#F59E0B]" />
+                            <Layers className="w-4 h-4 text-[#38bdf8]" />
                             <h4 className="text-sm font-semibold text-zinc-100">
                               Carousel Outline · {repurposePack.carouselOutline.title}
                             </h4>
@@ -1173,7 +1173,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   outlineText
                                 );
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-semibold transition-colors cursor-pointer"
                             >
                               <span>Build in Carousels</span>
                               <ArrowRight className="w-3 h-3" />
@@ -1189,7 +1189,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer"
                             >
                               {copiedKey === 'carousel-outline' ? (
-                                <Check className="w-3 h-3 text-[#F59E0B]" />
+                                <Check className="w-3 h-3 text-[#38bdf8]" />
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
@@ -1225,7 +1225,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       <div className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <Zap className="w-4 h-4 text-[#F59E0B]" />
+                            <Zap className="w-4 h-4 text-[#38bdf8]" />
                             <h4 className="text-sm font-semibold text-zinc-100">
                               Hook Bank ({repurposePack.hookVariations.length})
                             </h4>
@@ -1246,7 +1246,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
                                   hooksSavedToVault
                                     ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                                    : 'bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border-[#F59E0B]/35 text-[#FBBF24]'
+                                    : 'bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border-[#38bdf8]/35 text-[#7dd3fc]'
                                 }`}
                               >
                                 {hooksSavedToVault ? (
@@ -1271,7 +1271,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer"
                             >
                               {copiedKey === 'all-hooks' ? (
-                                <Check className="w-3 h-3 text-[#F59E0B]" />
+                                <Check className="w-3 h-3 text-[#38bdf8]" />
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
@@ -1286,7 +1286,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                             return (
                               <div
                                 key={idx}
-                                className="group flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg bg-[#111419]/80 border border-white/[0.06] hover:border-[#F59E0B]/30 transition-colors"
+                                className="group flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg bg-[#111419]/80 border border-white/[0.06] hover:border-[#38bdf8]/30 transition-colors"
                               >
                                 <div className="flex items-start gap-2 min-w-0">
                                   <span className="text-[11px] font-mono tabular-nums text-zinc-500 pt-0.5 shrink-0">
@@ -1315,7 +1315,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       <div className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <Mail className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                            <Mail className="w-4 h-4 text-[#38bdf8] shrink-0" />
                             <h4 className="text-sm font-semibold text-zinc-100 truncate">
                               Newsletter / Thread · {repurposePack.newsletterEmail.subject}
                             </h4>
@@ -1335,7 +1335,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   sourceContext: repurposePack.newsletterEmail.body,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-semibold transition-colors cursor-pointer"
                             >
                               <Package className="w-3 h-3" />
                               <span>Load into Packaging Desk</span>
@@ -1351,7 +1351,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer"
                             >
                               {copiedKey === 'newsletter' ? (
-                                <Check className="w-3 h-3 text-[#F59E0B]" />
+                                <Check className="w-3 h-3 text-[#38bdf8]" />
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
@@ -1386,14 +1386,14 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/[0.10] flex items-center justify-center text-[#F59E0B] shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/[0.10] flex items-center justify-center text-[#38bdf8] shrink-0">
                       <Package className="w-4 h-4" />
                     </div>
                     <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
                       Repurpose &amp; Post Packaging
                     </h2>
                     {editingPostId && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-medium text-[#FBBF24]">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[11px] font-medium text-[#7dd3fc]">
                         Editing saved pack
                         <button
                           type="button"
@@ -1446,7 +1446,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     data-testid="generate-platform-pack-btn"
                     disabled={isGeneratingPack}
                     onClick={handleGeneratePlatformPack}
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/40 text-[#FBBF24] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/40 text-[#7dd3fc] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     {isGeneratingPack ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1481,15 +1481,15 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         onClick={() => setDeskPlatform(platform.id)}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-[#F59E0B] border-[#F59E0B] text-black font-semibold'
-                            : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.10] hover:border-[#F59E0B]/40 text-zinc-200'
+                            ? 'bg-[#ffffff] border-[#38bdf8] text-black font-semibold'
+                            : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.10] hover:border-[#38bdf8]/40 text-zinc-200'
                         }`}
                       >
                         <span>{platform.label}</span>
                         {hasDraft && !isActive && (
                           <span
                             aria-hidden="true"
-                            className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"
+                            className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]"
                           />
                         )}
                       </button>
@@ -1545,7 +1545,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
                         >
-                          <Zap className="w-3 h-3 text-[#F59E0B]" />
+                          <Zap className="w-3 h-3 text-[#38bdf8]" />
                           <span>Tighten Hook</span>
                         </button>
                         <span
@@ -1569,7 +1569,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       className={`w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors ${
                         coverTitleOverLimit
                           ? 'border-red-500/60 focus:border-red-500'
-                          : 'border-white/[0.10] focus:border-[#F59E0B]/50'
+                          : 'border-white/[0.10] focus:border-[#38bdf8]/50'
                       }`}
                     />
                   </div>
@@ -1597,7 +1597,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
                         >
-                          <AlignLeft className="w-3 h-3 text-[#F59E0B]" />
+                          <AlignLeft className="w-3 h-3 text-[#38bdf8]" />
                           <span>{getPlatformSpacingButtonLabel(deskPlatform)}</span>
                         </button>
                         <span
@@ -1623,7 +1623,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       className={`w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed focus:outline-none transition-colors ${
                         captionOverLimit
                           ? 'border-red-500/60 focus:border-red-500'
-                          : 'border-white/[0.10] focus:border-[#F59E0B]/50'
+                          : 'border-white/[0.10] focus:border-[#38bdf8]/50'
                       }`}
                     />
                   </div>
@@ -1649,7 +1649,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         placeholder={activePlatformMeta.pinnedCommentPlaceholder}
                         rows={2}
                         maxHeight={140}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
                       />
                     </div>
 
@@ -1677,7 +1677,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           }
                         }}
                         placeholder={activePlatformMeta.hashtagsPlaceholder}
-                        className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
                       />
                       {parsedHashtagsPreview.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -1710,7 +1710,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           `Copied ${activePlatformMeta.label} pack ✓`
                         );
                       }}
-                      className="w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-black text-sm font-semibold transition-colors cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#ffffff] hover:bg-[#38bdf8]/90 text-black text-sm font-semibold transition-colors cursor-pointer"
                     >
                       {copiedKey === 'desk-pack' ? (
                         <>
@@ -1730,7 +1730,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         type="button"
                         data-testid="save-draft-pack-btn"
                         onClick={() => handleSaveDeskPost('draft')}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#F59E0B]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#38bdf8]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5 text-zinc-400" />
                         <span>Save Draft</span>
@@ -1740,9 +1740,9 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         type="button"
                         data-testid="mark-ready-pack-btn"
                         onClick={() => handleSaveDeskPost('ready')}
-                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#F59E0B]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#38bdf8]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#38bdf8]" />
                         <span>Mark Ready</span>
                       </button>
                     </div>
@@ -1751,7 +1751,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     <div className="p-3 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-2.5">
                       <div className="flex items-center justify-between text-[11px] text-zinc-400">
                         <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
-                          <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />
                           Schedule to Timeline &amp; Calendar
                         </span>
                       </div>
@@ -1762,7 +1762,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           data-testid="packaging-schedule-date"
                           value={deskSchedDate}
                           onChange={(e) => setDeskSchedDate(e.target.value)}
-                          className="h-8 px-2.5 rounded-lg bg-[#111419] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-xs font-mono tabular-nums text-zinc-200"
+                          className="h-8 px-2.5 rounded-lg bg-[#111419] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-xs font-mono tabular-nums text-zinc-200"
                         />
                         <div className="relative flex items-center">
                           <Clock className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
@@ -1772,7 +1772,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                             data-testid="packaging-schedule-time"
                             value={deskSchedTime}
                             onChange={(e) => setDeskSchedTime(e.target.value)}
-                            className="w-full h-8 pl-8 pr-2 rounded-lg bg-[#111419] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-xs font-mono tabular-nums text-zinc-200"
+                            className="w-full h-8 pl-8 pr-2 rounded-lg bg-[#111419] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-xs font-mono tabular-nums text-zinc-200"
                           />
                         </div>
                       </div>
@@ -1780,9 +1780,9 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         type="button"
                         data-testid="add-to-timeline-calendar-btn"
                         onClick={() => handleSaveDeskPost('scheduled')}
-                        className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-[#F59E0B]/15 border border-white/[0.10] hover:border-[#F59E0B]/45 text-xs font-semibold text-zinc-100 hover:text-[#FBBF24] transition-colors cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-[#38bdf8]/15 border border-white/[0.10] hover:border-[#38bdf8]/45 text-xs font-semibold text-zinc-100 hover:text-[#7dd3fc] transition-colors cursor-pointer"
                       >
-                        <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />
                         <span>Add to Timeline &amp; Calendar</span>
                       </button>
                     </div>
@@ -1811,7 +1811,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       onClick={() => setStatusFilter(f.id)}
                       className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         statusFilter === f.id
-                          ? 'bg-[#F59E0B] text-black font-semibold'
+                          ? 'bg-[#ffffff] text-black font-semibold'
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
@@ -1841,7 +1841,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       onClick={() => setPlatformFilter(p.id)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition-colors cursor-pointer ${
                         platformFilter === p.id
-                          ? 'bg-[#F59E0B]/20 text-[#FBBF24]'
+                          ? 'bg-[#38bdf8]/20 text-[#7dd3fc]'
                           : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -1860,7 +1860,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search saved packs…"
-                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors"
+                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors"
                 />
               </div>
             </div>
@@ -1897,7 +1897,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                 data-testid="my-content-empty-state"
                 className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-10 text-center space-y-3"
               >
-                <div className="w-11 h-11 rounded-2xl bg-[#0B0D11] border border-white/[0.08] mx-auto flex items-center justify-center text-[#F59E0B]">
+                <div className="w-11 h-11 rounded-2xl bg-[#0B0D11] border border-white/[0.08] mx-auto flex items-center justify-center text-[#38bdf8]">
                   <Package className="w-5 h-5" />
                 </div>
                 <h3 className="text-base font-semibold text-zinc-100">
@@ -1910,7 +1910,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   <button
                     type="button"
                     onClick={() => setSubTab('studio')}
-                    className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-black text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#ffffff] hover:bg-[#38bdf8]/90 text-black text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <span>Go to Repurpose &amp; Package</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1949,7 +1949,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     <article
                       key={post.id}
                       data-testid={`my-content-card-${post.id}`}
-                      className="bg-[#111419]/90 border border-white/[0.08] hover:border-[#F59E0B]/30 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.32)] p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors"
+                      className="bg-[#111419]/90 border border-white/[0.08] hover:border-[#38bdf8]/30 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.32)] p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors"
                     >
                       <div className="space-y-2.5">
                         {/* Top Metadata Row */}
@@ -1967,7 +1967,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                 </span>
                               </button>
                             ) : post.status === 'ready' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-medium">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-medium">
                                 Ready
                               </span>
                             ) : (
@@ -2013,17 +2013,17 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
 
                       {/* Inline Quick Schedule Drawer (when toggled) */}
                       {inlineSchedulePostId === post.id && (
-                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0B0D11] border border-[#F59E0B]/30">
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0B0D11] border border-[#38bdf8]/30">
                           <input
                             type="date"
                             value={inlineScheduleDate}
                             onChange={(e) => setInlineScheduleDate(e.target.value)}
-                            className="flex-1 h-8 px-2 rounded-lg bg-[#111419] border border-white/[0.10] text-xs font-mono tabular-nums text-zinc-200 focus:outline-none focus:border-[#F59E0B]/50"
+                            className="flex-1 h-8 px-2 rounded-lg bg-[#111419] border border-white/[0.10] text-xs font-mono tabular-nums text-zinc-200 focus:outline-none focus:border-[#38bdf8]/50"
                           />
                           <button
                             type="button"
                             onClick={() => handleQuickScheduleSavedPost(post, inlineScheduleDate)}
-                            className="h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-black text-xs font-semibold cursor-pointer"
+                            className="h-8 px-3 rounded-lg bg-[#ffffff] hover:bg-[#38bdf8]/90 text-black text-xs font-semibold cursor-pointer"
                           >
                             Confirm
                           </button>
@@ -2042,7 +2042,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         <button
                           type="button"
                           onClick={() => handleOpenPostInDesk(post)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-xs font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-xs font-semibold transition-colors cursor-pointer"
                         >
                           <span>Open in Desk</span>
                         </button>
@@ -2053,7 +2053,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
                         >
                           {copiedKey === postCopyId ? (
-                            <Check className="w-3.5 h-3.5 text-[#F59E0B]" />
+                            <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -2071,7 +2071,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                             }}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 hover:text-zinc-100 text-xs font-medium transition-colors cursor-pointer ml-auto"
                           >
-                            <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
+                            <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />
                             <span>Schedule</span>
                           </button>
                         )}

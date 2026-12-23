@@ -1195,7 +1195,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onWireAllToChat(node.id)}
                     title="Wire all groups & cards on this board into AI Agent"
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-semibold cursor-pointer hover:bg-amber-500/25"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[10px] font-semibold cursor-pointer hover:bg-sky-500/25"
                   >
                     <Link2 className="w-2.5 h-2.5" />
                     Wire All (+{resolvedContext.unwiredCount})
@@ -1317,7 +1317,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   onSelectSkill?.(null);
                 }
               }}
-              className={activeSkill ? '!border-amber-400' : ''}
+              className={activeSkill ? '!border-sky-400' : ''}
               options={[
                 ...FOCUS_OPTIONS.map<ObsidianSelectOption>((opt) => ({
                   value: opt.id,
@@ -1381,7 +1381,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               title="Train & research a custom Specialist Skill"
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
                 activeSkill
-                  ? 'border-[#D6A662]/50 bg-[#D6A662]/15 text-[#D6A662]'
+                  ? 'border-[#38bdf8]/50 bg-[#38bdf8]/15 text-[#38bdf8]'
                   : 'border-white/[0.1] text-[#D4D4D8] hover:border-white/[0.22]'
               }`}
             >
@@ -1394,11 +1394,11 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         {activeSkill && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-amber-500/35 bg-amber-500/10 text-[10px]"
+            className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-sky-500/35 bg-sky-500/10 text-[10px]"
           >
             <div className="min-w-0 flex items-center gap-1.5">
-              <GraduationCap className="w-3 h-3 text-amber-400 shrink-0" />
-              <span className="truncate font-semibold text-amber-300">
+              <GraduationCap className="w-3 h-3 text-sky-400 shrink-0" />
+              <span className="truncate font-semibold text-sky-300">
                 Active Skill: {activeSkill.name}
               </span>
             </div>
@@ -1407,7 +1407,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 <button
                   type="button"
                   onClick={onOpenSkillTrainer}
-                  className="underline text-amber-300 cursor-pointer"
+                  className="underline text-sky-300 cursor-pointer"
                 >
                   Edit
                 </button>
@@ -1418,7 +1418,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   onUpdateNode(node.id, { chatSkillId: null });
                   onSelectSkill?.(null);
                 }}
-                className="text-amber-300 hover:text-white cursor-pointer"
+                className="text-sky-300 hover:text-white cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1433,7 +1433,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             className="absolute right-3 top-full mt-1.5 w-72 rounded-xl border border-[var(--ab-border)] shadow-2xl p-3.5 z-50 space-y-2.5 text-xs"
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
-            <div className="flex items-center justify-between font-bold text-[11px] uppercase tracking-wider text-amber-400">
+            <div className="flex items-center justify-between font-bold text-[11px] uppercase tracking-wider text-sky-400">
               <span>Chat Preferences</span>
               <button type="button" onClick={() => setShowSettingsPopover(false)}>
                 <X className="w-3.5 h-3.5" />
@@ -1558,7 +1558,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   type="button"
                   data-testid="chat-wire-all-popover-btn"
                   onClick={() => onWireAllToChat(node.id)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-sans font-bold text-[10px] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ffffff] text-slate-950 font-sans font-bold text-[10px] cursor-pointer"
                 >
                   <Link2 className="w-2.5 h-2.5" />
                   Wire All Board Groups &amp; Cards
@@ -1675,7 +1675,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                         }}
-                        className="w-full bg-transparent text-xs focus:outline-none border-b border-amber-400"
+                        className="w-full bg-transparent text-xs focus:outline-none border-b border-sky-400"
                       />
                     ) : (
                       <span className="truncate">{th.title}</span>
@@ -1846,7 +1846,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                               setDraft('Refine the landing page above: sharpen the hero headline, add stronger social proof bullets, and tighten the primary CTA.');
                               textareaRef.current?.focus();
                             }}
-                            className="px-2 py-1 rounded border border-amber-400/50 text-amber-300 text-[11px] cursor-pointer"
+                            className="px-2 py-1 rounded border border-sky-400/50 text-sky-300 text-[11px] cursor-pointer"
                           >
                             Refine Page
                           </button>
@@ -1882,7 +1882,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           className="rounded-lg border border-[var(--ab-border)] p-2.5 text-xs space-y-1"
                           style={{ backgroundColor: 'var(--ab-surface)' }}
                         >
-                          <div className="font-bold text-amber-400 text-[11px] tabular-nums">
+                          <div className="font-bold text-sky-400 text-[11px] tabular-nums">
                             Slide {si + 1} · {sl.title}
                           </div>
                           <ul className="space-y-0.5 text-[11px] text-[var(--ab-muted)]">
@@ -2135,7 +2135,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           type="button"
                           data-testid={`board-msg-add-nodes-${msg.id}`}
                           onClick={() => onSpawnMindmap(extractedMindmap, node)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F59E0B]/12 border border-[#F59E0B]/35 text-[#FBBF24] hover:bg-[#F59E0B]/20 cursor-pointer whitespace-nowrap font-medium"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/35 text-[#7dd3fc] hover:bg-[#38bdf8]/20 cursor-pointer whitespace-nowrap font-medium"
                         >
                           <Plus className="w-3 h-3" />
                           <span>Add Generated Nodes to Board ({extractedMindmap.branches.length})</span>
@@ -2271,7 +2271,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                             msg.text
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] text-amber-400 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] text-sky-400 cursor-pointer whitespace-nowrap"
                       >
                         <Radio className="w-3 h-3" />
                         Record (Teleprompter)
@@ -2297,8 +2297,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           <Star
                             className={`w-3 h-3 ${
                               (msg.rating || 0) >= starVal
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-600 hover:text-amber-300'
+                                ? 'fill-sky-400 text-sky-400'
+                                : 'text-slate-600 hover:text-sky-300'
                             }`}
                           />
                         </button>
@@ -2584,14 +2584,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             className="flex items-center justify-between gap-2 rounded-xl border border-[#222B35] bg-[#0B0E11]/85 px-3 py-2 text-xs text-[#8D99A6]"
           >
             <span className="inline-flex items-center gap-1.5 truncate">
-              <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
               <span className="truncate">AI Agent panel active — type prompts there</span>
             </span>
             {onFocusCopilot && (
               <button
                 type="button"
                 onClick={onFocusCopilot}
-                className="px-2 py-0.5 rounded-md border border-[#E89D3C]/40 bg-[#E89D3C]/10 text-[#E89D3C] text-[11px] font-semibold hover:bg-[#E89D3C]/20 cursor-pointer shrink-0 active:scale-[0.97]"
+                className="px-2 py-0.5 rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/10 text-[#38bdf8] text-[11px] font-semibold hover:bg-[#38bdf8]/20 cursor-pointer shrink-0 active:scale-[0.97]"
               >
                 Switch here
               </button>

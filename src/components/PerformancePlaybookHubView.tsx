@@ -56,7 +56,7 @@ function formatStagePill(stage: string): { label: string; className: string } {
     case 'shot':
       return {
         label: 'Filmed',
-        className: 'bg-amber-500/15 border-[#E89D3C]/40 text-[#F5B153]',
+        className: 'bg-[#38bdf8]/12 border-[#38bdf8]/30 text-[#38bdf8]',
       };
     default:
       return {
@@ -126,9 +126,9 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
       className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-24 sm:pb-12 space-y-5 overflow-x-hidden"
     >
       {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 rounded-2xl bg-[#11151B] border border-white/[0.08] p-4 sm:p-5">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 rounded-2xl bg-[#111215] border border-white/[0.09] p-4 sm:p-5">
         <div className="min-w-0 space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#E89D3C]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#38bdf8]">
             <BarChart3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Post-Publish Feedback Loop</span>
           </div>
@@ -161,9 +161,9 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     'Double down on the highest-performing Beat 1 opener and tight pacing.',
                 });
               }}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-[#E89D3C]/15 border border-[#E89D3C]/40 text-[#F8C27A] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.12] text-[#f7f8f8] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+              <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
               <span>Draft Next Script from Winners</span>
             </button>
           )}
@@ -172,7 +172,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               type="button"
               data-testid="results-log-new-btn"
               onClick={handleOpenLogResult}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Log Video Result</span>
@@ -183,7 +183,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                 type="button"
                 data-testid="results-empty-create-btn"
                 onClick={onOpenQuickCreateScript}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F3AC4D] text-[#0B0E11] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Create First Script (60s)</span>
@@ -197,7 +197,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
       {pickerOpen && activeScripts.length > 0 && (
         <div
           data-testid="results-script-picker"
-          className="rounded-2xl bg-[#10151C] border border-[#E89D3C]/35 p-4 space-y-3"
+          className="rounded-2xl bg-[#111215] border border-white/[0.14] p-4 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -233,7 +233,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     setCheckinScript(script);
                     setPickerOpen(false);
                   }}
-                  className="p-3 rounded-xl bg-[#0B0E11] border border-white/[0.08] hover:border-[#E89D3C]/45 text-left transition-colors cursor-pointer space-y-1.5 min-w-0"
+                  className="p-3 rounded-xl bg-[#08090a] border border-white/[0.09] hover:border-white/[0.20] text-left transition-colors cursor-pointer space-y-1.5 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
@@ -242,7 +242,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                       {stage.label}
                     </span>
                     {hasLog && (
-                      <span className="text-[10px] font-mono text-[#E89D3C]">Update Result</span>
+                      <span className="text-[10px] font-mono text-[#38bdf8]">Update Result</span>
                     )}
                   </div>
                   <p className="text-xs font-semibold text-[#F8FAFC] truncate">
@@ -263,7 +263,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
         <div className="rounded-2xl bg-[#11151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
             <span>Logged Videos</span>
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {analytics.loggedCount}
@@ -290,7 +290,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
         <div className="rounded-2xl bg-[#11151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
             <span>Avg Views / Post</span>
-            <TrendingUp className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+            <TrendingUp className="w-3.5 h-3.5 text-[#22c55e]" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {analytics.avgViews > 0 ? formatCompactMetric(analytics.avgViews) : '—'}
@@ -332,18 +332,18 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
       {analytics.pendingCheckinScripts.length > 0 && (
         <div
           data-testid="results-pending-queue"
-          className="rounded-2xl bg-[#11151B] border border-[#E89D3C]/25 p-4 space-y-3"
+          className="rounded-2xl bg-[#111215] border border-white/[0.09] p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#F8FAFC]">
+              <h2 className="text-sm font-semibold text-[#f7f8f8]">
                 Ready for 10-Second Result Check-In
               </h2>
-              <p className="text-xs text-[#94A3B8]">
+              <p className="text-xs text-[#8a8f98]">
                 Log how these videos performed so your Winning Hooks leaderboard updates live.
               </p>
             </div>
-            <span className="text-[11px] font-mono text-[#F5B153] px-2 py-0.5 rounded bg-[#E89D3C]/15 border border-[#E89D3C]/30">
+            <span className="text-[11px] font-mono text-[#38bdf8] px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/30">
               {analytics.pendingCheckinScripts.length} pending
             </span>
           </div>
@@ -380,9 +380,9 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     type="button"
                     data-testid={`results-checkin-btn-${script.id}`}
                     onClick={() => setCheckinScript(script)}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[#E89D3C]/15 hover:bg-[#E89D3C]/25 border border-[#E89D3C]/40 text-[#F5B153] text-xs font-semibold cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.12] text-[#f7f8f8] text-xs font-semibold cursor-pointer transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                     <span>Log 10s Result</span>
                   </button>
                 </div>
@@ -398,7 +398,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
           data-testid="results-empty-state"
           className="rounded-2xl border border-dashed border-white/[0.12] bg-[#11151B]/70 p-6 sm:p-8 text-center space-y-3"
         >
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[#E89D3C]/15 border border-[#E89D3C]/35 text-[#E89D3C] mx-auto">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[#191a1f] border border-white/[0.10] text-[#d0d6e0] mx-auto">
             <Trophy className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC]">
@@ -474,7 +474,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     Ranked by average views &amp; breakout consistency from Beat 1 openers.
                   </p>
                 </div>
-                <Trophy className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                <Trophy className="w-4 h-4 text-[#22c55e] shrink-0" aria-hidden="true" />
               </div>
 
               <div className="space-y-3">
@@ -490,7 +490,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[#E89D3C]/15 border border-[#E89D3C]/35 text-[11px] font-mono font-semibold text-[#F5B153] shrink-0">
+                          <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[#38bdf8]/12 border border-[#38bdf8]/30 text-[11px] font-mono font-semibold text-[#38bdf8] shrink-0">
                             {idx + 1}
                           </span>
                           <span className="text-xs sm:text-sm font-semibold text-[#F8FAFC] truncate">
@@ -527,7 +527,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         <div
                           style={{ width: `${barPct}%` }}
                           className={`h-full rounded-full ${
-                            idx === 0 ? 'bg-[#E89D3C]' : 'bg-[#2BB3C0]/80'
+                            idx === 0 ? 'bg-[#22c55e]' : 'bg-[#38bdf8]/80'
                           }`}
                         />
                       </div>
@@ -575,7 +575,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         <span className="text-xs sm:text-sm font-semibold text-[#F8FAFC] truncate">
                           {entry.formatLabel}
                         </span>
-                        <span className="text-xs font-mono tabular-nums text-[#E89D3C] shrink-0">
+                        <span className="text-xs font-mono tabular-nums text-[#38bdf8] shrink-0">
                           {entry.avgViews > 0
                             ? `${formatCompactMetric(entry.avgViews)} avg`
                             : `${entry.breakoutRatePct}% hit`}
@@ -585,7 +585,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         <div
                           style={{ width: `${barPct}%` }}
                           className={`h-full rounded-full ${
-                            idx === 0 ? 'bg-emerald-400' : 'bg-[#E89D3C]/80'
+                            idx === 0 ? 'bg-[#22c55e]' : 'bg-[#38bdf8]/80'
                           }`}
                         />
                       </div>
@@ -655,7 +655,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                           )}
                           {item.saves > 0 && (
                             <div className="inline-flex items-center gap-1 text-[10.5px] text-[#94A3B8]">
-                              <Bookmark className="w-2.5 h-2.5 text-[#E89D3C]" aria-hidden="true" />
+                              <Bookmark className="w-2.5 h-2.5 text-[#38bdf8]" aria-hidden="true" />
                               {formatCompactMetric(item.saves)}
                             </div>
                           )}
@@ -677,7 +677,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         <button
                           type="button"
                           onClick={() => onOpenScript(item.script.id)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#E89D3C] hover:text-[#F5B153] cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                         >
                           <span>Inspect Script</span>
                           <ArrowRight className="w-3 h-3" aria-hidden="true" />

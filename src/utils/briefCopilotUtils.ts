@@ -1,0 +1,801 @@
+/**
+ * Shared pure utilities for the Adapt Script AI Co-Pilot (`ScriptBriefCopilotPanel`,
+ * `ScriptBriefInterviewModal`, and `server/briefCopilotService.ts`).
+ *
+ * Zero runtime dependencies so both Node 22 native ESM backend and Vite frontend
+ * share identical JSON recovery, sanitization, and unified Creator DNA resolution.
+ */
+
+export const VALID_BRIEF_COPILOT_DURATIONS = [20, 35, 45, 60, 90] as const;
+export type ValidBriefCopilotDurationSec = (typeof VALID_BRIEF_COPILOT_DURATIONS)[number];
+
+export const BRIEF_COPILOT_MAX_IDEAS = 6;
+export const BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS = 3;
+export const BRIEF_COPILOT_MAX_CHIP_CHARS = 32;
+
+export const BRIEF_COPILOT_CANONICAL_PATCH_FIELDS = [
+  'expressTopic',
+  'expressProof',
+  'expressVideoGoal',
+  'expressDeliveryFormat',
+  'subject',
+  'hook_angle',
+  'personal_proof',
+  'video_goal',
+  'shoot_style',
+  'storyAngleAnswer',
+  'mustIncludeLine',
+  'targetDurationSec',
+] as const;
+
+export type BriefCopilotCanonicalPatchField = (typeof BRIEF_COPILOT_CANONICAL_PATCH_FIELDS)[number];
+
+export interface BriefCopilotIdeaOption {
+  title: string;
+  topic: string;
+  proofPrompt?: string;
+  whyItFits?: string;
+}
+
+export interface BriefCopilotNormalizedPatch {
+  expressTopic?: string;
+  expressProof?: string;
+  expressVideoGoal?: string;
+  expressDeliveryFormat?: string;
+  subject?: string;
+  hook_angle?: string;
+  personal_proof?: string;
+  video_goal?: string;
+  shoot_style?: string;
+  storyAngleAnswer?: string;
+  mustIncludeLine?: string;
+  targetDurationSec?: ValidBriefCopilotDurationSec;
+  patchSummary?: string;
+}
+
+export interface ParsedBriefCopilotResponse {
+  reply: string;
+  ideaOptions: BriefCopilotIdeaOption[];
+  suggestedPatch: BriefCopilotNormalizedPatch | null;
+  followUpChips: string[];
+  recoveredFromTruncatedJson: boolean;
+}
+
+export interface UnifiedBriefDnaContext {
+  brandName?: string;
+  handle?: string;
+  primaryNiche?: string;
+  secondaryNiches: string[];
+  pillars: string[];
+  nicheDisplayLabel: string;
+  audience?: string;
+  coreOffers?: string;
+  tone?: string;
+  voice?: string;
+  gearFormat?: string;
+  contentOutputLanguage?: string;
+  tabooWords: string[];
+  creatorMemoryRules: string[];
+}
+
+const STRING_PATCH_MAX_LEN: Readonly<
+  Record<Exclude<BriefCopilotCanonicalPatchField, 'targetDurationSec'>, number>
+> = Object.freeze({
+  expressTopic: 400,
+  expressProof: 400,
+  expressVideoGoal: 120,
+  expressDeliveryFormat: 120,
+  subject: 400,
+  hook_angle: 320,
+  personal_proof: 400,
+  video_goal: 120,
+  shoot_style: 120,
+  storyAngleAnswer: 400,
+  mustIncludeLine: 240,
+});
+
+const ALLOWED_PATCH_FIELD_SET = new Set<string>(BRIEF_COPILOT_CANONICAL_PATCH_FIELDS);
+
+const GENERIC_PLACEHOLDER_NICHES = new Set([
+  'custom niche',
+  'custom-niche',
+  'my niche',
+  'your niche',
+  'general',
+  'creator',
+  'creators',
+  'content',
+  'content creation',
+  'other',
+  'none',
+  'n/a',
+]);
+
+const NICHE_SPLIT_RE = /\s*(?:[+|/,&]|\band\b)\s*/i;
+
+function cleanStr(val: unknown, maxLen: number): string {
+  if (typeof val !== 'string') return '';
+  return val.trim().slice(0, maxLen);
+}
+
+function parseDurationNumber(val: unknown): number {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const match = val.match(/(\d{1,3})/);
+    if (match) return Number(match[1]);
+  }
+  return Number.NaN;
+}
+
+export function snapCopilotDurationSec(val: unknown): ValidBriefCopilotDurationSec | undefined {
+  const n = parseDurationNumber(val);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  let closest: ValidBriefCopilotDurationSec = 35;
+  let minDiff = Number.POSITIVE_INFINITY;
+  for (const d of VALID_BRIEF_COPILOT_DURATIONS) {
+    const diff = Math.abs(d - n);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closest = d;
+    }
+  }
+  return closest;
+}
+
+/**
+ * Strips any unknown/non-whitelisted keys from the model's `suggestedPatch` / `briefPatch`
+ * so untrusted or hallucinated keys can NEVER pollute ScriptBriefInterviewModal form state.
+ * Also maps clean semantic aliases (`topic`, `proof`, `format`, `duration`, `cta`, `hook`)
+ * into the active mode's canonical brief fields.
+ */
+export function sanitizeCopilotSuggestedPatch(
+  rawPatch: unknown,
+  mode: 'express' | 'advanced' = 'express'
+): BriefCopilotNormalizedPatch | null {
+  if (!rawPatch || typeof rawPatch !== 'object' || Array.isArray(rawPatch)) return null;
+  const rec = rawPatch as Record<string, unknown>;
+  const cleaned: BriefCopilotNormalizedPatch = {};
+  let fieldCount = 0;
+
+  const setStringField = (
+    key: Exclude<BriefCopilotCanonicalPatchField, 'targetDurationSec'>,
+    rawVal: unknown
+  ) => {
+    if (cleaned[key] !== undefined) return;
+    const val = cleanStr(rawVal, STRING_PATCH_MAX_LEN[key]);
+    if (val) {
+      cleaned[key] = val;
+      fieldCount += 1;
+    }
+  };
+
+  // 1. Canonical whitelisted fields first
+  for (const [key, rawVal] of Object.entries(rec)) {
+    if (!ALLOWED_PATCH_FIELD_SET.has(key)) continue;
+    if (key === 'targetDurationSec') {
+      const dur = snapCopilotDurationSec(rawVal);
+      if (dur !== undefined) {
+        cleaned.targetDurationSec = dur;
+        fieldCount += 1;
+      }
+    } else {
+      setStringField(key as Exclude<BriefCopilotCanonicalPatchField, 'targetDurationSec'>, rawVal);
+    }
+  }
+
+  // 2. Semantic alias support (`topic`, `proof`, `format`, `duration`, `cta`, `hook`)
+  if (typeof rec.topic === 'string' && rec.topic.trim()) {
+    setStringField(mode === 'advanced' ? 'subject' : 'expressTopic', rec.topic);
+  }
+  if (typeof rec.proof === 'string' && rec.proof.trim()) {
+    setStringField(mode === 'advanced' ? 'personal_proof' : 'expressProof', rec.proof);
+  }
+  if (typeof rec.format === 'string' && rec.format.trim()) {
+    setStringField(mode === 'advanced' ? 'shoot_style' : 'expressDeliveryFormat', rec.format);
+  }
+  if (typeof rec.cta === 'string' && rec.cta.trim()) {
+    setStringField(mode === 'advanced' ? 'video_goal' : 'expressVideoGoal', rec.cta);
+  }
+  if (typeof rec.hook === 'string' && rec.hook.trim()) {
+    setStringField('hook_angle', rec.hook);
+  }
+  if (cleaned.targetDurationSec === undefined && rec.duration !== undefined) {
+    const dur = snapCopilotDurationSec(rec.duration);
+    if (dur !== undefined) {
+      cleaned.targetDurationSec = dur;
+      fieldCount += 1;
+    }
+  }
+
+  if (fieldCount === 0) return null;
+
+  const rawSummary = cleanStr(rec.patchSummary, 100);
+  if (rawSummary) {
+    cleaned.patchSummary = rawSummary;
+  } else {
+    const labels: Record<BriefCopilotCanonicalPatchField, string> = {
+      expressTopic: 'topic',
+      expressProof: 'proof / mood',
+      expressVideoGoal: 'goal',
+      expressDeliveryFormat: 'delivery',
+      subject: 'idea',
+      hook_angle: 'opening hook',
+      personal_proof: 'personal proof',
+      video_goal: 'goal',
+      shoot_style: 'delivery',
+      storyAngleAnswer: 'story angle',
+      mustIncludeLine: 'must-include line',
+      targetDurationSec: 'duration',
+    };
+    const changed = BRIEF_COPILOT_CANONICAL_PATCH_FIELDS.filter(
+      (k) => cleaned[k] !== undefined
+    ).map((k) => labels[k]);
+    cleaned.patchSummary = `Updates ${changed.slice(0, 3).join(' + ')}`;
+  }
+
+  return cleaned;
+}
+
+export function sanitizeCopilotIdeaOptions(rawIdeas: unknown): BriefCopilotIdeaOption[] {
+  if (!Array.isArray(rawIdeas)) return [];
+  const out: BriefCopilotIdeaOption[] = [];
+  const seenTopics = new Set<string>();
+
+  for (const item of rawIdeas) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const title = cleanStr(rec.title, 120);
+    const topic = cleanStr(rec.topic, 320) || title;
+    if (!topic) continue;
+    const dedupeKey = topic.toLowerCase();
+    if (seenTopics.has(dedupeKey)) continue;
+    seenTopics.add(dedupeKey);
+
+    const proofPrompt = cleanStr(rec.proofPrompt, 240);
+    const whyItFits = cleanStr(rec.whyItFits, 180);
+
+    out.push({
+      title: title || topic.slice(0, 72),
+      topic,
+      ...(proofPrompt ? { proofPrompt } : {}),
+      ...(whyItFits ? { whyItFits } : {}),
+    });
+    if (out.length >= BRIEF_COPILOT_MAX_IDEAS) break;
+  }
+
+  return out;
+}
+
+export function sanitizeCopilotFollowUpChips(rawChips: unknown): string[] {
+  if (!Array.isArray(rawChips)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of rawChips) {
+    if (typeof item !== 'string') continue;
+    let chip = item.replace(/\s+/g, ' ').trim();
+    if (!chip) continue;
+    if (chip.length > BRIEF_COPILOT_MAX_CHIP_CHARS) {
+      chip =
+        chip
+          .slice(0, BRIEF_COPILOT_MAX_CHIP_CHARS)
+          .replace(/\s+\S*$/, '')
+          .trim() || chip.slice(0, BRIEF_COPILOT_MAX_CHIP_CHARS);
+    }
+    const lower = chip.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    out.push(chip);
+    if (out.length >= BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS) break;
+  }
+  return out;
+}
+
+/**
+ * Unescapes a JSON string value character-by-character, tolerating a truncated
+ * closing quote so partial LLM outputs recover clean human-readable prose.
+ */
+function extractJsonStringFieldValue(source: string, keyName: string): {
+  value: string;
+  wasTruncated: boolean;
+} | null {
+  const keyPattern = new RegExp(`"${keyName}"\\s*:\\s*"`, 'i');
+  const match = keyPattern.exec(source);
+  if (!match) return null;
+
+  let i = match.index + match[0].length;
+  let out = '';
+  let closed = false;
+
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === '"') {
+      closed = true;
+      break;
+    }
+    if (ch === '\\') {
+      if (i + 1 >= source.length) {
+        // Truncated escape sequence right at EOF
+        break;
+      }
+      const next = source[i + 1];
+      switch (next) {
+        case '"':
+          out += '"';
+          i += 2;
+          break;
+        case '\\':
+          out += '\\';
+          i += 2;
+          break;
+        case '/':
+          out += '/';
+          i += 2;
+          break;
+        case 'n':
+          out += '\n';
+          i += 2;
+          break;
+        case 'r':
+          out += '\r';
+          i += 2;
+          break;
+        case 't':
+          out += '\t';
+          i += 2;
+          break;
+        case 'b':
+          out += '\b';
+          i += 2;
+          break;
+        case 'f':
+          out += '\f';
+          i += 2;
+          break;
+        case 'u': {
+          const hex = source.slice(i + 2, i + 6);
+          if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+            out += String.fromCharCode(parseInt(hex, 16));
+            i += 6;
+          } else {
+            // Incomplete unicode escape at EOF
+            i = source.length;
+          }
+          break;
+        }
+        default:
+          out += next;
+          i += 2;
+          break;
+      }
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+
+  let cleaned = out.trim();
+  if (!closed && cleaned) {
+    // Clean any trailing half-word or stray punctuation fragment if cut mid-sentence
+    cleaned = cleaned.replace(/[,;:\-–—\s]+$/, '').trim();
+  }
+  return { value: cleaned, wasTruncated: !closed };
+}
+
+/**
+ * Extracts all complete JSON `{ ... }` objects inside an array property (e.g. `"ideaOptions": [ ...`)
+ * even if the outer JSON or a trailing array element was truncated.
+ */
+function extractCompleteObjectsFromArrayField(
+  source: string,
+  arrayKeyName: string
+): Record<string, unknown>[] {
+  const keyPattern = new RegExp(`"${arrayKeyName}"\\s*:\\s*\\[`, 'i');
+  const match = keyPattern.exec(source);
+  if (!match) return [];
+
+  const objects: Record<string, unknown>[] = [];
+  let i = match.index + match[0].length;
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+  let objStart = -1;
+
+  while (i < source.length) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ']' && depth === 0) {
+      break;
+    }
+
+    if (ch === '{') {
+      if (depth === 0) objStart = i;
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0 && objStart >= 0) {
+        const slice = source.slice(objStart, i + 1);
+        try {
+          const parsed = JSON.parse(slice);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            objects.push(parsed as Record<string, unknown>);
+          }
+        } catch {
+          // Skip malformed object
+        }
+        objStart = -1;
+      }
+    }
+    i += 1;
+  }
+
+  return objects;
+}
+
+/**
+ * Extracts a single complete nested JSON object property (e.g., `"suggestedPatch": { ... }`)
+ * from a partially truncated outer JSON document.
+ */
+function extractCompleteNestedObjectField(
+  source: string,
+  keyName: string
+): Record<string, unknown> | null {
+  const keyPattern = new RegExp(`"${keyName}"\\s*:\\s*\\{`, 'i');
+  const match = keyPattern.exec(source);
+  if (!match) return null;
+
+  const start = match.index + match[0].length - 1;
+  let i = start;
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+
+  while (i < source.length) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(source.slice(start, i + 1));
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return parsed as Record<string, unknown>;
+          }
+        } catch {
+          return null;
+        }
+        break;
+      }
+    }
+    i += 1;
+  }
+
+  return null;
+}
+
+function extractStringArrayField(source: string, keyName: string): string[] {
+  const keyPattern = new RegExp(`"${keyName}"\\s*:\\s*\\[`, 'i');
+  const match = keyPattern.exec(source);
+  if (!match) return [];
+
+  const results: string[] = [];
+  let i = match.index + match[0].length;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === ']') break;
+    if (ch === '"') {
+      let j = i + 1;
+      let val = '';
+      let closed = false;
+      while (j < source.length) {
+        const c = source[j];
+        if (c === '"') {
+          closed = true;
+          break;
+        }
+        if (c === '\\' && j + 1 < source.length) {
+          val += source[j + 1] === 'n' ? ' ' : source[j + 1];
+          j += 2;
+          continue;
+        }
+        val += c;
+        j += 1;
+      }
+      if (closed && val.trim()) {
+        results.push(val.trim());
+      }
+      i = j + 1;
+      continue;
+    }
+    i += 1;
+  }
+  return results;
+}
+
+export function looksLikeRawJsonLeak(text: string): boolean {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return false;
+  if (/^```(?:json)?/i.test(trimmed)) return true;
+  if (
+    trimmed.startsWith('{') &&
+    /"(?:reply|ideaOptions|suggestedPatch|briefPatch|followUpChips|suggestedFollowUps)"\s*:/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  if (/^\{\s*"[a-zA-Z0-9_]+"\s*:/.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Bulletproof parser + partial-JSON recovery for Brief Co-Pilot model outputs.
+ * Guarantees that raw `{`, `"reply":`, or broken JSON syntax NEVER leaks into `reply`.
+ */
+export function parseBriefCopilotResponse(
+  rawText: string,
+  mode: 'express' | 'advanced' = 'express'
+): ParsedBriefCopilotResponse {
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) {
+    return {
+      reply: '',
+      ideaOptions: [],
+      suggestedPatch: null,
+      followUpChips: [],
+      recoveredFromTruncatedJson: false,
+    };
+  }
+
+  const fenceStripped = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  // Attempt 1: Strict JSON parse (or balanced outer { ... } parse)
+  let parsedObj: Record<string, unknown> | null = null;
+  try {
+    const candidate = JSON.parse(fenceStripped);
+    if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+      parsedObj = candidate as Record<string, unknown>;
+    }
+  } catch {
+    const firstBrace = fenceStripped.indexOf('{');
+    const lastBrace = fenceStripped.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      try {
+        const sliced = JSON.parse(fenceStripped.slice(firstBrace, lastBrace + 1));
+        if (sliced && typeof sliced === 'object' && !Array.isArray(sliced)) {
+          parsedObj = sliced as Record<string, unknown>;
+        }
+      } catch {
+        // Proceed to partial-JSON recovery
+      }
+    }
+  }
+
+  if (parsedObj) {
+    let reply = cleanStr(parsedObj.reply, 2400);
+    let ideaOptions = sanitizeCopilotIdeaOptions(parsedObj.ideaOptions);
+    let suggestedPatch = sanitizeCopilotSuggestedPatch(
+      parsedObj.suggestedPatch ?? parsedObj.briefPatch,
+      mode
+    );
+    let followUpChips = sanitizeCopilotFollowUpChips(
+      parsedObj.followUpChips ?? parsedObj.suggestedFollowUps
+    );
+
+    // Unwrap accidental double-encoded JSON nested inside `reply`
+    if (reply && looksLikeRawJsonLeak(reply)) {
+      const inner = parseBriefCopilotResponse(reply, mode);
+      reply = inner.reply;
+      if (ideaOptions.length === 0 && inner.ideaOptions.length > 0) {
+        ideaOptions = inner.ideaOptions;
+      }
+      if (!suggestedPatch && inner.suggestedPatch) {
+        suggestedPatch = inner.suggestedPatch;
+      }
+      if (followUpChips.length === 0 && inner.followUpChips.length > 0) {
+        followUpChips = inner.followUpChips;
+      }
+    }
+
+    if (!reply && ideaOptions.length > 0) {
+      reply = `Here are ${ideaOptions.length} tailored ideas for your niche — tap any card to fill your brief.`;
+    }
+
+    return {
+      reply,
+      ideaOptions,
+      suggestedPatch,
+      followUpChips,
+      recoveredFromTruncatedJson: false,
+    };
+  }
+
+  // Attempt 2: Truncated / partial JSON recovery
+  if (looksLikeRawJsonLeak(fenceStripped)) {
+    const recoveredReply = extractJsonStringFieldValue(fenceStripped, 'reply');
+    const recoveredIdeas = sanitizeCopilotIdeaOptions(
+      extractCompleteObjectsFromArrayField(fenceStripped, 'ideaOptions')
+    );
+    const rawRecoveredPatch =
+      extractCompleteNestedObjectField(fenceStripped, 'suggestedPatch') ??
+      extractCompleteNestedObjectField(fenceStripped, 'briefPatch');
+    const recoveredPatch = sanitizeCopilotSuggestedPatch(rawRecoveredPatch, mode);
+    const recoveredChips = sanitizeCopilotFollowUpChips([
+      ...extractStringArrayField(fenceStripped, 'followUpChips'),
+      ...extractStringArrayField(fenceStripped, 'suggestedFollowUps'),
+    ]);
+
+    let finalReply = recoveredReply?.value || '';
+    if (finalReply && looksLikeRawJsonLeak(finalReply)) {
+      finalReply = extractJsonStringFieldValue(finalReply, 'reply')?.value || '';
+    }
+    if (!finalReply && recoveredIdeas.length > 0) {
+      finalReply = `Here are ${recoveredIdeas.length} tailored ideas for your niche — tap any card to fill your brief.`;
+    }
+    if (!finalReply && recoveredPatch) {
+      finalReply = 'Here is a refined update you can apply directly to your brief.';
+    }
+
+    return {
+      reply: finalReply.slice(0, 2400),
+      ideaOptions: recoveredIdeas,
+      suggestedPatch: recoveredPatch,
+      followUpChips: recoveredChips,
+      recoveredFromTruncatedJson: true,
+    };
+  }
+
+  // Attempt 3: Plain prose fallback (strictly non-JSON)
+  return {
+    reply: fenceStripped.slice(0, 1800),
+    ideaOptions: [],
+    suggestedPatch: null,
+    followUpChips: [],
+    recoveredFromTruncatedJson: false,
+  };
+}
+
+/**
+ * Client-side final render guard so raw JSON blobs can NEVER appear in a message bubble.
+ */
+export function sanitizeCopilotDisplayText(rawText: string): string {
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) return '';
+  if (!looksLikeRawJsonLeak(trimmed)) return trimmed;
+  const parsed = parseBriefCopilotResponse(trimmed);
+  return (
+    parsed.reply ||
+    'I prepared a response, but it was cut short. Tap Retry or ask me to try again.'
+  );
+}
+
+/**
+ * Single Source of Truth DNA/Niche resolver shared by BOTH the left-hand Express starter chips
+ * AND the right-hand Ask AI Co-Pilot payload + grounding pill.
+ */
+export function resolveUnifiedBriefDnaContext(
+  rawDna?: Record<string, unknown> | null
+): UnifiedBriefDnaContext {
+  const dna = rawDna && typeof rawDna === 'object' ? rawDna : {};
+
+  const readStr = (...keys: string[]): string | undefined => {
+    for (const k of keys) {
+      const v = dna[k];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+    return undefined;
+  };
+
+  const readList = (...keys: string[]): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const k of keys) {
+      const raw = dna[k];
+      if (typeof raw === 'string') {
+        const clean = raw.trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          out.push(clean);
+        }
+      } else if (Array.isArray(raw)) {
+        for (const item of raw) {
+          if (typeof item === 'string' && item.trim()) {
+            const clean = item.trim();
+            if (!seen.has(clean.toLowerCase())) {
+              seen.add(clean.toLowerCase());
+              out.push(clean);
+            }
+          }
+        }
+      }
+    }
+    return out;
+  };
+
+  const rawPrimary = readStr('primaryNiche', 'niche');
+  const primaryNiche =
+    rawPrimary && !GENERIC_PLACEHOLDER_NICHES.has(rawPrimary.toLowerCase())
+      ? rawPrimary
+      : undefined;
+
+  const secondaryNiches = readList('secondaryNiches', 'pillars', 'contentPillars').filter((item) => {
+    const lower = item.toLowerCase();
+    if (GENERIC_PLACEHOLDER_NICHES.has(lower)) return false;
+    if (primaryNiche && lower === primaryNiche.toLowerCase()) return false;
+    return true;
+  });
+
+  // Extract distinct pillars using the same split logic as Express starter chips
+  const pillars: string[] = [];
+  const seenPillars = new Set<string>();
+  const ingestPillarSource = (val: string) => {
+    for (const frag of val.split(NICHE_SPLIT_RE)) {
+      const clean = frag
+        .replace(/^[\s·•\-–—]+|[\s·•\-–—]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!clean || GENERIC_PLACEHOLDER_NICHES.has(clean.toLowerCase())) continue;
+      const key = clean.toLowerCase();
+      if (seenPillars.has(key)) continue;
+      seenPillars.add(key);
+      pillars.push(clean);
+    }
+  };
+
+  if (primaryNiche) ingestPillarSource(primaryNiche);
+  for (const sec of secondaryNiches) ingestPillarSource(sec);
+
+  const nicheDisplayLabel =
+    primaryNiche ||
+    (pillars.length > 0 ? pillars.slice(0, 2).join(' · ') : '');
+
+  return {
+    brandName: readStr('brandName', 'name'),
+    handle: readStr('handle', 'instagramHandle')?.replace(/^@+/, ''),
+    primaryNiche,
+    secondaryNiches: secondaryNiches.slice(0, 6),
+    pillars: pillars.slice(0, 8),
+    nicheDisplayLabel,
+    audience: readStr('targetAudience', 'audience'),
+    coreOffers: readStr('coreOffers', 'offer'),
+    tone: readStr('toneOfVoice', 'tone', 'voiceSummary'),
+    voice: readStr('visualVibe', 'voice', 'storytellingStyle'),
+    gearFormat: readStr('gearFormat', 'filmingStyle', 'cameraGear'),
+    contentOutputLanguage: readStr('contentOutputLanguage'),
+    tabooWords: readList('tabooWords', 'avoidList').slice(0, 20),
+    creatorMemoryRules: readList('creatorMemoryRules').slice(0, 10),
+  };
+}

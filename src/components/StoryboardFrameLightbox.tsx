@@ -136,7 +136,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
             #{String(beatIndex + 1).padStart(2, '0')}
           </span>
           {beat.timeSegment && (
-            <span className="font-mono text-[11px] tabular-nums px-2 py-0.5 rounded bg-[#0D1418] border border-white/[0.1] text-[#F5B153]">
+            <span className="font-mono text-[11px] tabular-nums px-2 py-0.5 rounded bg-[#0D1418] border border-white/[0.1] text-[#7dd3fc]">
               {beat.timeSegment}
             </span>
           )}
@@ -233,7 +233,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
               onClick={() => onChangeStylePreset('director_sketch')}
               className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[30px] px-3 py-1.5 md:py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 stylePreset === 'director_sketch'
-                  ? 'bg-[#F28C28]/18 text-[#FDE68A] border border-[#F28C28]/45'
+                  ? 'bg-[#38bdf8]/18 text-[#7dd3fc] border border-[#38bdf8]/45'
                   : 'text-[#8CA0AB] hover:text-[#E2EBEE] border border-transparent'
               }`}
             >

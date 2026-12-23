@@ -91,7 +91,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
     <section
       data-testid="viral-hook-adaptation-lab"
       aria-label="Viral Hook Adaptation Lab"
-      className="rounded-xl border border-[#E89D3C]/30 bg-[#111419] overflow-hidden"
+      className="rounded-xl border border-[#38bdf8]/30 bg-[#111419] overflow-hidden"
     >
       {/* Compact Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#0D1015]">
@@ -102,7 +102,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
           aria-expanded={expanded}
           className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
         >
-          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#F5B153] shrink-0">
+          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#7dd3fc] shrink-0">
             <Flame className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Viral Hook Lab</span>
           </span>
@@ -114,7 +114,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
           )}
           <ChevronDown
             className={`w-3.5 h-3.5 text-[#8D99A6] shrink-0 transition-transform duration-200 ${
-              expanded ? 'rotate-180 text-[#E89D3C]' : ''
+              expanded ? 'rotate-180 text-[#38bdf8]' : ''
             }`}
           />
         </button>
@@ -126,12 +126,12 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
               data-testid="viral-hook-lab-refresh-btn"
               disabled={isGeneratingHooks}
               onClick={onRefreshHooksWithAi}
-              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg border border-white/[0.10] bg-[#0B0D10] hover:border-[#E89D3C]/45 text-[11px] font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg border border-white/[0.10] bg-[#0B0D10] hover:border-[#38bdf8]/45 text-[11px] font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isGeneratingHooks ? (
-                <Loader2 className="w-3 h-3 animate-spin text-[#E89D3C]" />
+                <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" />
               ) : (
-                <RefreshCw className="w-3 h-3 text-[#E89D3C]" />
+                <RefreshCw className="w-3 h-3 text-[#38bdf8]" />
               )}
               <span>{isGeneratingHooks ? 'Generating…' : 'New Hooks'}</span>
             </button>
@@ -141,7 +141,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
               type="button"
               data-testid="viral-hook-lab-film-btn"
               onClick={onStartFilmingMode}
-              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg bg-[#E89D3C] hover:bg-[#F5AE52] text-[#0B0D10] text-[11px] font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-[11px] font-semibold transition-colors cursor-pointer"
             >
               <Video className="w-3 h-3" aria-hidden="true" />
               <span>Film Now</span>
@@ -203,12 +203,12 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
                         onClick={() => handleApply(opt)}
                         className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[44px] ${
                           isActive || isJustApplied
-                            ? 'bg-[#E89D3C]/12 border-[#E89D3C]/65'
-                            : 'bg-[#0B0D10] border-white/[0.08] hover:border-[#E89D3C]/45'
+                            ? 'bg-[#38bdf8]/12 border-[#38bdf8]/65'
+                            : 'bg-[#0B0D10] border-white/[0.08] hover:border-[#38bdf8]/45'
                         }`}
                       >
                         <div className="space-y-1.5">
-                          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#F5B153]">
+                          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#7dd3fc]">
                             {opt.label}
                           </div>
                           <p className="text-[12px] text-[#F8FAFC] leading-snug line-clamp-3">
@@ -223,7 +223,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#94A3B8]">
-                              <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                              <Sparkles className="w-3 h-3 text-[#8b5cf6] shrink-0" />
                               <span>Use in Beat 1</span>
                             </span>
                           )}

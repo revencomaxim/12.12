@@ -555,7 +555,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                     !hasNumericMetrics
                       ? 'bg-[#090F13]/60 text-[#526570] border-[#1A262E] opacity-60 cursor-not-allowed'
                       : effectiveOutcome === 'solid'
-                        ? 'bg-[#1D170E] text-[#F28C28] border-[#F28C28] cursor-pointer'
+                        ? 'bg-[#1D170E] text-[#38bdf8] border-[#38bdf8] cursor-pointer'
                         : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6] cursor-pointer'
                   }`}
                 >
@@ -739,7 +739,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 ${
                 isHypothesisMode
                   ? 'text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6]'
-                  : 'text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142]'
+                  : 'text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8]'
               }`}
             >
               {isAnalyzing ? (
@@ -820,7 +820,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   ? 'text-[#34D399] border-[#34D399]/40 bg-[#0B221B]'
                   : item.outcome === 'flop'
                     ? 'text-[#FCA5A5] border-[#EF4444]/40 bg-[#261215]'
-                    : 'text-[#F28C28] border-[#F28C28]/40 bg-[#1D170E]';
+                    : 'text-[#38bdf8] border-[#38bdf8]/40 bg-[#1D170E]';
 
               return (
                 <article
@@ -964,7 +964,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   {/* Extracted Mechanics */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
                     <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-3 space-y-1">
-                      <div className="text-[10px] font-mono uppercase text-[#F28C28]">Hook Formula</div>
+                      <div className="text-[10px] font-mono uppercase text-[#38bdf8]">Hook Formula</div>
                       <p className="text-[#D6E1E7] leading-relaxed">{item.hookFormulaLearned}</p>
                     </div>
                     <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-3 space-y-1">
@@ -988,7 +988,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                       <ul className="space-y-1 text-xs text-[#E6EEF2]">
                         {item.reusableRulesForAI.map((rule, idx) => (
                           <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                            <span className="text-[#F28C28] font-mono font-bold">{idx + 1}.</span>
+                            <span className="text-[#38bdf8] font-mono font-bold">{idx + 1}.</span>
                             <span>{rule}</span>
                           </li>
                         ))}

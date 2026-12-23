@@ -62,7 +62,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
       {/* Top Header */}
       <div className="px-3.5 py-2.5 border-b border-[#222B35] bg-[#13181E] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E89D3C]/15 border border-[#E89D3C]/35 text-[#E89D3C] shrink-0">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#8b5cf6]/15 border border-[#8b5cf6]/35 text-[#8b5cf6] shrink-0">
             <Sparkles className="w-3 h-3" />
           </span>
           <span className="font-display text-[13px] tracking-[0.08em] uppercase text-[#F4F6F8] font-semibold truncate">
@@ -78,7 +78,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
         {/* Q1: Core Angle / Contrarian Truth */}
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] text-[#E89D3C] font-semibold">01</span>
+            <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">01</span>
             <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
               Core Angle / Contrarian Truth
             </label>
@@ -96,7 +96,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
                     onClick={() => setCoreAngle(angle)}
                     className={`text-left text-[11px] leading-snug px-2.5 py-1.5 rounded-lg border transition-colors ${
                       isActive
-                        ? 'bg-[#123138] border-[#E89D3C]/65 text-[#F4F6F8]'
+                        ? 'bg-[#123138] border-[#8b5cf6]/65 text-[#F4F6F8]'
                         : 'bg-[#13181E] border-[#222B35] text-[#CBD5E1] hover:border-[#3A4754] hover:text-white'
                     } disabled:opacity-60`}
                   >
@@ -113,14 +113,14 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
             onChange={(e) => setCoreAngle(e.target.value)}
             placeholder="Type your exact angle or edit a suggestion above..."
             aria-label="Core Angle or Contrarian Truth"
-            className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#E89D3C]/60 disabled:opacity-60"
+            className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#8b5cf6]/60 disabled:opacity-60"
           />
         </div>
 
         {/* Q2: Viewer Hook & 2-Second Payoff */}
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] text-[#E89D3C] font-semibold">02</span>
+            <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">02</span>
             <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
               Viewer Hook &amp; 2-Second Payoff
             </label>
@@ -133,7 +133,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
             onChange={(e) => setViewerHookPayoff(e.target.value)}
             placeholder="Opening line + immediate 2s payoff..."
             aria-label="Viewer Hook and 2-Second Payoff"
-            className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#E89D3C]/60 disabled:opacity-60"
+            className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#8b5cf6]/60 disabled:opacity-60"
           />
         </div>
 
@@ -141,7 +141,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[10px] text-[#E89D3C] font-semibold">03</span>
+              <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">03</span>
               <span className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
                 Delivery Format
               </span>
@@ -166,7 +166,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
                   data-testid={`brief-format-pill-${fmt}`}
                   className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg border text-left transition-all ${
                     selected
-                      ? 'bg-[#E89D3C]/16 border-[#E89D3C] text-[#FFF7EA]'
+                      ? 'bg-[#8b5cf6]/16 border-[#8b5cf6] text-[#FFF7EA]'
                       : 'bg-[#13181E] border-[#222B35] text-[#CBD5E1] hover:border-[#3A4754]'
                   } disabled:opacity-60`}
                 >
@@ -187,7 +187,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
         {/* Q4: Proof & Ending */}
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] text-[#E89D3C] font-semibold">04</span>
+            <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">04</span>
             <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
               Proof &amp; Ending
             </label>
@@ -200,7 +200,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
             onChange={(e) => setProofAndEnding(e.target.value)}
             placeholder="Visual proof, real story beat, and closing CTA..."
             aria-label="Proof and Ending"
-            className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#E89D3C]/60 disabled:opacity-60"
+            className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#8b5cf6]/60 disabled:opacity-60"
           />
         </div>
       </div>
@@ -236,7 +236,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition-all ${
             isLocked
               ? 'bg-[#123138] border border-[#38B27A]/45 text-[#38B27A] cursor-default'
-              : 'bg-[#E89D3C] hover:bg-[#F2AA4C] text-[#0B0E11] shadow-sm active:scale-[0.98]'
+              : 'bg-[#8b5cf6] hover:bg-[#8b5cf6] text-[#0B0E11] shadow-sm active:scale-[0.98]'
           } disabled:opacity-70`}
         >
           <Lock className="w-3.5 h-3.5" />

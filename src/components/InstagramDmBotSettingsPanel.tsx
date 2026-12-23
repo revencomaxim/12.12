@@ -568,7 +568,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
               Integrations · Instagram DM Bot
             </span>
             <span
@@ -578,7 +578,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   userPairedStatus?.paired || (showAdminCredentials && maskedMeta?.isReadyForWebhook)
-                    ? 'bg-[#D6A662]'
+                    ? 'bg-[#38bdf8]'
                     : 'bg-zinc-500'
                 }`}
               />
@@ -605,7 +605,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             type="button"
             onClick={onOpenDmInbox}
             data-testid="settings-open-dm-inbox-btn"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.1] text-xs font-semibold text-[#D6A662] shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.1] text-xs font-semibold text-[#38bdf8] shrink-0 cursor-pointer"
           >
             Open DM Inbox &rarr;
           </button>
@@ -623,7 +623,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             className="flex items-start justify-between gap-2 flex-wrap"
           >
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D6A662]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8]">
                 Live Webhook Diagnostics · Recent Webhook Activity
               </span>
               <p className="text-[11px] text-zinc-400 mt-0.5">
@@ -642,9 +642,9 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
               >
                 {isSyncingDoppler ? (
-                  <Loader2 className="w-3 h-3 animate-spin text-[#D6A662]" />
+                  <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" />
                 ) : (
-                  <KeyRound className="w-3 h-3 text-[#D6A662]" />
+                  <KeyRound className="w-3 h-3 text-[#38bdf8]" />
                 )}
                 Sync Meta Env from Doppler
               </button>
@@ -653,7 +653,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onClick={() => void handleSimulatePairingCodeDmFromDiagnostics()}
                 disabled={isSimulatingPairInDiag}
                 data-testid="ig-bot-diag-simulate-pair-btn"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-[#D6A662]/30 text-[11px] font-semibold text-[#D6A662] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-[#38bdf8]/30 text-[11px] font-semibold text-[#38bdf8] cursor-pointer disabled:opacity-50"
               >
                 {isSimulatingPairInDiag ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -670,7 +670,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`w-3 h-3 ${loadingWebhookLogs ? 'animate-spin text-[#D6A662]' : 'text-[#D6A662]'}`}
+                  className={`w-3 h-3 ${loadingWebhookLogs ? 'animate-spin text-[#38bdf8]' : 'text-[#38bdf8]'}`}
                 />
                 Refresh
               </button>
@@ -692,7 +692,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             >
               {copiedWebhookUrl ? (
                 <>
-                  <Check className="w-3 h-3 text-[#D6A662]" />
+                  <Check className="w-3 h-3 text-[#38bdf8]" />
                   Copied
                 </>
               ) : (
@@ -728,7 +728,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               data-testid="ig-bot-doppler-sync-notice"
               className={`px-3 py-2 rounded-lg border text-[11px] ${
                 dopplerSyncNotice.kind === 'success'
-                  ? 'bg-[#0B0C0E] border-[#D6A662]/30 text-zinc-200'
+                  ? 'bg-[#0B0C0E] border-[#38bdf8]/30 text-zinc-200'
                   : 'bg-rose-500/10 border-rose-500/30 text-rose-200'
               }`}
             >
@@ -801,7 +801,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 <span className="text-zinc-400 whitespace-nowrap">{flag.label}</span>
                 <span
                   className={`font-mono text-[10px] font-semibold whitespace-nowrap ${
-                    flag.ok ? 'text-[#D6A662]' : 'text-zinc-400'
+                    flag.ok ? 'text-[#38bdf8]' : 'text-zinc-400'
                   }`}
                 >
                   {flag.value}
@@ -828,7 +828,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                     <span className="text-zinc-400 truncate">{item.envName}</span>
                     <span
                       className={
-                        item.configured ? 'text-[#D6A662] shrink-0' : 'text-zinc-600 shrink-0'
+                        item.configured ? 'text-[#38bdf8] shrink-0' : 'text-zinc-600 shrink-0'
                       }
                     >
                       {item.configured ? item.maskedTail || '****' : 'NOT SET'}
@@ -851,7 +851,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 </span>
                 <span
                   className={`font-mono text-[10px] font-semibold ${
-                    liveDiagnostics.supabaseTableCheck.ok ? 'text-[#D6A662]' : 'text-rose-400'
+                    liveDiagnostics.supabaseTableCheck.ok ? 'text-[#38bdf8]' : 'text-rose-400'
                   }`}
                 >
                   {liveDiagnostics.supabaseTableCheck.ok
@@ -869,7 +869,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-zinc-300 truncate">{tbl.name}</span>
-                      <span className={tbl.exists ? 'text-[#D6A662]' : 'text-rose-400'}>
+                      <span className={tbl.exists ? 'text-[#38bdf8]' : 'text-rose-400'}>
                         {tbl.exists ? 'OK' : 'MISSING'}
                       </span>
                     </div>
@@ -918,7 +918,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                           <span
                             className={
                               rcpt.signatureStatus === 'valid'
-                                ? 'text-[#D6A662]'
+                                ? 'text-[#38bdf8]'
                                 : rcpt.signatureStatus === 'not_applicable'
                                   ? 'text-zinc-400'
                                   : 'text-rose-400'
@@ -933,7 +933,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                         <td className="py-1.5 px-2.5 whitespace-nowrap">
                           <span className="text-zinc-400">{rcpt.senderIdMasked || '—'}</span>
                           {rcpt.extractedCode && (
-                            <span className="ml-1.5 text-[#D6A662]">#{rcpt.extractedCode}</span>
+                            <span className="ml-1.5 text-[#38bdf8]">#{rcpt.extractedCode}</span>
                           )}
                         </td>
                         <td className="py-1.5 px-2.5 whitespace-nowrap">
@@ -942,7 +942,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                               rcpt.actionOutcome === 'PAIRED_SUCCESS' ||
                               rcpt.actionOutcome === 'REEL_INGESTED' ||
                               rcpt.actionOutcome === 'VERIFIED_CHALLENGE'
-                                ? 'text-[#D6A662]'
+                                ? 'text-[#38bdf8]'
                                 : rcpt.actionOutcome === 'SIGNATURE_FAILED' ||
                                     rcpt.actionOutcome === 'CODE_NOT_FOUND_OR_EXPIRED'
                                   ? 'text-rose-400'
@@ -1011,7 +1011,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                         <span
                           className={
                             log.http_status >= 200 && log.http_status < 300
-                              ? 'text-[#D6A662]'
+                              ? 'text-[#38bdf8]'
                               : 'text-zinc-400'
                           }
                         >
@@ -1029,7 +1029,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                       <td className="py-1.5 px-2.5 max-w-[220px] truncate">
                         <span className="text-zinc-400">{log.sender_igsid || '—'}</span>
                         {log.matched_code && (
-                          <span className="ml-1.5 text-[#D6A662]">code:{log.matched_code}</span>
+                          <span className="ml-1.5 text-[#38bdf8]">code:{log.matched_code}</span>
                         )}
                         {log.matched_reel_url && (
                           <span className="ml-1.5 text-zinc-200" title={log.matched_reel_url}>
@@ -1047,7 +1047,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                         <span
                           className={
                             log.outbound_reply_status === 'sent'
-                              ? 'text-[#D6A662]'
+                              ? 'text-[#38bdf8]'
                               : log.outbound_reply_status === 'failed'
                                 ? 'text-zinc-200'
                                 : 'text-zinc-500'
@@ -1085,7 +1085,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onChange={(e) => setBotHandle(e.target.value.replace(/^@+/, ''))}
                 placeholder={DEFAULT_BOT_HANDLE}
                 data-testid="ig-bot-handle-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
 
@@ -1099,7 +1099,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onChange={(e) => setIgAccountId(e.target.value)}
                 placeholder={DEFAULT_IG_ACCOUNT_ID}
                 data-testid="ig-bot-account-id-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
           </div>
@@ -1115,7 +1115,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onChange={(e) => setAccessToken(e.target.value)}
                 placeholder="EAA... (Unified Login) or IGAA..."
                 data-testid="ig-bot-access-token-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
               <span
                 data-testid="ig-bot-token-routing-hint"
@@ -1135,7 +1135,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onChange={(e) => setAppSecret(e.target.value)}
                 placeholder="Meta App Secret"
                 data-testid="ig-bot-app-secret-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
           </div>
@@ -1150,7 +1150,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                   type="button"
                   onClick={() => setWebhookVerifyToken(generateRandomVerifyToken())}
                   data-testid="ig-bot-generate-verify-token-btn"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6A662] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#38bdf8] hover:underline cursor-pointer"
                 >
                   <Wand2 className="w-3 h-3" />
                   Generate Random
@@ -1162,7 +1162,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onChange={(e) => setWebhookVerifyToken(e.target.value)}
                 placeholder={DEFAULT_VERIFY_TOKEN_PLACEHOLDER}
                 data-testid="ig-bot-verify-token-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </div>
 
@@ -1176,7 +1176,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 onChange={(e) => setLoginConfigId(e.target.value)}
                 placeholder={DEFAULT_LOGIN_CONFIG_ID}
                 data-testid="ig-bot-login-config-id-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 font-mono bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
           </div>
@@ -1190,7 +1190,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                 Meta App Dashboard · Webhook Callback URL
               </span>
-              <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] font-mono text-[10px] text-[#D6A662]">
+              <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] font-mono text-[10px] text-[#38bdf8]">
                 Required subscription field: messages
               </span>
             </div>
@@ -1210,7 +1210,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               >
                 {copiedWebhookUrl ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                    <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
                     Copied
                   </>
                 ) : (
@@ -1237,7 +1237,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             >
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
-                  notice.kind === 'success' ? 'bg-[#D6A662]' : 'bg-zinc-400'
+                  notice.kind === 'success' ? 'bg-[#38bdf8]' : 'bg-zinc-400'
                 }`}
               />
               <span>{notice.text}</span>
@@ -1254,9 +1254,9 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.1] text-xs font-semibold text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
             >
               {isTesting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A662]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
               ) : (
-                <RefreshCw className="w-3.5 h-3.5 text-[#D6A662]" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
               Test Instagram API Connection
             </button>
@@ -1266,7 +1266,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               onClick={handleSaveConfig}
               disabled={isSaving}
               data-testid="ig-bot-save-config-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1572,7 +1572,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
               Developer Mode · End-to-End Tester &amp; Diagnostics
             </span>
           </div>
@@ -1588,7 +1588,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
             data-testid="ig-sim-tab-reel-dm"
             className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
               simTab === 'reel_dm'
-                ? 'bg-[#D6A662] text-[#0B0C0E]'
+                ? 'bg-[#38bdf8] text-[#0B0C0E]'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -1600,7 +1600,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
             data-testid="ig-sim-tab-pair"
             className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
               simTab === 'pair'
-                ? 'bg-[#D6A662] text-[#0B0C0E]'
+                ? 'bg-[#38bdf8] text-[#0B0C0E]'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -1612,7 +1612,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
             data-testid="ig-sim-tab-ledger"
             className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
               simTab === 'ledger'
-                ? 'bg-[#D6A662] text-[#0B0C0E]'
+                ? 'bg-[#38bdf8] text-[#0B0C0E]'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -1642,7 +1642,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 onChange={(e) => setPairingCodeInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="4829"
                 data-testid="ig-sim-pairing-code-input"
-                className="w-full px-3 py-2 text-xs font-mono text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs font-mono text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
 
@@ -1654,7 +1654,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 onChange={(e) => setMockIgsid(e.target.value)}
                 placeholder="mock_igsid_creator_01"
                 data-testid="ig-sim-mock-igsid-input"
-                className="w-full px-3 py-2 text-xs font-mono text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs font-mono text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
           </div>
@@ -1682,7 +1682,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               data-testid="ig-sim-load-active-code-btn"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
             >
-              <KeyRound className="w-3.5 h-3.5 text-[#D6A662]" />
+              <KeyRound className="w-3.5 h-3.5 text-[#38bdf8]" />
               Load Active Code
             </button>
 
@@ -1691,7 +1691,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               onClick={handleSimulatePairing}
               disabled={isSimulating || !pairingCodeInput.trim()}
               data-testid="ig-sim-run-pairing-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSimulating ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1716,7 +1716,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               disabled={loadingLedger}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#121417] border border-white/[0.08] text-xs text-zinc-300 hover:text-zinc-100 cursor-pointer"
             >
-              <RefreshCw className={`w-3 h-3 ${loadingLedger ? 'animate-spin text-[#D6A662]' : ''}`} />
+              <RefreshCw className={`w-3 h-3 ${loadingLedger ? 'animate-spin text-[#38bdf8]' : ''}`} />
               Refresh
             </button>
           </div>
@@ -1751,7 +1751,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                   Estimated USD
                 </div>
-                <div className="text-sm font-mono font-semibold text-[#D6A662] mt-0.5">
+                <div className="text-sm font-mono font-semibold text-[#38bdf8] mt-0.5">
                   ${ledgerSummary.totalEstimatedUsd.toFixed(5)}
                 </div>
               </div>
@@ -1782,7 +1782,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                       <td className="py-2 px-3 text-zinc-400">{row.model_id}</td>
                       <td className="py-2 px-3 text-right">{row.input_tokens.toLocaleString()}</td>
                       <td className="py-2 px-3 text-right">{row.output_tokens.toLocaleString()}</td>
-                      <td className="py-2 px-3 text-right text-[#D6A662]">
+                      <td className="py-2 px-3 text-right text-[#38bdf8]">
                         ${Number(row.estimated_usd).toFixed(5)}
                       </td>
                     </tr>
@@ -1804,7 +1804,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 value={sampleReelUrl}
                 onChange={(e) => setSampleReelUrl(e.target.value)}
                 data-testid="ig-sim-reel-url-input"
-                className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+                className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
               />
             </label>
 
@@ -1826,7 +1826,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                   data-testid="ig-sim-upload-video-btn"
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-200 cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#D6A662]" />
+                  <Upload className="w-3.5 h-3.5 text-[#38bdf8]" />
                   {uploadedVideoName ? 'Change Clip' : 'Upload .mp4 / .mov'}
                 </button>
                 {uploadedVideoName && (
@@ -1854,7 +1854,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               value={sampleCaption}
               onChange={(e) => setSampleCaption(e.target.value)}
               data-testid="ig-sim-caption-input"
-              className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+              className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
             />
           </label>
 
@@ -1887,7 +1887,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               onChange={(e) => setSenderNote(e.target.value)}
               placeholder="Adapt this fast cut style for a solo gym B-roll shoot (or prefix with hook: / lighting: / board:)"
               data-testid="ig-sim-sender-note-input"
-              className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#D6A662]"
+              className="w-full px-3 py-2 text-xs text-zinc-100 bg-[#121417] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#38bdf8]"
             />
           </div>
 
@@ -1897,7 +1897,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               onClick={handleSimulateReelDm}
               disabled={isSimulating}
               data-testid="ig-sim-run-reel-dm-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSimulating ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1920,7 +1920,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  simResult.ok ? 'bg-[#D6A662]' : 'bg-zinc-500'
+                  simResult.ok ? 'bg-[#38bdf8]' : 'bg-zinc-500'
                 }`}
               />
               <span>{simResult.message}</span>
@@ -1929,7 +1929,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
             {simResult.outboundReplyPreview && (
               <span
                 data-testid="ig-sim-byte-count"
-                className="font-mono text-[11px] text-[#D6A662]"
+                className="font-mono text-[11px] text-[#38bdf8]"
               >
                 {simResult.outboundReplyBytes} / 1000 UTF-8 bytes
               </span>
@@ -1956,7 +1956,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 type="button"
                 onClick={onOpenDmInbox}
                 data-testid="ig-sim-open-vault-dm-inbox-btn"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#38bdf8] text-[#0B0C0E] text-xs font-semibold hover:bg-[#38bdf8] transition-colors cursor-pointer"
               >
                 Open in DM Inbox
                 <ExternalLink className="w-3.5 h-3.5" />

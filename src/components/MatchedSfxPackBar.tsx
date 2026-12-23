@@ -601,7 +601,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-2 shrink-0">
-            <Volume2 className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
+            <Volume2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <span className="text-xs font-semibold whitespace-nowrap">Matched SFX Pack</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -625,7 +625,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 type="button"
                 data-testid={`${testIdPrefix}-browse-vault-btn`}
                 onClick={onOpenVault}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 text-[#F59E0B] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/20 text-[#38bdf8] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
                 <span>Browse SFX Vault</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -655,7 +655,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
             className="inline-flex items-center gap-2 text-left cursor-pointer group shrink-0"
             aria-expanded={expanded}
           >
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#F59E0B]/15 text-[#F59E0B] shrink-0">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#38bdf8]/15 text-[#38bdf8] shrink-0">
               <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
             <span className="text-xs font-semibold tracking-tight whitespace-nowrap">
@@ -670,13 +670,13 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
 
           {loadingMatch ? (
             <span className={`inline-flex items-center gap-1.5 text-[11px] ${mutedTextCls}`}>
-              <Loader2 className="w-3 h-3 animate-spin text-[#F59E0B]" aria-hidden="true" />
+              <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" aria-hidden="true" />
               Matching audio cues…
             </span>
           ) : (
             <span
               data-testid={`${testIdPrefix}-count-badge`}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F59E0B]/15 text-[#F59E0B] text-[11px] font-mono font-semibold whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-mono font-semibold whitespace-nowrap shrink-0"
             >
               {matchedCount} {matchedCount === 1 ? 'sound' : 'sounds'} matched
             </span>
@@ -701,7 +701,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
               }}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors whitespace-nowrap ${
                 showAlternates
-                  ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B]'
+                  ? 'border-[#38bdf8]/50 bg-[#38bdf8]/15 text-[#38bdf8]'
                   : lightMode
                   ? 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#E2E8F0]'
                   : 'border-white/[0.1] bg-white/[0.03] text-[#D1D5DB] hover:bg-white/[0.07]'
@@ -751,7 +751,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
             data-testid={`${testIdPrefix}-download-zip-btn`}
             disabled={selectedCount === 0 || exportingZip || loadingMatch}
             onClick={() => void handleDownloadZipPack()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
             {exportingZip ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -823,7 +823,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                     onClick={() => handleToggleSelect(item.id)}
                     className={`shrink-0 cursor-pointer transition-colors ${
                       isSelected
-                        ? 'text-[#F59E0B]'
+                        ? 'text-[#38bdf8]'
                         : lightMode
                         ? 'text-[#94A3B8] hover:text-[#475569]'
                         : 'text-[#6B7280] hover:text-[#D1D5DB]'
@@ -844,10 +844,10 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                     aria-label={isPlaying ? `Stop ${item.title}` : `Preview ${item.title}`}
                     className={`inline-flex items-center justify-center w-7 h-7 rounded-md shrink-0 cursor-pointer transition-colors ${
                       isPlaying
-                        ? 'bg-[#F59E0B] text-[#0B0D10]'
+                        ? 'bg-[#38bdf8] text-[#0B0D10]'
                         : lightMode
-                        ? 'bg-[#F1F5F9] text-[#0F172A] hover:bg-[#F59E0B] hover:text-[#0B0D10]'
-                        : 'bg-white/[0.06] text-[#F3F4F6] hover:bg-[#F59E0B] hover:text-[#0B0D10]'
+                        ? 'bg-[#F1F5F9] text-[#0F172A] hover:bg-[#ffffff] hover:text-[#0B0D10]'
+                        : 'bg-white/[0.06] text-[#F3F4F6] hover:bg-[#ffffff] hover:text-[#0B0D10]'
                     }`}
                   >
                     {isLoadingThis ? (
@@ -866,7 +866,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <span
-                        className="inline-block px-1.5 py-0.2 rounded bg-[#F59E0B]/12 text-[#F59E0B] text-[10px] font-mono truncate max-w-[125px]"
+                        className="inline-block px-1.5 py-0.2 rounded bg-[#38bdf8]/12 text-[#38bdf8] text-[10px] font-mono truncate max-w-[125px]"
                         title={`Cue: ${cueTag}`}
                       >
                         {cueTag}
@@ -919,7 +919,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAlternates(false)}
-                  className={`text-[11px] cursor-pointer ${mutedTextCls} hover:text-[#F59E0B]`}
+                  className={`text-[11px] cursor-pointer ${mutedTextCls} hover:text-[#38bdf8]`}
                 >
                   Hide
                 </button>
@@ -934,7 +934,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                         lightMode ? 'border-[#E2E8F0]' : 'border-white/[0.06]'
                       }`}
                     >
-                      <div className="text-[11px] font-mono text-[#F59E0B] truncate">
+                      <div className="text-[11px] font-mono text-[#38bdf8] truncate">
                         Cue: {group.cue}
                       </div>
                       {alts.map((alt) => {
@@ -954,7 +954,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                                 aria-label={`${isAltSelected ? 'Exclude' : 'Include'} alternate ${alt.title}`}
                                 onClick={() => handleToggleSelect(alt.id)}
                                 className={`shrink-0 cursor-pointer ${
-                                  isAltSelected ? 'text-[#F59E0B]' : mutedTextCls
+                                  isAltSelected ? 'text-[#38bdf8]' : mutedTextCls
                                 }`}
                               >
                                 {isAltSelected ? (
@@ -969,10 +969,10 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                                 aria-label={isAltPlaying ? `Stop ${alt.title}` : `Preview ${alt.title}`}
                                 className={`inline-flex items-center justify-center w-6 h-6 rounded shrink-0 cursor-pointer ${
                                   isAltPlaying
-                                    ? 'bg-[#F59E0B] text-[#0B0D10]'
+                                    ? 'bg-[#38bdf8] text-[#0B0D10]'
                                     : lightMode
-                                    ? 'bg-[#F1F5F9] text-[#0F172A] hover:bg-[#F59E0B] hover:text-[#0B0D10]'
-                                    : 'bg-white/[0.06] text-[#F3F4F6] hover:bg-[#F59E0B] hover:text-[#0B0D10]'
+                                    ? 'bg-[#F1F5F9] text-[#0F172A] hover:bg-[#ffffff] hover:text-[#0B0D10]'
+                                    : 'bg-white/[0.06] text-[#F3F4F6] hover:bg-[#ffffff] hover:text-[#0B0D10]'
                                 }`}
                               >
                                 {isAltLoading ? (

@@ -393,7 +393,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         data-mobile-card-snap={enableMobileCardSnap ? 'true' : 'false'}
         className={`group ${VIDEO_RADAR_CARD_SHELL_CLASS} ${
           enableMobileCardSnap ? 'max-md:snap-center max-md:snap-always md:snap-none ' : ''
-        }cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] [overflow-anchor:none] ${
+        }cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38bdf8] [contain:layout_style_paint] [overflow-anchor:none] ${
           animateEntrance ? 'ytm-radar-card-enter' : ''
         }`}
       >
@@ -402,7 +402,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           data-testid={`videoradar-media-frame-${reel.shortcode}`}
           className={VIDEO_RADAR_MEDIA_STAGE_CLASS}
         >
-          {/* Lightweight dark radial studio backdrop behind letterboxed/pillarboxed frames (zero GPU blur-2xl layer) */}
+          {/* Lightweight dark radial studio backdrop behind letterboxed/pillarboxed frames (zero GPU  layer) */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(30,39,50,0.92)_0%,rgba(13,17,23,0.98)_68%,#07090C_100%)]"
@@ -476,7 +476,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               {(!videoReady || isResolving) && !videoError && (
                 <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/75 border border-white/15">
-                    <Loader2 className="h-5 w-5 animate-spin text-[#E89D3C]" />
+                    <Loader2 className="h-5 w-5 animate-spin text-[#38bdf8]" />
                   </div>
                 </div>
               )}
@@ -488,7 +488,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-[#0B0E11]/95 px-4 text-center"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#222B35] bg-[#13181E]">
-                    <Film className="h-5 w-5 text-[#E89D3C]" />
+                    <Film className="h-5 w-5 text-[#38bdf8]" />
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <p className="text-[12px] font-medium text-[#F3F5F7] max-w-[230px]">
@@ -509,7 +509,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                         type="button"
                         data-testid={`videoradar-inline-retry-btn-${reel.shortcode}`}
                         onClick={handleRetryInlinePlayback}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#E89D3C]/60 text-[11px] font-semibold text-[#E89D3C] hover:bg-[#E89D3C]/10 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#38bdf8]/60 text-[11px] font-semibold text-[#38bdf8] hover:bg-[#38bdf8]/10 cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Retry</span>
@@ -521,7 +521,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                         e.stopPropagation();
                         onOpenDetails(reel);
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#E89D3C] text-[#0B0E11] text-[11px] font-semibold cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#38bdf8] text-[#0B0E11] text-[11px] font-semibold cursor-pointer"
                     >
                       Open Details
                     </button>
@@ -530,7 +530,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] text-[11px] font-medium text-[#F3F5F7] hover:border-[#E89D3C]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] text-[11px] font-medium text-[#F3F5F7] hover:border-[#38bdf8]"
                     >
                       <span>Instagram</span>
                       <ExternalLink className="w-3 h-3" />
@@ -855,7 +855,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       : 'bg-[#191a1f] border-white/[0.1] hover:border-white/[0.22] text-[#f7f8f8]'
                   }`}
                 >
-                  {isTracked ? '✓ Tracking' : '+ Track'}
+                  {isTracked ? '✓ Tracked' : '+ Track'}
                 </span>
               </button>
             )}

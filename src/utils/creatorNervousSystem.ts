@@ -972,7 +972,7 @@ export function upsertInspirationReferenceCardOnBoard(
       y: 44,
       width: 390,
       height: 330,
-      accentColor: '#F28C28',
+      accentColor: '#38bdf8',
       createdAt: nowIso,
     };
     groups = [inspGroup, ...groups];
@@ -1047,7 +1047,7 @@ export function upsertInspirationReferenceCardOnBoard(
       width: Math.max(310, inspGroup.width - 48),
       height: cardHeight,
       zIndex: nodes.reduce((m, n) => Math.max(m, n.zIndex || 1), 1) + 1,
-      accentColor: '#F28C28',
+      accentColor: '#38bdf8',
       content: cardContent,
       platform: 'instagram',
       ...(reel.url ? { sourceUrl: reel.url } : {}),
