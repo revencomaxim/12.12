@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { ObsidianSelect } from './ObsidianSelect';
 import { OverlayPortal } from './OverlayPortal';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getUiLanguageMeta } from '../i18n/supportedLanguages';
 import {
   normalizeNicheKey,
   type GlobalCreatorItem,
@@ -56,11 +58,17 @@ export interface SavedRadarTopicSummary {
   usedQueries?: string[];
 }
 
+export type RadarLanguageModeOption = 'smart_mix' | 'strict' | 'all';
+
 export interface VideoRadarFiltersSheetProps {
   isOpen: boolean;
   liveSnapshot: VideoRadarFilterSnapshot;
   canonicalProfileNiche: string;
   effectiveTargetLanguage?: string;
+  languageMode?: RadarLanguageModeOption;
+  localShareTarget?: number;
+  nativeLanguageLabel?: string;
+  onSelectLanguageMode?: (mode: RadarLanguageModeOption, targetLanguage: string) => void;
   activeDnaNicheSubtitle?: string;
   savedTopics: ReadonlyArray<SavedRadarTopicSummary>;
   primaryNicheLabel?: string;
@@ -95,6 +103,10 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
   liveSnapshot,
   canonicalProfileNiche,
   effectiveTargetLanguage = 'English',
+  languageMode = 'strict',
+  localShareTarget = 0.35,
+  nativeLanguageLabel,
+  onSelectLanguageMode,
   activeDnaNicheSubtitle,
   savedTopics,
   primaryNicheLabel = '',
@@ -120,6 +132,17 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
   onOpenAddUrlModal,
   onRepairMissingCovers,
 }) => {
+  const { language: uiLanguage, t } = useLanguage();
+  const uiLangMeta = getUiLanguageMeta(uiLanguage);
+  const resolvedNativeLabel = nativeLanguageLabel || uiLangMeta.nativeName;
+  const resolvedLocalRadarLabel =
+    uiLanguage !== 'en'
+      ? uiLangMeta.radarLanguageLabel
+      : effectiveTargetLanguage && effectiveTargetLanguage !== 'English' && effectiveTargetLanguage !== 'All Languages'
+        ? effectiveTargetLanguage
+        : 'English';
+  const hasNonEnglishOption = resolvedLocalRadarLabel !== 'English';
+  const mixPercent = Math.round(localShareTarget * 100);
   const [draft, setDraft] = useState<VideoRadarFilterSnapshot>(liveSnapshot);
   const [isEntered, setIsEntered] = useState<boolean>(false);
   const [dragOffsetY, setDragOffsetY] = useState<number>(0);
@@ -470,14 +493,88 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     'DNA-tailored creators & fresh breakout videos'}
                 </span>
               </div>
-              <div className="flex items-center gap-2 min-w-0 pt-1.5 border-t border-white/[0.08]">
-                <Globe className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
-                <span
-                  data-testid="videoradar-sheet-language-badge"
-                  className="font-mono text-[11px] text-[#d0d6e0] truncate min-w-0"
-                >
-                  Language: {effectiveTargetLanguage} (Auto-Filtered)
-                </span>
+              <div className="flex flex-col gap-2 min-w-0 pt-2 border-t border-white/[0.08]">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
+                    <span
+                      data-testid="videoradar-sheet-language-badge"
+                      className="font-mono text-[11px] text-[#f7f8f8] truncate min-w-0"
+                    >
+                      {t('radar.language.selectorTitle') !== 'radar.language.selectorTitle'
+                        ? t('radar.language.selectorTitle')
+                        : 'Feed Language Mix'}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] text-[#8a8f98] shrink-0">
+                    {languageMode === 'smart_mix'
+                      ? `${resolvedNativeLabel} + Global · ${mixPercent}%`
+                      : languageMode === 'all'
+                        ? 'All Languages'
+                        : effectiveTargetLanguage}
+                  </span>
+                </div>
+                {onSelectLanguageMode && (
+                  <div
+                    role="group"
+                    aria-label="VideoRadar Language Mode"
+                    data-testid="videoradar-sheet-language-selector"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    {hasNonEnglishOption && (
+                      <button
+                        type="button"
+                        data-testid="videoradar-lang-mode-smart-mix"
+                        onClick={() => onSelectLanguageMode('smart_mix', resolvedLocalRadarLabel)}
+                        className={`min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          languageMode === 'smart_mix'
+                            ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
+                            : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
+                        }`}
+                      >
+                        Smart Mix ({mixPercent}% {resolvedNativeLabel} + Global)
+                      </button>
+                    )}
+                    {hasNonEnglishOption && (
+                      <button
+                        type="button"
+                        data-testid="videoradar-lang-mode-native-only"
+                        onClick={() => onSelectLanguageMode('strict', resolvedLocalRadarLabel)}
+                        className={`min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          languageMode === 'strict' && effectiveTargetLanguage === resolvedLocalRadarLabel
+                            ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
+                            : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
+                        }`}
+                      >
+                        {resolvedNativeLabel} Only
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="videoradar-lang-mode-english-only"
+                      onClick={() => onSelectLanguageMode('strict', 'English')}
+                      className={`min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        languageMode === 'strict' && effectiveTargetLanguage === 'English'
+                          ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
+                          : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
+                      }`}
+                    >
+                      English Only
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="videoradar-lang-mode-all"
+                      onClick={() => onSelectLanguageMode('all', 'All Languages')}
+                      className={`min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        languageMode === 'all'
+                          ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
+                          : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
+                      }`}
+                    >
+                      All Languages
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 

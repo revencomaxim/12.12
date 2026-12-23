@@ -37,6 +37,11 @@ import {
   type CreatorOnCameraPersona,
 } from '../../types/creatorPersonalization.ts';
 import {
+  getUiLanguageMeta,
+  normalizeUiLanguage,
+  type UiLanguage,
+} from '../../i18n/supportedLanguages.ts';
+import {
   normalizeLanguageCode,
   normalizeVideoRadarScope,
   resolveAndCacheDnaRadarPlan,
@@ -609,13 +614,208 @@ export interface VideoRadarV2FeedResult {
     nicheClusters: string[];
     adjacentClusters: string[];
     targetLanguage: string;
+    languageMode?: VideoRadarLanguageMode;
+    localShareTarget?: number;
   };
   taste: RadarFeedTasteDiagnostics;
   likedVideoIds: string[];
   trackedHandles?: string[];
   timings: VideoRadarV2Timings;
-  composition: VideoRadarV2Composition;
+  composition: VideoRadarV2Composition & {
+    languageMix?: {
+      mode: VideoRadarLanguageMode;
+      localLanguage: string;
+      localCode: string;
+      localShareTarget: number;
+      localReturnedCount: number;
+      globalReturnedCount: number;
+      localPoolSize: number;
+    };
+  };
   warning?: string;
+}
+
+export type VideoRadarLanguageMode = 'smart_mix' | 'strict' | 'all';
+export const DEFAULT_SMART_MIX_LOCAL_SHARE = 0.35;
+
+/**
+ * Resolves the default VideoRadar language configuration from `uiLanguage` and any explicit override.
+ * - `uiLanguage === 'en'` without override -> `'strict'` English (preserves existing default).
+ * - `uiLanguage !== 'en'` without override -> `'smart_mix'` (`35%` local + `65%` global English).
+ */
+export function resolveDefaultRadarLanguageConfig(params: {
+  uiLanguage?: UiLanguage | string | null;
+  explicitLanguageMode?: string | null;
+  explicitTargetLanguage?: string | null;
+  localShareTarget?: number | null;
+}): {
+  languageMode: VideoRadarLanguageMode;
+  targetLocalLanguage: string;
+  targetLocalCode: string;
+  localShareTarget: number;
+} {
+  const uiLang = normalizeUiLanguage(params.uiLanguage);
+  const uiMeta = getUiLanguageMeta(uiLang);
+  const explicitModeRaw = String(params.explicitLanguageMode || '').trim().toLowerCase();
+  const hasExplicitMode =
+    explicitModeRaw === 'smart_mix' ||
+    explicitModeRaw === 'strict' ||
+    explicitModeRaw === 'all';
+  const explicitLangRaw = String(params.explicitTargetLanguage || '').trim();
+  const shareNum =
+    typeof params.localShareTarget === 'number' && Number.isFinite(params.localShareTarget)
+      ? Math.max(0.15, Math.min(0.6, params.localShareTarget))
+      : DEFAULT_SMART_MIX_LOCAL_SHARE;
+
+  if (hasExplicitMode) {
+    const mode = explicitModeRaw as VideoRadarLanguageMode;
+    if (mode === 'all') {
+      return {
+        languageMode: 'all',
+        targetLocalLanguage: 'Auto',
+        targetLocalCode: 'auto',
+        localShareTarget: 0,
+      };
+    }
+    const chosenRaw = explicitLangRaw || uiMeta.radarLanguageLabel;
+    const norm = normalizeLanguageCode(chosenRaw);
+    if (mode === 'smart_mix' && norm.code === 'en') {
+      return {
+        languageMode: 'strict',
+        targetLocalLanguage: 'English',
+        targetLocalCode: 'en',
+        localShareTarget: 1,
+      };
+    }
+    return {
+      languageMode: mode,
+      targetLocalLanguage: norm.label,
+      targetLocalCode: norm.code,
+      localShareTarget: mode === 'smart_mix' ? shareNum : 1,
+    };
+  }
+
+  if (uiLang !== 'en') {
+    const chosenRaw =
+      explicitLangRaw && normalizeLanguageCode(explicitLangRaw).code !== 'en'
+        ? explicitLangRaw
+        : uiMeta.radarLanguageLabel;
+    const norm = normalizeLanguageCode(chosenRaw);
+    return {
+      languageMode: 'smart_mix',
+      targetLocalLanguage: norm.label,
+      targetLocalCode: norm.code,
+      localShareTarget: shareNum,
+    };
+  }
+
+  const norm = normalizeLanguageCode(explicitLangRaw || 'English');
+  return {
+    languageMode: 'strict',
+    targetLocalLanguage: norm.label,
+    targetLocalCode: norm.code,
+    localShareTarget: 1,
+  };
+}
+
+/**
+ * Deterministically interleaves `localPool` (~35% default) with `globalPool` (~65%) across a page:
+ * - On a 12-item page at `0.35`, places 4 local reels evenly at 0-based indices `1, 4, 7, 10`
+ *   (positions `2, 5, 8, 11` — immediately visible in viewport 1 with zero consecutive local clustering).
+ * - Gracefully backfills remaining slots from `globalPool` when `localPool` is thin (zero gaps/duplicates).
+ */
+export function interleaveLocalAndGlobalReels<
+  T extends { shortcode?: string | null; id?: string | null },
+>(
+  localPool: readonly T[],
+  globalPool: readonly T[],
+  pageLimit: number,
+  localShareTarget: number = DEFAULT_SMART_MIX_LOCAL_SHARE
+): T[] {
+  const safeLimit = Math.max(0, Math.floor(pageLimit));
+  if (safeLimit === 0) return [];
+
+  const getItemKey = (item: T, fallbackIdx: number): string => {
+    const normCode = normalizeRadarVideoId(item?.shortcode);
+    if (normCode) return `sc:${normCode}`;
+    const idStr = String(item?.id ?? '').trim().toLowerCase();
+    if (idStr) return `id:${idStr}`;
+    return `idx:${fallbackIdx}`;
+  };
+
+  const dedupeList = (items: readonly T[]): Array<{ key: string; item: T }> => {
+    const out: Array<{ key: string; item: T }> = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (!item) continue;
+      const key = getItemKey(item, i);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key, item });
+    }
+    return out;
+  };
+
+  const localUnique = dedupeList(localPool);
+  const localKeySet = new Set(localUnique.map((e) => e.key));
+  const globalUnique = dedupeList(globalPool).filter((e) => !localKeySet.has(e.key));
+
+  const clampedShare = Math.max(0, Math.min(1, Number.isFinite(localShareTarget) ? localShareTarget : DEFAULT_SMART_MIX_LOCAL_SHARE));
+  const desiredLocal =
+    clampedShare <= 0 ? 0 : Math.max(1, Math.round(safeLimit * clampedShare));
+  const targetLocalCount = Math.min(localUnique.length, desiredLocal, safeLimit);
+
+  const localSlotSet = new Set<number>();
+  for (let k = 0; k < targetLocalCount; k += 1) {
+    let slot = Math.min(
+      safeLimit - 1,
+      Math.floor(((k + 0.5) * safeLimit) / targetLocalCount)
+    );
+    while (localSlotSet.has(slot)) {
+      slot = (slot + 1) % safeLimit;
+    }
+    localSlotSet.add(slot);
+  }
+
+  const result: T[] = [];
+  const placedKeys = new Set<string>();
+  let localIdx = 0;
+  let globalIdx = 0;
+
+  const takeNextLocal = (): T | null => {
+    while (localIdx < localUnique.length) {
+      const entry = localUnique[localIdx];
+      localIdx += 1;
+      if (!placedKeys.has(entry.key)) {
+        placedKeys.add(entry.key);
+        return entry.item;
+      }
+    }
+    return null;
+  };
+
+  const takeNextGlobal = (): T | null => {
+    while (globalIdx < globalUnique.length) {
+      const entry = globalUnique[globalIdx];
+      globalIdx += 1;
+      if (!placedKeys.has(entry.key)) {
+        placedKeys.add(entry.key);
+        return entry.item;
+      }
+    }
+    return null;
+  };
+
+  for (let slot = 0; slot < safeLimit; slot += 1) {
+    const picked = localSlotSet.has(slot)
+      ? takeNextLocal() ?? takeNextGlobal()
+      : takeNextGlobal() ?? takeNextLocal();
+    if (!picked) break;
+    result.push(picked);
+  }
+
+  return result;
 }
 
 export interface VideoRadarV2FeedParams {
@@ -634,6 +834,8 @@ export interface VideoRadarV2FeedParams {
   /** Alias for tunedEnabled; when omitted, falls back to persisted tasteProfile.memoryEnabled. */
   memoryEnabled?: boolean;
   targetLanguage?: string | null;
+  languageMode?: VideoRadarLanguageMode;
+  localShareTarget?: number;
   minViews?: number;
   minOutlier?: number;
   minEngagement?: number;
@@ -2175,6 +2377,33 @@ async function executeServeVideoRadarV2Feed(
     supabase,
   });
 
+  const requestedLanguageMode: VideoRadarLanguageMode =
+    params.languageMode === 'smart_mix' ||
+    params.languageMode === 'all' ||
+    params.languageMode === 'strict'
+      ? params.languageMode
+      : 'strict';
+  const effectiveLocalShareTarget =
+    typeof params.localShareTarget === 'number' && Number.isFinite(params.localShareTarget)
+      ? Math.max(0.15, Math.min(0.6, params.localShareTarget))
+      : DEFAULT_SMART_MIX_LOCAL_SHARE;
+  const isSmartMixActive =
+    requestedLanguageMode === 'smart_mix' &&
+    plan.targetLanguageCode !== 'en' &&
+    plan.targetLanguageCode !== 'auto';
+  const primaryQueryLangCode =
+    requestedLanguageMode === 'all'
+      ? 'auto'
+      : isSmartMixActive
+        ? 'en'
+        : plan.targetLanguageCode;
+  const primaryQueryLangLabel =
+    requestedLanguageMode === 'all'
+      ? 'Auto'
+      : isSmartMixActive
+        ? 'English'
+        : plan.targetLanguageLabel;
+
   // Always derive fallback clusters from the user's Creator DNA plan so we NEVER run an unfiltered global scan
   const targetClusters = deriveFallbackClustersFromPlan(plan, params.scope);
   const enforceDiscoveryQualityFloor = (params.scope as string) !== 'tracked';
@@ -2189,8 +2418,8 @@ async function executeServeVideoRadarV2Feed(
     targetClusters,
     targetNichePillars: params.scope === 'adjacent_craft' ? [] : plan.nichePillars,
     scope: params.scope,
-    languageCode: plan.targetLanguageCode,
-    targetLanguageLabel: plan.targetLanguageLabel,
+    languageCode: primaryQueryLangCode,
+    targetLanguageLabel: primaryQueryLangLabel,
     enforceDiscoveryQualityFloor,
   };
 
@@ -2225,15 +2454,15 @@ async function executeServeVideoRadarV2Feed(
     return uniqueCreators.size;
   };
 
-  // Step 1: Parallel fast indexed DB read (up to 350 rows) + single-source seen set read + taste profile + tracked handles read
+  // Step 1: Parallel fast indexed DB read (up to 350 rows) + optional smart_mix local-language pool + seen/taste/tracked reads
   const dbStart = performance.now();
-  const [dbQueryResult, softSeenMap, tasteProfile, trackedHandles] = await Promise.all([
+  const [dbQueryResult, localSmartMixQueryResult, softSeenMap, tasteProfile, trackedHandles] = await Promise.all([
     queryIndexedRadarCandidates({
       supabase,
       targetClusters,
       scope: params.scope,
-      languageCode: plan.targetLanguageCode,
-      targetLanguageLabel: plan.targetLanguageLabel,
+      languageCode: primaryQueryLangCode,
+      targetLanguageLabel: primaryQueryLangLabel,
       formatFilter: params.formatFilter,
       minViews: params.minViews,
       minOutlier: params.minOutlier,
@@ -2244,6 +2473,24 @@ async function executeServeVideoRadarV2Feed(
       enforceDiscoveryQualityFloor,
       limit: V2_DB_FETCH_LIMIT,
     }),
+    isSmartMixActive
+      ? queryIndexedRadarCandidates({
+          supabase,
+          targetClusters,
+          scope: params.scope,
+          languageCode: plan.targetLanguageCode,
+          targetLanguageLabel: plan.targetLanguageLabel,
+          formatFilter: params.formatFilter,
+          minViews: params.minViews,
+          minOutlier: params.minOutlier,
+          minEngagement: params.minEngagement,
+          postedWithinDays: params.postedWithinDays,
+          keyword: params.keyword,
+          sortBy: params.sortBy,
+          enforceDiscoveryQualityFloor,
+          limit: 120,
+        })
+      : Promise.resolve(null),
     loadUserSoftSeenMap({
       userId,
       supabase,
@@ -3030,7 +3277,64 @@ async function executeServeVideoRadarV2Feed(
   }
 
   const rankMs = Math.max(0, Math.round(performance.now() - rankStart));
-  const strictlyVerifiedSelected = combinedSelectedRows;
+  let finalSelectedRows = combinedSelectedRows;
+  let localPoolSize = 0;
+  let localReturnedCount = 0;
+  let globalReturnedCount = combinedSelectedRows.length;
+
+  if (isSmartMixActive) {
+    const localStrictCriteria: StrictRadarFilterCriteria = {
+      ...strictFilterCriteria,
+      languageCode: plan.targetLanguageCode,
+      targetLanguageLabel: plan.targetLanguageLabel,
+    };
+    const rawLocalFiltered = localSmartMixQueryResult?.candidates
+      ? applyStrictRadarFilters(localSmartMixQueryResult.candidates, localStrictCriteria).filter(
+          (row) => !isHardExcluded(row)
+        )
+      : [];
+    localPoolSize = rawLocalFiltered.length;
+
+    if (rawLocalFiltered.length > 0) {
+      const localUnseen = rawLocalFiltered.filter((row) => getSoftSeenAtMs(row) === null);
+      const localSourcePool = localUnseen.length > 0 ? localUnseen : rawLocalFiltered;
+      const rankedLocal = rankAndComposeHybridBatch({
+        candidates: localSourcePool,
+        targetClusters,
+        scope: params.scope,
+        formatFilter: params.formatFilter,
+        batchSize: Math.max(4, Math.ceil(batchSize * effectiveLocalShareTarget) + 2),
+        sortBy: params.sortBy,
+        recentCreatorHandles: recentCreators,
+        excludeCreatorHandles: [],
+        trackedCreatorHandles: trackedHandles,
+        recentLocalSeenShortcodes: recentLocalSeenSet,
+        sessionSeed: `${params.sessionSeed || plan.dnaSignature}:local:${currentPage}`,
+        tasteProfile,
+        creatorPersona: resolvedCreatorPersona,
+        tunedEnabled,
+      }).selected;
+
+      const localCodeSet = new Set(
+        rankedLocal
+          .map((r) => normalizeRadarVideoId(r.shortcode))
+          .filter((c): c is string => Boolean(c))
+      );
+      finalSelectedRows = interleaveLocalAndGlobalReels(
+        rankedLocal,
+        combinedSelectedRows,
+        batchSize,
+        effectiveLocalShareTarget
+      );
+      localReturnedCount = finalSelectedRows.filter((r) => {
+        const code = normalizeRadarVideoId(r.shortcode);
+        return Boolean(code && localCodeSet.has(code));
+      }).length;
+      globalReturnedCount = Math.max(0, finalSelectedRows.length - localReturnedCount);
+    }
+  }
+
+  const strictlyVerifiedSelected = finalSelectedRows;
   let selectedReels = strictlyVerifiedSelected.map(sanitizeReelForClient);
 
   // Free starter-batch cached fallback: if a new Free user's niche has `< starterBatchCap` cached reels,
@@ -3271,15 +3575,29 @@ async function executeServeVideoRadarV2Feed(
       isLowPool ||
       channelRunningLow);
 
-  if (shouldTriggerBackground) {
+  const shouldTriggerLocalSmartMixScout =
+    isSmartMixActive &&
+    !isFreeTierLocked &&
+    isAuthenticatedUser &&
+    !params.backgroundPrefetch &&
+    !manualFreshScoutRan &&
+    !params.freshPull &&
+    !manualScoutExhausted &&
+    !keysExhausted &&
+    !rateLimited &&
+    localPoolSize < 12;
+
+  if (shouldTriggerBackground || shouldTriggerLocalSmartMixScout) {
     const triggerBg = deps?.triggerBackgroundScoutImpl || triggerBackgroundRadarScout;
     const bgRes = triggerBg({
       plan,
       scope: params.scope,
       formatFilter: params.formatFilter,
       forceBypassCooldown: Boolean(params.bypassSearchCooldown),
-      lowPool: isLowPool,
-      unseenRemaining: remainingUnseenBuffer,
+      lowPool: isLowPool || shouldTriggerLocalSmartMixScout,
+      unseenRemaining: shouldTriggerLocalSmartMixScout
+        ? Math.min(remainingUnseenBuffer, localPoolSize)
+        : remainingUnseenBuffer,
       tasteProfile,
       creatorPersona: resolvedCreatorPersona,
       tunedEnabled,
@@ -3379,7 +3697,9 @@ async function executeServeVideoRadarV2Feed(
       primaryNiche: plan.primaryNiche,
       nicheClusters: plan.nicheClusters,
       adjacentClusters: plan.adjacentClusters,
-      targetLanguage: plan.targetLanguageLabel,
+      targetLanguage: requestedLanguageMode === 'all' ? 'All Languages' : plan.targetLanguageLabel,
+      languageMode: requestedLanguageMode,
+      localShareTarget: isSmartMixActive ? effectiveLocalShareTarget : requestedLanguageMode === 'all' ? 0 : 1,
     },
     taste: {
       active:
@@ -3449,6 +3769,19 @@ async function executeServeVideoRadarV2Feed(
       filteredMemeSpamCount: coldScoutResult?.filteredMemeSpamCount ?? 0,
       firstSlotSource: coldScoutResult && freshLiveNewCount > 0 ? 'live_new' : 'db_fallback',
       queriesUsed: coldScoutResult?.queriesUsed ?? [],
+      ...(isSmartMixActive
+        ? {
+            languageMix: {
+              mode: requestedLanguageMode,
+              localLanguage: plan.targetLanguageLabel,
+              localCode: plan.targetLanguageCode,
+              localShareTarget: effectiveLocalShareTarget,
+              localReturnedCount,
+              globalReturnedCount,
+              localPoolSize,
+            },
+          }
+        : {}),
       ...(filterEmptyReason ? { filterEmptyReason } : {}),
       ...(emptyReason ? { emptyReason } : {}),
     },

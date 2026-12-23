@@ -21,6 +21,7 @@ import {
 } from './creatorMemoryUtils';
 import { recordWorkspaceAiRun } from './workspaceUsageMeter';
 import { syncCreditsFromResponse } from './billingEvents';
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore';
 
 export const REASONING_LEVEL_STORAGE_KEY = 'cutline_reasoning_level_v1';
 export const REASONING_LEVEL_HEADER = 'X-AI-Reasoning-Level';
@@ -30,6 +31,7 @@ export const DEEP_REASONING_STORAGE_KEY = 'youtumax_deep_reasoning_v1';
 export const DEEP_REASONING_HEADER = 'X-AI-Deep-Reasoning';
 export const ACTIVE_PROFILE_ID_HEADER = 'X-Active-Profile-Id';
 export const VIRAL_PATTERN_MODE_HEADER = 'X-Viral-Pattern-Mode';
+export const UI_LANGUAGE_HEADER = 'X-UI-Language';
 export const USER_FRIENDLY_QUOTA_NOTICE =
   'High traffic right now—please try again in 20 seconds or add your own free Gemini key in Settings';
 
@@ -457,6 +459,9 @@ export async function aiFetch(
       if (getStoredDeepReasoningEnabled() && !headers.has(DEEP_REASONING_HEADER)) {
         headers.set(DEEP_REASONING_HEADER, '1');
       }
+      if (!headers.has(UI_LANGUAGE_HEADER)) {
+        headers.set(UI_LANGUAGE_HEADER, getActiveUiLanguage());
+      }
       if (!headers.has('Authorization') && authTokenProvider) {
         try {
           const token = await authTokenProvider();
@@ -531,6 +536,9 @@ export async function aiFetch(
   }
   if (getStoredDeepReasoningEnabled() && !headers.has(DEEP_REASONING_HEADER)) {
     headers.set(DEEP_REASONING_HEADER, '1');
+  }
+  if (!headers.has(UI_LANGUAGE_HEADER)) {
+    headers.set(UI_LANGUAGE_HEADER, getActiveUiLanguage());
   }
   if (!headers.has(CREATOR_PROFILE_HEADER) && activeCreatorAIContext) {
     const encoded = encodeCreatorContextHeader(activeCreatorAIContext);

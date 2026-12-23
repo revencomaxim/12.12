@@ -23,9 +23,8 @@ import {
   billingCycleToInterval,
   normalizeCheckoutPlanId,
 } from '../../utils/landingCheckoutHandoff';
-
-const GOOGLE_PROVIDER_DISABLED_FALLBACK_MESSAGE =
-  'Google sign-in is not enabled yet — please sign in with Email & Password below.';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { LanguageSwitcher } from '../LanguageSwitcher';
 
 export interface AuthModalPlan {
   tier: string;
@@ -67,11 +66,15 @@ export interface AuthModalProps {
   onAuthSuccess?: () => void;
 }
 
-function formatPlanTierLabel(tier: string): string {
+function formatPlanTierLabel(
+  tier: string,
+  t: (key: string, vars?: Record<string, string | number>) => string
+): string {
   const clean = tier.trim().toLowerCase();
-  if (!clean || clean === 'free') return 'Free';
-  if (clean === 'creator') return 'Starter';
-  if (clean === 'pro') return 'Creator Pro';
+  if (!clean || clean === 'free') return t('public.landing.pricing.plans.free.name');
+  if (clean === 'creator' || clean === 'starter') return t('public.landing.pricing.plans.starter.name');
+  if (clean === 'pro') return t('public.landing.pricing.plans.pro.name');
+  if (clean === 'studio') return t('public.landing.pricing.plans.studio.name');
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
@@ -96,6 +99,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onResetPassword,
   onAuthSuccess,
 }) => {
+  const { language, t } = useLanguage();
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const otpInputRef = useRef<HTMLInputElement | null>(null);
@@ -179,7 +183,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const enabled = await supabaseMod.checkSupabaseGoogleProviderEnabled();
       if (!enabled) {
         setLocalError(
-          supabaseMod.GOOGLE_PROVIDER_DISABLED_MESSAGE || GOOGLE_PROVIDER_DISABLED_FALLBACK_MESSAGE
+          supabaseMod.GOOGLE_PROVIDER_DISABLED_MESSAGE || t('public.auth.googleDisabledFallback')
         );
         return;
       }
@@ -376,7 +380,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setLocalError('Please enter a valid email address.');
+      setLocalError(t('public.auth.validation.validEmail'));
       return;
     }
 
@@ -392,7 +396,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setOtpStep('code');
       setOtpCode('');
       setOtpResendCooldownSec(30);
-      setSignupNotice(`We sent a 6-digit sign-in code to ${trimmedEmail}.`);
+      setSignupNotice(t('public.auth.notices.otpSent', { email: trimmedEmail }));
     } catch (err) {
       const rateLimited = isAuthRateLimitError(err);
       setLocalErrorIsRateLimit(rateLimited);
@@ -413,12 +417,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const targetEmail = (otpSentTo || email).trim();
     const digits = otpCode.replace(/\D/g, '').slice(0, 6);
     if (!targetEmail || !targetEmail.includes('@')) {
-      setLocalError('Please enter a valid email address.');
+      setLocalError(t('public.auth.validation.validEmail'));
       setOtpStep('email');
       return;
     }
     if (digits.length !== 6) {
-      setLocalError('Enter all 6 digits from your email code.');
+      setLocalError(t('public.auth.validation.otpDigits'));
       return;
     }
 
@@ -450,7 +454,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setLocalError('Please enter a valid email address.');
+      setLocalError(t('public.auth.validation.validEmail'));
       return;
     }
 
@@ -458,7 +462,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setIsSubmitting(true);
       try {
         await onResetPassword(trimmedEmail);
-        setResetNotice(`Password reset link sent to ${trimmedEmail}. Check your inbox.`);
+        setResetNotice(t('public.auth.notices.resetSent', { email: trimmedEmail }));
       } catch (err) {
         const rateLimited = isAuthRateLimitError(err);
         setLocalErrorIsRateLimit(rateLimited);
@@ -471,12 +475,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     if (password.length < 6) {
-      setLocalError('Password must be at least 6 characters.');
+      setLocalError(t('public.auth.validation.passwordMin'));
       return;
     }
 
     if (mode === 'signup' && !fullName.trim()) {
-      setLocalError('Enter your name so we can personalize your studio.');
+      setLocalError(t('public.auth.validation.enterName'));
       return;
     }
 
@@ -488,6 +492,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           headers: {
             'Content-Type': 'application/json',
             'X-Requested-With': 'fetch',
+            'X-UI-Language': language,
           },
           body: JSON.stringify({
             email: trimmedEmail,
@@ -507,7 +512,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setLocalError(
             typeof guardJson.error === 'string' && guardJson.error.trim()
               ? guardJson.error.trim()
-              : 'Unable to verify this email for signup. Please use a permanent personal or work email.'
+              : t('public.auth.validation.permanentEmail')
           );
           return;
         }
@@ -516,7 +521,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (result?.needsEmailConfirmation) {
           setSignupNotice(
             result.message ||
-              `Account created! Check ${trimmedEmail} for your confirmation link, then sign in.`
+              t('public.auth.notices.accountCreated', { email: trimmedEmail })
           );
           return;
         }
@@ -582,15 +587,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span className="text-sm font-semibold tracking-tight text-[#f7f8f8]">YouTuMax</span>
           </div>
 
-          <button
-            type="button"
-            data-testid="auth-modal-close-btn"
-            onClick={onClose}
-            aria-label="Close authentication modal"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8a8f98] transition hover:bg-[#191a1f] hover:text-[#f7f8f8]"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <LanguageSwitcher
+              variant="compact"
+              align="right"
+              testId="auth-modal-language-switcher"
+            />
+            <button
+              type="button"
+              data-testid="auth-modal-close-btn"
+              onClick={onClose}
+              aria-label={t('public.auth.closeModalAria')}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8a8f98] transition hover:bg-[#191a1f] hover:text-[#f7f8f8]"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Title */}
@@ -600,17 +612,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             className="text-xl font-semibold tracking-[-0.02em] text-[#f7f8f8]"
           >
             {showReset
-              ? 'Reset your password'
+              ? t('public.auth.resetTitle')
               : mode === 'signin'
-                ? 'Welcome back'
-                : `Start free with ${PUBLIC_FREE_STARTER_CREDITS} credits`}
+                ? t('public.auth.welcomeBack')
+                : t('public.auth.startFreeTitle', { credits: PUBLIC_FREE_STARTER_CREDITS })}
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
             {showReset
-              ? 'Enter your email to receive a password reset link.'
+              ? t('public.auth.resetSubtitle')
               : mode === 'signin'
-                ? 'Sign in to open your YouTuMax production studio.'
-                : 'No credit card required · 30 starter credits never expire · Unlimited local Video Editor included free'}
+                ? t('public.auth.signInSubtitle')
+                : t('public.auth.signUpSubtitle', { credits: PUBLIC_FREE_STARTER_CREDITS })}
           </p>
         </div>
 
@@ -622,11 +634,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           >
             <div className="font-semibold text-[#f7f8f8]">
               {selectedPlan.continueBadge ||
-                `Continue to ${formatPlanTierLabel(selectedPlan.tier)} — ${selectedPlan.priceLabel}`}
+                t('public.auth.continueToPlan', {
+                  plan: formatPlanTierLabel(selectedPlan.tier, t),
+                  price: selectedPlan.priceLabel,
+                })}
             </div>
             <div className="mt-0.5 text-[11px] text-[#d0d6e0]">
-              {selectedPlan.billingCycle === 'yearly' ? 'Billed yearly' : 'Billed monthly'} ·
-              launches Stripe EUR checkout right after sign-in.
+              {selectedPlan.billingCycle === 'yearly'
+                ? t('public.auth.billedYearlyCheckout')
+                : t('public.auth.billedMonthlyCheckout')}
             </div>
           </div>
         )}
@@ -635,7 +651,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {!showReset && authMethod === 'password' && (
           <div
             role="tablist"
-            aria-label="Authentication mode"
+            aria-label={t('public.auth.authModeAria')}
             className="mt-5 grid grid-cols-2 rounded-lg border border-white/[0.09] bg-[#08090a] p-1"
           >
             <button
@@ -650,7 +666,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
-              Sign In
+              {t('public.auth.signIn')}
             </button>
             <button
               type="button"
@@ -664,7 +680,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
-              Sign Up
+              {t('public.auth.signUp')}
             </button>
           </div>
         )}
@@ -691,24 +707,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               label={
                 isSigningIn || isCheckingGoogleProvider
-                  ? 'Connecting Google...'
+                  ? t('public.auth.connectingGoogle')
                   : mode === 'signup'
-                    ? 'Continue with Google'
-                    : 'Sign in with Google'
+                    ? t('public.auth.continueGoogle')
+                    : t('public.auth.signInGoogle')
               }
             />
 
             <div className="my-4 flex items-center gap-3">
               <div className="h-px flex-1 bg-white/[0.09]" />
               <span className="shrink-0 whitespace-nowrap text-center font-mono text-[11px] uppercase tracking-[0.18em] text-[#8a8f98]">
-                OR EMAIL
+                {t('public.auth.orEmail')}
               </span>
               <div className="h-px flex-1 bg-white/[0.09]" />
             </div>
 
             <div
               role="group"
-              aria-label="Email authentication method"
+              aria-label={t('public.auth.emailMethodAria')}
               className="mb-4 grid grid-cols-2 rounded-lg border border-white/[0.09] bg-[#08090a] p-1"
             >
               <button
@@ -722,7 +738,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
-                Email Code (6-digit)
+                {t('public.auth.emailCodeTab')}
               </button>
               <button
                 type="button"
@@ -735,7 +751,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
-                Email &amp; Password
+                {t('public.auth.emailPasswordTab')}
               </button>
             </div>
           </div>
@@ -748,7 +764,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <form onSubmit={handleSendOtp} className="space-y-3.5" noValidate>
                 <div>
                   <label htmlFor="ytm-auth-otp-email" className="block text-xs font-medium text-[#d0d6e0]">
-                    Email Address (6-digit code)
+                    {t('public.auth.emailCodeLabel')}
                   </label>
                   <input
                     ref={emailInputRef}
@@ -758,7 +774,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder={t('public.auth.emailPlaceholder')}
                     className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
                   />
                 </div>
@@ -782,24 +798,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>Sending 6-Digit Code...</span>
+                      <span>{t('public.auth.sendingCode')}</span>
                     </>
                   ) : otpResendCooldownSec > 0 ? (
-                    <span>Resend in {otpResendCooldownSec}s</span>
+                    <span>{t('public.auth.resendIn', { seconds: otpResendCooldownSec })}</span>
                   ) : (
-                    <span>Send 6-Digit Code</span>
+                    <span>{t('public.auth.sendCode')}</span>
                   )}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleVerifyOtp} className="space-y-3.5" noValidate>
                 <div className="rounded-lg border border-white/[0.09] bg-[#191a1f] px-3 py-2 text-xs text-[#d0d6e0]">
-                  Enter the 6-digit code sent to <strong className="text-[#f7f8f8]">{otpSentTo || email}</strong>
+                  {t('public.auth.enterCodeSentTo')}{' '}
+                  <strong className="text-[#f7f8f8]">{otpSentTo || email}</strong>
                 </div>
 
                 <div>
                   <label htmlFor="ytm-auth-otp-code" className="block text-xs font-medium text-[#d0d6e0]">
-                    6-Digit Verification Code
+                    {t('public.auth.verificationCodeLabel')}
                   </label>
                   <input
                     ref={otpInputRef}
@@ -847,10 +864,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>Verifying Code...</span>
+                      <span>{t('public.auth.verifyingCode')}</span>
                     </>
                   ) : (
-                    <span>Verify &amp; Continue</span>
+                    <span>{t('public.auth.verifyContinue')}</span>
                   )}
                 </button>
 
@@ -862,7 +879,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => void handleSendOtp()}
                     className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] disabled:opacity-50"
                   >
-                    {otpResendCooldownSec > 0 ? `Resend in ${otpResendCooldownSec}s` : 'Resend code'}
+                    {otpResendCooldownSec > 0
+                      ? t('public.auth.resendIn', { seconds: otpResendCooldownSec })
+                      : t('public.auth.resendCode')}
                   </button>
                   <button
                     type="button"
@@ -876,7 +895,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     }}
                     className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8]"
                   >
-                    Change email
+                    {t('public.auth.changeEmail')}
                   </button>
                 </div>
               </form>
@@ -888,7 +907,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   data-testid="auth-modal-inapp-google-hint"
                   className="text-xs leading-relaxed text-[#8a8f98]"
                 >
-                  Prefer Google or Apple Pay? Open in Safari or Chrome
+                  {t('public.auth.inAppGoogleHint')}
                 </p>
                 <button
                   type="button"
@@ -896,7 +915,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClick={() => switchAuthMethod('password')}
                   className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#191a1f] px-3 text-xs font-medium text-[#d0d6e0] transition hover:border-white/[0.18] hover:text-[#f7f8f8]"
                 >
-                  Use password instead
+                  {t('public.auth.usePasswordInstead')}
                 </button>
               </div>
             )}
@@ -905,23 +924,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               data-testid="auth-modal-legal-consent"
               className="text-center text-xs leading-relaxed text-[#8a8f98]"
             >
-              By continuing, you agree to our{' '}
+              {t('public.auth.consentPrefix')}{' '}
               <a
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
-                Terms of Service
+                {t('public.auth.termsLink')}
               </a>{' '}
-              and{' '}
+              {t('public.auth.consentAnd')}{' '}
               <a
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
-                Privacy Policy
+                {t('public.auth.privacyLink')}
               </a>
               .
             </p>
@@ -936,7 +955,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'signup' && !showReset && (
             <div>
               <label htmlFor="ytm-auth-name" className="block text-xs font-medium text-[#d0d6e0]">
-                Full Name
+                {t('public.auth.fullNameLabel')}
               </label>
               <input
                 ref={nameInputRef}
@@ -945,7 +964,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Alex Morgan"
+                placeholder={t('public.auth.namePlaceholder')}
                 className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
@@ -953,7 +972,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div>
             <label htmlFor="ytm-auth-email" className="block text-xs font-medium text-[#d0d6e0]">
-              Email Address
+              {t('public.auth.emailLabel')}
             </label>
             <input
               ref={emailInputRef}
@@ -963,7 +982,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={t('public.auth.emailPlaceholder')}
               className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
             />
           </div>
@@ -975,7 +994,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   htmlFor="ytm-auth-password"
                   className="block text-xs font-medium text-[#d0d6e0]"
                 >
-                  Password
+                  {t('public.auth.passwordLabel')}
                 </label>
                 {mode === 'signin' && (
                   <button
@@ -988,7 +1007,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     }}
                     className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-xs font-medium text-[#d0d6e0] transition hover:text-[#f7f8f8]"
                   >
-                    Forgot password?
+                    {t('public.auth.forgotPassword')}
                   </button>
                 )}
               </div>
@@ -1000,13 +1019,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'signup' ? 'At least 6 characters' : '••••••••'}
+                  placeholder={mode === 'signup' ? t('public.auth.passwordMinPlaceholder') : '••••••••'}
                   className="min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#191a1f] py-2.5 pr-12 pl-3.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
                 />
                 <button
                   type="button"
                   data-testid="auth-modal-toggle-password"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t('public.auth.hidePasswordAria') : t('public.auth.showPasswordAria')}
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute top-1/2 right-0 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#8a8f98] transition hover:text-[#f7f8f8]"
                 >
@@ -1043,7 +1062,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClick={() => switchMode('signin')}
                   className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-[#f7f8f8] underline hover:text-[#d0d6e0]"
                 >
-                  Already have an account? Switch to Sign In
+                  {t('public.auth.alreadyAccountSwitch')}
                 </button>
               )}
               {authError && !localError && showNewTabFallback && (
@@ -1053,7 +1072,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.14] bg-[#191a1f] px-3 py-2 text-xs font-semibold text-[#f7f8f8] transition hover:border-white/[0.24]"
                 >
-                  <span>Open Google Sign-In in New Tab</span>
+                  <span>{t('public.auth.openGoogleNewTab')}</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 </a>
               )}
@@ -1066,7 +1085,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   }}
                   className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-[#f7f8f8] underline hover:text-[#d0d6e0] disabled:opacity-50"
                 >
-                  Sign in in this tab (no popup)
+                  {t('public.auth.signInThisTab')}
                 </button>
               )}
             </div>
@@ -1092,7 +1111,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClick={() => switchMode('signin')}
                   className="inline-flex min-h-[44px] cursor-pointer items-center pl-6 font-semibold text-[#bbf7d0] underline hover:text-white"
                 >
-                  Confirmed your email? Switch to Sign In
+                  {t('public.auth.confirmedSwitch')}
                 </button>
               )}
             </div>
@@ -1109,26 +1128,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 <span>
                   {showReset
-                    ? 'Sending Reset Link...'
+                    ? t('public.auth.sendingReset')
                     : mode === 'signup'
-                      ? 'Creating Account...'
-                      : 'Signing In...'}
+                      ? t('public.auth.creatingAccount')
+                      : t('public.auth.signingIn')}
                 </span>
               </>
             ) : rateLimitCooldownSec > 0 && (mode === 'signup' || showReset) ? (
               <>
                 <Clock className="h-4 w-4" aria-hidden="true" />
-                <span>Try again in {rateLimitCooldownSec}s</span>
+                <span>{t('public.auth.tryAgainIn', { seconds: rateLimitCooldownSec })}</span>
               </>
             ) : (
               <span>
                 {showReset
-                  ? 'Send Reset Link'
+                  ? t('public.auth.sendReset')
                   : hasPaidSelection && selectedPlan
-                    ? `Continue to ${formatPlanTierLabel(selectedPlan.tier)}`
+                    ? t('public.auth.continuePlanBtn', { plan: formatPlanTierLabel(selectedPlan.tier, t) })
                     : mode === 'signup'
-                      ? `Create Free Account (${PUBLIC_FREE_STARTER_CREDITS} cr)`
-                      : 'Sign In'}
+                      ? t('public.auth.createFreeBtn', { credits: PUBLIC_FREE_STARTER_CREDITS })
+                      : t('public.auth.signIn')}
               </span>
             )}
           </button>
@@ -1138,23 +1157,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               data-testid="auth-modal-legal-consent"
               className="text-center text-xs leading-relaxed text-[#8a8f98]"
             >
-              By creating an account, you agree to our{' '}
+              {t('public.auth.consentCreatePrefix')}{' '}
               <a
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
-                Terms of Service
+                {t('public.auth.termsLink')}
               </a>{' '}
-              and{' '}
+              {t('public.auth.consentAnd')}{' '}
               <a
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] sm:min-h-0 items-center font-medium text-[#d0d6e0] underline underline-offset-4 transition hover:text-[#f7f8f8]"
               >
-                Privacy Policy
+                {t('public.auth.privacyLink')}
               </a>
               .
             </p>
@@ -1167,7 +1186,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => switchAuthMethod('otp')}
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-[#d0d6e0] transition hover:text-[#f7f8f8]"
             >
-              Use 6-digit email code instead
+              {t('public.auth.useOtpInstead')}
             </button>
           )}
 
@@ -1181,7 +1200,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-center text-xs font-medium text-[#8a8f98] transition hover:text-[#f7f8f8]"
             >
-              Back to Sign In
+              {t('public.auth.backToSignIn')}
             </button>
           )}
         </form>

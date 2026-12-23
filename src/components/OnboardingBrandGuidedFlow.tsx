@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -46,6 +46,18 @@ import {
   ONBOARDING_FORMAT_QUICK_PICKS,
 } from '../utils/onboardingActivation';
 import type { VideoRadarFormatId } from '../utils/videoRadarFormats';
+import { useLanguage } from '../i18n/LanguageContext';
+import { UI_LANGUAGE_META, type UiLanguage } from '../i18n/supportedLanguages';
+import {
+  CANONICAL_CONTENT_LANGUAGES,
+  CANONICAL_QUICK_NICHE_CHIPS,
+  getLocalizedContentLanguageLabel,
+  getLocalizedFormatDescription,
+  getLocalizedFormatLabel,
+  getLocalizedNicheLabel,
+  getLocalizedQuickStartPresetLabel,
+} from '../i18n/nicheLabels';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export type GuidedPlatform = 'instagram' | 'youtube' | 'tiktok' | 'website';
 
@@ -107,55 +119,20 @@ export interface OnboardingBrandGuidedFlowProps {
 
 type GuidedStep = 'connect' | 'review' | 'manual';
 
-const FORMAT_LABELS: Record<string, string> = {
-  talking_head: 'Talking Head',
-  first_person_pov: 'First-Person POV',
-  faceless_broll_text: 'Faceless / B-Roll + Text',
-  screen_recording: 'Screen Recording / Walkthrough',
-  green_screen: 'Green Screen / Reaction',
-  split_screen: 'Split-Screen',
-  handheld_vlog: 'Handheld Vlog',
-  before_after: 'Before & After Reveal',
-  skit_roleplay: 'Skit / Roleplay',
-  street_interview: 'Street Interview',
-  silent_text_loop: 'Silent Text Loop',
-  episodic_series: 'Episodic Series',
-};
+const CANONICAL_CONTENT_LANGUAGE_VALUES: readonly string[] = CANONICAL_CONTENT_LANGUAGES.map(
+  (item) => item.canonicalValue
+);
 
-const QUICK_NICHE_SUGGESTIONS = [
-  'Fitness & Nutrition',
-  'Business & Marketing',
-  'AI & Tech',
-  'Cooking & Recipes',
-  'Beauty & Skincare',
-  'Travel & Lifestyle',
-  'Personal Finance',
-  'Filmmaking & Video',
-];
-
-const LANGUAGE_OPTIONS = [
-  'English',
-  'Spanish',
-  'French',
-  'German',
-  'Portuguese',
-  'Italian',
-  'Hindi',
-  'Arabic',
-  'Japanese',
-  'Korean',
-];
-
-const ANALYZE_PROGRESS_STAGES = [
-  'Reading profile & recent videos...',
-  'Spotting your winners & niche...',
+const ANALYZE_PROGRESS_STAGE_KEYS = [
+  'public.onboarding.guided.stageReading',
+  'public.onboarding.guided.stageSpotting',
 ] as const;
 
-function formatCompactViews(views?: number): string {
+function formatCompactViewsNumber(views?: number): string {
   if (!views || !Number.isFinite(views) || views <= 0) return '';
-  if (views >= 1_000_000) return `${(views / 1_000_000).toFixed(1).replace(/\.0$/, '')}M views`;
-  if (views >= 1_000) return `${(views / 1_000).toFixed(1).replace(/\.0$/, '')}K views`;
-  return `${Math.round(views)} views`;
+  if (views >= 1_000_000) return `${(views / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (views >= 1_000) return `${(views / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return `${Math.round(views)}`;
 }
 
 function parseTabooInput(raw: string): string[] {
@@ -179,6 +156,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
   onCancel,
   onSwitchToDeepWizard,
 }) => {
+  const { language, t } = useLanguage();
   const initialHandle =
     initialProfile?.instagramHandle ||
     activeProfileRecord?.instagramHandle ||
@@ -232,8 +210,11 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       initialProfile?.brandVoiceStyle?.targetAudience ||
       ''
   );
+  const savedContentLanguage =
+    activeProfileRecord?.personalization?.identityVoice?.contentOutputLanguage || '';
+  const userEditedContentLanguageRef = useRef<boolean>(Boolean(savedContentLanguage));
   const [contentOutputLanguage, setContentOutputLanguage] = useState<string>(
-    activeProfileRecord?.personalization?.identityVoice?.contentOutputLanguage || 'English'
+    () => savedContentLanguage || UI_LANGUAGE_META[language]?.englishName || 'English'
   );
   const [voiceAndTone, setVoiceAndTone] = useState<string>(
     activeProfileRecord?.brandIdentity?.toneOfVoice || ''
@@ -258,7 +239,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       return;
     }
     const timer = window.setInterval(() => {
-      setAnalyzeStageIndex((prev) => (prev + 1) % ANALYZE_PROGRESS_STAGES.length);
+      setAnalyzeStageIndex((prev) => (prev + 1) % ANALYZE_PROGRESS_STAGE_KEYS.length);
     }, 1800);
     return () => window.clearInterval(timer);
   }, [isAnalyzing]);
@@ -281,7 +262,8 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     setSecondaryNicheDraft('');
     setNicheAllocationMode('weighted');
     setTargetAudience('');
-    setContentOutputLanguage('English');
+    setContentOutputLanguage(UI_LANGUAGE_META[language]?.englishName || 'English');
+    userEditedContentLanguageRef.current = false;
     setVoiceAndTone('');
     setGearFormat('');
     setTabooWordsText('');
@@ -316,9 +298,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     const trimmedInput = handleOrUrl.trim();
     const trimmedContext = optionalContext.trim();
     if (!trimmedInput && !trimmedContext) {
-      setErrorMessage(
-        'Enter your Instagram handle, YouTube/TikTok channel, website URL, or click "I\'m starting fresh — enter manually".'
-      );
+      setErrorMessage(t('public.onboarding.guided.errors.enterHandleOrNote'));
       return;
     }
 
@@ -340,7 +320,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || 'Could not analyze that profile right now.');
+        throw new Error(data.error || t('errors.ONBOARDING_ANALYZE_FAILED'));
       }
 
       if (data.analysisStatus === 'analyzed' && data.draftProfile) {
@@ -351,17 +331,12 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
         setStep('review');
       } else {
         setDraftProfile(null);
-        setInsufficientDataBanner(
-          data.message ||
-            "We couldn't pull public posts from that handle—fill in your brand details manually below."
-        );
+        setInsufficientDataBanner(data.message || t('errors.ONBOARDING_INSUFFICIENT_DATA'));
         setStep('manual');
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Could not analyze that handle right now. You can enter your brand details manually below.'
+        err instanceof Error ? err.message : t('errors.ONBOARDING_ANALYZE_FAILED')
       );
     } finally {
       setIsAnalyzing(false);
@@ -411,7 +386,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     ).trim();
 
     if (!resolvedPrimaryNiche) {
-      setErrorMessage('Please enter your primary niche before launching your workspace.');
+      setErrorMessage(t('public.onboarding.guided.errors.enterPrimaryNiche'));
       return;
     }
 
@@ -490,7 +465,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || 'Could not save your Creator DNA right now.');
+        throw new Error(data.error || t('errors.ONBOARDING_SAVE_FAILED'));
       }
 
       const nowIso = new Date().toISOString();
@@ -566,7 +541,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       });
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Could not save your Creator DNA. Please try again.'
+        err instanceof Error ? err.message : t('public.onboarding.guided.errors.saveFailed')
       );
     } finally {
       setIsConfirming(false);
@@ -585,47 +560,60 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
     return 'bg-cyan-500/15 text-cyan-200 border-cyan-400/30';
   }, [draftProfile?.confidence]);
 
+  const handleHeaderLanguageSelected = (nextLang: UiLanguage) => {
+    if (!userEditedContentLanguageRef.current) {
+      setContentOutputLanguage(UI_LANGUAGE_META[nextLang]?.englishName || 'English');
+    }
+  };
+
   return (
     <div
       data-testid="onboarding-experience"
       data-onboarding-scroll="true"
-      className="fixed inset-0 z-[120] overflow-y-auto bg-[#070B0E] text-[#F3F5F7] flex flex-col"
+      className="fixed inset-0 z-[120] overflow-y-auto overflow-x-clip bg-[#08090a] text-[#f7f8f8] flex flex-col"
     >
       {/* Top Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#162028] bg-[#070B0E]/95 backdrop-blur-md">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-lg font-bold tracking-tight text-white">
+      <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#08090a]/95 backdrop-blur-md">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 min-h-[64px] py-2 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="font-display text-lg font-bold tracking-tight text-white shrink-0">
               YouTu<span className="text-[#38bdf8]">Max</span>
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10181E] border border-[#1E2C36] text-[11px] font-mono text-[#8DA2AF]">
-              <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
-              {isRecalibrating ? 'Brand Auto-Detect' : 'Creator Calibration'}
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111215] border border-white/[0.09] text-[11px] font-mono text-[#8a8f98] truncate">
+              <Sparkles className="w-3 h-3 text-[#8b5cf6] shrink-0" />
+              {isRecalibrating
+                ? t('public.onboarding.guided.brandAutoDetect')
+                : t('public.onboarding.guided.creatorCalibration')}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="text-[11px] font-mono text-[#7D919E]">
-              Step {stepNumber} of 3
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <LanguageSwitcher
+              variant="compact"
+              align="right"
+              onLanguageSelected={handleHeaderLanguageSelected}
+            />
+            <span className="hidden min-[420px]:inline text-[11px] font-mono text-[#8a8f98] whitespace-nowrap">
+              {t('public.onboarding.guided.stepOf', { step: stepNumber })}
             </span>
             {isRecalibrating && onSwitchToDeepWizard && (
               <button
                 type="button"
                 onClick={onSwitchToDeepWizard}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10181E] border border-[#1E2C36] hover:border-[#2F4452] text-xs text-[#C5D4DD] cursor-pointer"
+                className="hidden sm:inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111215] border border-white/[0.09] hover:border-white/[0.18] text-xs text-[#d0d6e0] cursor-pointer whitespace-nowrap"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#38bdf8]" />
-                Deep 7-Step Wizard
+                {t('public.onboarding.guided.deepWizard')}
               </button>
             )}
             {isRecalibrating && onCancel ? (
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex min-h-[44px] items-center gap-1 px-3 py-2 rounded-lg bg-[#10181E] border border-[#1E2C36] hover:border-[#2F4452] text-xs text-[#C5D4DD] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1 px-3 py-2 rounded-lg bg-[#111215] border border-white/[0.09] hover:border-white/[0.18] text-xs text-[#d0d6e0] cursor-pointer whitespace-nowrap"
               >
                 <X className="w-3.5 h-3.5" />
-                Close
+                {t('public.onboarding.guided.close')}
               </button>
             ) : (
               onSkip && (
@@ -633,10 +621,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   type="button"
                   data-testid="onboarding-skip-btn"
                   onClick={() => void onSkip()}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs text-[#8a8f98] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <SkipForward className="w-3.5 h-3.5" />
-                  Skip for now
+                  <SkipForward className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('public.onboarding.guided.skipForNow')}</span>
                 </button>
               )
             )}
@@ -647,11 +635,26 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Progress Stepper */}
-        <div className="flex items-center gap-2 mb-8 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 mb-8 text-xs font-mono">
           {[
-            { num: 1, label: 'Pick Niche & Format', active: step === 'connect', done: step !== 'connect' },
-            { num: 2, label: 'Open VideoRadar', active: step === 'review' || step === 'manual', done: false },
-            { num: 3, label: 'Adapt First Reel', active: isConfirming, done: false },
+            {
+              num: 1,
+              label: t('public.onboarding.guided.stepper1'),
+              active: step === 'connect',
+              done: step !== 'connect',
+            },
+            {
+              num: 2,
+              label: t('public.onboarding.guided.stepper2'),
+              active: step === 'review' || step === 'manual',
+              done: false,
+            },
+            {
+              num: 3,
+              label: t('public.onboarding.guided.stepper3'),
+              active: isConfirming,
+              done: false,
+            },
           ].map((item, idx) => (
             <React.Fragment key={item.num}>
               <div
@@ -659,18 +662,18 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   item.done
                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                     : item.active
-                      ? 'bg-[#172129] border-[#38bdf8]/60 text-white'
-                      : 'bg-[#0C1217] border-[#1A252D] text-[#6B808E]'
+                      ? 'bg-[#191a1f] border-[#38bdf8]/60 text-white'
+                      : 'bg-[#111215] border-white/[0.09] text-[#8a8f98]'
                 }`}
               >
                 {item.done ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
                   <span className="text-[11px] font-bold">0{item.num}</span>
                 )}
                 <span>{item.label}</span>
               </div>
-              {idx < 2 && <div className="h-px flex-1 bg-[#1A252D]" />}
+              {idx < 2 && <div className="hidden sm:block h-px flex-1 bg-white/[0.09]" />}
             </React.Fragment>
           ))}
         </div>
@@ -682,48 +685,51 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
           <div className="space-y-6" data-testid="onboarding-step-connect">
             <div className="space-y-2.5 max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                60-Second Creator Setup
+                {t('public.onboarding.guided.eyebrow')}
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                Lock your Creator DNA &amp; adapt your first viral Reel in 60 seconds
+                {t('public.onboarding.guided.headline')}
               </h1>
-              <p className="text-sm sm:text-base text-[#95AAB7] leading-relaxed">
-                Pick your niche and preferred format below to open VideoRadar pre-filtered for your lane, or drop your handle so we learn your voice first.
+              <p className="text-sm sm:text-base text-[#8a8f98] leading-relaxed">
+                {t('public.onboarding.guided.subheadline')}
               </p>
             </div>
 
             {/* Instant 1-Tap Niche & Format Quick-Start (zero form friction) */}
             <div
               data-testid="onboarding-niche-quickstart-panel"
-              className="bg-[#0D1418] border border-[#1C2A32] rounded-2xl p-5 sm:p-6 space-y-5"
+              className="bg-[#111215] border border-white/[0.09] rounded-2xl p-5 sm:p-6 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-white">
-                    1. Pick your niche
+                    {t('public.onboarding.guided.pickNicheTitle')}
                   </h2>
-                  <p className="text-xs text-[#8DA2AF]">
-                    Calibrates your VideoRadar outliers and Express Adapt voice automatically.
+                  <p className="text-xs text-[#8a8f98]">
+                    {t('public.onboarding.guided.pickNicheSub')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label htmlFor="quickstart-language" className="text-[11px] font-mono text-[#8DA2AF]">
-                    Language
+                  <label htmlFor="quickstart-language" className="text-[11px] font-mono text-[#8a8f98]">
+                    {t('public.onboarding.guided.contentLangLabel')}
                   </label>
                   <select
                     id="quickstart-language"
                     data-testid="onboarding-quickstart-language"
                     value={
-                      LANGUAGE_OPTIONS.includes(contentOutputLanguage)
+                      CANONICAL_CONTENT_LANGUAGE_VALUES.includes(contentOutputLanguage)
                         ? contentOutputLanguage
                         : 'English'
                     }
-                    onChange={(e) => setContentOutputLanguage(e.target.value)}
-                    className="min-h-[44px] bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white outline-none"
+                    onChange={(e) => {
+                      userEditedContentLanguageRef.current = true;
+                      setContentOutputLanguage(e.target.value);
+                    }}
+                    className="min-h-[44px] bg-[#191a1f] border border-white/[0.12] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white outline-none"
                   >
-                    {LANGUAGE_OPTIONS.map((lang) => (
-                      <option key={lang} value={lang}>
-                        {lang}
+                    {CANONICAL_CONTENT_LANGUAGES.map((langOpt) => (
+                      <option key={langOpt.id} value={langOpt.canonicalValue}>
+                        {getLocalizedContentLanguageLabel(langOpt.canonicalValue, t)}
                       </option>
                     ))}
                   </select>
@@ -746,29 +752,32 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       }}
                       className={`min-h-[44px] px-3 py-2 rounded-xl border text-left text-xs font-medium transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-[#1D160B] border-[#38bdf8] text-white'
-                          : 'bg-[#080D11] border-[#1F2E38] text-[#B8C7D1] hover:border-[#354B59] hover:text-white'
+                          ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                          : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2] hover:text-white'
                       }`}
                     >
-                      {preset.label}
+                      {getLocalizedQuickStartPresetLabel(preset.id, t, preset.label)}
                     </button>
                   );
                 })}
               </div>
 
               {/* Optional 1-Tap Preferred Format Quick-Pick */}
-              <div className="space-y-2.5 pt-3 border-t border-[#1C2A32]">
+              <div className="space-y-2.5 pt-3 border-t border-white/[0.09]">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="text-xs font-semibold text-white">
-                    2. How do you mostly shoot? <span className="font-normal text-[#8DA2AF]">(optional)</span>
+                    {t('public.onboarding.guided.shootFormatTitle')}{' '}
+                    <span className="font-normal text-[#8a8f98]">
+                      {t('public.onboarding.guided.optional')}
+                    </span>
                   </span>
                   {preferredFormat && (
                     <button
                       type="button"
                       onClick={() => setPreferredFormat('')}
-                      className="min-h-[44px] sm:min-h-0 px-2 text-[11px] text-[#8DA2AF] hover:text-white cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 px-2 text-[11px] text-[#8a8f98] hover:text-white cursor-pointer"
                     >
-                      Show all formats
+                      {t('public.onboarding.guided.showAllFormats')}
                     </button>
                   )}
                 </div>
@@ -787,13 +796,15 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         }
                         className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                           selected
-                            ? 'bg-[#1D160B] border-[#38bdf8] text-white'
-                            : 'bg-[#080D11] border-[#1F2E38] text-[#B8C7D1] hover:border-[#354B59] hover:text-white'
+                            ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                            : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2] hover:text-white'
                         }`}
                       >
-                        <div className="text-xs font-semibold leading-tight">{fmt.label}</div>
-                        <div className="mt-0.5 text-[11px] text-[#8DA2AF] leading-snug">
-                          {fmt.shortDesc}
+                        <div className="text-xs font-semibold leading-tight">
+                          {getLocalizedFormatLabel(fmt.id, t, fmt.label)}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#8a8f98] leading-snug">
+                          {getLocalizedFormatDescription(fmt.id, t, fmt.shortDesc)}
                         </div>
                       </button>
                     );
@@ -806,33 +817,35 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <div className="space-y-1">
                   <label
                     htmlFor="quickstart-camera-voice"
-                    className="block text-[11px] font-medium text-[#95AAB7]"
+                    className="block text-[11px] font-medium text-[#d0d6e0]"
                   >
-                    Camera / setup <span className="text-[#6B808E]">(optional)</span>
+                    {t('public.onboarding.guided.cameraSetupLabel')}{' '}
+                    <span className="text-[#8a8f98]">{t('public.onboarding.guided.optional')}</span>
                   </label>
                   <input
                     id="quickstart-camera-voice"
                     type="text"
                     value={gearFormat}
                     onChange={(e) => setGearFormat(e.target.value)}
-                    placeholder="e.g. iPhone + clip-on mic, Sony FX3"
-                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.cameraSetupPlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
                 <div className="space-y-1">
                   <label
                     htmlFor="quickstart-tone-note"
-                    className="block text-[11px] font-medium text-[#95AAB7]"
+                    className="block text-[11px] font-medium text-[#d0d6e0]"
                   >
-                    Voice / delivery vibe <span className="text-[#6B808E]">(optional)</span>
+                    {t('public.onboarding.guided.voiceVibeLabel')}{' '}
+                    <span className="text-[#8a8f98]">{t('public.onboarding.guided.optional')}</span>
                   </label>
                   <input
                     id="quickstart-tone-note"
                     type="text"
                     value={voiceAndTone}
                     onChange={(e) => setVoiceAndTone(e.target.value)}
-                    placeholder="e.g. Direct, calm, zero fluff"
-                    className="min-h-[44px] w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.voiceVibePlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
               </div>
@@ -840,21 +853,27 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               {(() => {
                 const chosenPreset = findOnboardingQuickStartPreset(selectedQuickPresetId);
                 if (!chosenPreset) return null;
-                const chosenFormatLabel = preferredFormat
-                  ? ONBOARDING_FORMAT_QUICK_PICKS.find((f) => f.id === preferredFormat)?.label
+                const chosenFormatMeta = preferredFormat
+                  ? ONBOARDING_FORMAT_QUICK_PICKS.find((f) => f.id === preferredFormat)
+                  : null;
+                const localizedNiche = getLocalizedNicheLabel(chosenPreset.primaryNiche, t);
+                const localizedLang = getLocalizedContentLanguageLabel(contentOutputLanguage, t);
+                const localizedFormat = chosenFormatMeta
+                  ? getLocalizedFormatLabel(chosenFormatMeta.id, t, chosenFormatMeta.label)
                   : null;
                 return (
-                  <div className="pt-3 border-t border-[#1C2A32] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                    <p className="text-xs text-[#95AAB7] leading-relaxed">
-                      Opens <strong className="text-white">VideoRadar</strong> tuned to{' '}
-                      <strong className="text-white">{chosenPreset.primaryNiche}</strong>
-                      {chosenFormatLabel ? (
-                        <>
-                          {' '}
-                          · <strong className="text-[#38bdf8]">{chosenFormatLabel}</strong>
-                        </>
-                      ) : null}{' '}
-                      ({contentOutputLanguage}) so you can adapt your first viral outlier immediately.
+                  <div className="pt-3 border-t border-white/[0.09] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <p className="text-xs text-[#d0d6e0] leading-relaxed">
+                      {localizedFormat
+                        ? t('public.onboarding.guided.opensRadarSummaryWithFormat', {
+                            niche: localizedNiche,
+                            format: localizedFormat,
+                            language: localizedLang,
+                          })
+                        : t('public.onboarding.guided.opensRadarSummary', {
+                            niche: localizedNiche,
+                            language: localizedLang,
+                          })}
                     </p>
                     <button
                       type="button"
@@ -864,7 +883,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         clearLandingPlanSeed();
                         void handleConfirmAndLaunch({ quickStartPreset: chosenPreset });
                       }}
-                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer shrink-0"
                     >
                       {isConfirming ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -872,7 +891,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         <ArrowRight className="w-4 h-4" />
                       )}
                       <span>
-                        {isConfirming ? 'Opening VideoRadar...' : 'Open VideoRadar & Adapt First Reel'}
+                        {isConfirming
+                          ? t('public.onboarding.guided.openingRadar')
+                          : t('public.onboarding.guided.openRadarCta')}
                       </span>
                     </button>
                   </div>
@@ -888,20 +909,20 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-[11px] font-mono uppercase tracking-[0.12em] text-[#6B808E]">
-              <span className="h-px flex-1 bg-[#1C2A32]" />
-              <span>Or import from your handle</span>
-              <span className="h-px flex-1 bg-[#1C2A32]" />
+            <div className="flex items-center gap-3 text-[11px] font-mono uppercase tracking-[0.12em] text-[#8a8f98]">
+              <span className="h-px flex-1 bg-white/[0.09]" />
+              <span>{t('public.onboarding.guided.orImportDivider')}</span>
+              <span className="h-px flex-1 bg-white/[0.09]" />
             </div>
 
             <form
               onSubmit={(e) => void handleAnalyzeBrand(e)}
-              className="bg-[#0D1418] border border-[#1C2A32] rounded-2xl p-5 sm:p-7 space-y-5"
+              className="bg-[#111215] border border-white/[0.09] rounded-2xl p-5 sm:p-7 space-y-5"
             >
               {/* Platform selector */}
               <div className="space-y-2">
-                <span className="block text-xs font-medium text-[#C5D4DD]">
-                  Primary platform or link
+                <span className="block text-xs font-medium text-[#d0d6e0]">
+                  {t('public.onboarding.guided.primaryPlatformLabel')}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -909,7 +930,11 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       { id: 'instagram', label: 'Instagram', icon: Instagram },
                       { id: 'youtube', label: 'YouTube', icon: Youtube },
                       { id: 'tiktok', label: 'TikTok', icon: Compass },
-                      { id: 'website', label: 'Website / Brand URL', icon: Globe },
+                      {
+                        id: 'website',
+                        label: t('public.onboarding.guided.websiteBrandUrl'),
+                        icon: Globe,
+                      },
                     ] as const
                   ).map((opt) => {
                     const Icon = opt.icon;
@@ -920,10 +945,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         type="button"
                         aria-pressed={active}
                         onClick={() => setPlatform(opt.id)}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                        className={`inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#17232B] border-[#38bdf8] text-white'
-                            : 'bg-[#090F13] border-[#1F2E38] text-[#8DA2AF] hover:border-[#2F4452] hover:text-white'
+                            ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                            : 'bg-[#08090a] border-white/[0.09] text-[#8a8f98] hover:border-white/[0.2] hover:text-white'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5 text-[#38bdf8]" />
@@ -938,15 +963,15 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               <div className="space-y-2">
                 <label
                   htmlFor="onboarding-brand-handle"
-                  className="block text-xs font-medium text-[#C5D4DD]"
+                  className="block text-xs font-medium text-[#d0d6e0]"
                 >
                   {platform === 'instagram'
-                    ? 'Instagram @handle or profile URL'
+                    ? t('public.onboarding.guided.handleLabelIg')
                     : platform === 'youtube'
-                      ? 'YouTube @channel or channel URL'
+                      ? t('public.onboarding.guided.handleLabelYt')
                       : platform === 'tiktok'
-                        ? 'TikTok @handle or profile URL'
-                        : 'Brand website URL'}
+                        ? t('public.onboarding.guided.handleLabelTt')
+                        : t('public.onboarding.guided.handleLabelWeb')}
                 </label>
                 <input
                   id="onboarding-brand-handle"
@@ -959,15 +984,15 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   }}
                   placeholder={
                     platform === 'instagram'
-                      ? '@yourhandle or https://instagram.com/yourhandle'
+                      ? t('public.onboarding.guided.handlePlaceholderIg')
                       : platform === 'youtube'
-                        ? 'https://youtube.com/@yourchannel'
+                        ? t('public.onboarding.guided.handlePlaceholderYt')
                         : platform === 'tiktok'
-                          ? 'https://tiktok.com/@yourhandle'
-                          : 'https://yourbrand.com'
+                          ? t('public.onboarding.guided.handlePlaceholderTt')
+                          : t('public.onboarding.guided.handlePlaceholderWeb')
                   }
                   disabled={isAnalyzing}
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-4 py-3 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
+                  className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-4 py-3 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none transition-colors disabled:opacity-60"
                 />
               </div>
 
@@ -975,9 +1000,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               <div className="space-y-2">
                 <label
                   htmlFor="onboarding-brand-context"
-                  className="block text-xs font-medium text-[#C5D4DD]"
+                  className="block text-xs font-medium text-[#d0d6e0]"
                 >
-                  1-line description <span className="text-[#6B808E]">(optional)</span>
+                  {t('public.onboarding.guided.oneLineDescLabel')}{' '}
+                  <span className="text-[#8a8f98]">{t('public.onboarding.guided.optional')}</span>
                 </label>
                 <input
                   id="onboarding-brand-context"
@@ -985,9 +1011,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   type="text"
                   value={optionalContext}
                   onChange={(e) => setOptionalContext(e.target.value)}
-                  placeholder="e.g. I share simple high-protein recipes and weekly meal-prep guides"
+                  placeholder={t('public.onboarding.guided.oneLineDescPlaceholder')}
                   disabled={isAnalyzing}
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors disabled:opacity-60"
+                  className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-4 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none transition-colors disabled:opacity-60"
                 />
               </div>
 
@@ -995,15 +1021,15 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               {isAnalyzing && (
                 <div
                   data-testid="onboarding-analyzing-progress"
-                  className="rounded-xl bg-[#091015] border border-[#38bdf8]/40 px-4 py-3.5 flex items-center gap-3"
+                  className="rounded-xl bg-[#191a1f] border border-[#38bdf8]/40 px-4 py-3.5 flex items-center gap-3"
                 >
                   <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin shrink-0" />
                   <div className="space-y-0.5">
                     <p className="text-xs font-semibold text-white">
-                      {ANALYZE_PROGRESS_STAGES[analyzeStageIndex]}
+                      {t(ANALYZE_PROGRESS_STAGE_KEYS[analyzeStageIndex])}
                     </p>
-                    <p className="text-[11px] text-[#7D919E]">
-                      Read-only inspection — nothing is saved or triggered until you review and confirm.
+                    <p className="text-[11px] text-[#8a8f98]">
+                      {t('public.onboarding.guided.readOnlyNote')}
                     </p>
                   </div>
                 </div>
@@ -1023,14 +1049,18 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   type="submit"
                   data-testid="onboarding-analyze-brand-btn"
                   disabled={isAnalyzing}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isAnalyzing ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Sparkles className="w-4 h-4" />
                   )}
-                  <span>{isAnalyzing ? 'Analyzing Brand...' : 'Analyze My Brand & Videos'}</span>
+                  <span>
+                    {isAnalyzing
+                      ? t('public.onboarding.guided.analyzingBrand')
+                      : t('public.onboarding.guided.analyzeBrandBtn')}
+                  </span>
                 </button>
 
                 <button
@@ -1038,9 +1068,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   data-testid="onboarding-start-fresh-btn"
                   disabled={isAnalyzing}
                   onClick={handleStartFreshManual}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#10181E] hover:bg-[#16222B] border border-[#22323D] text-xs sm:text-sm font-medium text-[#C5D4DD] hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs sm:text-sm font-medium text-[#d0d6e0] hover:text-white transition-colors cursor-pointer"
                 >
-                  <span>I&apos;m starting fresh — enter manually</span>
+                  <span>{t('public.onboarding.guided.startFreshManualBtn')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -1056,35 +1086,35 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                  Step 2 · Review AI Findings
+                  {t('public.onboarding.guided.reviewStepEyebrow')}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  Here&apos;s what AI found — is this correct?
+                  {t('public.onboarding.guided.reviewHeadline')}
                 </h1>
-                <p className="text-sm text-[#95AAB7]">
-                  Nothing has been saved yet. Confirm to train your 30-video niche engine and VideoRadar, add extra details, or edit manually.
+                <p className="text-sm text-[#8a8f98]">
+                  {t('public.onboarding.guided.reviewSubheadline')}
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => setStep('connect')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D1418] border border-[#1C2A32] hover:border-[#2E424F] text-xs text-[#95AAB7] hover:text-white cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111215] border border-white/[0.09] hover:border-white/[0.2] text-xs text-[#d0d6e0] hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Try another handle
+                {t('public.onboarding.guided.tryAnotherHandle')}
               </button>
             </div>
 
             {/* High-Contrast Summary Card */}
             <section
               data-testid="onboarding-ai-summary-card"
-              className="bg-[#0D1418] border border-[#1F303A] rounded-2xl p-5 sm:p-7 space-y-5"
+              className="bg-[#111215] border border-white/[0.09] rounded-2xl p-5 sm:p-7 space-y-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#18252E]">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-white/[0.09]">
                 <div className="space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D919E]">
-                    Brand &amp; Positioning
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                    {t('public.onboarding.guided.brandPositioningLabel')}
                   </span>
                   <h2 className="text-lg sm:text-xl font-semibold text-white">
                     {draftProfile.brandNameOrIdentity}
@@ -1093,57 +1123,69 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <span
                   className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-mono capitalize ${confidenceStyle}`}
                 >
-                  {draftProfile.confidence} confidence
+                  {t('public.onboarding.guided.confidenceLabel', {
+                    level:
+                      draftProfile.confidence === 'high'
+                        ? t('public.onboarding.guided.confidenceHigh')
+                        : draftProfile.confidence === 'low'
+                          ? t('public.onboarding.guided.confidenceLow')
+                          : t('public.onboarding.guided.confidenceMedium'),
+                  })}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D919E]">
-                    Business / What You Do
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                    {t('public.onboarding.guided.businessWhatYouDo')}
                   </span>
-                  <p className="text-sm text-[#E5EDF2] leading-relaxed">
+                  <p className="text-sm text-[#f7f8f8] leading-relaxed">
                     {draftProfile.businessModelAndOffer}
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D919E]">
-                    Primary Niche &amp; Secondary Niches
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                    {t('public.onboarding.guided.primarySecondaryNiches')}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/50 text-xs font-semibold text-[#7dd3fc]">
-                      {draftProfile.primaryNiche}
+                      {getLocalizedNicheLabel(draftProfile.primaryNiche, t)}
                     </span>
                     {draftProfile.secondaryNiches.slice(0, 3).map((sec) => (
                       <span
                         key={sec}
-                        className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#131E25] border border-[#243642] text-xs text-[#C5D4DD]"
+                        className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#191a1f] border border-white/[0.1] text-xs text-[#d0d6e0]"
                       >
-                        {sec}
+                        {getLocalizedNicheLabel(sec, t)}
                       </span>
                     ))}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D919E]">
-                    Target Audience &amp; Content Language
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                    {t('public.onboarding.guided.audienceContentLang')}
                   </span>
-                  <p className="text-sm text-[#E5EDF2] leading-relaxed">
+                  <p className="text-sm text-[#f7f8f8] leading-relaxed">
                     {draftProfile.targetAudience}
                   </p>
-                  <p className="inline-flex items-center gap-1.5 text-xs font-mono text-[#2DD4BF]">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-mono text-[#22c55e]">
                     <Globe className="w-3.5 h-3.5" />
-                    Output Language: {draftProfile.contentOutputLanguage || 'English'}
+                    {t('public.onboarding.guided.outputLanguageLabel', {
+                      language: getLocalizedContentLanguageLabel(
+                        draftProfile.contentOutputLanguage || 'English',
+                        t
+                      ),
+                    })}
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D919E]">
-                    Voice / Tone &amp; Detected Formats
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                    {t('public.onboarding.guided.voiceToneFormats')}
                   </span>
-                  <p className="text-sm text-[#E5EDF2] leading-relaxed">
+                  <p className="text-sm text-[#f7f8f8] leading-relaxed">
                     {draftProfile.voiceAndTone}
                   </p>
                   {draftProfile.detectedFormats.length > 0 && (
@@ -1151,9 +1193,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       {draftProfile.detectedFormats.map((fmtId) => (
                         <span
                           key={fmtId}
-                          className="px-2 py-0.5 rounded bg-[#111A21] border border-[#22323D] text-[11px] font-mono text-[#9BB0BD]"
+                          className="px-2 py-0.5 rounded bg-[#191a1f] border border-white/[0.1] text-[11px] font-mono text-[#d0d6e0]"
                         >
-                          {FORMAT_LABELS[fmtId] || fmtId}
+                          {getLocalizedFormatLabel(fmtId, t)}
                         </span>
                       ))}
                     </div>
@@ -1163,31 +1205,33 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
 
               {/* Top Spotted Winners (up to 3 grounded real posts) */}
               {draftProfile.topWinnerHighlights.length > 0 && (
-                <div className="pt-4 border-t border-[#18252E] space-y-2.5">
+                <div className="pt-4 border-t border-white/[0.09] space-y-2.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                     <Trophy className="w-3.5 h-3.5" />
-                    <span>Top Spotted Winners From Your Account</span>
+                    <span>{t('public.onboarding.guided.topWinnersHeading')}</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {draftProfile.topWinnerHighlights.slice(0, 3).map((w, idx) => (
                       <div
                         key={`${w.titleOrHook}-${idx}`}
-                        className="rounded-xl bg-[#090F14] border border-[#1B2933] p-3.5 space-y-1.5"
+                        className="rounded-xl bg-[#08090a] border border-white/[0.09] p-3.5 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-mono uppercase text-[#7D919E]">
-                            Winner #{idx + 1}
+                          <span className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                            {t('public.onboarding.guided.winnerIndex', { index: idx + 1 })}
                           </span>
                           {w.views && w.views > 0 && (
-                            <span className="text-[11px] font-mono text-[#2DD4BF]">
-                              {formatCompactViews(w.views)}
+                            <span className="text-[11px] font-mono text-[#22c55e]">
+                              {t('public.onboarding.guided.viewsCompact', {
+                                count: formatCompactViewsNumber(w.views),
+                              })}
                             </span>
                           )}
                         </div>
                         <p className="text-xs font-semibold text-white line-clamp-2">
                           {w.titleOrHook}
                         </p>
-                        <p className="text-[11px] text-[#8DA2AF] leading-relaxed">
+                        <p className="text-[11px] text-[#8a8f98] leading-relaxed">
                           {w.whyItStoodOut}
                         </p>
                       </div>
@@ -1197,9 +1241,11 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               )}
 
               {/* Evidence summary */}
-              <div className="pt-3 border-t border-[#18252E]">
-                <p className="text-xs text-[#7D919E] leading-relaxed">
-                  <span className="font-mono text-[#9BB0BD]">Why AI inferred this:</span>{' '}
+              <div className="pt-3 border-t border-white/[0.09]">
+                <p className="text-xs text-[#8a8f98] leading-relaxed">
+                  <span className="font-mono text-[#d0d6e0]">
+                    {t('public.onboarding.guided.whyAiInferred')}
+                  </span>{' '}
                   {draftProfile.evidenceSummary}
                 </p>
               </div>
@@ -1211,10 +1257,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 type="button"
                 data-testid="onboarding-confirm-accurate-btn"
                 onClick={() => setShowOptionalDetails(true)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold text-sm transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Yes, this is accurate</span>
+                <span>{t('public.onboarding.guided.confirmAccurateBtn')}</span>
               </button>
 
               <button
@@ -1224,10 +1270,10 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   populateFormFromDraft(draftProfile);
                   setStep('manual');
                 }}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#10181E] hover:bg-[#17232B] border border-[#243642] text-sm font-medium text-[#E5EDF2] transition-colors cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-sm font-medium text-[#f7f8f8] transition-colors cursor-pointer"
               >
                 <Edit3 className="w-4 h-4 text-[#38bdf8]" />
-                <span>Not quite — edit manually</span>
+                <span>{t('public.onboarding.guided.editManuallyBtn')}</span>
               </button>
             </div>
 
@@ -1235,14 +1281,14 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
             {showOptionalDetails && (
               <div
                 data-testid="onboarding-optional-details-panel"
-                className="bg-[#0B1217] border border-[#38bdf8]/40 rounded-2xl p-5 sm:p-6 space-y-5"
+                className="bg-[#111215] border border-[#38bdf8]/40 rounded-2xl p-5 sm:p-6 space-y-5"
               >
                 <div className="space-y-1">
                   <h3 className="text-base font-semibold text-white">
-                    Want to add more details before we train your AI?
+                    {t('public.onboarding.guided.extraDetailsTitle')}
                   </h3>
-                  <p className="text-xs text-[#8DA2AF]">
-                    Everything below is optional—launch immediately as-is or add extra context so Script Studio and your 30-video niche engine start sharper.
+                  <p className="text-xs text-[#8a8f98]">
+                    {t('public.onboarding.guided.extraDetailsSub')}
                   </p>
                 </div>
 
@@ -1250,51 +1296,51 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   <div className="space-y-1.5">
                     <label
                       htmlFor="opt-extra-offer"
-                      className="block text-xs font-medium text-[#C5D4DD]"
+                      className="block text-xs font-medium text-[#d0d6e0]"
                     >
-                      Extra business / offer context
+                      {t('public.onboarding.guided.extraOfferLabel')}
                     </label>
                     <input
                       id="opt-extra-offer"
                       type="text"
                       value={extraOfferAddon}
                       onChange={(e) => setExtraOfferAddon(e.target.value)}
-                      placeholder="e.g. Digital guide, coaching program, SaaS, or brand sponsorships"
-                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                      placeholder={t('public.onboarding.guided.extraOfferPlaceholder')}
+                      className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="opt-gear-setup"
-                      className="block text-xs font-medium text-[#C5D4DD]"
+                      className="block text-xs font-medium text-[#d0d6e0]"
                     >
-                      Camera / gear setup
+                      {t('public.onboarding.guided.gearSetupLabel')}
                     </label>
                     <input
                       id="opt-gear-setup"
                       type="text"
                       value={gearFormat}
                       onChange={(e) => setGearFormat(e.target.value)}
-                      placeholder="e.g. Phone camera + clip-on mic, or mirrorless camera + desk light"
-                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                      placeholder={t('public.onboarding.guided.gearSetupPlaceholder')}
+                      className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="opt-taboo-words"
-                      className="block text-xs font-medium text-[#C5D4DD]"
+                      className="block text-xs font-medium text-[#d0d6e0]"
                     >
-                      Taboo words / phrases to avoid (comma-separated)
+                      {t('public.onboarding.guided.tabooWordsLabel')}
                     </label>
                     <input
                       id="opt-taboo-words"
                       type="text"
                       value={tabooWordsText}
                       onChange={(e) => setTabooWordsText(e.target.value)}
-                      placeholder="e.g. game-changer, unlock, crush it, hustle"
-                      className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                      placeholder={t('public.onboarding.guided.tabooWordsPlaceholder')}
+                      className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                     />
                   </div>
 
@@ -1302,11 +1348,11 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="opt-secondary-niche"
-                        className="block text-xs font-medium text-[#C5D4DD]"
+                        className="block text-xs font-medium text-[#d0d6e0]"
                       >
-                        Secondary niches (up to 3)
+                        {t('public.onboarding.guided.secondaryNichesLabel')}
                       </label>
-                      <span className="text-[11px] font-mono text-[#7D919E]">
+                      <span className="text-[11px] font-mono text-[#8a8f98]">
                         {secondaryNiches.length}/3
                       </span>
                     </div>
@@ -1325,17 +1371,17 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         }}
                         placeholder={
                           secondaryNiches.length >= 3
-                            ? 'Max 3 secondary niches reached'
-                            : 'Add a secondary niche...'
+                            ? t('public.onboarding.guided.maxSecondaryPlaceholder')
+                            : t('public.onboarding.guided.addSecondaryPlaceholder')
                         }
-                        className="flex-1 bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
+                        className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none disabled:opacity-50"
                       />
                       <button
                         type="button"
                         disabled={secondaryNiches.length >= 3 || !secondaryNicheDraft.trim()}
                         onClick={handleAddSecondaryNiche}
-                        aria-label="Add secondary niche"
-                        className="px-3 py-2 rounded-lg bg-[#16222B] border border-[#263844] text-xs text-white disabled:opacity-40 cursor-pointer"
+                        aria-label={t('public.onboarding.guided.addSecondaryAria')}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3 py-2 rounded-lg bg-[#191a1f] border border-white/[0.12] text-xs text-white disabled:opacity-40 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -1345,14 +1391,16 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         {secondaryNiches.map((n) => (
                           <span
                             key={n}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#131E25] border border-[#243642] text-[11px] text-[#C5D4DD]"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#191a1f] border border-white/[0.1] text-[11px] text-[#d0d6e0]"
                           >
-                            {n}
+                            {getLocalizedNicheLabel(n, t)}
                             <button
                               type="button"
                               onClick={() => handleRemoveSecondaryNiche(n)}
-                              aria-label={`Remove ${n}`}
-                              className="text-[#7D919E] hover:text-rose-400 cursor-pointer"
+                              aria-label={t('public.onboarding.guided.removeItemAria', {
+                                item: getLocalizedNicheLabel(n, t),
+                              })}
+                              className="text-[#8a8f98] hover:text-rose-400 cursor-pointer"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1366,17 +1414,17 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="opt-custom-rules"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Custom AI rules / notes
+                    {t('public.onboarding.guided.customRulesLabel')}
                   </label>
                   <textarea
                     id="opt-custom-rules"
                     rows={2}
                     value={extraNotes}
                     onChange={(e) => setExtraNotes(e.target.value)}
-                    placeholder="e.g. Keep hooks under 6 words, never use clickbait countdowns, always ground tips in studio examples"
-                    className="w-full bg-[#080D11] border border-[#22323D] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                    placeholder={t('public.onboarding.guided.customRulesPlaceholder')}
+                    className="w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none resize-none"
                   />
                 </div>
 
@@ -1395,14 +1443,18 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     data-testid="onboarding-save-details-launch-btn"
                     disabled={isConfirming}
                     onClick={() => void handleConfirmAndLaunch({ useDraftAsIs: false })}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     {isConfirming ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <Check className="w-4 h-4" />
                     )}
-                    <span>{isConfirming ? 'Launching...' : 'Save Added Details & Launch'}</span>
+                    <span>
+                      {isConfirming
+                        ? t('public.onboarding.guided.launching')
+                        : t('public.onboarding.guided.saveDetailsLaunchBtn')}
+                    </span>
                   </button>
 
                   <button
@@ -1410,9 +1462,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     data-testid="onboarding-launch-as-is-btn"
                     disabled={isConfirming}
                     onClick={() => void handleConfirmAndLaunch({ useDraftAsIs: true })}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#10181E] hover:bg-[#17232B] border border-[#243642] text-sm font-medium text-white transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-sm font-medium text-white transition-colors disabled:opacity-60 cursor-pointer"
                   >
-                    <span>Launch Workspace &amp; Train AI</span>
+                    <span>{t('public.onboarding.guided.launchAsIsBtn')}</span>
                     <ArrowRight className="w-4 h-4 text-[#38bdf8]" />
                   </button>
                 </div>
@@ -1429,13 +1481,15 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                  Step 2 · Customize Your Creator DNA
+                  {t('public.onboarding.guided.manualStepEyebrow')}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  {draftProfile ? 'Edit your brand & niche details' : 'Set up your brand manually'}
+                  {draftProfile
+                    ? t('public.onboarding.guided.manualTitleEdit')
+                    : t('public.onboarding.guided.manualTitleFresh')}
                 </h1>
-                <p className="text-sm text-[#95AAB7]">
-                  Every field here directly calibrates your 30-video niche learner, VideoRadar language filter, and Script Studio voice.
+                <p className="text-sm text-[#8a8f98]">
+                  {t('public.onboarding.guided.manualSub')}
                 </p>
               </div>
 
@@ -1443,19 +1497,19 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <button
                   type="button"
                   onClick={() => setStep(draftProfile ? 'review' : 'connect')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D1418] border border-[#1C2A32] hover:border-[#2E424F] text-xs text-[#95AAB7] hover:text-white cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111215] border border-white/[0.09] hover:border-white/[0.2] text-xs text-[#d0d6e0] hover:text-white cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  Back
+                  {t('actions.back')}
                 </button>
                 <button
                   type="button"
                   data-testid="onboarding-clear-fields-btn"
                   onClick={handleClearAllFields}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D1418] border border-[#1C2A32] hover:border-rose-500/40 text-xs text-[#95AAB7] hover:text-rose-300 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111215] border border-white/[0.09] hover:border-rose-500/40 text-xs text-[#d0d6e0] hover:text-rose-300 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Clear all fields
+                  {t('public.onboarding.guided.clearAllFields')}
                 </button>
               </div>
             </div>
@@ -1474,7 +1528,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 e.preventDefault();
                 void handleConfirmAndLaunch({ useDraftAsIs: false });
               }}
-              className="bg-[#0D1418] border border-[#1C2A32] rounded-2xl p-5 sm:p-7 space-y-5"
+              className="bg-[#111215] border border-white/[0.09] rounded-2xl p-5 sm:p-7 space-y-5"
             >
               {/* Primary Niche + quick suggestions */}
               <div className="space-y-2">
@@ -1482,7 +1536,8 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   htmlFor="manual-primary-niche"
                   className="block text-xs font-semibold text-white"
                 >
-                  Primary Niche <span className="text-[#38bdf8]">*</span>
+                  {t('public.onboarding.guided.primaryNicheLabel')}{' '}
+                  <span className="text-[#38bdf8]">*</span>
                 </label>
                 <input
                   id="manual-primary-niche"
@@ -1494,27 +1549,33 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     setPrimaryNiche(e.target.value);
                     setErrorMessage('');
                   }}
-                  placeholder="e.g. Cinematic Filmmaking, Strength Training, SaaS Growth"
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                  placeholder={t('public.onboarding.guided.primaryNichePlaceholder')}
+                  className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-4 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                 />
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {QUICK_NICHE_SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => {
-                        setPrimaryNiche(s);
-                        setErrorMessage('');
-                      }}
-                      className={`px-2.5 py-1 rounded-full border text-[11px] transition-colors cursor-pointer ${
-                        primaryNiche.toLowerCase() === s.toLowerCase()
-                          ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-[#7dd3fc]'
-                          : 'bg-[#090F13] border-[#1D2B34] text-[#8DA2AF] hover:border-[#2F4452] hover:text-white'
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                  {CANONICAL_QUICK_NICHE_CHIPS.map((chip) => {
+                    const localizedLabel = getLocalizedNicheLabel(chip.canonicalValue, t);
+                    const isMatch =
+                      primaryNiche.toLowerCase() === chip.canonicalValue.toLowerCase() ||
+                      primaryNiche.toLowerCase() === localizedLabel.toLowerCase();
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => {
+                          setPrimaryNiche(chip.canonicalValue);
+                          setErrorMessage('');
+                        }}
+                        className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-full border text-[11px] transition-colors cursor-pointer ${
+                          isMatch
+                            ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-[#7dd3fc]'
+                            : 'bg-[#08090a] border-white/[0.09] text-[#8a8f98] hover:border-white/[0.2] hover:text-white'
+                        }`}
+                      >
+                        {localizedLabel}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1524,11 +1585,11 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor="manual-secondary-niche"
-                      className="block text-xs font-medium text-[#C5D4DD]"
+                      className="block text-xs font-medium text-[#d0d6e0]"
                     >
-                      Secondary Niches (up to 3)
+                      {t('public.onboarding.guided.secondaryNichesLabel')}
                     </label>
-                    <span className="text-[11px] font-mono text-[#7D919E]">
+                    <span className="text-[11px] font-mono text-[#8a8f98]">
                       {secondaryNiches.length}/3
                     </span>
                   </div>
@@ -1548,17 +1609,17 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       }}
                       placeholder={
                         secondaryNiches.length >= 3
-                          ? 'Maximum 3 reached'
-                          : 'e.g. Quick Tips, Behind the Scenes'
+                          ? t('public.onboarding.guided.maxReached')
+                          : t('public.onboarding.guided.secondaryPlaceholderManual')
                       }
-                      className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none disabled:opacity-50"
+                      className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none disabled:opacity-50"
                     />
                     <button
                       type="button"
                       disabled={secondaryNiches.length >= 3 || !secondaryNicheDraft.trim()}
                       onClick={handleAddSecondaryNiche}
-                      aria-label="Add secondary niche"
-                      className="px-3.5 py-2 rounded-xl bg-[#16222B] border border-[#263844] text-xs text-white disabled:opacity-40 cursor-pointer"
+                      aria-label={t('public.onboarding.guided.addSecondaryAria')}
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#191a1f] border border-white/[0.12] text-xs text-white disabled:opacity-40 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -1568,14 +1629,16 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                       {secondaryNiches.map((n) => (
                         <span
                           key={n}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#131E25] border border-[#243642] text-xs text-[#C5D4DD]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#191a1f] border border-white/[0.1] text-xs text-[#d0d6e0]"
                         >
-                          {n}
+                          {getLocalizedNicheLabel(n, t)}
                           <button
                             type="button"
                             onClick={() => handleRemoveSecondaryNiche(n)}
-                            aria-label={`Remove ${n}`}
-                            className="text-[#7D919E] hover:text-rose-400 cursor-pointer"
+                            aria-label={t('public.onboarding.guided.removeItemAria', {
+                              item: getLocalizedNicheLabel(n, t),
+                            })}
+                            className="text-[#8a8f98] hover:text-rose-400 cursor-pointer"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -1586,14 +1649,22 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 </div>
 
                 <div className="space-y-2">
-                  <span className="block text-xs font-medium text-[#C5D4DD]">
-                    30-Video Learning Split
+                  <span className="block text-xs font-medium text-[#d0d6e0]">
+                    {t('public.onboarding.guided.learningSplitLabel')}
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { id: 'weighted', label: '70/30 Weighted', desc: 'Primary focus' },
-                        { id: 'balanced', label: 'Balanced Split', desc: 'Equal across niches' },
+                        {
+                          id: 'weighted',
+                          label: t('public.onboarding.guided.splitWeightedLabel'),
+                          desc: t('public.onboarding.guided.splitWeightedDesc'),
+                        },
+                        {
+                          id: 'balanced',
+                          label: t('public.onboarding.guided.splitBalancedLabel'),
+                          desc: t('public.onboarding.guided.splitBalancedDesc'),
+                        },
                       ] as const
                     ).map((m) => (
                       <button
@@ -1601,14 +1672,14 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         type="button"
                         aria-pressed={nicheAllocationMode === m.id}
                         onClick={() => setNicheAllocationMode(m.id)}
-                        className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                        className={`min-h-[44px] text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
                           nicheAllocationMode === m.id
-                            ? 'bg-[#17232B] border-[#38bdf8] text-white'
-                            : 'bg-[#080D11] border-[#22323D] text-[#8DA2AF] hover:border-[#2F4452]'
+                            ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                            : 'bg-[#08090a] border-white/[0.09] text-[#8a8f98] hover:border-white/[0.2]'
                         }`}
                       >
                         <div className="text-xs font-semibold">{m.label}</div>
-                        <div className="text-[10px] text-[#7D919E]">{m.desc}</div>
+                        <div className="text-[10px] text-[#8a8f98]">{m.desc}</div>
                       </button>
                     ))}
                   </div>
@@ -1620,9 +1691,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-brand-summary"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Brand &amp; Positioning
+                    {t('public.onboarding.guided.brandPositioningLabel')}
                   </label>
                   <input
                     id="manual-brand-summary"
@@ -1630,17 +1701,17 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     type="text"
                     value={brandSummary}
                     onChange={(e) => setBrandSummary(e.target.value)}
-                    placeholder="e.g. Strength coach helping busy professionals stay consistent in 20 minutes"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.brandSummaryPlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-business-offer"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Business / What You Do or Sell
+                    {t('public.onboarding.guided.businessOfferLabel')}
                   </label>
                   <input
                     id="manual-business-offer"
@@ -1648,8 +1719,8 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     type="text"
                     value={businessModelAndOffer}
                     onChange={(e) => setBusinessModelAndOffer(e.target.value)}
-                    placeholder="e.g. 1-on-1 coaching, SaaS founder, or Building personal audience"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.businessOfferPlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
               </div>
@@ -1659,9 +1730,9 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-audience"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Target Audience
+                    {t('public.onboarding.guided.targetAudienceLabel')}
                   </label>
                   <input
                     id="manual-audience"
@@ -1669,32 +1740,35 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                     type="text"
                     value={targetAudience}
                     onChange={(e) => setTargetAudience(e.target.value)}
-                    placeholder="e.g. Busy founders, everyday athletes, or first-time home cooks"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.targetAudiencePlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-language"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Content Output Language (auto-filters VideoRadar)
+                    {t('public.onboarding.guided.contentOutputLangLabel')}
                   </label>
                   <select
                     id="manual-language"
                     data-testid="onboarding-manual-language"
                     value={
-                      LANGUAGE_OPTIONS.includes(contentOutputLanguage)
+                      CANONICAL_CONTENT_LANGUAGE_VALUES.includes(contentOutputLanguage)
                         ? contentOutputLanguage
                         : 'English'
                     }
-                    onChange={(e) => setContentOutputLanguage(e.target.value)}
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                    onChange={(e) => {
+                      userEditedContentLanguageRef.current = true;
+                      setContentOutputLanguage(e.target.value);
+                    }}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-white outline-none"
                   >
-                    {LANGUAGE_OPTIONS.map((lang) => (
-                      <option key={lang} value={lang}>
-                        {lang}
+                    {CANONICAL_CONTENT_LANGUAGES.map((langOpt) => (
+                      <option key={langOpt.id} value={langOpt.canonicalValue}>
+                        {getLocalizedContentLanguageLabel(langOpt.canonicalValue, t)}
                       </option>
                     ))}
                   </select>
@@ -1703,11 +1777,17 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
 
               {/* Optional On-Camera Persona */}
               <div className="space-y-1.5" data-testid="onboarding-manual-persona-section">
-                <span className="block text-xs font-medium text-[#C5D4DD]">
-                  On-Camera Persona{' '}
-                  <span className="text-[#64748B] font-normal">(Optional)</span>
+                <span className="block text-xs font-medium text-[#d0d6e0]">
+                  {t('public.onboarding.guided.personaLabel')}{' '}
+                  <span className="text-[#8a8f98] font-normal">
+                    {t('public.onboarding.guided.personaOptional')}
+                  </span>
                 </span>
-                <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="On-Camera Persona">
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="radiogroup"
+                  aria-label={t('public.onboarding.guided.personaAria')}
+                >
                   {CREATOR_ON_CAMERA_PERSONA_OPTIONS.map((opt) => {
                     const isSelected = creatorPersona === opt.id;
                     return (
@@ -1721,16 +1801,16 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                           isSelected
                             ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 text-[#7dd3fc]'
-                            : 'bg-[#080D11] border-[#24343E] text-[#9EB2BE] hover:text-white'
+                            : 'bg-[#08090a] border-white/[0.1] text-[#d0d6e0] hover:text-white'
                         }`}
                       >
-                        {opt.label}
+                        {t(`public.onboarding.guided.personas.${opt.id}`)}
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-[#7D93A0]">
-                  Optional — guides VideoRadar toward relatable on-camera creators (~65% tuned, ~35% broad discovery). Change or clear anytime.
+                <p className="text-[11px] text-[#8a8f98]">
+                  {t('public.onboarding.guided.personaHelp')}
                 </p>
               </div>
 
@@ -1739,51 +1819,51 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-voice"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Voice &amp; Tone
+                    {t('public.onboarding.guided.voiceToneLabel')}
                   </label>
                   <input
                     id="manual-voice"
                     type="text"
                     value={voiceAndTone}
                     onChange={(e) => setVoiceAndTone(e.target.value)}
-                    placeholder="e.g. Direct, calm, proof-driven"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.voiceTonePlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-gear"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Camera / Gear Setup
+                    {t('public.onboarding.guided.gearLabel')}
                   </label>
                   <input
                     id="manual-gear"
                     type="text"
                     value={gearFormat}
                     onChange={(e) => setGearFormat(e.target.value)}
-                    placeholder="e.g. Phone + clip-on mic, or mirrorless camera + window light"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.gearPlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="manual-taboo"
-                    className="block text-xs font-medium text-[#C5D4DD]"
+                    className="block text-xs font-medium text-[#d0d6e0]"
                   >
-                    Taboo Words (comma-separated)
+                    {t('public.onboarding.guided.tabooShortLabel')}
                   </label>
                   <input
                     id="manual-taboo"
                     type="text"
                     value={tabooWordsText}
                     onChange={(e) => setTabooWordsText(e.target.value)}
-                    placeholder="e.g. game-changer, hustle, secret"
-                    className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#556975] outline-none"
+                    placeholder={t('public.onboarding.guided.tabooShortPlaceholder')}
+                    className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                   />
                 </div>
               </div>
@@ -1791,17 +1871,17 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               <div className="space-y-1.5">
                 <label
                   htmlFor="manual-extra-notes"
-                  className="block text-xs font-medium text-[#C5D4DD]"
+                  className="block text-xs font-medium text-[#d0d6e0]"
                 >
-                  Custom AI Rules / Extra Details (optional)
+                  {t('public.onboarding.guided.extraRulesOptionalLabel')}
                 </label>
                 <textarea
                   id="manual-extra-notes"
                   rows={2}
                   value={extraNotes}
                   onChange={(e) => setExtraNotes(e.target.value)}
-                  placeholder="Any guardrails, signature series, or positioning rules you want the AI to follow"
-                  className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                  placeholder={t('public.onboarding.guided.extraRulesPlaceholder')}
+                  className="w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-xl px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none resize-none"
                 />
               </div>
 
@@ -1815,8 +1895,8 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
               )}
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-                <p className="text-xs text-[#7D919E]">
-                  Confirming saves Creator DNA to your active profile and launches your 30-video learner in the background.
+                <p className="text-xs text-[#8a8f98]">
+                  {t('public.onboarding.guided.confirmFooterNote')}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
@@ -1833,23 +1913,27 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                         );
                       }, 350);
                     }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 hover:bg-[#38bdf8]/20 text-[#F3F5F7] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 hover:bg-[#38bdf8]/20 text-[#f7f8f8] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 text-[#8b5cf6]" />
-                    <span>Launch Starter Workspace</span>
+                    <span>{t('public.onboarding.guided.launchStarterWorkspace')}</span>
                   </button>
                   <button
                     type="submit"
                     data-testid="onboarding-manual-save-btn"
                     disabled={isConfirming}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-semibold text-sm transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
                   >
                     {isConfirming ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <Sparkles className="w-4 h-4" />
                     )}
-                    <span>{isConfirming ? 'Saving & Launching...' : 'Save & Train AI'}</span>
+                    <span>
+                      {isConfirming
+                        ? t('public.onboarding.guided.savingLaunching')
+                        : t('public.onboarding.guided.saveTrainAi')}
+                    </span>
                   </button>
                 </div>
               </div>

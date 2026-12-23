@@ -1775,7 +1775,7 @@ export async function executeCrossAppCopilotTurn(
             proposedCount: proposedPreferences.length,
             label: `Queued ${proposedPreferences.length} Creator Brain preference proposal${proposedPreferences.length === 1 ? '' : 's'}`,
             message:
-              'Confirmation card queued (zero silent writes). Ask a brief, friendly confirmation question in plain English without printing raw JSON or internal taxonomy IDs.',
+              "Confirmation card queued (zero silent writes). Ask a brief, friendly confirmation question in the user's active language without printing raw JSON or internal taxonomy IDs.",
           };
         }
 

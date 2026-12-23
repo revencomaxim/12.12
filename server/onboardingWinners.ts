@@ -47,6 +47,12 @@ import {
   type RawScannedReelInput,
   type ScannedInstagramReel,
 } from '../src/utils/personalWinnersUtils.ts';
+import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+  localizeServerError,
+} from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export const MAX_ONBOARDING_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB
 const MAX_INLINE_CDN_VIDEO_BYTES = 35 * 1024 * 1024; // 35 MB direct CDN download cap
@@ -403,9 +409,6 @@ function buildCreatorDnaPromptBlock(dna: OnboardingWinnerCreatorDna): string {
     dna.tabooWords && dna.tabooWords.length > 0
       ? `- STRICTLY FORBIDDEN TABOO WORDS (never use these words): ${dna.tabooWords.join(', ')}`
       : '',
-    dna.contentOutputLanguage && dna.contentOutputLanguage !== 'English'
-      ? `- Write analysis text in ${dna.contentOutputLanguage}.`
-      : '',
   ].filter(Boolean);
   return lines.length > 0 ? `CREATOR DNA:\n${lines.join('\n')}` : '';
 }
@@ -482,15 +485,11 @@ function buildDeterministicWinnerFallback(params: {
   return sanitizePersonalWinner(raw, params.dna.tabooWords)!;
 }
 
-/**
- * Extracts structured canonical Personal Winner breakdown via Gemini (with multimodal video or text-only).
- */
-async function extractStructuredWinnerWithAi(params: {
+export function buildWinnerExtractionPrompt(params: {
   sourceType: PersonalWinnerRecord['sourceType'];
   platform: PersonalWinnerPlatform;
   sourceShortcode: string | null;
   sourceUrl: string | null;
-  thumbnailUrl: string | null;
   titleHint: string;
   transcript: string;
   caption: string;
@@ -501,10 +500,15 @@ async function extractStructuredWinnerWithAi(params: {
   outlierScore: number | null;
   durationSec: number | null;
   analysisSource: PersonalWinnerAnalysisSource;
-  videoPart?: Record<string, unknown> | null;
   dna: OnboardingWinnerCreatorDna;
-}): Promise<PersonalWinnerRecord> {
+  uiLanguage?: UiLanguage;
+}): string {
   const dnaBlock = buildCreatorDnaPromptBlock(params.dna);
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage ?? 'en',
+    contentLanguage: params.dna.contentOutputLanguage,
+    scope: 'all_fields',
+  });
   const honestConstraint =
     params.analysisSource === 'frames_and_transcript'
       ? 'You have the ACTUAL video frames and audio track. Ground every visual cue, pacing note, and spoken hook strictly in what actually occurs in the video.'
@@ -512,7 +516,9 @@ async function extractStructuredWinnerWithAi(params: {
         ? 'HONESTY RULE: You have ONLY the extracted spoken transcript and metadata (0 video frames). Do NOT invent camera angles, lighting specs, or visual cuts you cannot see—set visualInterrupt and visualCue honestly to "Not visually inspected (transcript-only analysis)".'
         : 'HONESTY RULE: You have ONLY verified metrics and the post caption (0 video frames, no full audio transcript). Do NOT fabricate unspoken lines, camera angles, or cut timings—anchor every point strictly in the caption and verified performance metrics, and note honestly when visual/audio details were not inspected.';
 
-  const prompt = `You are a Principal Short-Form Content Strategist reverse-engineering ONE of this creator's proven top-performing videos into a clean, reusable winner profile.
+  return `You are a Principal Short-Form Content Strategist reverse-engineering ONE of this creator's proven top-performing videos into a clean, reusable winner profile.
+
+${langDirective}
 
 ${dnaBlock}
 
@@ -545,6 +551,32 @@ STRICT OUTPUT RULES:
 8. \`whyItWorked\`: 2–3 crisp grounded sentences explaining why the audience responded.
 9. \`howItWorked\`: pacing, packaging, retention loop, and CTA mechanics.
 10. \`repeatableFormula\`: 1–2 sentence reusable structure adapted cleanly to this creator's DNA.`;
+}
+
+/**
+ * Extracts structured canonical Personal Winner breakdown via Gemini (with multimodal video or text-only).
+ */
+async function extractStructuredWinnerWithAi(params: {
+  sourceType: PersonalWinnerRecord['sourceType'];
+  platform: PersonalWinnerPlatform;
+  sourceShortcode: string | null;
+  sourceUrl: string | null;
+  thumbnailUrl: string | null;
+  titleHint: string;
+  transcript: string;
+  caption: string;
+  userNote?: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  outlierScore: number | null;
+  durationSec: number | null;
+  analysisSource: PersonalWinnerAnalysisSource;
+  videoPart?: Record<string, unknown> | null;
+  dna: OnboardingWinnerCreatorDna;
+  uiLanguage?: UiLanguage;
+}): Promise<PersonalWinnerRecord> {
+  const prompt = buildWinnerExtractionPrompt(params);
 
   const fallback = buildDeterministicWinnerFallback({
     sourceType: params.sourceType,
@@ -1214,6 +1246,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
 
   // A. POST /api/onboarding/instagram-top-reels
   router.post('/instagram-top-reels', auth, async (req: AuthRequest, res: Response) => {
+    const uiLang = getRequestUiLanguage(req);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const rawHandle = typeof body.handle === 'string' ? body.handle : '';
     const cleanHandle = stripLeadingAt(rawHandle).toLowerCase();
@@ -1222,8 +1255,11 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
       return res.status(422).json({
         ok: false,
         code: 'invalid_handle',
-        message:
-          "Enter a valid public Instagram @handle or profile URL (e.g. @yourhandle), or switch to 'Paste Video Link'.",
+        message: localizeServerError(
+          'ONBOARDING_INVALID_HANDLE',
+          uiLang,
+          "Enter a valid public Instagram @handle or profile URL (e.g. @yourhandle), or switch to 'Paste Video Link'."
+        ).error,
         handle: '',
         reels: [],
         creatorMedianViews: 0,
@@ -1319,8 +1355,11 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
         return res.status(200).json({
           ok: false,
           code: 'no_reels',
-          message:
-            "No public Reels found on this profile yet — paste a link, upload a video, or choose 'Not yet — build my first winners'.",
+          message: localizeServerError(
+            'ONBOARDING_NO_REELS',
+            uiLang,
+            "No public Reels found on this profile yet — paste a link, upload a video, or choose 'Not yet — build my first winners'."
+          ).error,
           handle: `@${cleanHandle}`,
           reels: [],
           creatorMedianViews: 0,
@@ -1359,8 +1398,16 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
         ok: false,
         code: isTimeout ? 'upstream_timeout' : 'not_found',
         message: isTimeout
-          ? 'Instagram scan timed out — retry in a moment or paste a direct link / upload a file.'
-          : "Couldn't reach that Instagram profile right now — paste a direct video link or upload the file directly.",
+          ? localizeServerError(
+              'ONBOARDING_IG_TIMEOUT',
+              uiLang,
+              'Instagram scan timed out — retry in a moment or paste a direct link / upload a file.'
+            ).error
+          : localizeServerError(
+              'ONBOARDING_IG_UNREACHABLE',
+              uiLang,
+              "Couldn't reach that Instagram profile right now — paste a direct video link or upload the file directly."
+            ).error,
         handle: `@${cleanHandle}`,
         reels: [],
         creatorMedianViews: 0,
@@ -1370,6 +1417,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
 
   // B. POST /api/onboarding/analyze-winner
   router.post('/analyze-winner', auth, aiQuotaGuard, async (req: AuthRequest, res: Response) => {
+    const uiLang = getRequestUiLanguage(req);
     const contentType = String(req.headers['content-type'] || '').toLowerCase();
 
     // MODE 3: video_upload (multipart/form-data)
@@ -1378,10 +1426,13 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
       try {
         const parsed = await parseMultipartVideoUpload(req, MAX_ONBOARDING_VIDEO_UPLOAD_BYTES);
         if (!parsed.file) {
-          return res.status(400).json({
-            ok: false,
-            error: 'Attach an .mp4, .mov, or .webm video file to analyze.',
-          });
+          return res.status(400).json(
+            localizeServerError(
+              'ONBOARDING_VIDEO_REQUIRED',
+              uiLang,
+              'Attach an .mp4, .mov, or .webm video file to analyze.'
+            )
+          );
         }
         tempPathToClean = parsed.file.tempPath;
 
@@ -1426,6 +1477,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
               analysisSource: 'frames_and_transcript',
               videoPart,
               dna,
+              uiLanguage: uiLang,
             }),
         });
         // Temp file already cleaned inside withMultimodalVideoFile finally
@@ -1467,10 +1519,13 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
     if (mode === 'instagram_batch') {
       const rawReels = Array.isArray(body.reels) ? body.reels.slice(0, 4) : [];
       if (rawReels.length === 0) {
-        return res.status(400).json({
-          ok: false,
-          error: 'Select 1 to 4 Reels from the scan grid to analyze.',
-        });
+        return res.status(400).json(
+          localizeServerError(
+            'ONBOARDING_SELECT_REELS',
+            uiLang,
+            'Select 1 to 4 Reels from the scan grid to analyze.'
+          )
+        );
       }
 
       try {
@@ -1593,6 +1648,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
                     analysisSource: 'frames_and_transcript',
                     videoPart,
                     dna,
+                    uiLanguage: uiLang,
                   }),
               });
             } catch {
@@ -1620,6 +1676,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
             durationSec,
             analysisSource,
             dna,
+            uiLanguage: uiLang,
           });
         });
 
@@ -1648,19 +1705,24 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
       const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
       const userNote = typeof body.userNote === 'string' ? body.userNote.trim().slice(0, 600) : '';
       if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
-        return res.status(400).json({
-          ok: false,
-          error: 'Paste a valid public Instagram Reel, TikTok, or YouTube Shorts link.',
-        });
+        return res.status(400).json(
+          localizeServerError(
+            'ONBOARDING_INVALID_VIDEO_URL',
+            uiLang,
+            'Paste a valid public Instagram Reel, TikTok, or YouTube Shorts link.'
+          )
+        );
       }
 
       const platform: VideoLinkPlatform = detectVideoPlatformFromUrl(rawUrl);
       if (platform === 'other') {
-        return res.status(400).json({
-          ok: false,
-          error:
-            'Only public Instagram Reels/Posts, TikTok, or YouTube Shorts/Videos links are supported here. For local clips, use the Upload Video tab.',
-        });
+        return res.status(400).json(
+          localizeServerError(
+            'ONBOARDING_UNSUPPORTED_PLATFORM',
+            uiLang,
+            'Only public Instagram Reels/Posts, TikTok, or YouTube Shorts/Videos links are supported here. For local clips, use the Upload Video tab.'
+          )
+        );
       }
 
       let shortcode: string | null = null;
@@ -1736,6 +1798,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
                 analysisSource: 'frames_and_transcript',
                 videoPart,
                 dna,
+                uiLanguage: uiLang,
               }),
           });
           return res.json({
@@ -1794,6 +1857,7 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
         durationSec,
         analysisSource: 'transcript_only',
         dna,
+        uiLanguage: uiLang,
       });
 
       return res.json({
@@ -1807,10 +1871,13 @@ export function createOnboardingWinnersRouter(deps: OnboardingWinnersRouterDeps 
       });
     }
 
-    return res.status(400).json({
-      ok: false,
-      error: 'Invalid analysis mode. Use instagram_batch, video_url, or multipart video_upload.',
-    });
+    return res.status(400).json(
+      localizeServerError(
+        'ONBOARDING_INVALID_MODE',
+        uiLang,
+        'Invalid analysis mode. Use instagram_batch, video_url, or multipart video_upload.'
+      )
+    );
   });
 
   return router;

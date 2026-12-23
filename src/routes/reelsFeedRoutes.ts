@@ -23,6 +23,11 @@ import {
 } from '../../server/creditsService.ts';
 import { PLAN_CATALOG } from '../../server/planCatalog.ts';
 import { normalizeTargetLanguage } from '../../server/reelLanguageQualityFilter.ts';
+import { getRequestUiLanguage } from '../../server/requestLanguage.ts';
+import {
+  resolveDefaultRadarLanguageConfig,
+  type VideoRadarLanguageMode,
+} from '../services/radar/radarFeedRanker.ts';
 import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
 import { getUserProfile } from '../db/userProfilesRepo.ts';
 import { normalizeVideoRadarFormat } from '../utils/videoRadarFormats.ts';
@@ -1157,10 +1162,36 @@ export function createReelsFeedRouter(routerOpts?: {
             ? (body.creatorDna as CreatorDnaRadarInput)
             : null;
 
-        const [targetLanguage, userProfile] = await Promise.all([
-          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
+        const reqUiLanguage = getRequestUiLanguage(req);
+        const explicitLanguageModeRaw =
+          typeof body.languageMode === 'string'
+            ? body.languageMode
+            : typeof body.language_mode === 'string'
+              ? body.language_mode
+              : undefined;
+        const requestedLocalShare = parseOptionalNumber(
+          body.localShareTarget ?? body.local_share_target,
+          { min: 0.15, max: 0.6 }
+        );
+        const explicitLangBody = body.language ?? body.targetLanguage;
+        const resolvedLangConfig = resolveDefaultRadarLanguageConfig({
+          uiLanguage: reqUiLanguage,
+          explicitLanguageMode: explicitLanguageModeRaw,
+          explicitTargetLanguage:
+            typeof explicitLangBody === 'string' && explicitLangBody.trim()
+              ? explicitLangBody
+              : undefined,
+          localShareTarget: requestedLocalShare,
+        });
+        const [resolvedTargetLanguage, userProfile] = await Promise.all([
+          explicitLangBody || explicitLanguageModeRaw || reqUiLanguage !== 'en'
+            ? Promise.resolve(resolvedLangConfig.targetLocalLanguage)
+            : resolveRequestTargetLanguage(explicitLangBody, userId, profileId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
+        const targetLanguage = resolvedTargetLanguage;
+        const effectiveLanguageMode: VideoRadarLanguageMode = resolvedLangConfig.languageMode;
+        const effectiveLocalShareTarget = resolvedLangConfig.localShareTarget;
 
         const creatorPersona: CreatorOnCameraPersona = normalizeCreatorOnCameraPersona(
           body.creatorPersona ??
@@ -1427,6 +1458,8 @@ export function createReelsFeedRouter(routerOpts?: {
                     ? body.seed.trim().slice(0, 80)
                     : undefined,
               targetLanguage,
+              languageMode: effectiveLanguageMode,
+              localShareTarget: effectiveLocalShareTarget,
               creatorPersona,
               tunedEnabled,
             },
@@ -2109,10 +2142,36 @@ export function createReelsFeedRouter(routerOpts?: {
             ? (body.creatorDna as CreatorDnaRadarInput)
             : null;
 
-        const [targetLanguage, userProfile] = await Promise.all([
-          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
+        const loadMoreUiLanguage = getRequestUiLanguage(req);
+        const loadMoreExplicitModeRaw =
+          typeof body.languageMode === 'string'
+            ? body.languageMode
+            : typeof body.language_mode === 'string'
+              ? body.language_mode
+              : undefined;
+        const loadMoreLocalShare = parseOptionalNumber(
+          body.localShareTarget ?? body.local_share_target,
+          { min: 0.15, max: 0.6 }
+        );
+        const loadMoreExplicitLangBody = body.language ?? body.targetLanguage;
+        const loadMoreLangConfig = resolveDefaultRadarLanguageConfig({
+          uiLanguage: loadMoreUiLanguage,
+          explicitLanguageMode: loadMoreExplicitModeRaw,
+          explicitTargetLanguage:
+            typeof loadMoreExplicitLangBody === 'string' && loadMoreExplicitLangBody.trim()
+              ? loadMoreExplicitLangBody
+              : undefined,
+          localShareTarget: loadMoreLocalShare,
+        });
+        const [resolvedLoadMoreTargetLanguage, userProfile] = await Promise.all([
+          loadMoreExplicitLangBody || loadMoreExplicitModeRaw || loadMoreUiLanguage !== 'en'
+            ? Promise.resolve(loadMoreLangConfig.targetLocalLanguage)
+            : resolveRequestTargetLanguage(loadMoreExplicitLangBody, userId, profileId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
+        const targetLanguage = resolvedLoadMoreTargetLanguage;
+        const loadMoreLanguageMode: VideoRadarLanguageMode = loadMoreLangConfig.languageMode;
+        const loadMoreLocalShareTarget = loadMoreLangConfig.localShareTarget;
         const creatorPersona: CreatorOnCameraPersona = normalizeCreatorOnCameraPersona(
           body.creatorPersona ??
             body.creator_persona ??
@@ -2359,6 +2418,8 @@ export function createReelsFeedRouter(routerOpts?: {
                       ? body.seed.trim().slice(0, 80)
                       : undefined,
                 targetLanguage,
+                languageMode: loadMoreLanguageMode,
+                localShareTarget: loadMoreLocalShareTarget,
                 creatorPersona,
                 tunedEnabled,
               },

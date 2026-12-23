@@ -68,6 +68,10 @@ import {
 import { sanitizeIdeaNoteForStorage } from '../utils/notesUtils';
 import type { CreatorProfileCollection } from '../types/creatorPersonalization';
 import { hydrateProfileCollection } from '../utils/creatorProfiles';
+import {
+  normalizeUiLanguage,
+  type UiLanguage,
+} from '../i18n/supportedLanguages';
 
 export interface WorkspaceCloudState {
   productionSettings: ProductionSettings;
@@ -83,6 +87,7 @@ export interface WorkspaceCloudState {
   creatorMemory?: CreatorMemoryStore;
   instagramPulse?: InstagramDailyPulseState | null;
   creatorProfiles?: CreatorProfileCollection | null;
+  uiLanguage?: UiLanguage;
   lastActivity: ResumeActivityRecord | null;
   exportHistory: GoogleDocExportResult[];
   updatedAt: string;
@@ -766,6 +771,9 @@ function normalizeWorkspaceSettings(
       ...(data.creatorProfiles && typeof data.creatorProfiles === 'object'
         ? { creatorProfiles: hydrateProfileCollection(data.creatorProfiles) }
         : {}),
+      ...(typeof data.uiLanguage === 'string' && data.uiLanguage.trim()
+        ? { uiLanguage: normalizeUiLanguage(data.uiLanguage) }
+        : {}),
       lastActivity: (data.lastActivity as ResumeActivityRecord | null) ?? null,
       exportHistory: Array.isArray(data.exportHistory)
         ? (data.exportHistory as GoogleDocExportResult[])
@@ -809,6 +817,9 @@ function normalizeWorkspaceSettings(
       : {}),
     ...(data.creatorProfiles && typeof data.creatorProfiles === 'object'
       ? { creatorProfiles: hydrateProfileCollection(data.creatorProfiles) }
+      : {}),
+    ...(typeof data.uiLanguage === 'string' && data.uiLanguage.trim()
+      ? { uiLanguage: normalizeUiLanguage(data.uiLanguage) }
       : {}),
     lastActivity: (data.lastActivity as ResumeActivityRecord | null) ?? null,
     exportHistory: Array.isArray(data.exportHistory)

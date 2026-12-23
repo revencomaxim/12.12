@@ -9,139 +9,145 @@ import {
 } from '../../utils/publicPricingCatalog';
 import { PublicLegalLayout } from './PublicLegalLayout';
 import type { LegalPageProps } from './ImpressumPage';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const TermsOfServicePage: React.FC<LegalPageProps> = ({ onNavigate }) => {
+  const { language, t } = useLanguage();
+
   useEffect(() => {
-    document.title = `Terms of Service — ${LEGAL_ENTITY.brandName}`;
+    document.title = t('public.router.titles.terms');
     window.scrollTo({ top: 0 });
-  }, []);
+  }, [t]);
 
   return (
     <PublicLegalLayout
       activeRoute="/terms"
-      eyebrow="SAAS TERMS · AGB"
-      title="Terms of Service"
-      subtitle={`Clear terms governing accounts, EUR plans, credits, automatic refunds, and creative ownership on ${LEGAL_ENTITY.domain}.`}
+      eyebrow={t('public.legal.terms.eyebrow')}
+      title={t('public.legal.terms.title')}
+      subtitle={t('public.legal.terms.subtitle', { domain: LEGAL_ENTITY.domain })}
       onNavigate={onNavigate}
     >
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#F8FAFC]">1. Scope &amp; Eligibility</h2>
+        <h2 className="text-lg font-semibold text-[#F8FAFC]">
+          {t('public.legal.terms.s1Title')}
+        </h2>
         <p>
-          These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of{' '}
-          {LEGAL_ENTITY.brandName} ({LEGAL_ENTITY.domain}), a web-based video pre-production and
-          editing workspace. By creating an account or using the service, you agree to these Terms.
+          {t('public.legal.terms.s1Body', {
+            brand: LEGAL_ENTITY.brandName,
+            domain: LEGAL_ENTITY.domain,
+          })}
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          2. Free Account &amp; Starter Credits
+          {t('public.legal.terms.s2Title')}
         </h2>
         <p>
-          Every new Free account (€0, no payment card required) receives{' '}
+          {t('public.legal.terms.s2BodyPrefix')}{' '}
           <strong className="text-[#F8FAFC]">
-            {PUBLIC_FREE_STARTER_CREDITS} one-time starter credits
+            {t('public.legal.terms.s2CreditsHighlight', {
+              credits: PUBLIC_FREE_STARTER_CREDITS,
+            })}
           </strong>
-          . Starter credits never expire. Zero-credit studio tools — including the Local Video
-          Editor, Teleprompter, On-Set Checklists, and Cached VideoRadar browsing — are available
-          at 0 cr on every plan, including Free.
+          {t('public.legal.terms.s2BodySuffix')}
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          3. EUR Subscriptions, Credit Pools &amp; Cancellation
+          {t('public.legal.terms.s3Title')}
         </h2>
         <ul className="list-disc space-y-2.5 pl-5 text-[#CBD5E1]">
           <li>
-            <strong className="text-[#F8FAFC]">Monthly &amp; Yearly Plans (EUR):</strong> Paid
-            plans are billed in Euros (€) through Stripe: {PUBLIC_PLANS.starter.name} (
-            {formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents, { trimWholeEuros: true })}/mo or{' '}
-            {formatEurCents(PUBLIC_PLANS.starter.yearlyPriceCents, { trimWholeEuros: true })}/yr ·{' '}
-            {PUBLIC_PLANS.starter.monthlyCredits} cr/mo), {PUBLIC_PLANS.pro.name} (
-            {formatEurCents(PUBLIC_PLANS.pro.monthlyPriceCents, { trimWholeEuros: true })}/mo or{' '}
-            {formatEurCents(PUBLIC_PLANS.pro.yearlyPriceCents, { trimWholeEuros: true })}/yr ·{' '}
-            {PUBLIC_PLANS.pro.monthlyCredits} cr/mo), and {PUBLIC_PLANS.studio.name} (
-            {formatEurCents(PUBLIC_PLANS.studio.monthlyPriceCents, { trimWholeEuros: true })}/mo or{' '}
-            {formatEurCents(PUBLIC_PLANS.studio.yearlyPriceCents, { trimWholeEuros: true })}/yr ·{' '}
-            {PUBLIC_PLANS.studio.monthlyCredits.toLocaleString('en-US')} cr/mo).
+            <strong className="text-[#F8FAFC]">{t('public.legal.terms.s3Item1Title')}</strong>{' '}
+            {t('public.legal.terms.s3Item1Body', {
+              starterName: t('public.landing.pricing.plans.starter.name'),
+              starterMo: formatEurCents(PUBLIC_PLANS.starter.monthlyPriceCents, {
+                trimWholeEuros: true,
+              }),
+              starterYr: formatEurCents(PUBLIC_PLANS.starter.yearlyPriceCents, {
+                trimWholeEuros: true,
+              }),
+              starterCr: PUBLIC_PLANS.starter.monthlyCredits,
+              proName: t('public.landing.pricing.plans.pro.name'),
+              proMo: formatEurCents(PUBLIC_PLANS.pro.monthlyPriceCents, {
+                trimWholeEuros: true,
+              }),
+              proYr: formatEurCents(PUBLIC_PLANS.pro.yearlyPriceCents, {
+                trimWholeEuros: true,
+              }),
+              proCr: PUBLIC_PLANS.pro.monthlyCredits,
+              studioName: t('public.landing.pricing.plans.studio.name'),
+              studioMo: formatEurCents(PUBLIC_PLANS.studio.monthlyPriceCents, {
+                trimWholeEuros: true,
+              }),
+              studioYr: formatEurCents(PUBLIC_PLANS.studio.yearlyPriceCents, {
+                trimWholeEuros: true,
+              }),
+              studioCr: PUBLIC_PLANS.studio.monthlyCredits.toLocaleString(language),
+            })}
           </li>
           <li>
-            <strong className="text-[#F8FAFC]">Monthly Pool Refresh:</strong> Subscription monthly
-            credit allowances refresh on each billing cycle date and do not roll over beyond the
-            active cycle cap.
+            <strong className="text-[#F8FAFC]">{t('public.legal.terms.s3Item2Title')}</strong>{' '}
+            {t('public.legal.terms.s3Item2Body')}
           </li>
           <li>
-            <strong className="text-[#F8FAFC]">Non-Expiring Top-Up Packs &amp; Burn Order:</strong>{' '}
-            Optional one-time credit packs ({PUBLIC_TOPUP_PACKS[0].label} for{' '}
-            {formatEurCents(PUBLIC_TOPUP_PACKS[0].unitAmountCents)} and{' '}
-            {PUBLIC_TOPUP_PACKS[1].label} for{' '}
-            {formatEurCents(PUBLIC_TOPUP_PACKS[1].unitAmountCents)}) never expire. Whenever you run
-            a metered tool, your monthly subscription pool is always spent first before any
-            non-expiring top-up credits are touched.
+            <strong className="text-[#F8FAFC]">{t('public.legal.terms.s3Item3Title')}</strong>{' '}
+            {t('public.legal.terms.s3Item3Body', {
+              pack1Label: PUBLIC_TOPUP_PACKS[0].label,
+              pack1Price: formatEurCents(PUBLIC_TOPUP_PACKS[0].unitAmountCents),
+              pack2Label: PUBLIC_TOPUP_PACKS[1].label,
+              pack2Price: formatEurCents(PUBLIC_TOPUP_PACKS[1].unitAmountCents),
+            })}
           </li>
           <li>
-            <strong className="text-[#F8FAFC]">Self-Serve Cancellation:</strong> You can upgrade,
-            downgrade, switch billing intervals, download invoices, or cancel your subscription at
-            any time via the Stripe Customer Portal inside your account billing settings.
-            Cancellation takes effect at the end of the current paid period with no hidden lock-in.
+            <strong className="text-[#F8FAFC]">{t('public.legal.terms.s3Item4Title')}</strong>{' '}
+            {t('public.legal.terms.s3Item4Body')}
           </li>
         </ul>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          4. Breakdown Offset &amp; Automatic Refund Shield
+          {t('public.legal.terms.s4Title')}
         </h2>
         <ul className="list-disc space-y-2.5 pl-5 text-[#CBD5E1]">
           <li>
-            <strong className="text-[#F8FAFC]">Zero-Double-Charge Breakdown Offset:</strong> If you
-            spend {PUBLIC_TOOL_CREDIT_COSTS.deepVisualBreakdown} cr on a Deep Visual Breakdown of a
-            Reel and then run Express Adapt on that same Reel, the adaptation charge automatically
-            drops from {PUBLIC_TOOL_CREDIT_COSTS.expressAdapt} cr to{' '}
-            {PUBLIC_TOOL_CREDIT_COSTS.expressAdaptWithBreakdownOffset} cr.
+            <strong className="text-[#F8FAFC]">{t('public.legal.terms.s4Item1Title')}</strong>{' '}
+            {t('public.legal.terms.s4Item1Body', {
+              breakdownCost: PUBLIC_TOOL_CREDIT_COSTS.deepVisualBreakdown,
+              adaptCost: PUBLIC_TOOL_CREDIT_COSTS.expressAdapt,
+              offsetCost: PUBLIC_TOOL_CREDIT_COSTS.expressAdaptWithBreakdownOffset,
+            })}
           </li>
           <li>
-            <strong className="text-[#F8FAFC]">Automatic Refund Shield:</strong> If an AI
-            generation, storyboard frame render, or scrape run fails due to a provider or system
-            error, {LEGAL_ENTITY.brandName} automatically refunds the exact deducted amount back to
-            the exact monthly and/or top-up credit bucket used.
+            <strong className="text-[#F8FAFC]">{t('public.legal.terms.s4Item2Title')}</strong>{' '}
+            {t('public.legal.terms.s4Item2Body', { brand: LEGAL_ENTITY.brandName })}
           </li>
         </ul>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          5. Ownership of Creative Outputs &amp; Acceptable Use
+          {t('public.legal.terms.s5Title')}
         </h2>
-        <p>
-          You retain full ownership of all original scripts, shot lists, storyboards, Creator DNA
-          notes, captions, and edited videos you create in {LEGAL_ENTITY.brandName}. You are solely
-          responsible for ensuring that any media, reference links, or published content you create
-          complies with applicable copyright, platform, and privacy laws. Automated scraping abuse,
-          credential sharing, or attempting to bypass credit metering is prohibited.
-        </p>
+        <p>{t('public.legal.terms.s5Body', { brand: LEGAL_ENTITY.brandName })}</p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          6. EU Consumer Right of Withdrawal for Digital Content
+          {t('public.legal.terms.s6Title')}
         </h2>
-        <p>
-          If you are a consumer residing in the European Union, you generally have a 14-day
-          statutory right of withdrawal for distance contracts. For digital subscriptions and
-          instant-delivery credit packs where you request immediate access and execution before the
-          withdrawal period expires, your right of withdrawal expires once digital credit delivery
-          and execution begin with your express consent and acknowledgement (§ 356 Abs. 5 BGB).
-        </p>
+        <p>{t('public.legal.terms.s6Body')}</p>
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#F8FAFC]">7. Contact &amp; Governing Law</h2>
+        <h2 className="text-lg font-semibold text-[#F8FAFC]">
+          {t('public.legal.terms.s7Title')}
+        </h2>
         <p>
-          These Terms are governed by the laws of the Federal Republic of Germany, without
-          affecting mandatory consumer protection provisions of your EU country of residence. For
-          support or contract questions, email{' '}
+          {t('public.legal.terms.s7BodyPrefix')}{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
             className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"

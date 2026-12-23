@@ -56,6 +56,7 @@ import { isAdminUser } from '../../utils/adminAccess';
 import { resolveDiscoverNavTapAction } from '../../utils/videoRadarScrollUtils';
 import { WorkspaceUsageCard } from '../WorkspaceUsageCard';
 import { HeaderCreditPill } from '../HeaderCreditPill';
+import { LanguageSwitcher } from '../LanguageSwitcher';
 import {
   ToolHintWrapper,
   WorkspaceTooltipGuidePopover,
@@ -666,6 +667,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             : undefined
         }
       />
+
+      {/* Global Language Selector inside Account Menu (zero header crowding at 1024px) */}
+      <div className="mb-2">
+        <LanguageSwitcher variant="menu-row" testId="workspace-account-language-switcher" />
+      </div>
 
       {/* Popover Menu Actions */}
       <div className="space-y-1">

@@ -3,6 +3,7 @@ import { CheckCircle2, Copy, Loader2, Printer } from 'lucide-react';
 import { PublicLegalLayout } from './PublicLegalLayout';
 import { LEGAL_ENTITY } from '../../config/legalEntity';
 import { readBrowserSupabaseSessionHint } from '../../utils/publicRouteResolver';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export interface WithdrawalPageProps {
   onNavigate: (path: string) => void;
@@ -21,6 +22,7 @@ interface WithdrawalReceipt {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) => {
+  const { language, t } = useLanguage();
   const isCancelMode = useMemo(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -47,8 +49,8 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
   const [copiedReceipt, setCopiedReceipt] = useState(false);
 
   useEffect(() => {
-    document.title = `Withdraw from Contract — ${LEGAL_ENTITY.brandName}`;
-  }, []);
+    document.title = t('public.router.titles.withdraw');
+  }, [t]);
 
   const handleOpenBillingPortal = async () => {
     setPortalError(null);
@@ -71,21 +73,17 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
           'X-Requested-With': 'fetch',
+          'X-UI-Language': language,
         },
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok || !data.url) {
-        throw new Error(
-          data.error ||
-            'No active Stripe billing profile was found for this account. You can submit the withdrawal form below.'
-        );
+        throw new Error(data.error || t('public.legal.withdraw.portalNotFound'));
       }
       window.location.assign(data.url);
     } catch (err) {
       setPortalError(
-        err instanceof Error
-          ? err.message
-          : 'Could not open the Stripe Billing Portal. You can submit the withdrawal form below.'
+        err instanceof Error ? err.message : t('public.legal.withdraw.portalFailed')
       );
       setPortalBusy(false);
     }
@@ -100,15 +98,15 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
     const cleanRef = contractReference.trim();
 
     if (cleanName.length < 2) {
-      setFormError('Please enter your full name.');
+      setFormError(t('public.legal.withdraw.validation.fullName'));
       return;
     }
     if (!EMAIL_RE.test(cleanEmail)) {
-      setFormError('Please enter a valid email address for your confirmation receipt.');
+      setFormError(t('public.legal.withdraw.validation.email'));
       return;
     }
     if (cleanRef.length < 2) {
-      setFormError('Please enter your account email or Stripe invoice / subscription ID.');
+      setFormError(t('public.legal.withdraw.validation.contractRef'));
       return;
     }
 
@@ -125,6 +123,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'fetch',
+          'X-UI-Language': language,
         },
         body: JSON.stringify({
           fullName: fullName.trim(),
@@ -138,9 +137,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
         error?: string;
       };
       if (!res.ok || !data.ok || !data.referenceId || !data.submittedAtUtc) {
-        throw new Error(
-          data.error || 'Could not record your withdrawal request. Please try again.'
-        );
+        throw new Error(data.error || t('public.legal.withdraw.validation.recordFailed'));
       }
       setReceipt({
         referenceId: data.referenceId,
@@ -154,7 +151,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
       setStep('receipt');
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Unable to submit withdrawal request right now.'
+        err instanceof Error ? err.message : t('public.legal.withdraw.validation.submitFailed')
       );
     } finally {
       setSubmitBusy(false);
@@ -164,13 +161,13 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
   const handleCopyReceipt = async () => {
     if (!receipt) return;
     const text = [
-      `${LEGAL_ENTITY.brandName} — Electronic Contract Withdrawal Receipt`,
-      `Reference ID: ${receipt.referenceId}`,
-      `Submitted (UTC): ${receipt.submittedAtUtc}`,
-      `Full Name: ${receipt.fullName}`,
-      `Confirmation Email: ${receipt.email}`,
-      `Account / Subscription ID: ${receipt.contractReference}`,
-      ...(receipt.note ? [`Note: ${receipt.note}`] : []),
+      t('public.legal.withdraw.receiptHeader', { brand: LEGAL_ENTITY.brandName }),
+      `${t('public.legal.withdraw.referenceId')}: ${receipt.referenceId}`,
+      `${t('public.legal.withdraw.timestampUtc')}: ${receipt.submittedAtUtc}`,
+      `${t('public.legal.withdraw.fullNameLabel')}: ${receipt.fullName}`,
+      `${t('public.legal.withdraw.confirmationEmail')}: ${receipt.email}`,
+      `${t('public.legal.withdraw.accountContractRef')}: ${receipt.contractReference}`,
+      ...(receipt.note ? [`${t('public.legal.withdraw.noteField')}: ${receipt.note}`] : []),
     ].join('\n');
 
     try {
@@ -185,9 +182,13 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
   return (
     <PublicLegalLayout
       activeRoute="/withdraw"
-      eyebrow="EU DIRECTIVE 2023/2673 · BGB § 356A"
-      title={isCancelMode ? 'Cancel Subscription or Withdraw' : 'Withdraw from Contract'}
-      subtitle="Exercise your statutory right of withdrawal electronically in two clear steps, or cancel a recurring subscription in two clicks via Stripe Billing Portal."
+      eyebrow={t('public.legal.withdraw.eyebrow')}
+      title={
+        isCancelMode
+          ? t('public.legal.withdraw.titleCancel')
+          : t('public.legal.withdraw.titleDefault')
+      }
+      subtitle={t('public.legal.withdraw.subtitle')}
       onNavigate={onNavigate}
     >
       {/* 2-Click Recurring Subscription Cancellation Helper */}
@@ -196,12 +197,12 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
         className="rounded-2xl border border-white/[0.09] bg-[#111215] p-5 sm:p-6 space-y-3"
       >
         <h2 className="text-base font-semibold text-[#f7f8f8]">
-          Cancel an active recurring subscription (2 clicks)
+          {t('public.legal.withdraw.portalBoxTitle')}
         </h2>
         <p className="text-sm text-[#8a8f98] leading-relaxed">
-          To stop future subscription renewals immediately, open the Stripe Billing Portal and click{' '}
-          <strong className="text-[#f7f8f8]">Cancel plan</strong>. Your paid access continues until
-          the end of the current billing period.
+          {t('public.legal.withdraw.portalBoxPrefix')}{' '}
+          <strong className="text-[#f7f8f8]">{t('public.legal.withdraw.portalCancelPlan')}</strong>
+          {t('public.legal.withdraw.portalBoxSuffix')}
         </p>
         {portalError && (
           <div
@@ -221,7 +222,9 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
           >
             {portalBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>
-              {hasSessionHint ? 'Open Stripe Billing Portal' : 'Log in to open Billing Portal'}
+              {hasSessionHint
+                ? t('public.legal.withdraw.openPortal')
+                : t('public.legal.withdraw.loginForPortal')}
             </span>
           </button>
         </div>
@@ -235,17 +238,17 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
         <div className="border-b border-white/[0.09] pb-4">
           <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">
             {step === 'form'
-              ? 'Step 1 of 2 · Withdrawal Details'
+              ? t('public.legal.withdraw.step1Badge')
               : step === 'confirm'
-                ? 'Step 2 of 2 · Confirm Withdrawal'
-                : 'Receipt · Declaration Recorded'}
+                ? t('public.legal.withdraw.step2Badge')
+                : t('public.legal.withdraw.receiptBadge')}
           </div>
           <h2 className="mt-1.5 text-lg font-semibold text-[#F8FAFC]">
             {step === 'form'
-              ? 'Electronic Contract Withdrawal Declaration'
+              ? t('public.legal.withdraw.step1Title')
               : step === 'confirm'
-                ? 'Review and Confirm Withdrawal'
-                : 'Withdrawal Declaration Received'}
+                ? t('public.legal.withdraw.step2Title')
+                : t('public.legal.withdraw.receiptTitle')}
           </h2>
         </div>
 
@@ -253,7 +256,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
           <form onSubmit={handleContinueToConfirm} className="space-y-4" noValidate>
             <div>
               <label htmlFor="withdraw-full-name" className="block text-xs font-medium text-[#CBD5E1]">
-                Full Name <span className="text-rose-400">*</span>
+                {t('public.legal.withdraw.fullNameLabel')} <span className="text-rose-400">*</span>
               </label>
               <input
                 id="withdraw-full-name"
@@ -263,14 +266,14 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Alex Morgan"
+                placeholder={t('public.legal.withdraw.fullNamePlaceholder')}
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
 
             <div>
               <label htmlFor="withdraw-email" className="block text-xs font-medium text-[#CBD5E1]">
-                Email Address for Confirmation Receipt <span className="text-rose-400">*</span>
+                {t('public.legal.withdraw.emailLabel')} <span className="text-rose-400">*</span>
               </label>
               <input
                 id="withdraw-email"
@@ -281,7 +284,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder={t('public.legal.withdraw.emailPlaceholder')}
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
@@ -291,7 +294,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 htmlFor="withdraw-contract-ref"
                 className="block text-xs font-medium text-[#CBD5E1]"
               >
-                Account Email or Stripe Invoice / Subscription ID{' '}
+                {t('public.legal.withdraw.contractRefLabel')}{' '}
                 <span className="text-rose-400">*</span>
               </label>
               <input
@@ -301,14 +304,15 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 required
                 value={contractReference}
                 onChange={(e) => setContractReference(e.target.value)}
-                placeholder="you@example.com or sub_... / inv_..."
+                placeholder={t('public.legal.withdraw.contractRefPlaceholder')}
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
 
             <div>
               <label htmlFor="withdraw-note" className="block text-xs font-medium text-[#CBD5E1]">
-                Additional Note <span className="text-[#8a8f98]">(optional)</span>
+                {t('public.legal.withdraw.noteLabel')}{' '}
+                <span className="text-[#8a8f98]">{t('public.legal.withdraw.optional')}</span>
               </label>
               <textarea
                 id="withdraw-note"
@@ -316,7 +320,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Optional order date or clarification"
+                placeholder={t('public.legal.withdraw.notePlaceholder')}
                 className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#191a1f] px-3.5 py-2.5 text-base text-[#f7f8f8] placeholder-[#8a8f98]/60 transition focus:border-[#7c3aed] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/20"
               />
             </div>
@@ -336,7 +340,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
               data-testid="withdraw-step1-continue-btn"
               className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-full bg-[#ffffff] px-6 text-sm font-semibold text-[#08090a] transition hover:bg-[#e7e9ee] cursor-pointer"
             >
-              Continue to confirm withdrawal
+              {t('public.legal.withdraw.continueBtn')}
             </button>
           </form>
         )}
@@ -344,29 +348,29 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
         {step === 'confirm' && (
           <div data-testid="withdraw-confirm-step" className="space-y-4">
             <p className="text-sm text-[#CBD5E1] leading-relaxed">
-              I hereby give notice that I withdraw from my contract with{' '}
-              <strong className="text-[#F8FAFC]">{LEGAL_ENTITY.brandName}</strong> for the
-              provision of the service identified below:
+              {t('public.legal.withdraw.declarationPrefix')}{' '}
+              <strong className="text-[#F8FAFC]">{LEGAL_ENTITY.brandName}</strong>{' '}
+              {t('public.legal.withdraw.declarationSuffix')}
             </p>
 
             <dl className="rounded-xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 text-sm">
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Full Name</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.fullNameLabel')}</dt>
                 <dd className="font-medium text-[#F8FAFC] break-words">{fullName.trim()}</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Confirmation Email</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.confirmationEmail')}</dt>
                 <dd className="font-medium text-[#F8FAFC] break-words">{email.trim()}</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Account / Contract Reference</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.accountContractRef')}</dt>
                 <dd className="font-medium text-[#F8FAFC] break-words">
                   {contractReference.trim()}
                 </dd>
               </div>
               {note.trim() && (
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="text-[#8a8f98]">Note</dt>
+                  <dt className="text-[#8a8f98]">{t('public.legal.withdraw.noteField')}</dt>
                   <dd className="font-medium text-[#F8FAFC] break-words">{note.trim()}</dd>
                 </div>
               )}
@@ -391,7 +395,11 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#ffffff] px-6 text-sm font-semibold text-[#08090a] transition hover:bg-[#e7e9ee] cursor-pointer disabled:opacity-60"
               >
                 {submitBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                <span>{submitBusy ? 'Submitting...' : 'Confirm withdrawal'}</span>
+                <span>
+                  {submitBusy
+                    ? t('public.legal.withdraw.submitting')
+                    : t('public.legal.withdraw.confirmBtn')}
+                </span>
               </button>
 
               <button
@@ -404,7 +412,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/[0.14] bg-transparent px-5 text-sm font-medium text-[#CBD5E1] transition hover:border-white/30 hover:text-[#F8FAFC] cursor-pointer"
               >
-                Edit details
+                {t('public.legal.withdraw.editDetails')}
               </button>
             </div>
           </div>
@@ -416,19 +424,19 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#22c55e]" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="font-semibold">
-                  Your electronic withdrawal declaration has been received.
+                  {t('public.legal.withdraw.receivedHeadline')}
                 </p>
                 <p className="text-xs text-emerald-200/85">
                   {receipt.emailReceiptSent
-                    ? `A confirmation of receipt has also been dispatched to ${receipt.email}.`
-                    : 'Please copy or print this durable confirmation receipt for your records.'}
+                    ? t('public.legal.withdraw.emailDispatched', { email: receipt.email })
+                    : t('public.legal.withdraw.copyOrPrintHint')}
                 </p>
               </div>
             </div>
 
             <dl className="rounded-xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 text-sm">
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Reference ID</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.referenceId')}</dt>
                 <dd
                   data-testid="withdraw-receipt-id"
                   className="font-mono font-semibold text-[#F8FAFC]"
@@ -437,7 +445,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 </dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Timestamp (UTC)</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.timestampUtc')}</dt>
                 <dd
                   data-testid="withdraw-receipt-timestamp"
                   className="font-mono text-[#CBD5E1]"
@@ -446,20 +454,20 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 </dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Full Name</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.fullNameLabel')}</dt>
                 <dd className="text-[#F8FAFC] break-words">{receipt.fullName}</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Confirmation Email</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.confirmationEmail')}</dt>
                 <dd className="text-[#F8FAFC] break-words">{receipt.email}</dd>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                <dt className="text-[#8a8f98]">Account / Contract Reference</dt>
+                <dt className="text-[#8a8f98]">{t('public.legal.withdraw.accountContractRef')}</dt>
                 <dd className="text-[#F8FAFC] break-words">{receipt.contractReference}</dd>
               </div>
               {receipt.note && (
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="text-[#8a8f98]">Note</dt>
+                  <dt className="text-[#8a8f98]">{t('public.legal.withdraw.noteField')}</dt>
                   <dd className="text-[#F8FAFC] break-words">{receipt.note}</dd>
                 </div>
               )}
@@ -473,7 +481,11 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/[0.14] bg-[#191a1f] px-5 text-sm font-medium text-[#F8FAFC] transition hover:border-white/30 cursor-pointer"
               >
                 <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>{copiedReceipt ? 'Receipt copied' : 'Copy receipt'}</span>
+                <span>
+                  {copiedReceipt
+                    ? t('public.legal.withdraw.receiptCopied')
+                    : t('public.legal.withdraw.copyReceipt')}
+                </span>
               </button>
               <button
                 type="button"
@@ -482,7 +494,7 @@ export const WithdrawalPage: React.FC<WithdrawalPageProps> = ({ onNavigate }) =>
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/[0.14] bg-transparent px-5 text-sm font-medium text-[#CBD5E1] transition hover:border-white/30 hover:text-[#F8FAFC] cursor-pointer"
               >
                 <Printer className="h-4 w-4" aria-hidden="true" />
-                <span>Print receipt</span>
+                <span>{t('public.legal.withdraw.printReceipt')}</span>
               </button>
             </div>
           </div>

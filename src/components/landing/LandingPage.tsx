@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthModalPlan, EmailRegisterOutcome } from './AuthModal';
 import { FeatureSplitCarousel } from './FeatureSplitCarousel';
+import { LanguageSwitcher } from '../LanguageSwitcher';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { detectInAppBrowser } from '../../utils/inAppBrowser';
 import {
   PUBLIC_FREE_STARTER_CREDITS,
@@ -13,14 +15,8 @@ import {
   type PublicPlanTier,
 } from '../../utils/publicPricingCatalog';
 import {
-  LANDING_HERO_EYEBROW,
-  LANDING_HERO_HEADLINE,
-  LANDING_HERO_MICROCOPY,
-  LANDING_HERO_PRIMARY_CTA,
-  LANDING_HERO_SUBHEADLINE,
   buildSubscriptionLookupKey,
   clearPendingCheckoutPlan,
-  formatPendingPlanContinueBadge,
   isPaidPublicTier,
   normalizePublicTierKey,
   savePendingCheckoutPlan,
@@ -72,61 +68,78 @@ export interface LandingPageProps {
   onNavigatePath?: (path: string) => void;
 }
 
-interface PaidCardCopy {
-  audience: string;
-  leadIn?: string;
-  included: readonly string[];
-  excluded?: readonly string[];
+interface PaidCardKeySpec {
+  audienceKey: string;
+  leadInKey?: string;
+  includedKeys: readonly string[];
+  excludedKeys?: readonly string[];
 }
 
-const PAID_CARD_COPY: Readonly<Record<PaidPublicPlanTier, PaidCardCopy>> = Object.freeze({
+const PAID_CARD_KEYS: Readonly<Record<PaidPublicPlanTier, PaidCardKeySpec>> = Object.freeze({
   starter: {
-    audience: 'For weekly solo creators',
-    included: [
-      'VideoRadar outlier feed',
-      'Ask AI hook remixer',
-      'Script Studio',
-      '1 tracked channel',
+    audienceKey: 'public.landing.pricing.plans.starter.audience',
+    includedKeys: [
+      'public.landing.pricing.plans.starter.inc1',
+      'public.landing.pricing.plans.starter.inc2',
+      'public.landing.pricing.plans.starter.inc3',
+      'public.landing.pricing.plans.starter.inc4',
     ],
-    excluded: ['Voice Match (Brain V2)', 'Visual Studio 9:16 Storyboards'],
+    excludedKeys: [
+      'public.landing.pricing.plans.starter.exc1',
+      'public.landing.pricing.plans.starter.exc2',
+    ],
   },
   pro: {
-    audience: 'For growing creators publishing weekly',
-    leadIn: 'Everything in Starter, plus:',
-    included: [
-      'Voice-Matched Scripts (Brain V2)',
-      'Visual Studio 9:16 Storyboards',
-      'Channel Pulse (5 channels)',
+    audienceKey: 'public.landing.pricing.plans.pro.audience',
+    leadInKey: 'public.landing.pricing.plans.pro.leadIn',
+    includedKeys: [
+      'public.landing.pricing.plans.pro.inc1',
+      'public.landing.pricing.plans.pro.inc2',
+      'public.landing.pricing.plans.pro.inc3',
     ],
   },
   studio: {
-    audience: 'For creator teams & agencies',
-    leadIn: 'Everything in Pro, plus:',
-    included: [
-      'Unlimited voice profiles',
-      '20 tracked channels',
-      'Priority generation',
-      'EU B2B VAT invoice',
+    audienceKey: 'public.landing.pricing.plans.studio.audience',
+    leadInKey: 'public.landing.pricing.plans.studio.leadIn',
+    includedKeys: [
+      'public.landing.pricing.plans.studio.inc1',
+      'public.landing.pricing.plans.studio.inc2',
+      'public.landing.pricing.plans.studio.inc3',
+      'public.landing.pricing.plans.studio.inc4',
     ],
   },
 });
 
-function buildPlanModalPayload(tier: PricingTierKey, cycle: BillingCycle): AuthModalPlan {
+function buildPlanModalPayload(
+  tier: PricingTierKey,
+  cycle: BillingCycle,
+  t: (key: string, params?: Record<string, string | number>) => string
+): AuthModalPlan {
   const normalized = normalizePublicTierKey(tier);
   const display = getPublicPlanDisplayPrice(normalized, cycle);
+  const planName = t(`public.landing.pricing.plans.${normalized}.name`);
+  const priceStr = `${display.primaryPrice}${t('public.landing.pricing.perMonth')}`;
   return {
     tier: normalized,
     billingCycle: cycle,
-    priceLabel:
-      normalized === 'free' ? '€0 forever' : `${display.primaryPrice}${display.periodSuffix}`,
-    trialLabel: `${PUBLIC_FREE_STARTER_CREDITS} free starter credits included`,
-    continueBadge: formatPendingPlanContinueBadge(normalized, cycle),
+    priceLabel: normalized === 'free' ? t('public.landing.pricing.freeForever') : priceStr,
+    trialLabel: t('public.landing.pricing.starterCreditsIncluded', {
+      credits: PUBLIC_FREE_STARTER_CREDITS,
+    }),
+    continueBadge:
+      normalized === 'free'
+        ? null
+        : t('public.auth.continueToPlan', {
+            plan: planName,
+            price: priceStr,
+          }),
   };
 }
 
 async function fallbackDirectCheckout(
   tier: PaidPublicPlanTier,
-  billingCycle: BillingCycle
+  billingCycle: BillingCycle,
+  fallbackErrorMsg: string
 ): Promise<void> {
   const { getSupabaseAccessToken } = await import('../../lib/supabaseClient');
   const token = await getSupabaseAccessToken();
@@ -151,7 +164,7 @@ async function fallbackDirectCheckout(
   });
   const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!res.ok || !data.url) {
-    throw new Error(data.error || 'Could not start Stripe Checkout session.');
+    throw new Error(data.error || fallbackErrorMsg);
   }
   window.location.assign(data.url);
 }
@@ -180,6 +193,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onStartPaidCheckout,
   onNavigatePath,
 }) => {
+  const { t } = useLanguage();
   const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
   const [escapeStripDismissed, setEscapeStripDismissed] = useState(false);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
@@ -198,7 +212,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     open: !isAuthenticated && Boolean(initialAuthOpen || authError || guestNotice),
     mode: initialAuthMode ?? (initialSelectedPlan ? 'signup' : 'signin'),
     selectedPlan: initialSelectedPlan
-      ? buildPlanModalPayload(initialSelectedPlan.tier, initialSelectedPlan.billingCycle)
+      ? buildPlanModalPayload(initialSelectedPlan.tier, initialSelectedPlan.billingCycle, t)
       : null,
   }));
 
@@ -308,7 +322,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         setAuthModalState({
           open: true,
           mode: 'signup',
-          selectedPlan: buildPlanModalPayload('free', billingCycle),
+          selectedPlan: buildPlanModalPayload('free', billingCycle, t),
         });
         return;
       }
@@ -321,11 +335,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           if (onStartPaidCheckout) {
             await onStartPaidCheckout(normalized, billingCycle);
           } else {
-            await fallbackDirectCheckout(normalized, billingCycle);
+            await fallbackDirectCheckout(
+              normalized,
+              billingCycle,
+              t('public.landing.pricing.checkoutError')
+            );
           }
         } catch (err) {
           setCheckoutError(
-            err instanceof Error ? err.message : 'Unable to start Stripe Checkout.'
+            err instanceof Error ? err.message : t('public.landing.pricing.checkoutError')
           );
         } finally {
           setCheckoutBusyTier(null);
@@ -339,10 +357,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setAuthModalState({
         open: true,
         mode: 'signup',
-        selectedPlan: buildPlanModalPayload(normalized, billingCycle),
+        selectedPlan: buildPlanModalPayload(normalized, billingCycle, t),
       });
     },
-    [billingCycle, isAuthenticated, onClearAuthError, onEnterWorkspace, onStartPaidCheckout]
+    [billingCycle, isAuthenticated, onClearAuthError, onEnterWorkspace, onStartPaidCheckout, t]
   );
 
   const handleCloseAuth = useCallback(() => {
@@ -366,19 +384,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div
             data-testid="inapp-escape-strip"
             role="region"
-            aria-label="In-app browser notice"
+            aria-label={t('public.landing.inApp.regionAria')}
             className="border-b border-white/[0.09] bg-[#191a1f] text-[#d0d6e0]"
           >
             <div className="mx-auto flex min-h-[44px] max-w-[1160px] items-center justify-between gap-2 px-3 sm:px-6 text-[11.5px] sm:text-xs leading-snug">
               <span className="py-1.5">
-                In <strong className="text-[#f7f8f8]">{inAppBrowser.appName}</strong>? Tap{' '}
-                <span className="font-mono text-[#f7f8f8]">⋯</span> → Open in browser for Apple Pay
-                &amp; Google Sign-In
+                {t('public.landing.inApp.notice', { appName: inAppBrowser.appName })}
               </span>
               <button
                 type="button"
                 data-testid="inapp-escape-dismiss-btn"
-                aria-label="Dismiss in-app browser banner"
+                aria-label={t('public.landing.inApp.dismissAria')}
                 onClick={() => setEscapeStripDismissed(true)}
                 className="ytm-no-active-scale inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer"
               >
@@ -387,44 +403,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
         )}
-        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6">
           <a
             href="#top"
-            className="inline-flex min-h-[44px] items-center gap-2 text-[#f7f8f8] whitespace-nowrap shrink-0"
-            aria-label="YouTuMax home"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center min-[430px]:justify-start gap-2 text-[#f7f8f8] whitespace-nowrap shrink-0"
+            aria-label={t('public.landing.nav.homeAria')}
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8] font-bold text-xs tracking-tight">
               YM
             </span>
-            <span className="text-[15px] font-semibold tracking-tight text-[#f7f8f8]">
+            <span className="hidden min-[430px]:inline text-[15px] font-semibold tracking-tight text-[#f7f8f8]">
               YouTuMax
             </span>
           </a>
 
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+          <nav aria-label={t('public.landing.nav.primaryAria')} className="hidden md:flex items-center gap-1">
             <a
               href="#features"
               className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
             >
-              Features
+              {t('public.landing.nav.features')}
             </a>
             <a
               href="#pricing"
               className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
             >
-              Pricing
+              {t('public.landing.nav.pricing')}
             </a>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <LanguageSwitcher variant="compact" align="right" />
+
             {!isAuthenticated && (
               <button
                 type="button"
                 data-testid="topbar-login-btn"
                 onClick={handleOpenLogin}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3.5 text-sm font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Log in
+                {t('public.landing.nav.logIn')}
               </button>
             )}
 
@@ -432,9 +450,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               type="button"
               data-testid="topbar-start-free-btn"
               onClick={() => void handleSelectPlan('free')}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#ffffff] px-4 text-sm font-semibold text-[#08090a] hover:bg-[#e7e9ee] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#ffffff] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#08090a] hover:bg-[#e7e9ee] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {isAuthenticated ? 'Open Workspace' : 'Start Free'}
+              {isAuthenticated
+                ? t('public.landing.nav.openWorkspace')
+                : t('public.landing.nav.startFree')}
             </button>
           </div>
         </div>
@@ -443,11 +463,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <main className="flex-1 flex flex-col">
         {/* 2. Pain-First Hero (compact above-the-fold geometry) */}
         <section
-          aria-label="Hero"
+          aria-label={t('public.landing.hero.regionAria')}
           className="relative mx-auto w-full max-w-[820px] px-4 sm:px-6 pt-5 pb-3 md:pt-7 md:pb-4 text-center"
         >
           <p className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#111215] px-3 py-1 text-[11.5px] font-medium text-[#8a8f98]">
-            {LANDING_HERO_EYEBROW}
+            {t('public.landing.hero.eyebrow')}
           </p>
 
           <h1
@@ -455,14 +475,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             style={{ textWrap: 'balance' }}
             className="mt-3 text-[32px] leading-[1.08] sm:text-[44px] lg:text-[50px] lg:leading-[1.05] font-bold tracking-[-0.035em] text-[#f7f8f8]"
           >
-            {LANDING_HERO_HEADLINE}
+            {t('public.landing.hero.headline')}
           </h1>
 
           <p
             style={{ textWrap: 'balance' }}
             className="mx-auto mt-2.5 max-w-[560px] text-[15px] sm:text-[17px] leading-relaxed text-[#d0d6e0]"
           >
-            {LANDING_HERO_SUBHEADLINE}
+            {t('public.landing.hero.subheadline')}
           </p>
 
           <div ref={heroCtaRef} className="mt-4 flex flex-col items-center">
@@ -472,11 +492,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={() => void handleSelectPlan('free')}
               className="w-full sm:w-auto min-h-[52px] inline-flex items-center justify-center rounded-full bg-[#ffffff] px-7 text-[15px] font-semibold text-[#08090a] hover:bg-[#e7e9ee] transition-colors whitespace-nowrap cursor-pointer"
             >
-              {isAuthenticated ? 'Open Workspace →' : LANDING_HERO_PRIMARY_CTA}
+              {isAuthenticated
+                ? t('public.landing.nav.openWorkspaceArrow')
+                : t('public.landing.hero.primaryCta')}
             </button>
 
             <p className="mt-2.5 text-[12px] sm:text-[13px] text-[#8a8f98]">
-              {LANDING_HERO_MICROCOPY}
+              {t('public.landing.hero.microcopy')}
             </p>
           </div>
         </section>
@@ -489,16 +511,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* 4. Inline 3-Tier Yearly-Default EUR Pricing (Zero hardcoded numbers — 100% publicPricingCatalog.ts) */}
         <section
           id="pricing"
-          aria-label="Subscription plans"
+          aria-label={t('public.landing.pricing.sectionAria')}
           data-testid="landing-pricing-section"
           className="mx-auto mt-10 sm:mt-14 w-full max-w-[1080px] px-4 sm:px-6 pb-12 scroll-mt-16"
         >
           <div className="text-center">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#f7f8f8]">
-              Simple EUR pricing
+              {t('public.landing.pricing.heading')}
             </h2>
             <p className="mt-1.5 text-sm text-[#8a8f98]">
-              Start free or pick a plan. Cancel anytime in 2 clicks.
+              {t('public.landing.pricing.subheading')}
             </p>
           </div>
 
@@ -506,34 +528,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-5 flex items-center justify-center">
             <div
               role="group"
-              aria-label="Billing interval"
-              className="inline-grid grid-cols-2 rounded-full border border-white/[0.09] bg-[#111215] p-1"
+              aria-label={t('public.landing.pricing.intervalAria')}
+              className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#111215] p-1 max-w-full"
             >
               <button
                 type="button"
                 data-testid="billing-toggle-yearly"
                 aria-pressed={billingCycle === 'yearly'}
                 onClick={() => setBillingCycle('yearly')}
-                className={`ytm-no-active-scale min-h-[44px] rounded-full px-4 sm:px-5 text-xs sm:text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`ytm-no-active-scale min-h-[44px] rounded-full px-3 sm:px-5 text-xs sm:text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   billingCycle === 'yearly'
                     ? 'bg-[#191a1f] text-[#f7f8f8] border border-white/[0.14]'
                     : 'text-[#8a8f98] hover:text-[#d0d6e0]'
                 }`}
               >
-                Yearly · 2 Months Free
+                {t('public.landing.pricing.yearlyToggle')}
               </button>
               <button
                 type="button"
                 data-testid="billing-toggle-monthly"
                 aria-pressed={billingCycle === 'monthly'}
                 onClick={() => setBillingCycle('monthly')}
-                className={`ytm-no-active-scale min-h-[44px] rounded-full px-4 sm:px-5 text-xs sm:text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`ytm-no-active-scale min-h-[44px] rounded-full px-3 sm:px-5 text-xs sm:text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   billingCycle === 'monthly'
                     ? 'bg-[#191a1f] text-[#f7f8f8] border border-white/[0.14]'
                     : 'text-[#8a8f98] hover:text-[#d0d6e0]'
                 }`}
               >
-                Monthly
+                {t('public.landing.pricing.monthlyToggle')}
               </button>
             </div>
           </div>
@@ -552,7 +574,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
             {PUBLIC_PAID_PLAN_ORDER.map((tier) => {
               const plan = PUBLIC_PLANS[tier];
-              const copy = PAID_CARD_COPY[tier];
+              const cardKeys = PAID_CARD_KEYS[tier];
+              const planName = t(`public.landing.pricing.plans.${tier}.name`);
               const isPro = tier === 'pro';
               const isBusy = checkoutBusyTier === tier;
               const monthlyPriceStr = formatEurCents(plan.monthlyPriceCents, {
@@ -588,16 +611,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-semibold tracking-tight text-[#f7f8f8]">
-                        {plan.name}
+                        {planName}
                       </h3>
                       {isPro && (
                         <span className="inline-flex items-center rounded-full border border-[#7c3aed]/50 bg-[#7c3aed]/20 px-2.5 py-0.5 text-[11px] font-medium text-[#e9d5ff] whitespace-nowrap">
-                          Recommended
+                          {t('public.landing.pricing.recommended')}
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 text-xs text-[#8a8f98]">{copy.audience}</p>
+                    <p className="mt-1 text-xs text-[#8a8f98]">{t(cardKeys.audienceKey)}</p>
 
                     {/* Price Row */}
                     <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -607,14 +630,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       >
                         {activePriceStr}
                       </span>
-                      <span className="text-sm text-[#8a8f98]">/mo</span>
+                      <span className="text-sm text-[#8a8f98]">
+                        {t('public.landing.pricing.perMonth')}
+                      </span>
                       {billingCycle === 'yearly' && (
                         <>
                           <span className="text-sm text-[#8a8f98] line-through tabular-nums">
                             {monthlyPriceStr}
                           </span>
                           <span className="ml-auto inline-flex items-center rounded-md bg-[#22c55e]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#22c55e] tabular-nums whitespace-nowrap">
-                            Save €{plan.yearlySavingsEur}/yr
+                            {t('public.landing.pricing.savePerYear', {
+                              amount: plan.yearlySavingsEur,
+                            })}
                           </span>
                         </>
                       )}
@@ -622,41 +649,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                     <p className="mt-1.5 text-[11.5px] leading-snug text-[#8a8f98]">
                       {billingCycle === 'yearly'
-                        ? `Billed ${yearlyTotalStr}/yr · VAT incl. · Auto-renews · Cancel anytime`
-                        : 'Billed monthly · VAT incl. · Auto-renews · Cancel anytime'}
+                        ? t('public.landing.pricing.billedYearly', { total: yearlyTotalStr })
+                        : t('public.landing.pricing.billedMonthly')}
                     </p>
 
                     {/* Credit Allowance Box */}
                     <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#191a1f] px-3 py-2 text-xs font-medium text-[#f7f8f8] tabular-nums">
-                      {plan.monthlyCredits} credits/mo{' '}
+                      {t('public.landing.pricing.creditsPerMonth', {
+                        credits: plan.monthlyCredits,
+                      })}{' '}
                       <span className="text-[#8a8f98]">
-                        ({plan.outputTranslation.replace('/mo', '')})
+                        ({t(`public.landing.pricing.plans.${tier}.outputHint`)})
                       </span>
                     </div>
 
                     {/* Feature List */}
                     <div className="mt-4 space-y-2 text-[13px]">
-                      {copy.leadIn && (
-                        <p className="text-xs font-medium text-[#8a8f98]">{copy.leadIn}</p>
+                      {cardKeys.leadInKey && (
+                        <p className="text-xs font-medium text-[#8a8f98]">{t(cardKeys.leadInKey)}</p>
                       )}
                       <ul className="space-y-2">
-                        {copy.included.map((item) => (
-                          <li key={item} className="flex items-start gap-2 text-[#d0d6e0]">
+                        {cardKeys.includedKeys.map((itemKey) => (
+                          <li key={itemKey} className="flex items-start gap-2 text-[#d0d6e0]">
                             <span
                               aria-hidden="true"
                               className="mt-0.5 text-[#22c55e] text-xs font-bold shrink-0"
                             >
                               ✓
                             </span>
-                            <span>{item}</span>
+                            <span>{t(itemKey)}</span>
                           </li>
                         ))}
-                        {copy.excluded?.map((item) => (
-                          <li key={item} className="flex items-start gap-2 text-[#8a8f98]">
+                        {cardKeys.excludedKeys?.map((itemKey) => (
+                          <li key={itemKey} className="flex items-start gap-2 text-[#8a8f98]">
                             <span aria-hidden="true" className="mt-0.5 shrink-0">
                               —
                             </span>
-                            <span>{item}</span>
+                            <span>{t(itemKey)}</span>
                           </li>
                         ))}
                       </ul>
@@ -674,7 +703,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         : 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8] hover:border-white/[0.24] hover:bg-[#22232a]'
                     }`}
                   >
-                    {isBusy ? 'Opening Stripe checkout…' : `Start ${plan.name} →`}
+                    {isBusy
+                      ? t('public.landing.pricing.openingCheckout')
+                      : t('public.landing.pricing.startPlan', { plan: planName })}
                   </button>
                 </article>
               );
@@ -684,17 +715,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* 1-Line Credit Translation + 1-Line Free Entry */}
           <div className="mt-6 text-center space-y-2">
             <p className="text-xs sm:text-[13px] text-[#8a8f98]">
-              1 credit = 1 full script · 2 credits = 9:16 storyboard · Top-up credits never expire
+              {t('public.landing.pricing.creditTranslation')}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-[#8a8f98]">
-              <span>Not ready to commit?</span>
+              <span>{t('public.landing.pricing.notReady')}</span>
               <button
                 type="button"
                 data-testid="pricing-free-entry-btn"
                 onClick={() => void handleSelectPlan('free')}
                 className="inline-flex min-h-[44px] items-center font-medium text-[#f7f8f8] underline decoration-white/30 underline-offset-4 hover:decoration-white transition-colors cursor-pointer"
               >
-                Start free with {PUBLIC_FREE_STARTER_CREDITS} starter credits — no card needed
+                {t('public.landing.pricing.startFreeEntry', {
+                  credits: PUBLIC_FREE_STARTER_CREDITS,
+                })}
               </button>
             </div>
           </div>
@@ -710,54 +743,62 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
             <span className="text-[#d0d6e0] font-medium">Stripe · Apple Pay · Link · PayPal</span>
             <span aria-hidden="true">·</span>
-            <span>Cancel in 2 clicks</span>
+            <span>{t('public.landing.footer.cancelTwoClicks')}</span>
           </div>
 
-          <nav aria-label="Legal and contact" className="flex flex-wrap items-center justify-center gap-1 sm:gap-3">
-            <a
-              href="/impressum"
-              onClick={(e) => handlePublicLinkClick(e, '/impressum')}
-              className="inline-flex min-h-[44px] items-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
-            >
-              Impressum
-            </a>
-            <a
-              href="/privacy"
-              onClick={(e) => handlePublicLinkClick(e, '/privacy')}
-              className="inline-flex min-h-[44px] items-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
-            >
-              Privacy
-            </a>
-            <a
-              href="/terms"
-              onClick={(e) => handlePublicLinkClick(e, '/terms')}
-              className="inline-flex min-h-[44px] items-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
-            >
-              Terms
-            </a>
-            <a
-              href="/withdraw"
-              data-testid="footer-withdraw-link"
-              onClick={(e) => handlePublicLinkClick(e, '/withdraw')}
-              className="inline-flex min-h-[44px] items-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
-            >
-              Withdraw from contract
-            </a>
-            <a
-              href="/withdraw?mode=cancel"
-              data-testid="footer-cancel-subscription-link"
-              onClick={(e) => void handleCancelSubscriptionClick(e)}
-              className="inline-flex min-h-[44px] items-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
-            >
-              Cancel subscription
-            </a>
-            <a
-              href="mailto:support@youtumax.com"
-              className="inline-flex min-h-[44px] items-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
-            >
-              Contact
-            </a>
-          </nav>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <nav aria-label={t('public.landing.footer.legalNavAria')} className="flex flex-wrap items-center justify-center gap-1 sm:gap-3">
+              <a
+                href="/impressum"
+                onClick={(e) => handlePublicLinkClick(e, '/impressum')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
+              >
+                {t('public.landing.footer.impressum')}
+              </a>
+              <a
+                href="/privacy"
+                onClick={(e) => handlePublicLinkClick(e, '/privacy')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
+              >
+                {t('public.landing.footer.privacy')}
+              </a>
+              <a
+                href="/terms"
+                onClick={(e) => handlePublicLinkClick(e, '/terms')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
+              >
+                {t('public.landing.footer.terms')}
+              </a>
+              <a
+                href="/withdraw"
+                data-testid="footer-withdraw-link"
+                onClick={(e) => handlePublicLinkClick(e, '/withdraw')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
+              >
+                {t('public.landing.footer.withdraw')}
+              </a>
+              <a
+                href="/withdraw?mode=cancel"
+                data-testid="footer-cancel-subscription-link"
+                onClick={(e) => void handleCancelSubscriptionClick(e)}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
+              >
+                {t('public.landing.footer.cancelSubscription')}
+              </a>
+              <a
+                href="mailto:support@youtumax.com"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[#f7f8f8] transition-colors whitespace-nowrap"
+              >
+                {t('public.landing.footer.contact')}
+              </a>
+            </nav>
+            <LanguageSwitcher
+              variant="compact"
+              align="right"
+              direction="up"
+              testId="language-switcher-footer"
+            />
+          </div>
         </div>
       </footer>
 
@@ -778,7 +819,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           onClick={() => void handleSelectPlan('free')}
           className="ytm-no-active-scale w-full min-h-[48px] inline-flex items-center justify-center rounded-full bg-[#ffffff] px-5 text-sm font-semibold text-[#08090a] hover:bg-[#e7e9ee] transition-colors cursor-pointer"
         >
-          {isAuthenticated ? 'Open Workspace →' : LANDING_HERO_PRIMARY_CTA}
+          {isAuthenticated
+            ? t('public.landing.nav.openWorkspaceArrow')
+            : t('public.landing.hero.primaryCta')}
         </button>
       </div>
 

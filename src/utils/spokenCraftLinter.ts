@@ -11,6 +11,12 @@
  * Pure zero-dependency TypeScript, Node 22 native ESM safe.
  */
 
+import {
+  getUiLanguageMeta,
+  normalizeUiLanguage,
+  type UiLanguage,
+} from '../i18n/supportedLanguages.ts';
+
 export type DeliveryPace = 'calm' | 'natural' | 'brisk';
 export type PacingStatus = 'on_budget' | 'tight_warning' | 'hard_overflow' | 'unbounded';
 
@@ -23,6 +29,19 @@ export const DELIVERY_PACE_WPM: Readonly<Record<DeliveryPace, number>> = Object.
   calm: 130,
   natural: 150,
   brisk: 175,
+});
+
+export const LANGUAGE_DELIVERY_PACE_WPM: Readonly<
+  Record<UiLanguage, Readonly<Record<DeliveryPace, number>>>
+> = Object.freeze({
+  en: { calm: 130, natural: 150, brisk: 175 },
+  de: { calm: 115, natural: 135, brisk: 155 },
+  ru: { calm: 115, natural: 135, brisk: 155 },
+  es: { calm: 135, natural: 160, brisk: 185 },
+  it: { calm: 135, natural: 160, brisk: 185 },
+  fr: { calm: 130, natural: 150, brisk: 175 },
+  pt: { calm: 130, natural: 150, brisk: 175 },
+  ro: { calm: 130, natural: 150, brisk: 175 },
 });
 
 export const DELIVERY_PACE_WPS: Readonly<Record<DeliveryPace, number>> = Object.freeze({
@@ -157,9 +176,11 @@ export interface LintSpokenScriptInput {
   text: string;
   targetDurationSec?: number;
   deliveryPace?: DeliveryPace;
+  language?: UiLanguage | string;
 }
 
 export interface SpokenCraftLintResult {
+  language: UiLanguage;
   deliveryPace: DeliveryPace;
   wpm: number;
   wps: number;
@@ -214,12 +235,32 @@ function normalizeTextForLint(raw: string): string {
 }
 
 const WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:['-][\p{L}\p{N}]+)*/gu;
+const CYRILLIC_CHAR_RE = /[\u0400-\u04FF]/;
 
-function extractWords(text: string): string[] {
-  return text.match(WORD_TOKEN_RE) || [];
+function detectInlineLanguage(text: string): UiLanguage {
+  if (CYRILLIC_CHAR_RE.test(text)) return 'ru';
+  return 'en';
 }
 
-const ABBREVIATION_PLACEHOLDER_RE = /\b(Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|fig|no)\./gi;
+function extractWords(text: string, lang: UiLanguage = 'en'): string[] {
+  const clean = String(text || '').trim();
+  if (!clean) return [];
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const bcp47 = getUiLanguageMeta(lang).bcp47;
+    const segmenter = new Intl.Segmenter(bcp47, { granularity: 'word' });
+    const out: string[] = [];
+    for (const seg of segmenter.segment(clean)) {
+      if (seg.isWordLike) {
+        out.push(seg.segment);
+      }
+    }
+    if (out.length > 0) return out;
+  }
+  return clean.match(WORD_TOKEN_RE) || [];
+}
+
+const ABBREVIATION_PLACEHOLDER_RE =
+  /(?<![\p{L}\p{N}])(Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|fig|no|nr|z\.b|d\.h|bzw|usw|p\.ex|p\.ej|т\.е|т\.д|т\.п|напр)\./giu;
 
 /**
  * Splits spoken copy into sentences while preserving decimals (e.g. `3.5s`, `0.88`)
@@ -304,17 +345,31 @@ const TIER_3C_PATTERNS: ReadonlyArray<{
   },
 ];
 
+const NON_ENGLISH_THROAT_OPENERS: Readonly<Record<Exclude<UiLanguage, 'en'>, readonly string[]>> =
+  Object.freeze({
+    de: ['in der heutigen welt', 'hey leute', 'willkommen zurück', 'heute möchte ich über'],
+    ro: ['în lumea de azi', 'salutare tuturor', 'bine ați venit', 'astăzi vreau să vorbesc'],
+    es: ['en el mundo actual', 'hola a todos', 'bienvenidos de nuevo', 'hoy quiero hablar'],
+    fr: ["dans le monde d'aujourd'hui", 'salut tout le monde', 'bienvenue sur ma chaîne'],
+    it: ['nel mondo di oggi', 'ciao a tutti', 'benvenuti nel mio canale'],
+    pt: ['no mundo de hoje', 'olá pessoal', 'bem-vindos de volta'],
+    ru: ['в современном мире', 'привет ребята', 'добро пожаловать на мой канал', 'сегодня я хочу рассказать'],
+  });
+
 export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintResult {
   const pace: DeliveryPace =
     input.deliveryPace === 'calm' || input.deliveryPace === 'brisk'
       ? input.deliveryPace
       : 'natural';
-  const wpm = DELIVERY_PACE_WPM[pace];
-  const wps = DELIVERY_PACE_WPS[pace];
-  const exactWps = wpm / 60;
-
   const cleaned = normalizeTextForLint(input.text);
-  const words = extractWords(cleaned);
+  const resolvedLang: UiLanguage = input.language
+    ? normalizeUiLanguage(input.language)
+    : detectInlineLanguage(cleaned);
+  const wpm = LANGUAGE_DELIVERY_PACE_WPM[resolvedLang]?.[pace] ?? DELIVERY_PACE_WPM[pace];
+  const exactWps = wpm / 60;
+  const wps = Number(exactWps.toFixed(2));
+
+  const words = extractWords(cleaned, resolvedLang);
   const wordCount = words.length;
 
   const hasTarget =
@@ -342,30 +397,36 @@ export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintR
     else pacingStatus = 'hard_overflow';
   }
 
-  // Tier 1: Kill-on-sight AI slop
+  const isEnglish = resolvedLang === 'en';
+
+  // Tier 1: Kill-on-sight AI slop (English wordlist gated strictly to English so non-English scripts never get false flags)
   const tier1Hits: string[] = [];
-  for (const { term, re } of TIER_1_REGEXES) {
-    re.lastIndex = 0;
-    const matches = cleaned.match(re);
-    if (matches) {
-      for (let i = 0; i < matches.length; i++) {
-        tier1Hits.push(term);
+  if (isEnglish) {
+    for (const { term, re } of TIER_1_REGEXES) {
+      re.lastIndex = 0;
+      const matches = cleaned.match(re);
+      if (matches) {
+        for (let i = 0; i < matches.length; i++) {
+          tier1Hits.push(term);
+        }
       }
     }
   }
 
-  // Tier 2: Promo cluster (mask consumed multi-word spans so "innovative solutions" isn't double-counted)
+  // Tier 2: Promo cluster (English wordlist gated to English)
   const tier2Hits: string[] = [];
-  let tier2ScanText = cleaned;
-  for (const { term, re } of TIER_2_REGEXES) {
-    re.lastIndex = 0;
-    const matches = tier2ScanText.match(re);
-    if (matches) {
-      for (let i = 0; i < matches.length; i++) {
-        tier2Hits.push(term);
-      }
-      if (term.includes(' ')) {
-        tier2ScanText = tier2ScanText.replace(re, ' ');
+  if (isEnglish) {
+    let tier2ScanText = cleaned;
+    for (const { term, re } of TIER_2_REGEXES) {
+      re.lastIndex = 0;
+      const matches = tier2ScanText.match(re);
+      if (matches) {
+        for (let i = 0; i < matches.length; i++) {
+          tier2Hits.push(term);
+        }
+        if (term.includes(' ')) {
+          tier2ScanText = tier2ScanText.replace(re, ' ');
+        }
       }
     }
   }
@@ -375,36 +436,50 @@ export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintR
 
   // Sentences for Tier 3B/3D + Burstiness + Breath-Unit Checks
   const sentences = splitSpokenSentences(cleaned);
-  const sentenceWordCounts = sentences.map((s) => extractWords(s).length);
+  const sentenceWordCounts = sentences.map((s) => extractWords(s, resolvedLang).length);
 
-  // Tier 3B: Throat-clearing openers (first 2 sentences only)
+  // Tier 3B: Throat-clearing openers (first 2 sentences only; language-aware)
   const openingWindow = sentences.slice(0, 2).join(' ');
+  const openingWindowLower = openingWindow.toLowerCase();
   const tier3bOpeners: string[] = [];
-  for (const { term, re } of TIER_3B_REGEXES) {
-    if (re.test(openingWindow)) {
-      tier3bOpeners.push(term);
+  if (isEnglish) {
+    for (const { term, re } of TIER_3B_REGEXES) {
+      if (re.test(openingWindow)) {
+        tier3bOpeners.push(term);
+      }
+    }
+  } else {
+    const localOpeners = NON_ENGLISH_THROAT_OPENERS[resolvedLang] || [];
+    for (const phrase of localOpeners) {
+      if (openingWindowLower.includes(phrase)) {
+        tier3bOpeners.push(phrase);
+      }
     }
   }
 
-  // Tier 3C: Structural AI tics across full script
+  // Tier 3C: Structural AI tics across full script (English patterns gated to English)
   const tier3cStructuralTics: StructuralTicHit[] = [];
-  for (const { category, re } of TIER_3C_PATTERNS) {
-    re.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(cleaned)) !== null) {
-      tier3cStructuralTics.push({
-        category,
-        match: m[0].replace(/\s+/g, ' ').trim().slice(0, 80),
-      });
+  if (isEnglish) {
+    for (const { category, re } of TIER_3C_PATTERNS) {
+      re.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(cleaned)) !== null) {
+        tier3cStructuralTics.push({
+          category,
+          match: m[0].replace(/\s+/g, ' ').trim().slice(0, 80),
+        });
+      }
     }
   }
 
-  // Tier 3D: Premature wrap-ups (final 2 sentences only)
+  // Tier 3D: Premature wrap-ups (final 2 sentences only; English patterns gated to English)
   const closingWindow = sentences.slice(-2).join(' ');
   const tier3dWrapUps: string[] = [];
-  for (const { term, re } of TIER_3D_REGEXES) {
-    if (re.test(closingWindow)) {
-      tier3dWrapUps.push(term);
+  if (isEnglish) {
+    for (const { term, re } of TIER_3D_REGEXES) {
+      if (re.test(closingWindow)) {
+        tier3dWrapUps.push(term);
+      }
     }
   }
 
@@ -444,6 +519,7 @@ export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintR
   );
 
   return {
+    language: resolvedLang,
     deliveryPace: pace,
     wpm,
     wps,

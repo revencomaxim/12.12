@@ -3600,22 +3600,23 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <span>Auto-reference My Channel Pulse winners in AI briefs &amp; drafts</span>
               </button>
 
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#07090D] border border-white/[0.08] px-3.5 py-2">
-                <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-                  <Globe className="w-3.5 h-3.5 text-sky-400" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-[#08090a] border border-white/[0.09] px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs text-[#d0d6e0] shrink-0">
+                  <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
                   <span>Workspace UI Language</span>
-                  <span className="text-[10px] text-[#64748B]">(menus only)</span>
+                  <span className="text-[10px] text-[#8a8f98]">(interface &amp; coaching)</span>
                 </div>
-                <div className="inline-flex items-center bg-[#11161F] border border-white/[0.08] rounded-full p-0.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Workspace UI Language">
                   {supportedLanguages.map((langOpt) => (
                     <button
                       key={langOpt.code}
                       type="button"
+                      title={langOpt.nativeName}
                       onClick={() => setLanguage(langOpt.code)}
-                      className={`px-3 py-1 text-[11px] font-mono rounded-full cursor-pointer transition-colors ${
+                      className={`min-h-[40px] sm:min-h-[30px] px-2.5 py-1 text-[11px] font-mono rounded-lg border cursor-pointer transition-colors ${
                         language === langOpt.code
-                          ? 'bg-sky-500 text-[#090B0E] font-semibold'
-                          : 'text-[#94A3B8] hover:text-white'
+                          ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                          : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
                       }`}
                     >
                       {langOpt.shortLabel}

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Request, type Response, type Router } from 'express';
 import { LEGAL_ENTITY } from '../src/config/legalEntity.ts';
 import { getTrustedClientIp } from '../src/middleware/auth.ts';
+import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
 
 const WITHDRAWAL_RATE_LIMIT_MAX = 5;
 const WITHDRAWAL_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
@@ -143,15 +144,18 @@ export function createLegalWithdrawalRouter(
   router.post('/withdrawal', async (req: Request, res: Response) => {
     const now = options.now ? options.now() : new Date();
     const clientIp = getTrustedClientIp(req);
+    const uiLang = getRequestUiLanguage(req);
 
     const rateCheck = checkWithdrawalIpRateLimit(clientIp, now.getTime());
     if (!rateCheck.allowed) {
       res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
       return res.status(429).json({
-        ok: false,
-        code: 'WITHDRAWAL_RATE_LIMITED',
+        ...localizeServerError(
+          'WITHDRAWAL_RATE_LIMITED',
+          uiLang,
+          'Too many withdrawal submissions from this network. Please wait a few minutes and try again.'
+        ),
         retryAfterSec: rateCheck.retryAfterSec,
-        error: 'Too many withdrawal submissions from this network. Please wait a few minutes and try again.',
       });
     }
 
@@ -163,24 +167,39 @@ export function createLegalWithdrawalRouter(
     const note = cleanField(body.note, 1000);
 
     if (fullName.length < 2) {
+      const loc = localizeServerError(
+        'WITHDRAWAL_INVALID_INPUT',
+        uiLang,
+        'Please enter your full name.'
+      );
       return res.status(400).json({
         ok: false,
         code: 'INVALID_WITHDRAWAL_REQUEST',
-        error: 'Please enter your full name.',
+        error: loc.error,
       });
     }
     if (!email || !EMAIL_RE.test(email)) {
+      const loc = localizeServerError(
+        'WITHDRAWAL_INVALID_EMAIL',
+        uiLang,
+        'Please enter a valid email address for your confirmation receipt.'
+      );
       return res.status(400).json({
         ok: false,
         code: 'INVALID_WITHDRAWAL_REQUEST',
-        error: 'Please enter a valid email address for your confirmation receipt.',
+        error: loc.error,
       });
     }
     if (contractReference.length < 2) {
+      const loc = localizeServerError(
+        'WITHDRAWAL_INVALID_INPUT',
+        uiLang,
+        'Please enter your account email or Stripe invoice / subscription ID.'
+      );
       return res.status(400).json({
         ok: false,
         code: 'INVALID_WITHDRAWAL_REQUEST',
-        error: 'Please enter your account email or Stripe invoice / subscription ID.',
+        error: loc.error,
       });
     }
 

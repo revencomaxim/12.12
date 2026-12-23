@@ -24,6 +24,20 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import {
+  getLocalizedBottleneck,
+  getLocalizedBusinessType,
+  getLocalizedGrowthObjective,
+  getLocalizedMilestoneLabel,
+  getLocalizedNicheLabel,
+  getLocalizedNichePreset,
+  getLocalizedOccupationLabel,
+  getLocalizedSpeakingCadence,
+  getLocalizedToneLabel,
+  getLocalizedWeeklyCadenceLabel,
+} from '../i18n/nicheLabels';
+import { UI_LANGUAGE_META } from '../i18n/supportedLanguages';
 import { normalizeHandle } from '../utils/handleUtils';
 import { OnboardingWinnerStudio } from './OnboardingWinnerStudio';
 import {
@@ -84,26 +98,26 @@ export interface OnboardingExperienceProps {
 
 type WizardPhase = 'steps' | 'synthesizing' | 'reveal';
 
-const QUICK_STEP_LABELS = [
-  'Niche & Goal',
-  'Instagram (Optional)',
+const QUICK_STEP_LABEL_KEYS = [
+  'public.onboarding.wizard.quickSteps.nicheGoal',
+  'public.onboarding.wizard.quickSteps.instagramOpt',
 ] as const;
 
-const STEP_LABELS = [
-  'Instagram',
-  'Niches & Skills',
-  'Growth Goal',
-  'Targets',
-  'Brand Voices',
-  'Viral Winners',
-  'Bottleneck',
+const STEP_LABEL_KEYS = [
+  'public.onboarding.wizard.deepSteps.instagram',
+  'public.onboarding.wizard.deepSteps.nichesSkills',
+  'public.onboarding.wizard.deepSteps.growthGoal',
+  'public.onboarding.wizard.deepSteps.targets',
+  'public.onboarding.wizard.deepSteps.brandVoices',
+  'public.onboarding.wizard.deepSteps.viralWinners',
+  'public.onboarding.wizard.deepSteps.bottleneck',
 ] as const;
 
-const SYNTHESIS_STAGES = [
-  'Verifying Instagram handle & connected links',
-  'Synthesizing combined niches, skills & business models',
-  'Extracting viral winner hooks, pacing & audience triggers',
-  'Generating your Brand Growth Brief & 3 native Hook Angles',
+const SYNTHESIS_STAGE_KEYS = [
+  'public.onboarding.wizard.synthesis.stage1',
+  'public.onboarding.wizard.synthesis.stage2',
+  'public.onboarding.wizard.synthesis.stage3',
+  'public.onboarding.wizard.synthesis.stage4',
 ] as const;
 
 export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
@@ -116,7 +130,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   onSkip,
   onCancelRecalibrate,
 }) => {
-  const { language, setLanguage } = useLanguage();
+  const { language, t } = useLanguage();
   const prefersReducedMotion = useReducedMotion();
   const isQuickStart = !isRecalibrating;
   const [useGuidedBrandFlow, setUseGuidedBrandFlow] = useState<boolean>(() =>
@@ -127,7 +141,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       setUseGuidedBrandFlow(true);
     }
   }, [startInBrandAutoDetect]);
-  const activeStepLabels = isQuickStart ? QUICK_STEP_LABELS : STEP_LABELS;
+  const activeStepLabels = useMemo(
+    () => (isQuickStart ? QUICK_STEP_LABEL_KEYS : STEP_LABEL_KEYS).map((key) => t(key)),
+    [isQuickStart, t]
+  );
   const [phase, setPhase] = useState<WizardPhase>('steps');
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [isCompleting, setIsCompleting] = useState<boolean>(false);
@@ -340,7 +357,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const addReferenceLink = () => {
     const cleaned = normalizeExternalUrl(newLinkDraft);
     if (!cleaned) {
-      setValidationError('Enter a valid website, YouTube, or TikTok URL (e.g. yoursite.com).');
+      setValidationError(t('errors.INVALID_INPUT'));
       return;
     }
     setValidationError('');
@@ -367,12 +384,12 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const addCustomIndustry = () => {
     const cleaned = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 180);
     if (cleaned.length < 2) {
-      setValidationError('Enter at least 2 characters for your custom industry or sub-niche.');
+      setValidationError(t('errors.INVALID_INPUT'));
       return;
     }
     setValidationError('');
     if (customIndustries.length >= 4) {
-      setValidationError('You can add up to 4 custom industries alongside presets.');
+      setValidationError(t('public.onboarding.guided.maxReached'));
       return;
     }
     if (!customIndustries.some((item) => item.toLowerCase() === cleaned.toLowerCase())) {
@@ -599,11 +616,11 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
           setCustomIndustryDraft('');
         }
         if (selectedPresetIds.length === 0 && nextCustom.length === 0) {
-          setValidationError('Pick a niche chip or type your own niche to personalize YouTuMax.');
+          setValidationError(t('public.onboarding.wizard.validation.pickNiche'));
           return;
         }
         if (!primaryGrowthObjective) {
-          setValidationError('Pick a primary goal so YouTuMax can tailor your hooks and CTAs.');
+          setValidationError(t('public.onboarding.wizard.quickStep1.primaryGoalLabel'));
           return;
         }
         setStepIndex(1);
@@ -615,9 +632,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
 
     if (stepIndex === 0) {
       if (!normalizedIg.handle && !freshAccountConfirmed) {
-        setValidationError(
-          'Enter your Instagram @handle or profile URL, or check "I’m launching a fresh account" to continue.'
-        );
+        setValidationError(t('public.onboarding.wizard.validation.igOrFresh'));
         return;
       }
     }
@@ -640,14 +655,12 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
         addCustomBusinessModel();
       }
       if (selectedPresetIds.length === 0 && nextCustom.length === 0) {
-        setValidationError(
-          'Select at least one industry or add your own custom industry so AI can calibrate your brand.'
-        );
+        setValidationError(t('public.onboarding.wizard.validation.pickNiche'));
         return;
       }
     }
     if (stepIndex === 2 && !primaryGrowthObjective) {
-      setValidationError('Pick your primary growth objective to continue.');
+      setValidationError(t('public.onboarding.wizard.quickStep1.primaryGoalLabel'));
       return;
     }
     if (stepIndex === 4 && customVoiceDraft.trim().length >= 2) {
@@ -731,7 +744,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       window.clearInterval(stageIntervalRef.current);
     }
     stageIntervalRef.current = window.setInterval(() => {
-      setActiveSynthesisStage((prev) => (prev < SYNTHESIS_STAGES.length - 1 ? prev + 1 : prev));
+      setActiveSynthesisStage((prev) => (prev < SYNTHESIS_STAGE_KEYS.length - 1 ? prev + 1 : prev));
     }, 650);
 
     const startedAt = Date.now();
@@ -796,7 +809,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
         onboardingSkippedAt: null,
         updatedAt: now,
       });
-      setSynthesisNotice('Calibrated locally from your multi-dimensional profile — ready to roll.');
+      setSynthesisNotice(t('public.onboarding.wizard.readySub'));
     }
 
     const elapsed = Date.now() - startedAt;
@@ -810,7 +823,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       stageIntervalRef.current = null;
     }
 
-    setActiveSynthesisStage(SYNTHESIS_STAGES.length - 1);
+    setActiveSynthesisStage(SYNTHESIS_STAGE_KEYS.length - 1);
     setSynthesizedProfile(finalProfile);
     setPhase('reveal');
   };
@@ -861,56 +874,37 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       className="fixed inset-0 z-[95] flex flex-col h-[100dvh] w-full overflow-hidden bg-[#07090D] text-[#E6EEF2] selection:bg-[#38bdf8]/25 selection:text-white"
     >
       {/* 1. Sticky Top Calibration Header */}
-      <header className="shrink-0 w-full border-b border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <header className="shrink-0 w-full border-b border-white/[0.08] bg-[#08090a]/92 backdrop-blur-xl z-20">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 min-h-[56px] py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex h-8 px-2 items-center justify-center rounded-md bg-[#38bdf8] text-[#0A0F14] font-bold text-xs tracking-wider shrink-0">
+            <span className="inline-flex h-8 px-2 items-center justify-center rounded-md bg-[#ffffff] text-[#08090a] font-bold text-xs tracking-wider shrink-0">
               YM
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold tracking-wide text-[#E6EEF2] truncate">
-                {isRecalibrating ? 'Deepen YouTuMax Creator Profile' : 'YouTuMax Quick Start'}
+              <p className="text-xs font-semibold tracking-wide text-[#f7f8f8] truncate">
+                {isRecalibrating
+                  ? t('public.onboarding.wizard.deepenTitle')
+                  : t('public.onboarding.wizard.quickStartTitle')}
               </p>
-              <p className="text-[11px] text-[#7D919E] truncate">
+              <p className="text-[11px] text-[#8a8f98] truncate">
                 {phase === 'steps'
-                  ? `Step ${stepIndex + 1} of ${activeStepLabels.length} · ${activeStepLabels[stepIndex]}`
+                  ? t('public.onboarding.wizard.stepProgress', {
+                      current: stepIndex + 1,
+                      total: activeStepLabels.length,
+                      label: activeStepLabels[stepIndex],
+                    })
                   : phase === 'synthesizing'
-                    ? 'Synthesizing Strategic Creator Profile'
-                    : 'Calibrated Brand Growth Brief Ready'}
+                    ? t('public.onboarding.wizard.synthesizingSub')
+                    : t('public.onboarding.wizard.readySub')}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div
-              role="group"
-              aria-label="Language"
-              className="inline-flex items-center bg-[#090F13] border border-[#24353F] rounded-md p-0.5 text-[11px] font-mono"
-            >
-              <button
-                type="button"
-                data-testid="onboarding-lang-en"
-                onClick={() => setLanguage('en')}
-                className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  language === 'en' ? 'bg-[#38bdf8] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                data-testid="onboarding-lang-ro"
-                onClick={() => setLanguage('ro')}
-                className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  language === 'ro' ? 'bg-[#38bdf8] text-[#070B0E] font-bold' : 'text-[#A2B3BC] hover:text-white'
-                }`}
-              >
-                RO
-              </button>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageSwitcher variant="compact" align="right" />
             {isGuest && phase === 'steps' && (
-              <span className="hidden sm:inline text-[11px] text-[#8DA2AF] tabular-nums">
-                Guest Preview · 30m Session
+              <span className="hidden sm:inline text-[11px] text-[#8a8f98] tabular-nums">
+                {t('public.onboarding.wizard.guestSession')}
               </span>
             )}
             {phase === 'steps' && isRecalibrating && onCancelRecalibrate ? (
@@ -918,9 +912,9 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 type="button"
                 data-testid="onboarding-cancel-recalibrate-btn"
                 onClick={onCancelRecalibrate}
-                className="text-xs font-medium text-[#8DA2AF] hover:text-white transition-colors px-2.5 py-1.5 rounded-md hover:bg-[#131E26] cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] text-xs font-medium text-[#8a8f98] hover:text-white transition-colors px-2.5 py-1.5 rounded-md hover:bg-[#191a1f] cursor-pointer"
               >
-                Cancel
+                {t('actions.cancel')}
               </button>
             ) : phase === 'steps' && onSkip ? (
               <button
@@ -928,14 +922,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 data-testid="onboarding-skip-btn"
                 disabled={isCompleting}
                 onClick={() => void handleSkipForNow()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C5D4DD] hover:text-white bg-[#0D1418] hover:bg-[#142029] border border-[#243642] hover:border-[#2BB3C0] transition-colors px-3 py-1.5 rounded-md cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 text-xs font-medium text-[#d0d6e0] hover:text-white bg-[#111215] hover:bg-[#191a1f] border border-white/[0.1] hover:border-white/[0.2] transition-colors px-3 py-1.5 rounded-md cursor-pointer disabled:opacity-50"
               >
-                <SkipForward className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                <span>Skip for now</span>
+                <SkipForward className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
+                <span>{t('public.onboarding.guided.skipForNow')}</span>
               </button>
             ) : phase === 'steps' ? (
-              <span className="hidden md:inline text-[11px] font-mono text-[#7D919E]">
-                Quick Setup
+              <span className="hidden md:inline text-[11px] font-mono text-[#8a8f98]">
+                {t('public.onboarding.wizard.quickSetup')}
               </span>
             ) : null}
           </div>
@@ -950,14 +944,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               aria-valuenow={stepIndex + 1}
               aria-valuemin={1}
               aria-valuemax={activeStepLabels.length}
-              aria-label="Onboarding calibration progress"
+              aria-label={t('public.onboarding.wizard.progressAria')}
             >
               {activeStepLabels.map((label, idx) => {
                 const isDone = idx < stepIndex;
                 const isActive = idx === stepIndex;
                 return (
                   <button
-                    key={label}
+                    key={idx}
                     type="button"
                     onClick={() => {
                       if (idx <= stepIndex) {
@@ -965,7 +959,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       }
                     }}
                     disabled={idx > stepIndex}
-                    aria-label={`Step ${idx + 1}: ${label}`}
+                    aria-label={t('public.onboarding.wizard.stepAria', {
+                      index: idx + 1,
+                      label,
+                    })}
                     className="group flex flex-col gap-1 text-left focus:outline-none disabled:cursor-default"
                   >
                     <div
@@ -973,8 +970,8 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                         isActive
                           ? 'bg-[#38bdf8]'
                           : isDone
-                            ? 'bg-[#2DD4BF]'
-                            : 'bg-[#1B2831]'
+                            ? 'bg-[#22c55e]'
+                            : 'bg-white/[0.1]'
                       }`}
                     />
                     <span
@@ -982,8 +979,8 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                         isActive
                           ? 'text-[#38bdf8] font-medium'
                           : isDone
-                            ? 'text-[#9EB2BE]'
-                            : 'text-[#556975]'
+                            ? 'text-[#d0d6e0]'
+                            : 'text-[#8a8f98]'
                       }`}
                     >
                       {idx + 1}. {label}
@@ -1017,24 +1014,25 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6" data-testid="onboarding-quick-step-1">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          Step 1 of 2 · Niche &amp; Primary Goal
+                          {t('public.onboarding.wizard.quickStep1.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          What do you create &amp; who do you want to reach?
+                          {t('public.onboarding.wizard.quickStep1.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          Pick your niche and primary goal to tailor YouTuMax right away. You can deepen your Voice DNA anytime inside the workspace.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.quickStep1.subtitle')}
                         </p>
                       </div>
 
-                      <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 space-y-5">
+                      <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-5 space-y-5">
                         <div className="space-y-2.5">
-                          <label className="block text-xs font-medium text-[#C5D4DD]">
-                            Pick your niche (or type your own below)
+                          <label className="block text-xs font-medium text-[#d0d6e0]">
+                            {t('public.onboarding.wizard.quickStep1.pickNicheLabel')}
                           </label>
                           <div className="flex flex-wrap gap-2">
                             {domainPresets.slice(0, 10).map((preset) => {
                               const selected = selectedPresetIds.includes(preset.id);
+                              const localized = getLocalizedNichePreset(preset.id, t, preset);
                               return (
                                 <button
                                   key={preset.id}
@@ -1044,13 +1042,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                     toggleNichePreset(preset.id);
                                     setValidationError('');
                                   }}
-                                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-[#16232B] border-[#38bdf8] text-white'
-                                      : 'bg-[#080D11] border-[#24343E] text-[#9EB2BE] hover:border-[#2BB3C0] hover:text-white'
+                                      ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                      : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2] hover:text-white'
                                   }`}
                                 >
-                                  {preset.label}
+                                  {localized.label}
                                 </button>
                               );
                             })}
@@ -1064,43 +1062,44 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 setCustomIndustryDraft(e.target.value);
                                 setValidationError('');
                               }}
-                              placeholder="e.g. Home Sourdough Baking, Personal Finance, Dog Training..."
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                              placeholder={t('public.onboarding.wizard.quickStep1.customNichePlaceholder')}
+                              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                             />
                             <input
                               type="text"
                               data-testid="quick-audience-input"
                               value={quickAudienceNote}
                               onChange={(e) => setQuickAudienceNote(e.target.value)}
-                              placeholder="Target audience (optional, e.g., busy home bakers, first-time dog owners)"
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#2BB3C0] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
+                              placeholder={t('public.onboarding.wizard.quickStep1.audiencePlaceholder')}
+                              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                             />
                           </div>
                         </div>
 
-                        <div className="space-y-2.5 pt-2 border-t border-[#18242C]">
-                          <label className="block text-xs font-medium text-[#C5D4DD]">
-                            Primary goal right now
+                        <div className="space-y-2.5 pt-2 border-t border-white/[0.09]">
+                          <label className="block text-xs font-medium text-[#d0d6e0]">
+                            {t('public.onboarding.wizard.quickStep1.primaryGoalLabel')}
                           </label>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {GROWTH_OBJECTIVE_OPTIONS.map((goal) => {
                               const selected = primaryGrowthObjective === goal.id;
+                              const localizedGoal = getLocalizedGrowthObjective(goal.id, t, goal);
                               return (
                                 <button
                                   key={goal.id}
                                   type="button"
                                   data-testid={`quick-goal-card-${goal.id}`}
                                   onClick={() => setPrimaryGrowthObjective(goal.id)}
-                                  className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
+                                  className={`min-h-[44px] text-left p-3 rounded-lg border transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                      : 'bg-[#080D11] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                                      ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                      : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-semibold flex items-center gap-1.5">
                                       <Target className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
-                                      {goal.label}
+                                      {localizedGoal.label}
                                     </span>
                                     {selected && <Check className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />}
                                   </div>
@@ -1118,24 +1117,24 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6" data-testid="onboarding-quick-step-2">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          Step 2 of 2 · Instagram Handle (Optional)
+                          {t('public.onboarding.wizard.quickStep2.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          Connect your Instagram or start fresh
+                          {t('public.onboarding.wizard.quickStep2.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          Add your public handle to unlock live Daily Instagram Pulse metrics—or leave it blank to jump straight into YouTuMax.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.quickStep2.subtitle')}
                         </p>
                       </div>
 
-                      <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 sm:p-6 space-y-4">
+                      <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-5 sm:p-6 space-y-4">
                         <div className="space-y-2">
                           <label
                             htmlFor="quick-ig-handle"
-                            className="flex items-center gap-2 text-xs font-medium text-[#C5D4DD]"
+                            className="flex items-center gap-2 text-xs font-medium text-[#d0d6e0]"
                           >
                             <Instagram className="w-3.5 h-3.5 text-[#38bdf8]" />
-                            Instagram @handle or profile URL (optional)
+                            {t('public.onboarding.wizard.quickStep2.igLabel')}
                           </label>
                           <input
                             id="quick-ig-handle"
@@ -1147,17 +1146,19 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.value.trim()) setFreshAccountConfirmed(false);
                               setValidationError('');
                             }}
-                            placeholder="e.g. @yourhandle or https://instagram.com/yourhandle"
-                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
+                            placeholder={t('public.onboarding.wizard.quickStep2.igPlaceholder')}
+                            className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none transition-colors"
                           />
                           {normalizedIg.handle && (
-                            <p className="text-xs text-[#2DD4BF]">
-                              Ready to track: {normalizedIg.handle}
+                            <p className="text-xs text-[#22c55e]">
+                              {t('public.onboarding.wizard.quickStep2.readyToTrack', {
+                                handle: normalizedIg.handle,
+                              })}
                             </p>
                           )}
                         </div>
 
-                        <label className="flex items-center gap-2.5 pt-2 border-t border-[#18242C] text-xs text-[#C5D4DD] cursor-pointer select-none">
+                        <label className="flex items-center gap-2.5 pt-2 border-t border-white/[0.09] text-xs text-[#d0d6e0] cursor-pointer select-none">
                           <input
                             type="checkbox"
                             data-testid="onboarding-fresh-account-checkbox"
@@ -1167,9 +1168,9 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.checked) setInstagramInput('');
                               setValidationError('');
                             }}
-                            className="h-4 w-4 rounded border-[#2E424F] bg-[#080D11] accent-[#38bdf8]"
+                            className="h-4 w-4 rounded border-white/25 bg-[#191a1f] accent-[#38bdf8]"
                           />
-                          <span>Starting fresh / skip Instagram for now</span>
+                          <span>{t('public.onboarding.wizard.quickStep2.startingFreshCheck')}</span>
                         </label>
                       </div>
                     </div>
@@ -1180,24 +1181,24 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          01 / Instagram Identity
+                          {t('public.onboarding.wizard.deepStep1.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          Connect your Instagram handle & brand links
+                          {t('public.onboarding.wizard.deepStep1.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          We inspect your public profile and optional links to calibrate hooks, positioning, and Daily Instagram Pulse—zero generic defaults.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep1.subtitle')}
                         </p>
                       </div>
 
-                      <div className="grid gap-4 bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 sm:p-6">
+                      <div className="grid gap-4 bg-[#111215] border border-white/[0.09] rounded-xl p-5 sm:p-6">
                         <div className="space-y-2">
                           <label
                             htmlFor="onboarding-ig-handle"
-                            className="flex items-center gap-2 text-xs font-medium text-[#C5D4DD]"
+                            className="flex items-center gap-2 text-xs font-medium text-[#d0d6e0]"
                           >
                             <Instagram className="w-3.5 h-3.5 text-[#38bdf8]" />
-                            Instagram @handle or profile URL
+                            {t('public.onboarding.wizard.deepStep1.igLabel')}
                           </label>
                           <input
                             id="onboarding-ig-handle"
@@ -1209,15 +1210,18 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.value.trim()) setFreshAccountConfirmed(false);
                               setValidationError('');
                             }}
-                            placeholder="e.g. @yourhandle or https://instagram.com/yourhandle"
-                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
+                            placeholder={t('public.onboarding.wizard.quickStep2.igPlaceholder')}
+                            className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none transition-colors"
                           />
                           {normalizedIg.handle ? (
-                            <p className="text-xs text-[#2DD4BF]">
-                              Detected profile: {normalizedIg.handle} · {normalizedIg.url}
+                            <p className="text-xs text-[#22c55e]">
+                              {t('public.onboarding.wizard.deepStep1.detectedProfile', {
+                                handle: normalizedIg.handle,
+                                url: normalizedIg.url,
+                              })}
                             </p>
                           ) : (
-                            <label className="inline-flex items-center gap-2 pt-1 text-xs text-[#95AAB7] cursor-pointer select-none">
+                            <label className="inline-flex items-center gap-2 pt-1 text-xs text-[#8a8f98] cursor-pointer select-none">
                               <input
                                 type="checkbox"
                                 data-testid="onboarding-fresh-account-checkbox"
@@ -1226,20 +1230,20 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   setFreshAccountConfirmed(e.target.checked);
                                   setValidationError('');
                                 }}
-                                className="h-3.5 w-3.5 rounded border-[#2E424F] bg-[#080D11] accent-[#38bdf8]"
+                                className="h-3.5 w-3.5 rounded border-white/25 bg-[#191a1f] accent-[#38bdf8]"
                               />
-                              I’m launching a fresh Instagram account (no handle yet)
+                              {t('public.onboarding.wizard.deepStep1.freshAccountCheck')}
                             </label>
                           )}
                         </div>
 
-                        <div className="pt-2 border-t border-[#18242C] space-y-2.5">
+                        <div className="pt-2 border-t border-white/[0.09] space-y-2.5">
                           <label
                             htmlFor="onboarding-extra-link"
-                            className="flex items-center gap-2 text-xs font-medium text-[#C5D4DD]"
+                            className="flex items-center gap-2 text-xs font-medium text-[#d0d6e0]"
                           >
-                            <Globe className="w-3.5 h-3.5 text-[#8DA2AF]" />
-                            Optional website, YouTube, or TikTok links (up to 4)
+                            <Globe className="w-3.5 h-3.5 text-[#8a8f98]" />
+                            {t('public.onboarding.wizard.deepStep1.extraLinksLabel')}
                           </label>
                           <div className="flex flex-col sm:flex-row gap-2">
                             <input
@@ -1253,17 +1257,17 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   addReferenceLink();
                                 }
                               }}
-                              placeholder="https://yourwebsite.com or youtube.com/@channel"
-                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-sm text-white placeholder-[#556975] outline-none transition-colors"
+                              placeholder={t('public.onboarding.wizard.deepStep1.extraLinksPlaceholder')}
+                              className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none transition-colors"
                             />
                             <button
                               type="button"
                               onClick={addReferenceLink}
                               disabled={referenceLinks.length >= 4}
-                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-[#263844] text-xs font-medium text-[#E6EEF2] disabled:opacity-40 transition-colors shrink-0"
+                              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs font-medium text-[#f7f8f8] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              Add Link
+                              {t('public.onboarding.wizard.deepStep1.addLink')}
                             </button>
                           </div>
 
@@ -1272,14 +1276,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               {referenceLinks.map((url) => (
                                 <li
                                   key={url}
-                                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090F13] border border-[#1B2831] text-xs text-[#C5D4DD]"
+                                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#08090a] border border-white/[0.09] text-xs text-[#d0d6e0]"
                                 >
                                   <span className="truncate">{url}</span>
                                   <button
                                     type="button"
                                     onClick={() => removeReferenceLink(url)}
-                                    aria-label={`Remove ${url}`}
-                                    className="text-[#7D919E] hover:text-rose-400 transition-colors shrink-0"
+                                    aria-label={t('public.onboarding.guided.removeItemAria', {
+                                      item: url,
+                                    })}
+                                    className="text-[#8a8f98] hover:text-rose-400 transition-colors shrink-0 cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1297,29 +1303,32 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          02 / Niches, Occupations & Business Models
+                          {t('public.onboarding.wizard.deepStep2.eyebrow')}
                         </p>
                         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white text-balance">
-                          Combine your niches, skill stack, and models
+                          {t('public.onboarding.wizard.deepStep2.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          Real creators rarely fit one box. Blend multiple industries (e.g. Fitness + Biology), multi-select your skills (e.g. Coach + Copywriter + Researcher), and choose every business model you run.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep2.subtitle')}
                         </p>
                       </div>
 
                       {/* 2A. Niches / Industries Multi-Select */}
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-semibold text-[#D6E3EB]">
-                            1. Niches & Industries (select 1–4 + custom)
+                          <p className="text-xs font-semibold text-[#f7f8f8]">
+                            {t('public.onboarding.wizard.deepStep2.nichesHeading')}
                           </p>
-                          <span className="text-[11px] font-mono text-[#7D919E]">
-                            {selectedPresetIds.length + customIndustries.length} selected
+                          <span className="text-[11px] font-mono text-[#8a8f98]">
+                            {t('public.onboarding.wizard.deepStep2.selectedCount', {
+                              count: selectedPresetIds.length + customIndustries.length,
+                            })}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                           {domainPresets.map((preset) => {
                             const selected = selectedPresetIds.includes(preset.id);
+                            const localized = getLocalizedNichePreset(preset.id, t, preset);
                             return (
                               <button
                                 key={preset.id}
@@ -1327,26 +1336,26 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 aria-pressed={selected}
                                 data-testid={`niche-card-${preset.id}`}
                                 onClick={() => toggleNichePreset(preset.id)}
-                                className={`text-left p-3.5 rounded-xl border transition-colors ${
+                                className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
                                   selected
-                                    ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                    : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                                    ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                    : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                                  <span className="text-sm font-semibold">{preset.shortLabel}</span>
+                                  <span className="text-sm font-semibold">{localized.shortLabel}</span>
                                   <span
                                     className={`inline-flex h-4 w-4 items-center justify-center rounded border shrink-0 transition-colors ${
                                       selected
-                                        ? 'bg-[#38bdf8] border-[#38bdf8] text-[#080C0F]'
-                                        : 'border-[#2E424F] bg-transparent'
+                                        ? 'bg-[#38bdf8] border-[#38bdf8] text-[#08090a]'
+                                        : 'border-white/25 bg-transparent'
                                     }`}
                                   >
                                     {selected && <Check className="w-3 h-3 stroke-[3]" />}
                                   </span>
                                 </div>
-                                <p className="text-xs text-[#889CA8] leading-snug line-clamp-2">
-                                  {preset.description}
+                                <p className="text-xs text-[#8a8f98] leading-snug line-clamp-2">
+                                  {localized.description}
                                 </p>
                               </button>
                             );
@@ -1354,7 +1363,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                         </div>
 
                         {/* Custom Industry Adder */}
-                        <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-3">
+                        <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 space-y-3">
                           <div className="flex flex-col sm:flex-row gap-2">
                             <input
                               id="onboarding-custom-niche"
@@ -1371,39 +1380,40 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   addCustomIndustry();
                                 }
                               }}
-                              placeholder="Add custom industry (e.g. Calisthenics, Real Estate, Specialty Coffee, Personal Finance...)"
-                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs sm:text-sm text-white placeholder-[#556975] outline-none"
+                              placeholder={t('public.onboarding.wizard.deepStep2.customIndustryPlaceholder')}
+                              className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
                             />
                             <button
                               type="button"
                               data-testid="onboarding-add-custom-niche-btn"
                               onClick={addCustomIndustry}
                               disabled={customIndustries.length >= 4}
-                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-[#263844] text-xs font-medium text-[#E6EEF2] disabled:opacity-40 transition-colors shrink-0"
+                              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs font-medium text-[#f7f8f8] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              Add Industry
+                              {t('public.onboarding.wizard.deepStep2.addIndustry')}
                             </button>
                           </div>
 
                           {(selectedPresetIds.length > 0 || customIndustries.length > 0) && (
                             <div
                               data-testid="onboarding-selected-niches"
-                              className="pt-2 border-t border-[#18242C] flex flex-wrap items-center gap-1.5"
+                              className="pt-2 border-t border-white/[0.09] flex flex-wrap items-center gap-1.5"
                             >
-                              <span className="text-[11px] font-mono text-[#7D919E] mr-1">
-                                Active niche blend:
+                              <span className="text-[11px] font-mono text-[#8a8f98] mr-1">
+                                {t('public.onboarding.wizard.deepStep2.activeBlend')}
                               </span>
                               {selectedPresetIds.map((id) => {
                                 const meta = getNichePresetMeta(id);
+                                const localized = getLocalizedNichePreset(id, t, meta);
                                 return (
                                   <button
                                     key={id}
                                     type="button"
                                     onClick={() => toggleNichePreset(id)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[11px] font-medium text-[#7dd3fc] hover:bg-[#38bdf8]/25 transition-colors"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[11px] font-medium text-[#7dd3fc] hover:bg-[#38bdf8]/25 transition-colors cursor-pointer"
                                   >
-                                    {meta.shortLabel}
+                                    {localized.shortLabel}
                                     <X className="w-3 h-3" />
                                   </button>
                                 );
@@ -1413,9 +1423,9 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   key={industry}
                                   type="button"
                                   onClick={() => removeCustomIndustry(industry)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2BB3C0]/15 border border-[#2BB3C0]/40 text-[11px] font-medium text-[#9EEAF2] hover:bg-[#2BB3C0]/25 transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#22c55e]/15 border border-[#22c55e]/40 text-[11px] font-medium text-[#bbf7d0] hover:bg-[#22c55e]/25 transition-colors cursor-pointer"
                                 >
-                                  {industry}
+                                  {getLocalizedNicheLabel(industry, t)}
                                   <X className="w-3 h-3" />
                                 </button>
                               ))}
@@ -1425,14 +1435,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       </div>
 
                       {/* 2B. Multi-Select Occupations & Skills */}
-                      <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-semibold text-[#D6E3EB] flex items-center gap-1.5">
-                            <Briefcase className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                            2. Occupations & Skill Stack (multi-select up to 6)
+                      <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 sm:p-5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-[#f7f8f8] flex items-center gap-1.5">
+                            <Briefcase className="w-3.5 h-3.5 text-[#22c55e]" />
+                            {t('public.onboarding.wizard.deepStep2.occupationsHeading')}
                           </p>
-                          <span className="text-[11px] font-mono text-[#7D919E]">
-                            e.g. Coach + Copywriter + Researcher
+                          <span className="text-[11px] font-mono text-[#8a8f98]">
+                            {t('public.onboarding.wizard.deepStep2.occupationsHint')}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -1445,14 +1455,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 aria-pressed={active}
                                 data-testid={`occupation-option-${role.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                                 onClick={() => toggleOccupation(role)}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                                className={`inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                   active
-                                    ? 'bg-[#2DD4BF]/15 border-[#2DD4BF] text-[#99F6E4]'
-                                    : 'bg-[#090F13] border-[#1E2D36] text-[#A4B8C4] hover:border-[#2F4452]'
+                                    ? 'bg-[#22c55e]/15 border-[#22c55e] text-[#bbf7d0]'
+                                    : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                 }`}
                               >
                                 {active && <Check className="w-3 h-3" />}
-                                {role}
+                                {getLocalizedOccupationLabel(role, t)}
                               </button>
                             );
                           })}
@@ -1461,7 +1471,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               key={role}
                               type="button"
                               onClick={() => toggleOccupation(role)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2DD4BF]/15 border border-[#2DD4BF] text-xs font-medium text-[#99F6E4]"
+                              className="inline-flex min-h-[38px] items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22c55e]/15 border border-[#22c55e] text-xs font-medium text-[#bbf7d0] cursor-pointer"
                             >
                               {role}
                               <X className="w-3 h-3" />
@@ -1480,17 +1490,17 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 addCustomOccupation();
                               }
                             }}
-                            placeholder="Add custom role or skill (e.g. Data Scientist, Dietitian, Podcast Host...)"
-                            className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#2DD4BF] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
+                            placeholder={t('public.onboarding.wizard.deepStep2.customOccupationPlaceholder')}
+                            className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#22c55e] rounded-lg px-3 py-1.5 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                           />
                           <button
                             type="button"
                             onClick={addCustomOccupation}
                             disabled={selectedOccupations.length >= 6}
-                            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-[#263844] text-xs font-medium text-[#E6EEF2] disabled:opacity-40 shrink-0"
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs font-medium text-[#f7f8f8] disabled:opacity-40 shrink-0 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            Add Skill
+                            {t('public.onboarding.wizard.deepStep2.addSkill')}
                           </button>
                         </div>
                       </div>
@@ -1498,17 +1508,20 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       {/* 2C. Multi-Select Business Models */}
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-semibold text-[#D6E3EB] flex items-center gap-1.5">
-                            <Layers className="w-3.5 h-3.5 text-[#8DA2AF]" />
-                            3. Business Models (select all that apply)
+                          <p className="text-xs font-semibold text-[#f7f8f8] flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-[#8a8f98]" />
+                            {t('public.onboarding.wizard.deepStep2.businessHeading')}
                           </p>
-                          <span className="text-[11px] font-mono text-[#7D919E]">
-                            {selectedBusinessModels.length} active
+                          <span className="text-[11px] font-mono text-[#8a8f98]">
+                            {t('public.onboarding.wizard.deepStep2.activeCount', {
+                              count: selectedBusinessModels.length,
+                            })}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                           {BUSINESS_TYPE_OPTIONS.map((biz) => {
                             const selected = selectedBusinessModels.includes(biz.label);
+                            const localizedBiz = getLocalizedBusinessType(biz.id, t, biz);
                             return (
                               <button
                                 key={biz.id}
@@ -1516,18 +1529,18 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 aria-pressed={selected}
                                 data-testid={`biz-option-${biz.id}`}
                                 onClick={() => toggleBusinessModel(biz.label)}
-                                className={`text-left px-3.5 py-3 rounded-lg border transition-colors ${
+                                className={`text-left px-3.5 py-3 rounded-lg border transition-colors cursor-pointer ${
                                   selected
-                                    ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                    : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                                    ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                    : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-semibold">{biz.label}</span>
+                                  <span className="text-xs font-semibold">{localizedBiz.label}</span>
                                   {selected && <Check className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />}
                                 </div>
-                                <div className="text-[11px] text-[#7D919E] mt-0.5">
-                                  {biz.description}
+                                <div className="text-[11px] text-[#8a8f98] mt-0.5">
+                                  {localizedBiz.description}
                                 </div>
                               </button>
                             );
@@ -1545,16 +1558,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 addCustomBusinessModel();
                               }
                             }}
-                            placeholder="Optional custom model (e.g. Paid Newsletter, Sponsorships, Local Clinic...)"
-                            className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
+                            placeholder={t('public.onboarding.wizard.deepStep2.customModelPlaceholder')}
+                            className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-1.5 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                           />
                           <button
                             type="button"
                             onClick={addCustomBusinessModel}
-                            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-[#263844] text-xs font-medium text-[#E6EEF2] shrink-0"
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs font-medium text-[#f7f8f8] shrink-0 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            Add Model
+                            {t('public.onboarding.wizard.deepStep2.addModel')}
                           </button>
                         </div>
                         {customModelsOnly.length > 0 && (
@@ -1564,7 +1577,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 key={m}
                                 type="button"
                                 onClick={() => toggleBusinessModel(m)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[11px] text-[#7dd3fc]"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[11px] text-[#7dd3fc] cursor-pointer"
                               >
                                 {m}
                                 <X className="w-3 h-3" />
@@ -1581,40 +1594,41 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          03 / Primary Growth Objective
+                          {t('public.onboarding.wizard.deepStep3.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          What outcome matters most right now?
+                          {t('public.onboarding.wizard.deepStep3.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          Your primary objective directly shapes how AI writes your CTAs, opening tension, and Today HQ priority actions.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep3.subtitle')}
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {GROWTH_OBJECTIVE_OPTIONS.map((goal) => {
                           const selected = primaryGrowthObjective === goal.id;
+                          const localizedGoal = getLocalizedGrowthObjective(goal.id, t, goal);
                           return (
                             <button
                               key={goal.id}
                               type="button"
                               data-testid={`goal-card-${goal.id}`}
                               onClick={() => setPrimaryGrowthObjective(goal.id)}
-                              className={`text-left p-4 rounded-xl border transition-colors ${
+                              className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                                 selected
-                                  ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                  : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                                  ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                  : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span className="text-sm font-semibold flex items-center gap-2">
                                   <Target className="w-4 h-4 text-[#38bdf8] shrink-0" />
-                                  {goal.label}
+                                  {localizedGoal.label}
                                 </span>
                                 {selected && <Check className="w-4 h-4 text-[#38bdf8] shrink-0" />}
                               </div>
-                              <p className="text-xs text-[#8DA2AF] leading-relaxed">
-                                {goal.description}
+                              <p className="text-xs text-[#8a8f98] leading-relaxed">
+                                {localizedGoal.description}
                               </p>
                             </button>
                           );
@@ -1628,21 +1642,21 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          04 / Target Metrics & Cadence
+                          {t('public.onboarding.wizard.deepStep4.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          Set your 6–12 month milestone & weekly rhythm
+                          {t('public.onboarding.wizard.deepStep4.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          We calibrate your monthly Goal Tracker and batching recommendations around a cadence you can actually sustain.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep4.subtitle')}
                         </p>
                       </div>
 
-                      <div className="grid gap-6 bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 sm:p-6">
+                      <div className="grid gap-6 bg-[#111215] border border-white/[0.09] rounded-xl p-5 sm:p-6">
                         <div className="space-y-3">
-                          <p className="text-xs font-medium text-[#C5D4DD] flex items-center gap-2">
+                          <p className="text-xs font-medium text-[#d0d6e0] flex items-center gap-2">
                             <TrendingUp className="w-3.5 h-3.5 text-[#38bdf8]" />
-                            6–12 month milestone
+                            {t('public.onboarding.wizard.deepStep4.milestoneLabel')}
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {FOLLOWER_MILESTONE_OPTIONS.map((milestone) => {
@@ -1652,23 +1666,23 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   key={milestone}
                                   type="button"
                                   onClick={() => setTargetFollowersMilestone(milestone)}
-                                  className={`text-left px-3.5 py-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
+                                  className={`min-h-[44px] text-left px-3.5 py-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                      : 'bg-[#090F13] border-[#1E2D36] text-[#B8C9D4] hover:border-[#2F4452]'
+                                      ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                      : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                   }`}
                                 >
-                                  {milestone}
+                                  {getLocalizedMilestoneLabel(milestone, t)}
                                 </button>
                               );
                             })}
                           </div>
                         </div>
 
-                        <div className="pt-4 border-t border-[#18242C] space-y-3">
-                          <p className="text-xs font-medium text-[#C5D4DD] flex items-center gap-2">
-                            <Zap className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                            Realistic weekly posting cadence
+                        <div className="pt-4 border-t border-white/[0.09] space-y-3">
+                          <p className="text-xs font-medium text-[#d0d6e0] flex items-center gap-2">
+                            <Zap className="w-3.5 h-3.5 text-[#22c55e]" />
+                            {t('public.onboarding.wizard.deepStep4.cadenceLabel')}
                           </p>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             {WEEKLY_CADENCE_OPTIONS.map((cadence) => {
@@ -1678,13 +1692,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   key={cadence}
                                   type="button"
                                   onClick={() => setWeeklyCadence(cadence)}
-                                  className={`px-3 py-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
+                                  className={`min-h-[44px] px-3 py-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                      : 'bg-[#090F13] border-[#1E2D36] text-[#B8C9D4] hover:border-[#2F4452]'
+                                      ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                      : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                   }`}
                                 >
-                                  {cadence}
+                                  {getLocalizedWeeklyCadenceLabel(cadence, t)}
                                 </button>
                               );
                             })}
@@ -1699,21 +1713,21 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          05 / Brand Voices & Delivery Style
+                          {t('public.onboarding.wizard.deepStep5.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          Dial in how your content should sound
+                          {t('public.onboarding.wizard.deepStep5.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          Combine multiple brand voices or add your own custom voice descriptors so every script, board card, and YouTuMax AI Agent response sounds authentically like you.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep5.subtitle')}
                         </p>
                       </div>
 
-                      <div className="grid gap-5 bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 sm:p-6">
+                      <div className="grid gap-5 bg-[#111215] border border-white/[0.09] rounded-xl p-5 sm:p-6">
                         <div className="space-y-2.5">
-                          <p className="text-xs font-medium text-[#C5D4DD] flex items-center gap-2">
+                          <p className="text-xs font-medium text-[#d0d6e0] flex items-center gap-2">
                             <Volume2 className="w-3.5 h-3.5 text-[#38bdf8]" />
-                            Brand voices (select 1–5 or add custom)
+                            {t('public.onboarding.wizard.deepStep5.voicesLabel')}
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {TONE_ATTRIBUTE_OPTIONS.map((tone) => {
@@ -1724,13 +1738,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   type="button"
                                   aria-pressed={active}
                                   onClick={() => toggleBrandVoice(tone)}
-                                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                                  className={`min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                     active
                                       ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-[#7dd3fc]'
-                                      : 'bg-[#090F13] border-[#1E2D36] text-[#A4B8C4] hover:border-[#2F4452]'
+                                      : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                   }`}
                                 >
-                                  {tone}
+                                  {getLocalizedToneLabel(tone, t)}
                                 </button>
                               );
                             })}
@@ -1739,7 +1753,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 key={voice}
                                 type="button"
                                 onClick={() => toggleBrandVoice(voice)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2BB3C0]/15 border border-[#2BB3C0] text-xs font-medium text-[#9EEAF2]"
+                                className="inline-flex min-h-[38px] items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22c55e]/15 border border-[#22c55e] text-xs font-medium text-[#bbf7d0] cursor-pointer"
                               >
                                 {voice}
                                 <X className="w-3 h-3" />
@@ -1758,39 +1772,42 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                   addCustomVoice();
                                 }
                               }}
-                              placeholder="Add custom brand voice (e.g. Dry Academic Wit, Empathetic Coach, Raw Lab Notes...)"
-                              className="flex-1 bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#556975] outline-none"
+                              placeholder={t('public.onboarding.wizard.deepStep5.customVoicePlaceholder')}
+                              className="min-h-[44px] flex-1 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-1.5 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                             />
                             <button
                               type="button"
                               onClick={addCustomVoice}
-                              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-[#263844] text-xs font-medium text-[#E6EEF2] shrink-0"
+                              className="inline-flex min-h-[44px] items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs font-medium text-[#f7f8f8] shrink-0 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              Add Voice
+                              {t('public.onboarding.wizard.deepStep5.addVoice')}
                             </button>
                           </div>
                         </div>
 
                         <div className="space-y-2.5">
-                          <p className="text-xs font-medium text-[#C5D4DD]">Speaking & pacing cadence</p>
+                          <p className="text-xs font-medium text-[#d0d6e0]">
+                            {t('public.onboarding.wizard.deepStep5.cadenceLabel')}
+                          </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {SPEAKING_CADENCE_OPTIONS.map((opt) => {
                               const active = speakingCadence === opt.label;
+                              const localizedCadence = getLocalizedSpeakingCadence(opt.id, t, opt);
                               return (
                                 <button
                                   key={opt.id}
                                   type="button"
                                   onClick={() => setSpeakingCadence(opt.label)}
-                                  className={`text-left px-3.5 py-2.5 rounded-lg border transition-colors ${
+                                  className={`text-left px-3.5 py-2.5 rounded-lg border transition-colors cursor-pointer ${
                                     active
-                                      ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                      : 'bg-[#090F13] border-[#1E2D36] text-[#B8C9D4] hover:border-[#2F4452]'
+                                      ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                      : 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                                   }`}
                                 >
-                                  <div className="text-xs font-semibold">{opt.label}</div>
-                                  <div className="text-[11px] text-[#7D919E] mt-0.5">
-                                    {opt.description}
+                                  <div className="text-xs font-semibold">{localizedCadence.label}</div>
+                                  <div className="text-[11px] text-[#8a8f98] mt-0.5">
+                                    {localizedCadence.description}
                                   </div>
                                 </button>
                               );
@@ -1798,37 +1815,37 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#18242C]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.09]">
                           <div className="space-y-1.5">
                             <label
                               htmlFor="onboarding-audience"
-                              className="block text-xs font-medium text-[#C5D4DD]"
+                              className="block text-xs font-medium text-[#d0d6e0]"
                             >
-                              Ideal audience (optional)
+                              {t('public.onboarding.wizard.deepStep5.audienceLabel')}
                             </label>
                             <input
                               id="onboarding-audience"
                               type="text"
                               value={targetAudience}
                               onChange={(e) => setTargetAudience(e.target.value)}
-                              placeholder="e.g. Home bakers, solo creators, or everyday learners in your niche"
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                              placeholder={t('public.onboarding.wizard.deepStep5.audiencePlaceholder')}
+                              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                             />
                           </div>
                           <div className="space-y-1.5">
                             <label
                               htmlFor="onboarding-offer"
-                              className="block text-xs font-medium text-[#C5D4DD]"
+                              className="block text-xs font-medium text-[#d0d6e0]"
                             >
-                              Core offer or CTA target (optional)
+                              {t('public.onboarding.wizard.deepStep5.offerLabel')}
                             </label>
                             <input
                               id="onboarding-offer"
                               type="text"
                               value={coreOffer}
                               onChange={(e) => setCoreOffer(e.target.value)}
-                              placeholder="e.g. Newsletter, digital guide, product, or community"
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                              placeholder={t('public.onboarding.wizard.deepStep5.offerPlaceholder')}
+                              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                             />
                           </div>
                         </div>
@@ -1836,17 +1853,17 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                         <div className="space-y-1.5">
                           <label
                             htmlFor="onboarding-sample"
-                            className="block text-xs font-medium text-[#C5D4DD]"
+                            className="block text-xs font-medium text-[#d0d6e0]"
                           >
-                            Paste 2–4 lines from a past script or caption (optional voice match)
+                            {t('public.onboarding.wizard.deepStep5.sampleLabel')}
                           </label>
                           <textarea
                             id="onboarding-sample"
                             rows={2}
                             value={writingSample}
                             onChange={(e) => setWritingSample(e.target.value)}
-                            placeholder="Optional sample so AI mirrors your real sentence rhythm..."
-                            className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                            placeholder={t('public.onboarding.wizard.deepStep5.samplePlaceholder')}
+                            className="w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none resize-none"
                           />
                         </div>
                       </div>
@@ -1858,13 +1875,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          06 / Proven Viral & Top-Performing Videos
+                          {t('public.onboarding.wizard.deepStep6.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          Have you previously gone viral or published top performers?
+                          {t('public.onboarding.wizard.deepStep6.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          If you already have standout videos, share links, scripts, or quick notes on why they worked. AI extracts your proven hooks, pacing, and audience triggers so your entire workspace builds on what already resonates.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep6.subtitle')}
                         </p>
                       </div>
 
@@ -1875,19 +1892,19 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                           onClick={() => setHasViralVideos(true)}
                           className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                             hasViralVideos
-                              ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                              : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                              ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                              : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span className="text-sm font-semibold flex items-center gap-2">
                               <Flame className="w-4 h-4 text-[#38bdf8]" />
-                              Yes — analyze my winners
+                              {t('public.onboarding.wizard.deepStep6.yesTitle')}
                             </span>
                             {hasViralVideos && <Check className="w-4 h-4 text-[#38bdf8]" />}
                           </div>
-                          <p className="text-xs text-[#8DA2AF]">
-                            Auto-scan your Instagram Reels, paste a video link, upload a clip, or add notes manually.
+                          <p className="text-xs text-[#8a8f98]">
+                            {t('public.onboarding.wizard.deepStep6.yesDesc')}
                           </p>
                         </button>
 
@@ -1899,19 +1916,19 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                           }}
                           className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                             !hasViralVideos
-                              ? 'bg-[#161F25] border-[#2DD4BF] text-white'
-                              : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                              ? 'bg-[#191a1f] border-[#22c55e] text-white'
+                              : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span className="text-sm font-semibold flex items-center gap-2">
-                              <Sparkles className="w-4 h-4 text-[#2DD4BF]" />
-                              Not yet — build my first winners
+                              <Sparkles className="w-4 h-4 text-[#22c55e]" />
+                              {t('public.onboarding.wizard.deepStep6.noTitle')}
                             </span>
-                            {!hasViralVideos && <Check className="w-4 h-4 text-[#2DD4BF]" />}
+                            {!hasViralVideos && <Check className="w-4 h-4 text-[#22c55e]" />}
                           </div>
-                          <p className="text-xs text-[#8DA2AF]">
-                            We will synthesize fresh high-retention angles directly from your niches, skills, and goals.
+                          <p className="text-xs text-[#8a8f98]">
+                            {t('public.onboarding.wizard.deepStep6.noDesc')}
                           </p>
                         </button>
                       </div>
@@ -1928,7 +1945,9 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               activeProfileRecord?.personalization?.identityVoice?.tabooWords || [],
                             contentOutputLanguage:
                               activeProfileRecord?.personalization?.identityVoice
-                                ?.contentOutputLanguage || 'English',
+                                ?.contentOutputLanguage ||
+                              UI_LANGUAGE_META[language]?.englishName ||
+                              'English',
                           }}
                           winners={provenWinners}
                           onChangeWinners={(nextWinners, nextInsights) => {
@@ -1947,37 +1966,38 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     <div className="space-y-6">
                       <div className="space-y-2 max-w-2xl">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                          07 / Current #1 Bottleneck
+                          {t('public.onboarding.wizard.deepStep7.eyebrow')}
                         </p>
                         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                          Where does your content lose momentum today?
+                          {t('public.onboarding.wizard.deepStep7.title')}
                         </h1>
-                        <p className="text-sm text-[#95AAB7] leading-relaxed">
-                          We inject a dedicated guardrail into every backend AI route and prioritize your Today HQ roadmap around fixing this first.
+                        <p className="text-sm text-[#8a8f98] leading-relaxed">
+                          {t('public.onboarding.wizard.deepStep7.subtitle')}
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {BOTTLENECK_OPTIONS.map((b) => {
                           const selected = currentBottleneck === b.id;
+                          const localizedB = getLocalizedBottleneck(b.id, t, b);
                           return (
                             <button
                               key={b.id}
                               type="button"
                               data-testid={`bottleneck-card-${b.id}`}
                               onClick={() => setCurrentBottleneck(b.id)}
-                              className={`text-left p-4 rounded-xl border transition-colors ${
+                              className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                                 selected
-                                  ? 'bg-[#161F25] border-[#38bdf8] text-white'
-                                  : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
+                                  ? 'bg-[#191a1f] border-[#38bdf8] text-white'
+                                  : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.2]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
-                                <span className="text-sm font-semibold">{b.label}</span>
+                                <span className="text-sm font-semibold">{localizedB.label}</span>
                                 {selected && <Check className="w-4 h-4 text-[#38bdf8] shrink-0" />}
                               </div>
-                              <p className="text-xs text-[#8DA2AF] leading-relaxed">
-                                {b.description}
+                              <p className="text-xs text-[#8a8f98] leading-relaxed">
+                                {localizedB.description}
                               </p>
                             </button>
                           );
@@ -2009,47 +2029,49 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
               <h2 className="text-xl sm:text-2xl font-semibold text-white">
-                Synthesizing your {resolvedNicheLabel} Growth Engine
+                {t('public.onboarding.wizard.synthesis.title', {
+                  niche: getLocalizedNicheLabel(resolvedNicheLabel, t),
+                })}
               </h2>
-              <p className="text-xs sm:text-sm text-[#8DA2AF]">
-                Blending your niches, skill stack, brand voices, and viral patterns across Boards, Vault, Ideas, and YouTuMax AI Agent.
+              <p className="text-xs sm:text-sm text-[#8a8f98]">
+                {t('public.onboarding.wizard.synthesis.subtitle')}
               </p>
             </div>
 
-            <div className="w-full bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 space-y-3">
-              {SYNTHESIS_STAGES.map((stageLabel, idx) => {
+            <div className="w-full bg-[#111215] border border-white/[0.09] rounded-xl p-5 space-y-3">
+              {SYNTHESIS_STAGE_KEYS.map((stageKey, idx) => {
                 const isComplete = idx < activeSynthesisStage;
                 const isCurrent = idx === activeSynthesisStage;
                 return (
                   <div
-                    key={stageLabel}
+                    key={stageKey}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors ${
                       isCurrent
-                        ? 'bg-[#141F26] border-[#38bdf8]/50 text-white'
+                        ? 'bg-[#191a1f] border-[#38bdf8]/50 text-white'
                         : isComplete
-                          ? 'bg-[#0A1116] border-[#1A2932] text-[#C5D4DD]'
-                          : 'bg-transparent border-transparent text-[#556975]'
+                          ? 'bg-[#08090a] border-white/[0.09] text-[#d0d6e0]'
+                          : 'bg-transparent border-transparent text-[#8a8f98]'
                     }`}
                   >
                     {isComplete ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#2DD4BF] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[#22c55e] shrink-0" />
                     ) : isCurrent ? (
                       <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin shrink-0" />
                     ) : (
-                      <div className="w-4 h-4 rounded-full border border-[#2A3B46] shrink-0" />
+                      <div className="w-4 h-4 rounded-full border border-white/20 shrink-0" />
                     )}
-                    <span className="text-xs font-medium">{stageLabel}</span>
+                    <span className="text-xs font-medium">{t(stageKey)}</span>
                   </div>
                 );
               })}
 
               {submittedLinksForDisplay.length > 0 && (
-                <div className="pt-3 border-t border-[#18242C] space-y-1.5">
-                  <p className="text-[11px] uppercase tracking-wider text-[#7D919E]">
-                    Inspecting connected links
+                <div className="pt-3 border-t border-white/[0.09] space-y-1.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#8a8f98]">
+                    {t('public.onboarding.wizard.synthesis.inspectingLinks')}
                   </p>
                   {submittedLinksForDisplay.map((link) => (
-                    <div key={link} className="text-xs text-[#9EB2BE] truncate">
+                    <div key={link} className="text-xs text-[#d0d6e0] truncate">
                       · {link}
                     </div>
                   ))}
@@ -2069,21 +2091,25 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             className="space-y-6"
           >
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
-                Calibration Complete · Unified Strategic Profile
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#22c55e]">
+                {t('public.onboarding.wizard.reveal.eyebrow')}
               </p>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                Your {synthesizedProfile.aiContext.nicheLabel} OS is ready
+                {t('public.onboarding.wizard.reveal.title', {
+                  niche: getLocalizedNicheLabel(synthesizedProfile.aiContext.nicheLabel, t),
+                })}
               </h1>
-              <p className="text-sm text-[#95AAB7]">
+              <p className="text-sm text-[#8a8f98]">
                 {synthesizedProfile.aiContext.creatorHandle}
                 {synthesizedProfile.occupationsSkills && synthesizedProfile.occupationsSkills.length > 0
-                  ? ` · ${synthesizedProfile.occupationsSkills.join(' + ')}`
+                  ? ` · ${synthesizedProfile.occupationsSkills.map((r) => getLocalizedOccupationLabel(r, t)).join(' + ')}`
                   : ''}
                 {' · '}
                 {synthesizedProfile.aiContext.businessTypeLabel}
-                {' · Focus: '}
-                {synthesizedProfile.aiContext.bottleneckLabel}
+                {' · '}
+                {t('public.onboarding.wizard.reveal.focusPrefix', {
+                  bottleneck: synthesizedProfile.aiContext.bottleneckLabel,
+                })}
               </p>
               {synthesisNotice && (
                 <p className="text-xs text-[#38bdf8]">{synthesisNotice}</p>
@@ -2092,11 +2118,11 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
 
             {/* Unified Strategic Synthesis Banner */}
             {synthesizedProfile.aiContext.strategicBlendNarrative && (
-              <div className="bg-[#0F1920] border border-[#2DD4BF]/30 rounded-xl p-4 sm:p-5 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2DD4BF]">
-                  Strategic Synthesis
+              <div className="bg-[#111215] border border-[#22c55e]/30 rounded-xl p-4 sm:p-5 space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#22c55e]">
+                  {t('public.onboarding.wizard.reveal.strategicSynthesis')}
                 </p>
-                <p className="text-xs sm:text-sm text-[#E9F2F5] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#f7f8f8] leading-relaxed">
                   {synthesizedProfile.aiContext.strategicBlendNarrative}
                 </p>
               </div>
@@ -2104,35 +2130,39 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
 
             {/* 4-Quadrant Growth Brief Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-1.5">
+              <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8]">
-                  Positioning
+                  {t('public.onboarding.wizard.reveal.positioning')}
                 </p>
-                <p className="text-xs sm:text-sm text-[#E2ECEF] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#f7f8f8] leading-relaxed">
                   {synthesizedProfile.aiContext.positioningStatement}
                 </p>
               </div>
-              <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2DD4BF]">
-                  Voice DNA
+              <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#22c55e]">
+                  {t('public.onboarding.wizard.reveal.voiceDna')}
                 </p>
-                <p className="text-xs sm:text-sm text-[#E2ECEF] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#f7f8f8] leading-relaxed">
                   {synthesizedProfile.aiContext.voiceDnaSummary}
                 </p>
               </div>
-              <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C5D4DD]">
-                  Retention Rule ({synthesizedProfile.aiContext.bottleneckLabel})
+              <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#d0d6e0]">
+                  {t('public.onboarding.wizard.reveal.retentionRule', {
+                    bottleneck: synthesizedProfile.aiContext.bottleneckLabel,
+                  })}
                 </p>
-                <p className="text-xs sm:text-sm text-[#D6E3EB] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#d0d6e0] leading-relaxed">
                   {synthesizedProfile.aiContext.retentionRule}
                 </p>
               </div>
-              <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C5D4DD]">
-                  CTA Playbook ({synthesizedProfile.aiContext.primaryGoalLabel})
+              <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#d0d6e0]">
+                  {t('public.onboarding.wizard.reveal.ctaPlaybook', {
+                    goal: synthesizedProfile.aiContext.primaryGoalLabel,
+                  })}
                 </p>
-                <p className="text-xs sm:text-sm text-[#D6E3EB] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#d0d6e0] leading-relaxed">
                   {synthesizedProfile.aiContext.ctaPlaybook}
                 </p>
               </div>
@@ -2141,20 +2171,23 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             {/* Viral Winner DNA Summary if provided */}
             {(synthesizedProfile.viralVideoInsights ||
               (synthesizedProfile.provenWinners && synthesizedProfile.provenWinners.length > 0)) && (
-              <div className="bg-[#0D1418] border border-[#38bdf8]/30 rounded-xl p-4 space-y-2">
+              <div className="bg-[#111215] border border-[#38bdf8]/30 rounded-xl p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#38bdf8]">
                     <Flame className="w-3.5 h-3.5" />
-                    Proven Viral Video DNA Active Across Your Workspace
+                    {t('public.onboarding.wizard.reveal.provenViralBanner')}
                   </div>
                   {synthesizedProfile.provenWinners && synthesizedProfile.provenWinners.length > 0 && (
                     <span className="text-[11px] font-mono text-[#7dd3fc]">
-                      {synthesizedProfile.provenWinners.length} analyzed winner
-                      {synthesizedProfile.provenWinners.length > 1 ? 's' : ''} saved
+                      {t('public.onboarding.wizard.reveal.savedWinners', {
+                        label: t('plurals.winners', {
+                          count: synthesizedProfile.provenWinners.length,
+                        }),
+                      })}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#D6E3EB] leading-relaxed">
+                <p className="text-xs text-[#d0d6e0] leading-relaxed">
                   {synthesizedProfile.viralVideoInsights?.repeatableFormula ||
                     synthesizedProfile.viralVideoInsights?.summary ||
                     synthesizedProfile.provenWinners?.[0]?.repeatableFormula ||
@@ -2164,29 +2197,33 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             )}
 
             {/* 3 Niche-Tailored Viral Hook Angles */}
-            <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 space-y-3">
+            <div className="bg-[#111215] border border-white/[0.09] rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#38bdf8]">
-                  3 Tailored Viral Hook Angles Seeded Into Your Workspace
+                  {t('public.onboarding.wizard.reveal.hookAnglesTitle')}
                 </p>
-                <span className="text-[11px] text-[#7D919E] tabular-nums">
-                  {synthesizedProfile.aiContext.viralHookAngles.length} ready to script
+                <span className="text-[11px] text-[#8a8f98] tabular-nums">
+                  {t('public.onboarding.wizard.reveal.readyToScript', {
+                    count: synthesizedProfile.aiContext.viralHookAngles.length,
+                  })}
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {synthesizedProfile.aiContext.viralHookAngles.map((angle, idx) => (
                   <div
                     key={angle.id || idx}
-                    className="bg-[#090F13] border border-[#1B2831] rounded-lg p-3.5 space-y-1.5"
+                    className="bg-[#08090a] border border-white/[0.09] rounded-lg p-3.5 space-y-1.5"
                   >
-                    <p className="text-[11px] font-semibold text-[#2DD4BF]">
+                    <p className="text-[11px] font-semibold text-[#22c55e]">
                       0{idx + 1} · {angle.title}
                     </p>
                     <p className="text-xs font-medium text-white leading-snug">
                       “{angle.hookLine}”
                     </p>
-                    <p className="text-[11px] text-[#8DA2AF] leading-relaxed">
-                      Visual: {angle.visualIdea}
+                    <p className="text-[11px] text-[#8a8f98] leading-relaxed">
+                      {t('public.onboarding.wizard.reveal.visualLabel', {
+                        idea: angle.visualIdea,
+                      })}
                     </p>
                   </div>
                 ))}
@@ -2202,7 +2239,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       {phase === 'steps' && (
         <footer
           data-testid="onboarding-sticky-footer"
-          className="shrink-0 w-full border-t border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
+          className="shrink-0 w-full border-t border-white/[0.08] bg-[#08090a]/92 backdrop-blur-xl z-20 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
         >
           <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -2210,10 +2247,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                 type="button"
                 onClick={handleBackStep}
                 disabled={stepIndex === 0 || isCompleting}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-white/[0.1] bg-white/[0.03] text-xs font-medium text-[#C5D4DD] hover:bg-white/[0.07] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2.5 rounded-xl border border-white/[0.1] bg-white/[0.03] text-xs font-medium text-[#d0d6e0] hover:bg-white/[0.07] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Back
+                {t('actions.back')}
               </button>
               {!isRecalibrating && onSkip && (
                 <button
@@ -2221,10 +2258,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                   data-testid="onboarding-skip-footer-btn"
                   disabled={isCompleting}
                   onClick={() => void handleSkipForNow()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[#95AAB7] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[#8a8f98] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <SkipForward className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                  Skip calibration
+                  <SkipForward className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
+                  {t('public.onboarding.wizard.footer.skipCalibration')}
                 </button>
               )}
             </div>
@@ -2234,21 +2271,23 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               data-testid="onboarding-next-btn"
               disabled={isCompleting}
               onClick={handleNextStep}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
               {isCompleting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Saving your Creator DNA...
+                  {t('public.onboarding.wizard.footer.savingDna')}
                 </>
               ) : stepIndex === activeStepLabels.length - 1 ? (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  {isQuickStart ? 'Enter YouTuMax Workspace' : 'Synthesize My Growth Engine'}
+                  {isQuickStart
+                    ? t('public.onboarding.wizard.footer.enterWorkspace')
+                    : t('public.onboarding.wizard.footer.synthesizeEngine')}
                 </>
               ) : (
                 <>
-                  Continue
+                  {t('actions.continue')}
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -2260,7 +2299,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       {phase === 'reveal' && synthesizedProfile && (
         <footer
           data-testid="onboarding-reveal-footer"
-          className="shrink-0 w-full border-t border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
+          className="shrink-0 w-full border-t border-white/[0.08] bg-[#08090a]/92 backdrop-blur-xl z-20 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
         >
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <button
@@ -2268,15 +2307,15 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               data-testid="onboarding-enter-direct-btn"
               disabled={isCompleting}
               onClick={() => void commitCompletion(synthesizedProfile, { launchTour: false })}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/[0.12] bg-white/[0.03] hover:bg-white/[0.08] text-xs sm:text-sm font-medium text-[#D6E3EB] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/[0.12] bg-white/[0.03] hover:bg-white/[0.08] text-xs sm:text-sm font-medium text-[#d0d6e0] transition-colors cursor-pointer disabled:opacity-60"
             >
               {isCompleting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Saving Creator DNA...
+                  {t('public.onboarding.wizard.footer.savingShort')}
                 </>
               ) : (
-                'Enter Workspace Directly'
+                t('public.onboarding.wizard.footer.enterDirect')
               )}
             </button>
             <button
@@ -2284,17 +2323,17 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               data-testid="onboarding-start-tour-btn"
               disabled={isCompleting}
               onClick={() => void commitCompletion(synthesizedProfile, { launchTour: true })}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
               {isCompleting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Saving Creator DNA...
+                  {t('public.onboarding.wizard.footer.savingShort')}
                 </>
               ) : (
                 <>
                   <Compass className="w-4 h-4" />
-                  Start 3-Min Interactive Tour
+                  {t('public.onboarding.wizard.footer.startTour')}
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

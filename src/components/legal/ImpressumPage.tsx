@@ -1,28 +1,31 @@
 import React, { useEffect } from 'react';
 import { LEGAL_ENTITY } from '../../config/legalEntity';
 import { PublicLegalLayout } from './PublicLegalLayout';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export interface LegalPageProps {
   onNavigate: (path: string) => void;
 }
 
 export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
+  const { t } = useLanguage();
+
   useEffect(() => {
-    document.title = `Impressum — ${LEGAL_ENTITY.brandName}`;
+    document.title = t('public.router.titles.impressum');
     window.scrollTo({ top: 0 });
-  }, []);
+  }, [t]);
 
   return (
     <PublicLegalLayout
       activeRoute="/impressum"
-      eyebrow="LEGAL NOTICE · § 5 DDG"
-      title="Impressum"
-      subtitle={`Mandatory provider identification for ${LEGAL_ENTITY.domain} in accordance with § 5 DDG (Digitale-Dienste-Gesetz) and § 18 Abs. 2 MStV.`}
+      eyebrow={t('public.legal.impressum.eyebrow')}
+      title={t('public.legal.impressum.title')}
+      subtitle={t('public.legal.impressum.subtitle', { domain: LEGAL_ENTITY.domain })}
       onNavigate={onNavigate}
     >
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          1. Information Pursuant to § 5 DDG
+          {t('public.legal.impressum.s1Title')}
         </h2>
         <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-5 text-sm leading-7 text-[#d0d6e0]">
           <p className="font-semibold text-[#f7f8f8]">{LEGAL_ENTITY.brandName}</p>
@@ -34,9 +37,11 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#F8FAFC]">2. Electronic Contact</h2>
+        <h2 className="text-lg font-semibold text-[#F8FAFC]">
+          {t('public.legal.impressum.s2Title')}
+        </h2>
         <p>
-          Email:{' '}
+          {t('public.legal.impressum.emailLabel')}{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
             className="inline-flex min-h-[44px] items-center font-medium text-[#f7f8f8] underline underline-offset-4 transition hover:text-[#d0d6e0]"
@@ -45,7 +50,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
           </a>
         </p>
         <p>
-          Website:{' '}
+          {t('public.legal.impressum.websiteLabel')}{' '}
           <a
             href={LEGAL_ENTITY.siteUrl}
             className="inline-flex min-h-[44px] items-center font-medium text-[#f7f8f8] underline underline-offset-4 transition hover:text-[#d0d6e0]"
@@ -56,32 +61,29 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#F8FAFC]">3. VAT &amp; Tax Information</h2>
+        <h2 className="text-lg font-semibold text-[#F8FAFC]">
+          {t('public.legal.impressum.s3Title')}
+        </h2>
         <p>{LEGAL_ENTITY.vatIdNotice}</p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          4. Editorial Responsibility (§ 18 Abs. 2 MStV)
+          {t('public.legal.impressum.s4Title')}
         </h2>
         <p>{LEGAL_ENTITY.responsibleForContent}</p>
         <p className="text-sm text-[#8a8f98]">
-          Address as stated in Section 1 above.
+          {t('public.legal.impressum.addressAsAbove')}
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          5. EU Dispute Resolution &amp; Consumer Arbitration (§ 36 VSBG)
+          {t('public.legal.impressum.s5Title')}
         </h2>
+        <p>{t('public.legal.impressum.s5Body1')}</p>
         <p>
-          The European Commission previously provided a platform for Online Dispute Resolution
-          (ODR). Regardless of ODR availability, we are neither obliged nor willing to participate
-          in dispute resolution proceedings before a consumer arbitration board
-          (Verbraucherschlichtungsstelle).
-        </p>
-        <p>
-          For billing, account, or legal inquiries, please contact us directly at{' '}
+          {t('public.legal.impressum.s5Body2Prefix')}{' '}
           <a
             href={`mailto:${LEGAL_ENTITY.supportEmail}`}
             className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
@@ -94,30 +96,18 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F8FAFC]">
-          6. Liability for Content &amp; External Links
+          {t('public.legal.impressum.s6Title')}
         </h2>
-        <p>
-          As a service provider, we are responsible for our own content on these pages under general
-          law in accordance with § 7 Abs. 1 DDG. However, we are not obligated to monitor
-          transmitted or stored third-party information or to investigate circumstances indicating
-          unlawful activity. Obligations to remove or block the use of information under general
-          laws remain unaffected once we become aware of a concrete infringement.
-        </p>
-        <p>
-          Our service may link to external third-party websites (such as public social video URLs
-          analyzed at a creator&apos;s request) over whose contents we have no control. The
-          respective provider or operator of linked pages is always responsible for their content.
-        </p>
+        <p>{t('public.legal.impressum.s6Body1')}</p>
+        <p>{t('public.legal.impressum.s6Body2')}</p>
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#F8FAFC]">7. Copyright</h2>
+        <h2 className="text-lg font-semibold text-[#F8FAFC]">
+          {t('public.legal.impressum.s7Title')}
+        </h2>
         <p>
-          The software interface, brand marks, visual assets, and documentation created by{' '}
-          {LEGAL_ENTITY.brandName} are subject to German and European copyright law. Reproduction,
-          editing, distribution, or any form of commercial exploitation beyond statutory limits
-          requires written permission. Scripts, shot lists, storyboards, and video edits created by
-          you inside {LEGAL_ENTITY.brandName} remain yours under our{' '}
+          {t('public.legal.impressum.s7BodyPrefix', { brand: LEGAL_ENTITY.brandName })}{' '}
           <a
             href="/terms"
             onClick={(e) => {
@@ -127,7 +117,7 @@ export const ImpressumPage: React.FC<LegalPageProps> = ({ onNavigate }) => {
             }}
             className="font-medium text-[#f7f8f8] underline underline-offset-4 hover:text-[#d0d6e0]"
           >
-            Terms of Service
+            {t('public.legal.impressum.termsLink')}
           </a>
           .
         </p>

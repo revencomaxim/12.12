@@ -455,8 +455,13 @@ test('parseVerifiedViewsInput and applyManualVerifiedViews store exact Insights 
   assert.equal(resynced.latestSnapshot?.recentPosts[0].viewSource, 'user_verified');
 });
 
-test('mergeDailyPulseResult preserves apify_residential_proxy views alongside manual overrides and translates full UI strings into Romanian', async () => {
-  const { translateUiTextToRomanian } = await import('../i18n/domTranslator');
+test('mergeDailyPulseResult preserves apify_residential_proxy views alongside manual overrides and resolves Romanian i18n dictionary cleanly', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { tFromDict } = await import('../i18n/i18nEngine.ts');
+  const roCommon = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'src/i18n/locales/ro/common.json'), 'utf8')
+  ) as Record<string, unknown>;
 
   const initial = createDefaultInstagramPulseState('https://www.instagram.com/demo.creator/');
   const officialSnap: InstagramDailySnapshot = {
@@ -509,23 +514,11 @@ test('mergeDailyPulseResult preserves apify_residential_proxy views alongside ma
   assert.equal(merged.latestSnapshot?.totalViews, 19400);
   assert.equal(merged.latestSnapshot?.recentPosts[0].viewSource, 'apify_residential_proxy');
 
-  // Romanian translator checks (exact, curly apostrophe normalization, patterns, skips)
-  assert.equal(translateUiTextToRomanian('Sign in or create your account'), 'Conectează-te sau creează un cont');
-  assert.equal(translateUiTextToRomanian('Why It’s Original to You'), 'De Ce Este Original Pentru Tine');
-  assert.equal(translateUiTextToRomanian('Boards (14)'), 'Table (14)');
-  assert.equal(translateUiTextToRomanian('14/250 words'), '14/250 cuvinte');
-  assert.equal(translateUiTextToRomanian('@revenco.film'), null);
-  assert.equal(translateUiTextToRomanian('https://www.instagram.com/reel/abc/'), null);
-  assert.equal(translateUiTextToRomanian('Import Real Views'), 'Importă Vizionări Reale');
-  assert.equal(translateUiTextToRomanian('100K+ Views'), '100K+ Vizionări');
-  assert.equal(translateUiTextToRomanian('Sort: Most Views'), 'Sortare: Cele Mai Multe Vizionări');
-  assert.equal(translateUiTextToRomanian('Dictate'), 'Dictează');
-  assert.equal(translateUiTextToRomanian('+ Music / File'), '+ Muzică / Fișier');
-  assert.equal(translateUiTextToRomanian('Refresh Ideas'), 'Reîmprospătează Ideile');
-  assert.equal(translateUiTextToRomanian('Slash Prompts (12)'), 'Prompturi Rapide (12)');
-  assert.equal(translateUiTextToRomanian('Open IG /reels/ Page'), 'Deschide Pagina IG /reels/');
-  assert.equal(translateUiTextToRomanian('AI Suggest Next'), 'Sugestie AI Pas Următor');
-  assert.equal(translateUiTextToRomanian('2 Steps'), '2 Pași');
+  // Romanian lazy i18n engine checks (dictionary + Intl.PluralRules)
+  assert.equal(tFromDict('ro', roCommon, 'actions.save'), 'Salvează');
+  assert.equal(tFromDict('ro', roCommon, 'plurals.videos', { count: 1 }), '1 videoclip');
+  assert.equal(tFromDict('ro', roCommon, 'plurals.videos', { count: 5 }), '5 videoclipuri');
+  assert.equal(tFromDict('ro', roCommon, 'plurals.videos', { count: 25 }), '25 de videoclipuri');
 
   // Zero-secret bulk Reel views parser & /reels/ grid coverText + gridIndex applier
   const imported = parseImportedViewsPayload(
@@ -603,16 +596,17 @@ test('parseImportedViewsPayload handles Day 23 S-Log3 colon/dash formats and seq
   assert.equal(seqMatch['DgZYCi-oFwn'], 2185);
 });
 
-test('filterPulsePostsByTimeline, computePulseWindowMetrics, mergeCachedEnrichedMetrics extraProfilePosts, and new RO labels', async () => {
-  const { translateUiTextToRomanian } = await import('../i18n/domTranslator');
+test('filterPulsePostsByTimeline, computePulseWindowMetrics, mergeCachedEnrichedMetrics extraProfilePosts, and RO i18n keys', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { tFromDict } = await import('../i18n/i18nEngine.ts');
+  const roCommon = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'src/i18n/locales/ro/common.json'), 'utf8')
+  ) as Record<string, unknown>;
 
-  assert.equal(translateUiTextToRomanian('Sync Now'), 'Sincronizează Acum');
-  assert.equal(translateUiTextToRomanian('Import Real Views Manually'), 'Importă Vizionări Reale Manual');
-  assert.equal(translateUiTextToRomanian('Under 1K Views'), 'Sub 1K Vizionări');
-  assert.equal(translateUiTextToRomanian('Sort: Least Views'), 'Sortare: Cele Mai Puține Vizionări');
-  assert.equal(translateUiTextToRomanian('Last 7 Days'), 'Ultimele 7 Zile');
-  assert.equal(translateUiTextToRomanian('Last 30 Days'), 'Ultimele 30 Zile');
-  assert.equal(translateUiTextToRomanian('Last 5 Videos'), 'Ultimele 5 Video-uri');
+  assert.equal(tFromDict('ro', roCommon, 'language.label'), 'Limbă');
+  assert.equal(tFromDict('ro', roCommon, 'actions.filters'), 'Filtre');
+  assert.equal(tFromDict('ro', roCommon, 'radar.language.allLanguagesLabel'), 'Toate limbile');
 
   assert.equal(normalizePulseTimelineWindow('unknown'), '30d');
   assert.equal(normalizePulseTimelineWindow('last25'), 'last25');

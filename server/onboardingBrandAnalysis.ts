@@ -61,6 +61,12 @@ import {
   invalidateUserProfileCache,
   upsertUserProfile,
 } from '../src/db/userProfilesRepo.ts';
+import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+  localizeServerError,
+} from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export type OnboardingBrandPlatform = 'instagram' | 'youtube' | 'tiktok' | 'website';
 
@@ -153,6 +159,8 @@ export interface FetchedCreatorSignals {
 }
 
 export interface OnboardingBrandDeps {
+  /** Active UI language for localized error messages & AI brand summary output. */
+  uiLanguage?: UiLanguage;
   /** Authenticated non-guest user ID used to reuse fresh Channel Pulse snapshots (0 redundant scrapes). */
   bucketUid?: string;
   readPulseCacheFn?: (
@@ -171,6 +179,7 @@ export interface OnboardingBrandDeps {
   callGeminiAnalysisFn?: (params: {
     signals: FetchedCreatorSignals;
     optionalContext: string;
+    uiLanguage?: UiLanguage;
   }) => Promise<Record<string, unknown> | null>;
   persistProfileFn?: (params: {
     userId: string;
@@ -796,12 +805,17 @@ async function fetchPublicCreatorSignals(params: {
   return result;
 }
 
-async function runGeminiBrandAnalysis(params: {
+export function buildBrandAnalysisPrompt(params: {
   signals: FetchedCreatorSignals;
   optionalContext: string;
-}): Promise<Record<string, unknown> | null> {
-  const { signals, optionalContext } = params;
+  uiLanguage?: UiLanguage;
+}): string {
+  const { signals, optionalContext, uiLanguage = 'en' } = params;
   const canonicalFormatsList = VIDEO_DELIVERY_FORMATS.map((f) => `${f.id} (${f.label})`).join(', ');
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage,
+    scope: 'all_fields',
+  });
 
   const postsBlock =
     signals.posts.length > 0
@@ -820,8 +834,10 @@ async function runGeminiBrandAnalysis(params: {
           .join('\n')
       : '(No public posts fetched)';
 
-  const prompt = `You are a sharp, grounded Brand & Creator Strategist calibrating a new creator's YouTuMax workspace.
+  return `You are a sharp, grounded Brand & Creator Strategist calibrating a new creator's YouTuMax workspace.
 Analyze ONLY the real fetched creator signals and optional user note below. NEVER invent fake revenue, fake offers, or fake post views that are not grounded in the evidence below.
+
+${langDirective}
 
 CREATOR SIGNALS:
 - Platform: ${signals.platform}
@@ -841,16 +857,24 @@ ${canonicalFormatsList}
 
 INSTRUCTIONS:
 1. brandNameOrIdentity: Short concrete summary of who this creator/brand is.
-2. businessModelAndOffer: What they actually do or sell (e.g., "1-on-1 fitness coaching", "SaaS founder", "Filmmaking education"). If no product/offer is visible, write "Building personal audience / not monetized yet".
+2. businessModelAndOffer: What they actually do or sell (e.g., "1-on-1 fitness coaching", "SaaS founder", "Filmmaking education"). If no product/offer is visible, write "Building personal audience / not monetized yet" (localized into the active language).
 3. primaryNiche: 1 clear, canonical niche label (2–4 words).
 4. secondaryNiches: 0–3 distinct secondary niches that complement primaryNiche (STRICT MAX 3, never repeat primaryNiche).
 5. targetAudience: Specific description of who their content speaks to.
-6. contentOutputLanguage: Primary language of their captions/bio (default "English").
+6. contentOutputLanguage: Primary language of their captions/bio (canonical English language name such as "English", "German", "Romanian", "Spanish", "French", "Italian", "Portuguese", "Russian"; default "English").
 7. voiceAndTone: Concrete, observable tone (no buzzword fluff).
 8. detectedFormats: 1–3 exact canonical IDs from the list above.
 9. topWinnerHighlights: Up to 3 real top posts from FETCHED PUBLIC POSTS above (include real views number only if present in fetched posts). If no public posts were fetched, return an empty array [].
 10. confidence: "high" | "medium" | "low".
 11. evidenceSummary: 1–2 crisp sentences explaining which concrete signals in their bio/posts led to this summary.`;
+}
+
+async function runGeminiBrandAnalysis(params: {
+  signals: FetchedCreatorSignals;
+  optionalContext: string;
+  uiLanguage?: UiLanguage;
+}): Promise<Record<string, unknown> | null> {
+  const prompt = buildBrandAnalysisPrompt(params);
 
   const schema: Record<string, unknown> = {
     type: Type.OBJECT,
@@ -959,6 +983,13 @@ export async function analyzeBrandPresence(
         hasSufficientPublicData: false,
       };
 
+  const uiLang: UiLanguage = deps.uiLanguage ?? 'en';
+  const localizedInsufficient = localizeServerError(
+    'ONBOARDING_INSUFFICIENT_DATA',
+    uiLang,
+    INSUFFICIENT_DATA_MESSAGE
+  ).error;
+
   const hasMeaningfulContext = optionalContext.length >= 18;
 
   if (!signals.hasSufficientPublicData && !hasMeaningfulContext) {
@@ -967,14 +998,14 @@ export async function analyzeBrandPresence(
       body: {
         ok: true,
         analysisStatus: 'insufficient_data',
-        message: INSUFFICIENT_DATA_MESSAGE,
+        message: localizedInsufficient,
         draftProfile: null,
       },
     };
   }
 
   const callAi = deps.callGeminiAnalysisFn ?? runGeminiBrandAnalysis;
-  const aiRaw = await callAi({ signals, optionalContext }).catch(() => null);
+  const aiRaw = await callAi({ signals, optionalContext, uiLanguage: uiLang }).catch(() => null);
 
   if (!aiRaw) {
     return {
@@ -982,7 +1013,7 @@ export async function analyzeBrandPresence(
       body: {
         ok: true,
         analysisStatus: 'insufficient_data',
-        message: INSUFFICIENT_DATA_MESSAGE,
+        message: localizedInsufficient,
         draftProfile: null,
       },
     };
@@ -1366,25 +1397,32 @@ export function createOnboardingBrandRouter(deps: OnboardingBrandDeps = {}) {
     '/analyze-brand',
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
+      const uiLang = getRequestUiLanguage(req);
       try {
         const userId = String(
           req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
         ).trim();
         if (!userId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+          return res.status(401).json(
+            localizeServerError('UNAUTHORIZED', uiLang, 'Unauthorized: Sign in required.')
+          );
         }
         const isGuestActor = req.verifiedActor?.kind === 'guest';
         const outcome = await analyzeBrandPresence(req.body, {
           ...deps,
+          uiLanguage: deps.uiLanguage ?? uiLang,
           bucketUid: isGuestActor ? undefined : (deps.bucketUid ?? userId),
         });
         return res.status(outcome.status).json(outcome.body);
       } catch (err) {
         console.error('[onboarding/analyze-brand] Error:', err);
-        return res.status(500).json({
-          ok: false,
-          error: 'Could not analyze that handle right now. You can enter your brand details manually.',
-        });
+        return res.status(500).json(
+          localizeServerError(
+            'ONBOARDING_ANALYZE_FAILED',
+            uiLang,
+            'Could not analyze that handle right now. You can enter your brand details manually.'
+          )
+        );
       }
     }
   );
@@ -1398,25 +1436,31 @@ export function createOnboardingBrandRouter(deps: OnboardingBrandDeps = {}) {
     '/confirm-profile',
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
+      const uiLang = getRequestUiLanguage(req);
       try {
         const userId = String(
           req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
         ).trim();
         if (!userId) {
-          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+          return res.status(401).json(
+            localizeServerError('UNAUTHORIZED', uiLang, 'Unauthorized: Sign in required.')
+          );
         }
         const isGuestActor = req.verifiedActor?.kind === 'guest';
         const effectiveDeps: OnboardingBrandDeps = isGuestActor
-          ? { ...deps, persistProfileFn: deps.persistProfileFn ?? (async () => undefined) }
-          : deps;
+          ? { ...deps, uiLanguage: deps.uiLanguage ?? uiLang, persistProfileFn: deps.persistProfileFn ?? (async () => undefined) }
+          : { ...deps, uiLanguage: deps.uiLanguage ?? uiLang };
         const outcome = await confirmOnboardingProfile(userId, req.body, effectiveDeps);
         return res.status(outcome.status).json(outcome.body);
       } catch (err) {
         console.error('[onboarding/confirm-profile] Error:', err);
-        return res.status(500).json({
-          ok: false,
-          error: 'Could not save your Creator DNA right now. Please try again.',
-        });
+        return res.status(500).json(
+          localizeServerError(
+            'ONBOARDING_SAVE_FAILED',
+            uiLang,
+            'Could not save your Creator DNA right now. Please try again.'
+          )
+        );
       }
     }
   );

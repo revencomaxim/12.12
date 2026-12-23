@@ -52,6 +52,12 @@ import {
 } from './aiPlaybookRouter.ts';
 import { buildLiveStrategistTurnContext } from './preFlightRubric.ts';
 import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+  localizeServerError,
+} from './requestLanguage.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
+import {
   buildArchetypeAndMasteryPromptLine,
   type CreatorArchetypeId,
   type DailyTimeWindowMin,
@@ -744,6 +750,7 @@ export interface BriefCopilotServiceDeps {
   isGuest?: boolean;
   clientIp?: string;
   profileIdOverride?: string;
+  uiLanguage?: UiLanguage | string;
 }
 
 function normalizeClientIp(rawIp: unknown, forwardedHeader?: unknown): string {
@@ -980,6 +987,7 @@ export async function generateBriefCopilotReply(
   ]
     .filter(Boolean)
     .join('. ');
+  const uiLanguage: UiLanguage = normalizeUiLanguage(deps?.uiLanguage);
   const liveStrategistCtx = buildLiveStrategistTurnContext({
     message: payload.userMessage,
     draftText: draftBriefSnippet || undefined,
@@ -987,6 +995,7 @@ export async function generateBriefCopilotReply(
       typeof payload.currentBrief?.targetDurationSec === 'number'
         ? payload.currentBrief.targetDurationSec
         : undefined,
+    language: uiLanguage,
   });
   const archetypeMasteryLine = payload.creatorDna
     ? buildArchetypeAndMasteryPromptLine(payload.creatorDna)
@@ -1002,8 +1011,14 @@ export async function generateBriefCopilotReply(
     ),
     audioStyle: payload.audioStyle ?? null,
     modalMode: payload.modalMode,
+    preferredLanguage: uiLanguage,
   });
-  const turnSystemInstruction = `${BRIEF_COPILOT_SYSTEM_INSTRUCTION}\n\n${dynamicPlaybook.promptBlock}`;
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage,
+    contentLanguage: payload.creatorDna?.contentOutputLanguage,
+    scope: payload.creatorDna?.contentOutputLanguage ? 'chat_and_coaching' : 'all_fields',
+  });
+  const turnSystemInstruction = `${BRIEF_COPILOT_SYSTEM_INSTRUCTION}\n\n${langDirective}\n\n${dynamicPlaybook.promptBlock}`;
   const caller = deps?.modelCaller ?? defaultBriefCopilotModelCaller;
 
   let rawModelText: string;
@@ -1034,6 +1049,7 @@ export async function generateBriefCopilotReply(
     {
       modalMode: payload.modalMode,
       audioStyle: payload.audioStyle ?? null,
+      uiLanguage,
     }
   );
   const reply = cleanStr(guarded.reply, 2400);
@@ -1075,15 +1091,20 @@ export async function handleBriefCopilotRequest(
   res: Response,
   deps?: BriefCopilotServiceDeps
 ): Promise<void> {
+  const uiLanguage = deps?.uiLanguage ? normalizeUiLanguage(deps.uiLanguage) : getRequestUiLanguage(req);
   const userId = String(
     req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
   ).trim();
   if (!userId) {
-    res.status(401).json({
-      ok: false,
-      code: 'AUTH_REQUIRED',
-      error: 'Please sign in to use the Ask AI Co-Pilot.',
-    });
+    res
+      .status(401)
+      .json(
+        localizeServerError(
+          'AUTH_REQUIRED',
+          uiLanguage,
+          'Please sign in to use the Ask AI Co-Pilot.'
+        )
+      );
     return;
   }
 
@@ -1104,6 +1125,7 @@ export async function handleBriefCopilotRequest(
       ...deps,
       isGuest,
       clientIp,
+      uiLanguage,
       profileIdOverride: deps?.profileIdOverride || headerProfileId || undefined,
     });
     res.setHeader('X-Credits-Deducted', '0');
@@ -1120,10 +1142,14 @@ export async function handleBriefCopilotRequest(
       });
       return;
     }
-    res.status(503).json({
-      ok: false,
-      code: 'UPSTREAM_UNAVAILABLE',
-      error: 'Ask AI is temporarily unavailable. Your brief is untouched — please retry.',
-    });
+    res
+      .status(503)
+      .json(
+        localizeServerError(
+          'UPSTREAM_UNAVAILABLE',
+          uiLanguage,
+          'Ask AI is temporarily unavailable. Your brief is untouched — please retry.'
+        )
+      );
   }
 }

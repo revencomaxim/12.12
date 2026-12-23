@@ -487,6 +487,11 @@ import {
   handlePreFlightAuditRequest,
 } from './server/preFlightRubric.ts';
 import { enforceExpressAiRateLimit } from './server/aiRateLimiter.ts';
+import {
+  attachRequestUiLanguageMiddleware,
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+} from './server/requestLanguage.ts';
 import { buildArchetypeAndMasteryPromptLine } from './src/utils/creatorMasteryProfile.ts';
 import {
   YOUTUMAX_PRODUCT_MAP_PROMPT,
@@ -1635,7 +1640,7 @@ async function createServer() {
         res.setHeader(
           'Access-Control-Allow-Headers',
           requestedHeaders ||
-            'Content-Type, Authorization, X-Requested-With, X-User-Gemini-Key, X-AI-Deep-Reasoning, X-AI-Force-Refresh, X-AI-Reasoning-Level, X-Studio-Client-Id, X-Guest-Session'
+            'Content-Type, Authorization, X-Requested-With, X-User-Gemini-Key, X-AI-Deep-Reasoning, X-AI-Force-Refresh, X-AI-Reasoning-Level, X-Studio-Client-Id, X-Guest-Session, X-UI-Language'
         );
         if (req.method === 'OPTIONS') {
           return res.status(204).end();
@@ -1664,6 +1669,9 @@ async function createServer() {
       },
     })
   );
+
+  // Attach normalized `req.uiLanguage` from X-UI-Language / preferredLanguage / query
+  app.use(attachRequestUiLanguageMiddleware);
 
   const globalAiDailyQuota = createDailyQuotaMiddleware('ai');
 
@@ -4754,12 +4762,22 @@ Return JSON with \`frame\` containing: frameNumber (${frameIndex + 1}), role, vi
         .join('\n');
 
       const activeCreator = getActiveCreatorLabel();
+      const scriptReqUiLang = getRequestUiLanguage(req);
+      const scriptLangDirective = buildAiLanguageDirective({
+        uiLanguage: scriptReqUiLang,
+        contentLanguage:
+          typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
+            ? contentOutputLanguage.trim()
+            : scriptGenBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const ctaDirectiveLine =
         typeof defaultCta === 'string' && defaultCta.trim()
           ? `\n- Preferred Closing CTA: "${defaultCta.trim().slice(0, 180)}"`
           : '';
 
       const prompt = `You are an elite short-form video scriptwriter writing a complete 5–7 beat (target: 6 beats) Instagram Reel Production Blueprint for ${activeCreator.summary}.
+${scriptLangDirective}
 
 ${scriptGenBrainBlock}
 
@@ -13837,9 +13855,13 @@ ${transcriptBlock}`;
         return res.json({ title: 'New Chat' });
       }
       const fallback = buildFallbackThreadTitle(userMsg);
+      const titleLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        scope: 'all_fields',
+      });
       const safeTitle = await safeStructuredCall<{ title?: string }>({
         task: 'query-extract',
-        contents: `Generate a crisp 3-to-5 word chat thread title summarizing the conversation below. No quotes, no trailing punctuation, Title Case.\n\nUser: ${userMsg}\nAssistant: ${aiMsg}`,
+        contents: `${titleLangDirective}\nGenerate a crisp 3-to-5 word chat thread title summarizing the conversation below. No quotes, no trailing punctuation.\n\nUser: ${userMsg}\nAssistant: ${aiMsg}`,
         responseSchema: {
           type: Type.OBJECT,
           properties: {
@@ -15431,15 +15453,29 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
         typeof activeViewSubTab === 'string' && activeViewSubTab.trim()
           ? activeViewSubTab.trim().slice(0, 80)
           : '';
+      const reqUiLanguage = getRequestUiLanguage(req);
+      const agentContentLanguage =
+        (activePersonalization as { identityVoice?: { contentOutputLanguage?: string } } | null)
+          ?.identityVoice?.contentOutputLanguage ||
+        (creatorProfile as { contentOutputLanguage?: string } | null)?.contentOutputLanguage ||
+        copilotBrainCtx?.dna?.contentOutputLanguage ||
+        null;
+      const agentLangDirective = buildAiLanguageDirective({
+        uiLanguage: reqUiLanguage,
+        contentLanguage: agentContentLanguage,
+        scope: 'chat_and_coaching',
+      });
       const dynamicAgentPlaybook = routeDynamicPlaybookModules({
         agent: 'global_agent',
         message: cleanMessage,
         activeView: cleanActiveViewSubTab || safeView,
         hasActiveBrief: Boolean(normalizedApprovedBrief),
+        preferredLanguage: reqUiLanguage,
       });
       const liveStrategistContext = buildLiveStrategistTurnContext({
         message: cleanMessage,
         targetDurationSec: requestedDurationSec ?? undefined,
+        language: reqUiLanguage,
       });
       const archetypeMasteryLine = !isDiscoveryMode
         ? buildArchetypeAndMasteryPromptLine(
@@ -15449,6 +15485,7 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
 
       const volatileTurnContext = isDiscoveryMode
         ? [
+            agentLangDirective,
             dynamicAgentPlaybook.promptBlock,
             liveStrategistContext,
             discoveredVideos.length > 0
@@ -15469,6 +15506,7 @@ MANDATORY RESPONSE RULES:
             .filter(Boolean)
             .join('\n\n')
         : [
+            agentLangDirective,
             dynamicAgentPlaybook.promptBlock,
             archetypeMasteryLine,
             liveStrategistContext,
@@ -15793,6 +15831,7 @@ MANDATORY RESPONSE RULES:
         userMessage: cleanMessage,
         replyText: gatedReplyText,
         routeResult: dynamicAgentPlaybook,
+        preferredLanguage: reqUiLanguage,
       }).text;
 
       const gatedMutations =

@@ -19,6 +19,7 @@ import {
   sanitizeCopilotSecurityReply,
   stripXssScriptTags,
 } from './aiPlaybookRouter.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export type { CopilotIntentMode };
 export { VALID_COPILOT_INTENT_MODES, normalizeCopilotIntentMode };
@@ -335,7 +336,7 @@ export function buildCopilotPlaybookPromptBlock(): string {
 }
 
 const PROOF_META_INSTRUCTION_RE =
-  /^(?:mention\s+(?:how|that|your|a|the)|share\s+(?:a\s+clip|your|how|that|an?\s+example)|explain\s+(?:how|why|what)|talk\s+about|show\s+(?:a\s+comparison|a\s+clip|your|how|before|side[- ]by[- ]side)|example\s+of|include\s+(?:a\s+clip|your|real|proof)|add\s+(?:a\s+clip|your|real|proof)|describe\s+(?:how|a\s+time|your)|walk\s+through\s+(?:how|your)|demonstrate\s+(?:how|your)|highlight\s+(?:how|your)|point\s+out|use\s+a\s+clip|drop\s+in\s+a\s+clip|tell\s+(?:a\s+story|them|the\s+story)|insert\s+(?:your|a))\b/i;
+  /^(?:mention\s+(?:how|that|your|a|the)|share\s+(?:a\s+clip|your|how|that|an?\s+example)|explain\s+(?:how|why|what)|talk\s+about|show\s+(?:a\s+comparison|a\s+clip|your|how|before|side[- ]by[- ]side)|example\s+of|include\s+(?:a\s+clip|your|real|proof)|add\s+(?:a\s+clip|your|real|proof)|describe\s+(?:how|a\s+time|your)|walk\s+through\s+(?:how|your)|demonstrate\s+(?:how|your)|highlight\s+(?:how|your)|point\s+out|use\s+a\s+clip|drop\s+in\s+a\s+clip|tell\s+(?:a\s+story|them|the\s+story)|insert\s+(?:your|a)|erwähne\s+wie|zeige\s+(?:einen\s+clip|dein)|menționează\s+cum|arată\s+un\s+clip|menciona\s+cómo|muestra\s+un\s+clip|mentionne\s+comment|montre\s+un\s+clip|menziona\s+come|mostra\s+una\s+clip|mencione\s+como|mostre\s+um\s+clipe|упомяни\s+как|покажи\s+(?:клип|пример|сравнение)|добавь\s+(?:клип|пример|доказательство)|расскажи\s+историю)/iu;
 
 /**
  * Detects AI meta-instruction phrasing that should NEVER be saved into a user's `proof` field.
@@ -427,17 +428,35 @@ function clonePatch(patch: BriefCopilotNormalizedPatch | null): BriefCopilotNorm
  * Guarantees intent discipline even if the LLM attempts to emit unsolicited idea cards,
  * overwrite the active topic during a hook/CTA turn, or stuff meta-instructions into `proof`.
  */
+const LOCALIZED_MODAL_HANDOFF: Readonly<
+  Record<UiLanguage, { buildShotList: string; adaptScript: string }>
+> = {
+  en: { buildShotList: 'click Build Shot List (5 cr)', adaptScript: 'click Adapt Script (5 cr)' },
+  de: { buildShotList: 'klicke auf Shot List erstellen (5 cr)', adaptScript: 'klicke auf Skript adaptieren (5 cr)' },
+  ro: { buildShotList: 'apasă pe Construiește Shot List (5 cr)', adaptScript: 'apasă pe Adaptează Script (5 cr)' },
+  es: { buildShotList: 'haz clic en Crear Lista de Planos (5 cr)', adaptScript: 'haz clic en Adaptar Guion (5 cr)' },
+  fr: { buildShotList: 'clique sur Créer la Shot List (5 cr)', adaptScript: 'clique sur Adapter le Script (5 cr)' },
+  it: { buildShotList: 'clicca su Crea Shot List (5 cr)', adaptScript: 'clicca su Adatta Script (5 cr)' },
+  pt: { buildShotList: 'clique em Criar Lista de Planos (5 cr)', adaptScript: 'clique em Adaptar Roteiro (5 cr)' },
+  ru: { buildShotList: 'нажмите «Создать шот-лист» (5 cr)', adaptScript: 'нажмите «Адаптировать скрипт» (5 cr)' },
+};
+
 export function enforceCopilotIntentGuards(
   parsed: GuardedCopilotInput,
   latestUserMessage: string,
   currentBrief?: Record<string, string | number | string[]> | null,
-  extraContext?: { modalMode?: 'adapt_script' | 'build_shot_list'; audioStyle?: string | null }
+  extraContext?: {
+    modalMode?: 'adapt_script' | 'build_shot_list';
+    audioStyle?: string | null;
+    uiLanguage?: UiLanguage | string | null;
+  }
 ): GuardedCopilotOutput {
   const rawMsg = String(latestUserMessage || '').trim();
   const msg = rawMsg.replace(/`/g, '');
   const hasExplicitActionClause = EXPLICIT_ACTION_CLAUSE_RE.test(msg);
   const hasDirectBriefEdit = BRIEF_EDIT_DIRECT_RE.test(msg);
-  const securityFlags = detectPlaybookSecurityFlags(rawMsg);
+  const uiLang = extraContext?.uiLanguage ? normalizeUiLanguage(extraContext.uiLanguage) : undefined;
+  const securityFlags = detectPlaybookSecurityFlags(rawMsg, uiLang);
 
   let intentMode: CopilotIntentMode =
     normalizeCopilotIntentMode(parsed.intentMode) ||
@@ -466,7 +485,7 @@ export function enforceCopilotIntentGuards(
     intentMode = 'clarification_or_qa';
     ideaOptions = [];
     patch = null;
-    reply = sanitizeCopilotSecurityReply(reply, securityFlags);
+    reply = sanitizeCopilotSecurityReply(reply, securityFlags, uiLang);
   } else {
     // 1. Pure clarification / vocabulary / viral breakdown / workflow Q&A / acknowledgment / impossible pacing math (Rules #1-#5, #27)
     const isPureClarification =
@@ -623,15 +642,24 @@ export function enforceCopilotIntentGuards(
   // Inside the brief modal (before generation), NEVER prematurely send the user to the Teleprompter
   // unless they explicitly asked about the Teleprompter.
   const PREMATURE_TELEPROMPTER_HANDOFF_RE =
-    /\b(?:open|start|launch|use|head\s+(?:over\s+)?to|jump\s+into)\s+(?:the\s+|your\s+)?teleprompter(?:\s+or\s+(?:start|open|build)\s+(?:your\s+)?(?:shot\s+list|script))?\b/gi;
-  if (!/\b(?:teleprompter|prompter)\b/i.test(msg) && PREMATURE_TELEPROMPTER_HANDOFF_RE.test(reply)) {
+    /(?:\b(?:open|start|launch|use|head\s+(?:over\s+)?to|jump\s+into)\s+(?:the\s+|your\s+)?teleprompter(?:\s+or\s+(?:start|open|build)\s+(?:your\s+)?(?:shot\s+list|script))?\b|(?:öffne|starte|nutze)\s+(?:den\s+)?teleprompter|deschide\s+teleprompterul|abre\s+el\s+teleprompter|ouvre\s+le\s+t[ée]l[ée]prompteur|apri\s+il\s+teleprompter|abra\s+o\s+teleprompter|(?:открой|откройте|запусти|используй)\s+(?:телесуфл[её]р|суфл[её]р))/giu;
+  if (
+    !/(?:teleprompter|t[ée]l[ée]prompteur|prompter|телесуфл[её]р|суфл[её]р)/iu.test(msg) &&
+    PREMATURE_TELEPROMPTER_HANDOFF_RE.test(reply)
+  ) {
+    const resolvedHandoffLang =
+      uiLang ??
+      (securityFlags.detectedLanguage && securityFlags.detectedLanguage !== 'bilingual'
+        ? normalizeUiLanguage(securityFlags.detectedLanguage)
+        : 'en');
+    const handoffCopy = LOCALIZED_MODAL_HANDOFF[resolvedHandoffLang];
     if (extraContext?.modalMode === 'build_shot_list') {
-      reply = reply.replace(PREMATURE_TELEPROMPTER_HANDOFF_RE, 'click Build Shot List (5 cr)');
+      reply = reply.replace(PREMATURE_TELEPROMPTER_HANDOFF_RE, handoffCopy.buildShotList);
     } else if (
       extraContext?.modalMode === 'adapt_script' &&
       intentMode === 'clarification_or_qa'
     ) {
-      reply = reply.replace(PREMATURE_TELEPROMPTER_HANDOFF_RE, 'click Adapt Script (5 cr)');
+      reply = reply.replace(PREMATURE_TELEPROMPTER_HANDOFF_RE, handoffCopy.adaptScript);
     }
   }
 

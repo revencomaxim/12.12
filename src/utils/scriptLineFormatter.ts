@@ -24,9 +24,10 @@ const DEFAULT_TELEPROMPTER_WPM = 150; // ~2.5 words/sec
 const LONG_SENTENCE_SPLIT_WORDS = 24;
 const TELEPROMPTER_MAX_LINE_WORDS = 22;
 
-// Protected abbreviations and decimal/aperture/timecode tokens that MUST NOT split on `.`
+// Protected abbreviations (EN, DE, RO, ES, FR, IT, PT, RU) and decimal/aperture/timecode tokens that MUST NOT split on `.`
+// Uses Unicode-aware lookbehind instead of `\b` so Cyrillic abbreviations (`т.е.`, `т.д.`, `напр.`) are reliably protected.
 const PROTECTED_ABBREV_RE =
-  /\b(?:e\.g|i\.e|vs|mr|mrs|ms|dr|prof|sr|jr|st|etc|approx|min|max|sec|hr|hrs|no|vol|fig|est|inc|ltd|co)\./gi;
+  /(?<![\p{L}\p{N}])(?:e\.g|i\.e|vs|mr|mrs|ms|dr|dra|prof|sr|sra|srta|jr|st|etc|approx|min|max|sec|hr|hrs|no|nr|vol|fig|est|inc|ltd|co|z\.b|d\.h|bzw|usw|ca|mio|mrd|p\.ex|mme|mlle|m|p\.ej|ud|uds|ex|dvs|es|dott|sig\.ra|sig|т\.е|т\.д|т\.п|и\s+т\.д|и\s+т\.п|напр|др|г|руб)\./giu;
 const PROTECTED_DECIMAL_OR_RATIO_RE = /\b\d+(?:\.\d+)+(?:[a-zA-Z%xX]+)?\b/g;
 const PROTECTED_APERTURE_RE = /\bf\/\d+(?:\.\d+)?\b/gi;
 const PROTECTED_ELLIPSIS_RE = /\.{3,}/g;
@@ -143,7 +144,7 @@ function splitLongSpokenClause(sentence: string, maxWords: number): string[] {
  */
 export function splitIntoSpokenSentences(
   text: string,
-  options?: { maxWordsPerSentence?: number; forceSplitUserLines?: boolean }
+  options?: { maxWordsPerSentence?: number; forceSplitUserLines?: boolean; locale?: string }
 ): string[] {
   const normalized = String(text || '')
     .replace(/\r\n/g, '\n')
@@ -151,6 +152,7 @@ export function splitIntoSpokenSentences(
   if (!normalized) return [];
 
   const maxWords = options?.maxWordsPerSentence ?? LONG_SENTENCE_SPLIT_WORDS;
+  const locale = options?.locale;
   const hasExplicitNewlines = normalized.includes('\n');
 
   // If the user already formatted lines manually and forceSplitUserLines is false,
@@ -163,7 +165,7 @@ export function splitIntoSpokenSentences(
     const out: string[] = [];
     for (const line of userLines) {
       if (countWords(line) > 36) {
-        out.push(...splitSingleParagraphIntoSentences(line, maxWords));
+        out.push(...splitSingleParagraphIntoSentences(line, maxWords, locale));
       } else {
         out.push(line);
       }
@@ -178,20 +180,50 @@ export function splitIntoSpokenSentences(
 
   const result: string[] = [];
   for (const para of paragraphs) {
-    result.push(...splitSingleParagraphIntoSentences(para, maxWords));
+    result.push(...splitSingleParagraphIntoSentences(para, maxWords, locale));
   }
   return result;
 }
 
-function splitSingleParagraphIntoSentences(paragraph: string, maxWords: number): string[] {
+function segmentSentencesUnicode(masked: string, locale?: string): string[] {
+  const withSteps = masked.replace(INLINE_STEP_TRANSITION_RE, '\n');
+  const preLines = withSteps.split('\n').map((s) => s.trim()).filter(Boolean);
+  const hasSegmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
+  const effectiveLocale =
+    locale || (/[\u0400-\u04FF]/.test(masked) ? 'ru' : 'en');
+
+  const out: string[] = [];
+  for (const chunk of preLines) {
+    if (hasSegmenter) {
+      const seg = new Intl.Segmenter(effectiveLocale, { granularity: 'sentence' });
+      for (const item of seg.segment(chunk)) {
+        const trimmed = item.segment.trim();
+        if (trimmed) out.push(trimmed);
+      }
+    } else {
+      const fallbackParts = chunk
+        .replace(
+          /([.!?]+["”’»„)\]]*)\s+(?=(?:["“‘«„¿¡(\[]?[\p{L}\p{N}]))/gu,
+          '$1\n'
+        )
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      out.push(...fallbackParts);
+    }
+  }
+  return out;
+}
+
+function splitSingleParagraphIntoSentences(
+  paragraph: string,
+  maxWords: number,
+  locale?: string
+): string[] {
   const { masked, restore } = maskProtectedDots(paragraph);
 
-  // Split on sentence-ending punctuation (. ! ?) followed by whitespace + start of next thought
-  // (including optional closing quotes/parens/brackets, or acronym/list transitions)
-  const rawParts = masked
-    .replace(INLINE_STEP_TRANSITION_RE, '\n')
-    .replace(/([.!?]+["”’)\]]*)\s+(?=(?:["“‘(\[]?[A-Z0-9\u00C0-\u024F]))/g, '$1\n')
-    .split('\n')
+  // Split via Intl.Segmenter (with Unicode/Cyrillic/guillemets/¿¡ fallback) after protecting abbreviations & decimals
+  const rawParts = segmentSentencesUnicode(masked, locale)
     .map((s) => restore(s).trim())
     .filter(Boolean);
 
@@ -203,7 +235,7 @@ function splitSingleParagraphIntoSentences(paragraph: string, maxWords: number):
       const intro = colonAcronymMatch[1].trim();
       const rest = colonAcronymMatch[2].trim();
       if (intro) expanded.push(intro);
-      expanded.push(...splitSingleParagraphIntoSentences(rest, maxWords));
+      expanded.push(...splitSingleParagraphIntoSentences(rest, maxWords, locale));
       continue;
     }
     if (countWords(part) > maxWords) {
@@ -238,7 +270,7 @@ export function isDenseUnformattedBeat(text: string): boolean {
  */
 export function formatBeatForReadability(
   text: string,
-  options?: { force?: boolean }
+  options?: { force?: boolean; locale?: string }
 ): string {
   const normalized = String(text || '')
     .replace(/\r\n/g, '\n')
@@ -253,6 +285,7 @@ export function formatBeatForReadability(
   const lines = splitIntoSpokenSentences(normalized, {
     maxWordsPerSentence: LONG_SENTENCE_SPLIT_WORDS,
     forceSplitUserLines: Boolean(options?.force),
+    locale: options?.locale,
   });
   if (lines.length <= 1) return normalized;
 

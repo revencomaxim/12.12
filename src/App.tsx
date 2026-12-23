@@ -1,5 +1,11 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { registerLegacyTranslations, useLanguage } from './i18n/LanguageContext';
+import { TRANSLATIONS } from './i18n/translations';
+import { normalizeUiLanguage, type UiLanguage } from './i18n/supportedLanguages';
 import type { AuthUser as User } from './types/auth';
+
+// Register legacy EN/RO workspace strings lazily inside App.tsx chunk so anonymous `/` never pays for them
+registerLegacyTranslations(TRANSLATIONS);
 import { lazyWithRetry } from './utils/chunkLoadRecovery';
 import { MotionConfig } from 'motion/react';
 import {
@@ -1241,6 +1247,10 @@ Save this checklist for your next script and follow for more repeatable growth s
 }
 
 export default function App() {
+  const { language: activeUiLanguage, setLanguage: setAppUiLanguage } = useLanguage();
+  const uiLanguageRef = useRef<UiLanguage>(activeUiLanguage);
+  const uiLanguageInitialMountRef = useRef(true);
+  const uiLanguageUserChangedRef = useRef(false);
   const isAutostartPreview = useMemo(() => {
     try {
       return new URLSearchParams(window.location.search).get('autostart') === '1';
@@ -4290,6 +4300,7 @@ export default function App() {
             ? mergedOverrides.instagramPulse ?? null
             : sanitizeInstagramPulseForCloud(igPulseStateRef.current),
         creatorProfiles: mergedOverrides.creatorProfiles ?? creatorProfilesRef.current,
+        uiLanguage: mergedOverrides.uiLanguage ?? uiLanguageRef.current,
       };
       const writePromise = saveWorkspaceSettingsToCloud(current.uid, payload);
       trackCloudWrite(
@@ -4309,6 +4320,21 @@ export default function App() {
       return Promise.resolve();
     }
   }
+
+  useEffect(() => {
+    const prev = uiLanguageRef.current;
+    uiLanguageRef.current = activeUiLanguage;
+    if (uiLanguageInitialMountRef.current) {
+      uiLanguageInitialMountRef.current = false;
+      return;
+    }
+    if (prev !== activeUiLanguage) {
+      uiLanguageUserChangedRef.current = true;
+      if (googleUserRef.current?.emailVerified) {
+        persistWorkspaceDebounced({ uiLanguage: activeUiLanguage });
+      }
+    }
+  }, [activeUiLanguage]);
 
   const handleToggleCarouselFavorite = (kind: CarouselFavoriteKind, id: string) => {
     const next = toggleCarouselFavorite(carouselFavoritesRef.current, kind, id);
@@ -5545,6 +5571,13 @@ export default function App() {
           }
           if (cloudSettings.activeCarouselDeckId) {
             setActiveCarouselDeckId(cloudSettings.activeCarouselDeckId);
+          }
+          if (cloudSettings.uiLanguage && !uiLanguageUserChangedRef.current) {
+            const hydratedLang = normalizeUiLanguage(cloudSettings.uiLanguage);
+            if (hydratedLang !== uiLanguageRef.current) {
+              uiLanguageRef.current = hydratedLang;
+              setAppUiLanguage(hydratedLang);
+            }
           }
           // Merge export history (keep cloud + any unsynced local exports)
           const mergedExports = [...cloudSettings.exportHistory];

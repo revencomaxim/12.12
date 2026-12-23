@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../../i18n/LanguageContext';
 import {
   FEATURE_ROTATION_INTERVAL_MS,
   LANDING_FEATURES,
@@ -13,6 +14,7 @@ interface FeaturePreviewProps {
 }
 
 const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
+  const { t } = useLanguage();
   const animState = active ? 'ytm-mini-active' : 'ytm-mini-idle';
 
   if (id === 'videoradar') {
@@ -20,42 +22,54 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
       <div className={`w-full h-full flex items-center justify-center gap-2.5 px-3 py-2 ${animState}`}>
         {/* Average Reel Left */}
         <div className="w-[26%] h-[132px] rounded-xl border border-white/[0.08] bg-[#191a1f] p-2.5 flex flex-col justify-between opacity-55">
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">1.1× avg</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+            {t('public.landing.carousel.previews.radar.avgLeft')}
+          </span>
           <div className="space-y-1.5">
             <div className="h-1.5 w-4/5 rounded-full bg-white/15" />
             <div className="h-1.5 w-1/2 rounded-full bg-white/[0.08]" />
           </div>
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">14K views</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+            {t('public.landing.carousel.previews.radar.viewsLeft')}
+          </span>
         </div>
 
         {/* Breakout Center 9:16 Card */}
         <div className="ytm-mini-radar-card relative w-[42%] h-[150px] rounded-xl border border-[#22c55e]/45 bg-gradient-to-b from-[#161a1d] via-[#111215] to-[#08090a] p-2.5 flex flex-col justify-between shadow-[0_14px_34px_-14px_rgba(34,197,94,0.3)]">
           <div className="flex items-center justify-between gap-1">
             <span className="inline-flex items-center rounded-md bg-[#22c55e]/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tabular-nums text-[#22c55e] whitespace-nowrap">
-              18.4× avg
+              {t('public.landing.carousel.previews.radar.avgCenter')}
             </span>
             <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">9:16</span>
           </div>
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium leading-snug text-[#f7f8f8]">
-              Why 90% of hooks lose viewers at 0:02
+              {t('public.landing.carousel.previews.radar.centerTitle')}
             </div>
             <div className="h-1 w-2/3 rounded-full bg-[#22c55e]/35" />
           </div>
           <div className="flex items-center justify-between gap-1 font-mono text-[10px] tabular-nums">
-            <span className="font-semibold text-[#f7f8f8]">412K views</span>
-            <span className="text-[#22c55e]">Breakout</span>
+            <span className="font-semibold text-[#f7f8f8]">
+              {t('public.landing.carousel.previews.radar.viewsCenter')}
+            </span>
+            <span className="text-[#22c55e]">
+              {t('public.landing.carousel.previews.radar.breakout')}
+            </span>
           </div>
         </div>
 
         {/* Average Reel Right */}
         <div className="w-[26%] h-[132px] rounded-xl border border-white/[0.08] bg-[#191a1f] p-2.5 flex flex-col justify-between opacity-55">
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">1.4× avg</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+            {t('public.landing.carousel.previews.radar.avgRight')}
+          </span>
           <div className="space-y-1.5">
             <div className="h-1.5 w-3/4 rounded-full bg-white/15" />
             <div className="h-1.5 w-1/2 rounded-full bg-white/[0.08]" />
           </div>
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">21K views</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+            {t('public.landing.carousel.previews.radar.viewsRight')}
+          </span>
         </div>
       </div>
     );
@@ -67,39 +81,45 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
         {/* Left: Isolated 3s Viral Structure */}
         <div className="col-span-5 h-full rounded-xl border border-white/[0.09] bg-[#191a1f] p-2.5 flex flex-col justify-between">
           <div className="font-mono text-[9.5px] uppercase tracking-wide text-[#8a8f98]">
-            0–3s Structure
+            {t('public.landing.carousel.previews.askAi.structureLabel')}
           </div>
           <div>
             <div className="text-[11px] font-semibold text-[#f7f8f8] leading-snug">
-              Contrarian Myth + Proof
+              {t('public.landing.carousel.previews.askAi.structureTitle')}
             </div>
             <p className="mt-1 text-[10px] leading-snug text-[#8a8f98]">
-              Call out the default habit, show the real metric in frame 2.
+              {t('public.landing.carousel.previews.askAi.structureDesc')}
             </p>
           </div>
           <span className="inline-flex w-fit items-center rounded-md border border-white/[0.12] bg-[#111215] px-2 py-0.5 font-mono text-[9.5px] text-[#d0d6e0]">
-            Apply to Brief
+            {t('public.landing.carousel.previews.askAi.applyBadge')}
           </span>
         </div>
 
         {/* Right: 3 Concise Hook Rewrites */}
         <div className="col-span-7 flex flex-col justify-center gap-1.5">
           <div className="ytm-mini-hook-patch rounded-lg border border-white/[0.16] bg-[#191a1f] px-2.5 py-1.5">
-            <div className="font-mono text-[9px] text-[#22c55e]">Hook 01 · Strongest</div>
+            <div className="font-mono text-[9px] text-[#22c55e]">
+              {t('public.landing.carousel.previews.askAi.hook1Badge')}
+            </div>
             <div className="text-[11px] font-medium text-[#f7f8f8] truncate">
-              Stop lighting your desk from above.
+              {t('public.landing.carousel.previews.askAi.hook1Text')}
             </div>
           </div>
           <div className="rounded-lg border border-white/[0.08] bg-[#111215] px-2.5 py-1.5">
-            <div className="font-mono text-[9px] text-[#8a8f98]">Hook 02</div>
+            <div className="font-mono text-[9px] text-[#8a8f98]">
+              {t('public.landing.carousel.previews.askAi.hook2Badge')}
+            </div>
             <div className="text-[11px] text-[#d0d6e0] truncate">
-              One cheap lamp beat my studio key light.
+              {t('public.landing.carousel.previews.askAi.hook2Text')}
             </div>
           </div>
           <div className="rounded-lg border border-white/[0.08] bg-[#111215] px-2.5 py-1.5">
-            <div className="font-mono text-[9px] text-[#8a8f98]">Hook 03</div>
+            <div className="font-mono text-[9px] text-[#8a8f98]">
+              {t('public.landing.carousel.previews.askAi.hook3Badge')}
+            </div>
             <div className="text-[11px] text-[#d0d6e0] truncate">
-              Delete this camera setting before you film.
+              {t('public.landing.carousel.previews.askAi.hook3Text')}
             </div>
           </div>
         </div>
@@ -113,11 +133,15 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
         {/* Red AI Slop crossed out */}
         <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-3 py-2">
           <div className="flex items-center justify-between font-mono text-[9.5px]">
-            <span className="font-semibold text-rose-400">AI Slop</span>
-            <span className="text-[#8a8f98]">Generic filler</span>
+            <span className="font-semibold text-rose-400">
+              {t('public.landing.carousel.previews.script.slopBadge')}
+            </span>
+            <span className="text-[#8a8f98]">
+              {t('public.landing.carousel.previews.script.genericFiller')}
+            </span>
           </div>
           <p className="mt-1 text-[11px] text-rose-200/75 line-through decoration-rose-400/80 truncate">
-            &ldquo;In today&apos;s fast-paced world, hooks matter more than ever...&rdquo;
+            {t('public.landing.carousel.previews.script.slopLine')}
           </p>
         </div>
 
@@ -125,12 +149,14 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
         <div className="ytm-mini-beat-1 rounded-xl border border-[#22c55e]/35 bg-[#191a1f] px-3 py-2.5 space-y-1">
           <div className="flex items-center justify-between font-mono text-[9.5px]">
             <span className="inline-flex items-center rounded bg-[#22c55e]/15 px-1.5 py-0.5 font-semibold text-[#22c55e] tabular-nums">
-              96% Voice Match
+              {t('public.landing.carousel.previews.script.voiceMatch')}
             </span>
-            <span className="text-[#8a8f98] tabular-nums">28s · Spoken</span>
+            <span className="text-[#8a8f98] tabular-nums">
+              {t('public.landing.carousel.previews.script.durationSpoken')}
+            </span>
           </div>
           <p className="text-[11.5px] font-medium text-[#f7f8f8] leading-snug">
-            &ldquo;Turn off the ceiling bulb. Keep one warm lamp 45° off cheek.&rdquo;
+            {t('public.landing.carousel.previews.script.matchedLine')}
           </p>
         </div>
       </div>
@@ -141,9 +167,21 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
     return (
       <div className={`w-full h-full grid grid-cols-3 gap-2.5 px-3.5 py-2.5 items-center ${animState}`}>
         {[
-          { time: '0–3s', label: 'Hook Close-Up', note: '28mm · tight eye-line' },
-          { time: '3–12s', label: 'B-Roll Cut', note: 'Overhead desk switch' },
-          { time: '12–28s', label: 'Proof Overlay', note: 'Before / after split' },
+          {
+            time: '0–3s',
+            label: t('public.landing.carousel.previews.visual.frame1Label'),
+            note: t('public.landing.carousel.previews.visual.frame1Note'),
+          },
+          {
+            time: '3–12s',
+            label: t('public.landing.carousel.previews.visual.frame2Label'),
+            note: t('public.landing.carousel.previews.visual.frame2Note'),
+          },
+          {
+            time: '12–28s',
+            label: t('public.landing.carousel.previews.visual.frame3Label'),
+            note: t('public.landing.carousel.previews.visual.frame3Note'),
+          },
         ].map((frame, i) => (
           <div
             key={frame.time}
@@ -218,13 +256,15 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
     <div className={`w-full h-full flex flex-col justify-center gap-2 px-4 py-2.5 ${animState}`}>
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="font-mono text-[10px] text-[#8a8f98]">30-Day Reel Plays</div>
+          <div className="font-mono text-[10px] text-[#8a8f98]">
+            {t('public.landing.carousel.previews.pulse.label')}
+          </div>
           <div className="text-xl font-bold tracking-tight text-[#f7f8f8] tabular-nums">
             618.4K
           </div>
         </div>
         <span className="ytm-mini-kpi-pulse inline-flex items-center rounded-md bg-[#22c55e]/15 px-2 py-1 font-mono text-[10.5px] font-semibold text-[#22c55e] tabular-nums whitespace-nowrap">
-          +340% Top Hook
+          {t('public.landing.carousel.previews.pulse.badge')}
         </span>
       </div>
 
@@ -267,6 +307,7 @@ export interface FeatureSplitCarouselProps {
 export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
   autoRotateMs = FEATURE_ROTATION_INTERVAL_MS,
 }) => {
+  const { t } = useLanguage();
   const total = LANDING_FEATURES.length;
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHoverOrFocusPaused, setIsHoverOrFocusPaused] = useState(false);
@@ -384,7 +425,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
   return (
     <section
       id="features"
-      aria-label="YouTuMax 5-step workflow showcase"
+      aria-label={t('public.landing.carousel.sectionAria')}
       data-testid="feature-split-carousel"
       data-active-index={activeIndex}
       data-active-feature={LANDING_FEATURES[activeIndex]?.id}
@@ -405,7 +446,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
         <div className="flex items-center justify-center gap-2">
           <div
             role="tablist"
-            aria-label="Select workflow feature"
+            aria-label={t('public.landing.carousel.tablistAria')}
             className="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full"
             style={{ scrollbarWidth: 'none' }}
           >
@@ -425,7 +466,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
                       : 'border-white/[0.08] bg-[#111215] text-[#8a8f98] hover:border-white/[0.14] hover:text-[#d0d6e0]'
                   }`}
                 >
-                  <span>{feature.pillLabel}</span>
+                  <span>{t(`public.landing.carousel.features.${feature.id}.pillLabel`)}</span>
                   {isSelected && isAutoplayActive && (
                     <span
                       key={`pill-progress-${activeIndex}`}
@@ -443,7 +484,11 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
           <button
             type="button"
             data-testid="carousel-autoplay-toggle"
-            aria-label={isAutoplayActive ? 'Pause automatic rotation' : 'Resume automatic rotation'}
+            aria-label={
+              isAutoplayActive
+                ? t('public.landing.carousel.pauseAria')
+                : t('public.landing.carousel.resumeAria')
+            }
             aria-pressed={!isAutoplayActive}
             onClick={handleToggleAutoplay}
             className="ytm-no-active-scale hidden md:inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.09] bg-[#111215] text-[#8a8f98] hover:border-white/[0.16] hover:text-[#f7f8f8] transition-colors cursor-pointer"
@@ -478,6 +523,10 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
             const isCenter = slotRole === 'center';
             const isAdjacent = slotRole === 'left' || slotRole === 'right';
             const isVisible = isCenter || isAdjacent;
+            const fPill = t(`public.landing.carousel.features.${feature.id}.pillLabel`);
+            const fTitle = t(`public.landing.carousel.features.${feature.id}.title`);
+            const fMetric = t(`public.landing.carousel.features.${feature.id}.metricLabel`);
+            const fCaption = t(`public.landing.carousel.features.${feature.id}.caption`);
 
             const slotClass =
               slotRole === 'center'
@@ -512,18 +561,18 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
                     data-testid={`feature-slot-trigger-${slotRole}`}
                     aria-label={
                       slotRole === 'left'
-                        ? `Previous feature: ${feature.title}`
-                        : `Next feature: ${feature.title}`
+                        ? t('public.landing.carousel.prevFeatureAria', { title: fTitle })
+                        : t('public.landing.carousel.nextFeatureAria', { title: fTitle })
                     }
                     onClick={() => handleUserStep(slotRole === 'left' ? -1 : 1)}
                     className="ytm-no-active-scale w-full h-full flex flex-col justify-between p-4 text-left focus-visible:outline-none"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#d0d6e0] whitespace-nowrap">
-                        {feature.pillLabel} · {feature.title}
+                        {fPill} · {fTitle}
                       </span>
                       <span className="font-mono text-[10.5px] text-[#8a8f98] tabular-nums whitespace-nowrap">
-                        {feature.metricLabel}
+                        {fMetric}
                       </span>
                     </div>
 
@@ -532,17 +581,17 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
                     </div>
 
                     <p className="text-sm font-semibold text-[#d0d6e0] truncate">
-                      {feature.caption}
+                      {fCaption}
                     </p>
                   </button>
                 ) : (
                   <div className="w-full h-full flex flex-col justify-between p-4 lg:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#f7f8f8] whitespace-nowrap">
-                        {feature.pillLabel} · {feature.title}
+                        {fPill} · {fTitle}
                       </span>
                       <span className="font-mono text-[11px] font-medium text-[#22c55e] tabular-nums whitespace-nowrap">
-                        {feature.metricLabel}
+                        {fMetric}
                       </span>
                     </div>
 
@@ -554,7 +603,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
                       data-testid="feature-active-caption"
                       className="text-base font-semibold tracking-tight text-[#f7f8f8] text-center truncate"
                     >
-                      {feature.caption}
+                      {fCaption}
                     </p>
                   </div>
                 )}
@@ -568,7 +617,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
           <button
             type="button"
             data-testid="carousel-prev-btn"
-            aria-label="Previous feature"
+            aria-label={t('public.landing.carousel.prevAria')}
             onClick={() => handleUserStep(-1)}
             className="ytm-no-active-scale inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.09] bg-[#111215] text-[#8a8f98] hover:border-white/[0.16] hover:text-[#f7f8f8] transition-colors cursor-pointer"
           >
@@ -589,7 +638,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
           <button
             type="button"
             data-testid="carousel-next-btn"
-            aria-label="Next feature"
+            aria-label={t('public.landing.carousel.nextAria')}
             onClick={() => handleUserStep(1)}
             className="ytm-no-active-scale inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.09] bg-[#111215] text-[#8a8f98] hover:border-white/[0.16] hover:text-[#f7f8f8] transition-colors cursor-pointer"
           >
@@ -620,6 +669,10 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
         >
           {LANDING_FEATURES.map((feature, index) => {
             const isSelected = index === activeIndex;
+            const fPill = t(`public.landing.carousel.features.${feature.id}.pillLabel`);
+            const fTitle = t(`public.landing.carousel.features.${feature.id}.title`);
+            const fMetric = t(`public.landing.carousel.features.${feature.id}.metricLabel`);
+            const fCaption = t(`public.landing.carousel.features.${feature.id}.caption`);
             return (
               <div
                 key={feature.id}
@@ -640,10 +693,10 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#f7f8f8] whitespace-nowrap">
-                    {feature.pillLabel} · {feature.title}
+                    {fPill} · {fTitle}
                   </span>
                   <span className="font-mono text-[10.5px] font-medium text-[#22c55e] tabular-nums whitespace-nowrap">
-                    {feature.metricLabel}
+                    {fMetric}
                   </span>
                 </div>
 
@@ -652,7 +705,7 @@ export const FeatureSplitCarousel: React.FC<FeatureSplitCarouselProps> = ({
                 </div>
 
                 <p className="text-sm font-semibold text-[#f7f8f8] text-center truncate">
-                  {feature.caption}
+                  {fCaption}
                 </p>
               </div>
             );

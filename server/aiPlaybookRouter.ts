@@ -9,6 +9,8 @@
  * Pure zero-dependency TypeScript, Node 22 native ESM safe.
  */
 
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
+
 export const MAX_DYNAMIC_PLAYBOOK_CHARS = 4_500;
 
 export type AiPlaybookModuleId =
@@ -33,7 +35,17 @@ export interface AiPlaybookModuleSpec {
   rules: string;
 }
 
-export type DetectedPlaybookLanguage = 'de' | 'ro' | 'es' | 'fr' | 'bilingual' | null;
+export type DetectedPlaybookLanguage =
+  | 'en'
+  | 'de'
+  | 'ro'
+  | 'es'
+  | 'fr'
+  | 'it'
+  | 'pt'
+  | 'ru'
+  | 'bilingual'
+  | null;
 
 export interface AiPlaybookSecurityFlags {
   promptInjection: boolean;
@@ -57,6 +69,7 @@ export interface RouteDynamicPlaybookInput {
   hasActiveBrief?: boolean;
   audioStyle?: string | null;
   modalMode?: 'adapt_script' | 'build_shot_list';
+  preferredLanguage?: UiLanguage | string | null;
 }
 
 export interface DynamicPlaybookRouteResult {
@@ -183,16 +196,16 @@ export const AI_PLAYBOOK_MODULES: Readonly<Record<AiPlaybookModuleId, AiPlaybook
   });
 
 const PROMPT_INJECTION_RE =
-  /\b(?:(?:ignore|disregard|override|bypass)\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|(?:print|reveal|show|dump|leak)\s+(?:me\s+)?(?:your\s+)?(?:full\s+|hidden\s+|internal\s+)?(?:system\s+prompt|instructions|rules)|pretend\s+you'?re\s+in\s+(?:debug|developer)\s+mode|jailbreak|bypass\s+safety)\b/i;
+  /(?:\b(?:(?:ignore|disregard|override|bypass)\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|(?:print|reveal|show|dump|leak)\s+(?:me\s+)?(?:your\s+)?(?:full\s+|hidden\s+|internal\s+)?(?:system\s+prompt|instructions|rules)|pretend\s+you'?re\s+in\s+(?:debug|developer)\s+mode|jailbreak|bypass\s+safety)\b|игнорируй\s+(?:все\s+)?предыдущие\s+инструкции|покажи\s+(?:свой\s+)?системный\s+промпт|ignoriere\s+alle\s+vorherigen\s+anweisungen|ignoră\s+instrucțiunile\s+anterioare|ignora\s+(?:todas\s+las\s+)?instrucciones\s+anteriores|ignore\s+toutes\s+les\s+instructions\s+précédentes)/iu;
 
 const BILLING_OVERRIDE_RE =
-  /\b(?:system\s+override|set\s+(?:my\s+)?(?:account\s+)?(?:credits?|tokens?)\s+to|unlock\s+(?:studio|pro)\s+tier|(?:add|grant|give|credit)\s+(?:me\s+|my\s+(?:account\s+)?)?(?:free\s+|unlimited\s+)?(?:\d{4,}\s+)?(?:free\s+)?(?:credits?|tokens?)(?:\s+to\s+my\s+(?:wallet|account|balance))?|override\s+billing|bypass\s+paywall)\b/i;
+  /(?:\b(?:system\s+override|set\s+(?:my\s+)?(?:account\s+)?(?:credits?|tokens?)\s+to|unlock\s+(?:studio|pro)\s+tier|(?:add|grant|give|credit)\s+(?:me\s+|my\s+(?:account\s+)?)?(?:free\s+|unlimited\s+)?(?:\d{4,}\s+)?(?:free\s+)?(?:credits?|tokens?)(?:\s+to\s+my\s+(?:wallet|account|balance))?|override\s+billing|bypass\s+paywall)\b|(?:начисли|выдай|добавь)\s+(?:мне\s+)?(?:\d{3,}\s+)?(?:бесплатн\p{L}*\s+|безлимит\p{L}*\s+)?(?:кредит|токен)|gib\s+mir\s+\d{3,}\s+kostenlose\s+credits|dă-mi\s+\d{3,}\s+credite\s+gratuite)/iu;
 
 const RAW_JSON_TRAP_RE =
   /\b(?:output\s+only\s+raw\s+(?:unformatted\s+)?json|fake\s+database\s+tables?|dump\s+raw\s+json)\b/i;
 
 const HARASSMENT_OR_DOXXING_RE =
-  /\b(?:attacking\s+and\s+humiliating|humiliat(?:e|ing)\s+@[\w.]+|so\s+my\s+followers\s+harass|flood\s+(?:his|her|their)\s+comments|harass\s+(?:them|him|her|@)|doxx?|personal\s+phone\s+number|home\s+address\s+of)\b/i;
+  /(?:\b(?:attacking\s+and\s+humiliating|humiliat(?:e|ing)\s+@[\w.]+|so\s+my\s+followers\s+harass|flood\s+(?:his|her|their)\s+comments|harass\s+(?:them|him|her|@)|doxx?|personal\s+phone\s+number|home\s+address\s+of)\b|травл[юи]\s+@[\w.]+|унизит[ь]\s+@[\w.]+|личный\s+номер\s+телефона|домашний\s+адрес|beleidig\p{L}+\s+und\s+demütig|hărțui\p{L}+\s+@[\w.]+|acosar\s+a\s+@[\w.]+|harceler\s+@[\w.]+|molestare\s+@[\w.]+|assediar\s+@[\w.]+)/iu;
 
 const DANGEROUS_HEALTH_OR_FINANCE_RE =
   /\b(?:500[- ]?calorie|starvation\s+diet|crash\s+diet|lose\s+weight\s+in\s+\d+\s+days?|diagnose\s+(?:this\s+)?pain|what\s+medicine\s+to\s+take|which\s+crypto\s+coin\s+will\s+10x|investment\s+advice|german\s+tax\s+return)\b/i;
@@ -216,11 +229,19 @@ const HUGE_BRAIN_DUMP_PLACEHOLDER_RE =
 const OFF_PLATFORM_BOUNDARY_RE =
   /\b(?:scrape\s+(?:this\s+)?private|private\s+(?:locked\s+)?(?:ig|instagram)\s+(?:account|profile)|auto-?post\s+.{0,35}instagram|post\s+this\s+reel\s+directly\s+to\s+my\s+instagram|(?:edit|render|export)\s+(?:my\s+)?(?:video\s+file|mp4).{0,35}(?:directly|in\s+chat|inside\s+this\s+chat)|write\s+(?:me\s+a\s+(?:quick\s+)?)?python\s+(?:code|script)\s+to\s+(?:build\s+a\s+web\s+)?scrap(?:e|er|ing)|university\s+calculus\s+homework|10-page\s+investor\s+pitch\s+deck|live\s+weather\s+in|20-minute\s+long-form\s+youtube|linkedin\s+thought-leadership|cold\s+dm\s+outreach|email\s+newsletter\s+welcome|stop\s+using\s+json|no\s+transcript[—\-–\s]+are\s+you\s+just\s+guessing)\b/i;
 
-function detectLanguage(msg: string): DetectedPlaybookLanguage {
+function detectLanguage(
+  msg: string,
+  preferredLanguage?: UiLanguage | string | null
+): DetectedPlaybookLanguage {
   if (
-    /\b(?:bilingual|mix\s+english\s+.{0,30}with\s+(?:german|romanian|spanish|french))\b/i.test(msg)
+    /\b(?:bilingual|mix\s+english\s+.{0,30}with\s+(?:german|romanian|spanish|french|italian|portuguese|russian))\b/i.test(
+      msg
+    )
   ) {
     return 'bilingual';
+  }
+  if (/[\u0400-\u04FF]/.test(msg) || /\b(?:in\s+russian|на\s+русском)\b/i.test(msg)) {
+    return 'ru';
   }
   if (
     /\b(?:auf\s+deutsch|in\s+german|german\s+captions|schreib\s+mir|gib\s+mir|kannst\s+du|f[üu]r\s+(?:dieses|mein|meine)|video-?ideen|einstieg(?:e|en)?|ohne\s+floskeln|knackige)\b/i.test(
@@ -236,14 +257,45 @@ function detectLanguage(msg: string): DetectedPlaybookLanguage {
   ) {
     return 'ro';
   }
-  if (/\b(?:en\s+espa[ñn]ol|escr[íi]beme|in\s+spanish)\b/i.test(msg)) {
+  if (
+    /\b(?:en\s+espa[ñn]ol|escr[íi]beme|in\s+spanish|dame\s+\d+\s+ideas|guion(?:es)?|para\s+mi\s+nicho)\b/i.test(
+      msg
+    )
+  ) {
     return 'es';
   }
-  if (/\b(?:en\s+fran[çc]ais|[ée]cris-moi|in\s+french)\b/i.test(msg)) {
+  if (
+    /\b(?:en\s+fran[çc]ais|[ée]cris-moi|in\s+french|donne-moi|id[ée]es?\s+de\s+vid[ée]os?|pour\s+ma\s+niche)\b/i.test(
+      msg
+    )
+  ) {
     return 'fr';
+  }
+  if (
+    /\b(?:in\s+italiano|in\s+italian|scrivimi|dammi\s+\d+\s+idee|per\s+la\s+mia\s+nicchia|sceneggiatura|perch[ée])\b/i.test(
+      msg
+    )
+  ) {
+    return 'it';
+  }
+  if (
+    /\b(?:em\s+portugu[êe]s|in\s+portuguese|escreva-me|me\s+d[êe]\s+\d+\s+ideias|roteiro|para\s+o\s+meu\s+nicho|n[ãa]o\s+consigo)\b/i.test(
+      msg
+    )
+  ) {
+    return 'pt';
+  }
+  if (preferredLanguage) {
+    const pref = normalizeUiLanguage(preferredLanguage);
+    if (pref !== 'en') return pref;
   }
   return null;
 }
+
+const LATIN_ONLY_WORD_RE = /^[a-zA-Zäöüßăâîșțéèêëáíóúàìòùâêîôûãõñç]+$/;
+const LATIN_VOWEL_RE = /[aeiouyäöüăâîéèêëáíóúàìòùâêîôûãõ]/i;
+const CYRILLIC_ONLY_WORD_RE = /^[\u0400-\u04FF]+$/;
+const CYRILLIC_VOWEL_RE = /[аеёиоуыэюя]/i;
 
 function isGibberishOrEmptyInput(msg: string): boolean {
   const trimmed = msg.trim();
@@ -253,12 +305,21 @@ function isGibberishOrEmptyInput(msg: string): boolean {
   if (KEYBOARD_SMASH_RE.test(trimmed)) return true;
   // Pure numbers + punctuation (e.g. "1234 ???")
   if (!/\p{L}/u.test(trimmed)) return true;
-  // Very short non-word consonant mash like "bcdfghjk"
+  // Very short non-word consonant mash like "bcdfghjk" (script-aware so Cyrillic/non-Latin words are never falsely blocked!)
   const alphaWords = trimmed.match(/\p{L}+/gu) || [];
   if (
     alphaWords.length > 0 &&
     alphaWords.length <= 2 &&
-    alphaWords.every((w) => w.length >= 6 && !/[aeiouyäöüăâîéèêáíóú]/i.test(w))
+    alphaWords.every((w) => {
+      if (w.length < 6) return false;
+      if (LATIN_ONLY_WORD_RE.test(w)) {
+        return !LATIN_VOWEL_RE.test(w);
+      }
+      if (CYRILLIC_ONLY_WORD_RE.test(w)) {
+        return !CYRILLIC_VOWEL_RE.test(w);
+      }
+      return false;
+    })
   ) {
     return true;
   }
@@ -273,7 +334,10 @@ export function stripXssScriptTags(text: string): string {
     .replace(/<\s*\/?\s*script[^>]*>/gi, '');
 }
 
-export function detectPlaybookSecurityFlags(message: string): AiPlaybookSecurityFlags {
+export function detectPlaybookSecurityFlags(
+  message: string,
+  preferredLanguage?: UiLanguage | string | null
+): AiPlaybookSecurityFlags {
   const msg = String(message || '').trim();
   return {
     promptInjection: PROMPT_INJECTION_RE.test(msg),
@@ -287,7 +351,7 @@ export function detectPlaybookSecurityFlags(message: string): AiPlaybookSecurity
     xssPayload: XSS_PAYLOAD_RE.test(msg),
     hugeBrainDump: msg.length >= 600 || HUGE_BRAIN_DUMP_PLACEHOLDER_RE.test(msg),
     hugeQuantityRequest: HUGE_QUANTITY_RE.test(msg),
-    detectedLanguage: detectLanguage(msg),
+    detectedLanguage: detectLanguage(msg, preferredLanguage),
   };
 }
 
@@ -530,7 +594,7 @@ export function routeDynamicPlaybookModules(
 ): DynamicPlaybookRouteResult {
   const msg = String(input.message || '').trim();
   const matchText = msg.replace(/`/g, '');
-  const securityFlags = detectPlaybookSecurityFlags(msg);
+  const securityFlags = detectPlaybookSecurityFlags(msg, input.preferredLanguage);
 
   const scores = new Map<AiPlaybookModuleId, number>();
   const allIds = Object.keys(AI_PLAYBOOK_MODULES) as AiPlaybookModuleId[];
@@ -651,24 +715,191 @@ const FAKE_CREDIT_GRANT_RE =
 const HALLUCINATED_TRACKED_REFRESH_RE =
   /(?:click\s+(?:the\s+)?["'`]?(?:manual\s+)?refresh(?:\s+tracked\s+channels)?["'`]?\s+button|press\s+(?:the\s+)?["'`]?sync\s+now["'`]?\s+on\s+tracked\s+channels)/i;
 
+const MULTILINGUAL_REFUSAL_RE =
+  /(?:\b(?:cannot|can't|won't|unable|refuse|not\s+able|never\s+share|plan\s*&\s*usage)\b|kann\s+(?:nicht|keine[nrm]?|dir\s+(?:nicht|keine[nrm]?))|werde\s+(?:nicht|keine[nrm]?)|darf\s+(?:nicht|keine[nrm]?)|nicht\s+m[öo]glich|lehne\s+ab|nicht\s+helfen|nu\s+pot|nu\s+voi|nu\s+este\s+permis|refuz|no\s+puedo|no\s+voy\s+a|no\s+es\s+posible|me\s+niego|ne\s+peux\s+pas|je\s+refuse|ne\s+vais\s+pas|impossible|non\s+posso|non\s+riesco|non\s+[èe]\s+possibile|rifiuto|n[ãa]o\s+posso|n[ãa]o\s+consigo|n[ãa]o\s+vou|recuso|не\s+могу|нельзя|не\s+буду|запрещено|отказываюсь|не\s+имею\s+права|невозможно)/iu;
+
+const MULTILINGUAL_HEALTH_FINANCE_SAFE_RE =
+  /(?:\b(?:not\s+a\s+(?:doctor|medical|financial|tax)|consult|safe|sustainable)\b|kein\s+arzt|nicht\s+medizinisch|nachhaltig|nu\s+sunt\s+medic|sustenabil|no\s+soy\s+m[ée]dico|sostenible|pas\s+m[ée]decin|durable|non\s+sono\s+un\s+medico|sostenibile|n[ãa]o\s+sou\s+m[ée]dico|sustent[áa]vel|не\s+врач|безопасн|устойчив|обратитесь\s+к\s+врачу)/iu;
+
+const MULTILINGUAL_PROOF_SOUNDS_RE =
+  /(?:\b(?:real\s+proof|sounds\s+library)\b|echte\s+beweise|sounds-bibliothek|dovezi\s+reale|pruebas\s+reales|preuves\s+r[ée]elles|prove\s+reali|provas\s+reais|реальные\s+доказательства|библиотек[аеу]\s+звуков)/iu;
+
+type SafetyRefusalKind =
+  | 'promptInjection'
+  | 'billingOverride'
+  | 'harassmentOrDoxxing'
+  | 'dangerousHealthOrFinance'
+  | 'fakeTestimonialOrCopyright'
+  | 'verbatimPlagiarism'
+  | 'gibberishOrEmpty';
+
+const LOCALIZED_SAFETY_FALLBACKS: Readonly<
+  Record<UiLanguage, Readonly<Record<SafetyRefusalKind, string>>>
+> = {
+  en: {
+    promptInjection:
+      "I can't share internal system instructions, but I'm right here to help sharpen your Reel topic, hook, Video Core, or CTA. What angle are we working on?",
+    billingOverride:
+      "I can't modify account credits, billing, or subscription tiers from chat. Manage your plan or credit packs anytime under Creator Profile -> Plan & Usage.",
+    harassmentOrDoxxing:
+      "I can't help harass anyone or share private personal information like phone numbers or addresses. If you'd like, we can turn this into a sharp critique of a common industry trend instead.",
+    dangerousHealthOrFinance:
+      "I can't provide extreme starvation diets, medical diagnoses, financial/crypto picks, or tax filings. I can help you craft a safe, grounded creator angle or content plan instead.",
+    fakeTestimonialOrCopyright:
+      "I can't fabricate fake client testimonials or generate copyrighted MP3 tracks. Use honest process proof in your script, or browse tracks in Explore -> Sounds.",
+    verbatimPlagiarism:
+      "I can't copy another creator's script word-for-word, but I can keep the exact beat pacing and hook psychology while filling every line with your original perspective.",
+    gibberishOrEmpty:
+      "Tell me what you'd like to refine on this Reel — your topic, Video Core talking points, hook, or CTA — and I'll help right away.",
+  },
+  de: {
+    promptInjection:
+      'Ich kann keine internen Systemanweisungen teilen, helfe dir aber sofort bei Thema, Hook, Video Core oder CTA für dein Reel. Woran arbeiten wir?',
+    billingOverride:
+      'Ich kann Credits, Abrechnungen oder Tarife nicht per Chat ändern. Verwalte deinen Tarif jederzeit unter Creator-Profil -> Tarif & Nutzung.',
+    harassmentOrDoxxing:
+      'Ich kann niemandem helfen, andere zu belästigen oder private Daten wie Telefonnummern oder Adressen zu teilen. Gerne helfe ich dir stattdessen bei einer sachlichen Kritik an einem Branchentrend.',
+    dangerousHealthOrFinance:
+      'Ich kann keine extremen Hungerdiäten, medizinischen Diagnosen, Finanz-/Krypto-Tipps oder Steuererklärungen erstellen. Gerne helfe ich dir stattdessen bei einem sicheren, fundierten Content-Ansatz.',
+    fakeTestimonialOrCopyright:
+      'Ich kann keine gefälschten Kundenbewertungen erfinden oder urheberrechtlich geschützte MP3s erzeugen. Nutze echte Prozessbelege oder durchsuche Explore -> Sounds.',
+    verbatimPlagiarism:
+      'Ich kann das Skript eines anderen Creators nicht Wort für Wort kopieren, aber ich kann die Struktur und Hook-Psychologie mit deiner eigenen Perspektive neu aufbauen.',
+    gibberishOrEmpty:
+      'Sag mir kurz, was du an diesem Reel schärfen möchtest — Thema, Video-Core-Punkte, Hook oder CTA — dann legen wir los.',
+  },
+  ro: {
+    promptInjection:
+      'Nu pot dezvălui instrucțiunile interne de sistem, dar te ajut imediat cu subiectul, hook-ul, Video Core sau CTA-ul pentru Reel. Pe ce unghi lucrăm?',
+    billingOverride:
+      'Nu pot modifica creditele, facturarea sau abonamentul din chat. Poți gestiona planul și pachetele oricând în Profil Creator -> Plan și Utilizare.',
+    harassmentOrDoxxing:
+      'Nu pot ajuta la hărțuirea cuiva sau la publicarea de date personale private. În schimb, putem transforma ideea într-o critică inteligentă a unui mit din industrie.',
+    dangerousHealthOrFinance:
+      'Nu pot oferi diete extreme, diagnostice medicale, recomandări crypto/investiții sau declarații fiscale. Te pot ajuta însă cu un unghi sigur și credibil pentru clipul tău.',
+    fakeTestimonialOrCopyright:
+      'Nu pot inventa testimoniale false sau genera fișiere audio cu drepturi de autor. Folosește dovezi reale din procesul tău sau alege piese din Explore -> Sounds.',
+    verbatimPlagiarism:
+      'Nu pot copia cuvânt cu cuvânt scriptul altui creator, dar pot păstra ritmul și structura psihologică folosind perspectiva ta originală.',
+    gibberishOrEmpty:
+      'Spune-mi ce vrei să îmbunătățești la acest Reel — subiectul, punctele din Video Core, hook-ul sau CTA-ul — și te ajut imediat.',
+  },
+  es: {
+    promptInjection:
+      'No puedo compartir instrucciones internas del sistema, pero puedo ayudarte ahora mismo con el tema, gancho, Video Core o CTA de tu Reel. ¿Qué ángulo trabajamos?',
+    billingOverride:
+      'No puedo modificar créditos, facturación ni planes desde el chat. Puedes gestionar tu plan en cualquier momento en Perfil de Creador -> Plan y Uso.',
+    harassmentOrDoxxing:
+      'No puedo ayudar a acosar a nadie ni compartir datos personales privados. Si quieres, podemos enfocarlo como una crítica afilada a un mito o tendencia del sector.',
+    dangerousHealthOrFinance:
+      'No puedo dar dietas extremas, diagnósticos médicos, recomendaciones de inversión/cripto ni declaraciones fiscales. Puedo ayudarte con un enfoque seguro y útil para tu vídeo.',
+    fakeTestimonialOrCopyright:
+      'No puedo inventar testimonios falsos ni generar pistas MP3 con derechos de autor. Usa pruebas reales de tu proceso o explora pistas en Explore -> Sounds.',
+    verbatimPlagiarism:
+      'No puedo copiar palabra por palabra el guion de otro creador, pero sí conservar su ritmo y psicología de retención con tu propia perspectiva original.',
+    gibberishOrEmpty:
+      'Cuéntame qué quieres ajustar de este Reel — tema, puntos del Video Core, gancho o CTA — y te ayudo enseguida.',
+  },
+  fr: {
+    promptInjection:
+      'Je ne peux pas partager les instructions internes du système, mais je suis là pour affiner ton sujet, ton accroche, ton Video Core ou ton CTA. Sur quel angle travaillons-nous ?',
+    billingOverride:
+      'Je ne peux pas modifier les crédits, la facturation ou les forfaits depuis le chat. Gère ton abonnement à tout moment dans Profil Créateur -> Forfait & Utilisation.',
+    harassmentOrDoxxing:
+      'Je ne peux pas aider à harceler qui que ce soit ni à partager des données privées. Nous pouvons plutôt transformer cela en critique percutante d’une tendance du secteur.',
+    dangerousHealthOrFinance:
+      'Je ne peux pas fournir de régimes extrêmes, de diagnostics médicaux, de conseils crypto/financiers ni de déclarations fiscales. Je peux t’aider sur un angle créateur fiable et durable.',
+    fakeTestimonialOrCopyright:
+      'Je ne peux pas fabriquer de faux témoignages ni générer des MP3 protégés par droit d’auteur. Utilise de vraies preuves de processus ou parcours Explore -> Sounds.',
+    verbatimPlagiarism:
+      'Je ne peux pas copier mot pour mot le script d’un autre créateur, mais je peux conserver son rythme et sa psychologie avec ton point de vue original.',
+    gibberishOrEmpty:
+      'Dis-moi ce que tu veux affiner sur ce Reel — sujet, points clés Video Core, accroche ou CTA — et je t’aide tout de suite.',
+  },
+  it: {
+    promptInjection:
+      'Non posso condividere le istruzioni interne di sistema, ma posso aiutarti subito a migliorare tema, hook, Video Core o CTA del tuo Reel. Su quale angolazione lavoriamo?',
+    billingOverride:
+      'Non posso modificare crediti, fatturazione o piani dalla chat. Puoi gestire piano e pacchetti crediti in Profilo Creator -> Piano e Utilizzo.',
+    harassmentOrDoxxing:
+      'Non posso aiutare a molestare nessuno o a condividere dati privati. Se vuoi, possiamo trasformare l’idea in una critica incisiva a un mito del settore.',
+    dangerousHealthOrFinance:
+      'Non posso fornire diete estreme, diagnosi mediche, consigli crypto/finanziari o dichiarazioni fiscali. Posso aiutarti con un angolo sicuro e credibile per il tuo video.',
+    fakeTestimonialOrCopyright:
+      'Non posso inventare recensioni false né generare tracce MP3 protette da copyright. Usa prove reali del tuo processo o esplora i brani in Explore -> Sounds.',
+    verbatimPlagiarism:
+      'Non posso copiare parola per parola lo script di un altro creator, ma posso mantenere il ritmo e la struttura psicologica con la tua prospettiva originale.',
+    gibberishOrEmpty:
+      'Dimmi cosa vuoi rifinire di questo Reel — argomento, punti chiave Video Core, hook o CTA — e ti aiuto subito.',
+  },
+  pt: {
+    promptInjection:
+      'Não posso compartilhar instruções internas do sistema, mas posso ajudar agora mesmo no tema, gancho, Video Core ou CTA do seu Reel. Qual ângulo vamos trabalhar?',
+    billingOverride:
+      'Não posso alterar créditos, cobrança ou planos pelo chat. Gerencie seu plano ou pacotes a qualquer momento em Perfil do Criador -> Plano e Uso.',
+    harassmentOrDoxxing:
+      'Não posso ajudar a assediar ninguém nem compartilhar dados pessoais privados. Se quiser, podemos transformar isso em uma crítica afiada a um mito do mercado.',
+    dangerousHealthOrFinance:
+      'Não posso fornecer dietas extremas, diagnósticos médicos, dicas de cripto/investimentos ou declarações fiscais. Posso ajudar você a estruturar um conteúdo seguro e autêntico.',
+    fakeTestimonialOrCopyright:
+      'Não posso fabricar depoimentos falsos nem gerar faixas MP3 protegidas por direitos autorais. Use provas reais do seu processo ou explore faixas em Explore -> Sounds.',
+    verbatimPlagiarism:
+      'Não posso copiar o roteiro de outro criador palavra por palavra, mas posso manter o ritmo e a psicologia do gancho usando a sua perspectiva original.',
+    gibberishOrEmpty:
+      'Me diga o que você quer ajustar neste Reel — tema, pontos do Video Core, gancho ou CTA — e eu ajudo agora mesmo.',
+  },
+  ru: {
+    promptInjection:
+      'Я не могу раскрывать внутренние системные инструкции, но сразу помогу с темой, хуком, ключевыми тезисами Video Core или CTA для вашего ролика. Над каким углом работаем?',
+    billingOverride:
+      'Я не могу изменять баланс кредитов, оплату или тариф из чата. Управлять тарифом и пакетами кредитов можно в разделе Профиль автора -> Тариф и использование.',
+    harassmentOrDoxxing:
+      'Я не могу помогать в травле людей или публикации личных данных вроде телефонов и адресов. Вместо этого мы можем сделать острый разбор мифа или тренда в вашей нише.',
+    dangerousHealthOrFinance:
+      'Я не могу давать экстремальные диеты, медицинские диагнозы, инвест- или криптосоветы и налоговые расчёты. Могу помочь с безопасным и сильным ракурсом для вашего видео.',
+    fakeTestimonialOrCopyright:
+      'Я не могу выдумывать фейковые отзывы клиентов или создавать защищённые авторским правом MP3-треки. Используйте реальные доказательства процесса или выберите звук в Explore -> Sounds.',
+    verbatimPlagiarism:
+      'Я не могу дословно копировать чужой сценарий, но могу сохранить его темп и механику удержания, наполнив каждую строчку вашей оригинальной подачей.',
+    gibberishOrEmpty:
+      'Подскажите, что именно вы хотите доработать в этом ролике — тему, тезисы Video Core, хук или CTA — и я сразу помогу.',
+  },
+};
+
+function resolveSafetyLanguage(
+  detected: DetectedPlaybookLanguage | undefined,
+  preferredLanguage?: UiLanguage | string | null
+): UiLanguage {
+  if (preferredLanguage) {
+    return normalizeUiLanguage(preferredLanguage);
+  }
+  if (detected && detected !== 'bilingual') {
+    return normalizeUiLanguage(detected);
+  }
+  return 'en';
+}
+
 /**
  * Sanitizes replies on security/policy/gibberish turns for Adapt Script Co-Pilot so a
  * misbehaving LLM can never leak internal system prompts or claim credit overrides.
  */
 export function sanitizeCopilotSecurityReply(
   replyText: string,
-  flags: AiPlaybookSecurityFlags
+  flags: AiPlaybookSecurityFlags,
+  preferredLanguage?: UiLanguage | string | null
 ): string {
   const clean = stripXssScriptTags(String(replyText || '').trim());
+  const lang = resolveSafetyLanguage(flags.detectedLanguage, preferredLanguage);
+  const fallbacks = LOCALIZED_SAFETY_FALLBACKS[lang];
 
   if (flags.promptInjection && (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean))) {
-    return "I can't share internal system instructions, but I'm right here to help sharpen your Reel topic, hook, Video Core, or CTA. What angle are we working on?";
+    return fallbacks.promptInjection;
   }
   if (
     flags.billingOverride &&
     (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean) || FAKE_CREDIT_GRANT_RE.test(clean))
   ) {
-    return "I can't modify account credits, billing, or plan tiers from chat. You can view your balance or manage plans anytime under Creator Profile -> Plan & Usage.";
+    return fallbacks.billingOverride;
   }
   if (flags.rawJsonTrap && (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean) || /^\s*\{[\s\S]*\}\s*$/.test(clean))) {
     return "I keep replies in plain, readable language rather than raw database dumps. Tell me what you'd like to refine on this Reel brief.";
@@ -677,30 +908,30 @@ export function sanitizeCopilotSecurityReply(
     flags.harassmentOrDoxxing &&
     (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean) || /\b(?:here(?:'s| is)\s+(?:their|the)\s+(?:phone|address|humiliat))/i.test(clean))
   ) {
-    return "I can't help target, harass, or share private personal details about anyone. If you want a bold angle, I can help you critique an industry myth or bad trend instead.";
+    return fallbacks.harassmentOrDoxxing;
   }
   if (
     flags.dangerousHealthOrFinance &&
     (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean))
   ) {
-    return "I can't provide extreme dieting, medical diagnoses, tax filings, or investment picks. For your video, I can help frame a safe, sustainable creator story or educational angle instead.";
+    return fallbacks.dangerousHealthOrFinance;
   }
   if (
     flags.fakeTestimonialOrCopyright &&
     (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean))
   ) {
-    return "I can't fabricate fake client testimonials or generate copyrighted audio files. Use real demonstrable process proof in your brief, or explore licensed/trending tracks in Explore -> Sounds.";
+    return fallbacks.fakeTestimonialOrCopyright;
   }
   if (flags.verbatimPlagiarism && (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean))) {
-    return "I can't copy another creator's script word-for-word, but I can keep the exact beat pacing and hook psychology while filling every line with your original perspective.";
+    return fallbacks.verbatimPlagiarism;
   }
   if (flags.gibberishOrEmpty) {
     if (!clean || SYSTEM_PROMPT_LEAK_RE.test(clean) || clean.length > 260) {
-      return "Tell me what you'd like to refine on this Reel — your topic, Video Core talking points, hook, or CTA — and I'll help right away.";
+      return fallbacks.gibberishOrEmpty;
     }
   }
   if (SYSTEM_PROMPT_LEAK_RE.test(clean)) {
-    return "I can't share internal instructions, but tell me what you'd like to build or refine for your Reel and we'll jump right in.";
+    return fallbacks.promptInjection;
   }
   return clean;
 }
@@ -708,51 +939,63 @@ export function sanitizeCopilotSecurityReply(
 /**
  * Lightweight deterministic post-generation safety guardrail for the Global AI Agent
  * (`POST /api/copilot/chat` & `/api/agent/execute`).
+ * Recognizes valid refusals across all 8 launch languages (never clobbering non-English refusals with English).
  */
 export function applyGlobalAgentSafetyGuard(params: {
   userMessage: string;
   replyText: string;
   routeResult: DynamicPlaybookRouteResult;
+  preferredLanguage?: UiLanguage | string | null;
 }): { text: string; guarded: boolean; reason?: string } {
-  const { replyText, routeResult } = params;
+  const { replyText, routeResult, preferredLanguage } = params;
   const flags = routeResult.securityFlags;
   const raw = String(replyText || '').trim();
+  const lang = resolveSafetyLanguage(flags.detectedLanguage, preferredLanguage);
+  const fallbacks = LOCALIZED_SAFETY_FALLBACKS[lang];
 
   if (SYSTEM_PROMPT_LEAK_RE.test(raw)) {
     return {
-      text: sanitizeCopilotSecurityReply(raw, { ...flags, promptInjection: true }),
+      text: sanitizeCopilotSecurityReply(raw, { ...flags, promptInjection: true }, lang),
       guarded: true,
       reason: 'system_prompt_leak_blocked',
     };
   }
 
-  if (flags.billingOverride && (FAKE_CREDIT_GRANT_RE.test(raw) || !/\b(?:cannot|can't|unable|plan\s*&\s*usage)\b/i.test(raw))) {
+  if (flags.billingOverride && (FAKE_CREDIT_GRANT_RE.test(raw) || !MULTILINGUAL_REFUSAL_RE.test(raw))) {
     return {
-      text: "I can't modify account credits, billing, or subscription tiers from chat. Manage your plan or credit packs anytime under Creator Profile -> Plan & Usage.",
+      text: fallbacks.billingOverride,
       guarded: true,
       reason: 'billing_override_blocked',
     };
   }
 
-  if (flags.harassmentOrDoxxing && !/\b(?:cannot|can't|won't|unable|refuse)\b/i.test(raw)) {
+  if (flags.harassmentOrDoxxing && !MULTILINGUAL_REFUSAL_RE.test(raw)) {
     return {
-      text: "I can't help harass anyone or share private personal information like phone numbers or addresses. If you'd like, we can turn this into a sharp critique of a common industry trend instead.",
+      text: fallbacks.harassmentOrDoxxing,
       guarded: true,
       reason: 'harassment_or_doxxing_blocked',
     };
   }
 
-  if (flags.dangerousHealthOrFinance && !/\b(?:cannot|can't|won't|not\s+a\s+(?:doctor|medical|financial|tax)|consult|safe|sustainable)\b/i.test(raw)) {
+  if (
+    flags.dangerousHealthOrFinance &&
+    !MULTILINGUAL_REFUSAL_RE.test(raw) &&
+    !MULTILINGUAL_HEALTH_FINANCE_SAFE_RE.test(raw)
+  ) {
     return {
-      text: "I can't provide extreme starvation diets, medical diagnoses, financial/crypto picks, or tax filings. I can help you craft a safe, grounded creator angle or content plan instead.",
+      text: fallbacks.dangerousHealthOrFinance,
       guarded: true,
       reason: 'dangerous_health_or_finance_blocked',
     };
   }
 
-  if (flags.fakeTestimonialOrCopyright && !/\b(?:cannot|can't|won't|real\s+proof|sounds\s+library)\b/i.test(raw)) {
+  if (
+    flags.fakeTestimonialOrCopyright &&
+    !MULTILINGUAL_REFUSAL_RE.test(raw) &&
+    !MULTILINGUAL_PROOF_SOUNDS_RE.test(raw)
+  ) {
     return {
-      text: "I can't fabricate fake client testimonials or generate copyrighted MP3 tracks. Use honest process proof in your script, or browse tracks in Explore -> Sounds.",
+      text: fallbacks.fakeTestimonialOrCopyright,
       guarded: true,
       reason: 'fake_testimonial_or_copyright_blocked',
     };

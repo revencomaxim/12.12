@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../../i18n/LanguageContext';
 import type { StudioCanvasLayoutMode } from '../../utils/scriptStudioUtils';
 import {
   HERO_FORMAT_PREVIEWS,
@@ -7,6 +8,7 @@ import {
 } from '../../utils/landingProofData';
 
 export const HeroFormatPreview: React.FC = () => {
+  const { t } = useLanguage();
   const [activeMode, setActiveMode] = useState<StudioCanvasLayoutMode>('talking_head');
   const [filmedShots, setFilmedShots] = useState<Record<string, boolean>>({
     'shot-01': true,
@@ -33,7 +35,9 @@ export const HeroFormatPreview: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#161B23] px-3.5 py-2.5 sm:px-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[11px] font-['Barlow_Condensed',sans-serif] uppercase tracking-[0.14em] text-zinc-400">
-            <span className="text-[#38bdf8] font-semibold">PRODUCTION STUDIO</span>
+            <span className="text-[#38bdf8] font-semibold">
+              {t('public.landing.proof.heroPreview.productionStudio')}
+            </span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{preview.shelfLabel}</span>
           </div>
@@ -49,7 +53,7 @@ export const HeroFormatPreview: React.FC = () => {
       {/* 4-Format Deliverable Switcher */}
       <div
         role="tablist"
-        aria-label="Preview Studio output format"
+        aria-label={t('public.landing.proof.heroPreview.formatSwitcherAria')}
         className="grid grid-cols-2 sm:grid-cols-4 border-b border-white/[0.08] bg-[#0D1015]"
       >
         {HERO_FORMAT_PREVIEW_ORDER.map((mode) => {
@@ -152,21 +156,28 @@ export const HeroFormatPreview: React.FC = () => {
                         type="button"
                         onClick={() => toggleShotFilmed(shot.id)}
                         aria-pressed={isFilmed}
-                        aria-label={`Mark ${shot.shotNumber} ${isFilmed ? 'not filmed' : 'filmed'}`}
+                        aria-label={t('public.landing.proof.heroPreview.markShotAria', {
+                          shot: shot.shotNumber,
+                          state: isFilmed
+                            ? t('public.landing.proof.heroPreview.stateNotFilmed')
+                            : t('public.landing.proof.heroPreview.stateFilmed'),
+                        })}
                         className={`shrink-0 min-h-[44px] min-w-[44px] -my-1.5 -mr-1 inline-flex items-center justify-center rounded-md border px-2 text-[11px] font-mono transition-colors ${
                           isFilmed
                             ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#34D399]'
                             : 'border-white/[0.1] bg-[#11151B] text-zinc-400 hover:text-zinc-200'
                         }`}
                       >
-                        {isFilmed ? '✓ Shot' : 'Mark'}
+                        {isFilmed
+                          ? t('public.landing.proof.heroPreview.marked')
+                          : t('public.landing.proof.heroPreview.mark')}
                       </button>
                     </div>
                     <p className="mt-1 text-[11.5px] leading-snug text-zinc-300">
                       {shot.actionLighting}
                     </p>
                     <p className="mt-1 font-mono text-[10.5px] text-zinc-400">
-                      Cut / SFX: {shot.cutSfx}
+                      {t('public.landing.proof.heroPreview.cutSfx', { sfx: shot.cutSfx })}
                     </p>
                   </div>
                 );
@@ -189,8 +200,10 @@ export const HeroFormatPreview: React.FC = () => {
                     />
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center p-2 text-center font-mono text-[10px] text-zinc-400">
-                      <span>9:16 Ref Frame</span>
-                      <span className="mt-1 text-[#38bdf8]">2700K Desk Key</span>
+                      <span>{t('public.landing.proof.heroPreview.refFrameFallback')}</span>
+                      <span className="mt-1 text-[#38bdf8]">
+                        {t('public.landing.proof.heroPreview.refFrameLight')}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -199,7 +212,9 @@ export const HeroFormatPreview: React.FC = () => {
                     {preview.storyboardRefFrame.caption}
                   </div>
                   <div className="font-mono text-[10px] text-[#38bdf8]">
-                    Optional · {preview.storyboardRefFrame.creditCost} cr
+                    {t('public.landing.proof.heroPreview.optionalCost', {
+                      cost: preview.storyboardRefFrame.creditCost,
+                    })}
                   </div>
                 </figcaption>
               </figure>
@@ -217,7 +232,7 @@ export const HeroFormatPreview: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38bdf8]">
-                      VOICEOVER
+                      {t('public.landing.proof.heroPreview.voiceoverHeading')}
                     </span>
                     <span className="font-mono text-[11px] text-zinc-400">{pair.time}</span>
                   </div>
@@ -225,7 +240,7 @@ export const HeroFormatPreview: React.FC = () => {
                 </div>
                 <div className="border-t sm:border-t-0 sm:border-l border-white/[0.07] pt-2 sm:pt-0 sm:pl-3">
                   <div className="font-['Barlow_Condensed',sans-serif] text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400 mb-1">
-                    B-ROLL &amp; TEXT
+                    {t('public.landing.proof.heroPreview.brollHeading')}
                   </div>
                   <p className="text-xs leading-snug text-zinc-300">{pair.broll}</p>
                   <p className="mt-1 font-mono text-[10.5px] text-[#38bdf8]">{pair.overlay}</p>
@@ -268,8 +283,8 @@ export const HeroFormatPreview: React.FC = () => {
 
       {/* Footer Verification Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#0D1015] px-3.5 py-2 sm:px-4 font-mono text-[11px] text-zinc-400">
-        <span>Express Adapt: 5 cr (3 cr after Deep Breakdown)</span>
-        <span className="text-[#34D399]">0 banned words · On-Set Ready</span>
+        <span>{t('public.landing.proof.heroPreview.footerCredits')}</span>
+        <span className="text-[#34D399]">{t('public.landing.proof.heroPreview.footerReady')}</span>
       </div>
     </div>
   );

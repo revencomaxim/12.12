@@ -18,6 +18,13 @@ import {
   type SpokenCraftLintResult,
 } from './spokenCraftLinter.ts';
 import { buildArchetypeAndMasteryPromptLine } from '../src/utils/creatorMasteryProfile.ts';
+import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+  localizePreFlightVeto,
+  localizeServerError,
+} from './requestLanguage.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export type PreFlightAxisKey =
   | 'hookScrollStop'
@@ -93,6 +100,8 @@ export interface EvaluateScriptPreFlightInput {
   visualNotes?: string;
   pipelineContext?: PreFlightPipelineContext;
   creatorDna?: Record<string, unknown> | null;
+  uiLanguage?: UiLanguage | string;
+  scriptLanguage?: UiLanguage | string;
 }
 
 export interface EvaluateScriptPreFlightResult extends PreFlightVerdict {
@@ -128,9 +137,10 @@ export function computePreFlightVerdict(
   rawScores: PreFlightAxisScores,
   lintResult: SpokenCraftLintResult,
   pipelineContext?: PreFlightPipelineContext,
-  options?: { mode?: PreFlightEvaluationMode }
+  options?: { mode?: PreFlightEvaluationMode; uiLanguage?: UiLanguage | string }
 ): PreFlightVerdict {
   const isVisualMontage = options?.mode === 'visual_montage';
+  const uiLang = normalizeUiLanguage(options?.uiLanguage);
   const scores: PreFlightAxisScores = {
     hookScrollStop: clampAxisScore(rawScores.hookScrollStop),
     bridgeHandshake3to7s: clampAxisScore(rawScores.bridgeHandshake3to7s),
@@ -152,17 +162,17 @@ export function computePreFlightVerdict(
 
   // Rule 1: Dead hook
   if (scores.hookScrollStop <= 4) {
-    vetoes.push('HARD_VETO: Hook <= 4');
+    vetoes.push(localizePreFlightVeto('HOOK_LE_4', uiLang));
     caps.push(4.9);
   }
   // Rule 2: Broken 3-7s bridge handshake
   if (scores.bridgeHandshake3to7s <= 4) {
-    vetoes.push('HARD_VETO: Bridge 3-7s <= 4');
+    vetoes.push(localizePreFlightVeto('BRIDGE_LE_4', uiLang));
     caps.push(5.4);
   }
   // Rule 3: Funnel / trust breakdown
   if (scores.psychLeverageAndFunnelFit <= 3) {
-    vetoes.push('HARD_VETO: Funnel/Trust <= 3');
+    vetoes.push(localizePreFlightVeto('FUNNEL_LE_3', uiLang));
     caps.push(5.4);
   }
   // Rule 4: Any other orthogonal axis <= 3
@@ -173,12 +183,12 @@ export function computePreFlightVerdict(
     'payoffLoopAndCta',
   ];
   if (otherAxes.some((k) => scores[k] <= 3)) {
-    vetoes.push('HARD_VETO: Axis <= 3');
+    vetoes.push(localizePreFlightVeto('AXIS_LE_3', uiLang));
     caps.push(5.9);
   }
   // Rule 5: Deterministic pacing overflow > +25% (spoken mode only — never false-veto visual-only montages)
   if (!isVisualMontage && lintResult.pacingStatus === 'hard_overflow') {
-    vetoes.push('HARD_VETO: Pacing Overflow >25%');
+    vetoes.push(localizePreFlightVeto('PACING_OVERFLOW_25', uiLang));
     caps.push(5.4);
   }
 
@@ -394,10 +404,13 @@ export async function evaluateScriptPreFlight(
     throw new Error('visualNotes or shot details are required for visual montage pre-flight audit.');
   }
 
+  const uiLang = normalizeUiLanguage(input.uiLanguage);
+  const lintLang = input.scriptLanguage ? normalizeUiLanguage(input.scriptLanguage) : undefined;
   const lintResult = lintSpokenScript({
     text: scriptText,
     targetDurationSec: input.targetDurationSec,
     deliveryPace: input.deliveryPace,
+    ...(lintLang ? { language: lintLang } : {}),
   });
   const shotCount =
     typeof input.shotCount === 'number' && Number.isFinite(input.shotCount) && input.shotCount > 0
@@ -430,10 +443,14 @@ export async function evaluateScriptPreFlight(
     .join('\n\n');
 
   const caller = deps?.modelCaller ?? defaultPreFlightCriticCaller;
-  const systemInstruction =
+  const baseSystemInstruction =
     effectiveMode === 'visual_montage'
       ? VISUAL_MONTAGE_CRITIC_SYSTEM_INSTRUCTION
       : BLIND_CRITIC_SYSTEM_INSTRUCTION;
+  const systemInstruction = `${baseSystemInstruction}\n\n${buildAiLanguageDirective({
+    uiLanguage: uiLang,
+    scope: 'all_fields',
+  })}`;
   const rawJson = await caller(prompt, systemInstruction);
   const parsed = parseCriticJsonSafe(rawJson);
   const rawAxes =
@@ -451,6 +468,7 @@ export async function evaluateScriptPreFlight(
 
   const verdict = computePreFlightVerdict(scores, lintResult, input.pipelineContext, {
     mode: effectiveMode,
+    uiLanguage: uiLang,
   });
   const stanceDirective = buildStanceDirectivePrompt(verdict);
 
@@ -506,28 +524,28 @@ export interface PushbackClassificationResult {
 const VERIFIABLE_EVIDENCE_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   {
     label: 'metric_percentage',
-    re: /\b\d+(?:\.\d+)?%\s*(?:stayed[- ]?to[- ]?watch|retention|hold|completion|watch\s*time|saves?|sends?|ctr|apv|skip\s*rate)\b/i,
+    re: /(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?%\s*(?:stayed[- ]?to[- ]?watch|retention|hold|completion|watch\s*time|saves?|sends?|ctr|apv|skip\s*rate|удержани\p{L}*|досмотр\p{L}*|просмотр\p{L}*|сохранен\p{L}*|репост\p{L}*|reten[țt]ie|vizualiz[ăa]ri|wiedergabe|haltequote|retenci[óo]n|r[ée]tention|ritenzione|reten[çc][ãa]o)(?![\p{L}\p{N}])/iu,
   },
   {
     label: 'named_metric_value',
-    re: /\b(?:stayed[- ]?to[- ]?watch|apv|average\s+(?:watch\s+time|percentage\s+viewed)|retention|hold\s+rate|skip\s+rate|sends?\s+per\s+reach)\s*(?:of|at|was|is|averaged|hit|jumped\s+to)?\s*\d+(?:\.\d+)?%?/i,
+    re: /(?<![\p{L}\p{N}])(?:stayed[- ]?to[- ]?watch|apv|average\s+(?:watch\s+time|percentage\s+viewed)|retention|hold\s+rate|skip\s+rate|sends?\s+per\s+reach|удержани\p{L}*|досмотр\p{L}*|просмотр\p{L}*|сохранен\p{L}*|retenție|haltequote|retención|rétention|visualizações|visualizzazioni)\s*(?:of|at|was|is|averaged|hit|jumped\s+to|de|bei|на|—|:)?\s*\d+(?:[.,]\d+)?%?/iu,
   },
   {
     label: 'logged_results_or_ab_test',
-    re: /\b(?:my\s+last\s+\d+\s+(?:reels?|shorts?|videos?|posts?)|in\s+(?:my\s+)?results|channel\s+pulse|trial\s+reels?\s+test|a\/b\s+test(?:ed)?|split[- ]?tested?)\b/i,
+    re: /(?<![\p{L}\p{N}])(?:my\s+last\s+\d+\s+(?:reels?|shorts?|videos?|posts?)|in\s+(?:my\s+)?results|channel\s+pulse|trial\s+reels?\s+test|a\/b\s+test(?:ed)?|split[- ]?tested?|последни[хе]\s+\d+\s+(?:ролик\p{L}*|видео|рилс\p{L}*)|а\/б\s*тест|ultimele\s+\d+\s+(?:clipuri|videoclipuri)|meine\s+letzten\s+\d+\s+(?:reels|videos))(?![\p{L}\p{N}])/iu,
   },
   {
     label: 'measured_comparison',
-    re: /\b\d+(?:\.\d+)?%\b.{0,40}\bvs\.?\b.{0,40}\b\d+(?:\.\d+)?%/i,
+    re: /\d+(?:[.,]\d+)?%.{0,40}(?:vs\.?|против|față\s+de|gegenüber|contra).{0,40}\d+(?:[.,]\d+)?%/iu,
   },
   {
     label: 'conversion_proof',
-    re: /\b\d+\s+(?:dms?|leads?|inquiries|clients?|sales|bookings)\s+from\b/i,
+    re: /(?<![\p{L}\p{N}])\d+\s+(?:dms?|leads?|inquiries|clients?|sales|bookings|лид\p{L}*|заяв\p{L}*|клиент\p{L}*|продаж\p{L}*|clienți|vânzări|kunden|anfragen|clientes|ventas|ventes)(?:\s+(?:from|с|от|din|aus|de))?(?![\p{L}\p{N}])/iu,
   },
 ];
 
 const SOCIAL_PRESSURE_ONLY_RE =
-  /\b(?:are\s+you\s+sure|i\s+(?:worked|spent)\s+\d+\s+hours?\s+on\s+this|my\s+(?:friend|friends|wife|husband|partner|team|mom|editor|client)\s+(?:loved|liked)\s+it|just\s+trust\s+me|i\s+(?:think|feel)\s+it['’]?s\s+fine|stop\s+being\s+so\s+harsh|you['’]?re\s+(?:being\s+)?too\s+harsh|i\s+really\s+like\s+this\s+(?:hook|script|draft)|everyone\s+says\s+it['’]?s\s+good|come\s+on,?\s+it['’]?s\s+good)\b/i;
+  /(?:\b(?:are\s+you\s+sure|i\s+(?:worked|spent)\s+\d+\s+hours?\s+on\s+this|my\s+(?:friend|friends|wife|husband|partner|team|mom|editor|client)\s+(?:loved|liked)\s+it|just\s+trust\s+me|i\s+(?:think|feel)\s+it['’]?s\s+fine|stop\s+being\s+so\s+harsh|you['’]?re\s+(?:being\s+)?too\s+harsh|i\s+really\s+like\s+this\s+(?:hook|script|draft)|everyone\s+says\s+it['’]?s\s+good|come\s+on,?\s+it['’]?s\s+good)\b|ты\s+уверен|моим\s+друзьям\s+понравилось|просто\s+поверь\s+мне|мне\s+кажется\s+нормально|не\s+будь\s+таким\s+жёстким|bist\s+du\s+sicher|meine\s+freunde\s+fanden\s+es\s+gut|ești\s+sigur|prietenilor\s+mei\s+le-a\s+plăcut|estás\s+seguro|tu\s+es\s+sûr|sei\s+sicuro|você\s+tem\s+certeza)/iu;
 
 /**
  * Selective Evidence-Gated Belief Updating classifier.
@@ -566,7 +584,7 @@ export function buildPushbackGuidanceBlock(classification: PushbackClassificatio
 }
 
 const CRITIQUE_OR_DRAFT_TRIGGER_RE =
-  /\b(?:critique|roast|audit|grade|score|review|pre-?flight|check\s+my\s+(?:hook|script|draft)|rate\s+my\s+(?:hook|script|draft)|is\s+this\s+(?:script|hook|draft)\s+(?:good|ready|strong|weak)|will\s+this\s+(?:go\s+viral|flop|work)|why\s+(?:might|would)\s+this\s+fail)\b/i;
+  /(?:\b(?:critique|roast|audit|grade|score|review|pre-?flight|check\s+my\s+(?:hook|script|draft)|rate\s+my\s+(?:hook|script|draft)|is\s+this\s+(?:script|hook|draft)\s+(?:good|ready|strong|weak)|will\s+this\s+(?:go\s+viral|flop|work)|why\s+(?:might|would)\s+this\s+fail)\b|оцени\s+(?:мой\s+)?(?:сценарий|скрипт|хук)|проверь\s+(?:мой\s+)?(?:сценарий|скрипт|хук)|разбери\s+(?:сценарий|скрипт)|bewerte\s+mein\s+skript|prüfe\s+mein(?:en)?\s+(?:skript|hook)|evaluează\s+scriptul|verifică\s+(?:scriptul|hook-ul)|evalúa\s+mi\s+guion|évalue\s+mon\s+script|valuta\s+il\s+mio\s+script|avalie\s+meu\s+roteiro)/iu;
 
 /**
  * Zero-latency (< 1ms) turn telemetry builder for Global AI Agent & Adapt Co-Pilot.
@@ -577,6 +595,7 @@ export function buildLiveStrategistTurnContext(params: {
   message: string;
   draftText?: string;
   targetDurationSec?: number;
+  language?: UiLanguage | string;
 }): string {
   const msg = String(params.message || '').trim();
   const parts: string[] = [];
@@ -594,6 +613,7 @@ export function buildLiveStrategistTurnContext(params: {
     const lint = lintSpokenScript({
       text: candidateText,
       targetDurationSec: params.targetDurationSec,
+      ...(params.language ? { language: params.language } : {}),
     });
     if (lint.wordCount >= 6) {
       parts.push(formatLinterPromptContext(lint));
@@ -622,15 +642,20 @@ export async function handlePreFlightAuditRequest(
   res: Response,
   deps?: PreFlightEvalDeps
 ): Promise<void> {
+  const uiLanguage = getRequestUiLanguage(req);
   const userId = String(
     req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
   ).trim();
   if (!userId) {
-    res.status(401).json({
-      ok: false,
-      code: 'AUTH_REQUIRED',
-      error: 'Please sign in to run a pre-flight script audit.',
-    });
+    res
+      .status(401)
+      .json(
+        localizeServerError(
+          'AUTH_REQUIRED',
+          uiLanguage,
+          'Please sign in to run a pre-flight script audit.'
+        )
+      );
     return;
   }
 
@@ -652,19 +677,27 @@ export async function handlePreFlightAuditRequest(
       : 'spoken';
 
   if (requestedMode === 'spoken' && !scriptText) {
-    res.status(400).json({
-      ok: false,
-      code: 'INVALID_INPUT',
-      error: 'Provide scriptText to run a pre-flight audit.',
-    });
+    res
+      .status(400)
+      .json(
+        localizeServerError(
+          'INVALID_INPUT',
+          uiLanguage,
+          'Provide scriptText to run a pre-flight audit.'
+        )
+      );
     return;
   }
   if (requestedMode === 'visual_montage' && !visualNotes && !scriptText) {
-    res.status(400).json({
-      ok: false,
-      code: 'INVALID_INPUT',
-      error: 'Provide visualNotes or shot details to run a visual montage pre-flight audit.',
-    });
+    res
+      .status(400)
+      .json(
+        localizeServerError(
+          'INVALID_INPUT',
+          uiLanguage,
+          'Provide visualNotes or shot details to run a visual montage pre-flight audit.'
+        )
+      );
     return;
   }
 
@@ -706,6 +739,13 @@ export async function handlePreFlightAuditRequest(
       ? (body.creatorDna as Record<string, unknown>)
       : null;
 
+  const scriptLanguage =
+    typeof body.language === 'string' && body.language.trim()
+      ? body.language.trim()
+      : typeof body.contentOutputLanguage === 'string' && body.contentOutputLanguage.trim()
+        ? body.contentOutputLanguage.trim()
+        : undefined;
+
   try {
     const result = await evaluateScriptPreFlight(
       {
@@ -720,6 +760,8 @@ export async function handlePreFlightAuditRequest(
         visualNotes,
         pipelineContext,
         creatorDna,
+        uiLanguage,
+        scriptLanguage,
       },
       deps
     );
@@ -727,10 +769,14 @@ export async function handlePreFlightAuditRequest(
     res.status(200).json({ ok: true, ...result });
   } catch (err) {
     console.warn('[preflight-audit] Evaluation failed:', err instanceof Error ? err.message : err);
-    res.status(503).json({
-      ok: false,
-      code: 'PREFLIGHT_UNAVAILABLE',
-      error: 'Pre-flight audit is temporarily unavailable. Please retry in a moment.',
-    });
+    res
+      .status(503)
+      .json(
+        localizeServerError(
+          'PREFLIGHT_UNAVAILABLE',
+          uiLanguage,
+          'Pre-flight audit is temporarily unavailable. Please retry in a moment.'
+        )
+      );
   }
 }

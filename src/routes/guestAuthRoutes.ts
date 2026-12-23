@@ -9,6 +9,7 @@ import {
   parseCookieValue,
 } from '../utils/guestSessionUtils.ts';
 import { SlidingWindowRateLimiter } from '../utils/aiCostOptimization.ts';
+import { getRequestUiLanguage, localizeServerError } from '../../server/requestLanguage.ts';
 
 interface GuestTokenPayload {
   gid: string;
@@ -254,8 +255,15 @@ export function createGuestAuthRouter() {
   });
 
   router.post('/guest', (req, res) => {
+    const uiLang = getRequestUiLanguage(req);
     if (!isAllowedSameOriginPost(req)) {
-      return res.status(403).json({ error: 'Invalid request origin for guest session.' });
+      return res.status(403).json(
+        localizeServerError(
+          'GUEST_INVALID_ORIGIN',
+          uiLang,
+          'Invalid request origin for guest session.'
+        )
+      );
     }
 
     // Use Express proxy-aware req.ip (with `trust proxy = 1`), never spoofable leftmost X-Forwarded-For
@@ -263,9 +271,14 @@ export function createGuestAuthRouter() {
     const limit = startLimiter.check(clientKey);
     if (!limit.allowed) {
       res.setHeader('Retry-After', String(limit.retryAfterSeconds));
-      return res.status(429).json({
-        error: `Too many guest session starts. Try again in ${limit.retryAfterSeconds}s.`,
-      });
+      return res.status(429).json(
+        localizeServerError(
+          'GUEST_RATE_LIMITED',
+          uiLang,
+          `Too many guest session starts. Try again in ${limit.retryAfterSeconds}s.`,
+          { seconds: limit.retryAfterSeconds }
+        )
+      );
     }
 
     const nowMs = Date.now();
@@ -323,8 +336,15 @@ export function createGuestAuthRouter() {
   });
 
   router.post('/guest/logout', (req, res) => {
+    const uiLang = getRequestUiLanguage(req);
     if (!isAllowedSameOriginPost(req)) {
-      return res.status(403).json({ error: 'Invalid request origin for guest logout.' });
+      return res.status(403).json(
+        localizeServerError(
+          'GUEST_INVALID_ORIGIN',
+          uiLang,
+          'Invalid request origin for guest logout.'
+        )
+      );
     }
     const token = extractRequestGuestToken(req);
     store.revokeToken(token, Date.now());

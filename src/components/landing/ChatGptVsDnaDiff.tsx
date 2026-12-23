@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { CHATGPT_VS_DNA_DIFF } from '../../utils/landingProofData';
 
 export const ChatGptVsDnaDiff: React.FC = () => {
+  const { t } = useLanguage();
   const [mobileSide, setMobileSide] = useState<'chatgpt' | 'youtumax'>('youtumax');
 
   return (
@@ -12,7 +14,7 @@ export const ChatGptVsDnaDiff: React.FC = () => {
 
         <div
           role="tablist"
-          aria-label="Compare ChatGPT draft versus YouTuMax Creator DNA"
+          aria-label={t('public.landing.proof.diff.compareAria')}
           className="grid grid-cols-2 md:hidden rounded-lg border border-white/[0.08] bg-[#11151B] p-1"
         >
           <button
@@ -41,7 +43,7 @@ export const ChatGptVsDnaDiff: React.FC = () => {
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            YouTuMax DNA
+            {t('public.landing.proof.diff.youtumaxDna')}
           </button>
         </div>
       </div>
@@ -62,7 +64,7 @@ export const ChatGptVsDnaDiff: React.FC = () => {
               <p className="text-xs text-zinc-500 mt-0.5">{CHATGPT_VS_DNA_DIFF.genericSubline}</p>
             </div>
             <span className="shrink-0 font-mono text-[11px] text-rose-400">
-              3 AI clichés flagged
+              {t('public.landing.proof.diff.clichesFlagged')}
             </span>
           </div>
 

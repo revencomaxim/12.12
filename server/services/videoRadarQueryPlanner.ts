@@ -11,11 +11,16 @@ export const SCRAPECREATORS_SEARCH_MAX_PAGE = 11;
 
 export const CORE_ENGLISH_CREATOR_REGIONS = ['US', 'GB', 'CA', 'AU'] as const;
 export const CORE_GERMAN_CREATOR_REGIONS = ['DE', 'AT', 'CH'] as const;
+export const CORE_ROMANIAN_CREATOR_REGIONS = ['RO', 'MD'] as const;
+export const CORE_SPANISH_CREATOR_REGIONS = ['ES', 'MX', 'AR', 'CO'] as const;
+export const CORE_FRENCH_CREATOR_REGIONS = ['FR', 'BE', 'CH', 'CA'] as const;
+export const CORE_ITALIAN_CREATOR_REGIONS = ['IT', 'CH'] as const;
+export const CORE_PORTUGUESE_CREATOR_REGIONS = ['BR', 'PT'] as const;
+export const CORE_RUSSIAN_CREATOR_REGIONS = ['RU', 'KZ', 'BY'] as const;
 
 /**
- * Resolves strict target creator-market regions from the user's Creator DNA language.
- * Defaults to core English-language creator markets (`US`, `GB`, `CA`, `AU`),
- * allowing German markets (`DE`, `AT`, `CH`) when German is explicitly configured.
+ * Resolves target creator-market regions from the user's Creator DNA or UI language.
+ * Defaults to core English-language creator markets (`US`, `GB`, `CA`, `AU`).
  */
 export function getTargetMarketRegionsForLanguage(
   targetLanguage?: string | null
@@ -33,6 +38,68 @@ export function getTargetMarketRegionsForLanguage(
     norm.startsWith('de_')
   ) {
     return CORE_GERMAN_CREATOR_REGIONS;
+  }
+  if (
+    norm === 'ro' ||
+    norm === 'ron' ||
+    norm === 'rum' ||
+    norm.includes('romanian') ||
+    norm.includes('română') ||
+    norm.startsWith('ro-') ||
+    norm.startsWith('ro_')
+  ) {
+    return CORE_ROMANIAN_CREATOR_REGIONS;
+  }
+  if (
+    norm === 'es' ||
+    norm === 'spa' ||
+    norm.includes('spanish') ||
+    norm.includes('español') ||
+    norm.startsWith('es-') ||
+    norm.startsWith('es_')
+  ) {
+    return CORE_SPANISH_CREATOR_REGIONS;
+  }
+  if (
+    norm === 'fr' ||
+    norm === 'fra' ||
+    norm === 'fre' ||
+    norm.includes('french') ||
+    norm.includes('français') ||
+    norm.startsWith('fr-') ||
+    norm.startsWith('fr_')
+  ) {
+    return CORE_FRENCH_CREATOR_REGIONS;
+  }
+  if (
+    norm === 'it' ||
+    norm === 'ita' ||
+    norm.includes('italian') ||
+    norm.includes('italiano') ||
+    norm.startsWith('it-') ||
+    norm.startsWith('it_')
+  ) {
+    return CORE_ITALIAN_CREATOR_REGIONS;
+  }
+  if (
+    norm === 'pt' ||
+    norm === 'por' ||
+    norm.includes('portuguese') ||
+    norm.includes('português') ||
+    norm.startsWith('pt-') ||
+    norm.startsWith('pt_')
+  ) {
+    return CORE_PORTUGUESE_CREATOR_REGIONS;
+  }
+  if (
+    norm === 'ru' ||
+    norm === 'rus' ||
+    norm.includes('russian') ||
+    norm.includes('русск') ||
+    norm.startsWith('ru-') ||
+    norm.startsWith('ru_')
+  ) {
+    return CORE_RUSSIAN_CREATOR_REGIONS;
   }
   return CORE_ENGLISH_CREATOR_REGIONS;
 }

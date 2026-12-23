@@ -1433,24 +1433,24 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           {/* Language Switcher */}
           <section
             data-testid="settings-language-section"
-            className="space-y-2.5 bg-[#090F13] border border-[#1A2830] rounded-lg p-4"
+            className="space-y-2.5 bg-[#111215] border border-white/[0.09] rounded-xl p-4"
           >
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-[#F1F5F6]">{t('languageLabel')}</h3>
+                <Globe className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[#f7f8f8]">{t('language.label') !== 'language.label' ? t('language.label') : t('languageLabel')}</h3>
               </div>
-              <div className="inline-flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Interface language">
                 {supportedLanguages.map((langOpt) => (
                   <button
                     key={langOpt.code}
                     type="button"
                     data-testid={`settings-lang-${langOpt.code}`}
                     onClick={() => setLanguage(langOpt.code)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
+                    className={`min-h-[44px] md:min-h-[34px] px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                       language === langOpt.code
-                        ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8]'
-                        : 'bg-[#0D1418] text-[#C6D4DB] border-[#24353F] hover:border-[#2BB3C0]'
+                        ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
+                        : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
                     }`}
                   >
                     {langOpt.nativeName}
@@ -1458,7 +1458,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 ))}
               </div>
             </div>
-            <p className="text-xs text-[#8CA0AB]">{t('languageDesc')}</p>
+            <p className="text-xs text-[#8a8f98]">{t('language.description') !== 'language.description' ? t('language.description') : t('languageDesc')}</p>
           </section>
 
           {/* 0. Creator AI Profile Calibration & Product Tour */}

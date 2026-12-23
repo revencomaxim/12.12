@@ -29,6 +29,8 @@ import {
 } from '../utils/trackedChannelIntelligence';
 import { TRACKED_CHANNELS_SYNC_EVENT } from './TrackedChannelsIntelligenceView';
 import { aiFetch } from '../utils/aiClientUtils';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getUiLanguageMeta } from '../i18n/supportedLanguages';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { PUBLIC_PLANS, formatEurCents } from '../utils/publicPricingCatalog';
 import { emitEcosystemEvent } from '../utils/ecosystemBus';
@@ -402,10 +404,73 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     parsed.creatorPersona = normalizedCreatorPersona;
     return Object.keys(parsed).length > 0 ? parsed : undefined;
   }, [activeCreatorDnaKey, gearFormat, normalizedCreatorPersona]);
+  const { language: uiLanguage } = useLanguage();
+  const uiLangMeta = getUiLanguageMeta(uiLanguage);
+  const RADAR_LANG_OVERRIDE_KEY = 'ytm_radar_lang_override_v1';
+  const [radarLangOverride, setRadarLangOverride] = useState<{
+    mode: 'smart_mix' | 'strict' | 'all';
+    language: string;
+  } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = window.localStorage.getItem('ytm_radar_lang_override_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { mode?: unknown; language?: unknown };
+      if (
+        (parsed.mode === 'smart_mix' || parsed.mode === 'strict' || parsed.mode === 'all') &&
+        typeof parsed.language === 'string' &&
+        parsed.language.trim()
+      ) {
+        return { mode: parsed.mode, language: parsed.language.trim() };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  });
+
+  const handleSelectRadarLanguageMode = useCallback(
+    (mode: 'smart_mix' | 'strict' | 'all', targetLanguage: string) => {
+      const next = { mode, language: targetLanguage };
+      setRadarLangOverride(next);
+      try {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(RADAR_LANG_OVERRIDE_KEY, JSON.stringify(next));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    },
+    []
+  );
+
+  const effectiveLanguageMode: 'smart_mix' | 'strict' | 'all' = useMemo(() => {
+    if (radarLangOverride) return radarLangOverride.mode;
+    return uiLanguage !== 'en' ? 'smart_mix' : 'strict';
+  }, [radarLangOverride, uiLanguage]);
+
+  const effectiveLocalShareTarget = 0.35;
+
   const effectiveTargetLanguage = useMemo(() => {
+    if (radarLangOverride) return radarLangOverride.language;
+    if (uiLanguage !== 'en') return uiLangMeta.radarLanguageLabel;
     const trimmed = String(contentOutputLanguage || '').trim();
     return trimmed || 'English';
-  }, [contentOutputLanguage]);
+  }, [radarLangOverride, uiLanguage, uiLangMeta.radarLanguageLabel, contentOutputLanguage]);
+
+  const radarLanguagePillLabel = useMemo(() => {
+    const nativeDisplay =
+      uiLanguage !== 'en' && effectiveTargetLanguage === uiLangMeta.radarLanguageLabel
+        ? uiLangMeta.nativeName
+        : effectiveTargetLanguage;
+    if (effectiveLanguageMode === 'smart_mix') {
+      return `${nativeDisplay} + Global · 35%`;
+    }
+    if (effectiveLanguageMode === 'all') {
+      return 'All Languages';
+    }
+    return nativeDisplay;
+  }, [effectiveLanguageMode, effectiveTargetLanguage, uiLanguage, uiLangMeta]);
   const [activeTab, setActiveTab] = useState<ReelsFeedTabOption>(
     initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all'
   );
@@ -1492,9 +1557,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         userId,
         activeProfileId: activeProfileId || 'default',
         nicheKey: activeDeckNicheKey,
-        language: effectiveTargetLanguage,
+        language: `${effectiveTargetLanguage}:${effectiveLanguageMode}`,
       }),
-    [userId, activeProfileId, activeDeckNicheKey, effectiveTargetLanguage]
+    [userId, activeProfileId, activeDeckNicheKey, effectiveTargetLanguage, effectiveLanguageMode]
   );
   const activeDeckKeyRef = useRef<string>(activeDeckKey);
   activeDeckKeyRef.current = activeDeckKey;
@@ -1883,7 +1948,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         postedWithinDays === '' ? '' : String(postedWithinDays),
         debouncedKeyword,
         selectedChannels.join(','),
-        effectiveTargetLanguage,
+        `${effectiveTargetLanguage}:${effectiveLanguageMode}`,
         sessionSeed,
         effectiveNiche,
         normalizedCreatorPersona,
@@ -1933,6 +1998,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     sortBy,
     sessionSeed,
     effectiveTargetLanguage,
+    effectiveLanguageMode,
+    effectiveLocalShareTarget,
     creatorPersona: normalizedCreatorPersona,
     gearFormat,
     creatorDna: effectiveCreatorDnaPayload,
@@ -1962,6 +2029,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     sortBy,
     sessionSeed,
     effectiveTargetLanguage,
+    effectiveLanguageMode,
+    effectiveLocalShareTarget,
     creatorPersona: normalizedCreatorPersona,
     gearFormat,
     creatorDna: effectiveCreatorDnaPayload,
@@ -2057,6 +2126,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             excludeHandles: recentExcludeHandles,
             sessionSeed: ctx.sessionSeed,
             language: ctx.effectiveTargetLanguage,
+            languageMode: ctx.effectiveLanguageMode,
+            localShareTarget: ctx.effectiveLocalShareTarget,
             deferSeenTracking: true,
             allowLiveScout: Boolean(freshPull || manualTrigger),
             autoReplenish: autoReplenishForScroll,
@@ -2392,6 +2463,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 keyword: debouncedKeyword || undefined,
                 sort: sortBy,
                 language: effectiveTargetLanguage,
+                languageMode: effectiveLanguageMode,
+                localShareTarget: effectiveLocalShareTarget,
                 page: 1,
                 batchSize: 12,
                 sessionShownShortcodes: [],
@@ -4079,6 +4152,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           excludeHandles,
           sessionSeed,
           language: effectiveTargetLanguage,
+          languageMode: effectiveLanguageMode,
+          localShareTarget: effectiveLocalShareTarget,
           deferSeenTracking: true,
           allowLiveScout: Boolean(opts?.freshPull || opts?.manual),
           autoReplenish: autoReplenishForRequest,
@@ -7864,14 +7939,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 )}
               </button>
 
-              <span
+              <button
+                type="button"
                 data-testid="videoradar-language-filter-badge"
-                title={`Auto-filtering VideoRadar for ${effectiveTargetLanguage} content and production quality`}
-                className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-[8px] border border-white/[0.09] bg-[#111215] text-[11px] font-mono text-[#8a8f98] whitespace-nowrap shrink-0"
+                onClick={() => setShowFiltersPanel(true)}
+                title={`Feed language: ${radarLanguagePillLabel} — click to switch language mix`}
+                className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] max-w-[185px] px-2.5 rounded-[8px] border border-white/[0.09] hover:border-white/[0.18] bg-[#111215] text-[11px] font-mono text-[#d0d6e0] hover:text-[#f7f8f8] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
-                <Globe className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
-                <span>{effectiveTargetLanguage}</span>
-              </span>
+                <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
+                <span className="truncate">{radarLanguagePillLabel}</span>
+              </button>
 
               <button
                 type="button"
@@ -7932,13 +8009,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </span>
               </div>
               <span className="h-2.5 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
-              <div
+              <button
+                type="button"
                 data-testid="videoradar-mobile-language-pill"
-                className="inline-flex items-center gap-1 font-mono text-[10px] text-[#8a8f98] whitespace-nowrap shrink-0"
+                onClick={() => setShowFiltersPanel(true)}
+                className="inline-flex items-center gap-1 max-w-[145px] font-mono text-[10px] text-[#d0d6e0] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Globe className="w-3 h-3 text-[#8a8f98] shrink-0" />
-                <span>{effectiveTargetLanguage}</span>
-              </div>
+                <Globe className="w-3 h-3 text-[#38bdf8] shrink-0" />
+                <span className="truncate">{radarLanguagePillLabel}</span>
+              </button>
             </div>
           )}
 
@@ -8281,6 +8360,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           liveSnapshot={liveFilterSnapshot}
           canonicalProfileNiche={canonicalProfileNiche}
           effectiveTargetLanguage={effectiveTargetLanguage}
+          languageMode={effectiveLanguageMode}
+          localShareTarget={effectiveLocalShareTarget}
+          nativeLanguageLabel={uiLangMeta.nativeName}
+          onSelectLanguageMode={handleSelectRadarLanguageMode}
           activeDnaNicheSubtitle={
             radarScope === 'my_niche'
               ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||

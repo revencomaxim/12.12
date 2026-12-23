@@ -1,6 +1,8 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { LEGAL_ENTITY } from '../../config/legalEntity';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { LanguageSwitcher } from '../LanguageSwitcher';
 
 export type PublicLegalRoute = '/impressum' | '/privacy' | '/terms' | '/withdraw';
 
@@ -13,11 +15,11 @@ export interface PublicLegalLayoutProps {
   children: React.ReactNode;
 }
 
-const LEGAL_NAV_LINKS: ReadonlyArray<{ path: PublicLegalRoute; label: string }> = [
-  { path: '/impressum', label: 'Impressum' },
-  { path: '/privacy', label: 'Privacy Policy' },
-  { path: '/terms', label: 'Terms of Service' },
-  { path: '/withdraw', label: 'Withdraw from contract' },
+const LEGAL_NAV_LINKS: ReadonlyArray<{ path: PublicLegalRoute; labelKey: string }> = [
+  { path: '/impressum', labelKey: 'public.legal.layout.impressum' },
+  { path: '/privacy', labelKey: 'public.legal.layout.privacy' },
+  { path: '/terms', labelKey: 'public.legal.layout.terms' },
+  { path: '/withdraw', labelKey: 'public.legal.layout.withdraw' },
 ];
 
 export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
@@ -28,6 +30,8 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
   onNavigate,
   children,
 }) => {
+  const { t } = useLanguage();
+
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -40,7 +44,7 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
         className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-[#08090a]/90 backdrop-blur-md"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
-        <div className="mx-auto flex min-h-[64px] max-w-4xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-[64px] max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <a
             href="/"
             onClick={(e) => handleLinkClick(e, '/')}
@@ -48,29 +52,35 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
             className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap text-sm font-medium text-[#d0d6e0] transition hover:text-[#f7f8f8]"
           >
             <ArrowLeft className="h-4 w-4 text-[#8a8f98]" aria-hidden="true" />
-            <span>Back to {LEGAL_ENTITY.brandName}</span>
+            <span>{t('public.legal.layout.backToBrand', { brand: LEGAL_ENTITY.brandName })}</span>
           </a>
 
-          <nav aria-label="Legal pages" className="hidden items-center gap-5 sm:flex">
-            {LEGAL_NAV_LINKS.map((item) => {
-              const isActive = item.path === activeRoute;
-              return (
-                <a
-                  key={item.path}
-                  href={item.path}
-                  onClick={(e) => handleLinkClick(e, item.path)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex min-h-[44px] items-center whitespace-nowrap text-sm transition ${
-                    isActive
-                      ? 'font-semibold text-[#f7f8f8]'
-                      : 'text-[#8a8f98] hover:text-[#f7f8f8]'
-                  }`}
-                >
-                  {item.label}
-                </a>
-              );
-            })}
-          </nav>
+          <div className="flex items-center gap-3">
+            <nav
+              aria-label={t('public.legal.layout.legalPagesAria')}
+              className="hidden items-center gap-4 md:flex"
+            >
+              {LEGAL_NAV_LINKS.map((item) => {
+                const isActive = item.path === activeRoute;
+                return (
+                  <a
+                    key={item.path}
+                    href={item.path}
+                    onClick={(e) => handleLinkClick(e, item.path)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`inline-flex min-h-[44px] items-center whitespace-nowrap text-sm transition ${
+                      isActive
+                        ? 'font-semibold text-[#f7f8f8]'
+                        : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                    }`}
+                  >
+                    {t(item.labelKey)}
+                  </a>
+                );
+              })}
+            </nav>
+            <LanguageSwitcher variant="compact" align="right" />
+          </div>
         </div>
       </header>
 
@@ -100,20 +110,20 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
               onClick={(e) => handleLinkClick(e, '/')}
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center whitespace-nowrap px-1.5 transition hover:text-[#f7f8f8]"
             >
-              Home
+              {t('public.legal.layout.home')}
             </a>
             {LEGAL_NAV_LINKS.map((item) => (
               <a
                 key={item.path}
                 href={item.path}
                 onClick={(e) => handleLinkClick(e, item.path)}
-                className={`inline-flex min-h-[44px] items-center whitespace-nowrap transition ${
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center whitespace-nowrap px-1.5 transition ${
                   item.path === activeRoute
                     ? 'font-semibold text-[#f7f8f8]'
                     : 'hover:text-[#f7f8f8]'
                 }`}
               >
-                {item.label}
+                {t(item.labelKey)}
               </a>
             ))}
             <a
@@ -121,7 +131,7 @@ export const PublicLegalLayout: React.FC<PublicLegalLayoutProps> = ({
               onClick={(e) => handleLinkClick(e, '/withdraw?mode=cancel')}
               className="inline-flex min-h-[44px] items-center whitespace-nowrap transition hover:text-[#f7f8f8]"
             >
-              Cancel subscription
+              {t('public.legal.layout.cancelSubscription')}
             </a>
             <a
               href={`mailto:${LEGAL_ENTITY.supportEmail}`}

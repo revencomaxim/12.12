@@ -23,7 +23,9 @@ export type TriageDetectedLanguage =
   | 'es'
   | 'fr'
   | 'ro'
+  | 'it'
   | 'pt'
+  | 'ru'
   | 'hi'
   | 'hinglish'
   | 'id'
@@ -36,7 +38,9 @@ export const ALLOWED_TRIAGE_LANGUAGES: readonly TriageDetectedLanguage[] = [
   'es',
   'fr',
   'ro',
+  'it',
   'pt',
+  'ru',
   'hi',
   'hinglish',
   'id',
@@ -337,6 +341,24 @@ export function normalizeTriageTargetLanguage(
     cleaned.startsWith('pt-')
   ) {
     return 'pt';
+  }
+  if (
+    cleaned === 'it' ||
+    cleaned === 'ita' ||
+    cleaned === 'italian' ||
+    cleaned === 'italiano' ||
+    cleaned.startsWith('it-')
+  ) {
+    return 'it';
+  }
+  if (
+    cleaned === 'ru' ||
+    cleaned === 'rus' ||
+    cleaned === 'russian' ||
+    cleaned.includes('русск') ||
+    cleaned.startsWith('ru-')
+  ) {
+    return 'ru';
   }
   if (cleaned === 'hi' || cleaned === 'hindi' || cleaned.startsWith('hi-')) {
     return 'hi';
@@ -729,7 +751,8 @@ export function detectLanguageDeterministically(input: {
   if (DEVANAGARI_RE.test(combined)) return 'hi';
   if (OTHER_INDIC_RE.test(combined)) return 'other';
   if (ARABIC_RE.test(combined)) return 'ar';
-  if (CYRILLIC_RE.test(combined) || CJK_RE.test(combined) || THAI_HEBREW_GREEK_RE.test(combined)) {
+  if (CYRILLIC_RE.test(combined)) return 'ru';
+  if (CJK_RE.test(combined) || THAI_HEBREW_GREEK_RE.test(combined)) {
     return 'other';
   }
 
@@ -778,6 +801,9 @@ export function detectLanguageDeterministically(input: {
   const roHits =
     (bodyText.match(ROMANIAN_MARKERS_RE) || []).length +
     (/[ăâîșțşţ]/i.test(bodyText) ? 2 : 0);
+  const itHits =
+    (bodyText.match(/\b(?:perch[ée]|cos[ìi]|pi[ùu]|questo|questa|anche|sono|come|della|degli|delle|nel|nella|con|senza|tutti|sempre|oggi|video|sceneggiatura)\b/gi) || []).length +
+    (/[èéìòù]/i.test(bodyText) ? 1 : 0);
 
   const langScores: Array<{ lang: TriageDetectedLanguage; score: number }> = (
     [
@@ -786,6 +812,7 @@ export function detectLanguageDeterministically(input: {
       { lang: 'fr', score: frHits },
       { lang: 'pt', score: ptHits },
       { lang: 'ro', score: roHits },
+      { lang: 'it', score: itHits },
     ] satisfies Array<{ lang: TriageDetectedLanguage; score: number }>
   ).sort((a, b) => b.score - a.score);
 

@@ -6,6 +6,7 @@
  */
 
 import type { Request, Response } from 'express';
+import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
 
 export type AiRateLimitBucketId = 'brief_copilot' | 'preflight_audit' | 'global_agent';
 
@@ -206,17 +207,25 @@ export function enforceExpressAiRateLimit(
         ? `${Math.ceil(verdict.retryAfterSec / 60)}m`
         : `${verdict.retryAfterSec}s`;
 
+  const uiLang = getRequestUiLanguage(req);
+  const errorCode = verdict.limitScope === 'day' ? 'RATE_LIMITED_DAY' : 'RATE_LIMITED';
+  const fallbackMsg =
+    verdict.limitScope === 'day'
+      ? `You've reached today's ${cfg.label} limit (${cfg.perDayLimit}/day). Try again in ${waitLabel}.`
+      : `Too many ${cfg.label} requests right now — please wait ${waitLabel} and try again.`;
+  const localized = localizeServerError(errorCode, uiLang, fallbackMsg, {
+    label: cfg.label,
+    limit: cfg.perDayLimit,
+    wait: waitLabel,
+  });
+
   res.setHeader('Retry-After', String(verdict.retryAfterSec));
   res.status(429).json({
-    ok: false,
+    ...localized,
     code: 'RATE_LIMITED',
     retryAfterSec: verdict.retryAfterSec,
     retryAfterSeconds: verdict.retryAfterSec,
     limitScope: verdict.limitScope,
-    error:
-      verdict.limitScope === 'day'
-        ? `You've reached today's ${cfg.label} limit (${cfg.perDayLimit}/day). Try again in ${waitLabel}.`
-        : `Too many ${cfg.label} requests right now — please wait ${waitLabel} and try again.`,
   });
   return false;
 }

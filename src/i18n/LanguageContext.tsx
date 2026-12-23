@@ -1,98 +1,227 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LS_APP_LANGUAGE_KEY,
-  SUPPORTED_LANGUAGES,
-  TRANSLATIONS,
-  type AppLanguage,
-  type LanguageOption,
-  type TranslationKey,
-} from './translations';
+  SUPPORTED_UI_LANGUAGE_LIST,
+  UI_LANGUAGE_STORAGE_KEY,
+  getUiLanguageMeta,
+  normalizeUiLanguage,
+  type UiLanguage,
+  type UiLanguageMeta,
+} from './supportedLanguages.ts';
+import {
+  alignRadarSmartMixOnLanguageSwitch,
+  getActiveUiLanguage,
+  setActiveUiLanguage,
+} from './activeUiLanguageStore.ts';
+import {
+  getCachedLocaleNamespace,
+  hasLocaleGlobLoaders,
+  loadLocaleNamespace,
+  tFromDict,
+  type I18nNamespace,
+  type TranslationDict,
+  type TranslationParams,
+} from './i18nEngine.ts';
+import { getLocalizedWeekdays } from './formatters.ts';
 
-interface LanguageContextValue {
-  language: AppLanguage;
-  locale: string;
-  setLanguage: (lang: AppLanguage) => void;
-  t: (key: TranslationKey) => string;
-  weekdays: readonly string[];
-  supportedLanguages: LanguageOption[];
+export type { UiLanguage, UiLanguageMeta, I18nNamespace, TranslationParams };
+
+/**
+ * Legacy workspace translation table registered lazily by `src/App.tsx` so anonymous `/`
+ * never bundles `src/i18n/translations.ts` (~16 KB) in the critical path.
+ */
+type LegacyTranslationTable = Partial<Record<UiLanguage, Record<string, unknown>>>;
+let legacyTranslationTable: LegacyTranslationTable = {};
+const legacyTableListeners = new Set<() => void>();
+
+export function registerLegacyTranslations(table: LegacyTranslationTable): void {
+  legacyTranslationTable = { ...legacyTranslationTable, ...table };
+  for (const listener of legacyTableListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore subscriber errors
+    }
+  }
 }
 
-function detectInitialLanguage(): AppLanguage {
-  if (typeof window === 'undefined') return 'en';
-  try {
-    const saved = window.localStorage.getItem(LS_APP_LANGUAGE_KEY);
-    if (saved === 'en' || saved === 'ro') return saved;
-  } catch {
-    // ignore storage restrictions
+export interface LanguageContextValue {
+  language: UiLanguage;
+  locale: string;
+  setLanguage: (lang: UiLanguage | string) => Promise<void>;
+  t: (key: string, params?: TranslationParams) => string;
+  loadNamespace: (ns: I18nNamespace) => Promise<TranslationDict>;
+  weekdays: readonly string[];
+  supportedLanguages: readonly UiLanguageMeta[];
+}
+
+const DEFAULT_WEEKDAYS = getLocalizedWeekdays('en');
+
+function resolveFromLegacyTable(lang: UiLanguage, key: string): string | null {
+  const active = legacyTranslationTable[lang];
+  if (active && typeof active[key] === 'string') {
+    return active[key] as string;
   }
-  return 'en';
+  const en = legacyTranslationTable.en;
+  if (en && typeof en[key] === 'string') {
+    return en[key] as string;
+  }
+  return null;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
   language: 'en',
   locale: 'en-US',
-  setLanguage: () => {},
-  t: (key) => {
-    const val = TRANSLATIONS.en[key];
-    return typeof val === 'string' ? val : String(key);
+  setLanguage: async () => {},
+  t: (key: string, params?: TranslationParams) => {
+    const publicDict = getCachedLocaleNamespace('en', 'public');
+    const fromPublic = tFromDict('en', publicDict, key, params);
+    if (fromPublic !== key) return fromPublic;
+    const common = getCachedLocaleNamespace('en', 'common');
+    const resolved = tFromDict('en', common, key, params);
+    if (resolved !== key) return resolved;
+    return resolveFromLegacyTable('en', key) ?? key;
   },
-  weekdays: TRANSLATIONS.en.weekdaysMonFirst,
-  supportedLanguages: SUPPORTED_LANGUAGES,
+  loadNamespace: (ns: I18nNamespace) => loadLocaleNamespace('en', ns),
+  weekdays: DEFAULT_WEEKDAYS,
+  supportedLanguages: SUPPORTED_UI_LANGUAGE_LIST,
 });
 
-export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<AppLanguage>(() => detectInitialLanguage());
+const INITIAL_NAMESPACES: I18nNamespace[] = ['common', 'public'];
 
-  const setLanguage = useCallback((next: AppLanguage) => {
-    setLanguageState(next);
+export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [language, setLanguageState] = useState<UiLanguage>(() => getActiveUiLanguage());
+  const [dictVersion, setDictVersion] = useState(0);
+  const [loadedNamespaces, setLoadedNamespaces] = useState<I18nNamespace[]>(INITIAL_NAMESPACES);
+  const loadedNamespacesRef = useRef<I18nNamespace[]>(INITIAL_NAMESPACES);
+  const [isInitialLocaleReady, setIsInitialLocaleReady] = useState<boolean>(() => {
+    if (!hasLocaleGlobLoaders()) return true;
+    const initLang = getActiveUiLanguage();
+    return Boolean(
+      getCachedLocaleNamespace(initLang, 'common') && getCachedLocaleNamespace(initLang, 'public')
+    );
+  });
+
+  useEffect(() => {
+    loadedNamespacesRef.current = loadedNamespaces;
+  }, [loadedNamespaces]);
+
+  const setLanguage = useCallback(async (nextRaw: UiLanguage | string): Promise<void> => {
+    const next = normalizeUiLanguage(nextRaw);
+    const activeNamespaces = Array.from(
+      new Set<I18nNamespace>([...loadedNamespacesRef.current, 'common', 'public'])
+    );
+    const preloadTasks: Promise<TranslationDict>[] = [];
+    for (const ns of activeNamespaces) {
+      preloadTasks.push(loadLocaleNamespace(next, ns));
+    }
+    await Promise.all(preloadTasks);
+
+    setActiveUiLanguage(next);
+    alignRadarSmartMixOnLanguageSwitch(next);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = next;
+    }
     try {
-      window.localStorage.setItem(LS_APP_LANGUAGE_KEY, next);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, next);
+      }
     } catch {
       // ignore storage restrictions
     }
+    setLanguageState(next);
+    setDictVersion((v) => v + 1);
   }, []);
 
   useEffect(() => {
+    const bump = () => setDictVersion((v) => v + 1);
+    legacyTableListeners.add(bump);
+    return () => {
+      legacyTableListeners.delete(bump);
+    };
+  }, []);
+
+  useEffect(() => {
+    setActiveUiLanguage(language);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = language;
     }
-    const w =
-      typeof window !== 'undefined'
-        ? (window as unknown as { __cutlineOrigTextMap?: WeakMap<Text, string> })
-        : null;
-    if (language === 'en' && !w?.__cutlineOrigTextMap) {
-      return undefined;
-    }
     let cancelled = false;
-    let cleanup: (() => void) | undefined;
-    void import('./domTranslator').then(({ attachFullAppDomTranslator }) => {
-      if (cancelled) return;
-      cleanup = attachFullAppDomTranslator(language);
+    const loads: Promise<TranslationDict>[] = [];
+    for (const ns of loadedNamespaces) {
+      loads.push(loadLocaleNamespace(language, ns));
+    }
+    void Promise.all(loads).then(() => {
+      if (!cancelled) {
+        setIsInitialLocaleReady(true);
+        setDictVersion((v) => v + 1);
+      }
     });
     return () => {
       cancelled = true;
-      cleanup?.();
     };
-  }, [language]);
+  }, [language, loadedNamespaces]);
+
+  const loadNamespace = useCallback(
+    async (ns: I18nNamespace): Promise<TranslationDict> => {
+      setLoadedNamespaces((prev) => (prev.includes(ns) ? prev : [...prev, ns]));
+      const [dict] = await Promise.all([
+        loadLocaleNamespace(language, ns),
+        language !== 'en' ? loadLocaleNamespace('en', ns) : Promise.resolve({}),
+      ]);
+      setDictVersion((v) => v + 1);
+      return dict;
+    },
+    [language]
+  );
 
   const value = useMemo<LanguageContextValue>(() => {
-    const dict = TRANSLATIONS[language] ?? TRANSLATIONS.en;
-    const option =
-      SUPPORTED_LANGUAGES.find((opt) => opt.code === language) ?? SUPPORTED_LANGUAGES[0];
+    // Reference dictVersion so memo invalidates cleanly when lazy chunks arrive
+    void dictVersion;
+    const meta = getUiLanguageMeta(language);
+    const activeDicts = loadedNamespaces
+      .map((ns) => getCachedLocaleNamespace(language, ns))
+      .filter((d): d is TranslationDict => Boolean(d));
+    const fallbackDicts =
+      language !== 'en'
+        ? loadedNamespaces
+            .map((ns) => getCachedLocaleNamespace('en', ns))
+            .filter((d): d is TranslationDict => Boolean(d))
+        : [];
+
+    const t = (key: string, params?: TranslationParams): string => {
+      for (let i = 0; i < activeDicts.length; i += 1) {
+        const translated = tFromDict(language, activeDicts[i], key, params, fallbackDicts[i]);
+        if (translated !== key) return translated;
+      }
+      for (const fb of fallbackDicts) {
+        const translated = tFromDict(language, fb, key, params);
+        if (translated !== key) return translated;
+      }
+      const legacy = resolveFromLegacyTable(language, key);
+      if (legacy !== null) {
+        return params ? tFromDict(language, { [key]: legacy }, key, params) : legacy;
+      }
+      return key;
+    };
+
     return {
       language,
-      locale: option.locale,
+      locale: meta.bcp47,
       setLanguage,
-      t: (key: TranslationKey) => {
-        const val = dict[key];
-        if (typeof val === 'string') return val;
-        const fallback = TRANSLATIONS.en[key];
-        return typeof fallback === 'string' ? fallback : String(key);
-      },
-      weekdays: dict.weekdaysMonFirst,
-      supportedLanguages: SUPPORTED_LANGUAGES,
+      t,
+      loadNamespace,
+      weekdays: getLocalizedWeekdays(language),
+      supportedLanguages: SUPPORTED_UI_LANGUAGE_LIST,
     };
-  }, [language, setLanguage]);
+  }, [language, setLanguage, loadNamespace, loadedNamespaces, dictVersion]);
+
+  if (!isInitialLocaleReady) {
+    return (
+      <LanguageContext.Provider value={value}>
+        <div className="min-h-[100dvh] bg-[#08090a]" aria-busy="true" />
+      </LanguageContext.Provider>
+    );
+  }
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };
@@ -100,3 +229,12 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 export function useLanguage(): LanguageContextValue {
   return useContext(LanguageContext);
 }
+
+export function useRequireNamespace(ns: I18nNamespace): void {
+  const { loadNamespace } = useLanguage();
+  useEffect(() => {
+    void loadNamespace(ns);
+  }, [loadNamespace, ns]);
+}
+
+export { normalizeUiLanguage };

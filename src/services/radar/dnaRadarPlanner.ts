@@ -526,17 +526,23 @@ export function normalizeLanguageCode(raw?: string | null): { code: string; labe
   if (norm === 'de' || norm === 'deu' || norm === 'ger' || norm.startsWith('de-') || norm.startsWith('de_') || norm.includes('german') || norm.includes('deutsch')) {
     return { code: 'de', label: 'German' };
   }
-  if (norm === 'es' || norm.startsWith('es-') || norm.includes('spanish') || norm.includes('espanol')) {
+  if (norm === 'ro' || norm === 'ron' || norm === 'rum' || norm.startsWith('ro-') || norm.startsWith('ro_') || norm.includes('romanian') || norm.includes('română') || norm.includes('romana')) {
+    return { code: 'ro', label: 'Romanian' };
+  }
+  if (norm === 'es' || norm === 'spa' || norm.startsWith('es-') || norm.startsWith('es_') || norm.includes('spanish') || norm.includes('español') || norm.includes('espanol')) {
     return { code: 'es', label: 'Spanish' };
   }
-  if (norm === 'fr' || norm.startsWith('fr-') || norm.includes('french') || norm.includes('francais')) {
+  if (norm === 'fr' || norm === 'fra' || norm === 'fre' || norm.startsWith('fr-') || norm.startsWith('fr_') || norm.includes('french') || norm.includes('français') || norm.includes('francais')) {
     return { code: 'fr', label: 'French' };
   }
-  if (norm === 'pt' || norm.startsWith('pt-') || norm.includes('portuguese')) {
+  if (norm === 'pt' || norm === 'por' || norm.startsWith('pt-') || norm.startsWith('pt_') || norm.includes('portuguese') || norm.includes('português') || norm.includes('portugues')) {
     return { code: 'pt', label: 'Portuguese' };
   }
-  if (norm === 'it' || norm.startsWith('it-') || norm.includes('italian')) {
+  if (norm === 'it' || norm === 'ita' || norm.startsWith('it-') || norm.startsWith('it_') || norm.includes('italian') || norm.includes('italiano')) {
     return { code: 'it', label: 'Italian' };
+  }
+  if (norm === 'ru' || norm === 'rus' || norm.startsWith('ru-') || norm.startsWith('ru_') || norm.includes('russian') || norm.includes('русск')) {
+    return { code: 'ru', label: 'Russian' };
   }
   const cleanCode = norm.replace(/[^a-z]/g, '').slice(0, 2) || 'en';
   const cleanLabel = (strippedAutoSuffix || cleanedRaw || 'English').slice(0, 32) || 'English';

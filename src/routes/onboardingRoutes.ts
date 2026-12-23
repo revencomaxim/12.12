@@ -34,6 +34,12 @@ import {
   requireVerifiedUserOrGuest,
 } from '../middleware/auth.ts';
 import { safeStructuredCall } from '../services/aiRouter.ts';
+import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+  localizeServerError,
+} from '../../server/requestLanguage.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
 
 interface OnboardingRouterDeps {
   getGenAIClient: () => GoogleGenAI;
@@ -154,11 +160,118 @@ async function inspectExternalLinkSafely(rawUrl: string): Promise<CreatorAnalyze
   }
 }
 
+export function buildOnboardingAnalyzeViralPrompt(params: {
+  nicheLabel: string;
+  occupationsSkills: string[];
+  videosPromptBlock: string;
+  uiLanguage?: UiLanguage;
+  contentLanguage?: string | null;
+}): string {
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage ?? 'en',
+    contentLanguage: params.contentLanguage,
+    scope: 'all_fields',
+  });
+  return `You are a Viral Content Strategist reverse-engineering a creator's own past top-performing videos so their workspace builds directly on what ALREADY resonated with their audience.
+
+${langDirective}
+
+CREATOR DOMAIN:
+- Niches / Industries: ${params.nicheLabel}
+${params.occupationsSkills.length > 0 ? `- Occupations & Skills: ${params.occupationsSkills.join(', ')}` : ''}
+
+SUBMITTED TOP-PERFORMING / VIRAL VIDEOS:
+${params.videosPromptBlock}
+
+Extract actionable, concrete patterns strictly grounded in the submitted videos above (NEVER fabricate metrics or invent details not present).
+Return JSON with:
+- summary: 2 concise sentences explaining what specifically drove outsized reach/engagement across these winners.
+- provenHooks: 2–4 specific hook structures or exact opening patterns extracted from these winners.
+- pacingPatterns: 2–4 pacing, format, or storytelling rhythm rules that made them hold retention.
+- winningTopics: 2–4 core subject pillars or angles their audience clearly craves.
+- audienceTriggers: 2–4 psychological triggers (curiosity, myth-busting, proof, debate, save utility) activated by these posts.
+- repeatableFormula: 1 crisp sentence summarizing the repeatable blueprint to scale next.`;
+}
+
+export function buildOnboardingSynthesizePrompt(params: {
+  baseProfile: CreatorProfile;
+  presetLabel: string;
+  selectedNichesList: string[];
+  occupationsList: string[];
+  businessModelsList: string[];
+  brandVoicesList: string[];
+  includesFilmmaking: boolean;
+  viralBlock: string;
+  linksBlock: string;
+  uiLanguage?: UiLanguage;
+  contentLanguage?: string | null;
+}): string {
+  const {
+    baseProfile,
+    presetLabel,
+    selectedNichesList,
+    occupationsList,
+    businessModelsList,
+    brandVoicesList,
+    includesFilmmaking,
+    viralBlock,
+    linksBlock,
+  } = params;
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage ?? 'en',
+    contentLanguage: params.contentLanguage,
+    scope: 'all_fields',
+  });
+
+  return `You are a Principal Brand & Content Strategist synthesizing a deep, nuanced Creator Operating Profile.
+Go FAR beyond keyword stuffing: thoughtfully synthesize HOW this creator's multiple niches, occupations/skills, brand voices, business models, goals, and past viral winners reinforce each other naturally.
+
+${langDirective}
+
+CREATOR MULTI-DIMENSIONAL PROFILE:
+- Instagram Handle: ${baseProfile.instagramHandle || '(not provided yet)'}
+- Combined Niches / Industries: ${selectedNichesList.join(' + ')} (Primary category: ${presetLabel})
+- Occupations & Skill Stack: ${occupationsList.length > 0 ? occupationsList.join(' + ') : '(not specified — do NOT invent any job title or credential)'}
+- Business Models: ${businessModelsList.join(' + ')}
+- Brand Voices & Tone Blend: ${brandVoicesList.length > 0 ? brandVoicesList.join(' + ') : '(not specified — stay warm, clear, and domain-authentic)'}
+- Speaking & Writing Cadence: ${baseProfile.brandVoiceStyle.speakingCadence || '(not specified — keep pacing natural to the niche)'}
+- Primary Growth Objective: ${baseProfile.aiContext.primaryGoalLabel}
+- Target Milestone: ${baseProfile.targetFollowersMilestone}
+- Weekly Publishing Cadence: ${baseProfile.weeklyCadence}
+- Target Audience: ${baseProfile.brandVoiceStyle.targetAudience || '(not specified — infer gently from the niche only)'}
+- Core Offer / Monetization: ${baseProfile.brandVoiceStyle.coreOffer || '(not specified — do NOT invent agency retainers, courses, or paid offers)'}
+- Current #1 Content Bottleneck: ${baseProfile.aiContext.bottleneckLabel}
+${
+  baseProfile.brandVoiceStyle.writingSample
+    ? `- Creator Writing / Script Sample:\n"""${baseProfile.brandVoiceStyle.writingSample.slice(0, 700)}"""`
+    : ''
+}
+
+${viralBlock}
+
+INSPECTED LINKS & SIGNALS:
+${linksBlock}
+
+CRITICAL SYNTHESIS & STRICT GROUNDING RULES:
+1. STRICT FACTUAL GROUNDING: Base EVERY sentence strictly on the user-provided niche, skills, audience, offer, tone, and constraints above. NEVER invent biographical details, job titles, or credentials (e.g., never call someone an "elementary educator", "former agency owner", or "coach" unless they explicitly entered it). NEVER fabricate unsupported statistical claims or dramatic percentages (e.g., "cutting lifespan in half", "92% fail") unless the user provided that exact stat.
+2. TONE FIDELITY: Match ONLY the user's selected brand voices. Do NOT default to "contrarian", "sharp", or aggressive debate framing unless the user explicitly selected a contrarian tone.
+3. Write a cohesive \`strategicBlendNarrative\` (2–3 natural sentences) explaining how their unique intersection of niches, skills, and voices creates a natural content edge—never awkwardly listing keywords and never fabricating unprovided offers.
+4. Every word, hook angle, visual idea, and retention rule MUST be 100% native to "${selectedNichesList.join(' + ')}".
+5. ${
+    !includesFilmmaking
+      ? 'STRICTLY FORBIDDEN: Never mention camera shutter speed, 24fps/60fps, DaVinci Resolve, lighting kits, or gym filmmaking because filmmaking is NOT one of the creator’s selected industries.'
+      : 'Filmmaking IS part of this creator’s identity: blend practical visual craft naturally with their other selected industries and skills.'
+  }
+6. If proven viral patterns are provided above, build the 3 \`viralHookAngles\` directly on top of those proven audience triggers and hooks!
+7. Zero robotic AI buzzwords ("unlock", "elevate", "game-changer", "delve", "tapestry").`;
+}
+
 async function analyzeViralWinnersWithAI(
   deps: OnboardingRouterDeps,
   videos: ViralVideoSubmission[],
   nicheLabel: string,
-  occupationsSkills: string[]
+  occupationsSkills: string[],
+  uiLanguage: UiLanguage = 'en'
 ): Promise<{ insights: ViralVideoInsights | null; usedGemini: boolean }> {
   if (!videos || videos.length === 0) {
     return { insights: null, usedGemini: false };
@@ -195,23 +308,12 @@ async function analyzeViralWinnersWithAI(
   const deterministicFallback = compileDeterministicViralInsights(videos, nicheLabel);
 
   try {
-    const prompt = `You are a Viral Content Strategist reverse-engineering a creator's own past top-performing videos so their workspace builds directly on what ALREADY resonated with their audience.
-
-CREATOR DOMAIN:
-- Niches / Industries: ${nicheLabel}
-${occupationsSkills.length > 0 ? `- Occupations & Skills: ${occupationsSkills.join(', ')}` : ''}
-
-SUBMITTED TOP-PERFORMING / VIRAL VIDEOS:
-${videosPromptBlock}
-
-Extract actionable, concrete patterns strictly grounded in the submitted videos above (NEVER fabricate metrics or invent details not present).
-Return JSON with:
-- summary: 2 concise sentences explaining what specifically drove outsized reach/engagement across these winners.
-- provenHooks: 2–4 specific hook structures or exact opening patterns extracted from these winners.
-- pacingPatterns: 2–4 pacing, format, or storytelling rhythm rules that made them hold retention.
-- winningTopics: 2–4 core subject pillars or angles their audience clearly craves.
-- audienceTriggers: 2–4 psychological triggers (curiosity, myth-busting, proof, debate, save utility) activated by these posts.
-- repeatableFormula: 1 crisp sentence summarizing the repeatable blueprint to scale next.`;
+    const prompt = buildOnboardingAnalyzeViralPrompt({
+      nicheLabel,
+      occupationsSkills,
+      videosPromptBlock,
+      uiLanguage,
+    });
 
     const viralSchema: Record<string, unknown> = {
       type: Type.OBJECT,
@@ -275,13 +377,18 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
   const aiQuotaGuard = createDailyQuotaMiddleware('ai');
 
   router.post('/analyze-viral', requireVerifiedUserOrGuest, aiQuotaGuard, async (req, res) => {
+    const uiLang = getRequestUiLanguage(req);
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const videos = normalizeViralVideos(body.viralVideos);
       if (videos.length === 0) {
-        return res.status(400).json({
-          error: 'Add at least one top-performing video (title, link, script, or notes) to analyze.',
-        });
+        return res.status(400).json(
+          localizeServerError(
+            'INVALID_INPUT',
+            uiLang,
+            'Add at least one top-performing video (title, link, script, or notes) to analyze.'
+          )
+        );
       }
       const nicheLabel =
         typeof body.niche === 'string' && body.niche.trim()
@@ -295,7 +402,8 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
         deps,
         videos,
         nicheLabel,
-        skills
+        skills,
+        uiLang
       );
 
       return res.json({
@@ -306,13 +414,18 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
       });
     } catch (err) {
       console.error('onboarding/analyze-viral error:', err);
-      return res.status(500).json({
-        error: 'Could not analyze your top-performing videos right now. Please try again.',
-      });
+      return res.status(500).json(
+        localizeServerError(
+          'ONBOARDING_WINNER_ANALYZE_FAILED',
+          uiLang,
+          'Could not analyze your top-performing videos right now. Please try again.'
+        )
+      );
     }
   });
 
   router.post('/synthesize', requireVerifiedUserOrGuest, aiQuotaGuard, async (req, res) => {
+    const uiLang = getRequestUiLanguage(req);
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const rawHandle = typeof body.instagramHandle === 'string' ? body.instagramHandle : '';
@@ -364,7 +477,8 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
           deps,
           submittedViralVideos,
           baseProfile.niche,
-          baseProfile.occupationsSkills || []
+          baseProfile.occupationsSkills || [],
+          uiLang
         );
         if (viralRes.insights) {
           resolvedViralInsights = viralRes.insights;
@@ -471,45 +585,18 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
                 .join('\n\n')
             : '(Creator has not submitted past viral videos yet — design fresh breakout angles from scratch.)';
 
-        const synthesisPrompt = `You are a Principal Brand & Content Strategist synthesizing a deep, nuanced Creator Operating Profile.
-Go FAR beyond keyword stuffing: thoughtfully synthesize HOW this creator's multiple niches, occupations/skills, brand voices, business models, goals, and past viral winners reinforce each other naturally.
-
-CREATOR MULTI-DIMENSIONAL PROFILE:
-- Instagram Handle: ${baseProfile.instagramHandle || '(not provided yet)'}
-- Combined Niches / Industries: ${selectedNichesList.join(' + ')} (Primary category: ${preset.label})
-- Occupations & Skill Stack: ${occupationsList.length > 0 ? occupationsList.join(' + ') : '(not specified — do NOT invent any job title or credential)'}
-- Business Models: ${businessModelsList.join(' + ')}
-- Brand Voices & Tone Blend: ${brandVoicesList.length > 0 ? brandVoicesList.join(' + ') : '(not specified — stay warm, clear, and domain-authentic)'}
-- Speaking & Writing Cadence: ${baseProfile.brandVoiceStyle.speakingCadence || '(not specified — keep pacing natural to the niche)'}
-- Primary Growth Objective: ${baseProfile.aiContext.primaryGoalLabel}
-- Target Milestone: ${baseProfile.targetFollowersMilestone}
-- Weekly Publishing Cadence: ${baseProfile.weeklyCadence}
-- Target Audience: ${baseProfile.brandVoiceStyle.targetAudience || '(not specified — infer gently from the niche only)'}
-- Core Offer / Monetization: ${baseProfile.brandVoiceStyle.coreOffer || '(not specified — do NOT invent agency retainers, courses, or paid offers)'}
-- Current #1 Content Bottleneck: ${baseProfile.aiContext.bottleneckLabel}
-${
-  baseProfile.brandVoiceStyle.writingSample
-    ? `- Creator Writing / Script Sample:\n"""${baseProfile.brandVoiceStyle.writingSample.slice(0, 700)}"""`
-    : ''
-}
-
-${viralBlock}
-
-INSPECTED LINKS & SIGNALS:
-${linksBlock}
-
-CRITICAL SYNTHESIS & STRICT GROUNDING RULES:
-1. STRICT FACTUAL GROUNDING: Base EVERY sentence strictly on the user-provided niche, skills, audience, offer, tone, and constraints above. NEVER invent biographical details, job titles, or credentials (e.g., never call someone an "elementary educator", "former agency owner", or "coach" unless they explicitly entered it). NEVER fabricate unsupported statistical claims or dramatic percentages (e.g., "cutting lifespan in half", "92% fail") unless the user provided that exact stat.
-2. TONE FIDELITY: Match ONLY the user's selected brand voices. Do NOT default to "contrarian", "sharp", or aggressive debate framing unless the user explicitly selected a contrarian tone.
-3. Write a cohesive \`strategicBlendNarrative\` (2–3 natural sentences) explaining how their unique intersection of niches, skills, and voices creates a natural content edge—never awkwardly listing keywords and never fabricating unprovided offers.
-4. Every word, hook angle, visual idea, and retention rule MUST be 100% native to "${selectedNichesList.join(' + ')}".
-5. ${
-          !includesFilmmaking
-            ? 'STRICTLY FORBIDDEN: Never mention camera shutter speed, 24fps/60fps, DaVinci Resolve, lighting kits, or gym filmmaking because filmmaking is NOT one of the creator’s selected industries.'
-            : 'Filmmaking IS part of this creator’s identity: blend practical visual craft naturally with their other selected industries and skills.'
-        }
-6. If proven viral patterns are provided above, build the 3 \`viralHookAngles\` directly on top of those proven audience triggers and hooks!
-7. Zero robotic AI buzzwords ("unlock", "elevate", "game-changer", "delve", "tapestry").`;
+        const synthesisPrompt = buildOnboardingSynthesizePrompt({
+          baseProfile,
+          presetLabel: preset.label,
+          selectedNichesList,
+          occupationsList,
+          businessModelsList,
+          brandVoicesList,
+          includesFilmmaking,
+          viralBlock,
+          linksBlock,
+          uiLanguage: uiLang,
+        });
 
         const synthesisSchema: Record<string, unknown> = {
           type: Type.OBJECT,
@@ -625,9 +712,13 @@ CRITICAL SYNTHESIS & STRICT GROUNDING RULES:
       });
     } catch (err) {
       console.error('onboarding/synthesize error:', err);
-      return res.status(500).json({
-        error: 'Could not synthesize creator profile. Please try again.',
-      });
+      return res.status(500).json(
+        localizeServerError(
+          'ONBOARDING_SYNTHESIZE_FAILED',
+          uiLang,
+          'Could not synthesize creator profile. Please try again.'
+        )
+      );
     }
   });
 

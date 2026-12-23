@@ -42,6 +42,8 @@ import {
   type ViralVideoInsights,
   type ViralVideoSubmission,
 } from '../utils/onboardingUtils';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getLocalizedFormatLabel } from '../i18n/nicheLabels';
 
 type WinnerStudioTab = 'instagram_scan' | 'video_url' | 'video_upload';
 
@@ -91,6 +93,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
   viralInsights,
   occupationsSkills = [],
 }) => {
+  const { language, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<WinnerStudioTab>('instagram_scan');
 
   // Tab 1: Auto-Scan IG Profile state
@@ -207,7 +210,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
     if (!normalized) {
       setScanError({
         code: 'invalid_handle',
-        message: 'Enter a public Instagram @handle or profile URL first.',
+        message: t('public.onboarding.winners.errors.enterIgHandle'),
       });
       return;
     }
@@ -246,7 +249,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
           message:
             data.message ||
             data.error ||
-            'No public Reels found on this profile yet — paste a link, upload a video, or add details manually.',
+            t('errors.ONBOARDING_NO_REELS'),
         });
         return;
       }
@@ -261,7 +264,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
         message:
           err instanceof Error
             ? err.message
-            : 'Instagram scan timed out — retry in a moment or paste a direct link / upload a file.',
+            : t('errors.ONBOARDING_IG_TIMEOUT'),
       });
     } finally {
       setIsScanningIg(false);
@@ -283,7 +286,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
 
   const handleAnalyzeSelectedReels = async () => {
     if (selectedShortcodes.length === 0) {
-      setBatchError('Select 1 to 4 top Reels above to analyze.');
+      setBatchError(t('public.onboarding.winners.errors.selectReels'));
       return;
     }
     const chosenReels = scannedReels
@@ -295,12 +298,12 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
     setIsAnalyzingBatch(true);
     let step = 1;
     setBatchProgressLabel(
-      `Extracting transcripts & hooks (1/${chosenReels.length})...`
+      t('public.onboarding.winners.extractingProgress', { step: 1, total: chosenReels.length })
     );
     const progressTimer = window.setInterval(() => {
       step = Math.min(chosenReels.length, step + 1);
       setBatchProgressLabel(
-        `Extracting transcripts & hooks (${step}/${chosenReels.length})...`
+        t('public.onboarding.winners.extractingProgress', { step, total: chosenReels.length })
       );
     }, 2400);
 
@@ -325,13 +328,13 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
         error?: string;
       };
       if (!res.ok || !data.ok || !Array.isArray(data.winners) || data.winners.length === 0) {
-        throw new Error(data.error || 'Could not analyze the selected Reels right now.');
+        throw new Error(data.error || t('errors.ONBOARDING_WINNER_ANALYZE_FAILED'));
       }
       mergeIncomingWinners(data.winners, data.viralVideoInsights);
       setSelectedShortcodes([]);
     } catch (err) {
       setBatchError(
-        err instanceof Error ? err.message : 'Unable to analyze selected Reels right now.'
+        err instanceof Error ? err.message : t('errors.ONBOARDING_WINNER_ANALYZE_FAILED')
       );
     } finally {
       window.clearInterval(progressTimer);
@@ -344,20 +347,19 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
   const handleAnalyzeVideoLink = async () => {
     const trimmed = linkUrl.trim();
     if (!trimmed) {
-      setLinkError({ message: 'Paste an Instagram Reel, TikTok, or YouTube Shorts link first.' });
+      setLinkError({ message: t('public.onboarding.winners.errors.pasteLink') });
       return;
     }
     const platform = detectVideoPlatformFromUrl(trimmed);
     if (platform === 'other') {
       setLinkError({
-        message:
-          'Only public Instagram Reels/Posts, TikTok, or YouTube Shorts/Videos links are supported here.',
+        message: t('public.onboarding.winners.errors.unsupportedPlatform'),
       });
       return;
     }
     if (winners.length >= MAX_SAVED_WINNERS) {
       setLinkError({
-        message: 'You already saved 4 winners. Remove one below to analyze another link.',
+        message: t('public.onboarding.winners.errors.maxWinnersLink'),
       });
       return;
     }
@@ -389,9 +391,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
       if (!res.ok || !data.ok || !Array.isArray(data.winners) || data.winners.length === 0) {
         setLinkError({
           code: data.code,
-          message:
-            data.error ||
-            'Could not extract frames or a transcript from this link. Switch to Upload Video or add details manually.',
+          message: data.error || t('public.onboarding.winners.errors.linkExtractFailed'),
         });
         return;
       }
@@ -403,7 +403,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
         message:
           err instanceof Error
             ? err.message
-            : 'Link analysis failed. Try uploading the video file directly.',
+            : t('public.onboarding.winners.errors.linkFailed'),
       });
     } finally {
       setIsAnalyzingLink(false);
@@ -423,18 +423,18 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
       ['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type.toLowerCase());
     if (!validExt && !validMime) {
       setSelectedFile(null);
-      setUploadError('Unsupported format. Please choose an .mp4, .mov, or .webm video file.');
+      setUploadError(t('public.onboarding.winners.errors.unsupportedFile'));
       return;
     }
     if (file.size <= 0) {
       setSelectedFile(null);
-      setUploadError('Selected video file appears to be empty.');
+      setUploadError(t('public.onboarding.winners.errors.emptyFile'));
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       setSelectedFile(null);
       setUploadError(
-        `File is ${formatFileSizeMb(file.size)} — maximum upload size is 100 MB. Trim or compress the clip and retry.`
+        t('public.onboarding.winners.errors.fileTooLarge', { size: formatFileSizeMb(file.size) })
       );
       return;
     }
@@ -443,18 +443,18 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
 
   const handleAnalyzeUpload = async () => {
     if (!selectedFile) {
-      setUploadError('Choose an .mp4, .mov, or .webm video file first.');
+      setUploadError(t('public.onboarding.winners.errors.chooseFileFirst'));
       return;
     }
     if (winners.length >= MAX_SAVED_WINNERS) {
-      setUploadError('You already saved 4 winners. Remove one below to upload another clip.');
+      setUploadError(t('public.onboarding.winners.errors.maxWinnersUpload'));
       return;
     }
 
     setUploadError('');
     setIsUploadingVideo(true);
     setUploadProgressPct(6);
-    setUploadStageLabel('Uploading video securely...');
+    setUploadStageLabel(t('public.onboarding.winners.uploadingSecurely'));
 
     try {
       const formData = new FormData();
@@ -475,6 +475,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/onboarding/analyze-winner', true);
         xhr.withCredentials = true;
+        xhr.setRequestHeader('X-UI-Language', language);
         if (token) {
           xhr.setRequestHeader('Authorization', `Bearer ${token}`);
         }
@@ -483,13 +484,13 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             const pct = Math.min(58, Math.max(8, Math.round((ev.loaded / ev.total) * 58)));
             setUploadProgressPct(pct);
             if (pct >= 55) {
-              setUploadStageLabel('Indexing frames, pacing & spoken hook...');
+              setUploadStageLabel(t('public.onboarding.winners.indexingFrames'));
             }
           }
         };
         xhr.upload.onload = () => {
           setUploadProgressPct(64);
-          setUploadStageLabel('Extracting frames, beats & repeatable formula...');
+          setUploadStageLabel(t('public.onboarding.winners.extractingFormula'));
         };
         xhr.onload = () => {
           let parsed: Record<string, unknown> = {};
@@ -511,18 +512,18 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
               new Error(
                 typeof parsed.error === 'string' && parsed.error
                   ? parsed.error
-                  : `Upload analysis failed (${xhr.status}).`
+                  : t('public.onboarding.winners.errors.uploadFailed')
               )
             );
           }
         };
-        xhr.onerror = () => reject(new Error('Network error while uploading video.'));
-        xhr.onabort = () => reject(new Error('Video upload was cancelled.'));
+        xhr.onerror = () => reject(new Error(t('errors.NETWORK_ERROR')));
+        xhr.onabort = () => reject(new Error(t('public.onboarding.winners.errors.uploadFailed')));
         xhr.send(formData);
       });
 
       if (!data.ok || !Array.isArray(data.winners) || data.winners.length === 0) {
-        throw new Error(data.error || 'Could not extract winner insights from this video.');
+        throw new Error(data.error || t('public.onboarding.winners.errors.uploadFailed'));
       }
 
       mergeIncomingWinners(data.winners, data.viralVideoInsights);
@@ -533,7 +534,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
       setUploadError(
         err instanceof Error
           ? err.message
-          : 'Could not analyze uploaded video. Try a smaller H.264 MP4 or add details manually.'
+          : t('public.onboarding.winners.errors.uploadFailed')
       );
     } finally {
       setIsUploadingVideo(false);
@@ -548,11 +549,11 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
     const cleanNotes = manualNotes.trim().slice(0, 1500);
     const cleanUrl = normalizeExternalUrl(manualUrl);
     if (!cleanTitle && !cleanNotes && !cleanUrl) {
-      setManualError('Add at least a video title, link, or notes on why it worked.');
+      setManualError(t('public.onboarding.winners.errors.manualRequired'));
       return;
     }
     if (winners.length >= MAX_SAVED_WINNERS) {
-      setManualError('You already saved 4 winners. Remove one below first.');
+      setManualError(t('public.onboarding.winners.errors.maxWinnersManual'));
       return;
     }
 
@@ -617,7 +618,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
 
   const handleSynthesizeManualWithAi = async () => {
     if (winners.length === 0) {
-      setManualError('Add at least one winner first.');
+      setManualError(t('public.onboarding.winners.errors.addOneWinnerFirst'));
       return;
     }
     setManualError('');
@@ -644,12 +645,14 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
         error?: string;
       };
       if (!res.ok || !data.viralVideoInsights) {
-        throw new Error(data.error || 'Could not synthesize viral patterns right now.');
+        throw new Error(data.error || t('public.onboarding.winners.errors.synthesizePatternsFailed'));
       }
       onChangeWinners(winners, data.viralVideoInsights);
     } catch (err) {
       setManualError(
-        err instanceof Error ? err.message : 'Unable to extract patterns right now.'
+        err instanceof Error
+          ? err.message
+          : t('public.onboarding.winners.errors.synthesizePatternsFailed')
       );
     } finally {
       setIsAnalyzingManual(false);
@@ -659,14 +662,14 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
   return (
     <div
       data-testid="onboarding-winner-studio"
-      className="bg-[#0D1418] border border-white/[0.08] rounded-xl p-4 sm:p-5 space-y-5"
+      className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 sm:p-5 space-y-5"
     >
       {/* 3-Tab Segmented Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
           role="tablist"
-          aria-label="Winner import methods"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-[#080D11] border border-white/[0.08] p-1"
+          aria-label={t('public.onboarding.winners.methodsAria')}
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-[#08090a] border border-white/[0.09] p-1"
         >
           <button
             type="button"
@@ -674,14 +677,14 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             aria-selected={activeTab === 'instagram_scan'}
             data-testid="winner-tab-instagram"
             onClick={() => setActiveTab('instagram_scan')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
               activeTab === 'instagram_scan'
                 ? 'bg-[#38bdf8]/15 border border-[#38bdf8]/60 text-[#7dd3fc]'
-                : 'border border-transparent text-[#95AAB7] hover:text-white hover:bg-white/[0.04]'
+                : 'border border-transparent text-[#8a8f98] hover:text-white hover:bg-white/[0.04]'
             }`}
           >
             <Instagram className="w-3.5 h-3.5 shrink-0" />
-            Auto-Scan IG Profile
+            {t('public.onboarding.winners.tabInstagram')}
           </button>
 
           <button
@@ -690,14 +693,14 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             aria-selected={activeTab === 'video_url'}
             data-testid="winner-tab-link"
             onClick={() => setActiveTab('video_url')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
               activeTab === 'video_url'
                 ? 'bg-[#38bdf8]/15 border border-[#38bdf8]/60 text-[#7dd3fc]'
-                : 'border border-transparent text-[#95AAB7] hover:text-white hover:bg-white/[0.04]'
+                : 'border border-transparent text-[#8a8f98] hover:text-white hover:bg-white/[0.04]'
             }`}
           >
             <Link2 className="w-3.5 h-3.5 shrink-0" />
-            Paste Video Link
+            {t('public.onboarding.winners.tabLink')}
           </button>
 
           <button
@@ -706,23 +709,26 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             aria-selected={activeTab === 'video_upload'}
             data-testid="winner-tab-upload"
             onClick={() => setActiveTab('video_upload')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
               activeTab === 'video_upload'
                 ? 'bg-[#38bdf8]/15 border border-[#38bdf8]/60 text-[#7dd3fc]'
-                : 'border border-transparent text-[#95AAB7] hover:text-white hover:bg-white/[0.04]'
+                : 'border border-transparent text-[#8a8f98] hover:text-white hover:bg-white/[0.04]'
             }`}
           >
             <Upload className="w-3.5 h-3.5 shrink-0" />
-            Upload Video
+            {t('public.onboarding.winners.tabUpload')}
           </button>
         </div>
 
         <span
           data-testid="winners-saved-counter"
-          className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#9EB2BE] bg-[#080D11] border border-white/[0.08] rounded-lg px-2.5 py-1 self-start sm:self-auto whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#d0d6e0] bg-[#08090a] border border-white/[0.09] rounded-lg px-2.5 py-1 self-start sm:self-auto whitespace-nowrap"
         >
           <Flame className="w-3.5 h-3.5 text-[#38bdf8]" />
-          {winners.length} / {MAX_SAVED_WINNERS} Winners Saved
+          {t('public.onboarding.winners.savedCounter', {
+            count: winners.length,
+            max: MAX_SAVED_WINNERS,
+          })}
         </span>
       </div>
 
@@ -731,7 +737,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
         <div className="space-y-4" data-testid="winner-panel-instagram">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1 min-w-0">
-              <Instagram className="w-4 h-4 text-[#7D919E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Instagram className="w-4 h-4 text-[#8a8f98] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 data-testid="winner-ig-handle-input"
@@ -751,8 +757,8 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                     void handleScanInstagram();
                   }
                 }}
-                placeholder="@yourhandle or instagram.com/yourhandle"
-                className="w-full bg-[#080D11] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg pl-9 pr-3 py-2.5 text-xs sm:text-sm text-white placeholder-[#556975] outline-none"
+                placeholder={t('public.onboarding.winners.igPlaceholder')}
+                className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg pl-9 pr-3 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
               />
             </div>
 
@@ -761,17 +767,17 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
               data-testid="winner-scan-ig-btn"
               disabled={isScanningIg}
               onClick={() => void handleScanInstagram()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-55"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-55"
             >
               {isScanningIg ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Scanning Reels...
+                  {t('public.onboarding.winners.scanningReels')}
                 </>
               ) : (
                 <>
                   <Search className="w-3.5 h-3.5" />
-                  Scan Top Reels
+                  {t('public.onboarding.winners.scanTopReels')}
                 </>
               )}
             </button>
@@ -781,7 +787,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             <div
               role="alert"
               data-testid="winner-ig-scan-alert"
-              className="rounded-xl bg-[#13181F] border border-sky-400/30 p-3.5 space-y-2.5"
+              className="rounded-xl bg-[#191a1f] border border-sky-400/30 p-3.5 space-y-2.5"
             >
               <div className="flex items-start gap-2.5 text-xs text-sky-200 leading-relaxed">
                 <AlertCircle className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
@@ -791,23 +797,23 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('video_url')}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.1] text-[#E6EEF2] border border-white/[0.08] cursor-pointer"
+                  className="min-h-[36px] text-[11px] font-medium px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.1] text-[#f7f8f8] border border-white/[0.09] cursor-pointer"
                 >
-                  Switch to Paste Video Link
+                  {t('public.onboarding.winners.switchToLink')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('video_upload')}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.1] text-[#E6EEF2] border border-white/[0.08] cursor-pointer"
+                  className="min-h-[36px] text-[11px] font-medium px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.1] text-[#f7f8f8] border border-white/[0.09] cursor-pointer"
                 >
-                  Switch to Upload Video
+                  {t('public.onboarding.winners.switchToUpload')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setManualOpen(true)}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-md text-[#9EB2BE] hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="min-h-[36px] text-[11px] font-medium px-2.5 py-1 rounded-md text-[#d0d6e0] hover:text-white underline underline-offset-2 cursor-pointer"
                 >
-                  Add Manually
+                  {t('public.onboarding.winners.addManually')}
                 </button>
               </div>
             </div>
@@ -816,20 +822,27 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
           {scannedReels.length > 0 && (
             <div className="space-y-3 pt-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs text-[#9EB2BE] flex flex-wrap items-center gap-2">
+                <div className="text-xs text-[#d0d6e0] flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-white">{scannedHandle}</span>
-                  <span>· Top {scannedReels.length} Reels ranked by outlier lift</span>
+                  <span>
+                    {t('public.onboarding.winners.topRanked', { count: scannedReels.length })}
+                  </span>
                   {creatorMedianViews > 0 && (
-                    <span className="text-[11px] text-[#7D919E] font-mono">
-                      (Median: {formatCompactCount(creatorMedianViews)} views)
+                    <span className="text-[11px] text-[#8a8f98] font-mono">
+                      {t('public.onboarding.winners.medianViews', {
+                        views: formatCompactCount(creatorMedianViews),
+                      })}
                     </span>
                   )}
                 </div>
                 <span
                   data-testid="winner-selected-count"
-                  className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-[#080D11] border border-white/[0.08] text-[#7dd3fc]"
+                  className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-[#08090a] border border-white/[0.09] text-[#7dd3fc]"
                 >
-                  Selected: {selectedShortcodes.length}/{MAX_SAVED_WINNERS}
+                  {t('public.onboarding.winners.selectedCounter', {
+                    count: selectedShortcodes.length,
+                    max: MAX_SAVED_WINNERS,
+                  })}
                 </span>
               </div>
 
@@ -846,15 +859,20 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                       onClick={() => toggleSelectReel(reel.shortcode)}
                       className={`group text-left rounded-xl overflow-hidden border transition-all flex flex-col cursor-pointer ${
                         isSelected
-                          ? 'bg-[#161F25] border-[#38bdf8] ring-1 ring-[#38bdf8]/40'
-                          : 'bg-[#090E13] border-white/[0.08] hover:border-white/[0.2]'
+                          ? 'bg-[#191a1f] border-[#38bdf8] ring-1 ring-[#38bdf8]/40'
+                          : 'bg-[#08090a] border-white/[0.09] hover:border-white/[0.2]'
                       }`}
                     >
-                      <div className="relative aspect-[9/16] w-full bg-[#05080C] overflow-hidden">
+                      <div className="relative aspect-[9/16] w-full bg-[#08090a] overflow-hidden">
                         {showThumb ? (
                           <img
                             src={reel.thumbnailUrl!}
-                            alt={reel.captionExcerpt || `Reel ${reel.shortcode}`}
+                            alt={
+                              reel.captionExcerpt ||
+                              t('public.onboarding.winners.reelCaptionFallback', {
+                                code: reel.shortcode,
+                              })
+                            }
                             loading="lazy"
                             onError={() =>
                               setBrokenThumbs((prev) => ({ ...prev, [reel.shortcode]: true }))
@@ -862,7 +880,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[#3B4E5A]">
+                          <div className="w-full h-full flex items-center justify-center text-[#8a8f98]">
                             <Film className="w-7 h-7" />
                           </div>
                         )}
@@ -872,7 +890,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                         <div
                           className={`absolute top-2 left-2 w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
                             isSelected
-                              ? 'bg-[#38bdf8] border-[#38bdf8] text-[#080C0F]'
+                              ? 'bg-[#38bdf8] border-[#38bdf8] text-[#08090a]'
                               : 'bg-black/60 border-white/30 text-transparent group-hover:border-white/60'
                           }`}
                         >
@@ -881,8 +899,10 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
 
                         {/* Outlier score badge */}
                         {reel.outlierScore !== null && (
-                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#38bdf8]/90 text-[#080C0F] text-[10px] font-bold tabular-nums">
-                            {reel.outlierScore}x Outlier
+                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#38bdf8]/90 text-[#08090a] text-[10px] font-bold tabular-nums">
+                            {t('public.onboarding.winners.outlierBadge', {
+                              score: reel.outlierScore,
+                            })}
                           </span>
                         )}
 
@@ -890,10 +910,12 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                         <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-1 text-[10px] font-mono text-white">
                           <span className="inline-flex items-center gap-1 bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded tabular-nums">
                             <Play className="w-2.5 h-2.5 text-[#38bdf8]" />
-                            {reel.views !== null ? formatCompactCount(reel.views) : 'Reel'}
+                            {reel.views !== null
+                              ? formatCompactCount(reel.views)
+                              : t('public.onboarding.winners.reelFallback')}
                           </span>
                           {reel.durationSec !== null && (
-                            <span className="bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded text-[#C5D4DD] tabular-nums">
+                            <span className="bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded text-[#d0d6e0] tabular-nums">
                               {formatDurationSeconds(reel.durationSec)}
                             </span>
                           )}
@@ -901,13 +923,16 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                       </div>
 
                       <div className="p-2.5 space-y-1 flex-1 flex flex-col justify-between">
-                        <p className="text-[11px] text-[#C5D4DD] line-clamp-2 leading-snug">
-                          {reel.captionExcerpt || `Instagram Reel (${reel.shortcode})`}
+                        <p className="text-[11px] text-[#d0d6e0] line-clamp-2 leading-snug">
+                          {reel.captionExcerpt ||
+                            t('public.onboarding.winners.reelCaptionFallback', {
+                              code: reel.shortcode,
+                            })}
                         </p>
                         {alreadySaved && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#2DD4BF]">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#22c55e]">
                             <CheckCircle2 className="w-3 h-3" />
-                            Saved
+                            {t('public.onboarding.winners.savedBadge')}
                           </span>
                         )}
                       </div>
@@ -917,25 +942,27 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-[11px] text-[#7D919E]">
-                  Pick 1–4 top Reels to extract their hook mechanics, pacing, and repeatable formula.
+                <p className="text-[11px] text-[#8a8f98]">
+                  {t('public.onboarding.winners.pickHint')}
                 </p>
                 <button
                   type="button"
                   data-testid="winner-analyze-selected-btn"
                   disabled={selectedShortcodes.length === 0 || isAnalyzingBatch}
                   onClick={() => void handleAnalyzeSelectedReels()}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {isAnalyzingBatch ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      {batchProgressLabel || 'Analyzing selected Reels...'}
+                      {batchProgressLabel || t('public.onboarding.winners.analyzingSelected')}
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-3.5 h-3.5" />
-                      Analyze Selected ({selectedShortcodes.length})
+                      {t('public.onboarding.winners.analyzeSelectedBtn', {
+                        count: selectedShortcodes.length,
+                      })}
                     </>
                   )}
                 </button>
@@ -958,22 +985,22 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="winner-link-url"
-                className="text-xs font-medium text-[#C5D4DD]"
+                className="text-xs font-medium text-[#d0d6e0]"
               >
-                Public Instagram Reel, TikTok, or YouTube Shorts link
+                {t('public.onboarding.winners.linkLabel')}
               </label>
               {linkUrl.trim() && (
                 <span
                   data-testid="winner-link-platform-badge"
                   className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border whitespace-nowrap ${
                     detectedLinkPlatform !== 'other'
-                      ? 'bg-[#2DD4BF]/12 border-[#2DD4BF]/40 text-[#9EEAF2]'
+                      ? 'bg-[#22c55e]/12 border-[#22c55e]/40 text-[#bbf7d0]'
                       : 'bg-rose-500/10 border-rose-400/30 text-rose-300'
                   }`}
                 >
                   {detectedLinkPlatform !== 'other'
                     ? getPlatformDisplayLabel(detectedLinkPlatform)
-                    : 'Unsupported Link'}
+                    : t('public.onboarding.winners.unsupportedLink')}
                 </span>
               )}
             </div>
@@ -986,48 +1013,48 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                 setLinkUrl(e.target.value);
                 if (linkError) setLinkError(null);
               }}
-              placeholder="https://www.instagram.com/reel/... or youtube.com/shorts/... or tiktok.com/..."
-              className="w-full bg-[#080D11] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-[#556975] outline-none"
+              placeholder={t('public.onboarding.winners.linkPlaceholder')}
+              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#8a8f98]/60 outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="winner-link-note"
-              className="block text-xs font-medium text-[#C5D4DD]"
+              className="block text-xs font-medium text-[#d0d6e0]"
             >
-              Why do you think this hit? (optional)
+              {t('public.onboarding.winners.linkNoteLabel')}
             </label>
             <input
               id="winner-link-note"
               type="text"
               value={linkNote}
               onChange={(e) => setLinkNote(e.target.value)}
-              placeholder="e.g. Strong first-line curiosity gap, viewers saved the 3-step checklist..."
-              className="w-full bg-[#080D11] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+              placeholder={t('public.onboarding.winners.linkNotePlaceholder')}
+              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
             />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-[#7D919E]">
-              If a platform blocks stream extraction, we never guess — you can upload the clip directly.
+            <p className="text-[11px] text-[#8a8f98]">
+              {t('public.onboarding.winners.linkStreamNote')}
             </p>
             <button
               type="button"
               data-testid="winner-analyze-link-btn"
               disabled={isAnalyzingLink || !linkUrl.trim() || remainingSlots === 0}
               onClick={() => void handleAnalyzeVideoLink()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {isAnalyzingLink ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Extracting &amp; Analyzing...
+                  {t('public.onboarding.winners.extractingAnalyzing')}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  Analyze Link
+                  {t('public.onboarding.winners.analyzeLinkBtn')}
                 </>
               )}
             </button>
@@ -1037,7 +1064,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             <div
               role="alert"
               data-testid="winner-link-error"
-              className="rounded-xl bg-[#13181F] border border-sky-400/30 p-3.5 space-y-2"
+              className="rounded-xl bg-[#191a1f] border border-sky-400/30 p-3.5 space-y-2"
             >
               <div className="flex items-start gap-2 text-xs text-sky-200 leading-relaxed">
                 <AlertCircle className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
@@ -1047,16 +1074,16 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('video_upload')}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.1] text-[#E6EEF2] border border-white/[0.08] cursor-pointer"
+                  className="min-h-[36px] text-[11px] font-medium px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.1] text-[#f7f8f8] border border-white/[0.09] cursor-pointer"
                 >
-                  Upload Video File Instead
+                  {t('public.onboarding.winners.uploadInstead')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setManualOpen(true)}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-md text-[#9EB2BE] hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="min-h-[36px] text-[11px] font-medium px-2.5 py-1 rounded-md text-[#d0d6e0] hover:text-white underline underline-offset-2 cursor-pointer"
                 >
-                  Add Details Manually
+                  {t('public.onboarding.winners.addDetailsManually')}
                 </button>
               </div>
             </div>
@@ -1078,7 +1105,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
           <div
             role="button"
             tabIndex={0}
-            aria-label="Choose or drop a video file to upload"
+            aria-label={t('public.onboarding.winners.dropzoneAria')}
             data-testid="winner-upload-dropzone"
             onClick={() => !isUploadingVideo && fileInputRef.current?.click()}
             onKeyDown={(e) => {
@@ -1102,27 +1129,29 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
             className={`rounded-xl border border-dashed p-5 text-center transition-colors cursor-pointer ${
               isDraggingFile
                 ? 'bg-[#38bdf8]/10 border-[#38bdf8]'
-                : 'bg-[#080D11] border-white/[0.14] hover:border-[#38bdf8]/50'
+                : 'bg-[#08090a] border-white/[0.14] hover:border-[#38bdf8]/50'
             }`}
           >
             <div className="flex flex-col items-center gap-2">
-              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#38bdf8]">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.09] flex items-center justify-center text-[#38bdf8]">
                 <Video className="w-5 h-5" />
               </div>
               {selectedFile ? (
                 <div className="space-y-0.5">
                   <p className="text-xs font-semibold text-white break-all">{selectedFile.name}</p>
-                  <p className="text-[11px] text-[#2DD4BF] font-mono">
-                    {formatFileSizeMb(selectedFile.size)} · Ready to analyze
+                  <p className="text-[11px] text-[#22c55e] font-mono">
+                    {t('public.onboarding.winners.readyToAnalyze', {
+                      size: formatFileSizeMb(selectedFile.size),
+                    })}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-[#E6EEF2]">
-                    Drop your top-performing clip here or click to browse
+                  <p className="text-xs font-medium text-[#f7f8f8]">
+                    {t('public.onboarding.winners.dropPrompt')}
                   </p>
-                  <p className="text-[11px] text-[#7D919E]">
-                    Supports .mp4, .mov, .webm up to 100 MB · Temporary file deleted immediately after analysis
+                  <p className="text-[11px] text-[#8a8f98]">
+                    {t('public.onboarding.winners.dropSub')}
                   </p>
                 </div>
               )}
@@ -1132,26 +1161,26 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
           <div className="space-y-1.5">
             <label
               htmlFor="winner-upload-note"
-              className="block text-xs font-medium text-[#C5D4DD]"
+              className="block text-xs font-medium text-[#d0d6e0]"
             >
-              Optional context (views, saves, or why it stood out)
+              {t('public.onboarding.winners.uploadNoteLabel')}
             </label>
             <input
               id="winner-upload-note"
               type="text"
               value={uploadNote}
               onChange={(e) => setUploadNote(e.target.value)}
-              placeholder="e.g. 240K views on IG Reels · 9.4K saves"
-              className="w-full bg-[#080D11] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-xs text-white placeholder-[#556975] outline-none"
+              placeholder={t('public.onboarding.winners.uploadNotePlaceholder')}
+              className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3.5 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
             />
           </div>
 
           {isUploadingVideo && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-[#C5D4DD]">
+              <div className="flex items-center justify-between text-[11px] text-[#d0d6e0]">
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="w-3.5 h-3.5 text-[#38bdf8] animate-spin" />
-                  {uploadStageLabel || 'Analyzing uploaded video...'}
+                  {uploadStageLabel || t('public.onboarding.winners.analyzingUpload')}
                 </span>
                 <span className="font-mono text-[#38bdf8] tabular-nums">{uploadProgressPct}%</span>
               </div>
@@ -1170,17 +1199,17 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
               data-testid="winner-analyze-upload-btn"
               disabled={!selectedFile || isUploadingVideo || remainingSlots === 0}
               onClick={() => void handleAnalyzeUpload()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#080C0F] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {isUploadingVideo ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Analyzing Upload...
+                  {t('public.onboarding.winners.analyzingUploadBtn')}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  Analyze Upload
+                  {t('public.onboarding.winners.analyzeUploadBtn')}
                 </>
               )}
             </button>
@@ -1195,84 +1224,86 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
       )}
 
       {/* COLLAPSIBLE MANUAL FALLBACK */}
-      <div className="pt-3 border-t border-white/[0.08]">
+      <div className="pt-3 border-t border-white/[0.09]">
         <button
           type="button"
           data-testid="winner-manual-toggle"
           aria-expanded={manualOpen}
           onClick={() => setManualOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9EB2BE] hover:text-white transition-colors cursor-pointer"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#d0d6e0] hover:text-white transition-colors cursor-pointer"
         >
           {manualOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          Or add details manually
+          {t('public.onboarding.winners.manualToggle')}
         </button>
 
         {manualOpen && (
-          <div className="mt-3.5 rounded-xl bg-[#080D11] border border-white/[0.08] p-4 space-y-3.5">
+          <div className="mt-3.5 rounded-xl bg-[#08090a] border border-white/[0.09] p-4 space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                  Video title or core hook
+                <label className="block text-[11px] font-medium text-[#d0d6e0]">
+                  {t('public.onboarding.winners.manualTitleLabel')}
                 </label>
                 <input
                   type="text"
                   data-testid="viral-title-input"
                   value={manualTitle}
                   onChange={(e) => setManualTitle(e.target.value)}
-                  placeholder='e.g. "The 1 small shift that changed my results in week 2"'
-                  className="w-full bg-[#0D1418] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                  placeholder={t('public.onboarding.winners.manualTitlePlaceholder')}
+                  className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                  Link (optional — IG, TikTok, YouTube)
+                <label className="block text-[11px] font-medium text-[#d0d6e0]">
+                  {t('public.onboarding.winners.manualUrlLabel')}
                 </label>
                 <input
                   type="text"
                   value={manualUrl}
                   onChange={(e) => setManualUrl(e.target.value)}
-                  placeholder="https://instagram.com/reel/..."
-                  className="w-full bg-[#0D1418] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                  placeholder={t('public.onboarding.winners.manualUrlPlaceholder')}
+                  className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                  Verified views / engagement (optional)
+                <label className="block text-[11px] font-medium text-[#d0d6e0]">
+                  {t('public.onboarding.winners.manualViewsLabel')}
                 </label>
                 <input
                   type="text"
                   value={manualViews}
                   onChange={(e) => setManualViews(e.target.value)}
-                  placeholder="e.g. 180K views · 6.2K saves"
-                  className="w-full bg-[#0D1418] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
+                  placeholder={t('public.onboarding.winners.manualViewsPlaceholder')}
+                  className="min-h-[44px] w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-[11px] font-medium text-[#C5D4DD]">Format</label>
+                <label className="block text-[11px] font-medium text-[#d0d6e0]">
+                  {t('public.onboarding.winners.manualFormatLabel')}
+                </label>
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Format"
+                  ariaLabel={t('public.onboarding.winners.manualFormatLabel')}
                   value={manualFormat}
                   onChange={setManualFormat}
                   options={MANUAL_FORMAT_OPTIONS.map((opt) => ({
                     value: opt.value,
-                    label: opt.label,
+                    label: getLocalizedFormatLabel(opt.value, t, opt.label),
                   }))}
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                Script, transcript, or notes on why it worked
+              <label className="block text-[11px] font-medium text-[#d0d6e0]">
+                {t('public.onboarding.winners.manualNotesLabel')}
               </label>
               <textarea
                 rows={3}
                 data-testid="viral-notes-input"
                 value={manualNotes}
                 onChange={(e) => setManualNotes(e.target.value)}
-                placeholder="Paste opening lines, script notes, or why viewers saved/commented..."
-                className="w-full bg-[#0D1418] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
+                placeholder={t('public.onboarding.winners.manualNotesPlaceholder')}
+                className="w-full bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] rounded-lg px-3 py-2 text-base sm:text-xs text-white placeholder-[#8a8f98]/60 outline-none resize-none"
               />
             </div>
 
@@ -1282,10 +1313,13 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                 data-testid="viral-add-entry-btn"
                 disabled={winners.length >= MAX_SAVED_WINNERS}
                 onClick={handleAddManualWinner}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-white/[0.1] text-xs font-medium text-[#E6EEF2] disabled:opacity-40 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] text-xs font-medium text-[#f7f8f8] disabled:opacity-40 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Top Video ({winners.length}/{MAX_SAVED_WINNERS})
+                {t('public.onboarding.winners.addTopVideo', {
+                  count: winners.length,
+                  max: MAX_SAVED_WINNERS,
+                })}
               </button>
 
               {winners.length > 0 && (
@@ -1294,14 +1328,16 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                   data-testid="viral-analyze-ai-btn"
                   disabled={isAnalyzingManual}
                   onClick={() => void handleSynthesizeManualWithAi()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/50 text-xs font-semibold text-[#7dd3fc] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/50 text-xs font-semibold text-[#7dd3fc] disabled:opacity-50 cursor-pointer"
                 >
                   {isAnalyzingManual ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  {isAnalyzingManual ? 'Synthesizing...' : 'Extract Viral Patterns with AI'}
+                  {isAnalyzingManual
+                    ? t('public.onboarding.winners.synthesizing')
+                    : t('public.onboarding.winners.extractPatternsBtn')}
                 </button>
               )}
             </div>
@@ -1315,12 +1351,15 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
       {winners.length > 0 && (
         <div
           data-testid="analyzed-winners-tray"
-          className="space-y-3 pt-4 border-t border-white/[0.08]"
+          className="space-y-3 pt-4 border-t border-white/[0.09]"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-mono uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#22c55e] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Analyzed Winners ({winners.length} / {MAX_SAVED_WINNERS} Saved to Creator DNA)
+              {t('public.onboarding.winners.analyzedTrayTitle', {
+                count: winners.length,
+                max: MAX_SAVED_WINNERS,
+              })}
             </p>
           </div>
 
@@ -1331,7 +1370,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                 <div
                   key={winner.id}
                   data-testid={`saved-winner-card-${winner.id}`}
-                  className="rounded-xl bg-[#090F14] border border-white/[0.09] overflow-hidden"
+                  className="rounded-xl bg-[#08090a] border border-white/[0.09] overflow-hidden"
                 >
                   <div className="p-3.5 flex items-start gap-3">
                     {winner.thumbnailUrl && !brokenThumbs[winner.id] && (
@@ -1341,7 +1380,7 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                         onError={() =>
                           setBrokenThumbs((prev) => ({ ...prev, [winner.id]: true }))
                         }
-                        className="w-12 h-16 rounded-lg object-cover shrink-0 border border-white/[0.08] bg-black"
+                        className="w-12 h-16 rounded-lg object-cover shrink-0 border border-white/[0.09] bg-black"
                       />
                     )}
 
@@ -1359,8 +1398,12 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                                 [winner.id]: !prev[winner.id],
                               }))
                             }
-                            aria-label={isExpanded ? 'Collapse winner details' : 'Expand winner details'}
-                            className="p-1.5 rounded-md text-[#8DA2AF] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                            aria-label={
+                              isExpanded
+                                ? t('public.onboarding.winners.collapseWinnerAria')
+                                : t('public.onboarding.winners.expandWinnerAria')
+                            }
+                            className="p-1.5 rounded-md text-[#8a8f98] hover:text-white hover:bg-white/[0.06] cursor-pointer"
                           >
                             {isExpanded ? (
                               <ChevronUp className="w-3.5 h-3.5" />
@@ -1371,8 +1414,10 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveWinner(winner.id)}
-                            aria-label={`Remove ${winner.title}`}
-                            className="p-1.5 rounded-md text-[#7D919E] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            aria-label={t('public.onboarding.guided.removeItemAria', {
+                              item: winner.title,
+                            })}
+                            className="p-1.5 rounded-md text-[#8a8f98] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1380,31 +1425,39 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] text-[#D6E3EB] font-medium">
-                          {formatSubtypeLabel(winner.formatSubtype)}
+                        <span className="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.09] text-[#d0d6e0] font-medium">
+                          {getLocalizedFormatLabel(
+                            winner.formatSubtype,
+                            t,
+                            formatSubtypeLabel(winner.formatSubtype)
+                          )}
                         </span>
                         {winner.views !== null && (
                           <span className="px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/35 text-[#7dd3fc] font-mono tabular-nums">
-                            {formatCompactCount(winner.views)} views
+                            {t('public.onboarding.winners.viewsLabel', {
+                              views: formatCompactCount(winner.views),
+                            })}
                           </span>
                         )}
                         {winner.outlierScore !== null && (
                           <span className="px-2 py-0.5 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/50 text-[#7dd3fc] font-bold tabular-nums">
-                            {winner.outlierScore}x Outlier
+                            {t('public.onboarding.winners.outlierBadge', {
+                              score: winner.outlierScore,
+                            })}
                           </span>
                         )}
                         {winner.durationSec !== null && (
-                          <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[#9EB2BE] font-mono tabular-nums">
+                          <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[#d0d6e0] font-mono tabular-nums">
                             {formatDurationSeconds(winner.durationSec)}
                           </span>
                         )}
-                        <span className="px-2 py-0.5 rounded bg-[#2DD4BF]/10 border border-[#2DD4BF]/30 text-[#9EEAF2] font-mono">
+                        <span className="px-2 py-0.5 rounded bg-[#22c55e]/10 border border-[#22c55e]/30 text-[#bbf7d0] font-mono">
                           {formatAnalysisSourceLabel(winner.analysisSource)}
                         </span>
                       </div>
 
                       {!isExpanded && winner.whyItWorked && (
-                        <p className="text-[11px] text-[#95AAB7] line-clamp-2 leading-relaxed">
+                        <p className="text-[11px] text-[#8a8f98] line-clamp-2 leading-relaxed">
                           {winner.whyItWorked}
                         </p>
                       )}
@@ -1416,25 +1469,31 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                       {(winner.hookBreakdown.spokenLinePattern ||
                         winner.hookBreakdown.onScreenTextPattern ||
                         winner.hookBreakdown.visualInterrupt) && (
-                        <div className="rounded-lg bg-[#0D151C] border border-white/[0.07] p-3 space-y-1.5">
+                        <div className="rounded-lg bg-[#111215] border border-white/[0.09] p-3 space-y-1.5">
                           <p className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                            Hook Breakdown
+                            {t('public.onboarding.winners.hookBreakdown')}
                           </p>
                           {winner.hookBreakdown.spokenLinePattern && (
-                            <p className="text-[11px] text-[#E6EEF2] leading-relaxed">
-                              <span className="text-[#8DA2AF] font-medium">Spoken Pattern: </span>
+                            <p className="text-[11px] text-[#f7f8f8] leading-relaxed">
+                              <span className="text-[#8a8f98] font-medium">
+                                {t('public.onboarding.winners.spokenPattern')}{' '}
+                              </span>
                               {winner.hookBreakdown.spokenLinePattern}
                             </p>
                           )}
                           {winner.hookBreakdown.onScreenTextPattern && (
-                            <p className="text-[11px] text-[#E6EEF2] leading-relaxed">
-                              <span className="text-[#8DA2AF] font-medium">On-Screen Text: </span>
+                            <p className="text-[11px] text-[#f7f8f8] leading-relaxed">
+                              <span className="text-[#8a8f98] font-medium">
+                                {t('public.onboarding.winners.onScreenText')}{' '}
+                              </span>
                               {winner.hookBreakdown.onScreenTextPattern}
                             </p>
                           )}
                           {winner.hookBreakdown.visualInterrupt && (
-                            <p className="text-[11px] text-[#C5D4DD] leading-relaxed">
-                              <span className="text-[#8DA2AF] font-medium">Visual Interrupt: </span>
+                            <p className="text-[11px] text-[#d0d6e0] leading-relaxed">
+                              <span className="text-[#8a8f98] font-medium">
+                                {t('public.onboarding.winners.visualInterrupt')}{' '}
+                              </span>
                               {winner.hookBreakdown.visualInterrupt}
                             </p>
                           )}
@@ -1443,21 +1502,21 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {winner.whyItWorked && (
-                          <div className="rounded-lg bg-[#0D151C] border border-white/[0.07] p-3 space-y-1">
-                            <p className="text-[10px] font-mono uppercase tracking-wider text-[#2DD4BF]">
-                              Why It Worked
+                          <div className="rounded-lg bg-[#111215] border border-white/[0.09] p-3 space-y-1">
+                            <p className="text-[10px] font-mono uppercase tracking-wider text-[#22c55e]">
+                              {t('public.onboarding.winners.whyItWorked')}
                             </p>
-                            <p className="text-[11px] text-[#D6E3EB] leading-relaxed">
+                            <p className="text-[11px] text-[#d0d6e0] leading-relaxed">
                               {winner.whyItWorked}
                             </p>
                           </div>
                         )}
                         {winner.howItWorked && (
-                          <div className="rounded-lg bg-[#0D151C] border border-white/[0.07] p-3 space-y-1">
-                            <p className="text-[10px] font-mono uppercase tracking-wider text-[#9EB2BE]">
-                              How It Worked
+                          <div className="rounded-lg bg-[#111215] border border-white/[0.09] p-3 space-y-1">
+                            <p className="text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                              {t('public.onboarding.winners.howItWorked')}
                             </p>
-                            <p className="text-[11px] text-[#D6E3EB] leading-relaxed">
+                            <p className="text-[11px] text-[#d0d6e0] leading-relaxed">
                               {winner.howItWorked}
                             </p>
                           </div>
@@ -1465,11 +1524,11 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
                       </div>
 
                       {winner.repeatableFormula && (
-                        <div className="rounded-lg bg-[#141B22] border border-[#38bdf8]/25 p-3 space-y-1">
+                        <div className="rounded-lg bg-[#191a1f] border border-[#38bdf8]/25 p-3 space-y-1">
                           <p className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                            Repeatable Formula
+                            {t('public.onboarding.winners.repeatableFormula')}
                           </p>
-                          <p className="text-[11px] text-[#F2E6D8] leading-relaxed">
+                          <p className="text-[11px] text-[#f7f8f8] leading-relaxed">
                             {winner.repeatableFormula}
                           </p>
                         </div>
@@ -1477,22 +1536,24 @@ export const OnboardingWinnerStudio: React.FC<OnboardingWinnerStudioProps> = ({
 
                       {winner.beatsJson.length > 0 && (
                         <div className="space-y-1.5">
-                          <p className="text-[10px] font-mono uppercase tracking-wider text-[#7D919E]">
-                            Extracted Beats ({winner.beatsJson.length})
+                          <p className="text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                            {t('public.onboarding.winners.extractedBeats', {
+                              count: winner.beatsJson.length,
+                            })}
                           </p>
                           <div className="space-y-1">
                             {winner.beatsJson.slice(0, 6).map((b) => (
                               <div
                                 key={b.beat}
-                                className="flex items-start gap-2 text-[11px] bg-[#0B1117] border border-white/[0.05] rounded-md px-2.5 py-1.5"
+                                className="flex items-start gap-2 text-[11px] bg-[#111215] border border-white/[0.06] rounded-md px-2.5 py-1.5"
                               >
                                 <span className="font-mono text-[#38bdf8] shrink-0">
                                   {b.time}
                                 </span>
-                                <span className="font-semibold text-[#C5D4DD] shrink-0">
+                                <span className="font-semibold text-[#d0d6e0] shrink-0">
                                   {b.role}:
                                 </span>
-                                <span className="text-[#95AAB7] leading-snug">{b.mechanic}</span>
+                                <span className="text-[#8a8f98] leading-snug">{b.mechanic}</span>
                               </div>
                             ))}
                           </div>

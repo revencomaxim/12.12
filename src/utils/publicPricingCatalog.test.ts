@@ -152,7 +152,12 @@ test('public landing and auth copy contain zero USD prices, zero fake anchor pri
     'utf8'
   );
   assert.doesNotMatch(authModalSrc, /Continue as Guest/i);
-  assert.match(authModalSrc, /Start free with \$\{PUBLIC_FREE_STARTER_CREDITS\} credits/);
+  assert.match(authModalSrc, /public\.auth\.startFreeTitle[\s\S]{0,80}PUBLIC_FREE_STARTER_CREDITS/);
+  const enPublicSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src/i18n/locales/en/public.json'),
+    'utf8'
+  );
+  assert.match(enPublicSrc, /"startFreeTitle":\s*"Start free with \{\{credits\}\} credits"/);
   assert.match(authModalSrc, /\/terms/);
   assert.match(authModalSrc, /\/privacy/);
 });

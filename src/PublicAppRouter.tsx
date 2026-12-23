@@ -1,5 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { lazyWithRetry } from './utils/chunkLoadRecovery';
+import { useLanguage } from './i18n/LanguageContext';
+import { getActiveUiLanguage } from './i18n/activeUiLanguageStore';
 import {
   PUBLIC_GUEST_SESSION_HINT_KEY,
   readBrowserGuestSessionHint,
@@ -84,22 +86,26 @@ const PublicSurfaceFallback: React.FC = () => (
   <div className="min-h-[100dvh] bg-[#08090a]" aria-hidden="true" />
 );
 
-const StudioAppBootFallback: React.FC = () => (
-  <div className="min-h-[100dvh] bg-[#08090a] text-[#f7f8f8] flex flex-col items-center justify-center gap-4 px-6">
-    <div className="font-display text-3xl font-bold tracking-[0.03em]">
-      YouTu<span className="text-[#38bdf8]">Max</span>
+const StudioAppBootFallback: React.FC = () => {
+  const { t } = useLanguage();
+  return (
+    <div className="min-h-[100dvh] bg-[#08090a] text-[#f7f8f8] flex flex-col items-center justify-center gap-4 px-6">
+      <div className="font-display text-3xl font-bold tracking-[0.03em]">
+        YouTu<span className="text-[#38bdf8]">Max</span>
+      </div>
+      <div className="inline-flex items-center gap-2 font-mono text-xs text-[#8a8f98]">
+        <span
+          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#38bdf8] border-t-transparent"
+          aria-hidden="true"
+        />
+        <span>{t('public.router.openingStudio')}</span>
+      </div>
     </div>
-    <div className="inline-flex items-center gap-2 font-mono text-xs text-[#8a8f98]">
-      <span
-        className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#38bdf8] border-t-transparent"
-        aria-hidden="true"
-      />
-      <span>Opening studio workspace…</span>
-    </div>
-  </div>
-);
+  );
+};
 
 export const PublicAppRouter: React.FC = () => {
+  const { t, language } = useLanguage();
   const [route, setRoute] = useState<PublicEntryRoute>(() => computeCurrentBrowserRoute());
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -145,22 +151,21 @@ export const PublicAppRouter: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Update document title cleanly when viewing legal routes
+  // Update document title cleanly when viewing public/legal routes or switching language
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (route === 'impressum') {
-      document.title = 'Impressum — YouTuMax';
+      document.title = t('public.router.titles.impressum');
     } else if (route === 'privacy') {
-      document.title = 'Privacy Policy — YouTuMax';
+      document.title = t('public.router.titles.privacy');
     } else if (route === 'terms') {
-      document.title = 'Terms of Service — YouTuMax';
+      document.title = t('public.router.titles.terms');
     } else if (route === 'withdraw') {
-      document.title = 'Withdraw from Contract — YouTuMax';
+      document.title = t('public.router.titles.withdraw');
     } else if (route === 'landing') {
-      document.title =
-        'YouTuMax — Turn Any Viral Reel Into Your Next Shoot (Scripts, Shot Lists & Storyboards)';
+      document.title = t('public.router.titles.landing');
     }
-  }, [route]);
+  }, [route, language, t]);
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
@@ -186,11 +191,11 @@ export const PublicAppRouter: React.FC = () => {
           err.authUrl || auth.buildStandaloneGoogleSignInUrl(window.location.href, false)
         );
       }
-      setAuthError(err instanceof Error ? err.message : 'Unable to start Google Sign-In.');
+      setAuthError(err instanceof Error ? err.message : t('public.router.errors.googleStart'));
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [t]);
 
   const handleGoogleSignInRedirect = useCallback(async () => {
     setAuthError(null);
@@ -200,11 +205,11 @@ export const PublicAppRouter: React.FC = () => {
       const auth = await import('./lib/googleAuth');
       await auth.googleSignInWithRedirect({ requireDocsScope: false });
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to redirect to Google Sign-In.');
+      setAuthError(err instanceof Error ? err.message : t('public.router.errors.googleRedirect'));
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [t]);
 
   const handleEmailSignIn = useCallback(async (email: string, password: string) => {
     setAuthError(null);
@@ -216,13 +221,13 @@ export const PublicAppRouter: React.FC = () => {
         setRoute('app');
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not sign in.';
+      const message = err instanceof Error ? err.message : t('public.router.errors.signIn');
       setAuthError(message);
       throw err;
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [t]);
 
   const handleEmailRegister = useCallback(
     async (name: string, email: string, password: string): Promise<EmailRegisterOutcome> => {
@@ -238,14 +243,14 @@ export const PublicAppRouter: React.FC = () => {
           needsEmailConfirmation: outcome.needsEmailConfirmation,
         };
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Could not create your account.';
+        const message = err instanceof Error ? err.message : t('public.router.errors.register');
         setAuthError(message);
         throw err;
       } finally {
         setIsSigningIn(false);
       }
     },
-    []
+    [t]
   );
 
   const handleSendEmailOtp = useCallback(async (email: string) => {
@@ -255,13 +260,13 @@ export const PublicAppRouter: React.FC = () => {
       const { sendEmailOtpCode } = await import('./lib/googleAuth');
       await sendEmailOtpCode(email);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not send 6-digit code.';
+      const message = err instanceof Error ? err.message : t('public.router.errors.otpSend');
       setAuthError(message);
       throw err;
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [t]);
 
   const handleVerifyEmailOtp = useCallback(async (email: string, token: string) => {
     setAuthError(null);
@@ -273,13 +278,13 @@ export const PublicAppRouter: React.FC = () => {
         setRoute('app');
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not verify code.';
+      const message = err instanceof Error ? err.message : t('public.router.errors.otpVerify');
       setAuthError(message);
       throw err;
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [t]);
 
   const handleResetPassword = useCallback(async (email: string) => {
     setAuthError(null);
@@ -297,16 +302,22 @@ export const PublicAppRouter: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'fetch',
+          'X-UI-Language': getActiveUiLanguage(),
         },
         body: '{}',
       });
       const data = (await res.json()) as {
         ok?: boolean;
         expiresAtMs?: number;
+        code?: string;
         error?: string;
       };
       if (!res.ok || !data.ok || typeof data.expiresAtMs !== 'number') {
-        throw new Error(data.error || 'Could not start temporary guest session.');
+        const localized = data.code ? t(`errors.${data.code}`) : '';
+        throw new Error(
+          (localized && localized !== `errors.${data.code}` ? localized : data.error) ||
+            t('public.router.errors.guestStart')
+        );
       }
       try {
         window.sessionStorage.setItem(PUBLIC_GUEST_SESSION_HINT_KEY, '1');
@@ -316,12 +327,12 @@ export const PublicAppRouter: React.FC = () => {
       setRoute('app');
     } catch (err) {
       setAuthError(
-        err instanceof Error ? err.message : 'Unable to start 30-minute guest sandbox.'
+        err instanceof Error ? err.message : t('public.router.errors.guestSandbox')
       );
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [t]);
 
   if (route === 'impressum') {
     return (
