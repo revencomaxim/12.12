@@ -68,8 +68,6 @@ import {
 import { sanitizeIdeaNoteForStorage } from '../utils/notesUtils';
 import type { CreatorProfileCollection } from '../types/creatorPersonalization';
 import { hydrateProfileCollection } from '../utils/creatorProfiles';
-import type { VisualProjectState } from '../components/visual-studio/types';
-import { sanitizeVisualProjectForCloud } from '../components/visual-studio/visualStudioStorage';
 
 export interface WorkspaceCloudState {
   productionSettings: ProductionSettings;
@@ -304,50 +302,6 @@ export async function saveScriptToCloud(
 
 export async function deleteScriptFromCloud(_uid: string, scriptId: string): Promise<void> {
   await deleteRecord('scripts', toSafeDocId(scriptId, 'script'));
-}
-
-export async function saveVisualProjectToCloud(
-  projectId: string,
-  state: VisualProjectState
-): Promise<void> {
-  const safeId = toSafeDocId(projectId || state.linkedScriptId || state.projectId, 'visual');
-  const sanitized = sanitizeVisualProjectForCloud(state);
-  await upsertRecord('visualProjects', safeId, {
-    ...sanitized,
-    id: safeId,
-    updatedAt: sanitized.updatedAt || new Date().toISOString(),
-  } as unknown as Record<string, unknown>);
-}
-
-export async function loadVisualProjectFromCloud(
-  projectId: string
-): Promise<VisualProjectState | null> {
-  const safeId = toSafeDocId(projectId, 'visual');
-  try {
-    const res = await cloudSqlFetch<{ ok?: boolean; record?: Partial<VisualProjectState> | null }>(
-      `/api/studio-sync/records/visualProjects/${encodeURIComponent(safeId)}`,
-      { method: 'GET' }
-    );
-    const rec = res?.record;
-    if (rec && rec.version === 1 && Array.isArray(rec.slides) && rec.slides.length > 0) {
-      return {
-        version: 1,
-        projectId: String(rec.projectId || safeId),
-        ...(rec.linkedScriptId ? { linkedScriptId: String(rec.linkedScriptId) } : {}),
-        title: String(rec.title || 'Reel Shot List'),
-        aspectRatio: rec.aspectRatio === '4:5' ? '4:5' : '9:16',
-        slides: rec.slides,
-        activeSlideIndex: Math.max(
-          0,
-          Math.min(rec.slides.length - 1, Number(rec.activeSlideIndex) || 0)
-        ),
-        updatedAt: String(rec.updatedAt || new Date().toISOString()),
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 export async function saveStyleToCloud(_uid: string, style: StyleDNA): Promise<void> {

@@ -2,13 +2,10 @@ import React, { useState } from 'react';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import {
-  ArrowRight,
   AtSign,
   CalendarPlus,
   Camera,
   Check,
-  ChevronDown,
-  ChevronUp,
   ClipboardCopy,
   Clock,
   Edit3,
@@ -54,11 +51,6 @@ import {
 } from '../utils/copilotAgentUtils';
 import type { ScriptBlueprint, VideoAnalysisResult } from '../types/script';
 import { OutlierWinnerBanner } from './OutlierWinnerBanner';
-import {
-  buildMakeAnotherSeed,
-  computeInsightsHeroTakeaway,
-  type MakeAnotherSeedResult,
-} from '../utils/insightsAndStyleUx4';
 
 interface DailyInstagramPulsePanelProps {
   pulseState: InstagramDailyPulseState;
@@ -80,8 +72,6 @@ interface DailyInstagramPulsePanelProps {
   vaultScripts?: ScriptBlueprint[];
   savedAnalyses?: VideoAnalysisResult[];
   onDissectOutlierInsight?: (insight: PulseOutlierInsight) => void;
-  onMakeAnotherFromInsight?: (seed: MakeAnotherSeedResult) => void;
-  onExploreViralReels?: () => void;
 }
 
 function fmtNum(val: number): string {
@@ -116,12 +106,9 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
   vaultScripts = [],
   savedAnalyses = [],
   onDissectOutlierInsight,
-  onMakeAnotherFromInsight,
-  onExploreViralReels,
 }) => {
   const { t } = useLanguage();
   const [urlInput, setUrlInput] = useState(pulseState.instagramUrlOrHandle || '');
-  const [deepMetricsOpen, setDeepMetricsOpen] = useState(false);
   const [playingShortcode, setPlayingShortcode] = useState<string | null>(null);
   const [editingViewsShortcode, setEditingViewsShortcode] = useState<string | null>(null);
   const [viewsDraftInput, setViewsDraftInput] = useState<string>('');
@@ -756,119 +743,15 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
 
       {/* Empty / First Sync State */}
       {!snapshot && !isSyncing && (
-        <div
-          data-testid="insights-empty-preview"
-          className="rounded-xl border border-white/[0.09] bg-[#08090a] p-4 space-y-3.5"
-        >
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-[#f7f8f8]">{t('igPulseEmptyTitle')}</p>
-            <p className="text-xs text-[#8a8f98] leading-relaxed">{t('igPulseEmptyDesc')}</p>
-          </div>
-          <div
-            aria-hidden="true"
-            className="rounded-lg border border-white/[0.08] bg-[#111215] p-3 space-y-2 opacity-65 select-none pointer-events-none"
-          >
-            <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-              <span className="text-[#8a8f98] uppercase tracking-wider">Preview</span>
-              <span className="text-[#22c55e]">Style auto-updates ✓</span>
-            </div>
-            <div className="text-xs font-semibold text-[#f7f8f8]">
-              Your top format averages 2.8× your baseline views
-            </div>
-          </div>
-          {onExploreViralReels && (
-            <button
-              type="button"
-              data-testid="insights-empty-explore-btn"
-              onClick={onExploreViralReels}
-              className="w-full min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>Explore Viral Reels</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
+        <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#08090a] p-6 text-center space-y-2.5">
+          <p className="text-sm font-semibold text-[#f7f8f8]">{t('igPulseEmptyTitle')}</p>
+          <p className="text-xs text-[#8a8f98] max-w-lg mx-auto">{t('igPulseEmptyDesc')}</p>
         </div>
       )}
 
-      {/* Level 1 Hero Takeaway + Collapsible Level 2 Deep Metrics */}
-      {snapshot && (() => {
-        const heroTakeaway = computeInsightsHeroTakeaway(
-          displayedPosts.length > 0 ? displayedPosts : snapshot.recentPosts || []
-        );
-        const baselineByShortcode = new Map(
-          heroTakeaway.reelsWithBaseline.map((item) => [item.post.shortcode, item])
-        );
-        const handleMakeAnother = (
-          post: (typeof snapshot.recentPosts)[number],
-          multiplier: number | null
-        ) => {
-          const seed = buildMakeAnotherSeed(post, snapshot.username || parsedReelsHandle, multiplier);
-          if (onMakeAnotherFromInsight) {
-            onMakeAnotherFromInsight(seed);
-          } else if (outlierInsight && onDissectOutlierInsight) {
-            onDissectOutlierInsight(outlierInsight);
-          }
-        };
-        return (
+      {/* Live Metrics KPI Row (Observed Metrics) */}
+      {snapshot && (
         <>
-          <section
-            data-testid="insights-hero-takeaway"
-            aria-label="Top Insights takeaway"
-            className="rounded-xl border border-white/[0.1] bg-[#08090a] p-4 space-y-3"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#8a8f98]">
-                Hero Takeaway
-              </span>
-              {heroTakeaway.styleUpdatedCue && (
-                <span
-                  data-testid="insights-style-updated-cue"
-                  className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 text-[10.5px] font-medium text-[#22c55e]"
-                >
-                  {heroTakeaway.styleUpdatedCue}
-                </span>
-              )}
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold tracking-tight text-[#f7f8f8] leading-snug">
-                {heroTakeaway.headline}
-              </h2>
-              <p className="text-xs text-[#8a8f98] leading-relaxed">{heroTakeaway.subline}</p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
-              {heroTakeaway.topReel && (
-                <button
-                  type="button"
-                  data-testid="insights-make-another-btn"
-                  onClick={() => handleMakeAnother(heroTakeaway.topReel!, heroTakeaway.multiplier)}
-                  className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                >
-                  <span>Make Another Like This</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="insights-deep-metrics-toggle"
-                aria-expanded={deepMetricsOpen}
-                onClick={() => setDeepMetricsOpen((v) => !v)}
-                className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl bg-[#191a1f] border border-white/[0.1] text-xs font-semibold text-[#d0d6e0] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <span>{deepMetricsOpen ? 'Hide Deep Metrics' : 'Show Deep Metrics'}</span>
-                {deepMetricsOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-[#8a8f98]" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[#8a8f98]" />
-                )}
-              </button>
-            </div>
-            <p className="text-[10.5px] text-[#8a8f98] pt-1.5 border-t border-white/[0.06]">
-              {PUBLIC_IG_PLAYS_NOTE}
-            </p>
-          </section>
-
-          {deepMetricsOpen && (
-          <div data-testid="insights-deep-metrics-panel" className="space-y-3">
           {outlierInsight && (
             <OutlierWinnerBanner
               compact
@@ -994,10 +877,8 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
             </div>
             </div>
           </div>
-          </div>
-          )}
 
-          {/* Windowed Reels Strip with Inline Real MP4 Playback + Baseline Multipliers */}
+          {/* Windowed Reels Strip with Inline Real MP4 Playback + Exact Insights Views Entry */}
           {snapshot.recentPosts.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1049,7 +930,6 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   const isPlaying = playingShortcode === post.shortcode && Boolean(post.videoUrl);
                   const isEditingViews = editingViewsShortcode === post.shortcode;
                   const vDelta = fmtDelta(post.viewDelta);
-                  const baseline = baselineByShortcode.get(post.shortcode) || null;
                   return (
                     <div
                       key={post.shortcode}
@@ -1083,22 +963,11 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                             )}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent flex flex-col justify-between p-2">
                               <div className="flex items-center justify-between gap-1">
-                                {baseline && baseline.multiplier !== null ? (
-                                  <span
-                                    data-testid={`mobile-pulse-baseline-${post.shortcode}`}
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tabular-nums border ${
-                                      baseline.status === 'above'
-                                        ? 'bg-[#22c55e]/20 border-[#22c55e]/45 text-[#86efac]'
-                                        : 'bg-black/75 border-white/15 text-[#d0d6e0]'
-                                    }`}
-                                  >
-                                    {baseline.badgeLabel}
-                                  </span>
-                                ) : (post.takenAt > 0 ? post.takenAt >= sevenDaysAgoSec : post.isPastWeek) ? (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#22c55e]/20 border border-[#22c55e]/40 text-[9px] font-mono text-[#86efac] tabular-nums">
+                                {(post.takenAt > 0 ? post.takenAt >= sevenDaysAgoSec : post.isPastWeek) && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-[9px] font-mono text-emerald-200 tabular-nums">
                                     7D
                                   </span>
-                                ) : null}
+                                )}
                                 <span className="ml-auto px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono text-white/90 whitespace-nowrap tabular-nums">
                                   {post.publishedLabel || formatTakenAtLabel(post.takenAt)}
                                 </span>
@@ -1216,17 +1085,6 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                           </span>
                         </div>
                       )}
-                      <div className="px-2 pb-2 pt-1 border-t border-white/[0.06]">
-                        <button
-                          type="button"
-                          data-testid={`mobile-pulse-make-another-${post.shortcode}`}
-                          onClick={() => handleMakeAnother(post, baseline?.multiplier ?? null)}
-                          className="w-full min-h-[44px] px-2 rounded-lg bg-[#191a1f] hover:bg-[#ffffff] text-[#f7f8f8] hover:text-[#08090a] border border-white/[0.1] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                        >
-                          <span>Make Another</span>
-                          <ArrowRight className="w-3 h-3 shrink-0" />
-                        </button>
-                      </div>
                     </div>
                   );
                 })}
@@ -1440,8 +1298,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
             </div>
           )}
         </>
-        );
-      })()}
+      )}
     </section>
   );
 };

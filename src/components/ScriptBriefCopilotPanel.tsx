@@ -158,15 +158,15 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   const latestAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const activeContextSources = contextUsed
     ? [
-        contextUsed.hasDna ? 'Your Style' : null,
-        contextUsed.hasBrainMemory ? 'Memory' : null,
-        contextUsed.hasChannelPulse ? 'Insights' : null,
+        contextUsed.hasDna ? 'DNA' : null,
+        contextUsed.hasBrainMemory ? 'Brain' : null,
+        contextUsed.hasChannelPulse ? 'Channel Pulse' : null,
       ].filter((label): label is string => Boolean(label))
     : [];
 
   return (
     <section
-      aria-label="AI Coach"
+      aria-label="Ask AI Co-Pilot"
       data-testid="brief-copilot-panel"
       className={`flex flex-col min-h-0 overflow-hidden bg-[#08090a] ${
         isMobile ? 'h-full' : 'border-l border-white/[0.09] h-full'
@@ -182,7 +182,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-xs font-semibold text-[#f7f8f8] truncate">
-                AI Coach
+                Ask AI Co-Pilot
               </span>
               <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium bg-[#22c55e]/12 border border-[#22c55e]/35 text-[#22c55e] shrink-0 tabular-nums">
                 0 cr
@@ -211,7 +211,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           {!isMobile && onCloseDesktop && (
             <button
               type="button"
-              aria-label="Close AI Coach panel"
+              aria-label="Close Ask AI panel"
               data-testid="copilot-close-desktop-btn"
               onClick={onCloseDesktop}
               className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer"

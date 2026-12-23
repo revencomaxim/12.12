@@ -83,20 +83,20 @@ const PAID_CARD_COPY: Readonly<Record<PaidPublicPlanTier, PaidCardCopy>> = Objec
   starter: {
     audience: 'For weekly solo creators',
     included: [
-      'Explore outlier feed',
-      'AI Coach hook remixer',
-      'Script editor',
+      'VideoRadar outlier feed',
+      'Ask AI hook remixer',
+      'Script Studio',
       '1 tracked channel',
     ],
-    excluded: ['Voice Match (Your Style)', 'Shot List 9:16 Storyboards'],
+    excluded: ['Voice Match (Brain V2)', 'Visual Studio 9:16 Storyboards'],
   },
   pro: {
     audience: 'For growing creators publishing weekly',
     leadIn: 'Everything in Starter, plus:',
     included: [
-      'Voice-Matched Scripts (Your Style)',
-      'Shot List 9:16 Storyboards',
-      'Insights (5 channels)',
+      'Voice-Matched Scripts (Brain V2)',
+      'Visual Studio 9:16 Storyboards',
+      'Channel Pulse (5 channels)',
     ],
   },
   studio: {

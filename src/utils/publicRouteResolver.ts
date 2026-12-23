@@ -78,8 +78,7 @@ export function hasAppBootQueryOrHash(search: string, hash: string): boolean {
       params.has('sandbox') ||
       params.has('section') ||
       params.has('tab') ||
-      params.has('workspace') ||
-      params.has('project')
+      params.has('workspace')
     ) {
       return true;
     }

@@ -1,16 +1,10 @@
-import React, { Suspense, useMemo, useState } from 'react';
-import { Instagram, Loader2, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-react';
-import { lazyWithRetry } from '../utils/chunkLoadRecovery';
+import React, { useMemo, useState } from 'react';
+import { Instagram, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-react';
 import { ChannelPulseBlueprintCard } from './ChannelPulseBlueprintCard';
+import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
+import { DesktopChannelPulseHub } from './DesktopChannelPulseHub';
 import { OutlierWinnerBanner } from './OutlierWinnerBanner';
 import { ReelNativePlayerModal } from './ReelNativePlayerModal';
-
-const DesktopChannelPulseHub = lazyWithRetry(() =>
-  import('./DesktopChannelPulseHub').then((m) => ({ default: m.DesktopChannelPulseHub }))
-);
-const DailyInstagramPulsePanel = lazyWithRetry(() =>
-  import('./DailyInstagramPulsePanel').then((m) => ({ default: m.DailyInstagramPulsePanel }))
-);
 import {
   ReelContextAttachModal,
   type ReelContextAttachResult,
@@ -39,7 +33,6 @@ import type {
   GlobalReelItem,
   ReelWorkspaceTransferPayload,
 } from '../types/reelsFeed';
-import type { MakeAnotherSeedResult } from '../utils/insightsAndStyleUx4';
 
 interface ChannelPerformanceViewProps {
   igPulseState: InstagramDailyPulseState;
@@ -71,8 +64,6 @@ interface ChannelPerformanceViewProps {
   onSendReelToVideoAnalyzer?: (payload: ReelWorkspaceTransferPayload) => void;
   onSendReelToBoardAgent?: (payload: ReelWorkspaceTransferPayload) => void;
   onAdaptInStudio?: (reel: GlobalReelItem) => void;
-  onMakeAnotherFromInsight?: (seed: MakeAnotherSeedResult) => void;
-  onExploreViralReels?: () => void;
 }
 
 export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
@@ -102,8 +93,6 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
   onSendReelToVideoAnalyzer,
   onSendReelToBoardAgent,
   onAdaptInStudio,
-  onMakeAnotherFromInsight,
-  onExploreViralReels,
 }) => {
   const [attachingInsight, setAttachingInsight] = useState<PulseOutlierInsight | null>(null);
   const [playingReel, setPlayingReel] = useState<GlobalReelItem | null>(null);
@@ -158,16 +147,8 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
 
   return (
     <main data-testid="channel-performance-view">
-      {/* DESKTOP (>= 768px): Lazy-Split Obsidian Creator Analytics Hub */}
+      {/* DESKTOP (>= 768px): Redesigned Obsidian + Tungsten Amber Creator Analytics Hub */}
       <div className="hidden md:block">
-        <Suspense
-          fallback={
-            <div className="min-h-[320px] flex items-center justify-center gap-2 text-xs font-mono text-[#8a8f98] bg-[#08090a]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#d0d6e0]" />
-              <span>Loading Insights...</span>
-            </div>
-          }
-        >
         <DesktopChannelPulseHub
           pulseState={igPulseState}
           isSyncing={isSyncingIgPulse}
@@ -189,29 +170,26 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
           onPlayReel={(reel) => setPlayingReel(reel)}
           onReplicateReel={handleReplicateReel}
-          onMakeAnotherFromInsight={onMakeAnotherFromInsight}
-          onExploreViralReels={onExploreViralReels}
         />
-        </Suspense>
       </div>
 
-      {/* MOBILE (< 768px): Closed-Loop Insights + Progressive Disclosure */}
-      <div className="md:hidden max-w-[1360px] mx-auto px-4 sm:px-6 py-5 space-y-5">
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-white/[0.08]">
-          <div className="space-y-1">
+      {/* MOBILE (< 768px): Strictly Preserved Original Pulse Layout */}
+      <div className="md:hidden max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#222B35]">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#22c55e]" />
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8a8f98]">
-                INSIGHTS · YOUR REELS
+              <TrendingUp className="w-4 h-4 text-[#E89D3C]" />
+              <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
+                CHANNEL ANALYTICS · PERSONAL FEED
               </span>
             </div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#f7f8f8]">
-              Insights
+            <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">
+              My Channel Performance
             </h1>
-            <p className="text-xs text-[#8a8f98]">
+            <p className="text-[13px] text-[#8D99A6]">
               {cleanHandle
-                ? `Real Instagram plays & winning patterns for @${cleanHandle}.`
-                : 'Connect your Instagram handle to see what outperforms your baseline.'}
+                ? `Live Instagram Pulse & personal outlier detection scoped strictly to @${cleanHandle}.`
+                : 'Connect your Instagram handle to monitor personal Reel views, engagement, and outliers.'}
             </p>
           </div>
 
@@ -219,19 +197,19 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
             <button
               type="button"
               onClick={onOpenProfileSettings}
-              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-xl bg-[#111215] border border-white/[0.09] hover:border-white/[0.18] text-xs font-medium text-[#d0d6e0] cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] cursor-pointer"
             >
-              <Instagram className="w-3.5 h-3.5 text-[#d0d6e0]" />
+              <Instagram className="w-3.5 h-3.5 text-[#E89D3C]" />
               <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
             </button>
             <button
               type="button"
               data-testid="mobile-pulse-header-dna-btn"
               onClick={onOpenProfileSettings}
-              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-xl bg-[#191a1f] border border-white/[0.1] hover:border-white/[0.2] text-xs font-medium text-[#f7f8f8] cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-cyan-400/50 text-[12px] font-medium text-[#CBD5E1] cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#c4b5fd]" />
-              <span>Your Style</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Creator DNA</span>
             </button>
           </div>
         </header>
@@ -296,15 +274,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           </div>
         )}
 
-        {/* Daily Instagram Pulse Full Panel (Lazy-Split for Mobile) */}
-        <Suspense
-          fallback={
-            <div className="min-h-[240px] flex items-center justify-center gap-2 text-xs font-mono text-[#8a8f98] bg-[#08090a]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#d0d6e0]" />
-              <span>Loading Insights...</span>
-            </div>
-          }
-        >
+        {/* Daily Instagram Pulse Full Panel */}
         <DailyInstagramPulsePanel
           pulseState={igPulseState}
           isSyncing={isSyncingIgPulse}
@@ -324,10 +294,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           vaultScripts={vaultScripts}
           savedAnalyses={savedAnalyses}
           onDissectOutlierInsight={handleDissectInsight}
-          onMakeAnotherFromInsight={onMakeAnotherFromInsight}
-          onExploreViralReels={onExploreViralReels}
         />
-        </Suspense>
       </div>
 
       <ReelContextAttachModal

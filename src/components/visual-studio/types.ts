@@ -137,7 +137,6 @@ export interface VisualSlide {
 export interface VisualProjectState {
   version: 1;
   projectId: string;
-  linkedScriptId?: string;
   title: string;
   aspectRatio: VisualAspectRatio;
   slides: VisualSlide[];

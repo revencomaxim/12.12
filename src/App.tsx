@@ -17,7 +17,8 @@ import {
   Keyboard,
 } from 'lucide-react';
 import { ObsidianSelect } from './components/ObsidianSelect';
-import { VAULT_HOOK_CATEGORIES } from './data/vaultHookCategories';
+import { VaultSubnavBar } from './components/VaultSubnavBar';
+import { VAULT_HOOK_CATEGORIES } from './data/vaultHookBank';
 import {
   getVaultSubnavCategoryOptions,
   resolveVaultCategoryOnModeChange,
@@ -27,11 +28,13 @@ import { ActiveReminderClock } from './components/ActiveReminderClock';
 import { isAdminUser } from './utils/adminAccess';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
 import { BillingWalletProvider } from './contexts/BillingWalletContext';
+import { UpgradeOrTopUpSheet } from './components/UpgradeOrTopUpSheet';
 import type { FloatingDockItemId } from './components/layout/floatingDockUtils';
 import {
   WorkspaceTopStrip,
   type WorkspaceResumeTarget,
 } from './components/layout/WorkspaceTopStrip';
+import { DnaTransitionBridge } from './components/onboarding/DnaTransitionBridge';
 import {
   loadFirstVideoChecklist,
   saveFirstVideoChecklist,
@@ -57,22 +60,11 @@ import {
   serializeWorkspaceHistoryState,
   syncWorkspaceUrl,
   type ActiveTab,
-  type TopDestinationId,
   type WorkspaceSection,
   type WorkspaceSubTab,
   type WorkspaceSubTabMap,
   type WorkspaceToolRegistryItem,
 } from './components/layout/workspaceNavigation';
-import type { CommandPaletteAction } from './components/layout/CommandPalette';
-import { hasStoredVisualProjectForScript } from './components/visual-studio/visualStudioStorage';
-import {
-  computeProjectStageStatuses,
-  hasScriptEditOrPosted,
-  hasScriptSourceIdea,
-  hasScriptSpokenContent,
-  parseProjectDeepLink,
-  type ReelProjectStage,
-} from './utils/reelProjectStages';
 import type { GlobalAudioTrackRow } from './utils/audioLibraryUtils';
 import {
   syncBrandIdentityToBrandProfile,
@@ -275,19 +267,11 @@ import {
 } from './utils/onboardingUtils';
 import {
   FIRST_OUTPUT_READY_TOAST_MESSAGE,
-  computeFirstReelProgress,
-  dismissFirstReelProgress,
-  dismissFirstRemixBeacon,
   dismissFirstWinActivationBanner,
-  hasViewedFirstShotList,
-  isFirstReelProgressDismissed,
-  isFirstRemixBeaconDismissed,
   isFirstWinActivationBannerDismissed,
-  markFirstShotListViewed,
   resolvePostOnboardingDestination,
   shouldShowFirstWinActivationBanner,
 } from './utils/onboardingActivation';
-import type { MatchedViralFormat } from './utils/exploreFormatMatcher';
 import { subscribeBillingEvents } from './utils/billingEvents';
 import type { VideoRadarFormatFilter } from './utils/videoRadarFormats';
 import {
@@ -735,9 +719,6 @@ const ReelContextAttachModal = lazyWithRetry(() =>
 const ReelNativePlayerModal = lazyWithRetry(() =>
   import('./components/ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
 );
-const CommandPalette = lazyWithRetry(() =>
-  import('./components/layout/CommandPalette').then((m) => ({ default: m.CommandPalette }))
-);
 const QuickJumpModal = lazyWithRetry(() =>
   import('./components/QuickJumpModal').then((m) => ({ default: m.QuickJumpModal }))
 );
@@ -750,49 +731,23 @@ const ImageNoteCaptureModal = lazyWithRetry(() =>
 const QuickNoteCaptureModal = lazyWithRetry(() =>
   import('./components/QuickNoteCaptureModal').then((m) => ({ default: m.QuickNoteCaptureModal }))
 );
-const UpgradeOrTopUpSheet = lazyWithRetry(() =>
-  import('./components/UpgradeOrTopUpSheet').then((m) => ({ default: m.UpgradeOrTopUpSheet }))
-);
-const DnaTransitionBridge = lazyWithRetry(() =>
-  import('./components/onboarding/DnaTransitionBridge').then((m) => ({
-    default: m.DnaTransitionBridge,
-  }))
-);
-const ReelProjectStepper = lazyWithRetry(() =>
-  import('./components/projects/ReelProjectStepper').then((m) => ({
-    default: m.ReelProjectStepper,
-  }))
-);
-const ProjectIdeaStageView = lazyWithRetry(() =>
-  import('./components/projects/ProjectIdeaStageView').then((m) => ({
-    default: m.ProjectIdeaStageView,
-  }))
-);
-const ProjectsDraftsListView = lazyWithRetry(() =>
-  import('./components/projects/ProjectsDraftsListView').then((m) => ({
-    default: m.ProjectsDraftsListView,
-  }))
-);
-const VaultSubnavBar = lazyWithRetry(() =>
-  import('./components/VaultSubnavBar').then((m) => ({ default: m.VaultSubnavBar }))
-);
 
 const LazyViewFallback = () => (
-  <div className="min-h-[40vh] w-full flex items-center justify-center bg-[#08090a] text-[#8a8f98]">
+  <div className="min-h-[40vh] w-full flex items-center justify-center bg-[#0B0E11] text-[#8D99A6]">
     <div className="inline-flex items-center gap-2 text-xs font-mono">
-      <Loader2 className="w-4 h-4 text-[#d0d6e0] animate-spin" />
+      <Loader2 className="w-4 h-4 text-[#E89D3C] animate-spin" />
       <span>Loading view...</span>
     </div>
   </div>
 );
 
 const LazyBootFallback = () => (
-  <div className="min-h-[100dvh] bg-[#08090a] text-[#f7f8f8] flex flex-col items-center justify-center gap-4 px-6">
-    <div className="font-display text-2xl font-semibold tracking-tight text-[#f7f8f8]">
-      YouTuMax
+  <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
+    <div className="font-display text-3xl font-bold tracking-[0.03em]">
+      YouTu<span className="text-[#F28C28]">Max</span>
     </div>
-    <div className="inline-flex items-center gap-2 text-xs font-mono text-[#8a8f98]">
-      <Loader2 className="w-4 h-4 text-[#d0d6e0] animate-spin" />
+    <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
+      <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
       <span>Loading YouTuMax...</span>
     </div>
   </div>
@@ -1560,10 +1515,7 @@ export default function App() {
         }
       }
 
-      if (
-        !opts?.skipScrollReset &&
-        !(section === 'discover' && effectiveSubTab === 'videoradar')
-      ) {
+      if (!opts?.skipScrollReset) {
         resetWorkspaceScrollPosition();
       }
     },
@@ -1573,157 +1525,16 @@ export default function App() {
   const navigateWorkspaceRef = useRef(navigateWorkspace);
   navigateWorkspaceRef.current = navigateWorkspace;
 
-  const lastProjectsViewRef = useRef<{ section: WorkspaceSection; subTab: WorkspaceSubTab }>({
-    section: 'vault',
-    subTab: 'blueprints',
-  });
-
-  useEffect(() => {
-    if (
-      activeSection === 'video-editor' ||
-      (activeSection === 'studio' &&
-        (activeSubTabs.studio === 'scripts' || activeSubTabs.studio === 'visual-studio')) ||
-      (activeSection === 'vault' && activeSubTabs.vault === 'blueprints')
-    ) {
-      lastProjectsViewRef.current = {
-        section: activeSection,
-        subTab: activeSubTabs[activeSection],
-      };
-    }
-  }, [activeSection, activeSubTabs]);
-
-  const handleSelectTopDestination = useCallback(
-    (dest: TopDestinationId) => {
-      if (dest === 'explore') {
-        navigateWorkspace('discover', 'videoradar', { skipScrollReset: true });
-        return;
-      }
-      if (dest === 'projects') {
-        const prev = lastProjectsViewRef.current;
-        navigateWorkspace(prev.section, prev.subTab);
-        return;
-      }
-      if (dest === 'insights') {
-        setDiscoverTrackedMode('my-channel');
-        navigateWorkspace('discover', 'tracked', { discoverTrackedMode: 'my-channel' });
-        return;
-      }
-      navigateWorkspace('dna', 'profile');
-    },
-    [navigateWorkspace]
-  );
-
-  const handleExecuteCommandPaletteAction = useCallback(
-    (action: CommandPaletteAction) => {
-      if (action.scriptId) {
-        handleSelectScript(action.scriptId, true);
-        setActiveProjectId(action.scriptId);
-        setActiveProjectStage('script');
-        setStudioScriptsMode('scripts');
-        navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
-        return;
-      }
-      switch (action.id) {
-        case 'dest-explore':
-          handleSelectTopDestination('explore');
-          break;
-        case 'dest-projects':
-          handleSelectTopDestination('projects');
-          break;
-        case 'dest-insights':
-        case 'tool-channel-insights':
-          handleSelectTopDestination('insights');
-          break;
-        case 'dest-style':
-        case 'tool-tune-style':
-          navigateWorkspace('dna', 'profile');
-          break;
-        case 'tool-new-reel-script':
-          setScriptBriefModalState({
-            isOpen: true,
-            mode: 'from_scratch',
-            referenceReel: null,
-            sourceReelItem: null,
-          });
-          break;
-        case 'tool-saved-outliers':
-          navigateWorkspace('vault', 'saved-reels');
-          break;
-        case 'tool-all-drafts':
-          setActiveProjectId(null);
-          navigateWorkspace('vault', 'blueprints', { vaultBlueprintsMode: 'blueprints' });
-          break;
-        case 'tool-script':
-          setStudioScriptsMode('scripts');
-          navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
-          break;
-        case 'tool-shot-list':
-          navigateWorkspace('studio', 'visual-studio');
-          break;
-        case 'tool-video-editor':
-          handleOpenVideoEditor(null);
-          break;
-        case 'tool-plan-billing':
-          navigateWorkspace('dna', 'usage');
-          break;
-        case 'tool-account':
-          navigateWorkspace('dna', 'account');
-          break;
-        case 'tool-admin-panel':
-          if (isAdminRef.current) {
-            navigateWorkspace('dna', 'system-status');
-          }
-          break;
-        case 'tool-strategy-board':
-          navigateWorkspace('studio', 'ai-agent');
-          break;
-        case 'tool-carousels':
-          navigateWorkspace('studio', 'carousels');
-          break;
-        case 'tool-storyboard':
-          setStudioScriptsMode('storyboard');
-          navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'storyboard' });
-          break;
-        case 'tool-calendar':
-          setPipelineMode('timeline');
-          setPlanSubView('timeline');
-          navigateWorkspace('pipeline', 'board', { pipelineMode: 'timeline' });
-          break;
-        case 'tool-production-board':
-          setPipelineMode('shoot-board');
-          navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
-          break;
-        case 'tool-sounds':
-          navigateWorkspace('discover', 'sounds', { discoverSoundsMode: 'library' });
-          break;
-        case 'tool-quick-notes':
-          navigateWorkspace('vault', 'quick-notes');
-          break;
-        case 'tool-dm-inbox':
-          navigateWorkspace('dm-inbox', 'inbox');
-          break;
-        case 'tool-video-analyzer':
-          navigateWorkspace('video-analyzer', 'analyzer');
-          break;
-      }
-    },
-    [handleSelectTopDestination, navigateWorkspace]
-  );
-
   const handleSelectWorkspaceSection = useCallback(
     (section: WorkspaceSection) => {
-      navigateWorkspace(section, activeSubTabs[section], {
-        skipScrollReset: section === 'discover' && activeSubTabs[section] === 'videoradar',
-      });
+      navigateWorkspace(section, activeSubTabs[section]);
     },
     [activeSubTabs, navigateWorkspace]
   );
 
   const handleSelectWorkspaceSubTab = useCallback(
     (section: WorkspaceSection, subTab: WorkspaceSubTab) => {
-      navigateWorkspace(section, subTab, {
-        skipScrollReset: section === 'discover' && subTab === 'videoradar',
-      });
+      navigateWorkspace(section, subTab);
     },
     [navigateWorkspace]
   );
@@ -1837,32 +1648,10 @@ export default function App() {
 
   // Standalone Video Editor workspace optional linked script ID (null = Freeform / No Script)
   const [videoEditorScriptId, setVideoEditorScriptId] = useState<string | null>(null);
-  const initialProjectDeepLink = useMemo(
-    () =>
-      parseProjectDeepLink(
-        typeof window !== 'undefined' ? window.location.search : ''
-      ),
-    []
-  );
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(
-    () => initialProjectDeepLink.projectId
-  );
-  const [activeProjectStage, setActiveProjectStage] = useState<ReelProjectStage>(
-    () => initialProjectDeepLink.stage || 'script'
-  );
-  const [shotsSeededVersion, setShotsSeededVersion] = useState(0);
-  const pendingDeepLinkRef = useRef<{
-    projectId: string | null;
-    stage: ReelProjectStage | null;
-  }>(initialProjectDeepLink);
   const handleOpenVideoEditor = useCallback(
     (scriptId?: string | null) => {
       if (scriptId !== undefined) {
         setVideoEditorScriptId(scriptId || null);
-      }
-      if (scriptId) {
-        setActiveProjectId(scriptId);
-        setActiveProjectStage('edit');
       }
       navigateWorkspace('video-editor', 'editor');
     },
@@ -1876,32 +1665,6 @@ export default function App() {
   const [firstWinBannerDismissed, setFirstWinBannerDismissed] = useState<boolean>(() =>
     isFirstWinActivationBannerDismissed()
   );
-  const [firstShotListViewed, setFirstShotListViewed] = useState<boolean>(() =>
-    hasViewedFirstShotList()
-  );
-  const [firstReelProgressDismissed, setFirstReelProgressDismissed] = useState<boolean>(() =>
-    isFirstReelProgressDismissed()
-  );
-  const [firstRemixBeaconDismissed, setFirstRemixBeaconDismissed] = useState<boolean>(() =>
-    isFirstRemixBeaconDismissed()
-  );
-  const [postDnaStatusMessage, setPostDnaStatusMessage] = useState<string | null>(null);
-  const postDnaStatusTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (activeSection === 'studio' && activeSubTabs.studio === 'visual-studio' && !firstShotListViewed) {
-      markFirstShotListViewed();
-      setFirstShotListViewed(true);
-    }
-  }, [activeSection, activeSubTabs.studio, firstShotListViewed]);
-
-  useEffect(() => {
-    return () => {
-      if (postDnaStatusTimerRef.current !== null && typeof window !== 'undefined') {
-        window.clearTimeout(postDnaStatusTimerRef.current);
-      }
-    };
-  }, []);
   const [emailVerificationGateMessage, setEmailVerificationGateMessage] = useState<string | null>(
     null
   );
@@ -2933,7 +2696,6 @@ export default function App() {
   // Nervous System: publish live workspace state snapshot (0ms, 0 tokens)
   // Global Unified YouTuMax AI Agent + Advanced/Developer Mode (OFF by default)
   const [mrCopilotOpen, setMrCopilotOpen] = useState(false);
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -3905,7 +3667,7 @@ export default function App() {
     if (hasBlockedUrlSyncParams(window.location.href)) return;
     try {
       const params = new URL(window.location.href).searchParams;
-      if (params.has('section') || params.has('tab') || params.has('mode') || params.has('project')) return;
+      if (params.has('section') || params.has('tab') || params.has('mode')) return;
     } catch {
       return;
     }
@@ -4012,18 +3774,16 @@ export default function App() {
   // never runs an idle 30s re-render timer when 0 reminders are scheduled.
 
   // Scroll workspace container back to top whenever switching primary tabs/sections
-  // (skip Explore -> For You so WorkspaceShell restores exact saved scrollTop)
   useEffect(() => {
-    if (activeSection === 'discover' && activeSubTabs.discover === 'videoradar') return;
     resetWorkspaceScrollPosition();
-  }, [activeSection, activeSubTabs.discover, activeTab]);
+  }, [activeSection, activeTab]);
 
-  // Global Cmd/Ctrl + K Command Palette shortcut & ? Keyboard Shortcuts modal
+  // Global Cmd/Ctrl + K Quick Jump shortcut & ? Keyboard Shortcuts modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCommandPaletteOpen((prev) => !prev);
+        setQuickJumpOpen((prev) => !prev);
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -7357,16 +7117,6 @@ export default function App() {
       setFocusedRadarFormatFilter(postOnboardingDest.preferredFormat);
     }
     setDnaBridgeNiche(resolvedBridgeNiche);
-    setPostDnaStatusMessage('Style matched · Pulling top outlier Reels in your niche...');
-    if (postDnaStatusTimerRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(postDnaStatusTimerRef.current);
-    }
-    if (typeof window !== 'undefined') {
-      postDnaStatusTimerRef.current = window.setTimeout(() => {
-        setPostDnaStatusMessage(null);
-        postDnaStatusTimerRef.current = null;
-      }, 2400);
-    }
     navigateTab('videoradar');
 
     // 6. Decoupled background VideoRadar warm-up + 30-video Niche Auto-Learner AFTER navigation —
@@ -14550,118 +14300,6 @@ export default function App() {
     clearAllUserLocalStorageKeys({ preserveSupabaseAuth: true });
   }, [authReady, guestChecked, googleUser, guestSession, isAutostartPreview]);
 
-  // Hydrate direct Desktop Handoff deep link (?project=<id>&stage=edit|shots|script|idea)
-  useEffect(() => {
-    const pending = pendingDeepLinkRef.current;
-    if (!pending?.projectId) return;
-    const matched = savedScripts.find((s) => s.id === pending.projectId);
-    if (!matched) return;
-    const targetStage: ReelProjectStage = pending.stage || 'edit';
-    pendingDeepLinkRef.current = { projectId: null, stage: null };
-    handleSelectScript(matched.id, true);
-    setActiveProjectId(matched.id);
-    setActiveProjectStage(targetStage);
-    if (targetStage === 'edit') {
-      setVideoEditorScriptId(matched.id);
-      navigateWorkspace('video-editor', 'editor');
-    } else if (targetStage === 'shots') {
-      navigateWorkspace('studio', 'visual-studio');
-    } else {
-      setStudioScriptsMode('scripts');
-      navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
-    }
-  }, [savedScripts, navigateWorkspace]);
-
-  const activeProjectScript = useMemo(() => {
-    if (!activeProjectId) return null;
-    return savedScripts.find((s) => s.id === activeProjectId && !s.archived) ?? null;
-  }, [activeProjectId, savedScripts]);
-
-  const isInsideUnifiedProjectSurface = Boolean(
-    activeProjectScript &&
-      ((activeSection === 'studio' &&
-        (activeSubTabs.studio === 'scripts' || activeSubTabs.studio === 'visual-studio')) ||
-        activeSection === 'video-editor')
-  );
-
-  const effectiveProjectStage: ReelProjectStage = useMemo(() => {
-    if (activeSection === 'video-editor') return 'edit';
-    if (activeSection === 'studio' && activeSubTabs.studio === 'visual-studio') return 'shots';
-    if (activeSection === 'studio' && activeSubTabs.studio === 'scripts') {
-      return activeProjectStage === 'idea' ? 'idea' : 'script';
-    }
-    return activeProjectStage;
-  }, [activeSection, activeSubTabs.studio, activeProjectStage]);
-
-  const visualStorageUserId = syncedUid || googleUser?.uid || 'local-user';
-  const visualStorageProfileId = activeCreatorProfileRecord?.id || 'default';
-
-  const activeProjectStageStatuses = useMemo(() => {
-    if (!activeProjectScript) {
-      return computeProjectStageStatuses({
-        hasSourceIdea: false,
-        hasScriptText: false,
-        hasShots: false,
-        hasEditOrPosted: false,
-        activeStage: 'idea',
-      });
-    }
-    const hasShots =
-      shotsSeededVersion >= 0 &&
-      (hasStoredVisualProjectForScript(
-        visualStorageUserId,
-        visualStorageProfileId,
-        activeProjectScript.id
-      ) ||
-        activeProjectScript.productionStage === 'shot' ||
-        Boolean(activeProjectScript.timeline?.some((b) => Boolean(b.storyboardFrameUrl))));
-    return computeProjectStageStatuses({
-      hasSourceIdea: hasScriptSourceIdea(activeProjectScript),
-      hasScriptText: hasScriptSpokenContent(activeProjectScript),
-      hasShots,
-      hasEditOrPosted: hasScriptEditOrPosted(activeProjectScript),
-      activeStage: effectiveProjectStage,
-    });
-  }, [
-    activeProjectScript,
-    effectiveProjectStage,
-    visualStorageUserId,
-    visualStorageProfileId,
-    shotsSeededVersion,
-  ]);
-
-  const handleOpenReelProject = useCallback(
-    (scriptId: string, stage: ReelProjectStage = 'script') => {
-      handleSelectScript(scriptId, true);
-      setActiveProjectId(scriptId);
-      setActiveProjectStage(stage);
-      if (stage === 'edit') {
-        setVideoEditorScriptId(scriptId);
-        navigateWorkspace('video-editor', 'editor');
-      } else if (stage === 'shots') {
-        navigateWorkspace('studio', 'visual-studio');
-      } else {
-        setStudioScriptsMode('scripts');
-        navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
-      }
-    },
-    [navigateWorkspace]
-  );
-
-  const handleSelectProjectStage = useCallback(
-    (stage: ReelProjectStage) => {
-      const targetId = activeProjectScript?.id || activeScriptId || savedScripts[0]?.id || null;
-      if (!targetId) return;
-      handleOpenReelProject(targetId, stage);
-    },
-    [activeProjectScript?.id, activeScriptId, savedScripts, handleOpenReelProject]
-  );
-
-  const handleExitReelProjectToAllDrafts = useCallback(() => {
-    setActiveProjectId(null);
-    navigateWorkspace('vault', 'blueprints', { vaultBlueprintsMode: 'blueprints' });
-  }, [navigateWorkspace]);
-
   if (standaloneClientReviewSnapshot) {
     return (
       <Suspense fallback={<LazyBootFallback />}>
@@ -15152,26 +14790,7 @@ export default function App() {
   };
 
   const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
-    if (!firstRemixBeaconDismissed) {
-      dismissFirstRemixBeacon();
-      setFirstRemixBeaconDismissed(true);
-    }
     handleOpenFullBriefForReel(reel);
-  };
-
-  const handleOpenIdeaWithFormat = (rawIdea: string, format: MatchedViralFormat) => {
-    if (!firstRemixBeaconDismissed) {
-      dismissFirstRemixBeacon();
-      setFirstRemixBeaconDismissed(true);
-    }
-    const cleanIdea = rawIdea.trim();
-    handleOpenFullBriefForReel(format.sourceReel, {
-      answers: {
-        subject: cleanIdea,
-        hook_angle: format.structuralAngle,
-      },
-      mustIncludeLine: cleanIdea,
-    });
   };
 
   const handleBriefModalScriptGenerated = (
@@ -15228,14 +14847,10 @@ export default function App() {
     clearMinimizedVideoDetails();
     setPlayingJumpReel(null);
     if (options?.openInVideoEditor) {
-      setActiveProjectId(finalScript.id);
-      setActiveProjectStage('edit');
       handleOpenVideoEditor(finalScript.id);
     } else {
       const routing = resolvePostAdaptShelfRouting(finalScript);
       setAutoSelectShelfScriptId(finalScript.id);
-      setActiveProjectId(finalScript.id);
-      setActiveProjectStage('script');
       setPostAdaptStudioToast({
         id: finalScript.id,
         message: wasFirstGeneratedOutput ? FIRST_OUTPUT_READY_TOAST_MESSAGE : routing.toastMessage,
@@ -15279,8 +14894,6 @@ export default function App() {
     savedScriptsRef.current = nextList;
     setSavedScripts(nextList);
     handleSelectScript(createdScript.id, true);
-    setActiveProjectId(createdScript.id);
-    setActiveProjectStage('script');
     setDocsSelectedScriptId(createdScript.id);
     updateFirstVideoChecklist({ draftedScript: true });
     showPipelineToast(createdScript.title, 'script');
@@ -15824,8 +15437,6 @@ export default function App() {
       }}
       onOpenScript={(scriptId) => {
         handleSelectScript(scriptId, true);
-        setActiveProjectId(scriptId);
-        setActiveProjectStage('script');
         navigateTab('studio', { studioScreen: 'editor' });
       }}
       onStartFilmingScript={(scriptId) => {
@@ -16053,16 +15664,6 @@ export default function App() {
         activeSubTabs={activeSubTabs}
         onSelectSection={handleSelectWorkspaceSection}
         onSelectSubTab={handleSelectWorkspaceSubTab}
-        onSelectDestination={handleSelectTopDestination}
-        onNewReel={() =>
-          setScriptBriefModalState({
-            isOpen: true,
-            mode: 'from_scratch',
-            referenceReel: null,
-            sourceReelItem: null,
-          })
-        }
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenPlanUsage={() => navigateWorkspace('dna', 'usage')}
         onSelectDockItem={handleSelectFloatingDockItem}
         onSelectHubTool={handleSelectHubTool}
@@ -16119,10 +15720,9 @@ export default function App() {
             setMrCopilotOpen((o) => !o);
           }
         }}
-        onOpenQuickJump={() => setCommandPaletteOpen(true)}
+        onOpenQuickJump={() => setQuickJumpOpen(true)}
         aiAgentOpen={isStudioAiAgent ? studioDesktopAgentOpen : mrCopilotOpen}
         hideAiAgentTrigger={isStudioAiAgent}
-        hideProjectSubNav={isInsideUnifiedProjectSurface}
         hideMobileBottomNav={
           activeSection === 'studio' &&
           activeSubTabs.studio === 'scripts' &&
@@ -16243,44 +15843,6 @@ export default function App() {
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}
                   onAddReelToBoard={handleAddReelToBoard}
                   onAdaptInStudio={handleAdaptReelInStudio}
-                  onOpenYourStyle={() => navigateWorkspace('dna', 'profile')}
-                  savedScriptsCount={savedScripts.filter((s) => !s.archived).length}
-                  firstReelProgress={computeFirstReelProgress({
-                    onboardingCompleted: hasResolvedOnboarding(creatorProfile),
-                    savedScriptsCount: savedScripts.filter((s) => !s.archived).length,
-                    hasShotList: firstShotListViewed,
-                    hasTrackedReel:
-                      Boolean(igPulseState?.latestSnapshot?.recentPosts?.length) ||
-                      savedScripts.some((s) => s.productionStage === 'posted'),
-                    dismissed: firstReelProgressDismissed,
-                  })}
-                  onDismissFirstReelProgress={() => {
-                    dismissFirstReelProgress();
-                    setFirstReelProgressDismissed(true);
-                  }}
-                  showFirstRemixBeacon={
-                    !firstRemixBeaconDismissed &&
-                    savedScripts.filter((s) => !s.archived).length === 0
-                  }
-                  onDismissFirstRemixBeacon={() => {
-                    dismissFirstRemixBeacon();
-                    setFirstRemixBeaconDismissed(true);
-                  }}
-                  latestActiveDraft={(() => {
-                    const active = [...savedScripts]
-                      .filter((s) => !s.archived)
-                      .sort((a, b) =>
-                        String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
-                      );
-                    return active[0]
-                      ? { id: active[0].id, title: active[0].title || 'Untitled Script' }
-                      : null;
-                  })()}
-                  onContinueDraft={(scriptId) => {
-                    handleOpenReelProject(scriptId, 'script');
-                  }}
-                  postDnaStatusMessage={postDnaStatusMessage}
-                  onOpenIdeaWithFormat={handleOpenIdeaWithFormat}
                 />
               </Suspense>
             </div>
@@ -16288,15 +15850,6 @@ export default function App() {
         }
       >
         <Suspense fallback={<LazyViewFallback />}>
-        {isInsideUnifiedProjectSurface && activeProjectScript && (
-          <ReelProjectStepper
-            projectTitle={activeProjectScript.title || 'Untitled Reel'}
-            activeStage={effectiveProjectStage}
-            stageStatuses={activeProjectStageStatuses}
-            onSelectStage={handleSelectProjectStage}
-            onBackToAllDrafts={handleExitReelProjectToAllDrafts}
-          />
-        )}
         {/* ============================================================
             01 DISCOVER · SOUNDS LIBRARY & SOUND LAB
             ============================================================ */}
@@ -16457,10 +16010,6 @@ export default function App() {
                 onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                 onSendReelToBoardAgent={handleSendReelToBoardAgent}
                 onAdaptInStudio={handleAdaptReelInStudio}
-                onMakeAnotherFromInsight={(seed) => {
-                  handleOpenFullBriefForReel(seed.reel, seed.initialBrief);
-                }}
-                onExploreViralReels={() => handleSelectTopDestination('explore')}
               />
             )}
           </div>
@@ -16488,25 +16037,6 @@ export default function App() {
                 : ''
             }
           >
-            {vaultBlueprintsMode === 'blueprints' && (
-              <ProjectsDraftsListView
-                scripts={savedScripts}
-                activeProjectId={activeProjectId}
-                hasStoredShotsForScript={(id) =>
-                  hasStoredVisualProjectForScript(visualStorageUserId, visualStorageProfileId, id)
-                }
-                onOpenProject={(scriptId) => handleOpenReelProject(scriptId, 'script')}
-                onExploreViralReels={() => handleSelectTopDestination('explore')}
-                onNewReel={() =>
-                  setScriptBriefModalState({
-                    isOpen: true,
-                    mode: 'from_scratch',
-                    referenceReel: null,
-                    sourceReelItem: null,
-                  })
-                }
-              />
-            )}
             <VaultSubnavBar
               activeMode={vaultBlueprintsMode}
               tabs={[
@@ -17259,33 +16789,11 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            ) : isInsideUnifiedProjectSurface &&
-              activeProjectScript &&
-              effectiveProjectStage === 'idea' ? (
-              <ProjectIdeaStageView
-                script={activeProjectScript}
-                onRefineAngle={() => setMrCopilotOpen(true)}
-                onContinueToScript={() => handleSelectProjectStage('script')}
-                onUpdateGoal={(nextGoal) =>
-                  handleUpdateScript({
-                    ...activeProjectScript,
-                    goal: nextGoal,
-                    updatedAt: new Date().toISOString(),
-                  })
-                }
-              />
             ) : (
               <ScriptStudioView
                 scripts={savedScripts}
                 activeScriptId={activeScriptId}
-                onSelectScript={(id) => {
-                  handleSelectScript(id, true);
-                  setActiveProjectId(id);
-                  setActiveProjectStage('script');
-                }}
-                onContinueToShots={(script) => {
-                  handleOpenReelProject(script.id, 'shots');
-                }}
+                onSelectScript={(id) => handleSelectScript(id, true)}
                 onUpdateScript={handleUpdateScript}
                 onCreateBlankScript={handleCreateBlankScript}
                 onOpenVideoRadar={() => navigateTab('videoradar')}
@@ -17375,7 +16883,6 @@ export default function App() {
                 onSaveBriefScript={handleSaveGuidedStudioScript}
                 onOpenVisualStudio={handleOpenVisualStudio}
                 onOpenVideoEditor={(scriptId) => handleOpenVideoEditor(scriptId)}
-                onOpenYourStyle={() => navigateWorkspace('dna', 'profile')}
                 onOpenPipelineTab={() =>
                   navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' })
                 }
@@ -17418,30 +16925,16 @@ export default function App() {
             >
               <VideoEditorWorkspaceView
                 scripts={savedScripts}
-                linkedScriptId={activeProjectScript?.id ?? videoEditorScriptId}
-                onSelectLinkedScriptId={(nextId) => {
-                  setVideoEditorScriptId(nextId);
-                  if (nextId) {
-                    setActiveProjectId(nextId);
-                    setActiveProjectStage('edit');
-                  }
-                }}
+                linkedScriptId={videoEditorScriptId}
+                onSelectLinkedScriptId={setVideoEditorScriptId}
                 visualKit={activePersonalization.visualKit}
                 onUpdateScript={handleUpdateScript}
-                onMarkAsPosted={(script) => {
-                  handleUpdateScript({
-                    ...script,
-                    productionStage: 'posted',
-                    updatedAt: new Date().toISOString(),
-                  });
-                }}
                 onOpenScriptInStudio={(scriptId) => {
                   if (savedScripts.some((s) => s.id === scriptId)) {
-                    handleOpenReelProject(scriptId, 'script');
-                  } else {
-                    setStudioScriptsMode('scripts');
-                    navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
+                    handleSelectScript(scriptId, true);
                   }
+                  setStudioScriptsMode('scripts');
+                  navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
                 }}
               />
             </Suspense>
@@ -17454,18 +16947,11 @@ export default function App() {
         {activeSection === 'studio' && activeSubTabs.studio === 'visual-studio' && (
           <div key="studio-visual-studio" className="animate-view-enter w-full">
             <VisualStoryStudioView
-              userId={visualStorageUserId}
-              profileId={visualStorageProfileId}
+              userId={syncedUid || googleUser?.uid || 'local-user'}
+              profileId={activeCreatorProfileRecord?.id || 'default'}
               activeBoardId={activeAiBoardId || 'default'}
               creatorNiche={activeCreatorProfileRecord?.niche || creatorProfile?.niche || ''}
               visualKit={activePersonalization.visualKit}
-              linkedScript={activeProjectScript}
-              onShotsReady={() => setShotsSeededVersion((v) => v + 1)}
-              onContinueToEdit={
-                activeProjectScript
-                  ? () => handleOpenReelProject(activeProjectScript.id, 'edit')
-                  : undefined
-              }
               incomingSeed={pendingVisualStudioSeed}
               onConsumeIncomingSeed={() => setPendingVisualStudioSeed(null)}
               incomingProject={pendingAgentVisualProject}
@@ -17957,7 +17443,6 @@ export default function App() {
               canViewSystemStatus={isAdmin}
               advancedMode={advancedMode}
               onToggleAdvancedMode={handleToggleAdvancedMode}
-              syncedPulseReels={igPulseState.latestSnapshot?.recentPosts || []}
               onOpenSystemStatus={
                 isAdmin ? () => handleSelectWorkspaceSubTab('dna', 'system-status') : undefined
               }
@@ -17989,110 +17474,6 @@ export default function App() {
                 isAdmin ? () => handleSelectWorkspaceSubTab('dna', 'system-status') : undefined
               }
             />
-          </div>
-        )}
-
-        {activeSection === 'dna' && activeSubTabs.dna === 'account' && (
-          <div key="dna-account" data-testid="style-account-view" className="animate-view-enter max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 md:py-8 space-y-5">
-            <header className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 sm:p-6 space-y-1.5">
-              <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">
-                Style · Account
-              </div>
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#f7f8f8]">
-                Account &amp; Connected Instagram
-              </h1>
-              <p className="text-xs sm:text-sm text-[#8a8f98]">
-                Manage your connected Instagram handle, cloud sync, backups, and session.
-              </p>
-            </header>
-
-            <section className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-xl bg-[#191a1f] border border-white/[0.09] p-4 space-y-1">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Signed In As
-                  </div>
-                  <div className="text-sm font-semibold text-[#f7f8f8] truncate">
-                    {googleUser?.displayName || (isGuestActive ? 'Guest Session' : 'Local Creator')}
-                  </div>
-                  <div className="text-xs text-[#8a8f98] truncate">
-                    {googleUser?.email || (isGuestActive ? 'Preview mode' : 'Browser storage only')}
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-[#191a1f] border border-white/[0.09] p-4 space-y-1">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Connected Instagram
-                  </div>
-                  <div className="text-sm font-semibold text-[#f7f8f8] truncate">
-                    {creatorProfile?.instagramHandle || igPulseState.instagramUrlOrHandle
-                      ? `@${String(creatorProfile?.instagramHandle || igPulseState.instagramUrlOrHandle).replace(/^@/, '')}`
-                      : 'Not connected yet'}
-                  </div>
-                  <div className="inline-flex items-center gap-1.5 text-xs text-[#8a8f98]">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        pendingCloudSyncCount > 0
-                          ? 'bg-[#7c3aed]'
-                          : syncedUid
-                            ? 'bg-[#22c55e]'
-                            : 'bg-[#8a8f98]'
-                      }`}
-                    />
-                    <span>
-                      {pendingCloudSyncCount > 0
-                        ? `${pendingCloudSyncCount} pending sync`
-                        : syncedUid
-                          ? 'Cloud synced'
-                          : 'Local workspace'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setSettingsModalOpen(true)}
-                  className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
-                >
-                  Open Preferences
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadWorkspaceBackup()}
-                  className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-white/[0.12] hover:border-white/[0.22] text-[#f7f8f8] text-xs font-medium cursor-pointer transition-colors"
-                >
-                  Download Backup
-                </button>
-                {pendingCloudSyncCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleRetryCloudSync}
-                    className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-white/[0.12] text-[#f7f8f8] text-xs font-medium cursor-pointer"
-                  >
-                    Retry Sync
-                  </button>
-                )}
-                {googleUser && !isGuestActive ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleGoogleSignOut()}
-                    className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-[#ef4444]/35 hover:border-[#ef4444]/60 text-[#fca5a5] text-xs font-semibold cursor-pointer sm:ml-auto transition-colors"
-                  >
-                    Sign Out
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleGoogleSignIn(false)}
-                    className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-white/[0.14] text-[#f7f8f8] text-xs font-semibold cursor-pointer sm:ml-auto transition-colors"
-                  >
-                    Sign In
-                  </button>
-                )}
-              </div>
-            </section>
           </div>
         )}
 
@@ -18377,18 +17758,6 @@ export default function App() {
           }
         }}
       />
-
-      {commandPaletteOpen && (
-        <Suspense fallback={null}>
-          <CommandPalette
-            isOpen={commandPaletteOpen}
-            isOwner={isAdmin}
-            scripts={savedScripts}
-            onClose={() => setCommandPaletteOpen(false)}
-            onExecuteAction={handleExecuteCommandPaletteAction}
-          />
-        </Suspense>
-      )}
 
       {quickJumpOpen && (
         <Suspense fallback={null}>
@@ -18808,19 +18177,17 @@ export default function App() {
         </div>
       )}
 
-      <Suspense fallback={null}>
-        {dnaBridgeNiche && (
-          <DnaTransitionBridge
-            nicheLabel={dnaBridgeNiche}
-            onComplete={handleCompleteDnaBridge}
-          />
-        )}
-
-        <UpgradeOrTopUpSheet
-          isSignedIn={Boolean(googleUser)}
-          onSignIn={() => handleGoogleSignIn(false)}
+      {dnaBridgeNiche && (
+        <DnaTransitionBridge
+          nicheLabel={dnaBridgeNiche}
+          onComplete={handleCompleteDnaBridge}
         />
-      </Suspense>
+      )}
+
+      <UpgradeOrTopUpSheet
+        isSignedIn={Boolean(googleUser)}
+        onSignIn={() => handleGoogleSignIn(false)}
+      />
       </>
     </OverlayProvider>
     </BillingWalletProvider>

@@ -441,7 +441,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
   return (
     <div
       data-testid="workspace-plan-usage-view"
-      className="relative max-w-5xl w-full mx-auto overflow-x-clip px-4 sm:px-6 py-6 md:py-8 space-y-6 bg-[#08090a] text-[#f7f8f8]"
+      className="relative max-w-5xl w-full mx-auto overflow-x-clip px-4 sm:px-6 md:pl-36 md:pr-6 xl:px-36 py-6 md:py-8 space-y-6 bg-[#08090a] text-[#f7f8f8]"
     >
       {/* Restrained localized top accent halo */}
       <div className="pointer-events-none fixed inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.08)_0%,transparent_70%)] -z-10" />
@@ -504,7 +504,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       <header className="rounded-3xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] mb-1">
-            Your Style · Plan &amp; Billing (EUR)
+            Creator DNA · Billing &amp; Credits (EUR)
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#f7f8f8]">
             Plan &amp; Usage
@@ -670,7 +670,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#8a8f98]">
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                 <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" />
-                AI Coach cap: {wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps} tool
+                Brain V2 cap: {wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps} tool
                 steps/turn
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
@@ -741,7 +741,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <p className="text-xs text-[#8a8f98] mt-0.5 break-words">
                 {user?.email ||
                   (isGuestSession
-                    ? 'Sign in with Google or email to sync your credits, subscription, and Your Style across devices.'
+                    ? 'Sign in with Google or email to sync your credits, subscription, and Creator DNA across devices.'
                     : 'Workspace is saved locally in your browser.')}
               </p>
             </div>

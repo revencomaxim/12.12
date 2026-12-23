@@ -41,15 +41,6 @@ const ReelNativePlayerModal = lazyWithRetry(() =>
   import('./ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
 );
 import { VideoRadarFiltersSheet } from './VideoRadarFiltersSheet';
-import { ExploreIdeaBar } from './ExploreIdeaBar';
-import { IdeaFormatMatchSheet } from './IdeaFormatMatchSheet';
-import {
-  applyExplorePreset,
-  matchIdeaToViralFormats,
-  type ExplorePresetId,
-  type MatchedViralFormat,
-} from '../utils/exploreFormatMatcher';
-import type { FirstReelProgressState } from '../utils/onboardingActivation';
 import {
   VIDEO_RADAR_CARD_SHELL_CLASS,
   VIDEO_RADAR_FOOTER_CLASS,
@@ -247,16 +238,6 @@ interface ReelsResearchFeedViewProps {
   onSendReelToBoardAgent?: (payload: ReelWorkspaceTransferPayload) => void;
   onAddReelToBoard?: (reel: GlobalReelItem) => Promise<void> | void;
   onAdaptInStudio?: (reel: GlobalReelItem) => void;
-  onOpenYourStyle?: () => void;
-  firstReelProgress?: FirstReelProgressState | null;
-  onDismissFirstReelProgress?: () => void;
-  showFirstRemixBeacon?: boolean;
-  onDismissFirstRemixBeacon?: () => void;
-  latestActiveDraft?: { id: string; title: string } | null;
-  onContinueDraft?: (scriptId: string) => void;
-  postDnaStatusMessage?: string | null;
-  onOpenIdeaWithFormat?: (rawIdea: string, format: MatchedViralFormat) => void;
-  savedScriptsCount?: number;
   enableMobileCardSnap?: boolean;
   isAiDrawerOpen?: boolean;
   /** True when the VideoRadar tab is currently visible in the persistent WorkspaceShell slot */
@@ -353,16 +334,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   onSendReelToBoardAgent,
   onAddReelToBoard,
   onAdaptInStudio,
-  onOpenYourStyle,
-  firstReelProgress = null,
-  onDismissFirstReelProgress,
-  showFirstRemixBeacon,
-  onDismissFirstRemixBeacon,
-  latestActiveDraft = null,
-  onContinueDraft,
-  postDnaStatusMessage = null,
-  onOpenIdeaWithFormat,
-  savedScriptsCount = 0,
   enableMobileCardSnap = false,
   isAiDrawerOpen = false,
   isActiveTab = true,
@@ -464,9 +435,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     Math.random().toString(36).slice(2, 10)
   );
   const [sortBy, setSortBy] = useState<ReelsFeedSortOption>('fresh_mix');
-  const [explorePreset, setExplorePreset] = useState<ExplorePresetId>('best_outliers');
-  const [ideaMatchOpen, setIdeaMatchOpen] = useState(false);
-  const [ideaMatchQuery, setIdeaMatchQuery] = useState('');
   const [unseenRemaining, setUnseenRemaining] = useState<number | null>(null);
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [minOutlier, setMinOutlier] = useState<string>('');
@@ -4930,13 +4898,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (isSearchActive || universalQuery.trim().length >= 2) {
       return [...reels];
     }
-    const baseFiltered = filterReelsBySearchInput({
+    return filterReelsBySearchInput({
       reels,
       inputQuery: universalQuery,
       activeMode,
       activeSearchQuery,
     });
-    return activeTab === 'all' ? applyExplorePreset(baseFiltered, explorePreset) : baseFiltered;
   }, [
     activeTab,
     isSearchActive,
@@ -4947,13 +4914,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     vaultCategoryFilter,
     vaultReadyOnly,
     vaultSearchQuery,
-    explorePreset,
   ]);
-
-  const matchedIdeaFormats = useMemo(
-    () => (ideaMatchOpen ? matchIdeaToViralFormats(ideaMatchQuery, reels) : []),
-    [ideaMatchOpen, ideaMatchQuery, reels]
-  );
   // Track scroll + viewport metrics via rAF-throttled listener for true sliding-window virtualization
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -7114,7 +7075,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const handleAdaptCardInStudio = useCallback(
     (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
-      onDismissFirstRemixBeacon?.();
       setPlayingReelId(null);
       markReelViewedAndCheckPrefetch(reel.shortcode, {
         interaction: 'played',
@@ -7204,86 +7164,65 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         </div>
       )}
 
-      {/* Brief Non-Blocking Post-DNA Synthesis Status Banner */}
-      {postDnaStatusMessage && activeTab === 'all' && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="post-dna-synthesis-banner"
-          className="mb-2.5 rounded-xl border border-[#22c55e]/30 bg-[#111215] px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#f7f8f8] min-w-0 max-w-full"
-        >
-          <span className="h-2 w-2 rounded-full bg-[#22c55e] animate-pulse shrink-0" aria-hidden="true" />
-          <span className="truncate font-medium">{postDnaStatusMessage}</span>
-        </div>
-      )}
-
-      {/* Day-1 Vanishing Endowed-Progress Strip (1 of 4 done post-DNA) OR Day-30 Continue Draft Pill */}
-      {activeTab === 'all' && firstReelProgress?.visible ? (
+      {/* Compact Visual 3-Step First-Win Activation Strip (shown ONLY when scriptsCount === 0) */}
+      {showFirstWinActivationBanner && (
         <div
           role="region"
-          aria-label="First Reel progress"
-          data-testid="first-reel-progress-strip"
-          className="mb-3 rounded-xl border border-white/[0.09] bg-[#111215] px-3 py-2.5 sm:px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0 max-w-full"
+          aria-label="First-win quick start"
+          data-testid="first-win-activation-banner"
+          className="mb-3 rounded-xl border border-white/[0.09] bg-[#111215] px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden"
         >
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 flex-1">
-            <span
-              data-testid="first-reel-progress-summary"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f7f8f8] whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
-              <span>{firstReelProgress.summaryLabel}</span>
-            </span>
-            <ol className="flex flex-wrap items-center gap-1.5 min-w-0">
-              {firstReelProgress.steps.map((step) => (
-                <li
-                  key={step.id}
-                  data-testid={`first-reel-step-${step.id}`}
-                  data-completed={step.completed ? 'true' : 'false'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] border whitespace-nowrap ${
-                    step.completed
-                      ? 'bg-[#22c55e]/12 border-[#22c55e]/35 text-[#dcfce7] font-medium'
-                      : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98]'
-                  }`}
-                >
-                  {step.completed ? (
-                    <Check className="w-3 h-3 text-[#22c55e] shrink-0" aria-hidden="true" />
-                  ) : (
-                    <span className="h-1.5 w-1.5 rounded-full bg-white/25 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{step.label}</span>
-                </li>
-              ))}
-            </ol>
+          <ol className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.14] bg-[#191a1f] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-[#f7f8f8] min-w-0">
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ffffff] text-[10px] font-bold text-[#08090a]">
+                1
+              </span>
+              <span className="truncate">Pick a starter Reel</span>
+            </li>
+            <li className="hidden sm:inline text-[#8a8f98] text-xs select-none" aria-hidden="true">
+              →
+            </li>
+            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#08090a] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-medium text-[#d0d6e0] min-w-0">
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#d0d6e0]">
+                2
+              </span>
+              <span className="truncate">Click Adapt Script (5 cr)</span>
+            </li>
+            <li className="hidden sm:inline text-[#8a8f98] text-xs select-none" aria-hidden="true">
+              →
+            </li>
+            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#08090a] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-medium text-[#d0d6e0] min-w-0">
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#d0d6e0]">
+                3
+              </span>
+              <span className="truncate">Get your DNA Shoot Plan</span>
+            </li>
+          </ol>
+          <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 min-w-0">
+            {onStartBlankInStudio && (
+              <button
+                type="button"
+                data-testid="first-win-start-blank-studio-btn"
+                onClick={onStartBlankInStudio}
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Or Start From 4 Blueprints →
+              </button>
+            )}
+            {onDismissFirstWinActivationBanner && (
+              <button
+                type="button"
+                data-testid="first-win-dismiss-btn"
+                onClick={onDismissFirstWinActivationBanner}
+                aria-label="Dismiss activation banner"
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
-          {onDismissFirstReelProgress && (
-            <button
-              type="button"
-              data-testid="first-reel-progress-dismiss-btn"
-              onClick={onDismissFirstReelProgress}
-              aria-label="Dismiss First Reel progress"
-              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer self-end lg:self-center shrink-0"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )}
         </div>
-      ) : activeTab === 'all' && latestActiveDraft && onContinueDraft ? (
-        <div className="mb-3 flex items-center min-w-0 max-w-full">
-          <button
-            type="button"
-            data-testid="resume-draft-pill"
-            onClick={() => onContinueDraft(latestActiveDraft.id)}
-            className="inline-flex items-center gap-2 min-h-[44px] md:min-h-[36px] max-w-full px-3.5 py-1.5 rounded-full bg-[#111215] border border-white/[0.09] hover:border-white/[0.2] text-xs font-medium text-[#f7f8f8] transition-colors cursor-pointer"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
-            <span className="text-[#8a8f98] shrink-0">Continue:</span>
-            <span className="truncate font-semibold">
-              &ldquo;{latestActiveDraft.title}&rdquo;
-            </span>
-            <span className="text-[#8a8f98] shrink-0" aria-hidden="true">→</span>
-          </button>
-        </div>
-      ) : null}
+      )}
 
       <main
         className={`flex-1 max-w-[1440px] w-full mx-auto flex flex-col gap-4 ${
@@ -7299,18 +7238,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             enableMobileCardSnap ? 'max-md:snap-start md:snap-none ' : ''
           }flex flex-col gap-2 pb-2.5 sm:pb-3 border-b border-white/[0.08] min-w-0 max-w-full`}
         >
-          {/* Door B: Top-Anchored Raw Idea Bar (never bottom-fixed on mobile) */}
-          {activeTab === 'all' && (
-            <ExploreIdeaBar
-              nicheLabel={activeNicheLabel || canonicalProfileNiche}
-              showExampleChips={savedScriptsCount === 0}
-              onSubmitIdea={(rawIdea) => {
-                setIdeaMatchQuery(rawIdea);
-                setIdeaMatchOpen(true);
-              }}
-            />
-          )}
-
           {/* Row 1: Unified DNA VideoRadar Scope Switcher (My Niche | Adjacent Craft) */}
           {activeTab === 'all' && (
             <div className="flex flex-row items-center justify-between gap-2 min-w-0">
@@ -7322,19 +7249,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 >
                   {radarScope === 'my_niche'
                     ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
-                      'Trending Reels beating their channel average'
+                      'DNA-tailored creators & fresh breakout videos'
                     : 'Adjacent high-craft storytelling & creative peers outside your core niche'}
                 </span>
-                {onOpenYourStyle && (
-                  <button
-                    type="button"
-                    data-testid="explore-in-your-style-chip"
-                    onClick={onOpenYourStyle}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#111215] border border-[#22c55e]/30 hover:border-[#22c55e]/55 text-[10.5px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <span>In Your Style ✓</span>
-                  </button>
-                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
@@ -7540,43 +7457,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   </button>
                 )}
               </div>
-
-              {/* Door A: 1-Tap Default Presets (Best Outliers | Quick Wins) */}
-              {activeTab === 'all' && (
-                <div
-                  role="group"
-                  aria-label="Explore presets"
-                  data-testid="explore-presets-group"
-                  className="inline-flex items-center gap-1.5 shrink-0"
-                >
-                  <button
-                    type="button"
-                    data-testid="explore-preset-best-outliers"
-                    aria-pressed={explorePreset === 'best_outliers'}
-                    onClick={() => setExplorePreset('best_outliers')}
-                    className={`inline-flex items-center justify-center min-h-[44px] md:min-h-[40px] px-3 rounded-[8px] border text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      explorePreset === 'best_outliers'
-                        ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a]'
-                        : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'
-                    }`}
-                  >
-                    Best Outliers
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="explore-preset-quick-wins"
-                    aria-pressed={explorePreset === 'quick_wins'}
-                    onClick={() => setExplorePreset('quick_wins')}
-                    className={`inline-flex items-center justify-center min-h-[44px] md:min-h-[40px] px-3 rounded-[8px] border text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      explorePreset === 'quick_wins'
-                        ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a]'
-                        : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'
-                    }`}
-                  >
-                    Quick Wins
-                  </button>
-                </div>
-              )}
 
               <button
                 type="button"
@@ -8431,7 +8311,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       isPlayingInline={playingReelId === reel.shortcode}
                       isMuted={isMuted}
                       enableMobileCardSnap={enableMobileCardSnap}
-                      adaptButtonLabel="Remix This"
+                      adaptButtonLabel="Adapt Script"
                       thumbRetryVersion={thumbRetryVersion}
                       registerCardRef={registerCardRef}
                       onOpenDetails={openReelModal}
@@ -8464,7 +8344,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       }
                       onShowToast={showToast}
                       highlightAdaptCue={Boolean(
-                        (showFirstRemixBeacon ?? showFirstWinActivationBanner) &&
+                        showFirstWinActivationBanner &&
                           activeTab === 'all' &&
                           !isSearchActive &&
                           slidingWindow.startIndex + localIdx === 0
@@ -9021,23 +8901,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           </div>
         </OverlayPortal>
       )}
-
-      {/* Door B: Viral Structure Match Sheet (0 extra scraping calls) */}
-      <IdeaFormatMatchSheet
-        open={ideaMatchOpen}
-        rawIdea={ideaMatchQuery}
-        matches={matchedIdeaFormats}
-        onClose={() => setIdeaMatchOpen(false)}
-        onUseFormat={(format, rawIdea) => {
-          setIdeaMatchOpen(false);
-          onDismissFirstRemixBeacon?.();
-          if (onOpenIdeaWithFormat) {
-            onOpenIdeaWithFormat(rawIdea, format);
-          } else if (format.sourceReel && onAdaptInStudio) {
-            onAdaptInStudio(format.sourceReel);
-          }
-        }}
-      />
 
       {/* Floating Bottom Filters Sheet Trigger Pill (fades in smoothly past Card #1; opens slide-up Filters sheet over current card) */}
       {(() => {

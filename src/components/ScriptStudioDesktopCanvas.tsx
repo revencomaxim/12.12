@@ -58,10 +58,6 @@ import {
   formatDurationClock,
   parseSpokenDeliveryTokens,
 } from '../utils/filmingTeleprompterModel';
-import {
-  applyDeterministicInlineRewrite,
-  type InlineRewriteTone,
-} from '../utils/reelProjectStages';
 
 interface ScriptStudioDesktopCanvasProps {
   script: ScriptBlueprint;
@@ -192,17 +188,6 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   onOpenStoryboardLightbox,
 }) => {
   const [openRewriteMenuBeatId, setOpenRewriteMenuBeatId] = useState<string | null>(null);
-  const [inlineSelection, setInlineSelection] = useState<{
-    beatId: string;
-    start: number;
-    end: number;
-    text: string;
-  } | null>(null);
-  const [inlineUndoSnapshot, setInlineUndoSnapshot] = useState<{
-    beatId: string;
-    previousText: string;
-    toneLabel: string;
-  } | null>(null);
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
   const [copiedShotList, setCopiedShotList] = useState(false);
   const [copiedStoryboard, setCopiedStoryboard] = useState(false);
@@ -222,48 +207,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
   React.useEffect(() => {
     setActiveDialogueRoleFilter('all');
-    setInlineSelection(null);
-    setInlineUndoSnapshot(null);
   }, [script.id]);
-
-  const handleTrackSpokenSelection = (
-    beatId: string,
-    target: HTMLTextAreaElement
-  ) => {
-    const start = target.selectionStart ?? 0;
-    const end = target.selectionEnd ?? 0;
-    const slice = target.value.slice(start, end);
-    if (end - start >= 3 && slice.trim().length >= 3) {
-      setInlineSelection({ beatId, start, end, text: slice });
-    } else if (inlineSelection?.beatId === beatId) {
-      setInlineSelection(null);
-    }
-  };
-
-  const handleApplyInlineRewriteChip = (
-    beat: TimelineBeat,
-    tone: InlineRewriteTone,
-    toneLabel: string
-  ) => {
-    if (!inlineSelection || inlineSelection.beatId !== beat.id) return;
-    const currentText = beat.spokenScript || beat.voiceover || '';
-    const { start, end, text } = inlineSelection;
-    const rewrittenSlice = applyDeterministicInlineRewrite(text, tone);
-    const nextText = `${currentText.slice(0, start)}${rewrittenSlice}${currentText.slice(end)}`;
-    setInlineUndoSnapshot({
-      beatId: beat.id,
-      previousText: currentText,
-      toneLabel,
-    });
-    onBeatFieldChange(beat.id, 'spokenScript', nextText);
-    setInlineSelection(null);
-  };
-
-  const handleUndoInlineRewrite = () => {
-    if (!inlineUndoSnapshot) return;
-    onBeatFieldChange(inlineUndoSnapshot.beatId, 'spokenScript', inlineUndoSnapshot.previousText);
-    setInlineUndoSnapshot(null);
-  };
 
   const changeShotListViewMode = (nextMode: 'cards' | 'table') => {
     setShotListViewMode(nextMode);
@@ -3495,70 +3439,12 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 value={spokenVal}
                 placeholder="Write your verbatim spoken lines here..."
                 onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
-                onSelect={(e) => handleTrackSpokenSelection(beat.id, e.currentTarget)}
-                onMouseUp={(e) => handleTrackSpokenSelection(beat.id, e.currentTarget)}
-                onKeyUp={(e) => handleTrackSpokenSelection(beat.id, e.currentTarget)}
-                className={`w-full px-3.5 py-2.5 text-base md:text-[15px] leading-relaxed text-[#f7f8f8] placeholder:text-[#8a8f98]/60 bg-[#191a1f]/80 border border-white/[0.09] focus:border-[#7c3aed]/70 focus:bg-[#191a1f] focus:outline-none rounded-lg transition-colors ${
+                className={`w-full px-3.5 py-2.5 text-[15px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] bg-[#0D1418]/75 border border-white/[0.07] focus:border-[#2BB3C0] focus:bg-[#0D1418] focus:outline-none rounded-lg transition-colors ${
                   injectedForBeat.length > 0 && rhythmReviewReport?.isFlashActive
-                    ? 'bg-[#191a1f] border-[#7c3aed]/60'
+                    ? 'bg-[#1A1308] border-[#F28C28]/60'
                     : ''
                 }`}
               />
-
-              {inlineSelection?.beatId === beat.id && (
-                <div
-                  role="toolbar"
-                  aria-label="Inline text rewrite options"
-                  data-testid="inline-script-rewrite-bar"
-                  className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#111215] border border-white/[0.14]"
-                >
-                  <span className="text-[11px] font-mono text-[#8a8f98] pr-1">
-                    Rewrite selection:
-                  </span>
-                  {(
-                    [
-                      { id: 'punchier', label: 'Punchier' },
-                      { id: 'shorter', label: 'Shorter' },
-                      { id: 'casual', label: 'More Casual' },
-                    ] as const
-                  ).map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      data-testid={`inline-rewrite-chip-${chip.id}`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleApplyInlineRewriteChip(beat, chip.id, chip.label)}
-                      className="min-h-[44px] md:min-h-[30px] px-3 md:px-2.5 rounded-lg bg-[#191a1f] hover:bg-[#ffffff] text-[#f7f8f8] hover:text-[#08090a] border border-white/[0.12] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setInlineSelection(null)}
-                    className="ml-auto min-h-[44px] md:min-h-[30px] px-2 text-xs text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-
-              {inlineUndoSnapshot?.beatId === beat.id && (
-                <div
-                  data-testid="inline-rewrite-undo-banner"
-                  className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#111215] border border-[#22c55e]/30 text-xs text-[#d0d6e0]"
-                >
-                  <span>Applied &ldquo;{inlineUndoSnapshot.toneLabel}&rdquo; rewrite.</span>
-                  <button
-                    type="button"
-                    data-testid="inline-rewrite-undo-btn"
-                    onClick={handleUndoInlineRewrite}
-                    className="min-h-[36px] md:min-h-[26px] px-2.5 rounded-md bg-[#191a1f] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] hover:border-white/[0.22] cursor-pointer"
-                  >
-                    Undo
-                  </button>
-                </div>
-              )}
 
               {injectedForBeat.length > 0 && (
                 <div className="mt-2 rounded-lg px-3 py-2 border border-[#F28C28]/30 bg-[#12161A] text-xs leading-relaxed text-[#D7E2E7]">

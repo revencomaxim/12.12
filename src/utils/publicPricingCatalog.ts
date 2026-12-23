@@ -10,7 +10,7 @@ export type PublicPlanTier = 'free' | 'starter' | 'pro' | 'studio';
 export type PaidPublicPlanTier = Exclude<PublicPlanTier, 'free'>;
 export type PublicBillingCycle = 'monthly' | 'yearly';
 
-export const PUBLIC_ROLLOVER_LABEL = 'Monthly credits refresh every 30 days · Top-up credits never expire';
+export const PUBLIC_ROLLOVER_LABEL = '1-month credit rollover';
 export const PUBLIC_YEARLY_PROMO_LABEL = '2+ months free';
 
 export interface PublicPlanOffer {
@@ -107,10 +107,10 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     ctaLabel: 'Start Free (30 Credits)',
     highlights: [
       '30 one-time starter credits (never expire)',
-      'Cached Explore outlier feed',
+      'Cached VideoRadar outlier feed',
       'Express Adapt across all 11 video formats',
       'Unlimited 0 cr Local Video Editor',
-      'AI Coach up to 1 tool step / turn',
+      'Brain V2 up to 1 tool step / turn',
     ],
   },
   starter: {
@@ -136,11 +136,11 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     ctaLabel: 'Start with Starter',
     highlights: [
       '50 monthly credits (~15 full Reels/mo)',
-      'Monthly credits refresh every 30 days · Top-up credits never expire',
-      'Live fresh Explore niche scouting',
+      '1-month credit rollover',
+      'Live fresh VideoRadar niche scouting',
       'Express Adapt across all 11 video formats',
       'Unlimited 0 cr Local Video Editor',
-      'AI Coach up to 4 tool steps / turn',
+      'Brain V2 up to 4 tool steps / turn',
     ],
   },
   pro: {
@@ -168,11 +168,11 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     ctaLabel: 'Start with Creator Pro',
     highlights: [
       '180 monthly credits (~50 full Reels/mo)',
-      'Monthly credits refresh every 30 days · Top-up credits never expire',
-      'Full Strategy Board, Carousels & Your Style',
-      '2K Pro Shot List frames & 9:16 storyboards',
+      '1-month credit rollover',
+      'Full AI Agent Board, Carousels & Creator DNA',
+      '2K Pro Visual Studio frames & 9:16 storyboards',
       'Unlimited 0 cr Local Video Editor',
-      'AI Coach up to 6 tool steps / turn',
+      'Brain V2 up to 6 tool steps / turn',
     ],
   },
   studio: {
@@ -198,11 +198,11 @@ export const PUBLIC_PLANS: Readonly<Record<PublicPlanTier, PublicPlanOffer>> = O
     ctaLabel: 'Start with Studio',
     highlights: [
       '600 monthly credits (~160 full Reels/mo)',
-      'Monthly credits refresh every 30 days · Top-up credits never expire',
-      'Multi-brand Your Style profiles',
+      '1-month credit rollover',
+      'Multi-brand Creator DNA profiles',
       'Priority generation across all 11 video formats',
       'Unlimited 0 cr Local Video Editor',
-      'AI Coach up to 8 tool steps / turn',
+      'Brain V2 up to 8 tool steps / turn',
     ],
   },
 });

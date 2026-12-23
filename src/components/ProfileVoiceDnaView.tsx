@@ -48,8 +48,6 @@ import type { CreatorProfile } from '../utils/onboardingUtils';
 import type { VoiceDnaProfile } from '../utils/voiceDnaUtils';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 import type { BrandProfile } from '../types/aiBoard';
-import type { InstagramPulsePost } from '../utils/instagramPulseUtils';
-import { buildStyleSummaryCards } from '../utils/insightsAndStyleUx4';
 import { normalizeBrandIdentity, type BrandIdentityProfile } from '../utils/brandDnaUtils';
 import { normalizeHandle } from '../utils/handleUtils';
 import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
@@ -192,7 +190,6 @@ interface ProfileVoiceDnaViewProps {
     profileId: string,
     updated: UpdatedBrainPreferencesPayload
   ) => void;
-  syncedPulseReels?: InstagramPulsePost[];
 }
 
 export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
@@ -234,12 +231,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   advancedMode = false,
   onToggleAdvancedMode,
   onApplyBrainPreferencesUpdate,
-  syncedPulseReels = [],
 }) => {
   const { language, setLanguage, supportedLanguages } = useLanguage();
   const [activeSubTab, setActiveSubTab] =
     useState<DnaPersonalizationSubTab>('identity-voice');
-  const [tuneAiMemoryOpen, setTuneAiMemoryOpen] = useState(false);
 
   const resolvedRecord: CreatorProfileRecord = useMemo(() => {
     if (activeProfileRecord) return activeProfileRecord;
@@ -751,22 +746,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
     channels.contentMix.nurture +
     channels.contentMix.positioning;
 
-  const styleSummary = useMemo(
-    () =>
-      buildStyleSummaryCards({
-        creatorProfile,
-        profileRecord: draft,
-        voiceToneSummary: voiceDna?.toneAndEnergy || voiceDna?.pacingAndRhythm || null,
-        syncedReels: syncedPulseReels,
-        savedScriptsCount: scriptsCount,
-      }),
-    [creatorProfile, draft, voiceDna?.toneAndEnergy, voiceDna?.pacingAndRhythm, syncedPulseReels, scriptsCount]
-  );
-
   return (
     <main
       data-testid="profile-voice-dna-view"
-      className="relative w-full max-w-[1180px] mx-auto px-4 sm:px-6 py-6 md:py-8 space-y-6"
+      className="relative w-full max-w-[1180px] mx-auto px-4 sm:px-6 md:pl-36 md:pr-8 py-6 md:py-8 space-y-6"
     >
       {/* Subtle Obsidian localized accent halo behind main header */}
       <div className="pointer-events-none hidden md:flex fixed inset-x-0 top-12 justify-center overflow-hidden opacity-25 -z-10">
@@ -779,13 +762,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#8a8f98]">
               <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#c4b5fd]" />
-              <span>YOUR STYLE · AUTO-LEARNED</span>
+              <span>CREATOR DNA · PERSONALIZATION ENGINE</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#f7f8f8] truncate">
               {draft.name || 'Creator Profile'}
             </h1>
             <p className="text-xs sm:text-[13px] text-[#8a8f98] max-w-2xl leading-relaxed">
-              Auto-learned from your niche &amp; best Reels. Every preference saved here tunes Explore, Script, Shot List, and Insights.
+              Every block saved here adapts Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper, and Instagram DM Auto-Pilot.
             </p>
           </div>
 
@@ -969,7 +952,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
                   <div>
                     <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">
-                      Your Style
+                      Creator DNA
                     </span>
                     <h3 className="text-sm font-semibold text-[#F8FAFC] mt-0.5">
                       Create New Creator Profile
@@ -1105,97 +1088,6 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         )}
       </header>
 
-      {/* LEVEL 1: Calm 3-Card Your Style Overview (Default Visible) */}
-      <section
-        data-testid="style-summary-cards"
-        aria-label="Your Style summary"
-        className="space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-medium text-[#8a8f98]">
-            Your Style runs automatically in the background across Explore, Script, and Shots.
-          </div>
-          {styleSummary.styleUpdatedCue && (
-            <span
-              data-testid="style-updated-from-reel-cue"
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 text-[11px] font-medium text-[#22c55e]"
-            >
-              {styleSummary.styleUpdatedCue}
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {styleSummary.cards.map((card) => (
-            <article
-              key={card.id}
-              data-testid={`style-card-${card.id}`}
-              className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8a8f98]">
-                    {card.title}
-                  </span>
-                  {card.badge && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-medium border ${
-                        card.badge === 'Synced' || card.badge === 'Active' || card.badge === 'Matched'
-                          ? 'bg-[#22c55e]/12 border-[#22c55e]/35 text-[#22c55e]'
-                          : 'bg-[#191a1f] border-white/[0.1] text-[#8a8f98]'
-                      }`}
-                    >
-                      {card.badge}
-                    </span>
-                  )}
-                </div>
-                <h2 className="text-base font-semibold tracking-tight text-[#f7f8f8] leading-snug">
-                  {card.headline}
-                </h2>
-              </div>
-
-              <ul className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                {card.details.map((line, idx) => (
-                  <li key={idx} className="text-xs text-[#d0d6e0] leading-relaxed">
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* LEVEL 2: On-Demand Collapsible Tune AI Memory Drawer (ZERO Feature Removals) */}
-      <section aria-label="Tune AI Memory controls" className="space-y-4">
-        <button
-          type="button"
-          data-testid="tune-ai-memory-toggle"
-          aria-expanded={tuneAiMemoryOpen}
-          onClick={() => setTuneAiMemoryOpen((prev) => !prev)}
-          className="w-full min-h-[56px] rounded-2xl bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] px-5 py-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-        >
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#c4b5fd] shrink-0" aria-hidden="true" />
-              <span className="text-sm font-semibold text-[#f7f8f8]">Tune AI Memory</span>
-            </div>
-            <p className="text-xs text-[#8a8f98]">
-              Manual voice rules, writing samples, camera gear, visual kit, banned words, and recalibration.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#191a1f] border border-white/[0.1] text-xs font-semibold text-[#d0d6e0] shrink-0 whitespace-nowrap">
-            <span>{tuneAiMemoryOpen ? 'Hide' : 'Open'}</span>
-            {tuneAiMemoryOpen ? (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-          </span>
-        </button>
-
-        {tuneAiMemoryOpen && (
-          <div data-testid="tune-ai-memory-panel" className="space-y-6">
       {/* 5 Floating Glass Sub-Pills Navigation */}
       <nav
         aria-label="Creator Personalization Blocks"
@@ -3549,9 +3441,6 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           </section>
         </div>
       )}
-          </div>
-        )}
-      </section>
     </main>
   );
 };

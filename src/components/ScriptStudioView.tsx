@@ -37,7 +37,6 @@ import {
   FileText,
   Wand2,
   ChevronDown,
-  ChevronRight,
   Download,
   ExternalLink,
   Sparkles,
@@ -245,7 +244,6 @@ interface ScriptStudioViewProps {
   onSelectScript: (id: string) => void;
   onUpdateScript: (script: ScriptBlueprint) => void;
   onCreateBlankScript: () => void;
-  onOpenYourStyle?: () => void;
   onOpenVideoRadar?: () => void;
   onDeleteScript: (id: string) => void;
   onQuickGenerateScript: (payload: {
@@ -354,7 +352,6 @@ interface ScriptStudioViewProps {
   onDismissPostAdaptToast?: () => void;
   autoSelectShelfForScriptId?: string | null;
   openNewProjectNonce?: number;
-  onContinueToShots?: (script: ScriptBlueprint) => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -363,7 +360,6 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onSelectScript,
   onUpdateScript,
   onCreateBlankScript,
-  onOpenYourStyle,
   onOpenVideoRadar,
   onDeleteScript,
   onQuickGenerateScript,
@@ -432,7 +428,6 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onDismissPostAdaptToast,
   autoSelectShelfForScriptId = null,
   openNewProjectNonce = 0,
-  onContinueToShots,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -3957,21 +3952,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               className="mx-auto max-w-xl rounded-2xl border border-white/[0.09] bg-[#111215] p-6 sm:p-10 text-center space-y-5"
             >
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8f98]">
-                    Script · Written in your voice
-                  </p>
-                  {onOpenYourStyle && (
-                    <button
-                      type="button"
-                      data-testid="script-in-your-style-chip"
-                      onClick={onOpenYourStyle}
-                      className="inline-flex items-center gap-1 min-h-[28px] px-2 rounded-full bg-[#191a1f] border border-[#22c55e]/30 text-[10.5px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer whitespace-nowrap"
-                    >
-                      <span>In Your Style ✓</span>
-                    </button>
-                  )}
-                </div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8f98]">
+                  Production Studio
+                </p>
                 <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#f7f8f8]">
                   Start from a proven viral outlier or build from scratch
                 </h1>
@@ -5047,28 +5030,6 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       onRemoveStoryboardFrame={handleRemoveStoryboardFrame}
                       onOpenStoryboardLightbox={(beatId) => setStoryboardLightboxBeatId(beatId)}
                     />
-                    {onContinueToShots && activeScript && (
-                      <div
-                        data-testid="script-stage-forward-bar"
-                        className="mt-4 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-2 text-xs text-[#8a8f98]">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#111215] border border-[#22c55e]/30 text-[#d0d6e0]">
-                            In Your Style ✓
-                          </span>
-                          <span>Ready to plan your 9:16 camera shots?</span>
-                        </div>
-                        <button
-                          type="button"
-                          data-testid="script-stage-build-shots-btn"
-                          onClick={() => onContinueToShots(activeScript)}
-                          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <span>Build Shot List</span>
-                          <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
                     </div>
                   )}
                 </div>

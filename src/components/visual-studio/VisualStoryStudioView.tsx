@@ -22,15 +22,8 @@ import {
   Sparkles,
   Trash2,
   Undo2,
-  Video,
   X,
 } from 'lucide-react';
-import type { ScriptBlueprint } from '../../types/script';
-import { MobileFilmModeOverlay } from '../projects/MobileFilmModeOverlay';
-import {
-  extractFilmModeShots,
-  seedVisualShotsFromScript,
-} from '../../utils/reelProjectStages';
 import { MobileSheet } from '../layout/MobileSheet';
 import { ensureDisplayFontsLoaded } from '../../utils/fontLoader';
 import { emitEcosystemEvent, subscribeEcosystemEvent } from '../../utils/ecosystemBus';
@@ -93,10 +86,6 @@ import {
   loadVisualProjectFromLocalStorage,
   saveVisualProjectToLocalStorage,
 } from './visualStudioStorage';
-import {
-  loadVisualProjectFromCloud,
-  saveVisualProjectToCloud,
-} from '../../lib/cloudSqlSync';
 
 export interface VisualStoryStudioViewProps {
   userId: string;
@@ -104,9 +93,6 @@ export interface VisualStoryStudioViewProps {
   activeBoardId?: string | null;
   creatorNiche?: string;
   visualKit?: VisualKitSummary | null;
-  linkedScript?: ScriptBlueprint | null;
-  onContinueToEdit?: () => void;
-  onShotsReady?: (scriptId: string) => void;
   incomingSeed?: VisualStudioSeedPayload | null;
   onConsumeIncomingSeed?: () => void;
   incomingProject?: VisualProjectState | null;
@@ -122,16 +108,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   activeBoardId = null,
   creatorNiche = '',
   visualKit = null,
-  linkedScript = null,
-  onContinueToEdit,
-  onShotsReady,
   incomingSeed = null,
   onConsumeIncomingSeed,
   incomingProject = null,
   onConsumeIncomingProject,
   onOpenCarouselStudio,
 }) => {
-  const [filmModeOpen, setFilmModeOpen] = useState(false);
   const [project, setProject] = useState<VisualProjectState>(() => {
     if (incomingProject && Array.isArray(incomingProject.slides) && incomingProject.slides.length > 0) {
       return incomingProject;
@@ -139,53 +121,11 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
     if (incomingSeed) {
       return buildProjectFromSeed(incomingSeed, visualKit);
     }
-    if (linkedScript) {
-      const storedForScript = loadVisualProjectFromLocalStorage(
-        userId,
-        profileId,
-        linkedScript.id
-      );
-      if (storedForScript) return storedForScript;
-      const seeded = seedVisualShotsFromScript(linkedScript, visualKit);
-      saveVisualProjectToLocalStorage(userId, profileId, seeded);
-      return seeded;
-    }
     return (
       loadVisualProjectFromLocalStorage(userId, profileId) ||
       createDefaultProject(visualKit)
     );
   });
-
-  // Switch/auto-seed per-script 9:16 Shot List whenever linkedScript changes
-  const lastLinkedScriptIdRef = useRef<string | null>(linkedScript?.id ?? null);
-  useEffect(() => {
-    const nextScriptId = linkedScript?.id ?? null;
-    if (nextScriptId === lastLinkedScriptIdRef.current) {
-      if (nextScriptId) onShotsReady?.(nextScriptId);
-      return;
-    }
-    lastLinkedScriptIdRef.current = nextScriptId;
-    if (!linkedScript) {
-      const standalone =
-        loadVisualProjectFromLocalStorage(userId, profileId) ||
-        createDefaultProject(visualKit);
-      setProject(standalone);
-      setHistoryPast([]);
-      setHistoryFuture([]);
-      return;
-    }
-    const existing = loadVisualProjectFromLocalStorage(userId, profileId, linkedScript.id);
-    if (existing) {
-      setProject(existing);
-    } else {
-      const seeded = seedVisualShotsFromScript(linkedScript, visualKit);
-      saveVisualProjectToLocalStorage(userId, profileId, seeded);
-      setProject(seeded);
-    }
-    setHistoryPast([]);
-    setHistoryFuture([]);
-    onShotsReady?.(linkedScript.id);
-  }, [linkedScript, userId, profileId, visualKit, onShotsReady]);
 
   const [historyPast, setHistoryPast] = useState<VisualProjectState[]>([]);
   const [historyFuture, setHistoryFuture] = useState<VisualProjectState[]>([]);
@@ -408,64 +348,13 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
     };
   }, []);
 
-  // Hydrate Stage-3 Shot List from cloud (`studio_records/visualProjects`) when newer or missing locally
-  const isCloudSyncEligibleUser = Boolean(
-    userId && userId !== 'local-user' && userId !== 'guest' && userId !== 'local'
-  );
-  const cloudProjectKey = linkedScript?.id
-    ? `script-${linkedScript.id}`
-    : `standalone-${profileId || 'default'}`;
-  const lastCloudHydratedKeyRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!isCloudSyncEligibleUser) return;
-    if (lastCloudHydratedKeyRef.current === cloudProjectKey) return;
-    lastCloudHydratedKeyRef.current = cloudProjectKey;
-    let cancelled = false;
-    void loadVisualProjectFromCloud(cloudProjectKey).then((cloudProj) => {
-      if (cancelled || !cloudProj) return;
-      const localProj = loadVisualProjectFromLocalStorage(
-        userId,
-        profileId,
-        linkedScript?.id ?? null
-      );
-      const cloudTs = Date.parse(cloudProj.updatedAt || '');
-      const localTs = Date.parse(localProj?.updatedAt || '');
-      const shouldAdoptCloud =
-        !localProj ||
-        (Number.isFinite(cloudTs) && (!Number.isFinite(localTs) || cloudTs > localTs));
-      if (shouldAdoptCloud) {
-        const merged: VisualProjectState = {
-          ...cloudProj,
-          ...(linkedScript?.id ? { linkedScriptId: linkedScript.id } : {}),
-        };
-        setProject(merged);
-        saveVisualProjectToLocalStorage(userId, profileId, merged);
-        if (linkedScript?.id) onShotsReady?.(linkedScript.id);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isCloudSyncEligibleUser, cloudProjectKey, userId, profileId, linkedScript?.id, onShotsReady]);
-
-  // Debounced autosave to scoped localStorage + cloud `studio_records/visualProjects`
+  // Debounced autosave to scoped localStorage
   useEffect(() => {
     const timer = window.setTimeout(() => {
       saveVisualProjectToLocalStorage(userId, profileId, project);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [userId, profileId, project]);
-
-  useEffect(() => {
-    if (!isCloudSyncEligibleUser) return;
-    const timer = window.setTimeout(() => {
-      void saveVisualProjectToCloud(cloudProjectKey, project).catch(() => {
-        // offline or unauthenticated fallback — localStorage remains authoritative
-      });
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [isCloudSyncEligibleUser, cloudProjectKey, project]);
 
   const commitProject = useCallback(
     (updater: (prev: VisualProjectState) => VisualProjectState, recordHistory = true) => {
@@ -1299,17 +1188,11 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
 
   const exportDims = getExportDimensions(project.aspectRatio);
   const hasAnyPhoto = activeSlide.photos.some((p) => Boolean(p.src));
-  const filmModeShots = useMemo(
-    () => extractFilmModeShots(project, linkedScript),
-    [project, linkedScript]
-  );
 
   return (
     <div
       data-testid="visual-story-studio-view"
-      className={`w-full max-w-[1440px] mx-auto px-3 sm:px-5 ${
-        linkedScript ? 'pt-3 sm:pt-4' : 'pt-3 sm:pt-4 md:pt-6'
-      } pb-24 md:pb-10 space-y-3.5 overflow-x-clip`}
+      className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 md:pt-16 pb-24 md:pb-10 space-y-3.5 overflow-x-clip"
     >
       {/* Top Studio Control Header */}
       <header className="bg-[#111215] border border-white/[0.09] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -1327,14 +1210,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 <span>Carousels</span>
               </button>
             )}
-            <div className="flex flex-col">
-              <h1 className="text-sm font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap leading-tight">
-                Shot List
-              </h1>
-              <span className="hidden sm:inline text-[10.5px] text-[#8a8f98] leading-tight whitespace-nowrap">
-                9:16 visual beats &amp; filming cues
-              </span>
-            </div>
+            <h1 className="text-sm font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">
+              Visual Studio
+            </h1>
           </div>
 
           {/* 9:16 vs 4:5 Aspect Ratio Toggle */}
@@ -1439,19 +1317,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           </div>
         </div>
 
-        {/* Right Actions: Film Mode + Quiet Secondary Tools + Export CTA */}
+        {/* Right Actions: Quiet Secondary Tools + Single Primary Amber Export CTA */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            aria-label="Start Film Mode"
-            data-testid="start-film-mode-btn"
-            onClick={() => setFilmModeOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 rounded-lg bg-[#191a1f] hover:border-white/[0.2] border border-[#22c55e]/40 text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap"
-          >
-            <Video className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#22c55e]" aria-hidden="true" />
-            <span>Film Mode</span>
-          </button>
-
           <button
             type="button"
             aria-label="AI Art Director"
@@ -2097,7 +1964,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 setMobileActionsSheetOpen(false);
                 void handleDownload('png');
               }}
-              className="min-h-[48px] px-3 rounded-xl bg-[#ffffff] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[48px] px-3 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>Export PNG</span>
@@ -2111,9 +1978,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 setMobileActionsSheetOpen(false);
                 void handleDownload('jpeg');
               }}
-              className="min-h-[48px] px-3 rounded-xl bg-[#191a1f] border border-white/[0.12] text-[#f7f8f8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[48px] px-3 rounded-xl bg-[#161F2A] border border-white/[0.12] text-[#E2E8F0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-[#d0d6e0]" />
+              <Download className="w-4 h-4 text-[#E89D3C]" />
               <span>Export JPG</span>
             </button>
           </div>
@@ -2158,49 +2025,6 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           </div>
         </div>
       </MobileSheet>
-
-      {/* Stage 3 Forward Bar -> Stage 4 Edit */}
-      {onContinueToEdit && (
-        <div
-          data-testid="shots-stage-forward-bar"
-          className="rounded-xl bg-[#111215] border border-white/[0.09] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="text-xs text-[#8a8f98]">
-            <span className="font-mono text-[#d0d6e0] tabular-nums">
-              {project.slides.length} {project.slides.length === 1 ? 'shot' : 'shots'}
-            </span>{' '}
-            ready in {project.aspectRatio}. Film now or move to Edit.
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFilmModeOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#191a1f] border border-white/[0.12] hover:border-white/[0.2] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap"
-            >
-              <Video className="w-3.5 h-3.5 text-[#22c55e]" aria-hidden="true" />
-              <span>Film Mode</span>
-            </button>
-            <button
-              type="button"
-              data-testid="shots-stage-continue-edit-btn"
-              onClick={onContinueToEdit}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <span>Continue to Edit</span>
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* High-Contrast Lens-Aligned Mobile Film Mode Teleprompter Overlay */}
-      <MobileFilmModeOverlay
-        open={filmModeOpen}
-        projectTitle={linkedScript?.title || project.title}
-        shots={filmModeShots}
-        initialShotIndex={project.activeSlideIndex}
-        onClose={() => setFilmModeOpen(false)}
-      />
     </div>
   );
 };
