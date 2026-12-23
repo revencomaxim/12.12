@@ -20,10 +20,13 @@ import {
   BRIEF_COPILOT_MAX_CHIP_CHARS,
   BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS,
   VALID_BRIEF_COPILOT_DURATIONS,
+  formatCopilotEnumLabel,
+  normalizeCopilotAudioStyle,
   parseBriefCopilotResponse,
   resolveUnifiedBriefDnaContext,
   sanitizeCopilotFollowUpChips,
   sanitizeCopilotIdeaOptions,
+  sanitizeCopilotKeyPoints,
   sanitizeCopilotSuggestedPatch,
   snapCopilotDurationSec,
   type BriefCopilotCanonicalPatchField,
@@ -115,10 +118,12 @@ export interface BriefCopilotRequestPayload {
   userMessage: string;
   history: BriefCopilotHistoryTurn[];
   mode: 'express' | 'advanced';
+  modalMode: 'adapt_script' | 'build_shot_list';
+  audioStyle?: string;
   profileId: string;
   sourceReel: BriefCopilotSourceReel | null;
   creatorDna: BriefCopilotCreatorDna | null;
-  currentBrief: Record<string, string | number>;
+  currentBrief: Record<string, string | number | string[]>;
 }
 
 export interface BriefCopilotResponsePayload {
@@ -163,20 +168,22 @@ export class BriefCopilotError extends Error {
   }
 }
 
-const STRING_PATCH_MAX_LEN: Readonly<Record<Exclude<BriefCopilotPatchField, 'targetDurationSec'>, number>> =
-  Object.freeze({
-    expressTopic: 400,
-    expressProof: 400,
-    expressVideoGoal: 120,
-    expressDeliveryFormat: 120,
-    subject: 400,
-    hook_angle: 320,
-    personal_proof: 400,
-    video_goal: 120,
-    shoot_style: 120,
-    storyAngleAnswer: 400,
-    mustIncludeLine: 240,
-  });
+const STRING_PATCH_MAX_LEN: Readonly<
+  Record<Exclude<BriefCopilotPatchField, 'targetDurationSec' | 'keyPoints' | 'audioStyle'>, number>
+> = Object.freeze({
+  expressTopic: 400,
+  moodOrBeat: 400,
+  expressProof: 400,
+  expressVideoGoal: 120,
+  expressDeliveryFormat: 120,
+  subject: 400,
+  hook_angle: 320,
+  personal_proof: 400,
+  video_goal: 120,
+  shoot_style: 120,
+  storyAngleAnswer: 400,
+  mustIncludeLine: 240,
+});
 
 function cleanStr(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
@@ -220,6 +227,9 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
   }
 
   const mode: 'express' | 'advanced' = body.mode === 'advanced' ? 'advanced' : 'express';
+  const modalMode: 'adapt_script' | 'build_shot_list' =
+    body.modalMode === 'build_shot_list' ? 'build_shot_list' : 'adapt_script';
+  const topAudioStyle = normalizeCopilotAudioStyle(body.audioStyle);
 
   const rawHistory = Array.isArray(body.history) ? body.history : [];
   const history: BriefCopilotHistoryTurn[] = [];
@@ -294,24 +304,48 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
     }
   }
 
-  const currentBrief: Record<string, string | number> = {};
+  const currentBrief: Record<string, string | number | string[]> = {};
   if (body.currentBrief && typeof body.currentBrief === 'object' && !Array.isArray(body.currentBrief)) {
     const b = body.currentBrief as Record<string, unknown>;
     for (const key of BRIEF_COPILOT_PATCH_FIELDS) {
       if (key === 'targetDurationSec') {
         const dur = snapCopilotDurationSec(b[key]);
         if (dur !== undefined) currentBrief[key] = dur;
+      } else if (key === 'keyPoints') {
+        const pts = sanitizeCopilotKeyPoints(b[key]);
+        if (pts.length > 0) currentBrief[key] = pts;
+      } else if (key === 'audioStyle') {
+        const normAudio = normalizeCopilotAudioStyle(b[key]);
+        if (normAudio) currentBrief[key] = normAudio;
       } else {
         const val = cleanStr(b[key], STRING_PATCH_MAX_LEN[key]);
         if (val) currentBrief[key] = val;
       }
     }
   }
+  const resolvedAudioStyle =
+    topAudioStyle ||
+    (typeof currentBrief.audioStyle === 'string'
+      ? normalizeCopilotAudioStyle(currentBrief.audioStyle)
+      : undefined);
+  if (resolvedAudioStyle && !currentBrief.audioStyle) {
+    currentBrief.audioStyle = resolvedAudioStyle;
+  }
 
   const rawProfileId = cleanStr(body.profileId, 120);
   const profileId = rawProfileId || 'default';
 
-  return { userMessage, history, mode, profileId, sourceReel, creatorDna, currentBrief };
+  return {
+    userMessage,
+    history,
+    mode,
+    modalMode,
+    ...(resolvedAudioStyle ? { audioStyle: resolvedAudioStyle } : {}),
+    profileId,
+    sourceReel,
+    creatorDna,
+    currentBrief,
+  };
 }
 
 export function sanitizeBriefSuggestedPatch(
@@ -413,8 +447,11 @@ STRUCTURED OUTPUT RULES (CRITICAL):
 - ALWAYS set \`intentMode\` accurately to one of: ${VALID_COPILOT_INTENT_MODES.join(' | ')}.
 - ONLY emit \`ideaOptions\` when \`intentMode === 'video_ideas'\`. For ALL other intent modes, return \`ideaOptions: []\`.
 - For \`intentMode === 'clarification_or_qa'\`, return \`ideaOptions: []\` AND \`suggestedPatch: null\`.
-- Valid \`express\` patch keys: expressTopic, expressProof, expressVideoGoal, expressDeliveryFormat, targetDurationSec.
-- Valid \`advanced\` patch keys: subject, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
+- VIDEO CORE / KEY POINTS RULE (CRITICAL): Whenever the user asks for details, talking points, framework steps, rules, scenes, examples, or "what to talk about" (\`framework_parts\` or \`brief_edit\`), ALWAYS organize EVERY concrete point/rule/beat into \`suggestedPatch.keyPoints\` (concise ready-to-use bullet strings, e.g. \`["Problem: Tourist mindset — filming everything leaves no story", "Rule 1 (One Thread): Follow one narrative thread and cut unrelated shots"]\`), set \`keyPointsMode: "append"\` (use \`"replace"\` ONLY on a full topic pivot), and keep \`expressTopic\`/\`subject\` crisp (1–2 sentences max) so 100% of the useful substance locks into the Video Core in 1 click!
+- AUDIO STYLE AWARENESS (CRITICAL): When \`MODAL MODE\` is \`build_shot_list\` and \`CURRENT AUDIO STYLE\` is \`Music + SFX Only\` (\`music_sfx\`), and the user asks for spoken talking points / "what to talk about during the script", explicitly note in \`reply\` that switching Audio Style to **Short Voiceover** unlocks spoken narration over their shots, AND set \`suggestedPatch.audioStyle = "short_vo"\`!
+- NO REDUNDANT OR UNCHANGED FIELDS: Emit ONLY fields that actually change from \`CURRENT BRIEF FIELDS\`. NEVER emit both \`expressVideoGoal\` and \`video_goal\` together. Use human-readable goal labels ("Match Reel CTA", "Grow Followers", "Build Trust", "Show Expertise", "Spark Discussion") — NEVER raw snake_case enum IDs!
+- Valid \`express\` patch keys: expressTopic, keyPoints, keyPointsMode, moodOrBeat, expressProof, audioStyle (\`music_sfx\` | \`minimal_text\` | \`short_vo\`), expressVideoGoal, expressDeliveryFormat, targetDurationSec.
+- Valid \`advanced\` patch keys: subject, keyPoints, keyPointsMode, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
 - \`targetDurationSec\` must be one of: 20, 35, 45, 60, 90.
 - Include a crisp \`patchSummary\` (<= 60 chars) whenever \`suggestedPatch\` is present.
 - Always provide 2–3 short tappable \`followUpChips\` (STRICTLY <= 32 characters each).`;
@@ -445,7 +482,20 @@ const BRIEF_COPILOT_RESPONSE_SCHEMA = {
       nullable: true,
       properties: {
         expressTopic: { type: 'STRING' },
+        keyPoints: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+        },
+        keyPointsMode: {
+          type: 'STRING',
+          enum: ['append', 'replace'],
+        },
+        moodOrBeat: { type: 'STRING' },
         expressProof: { type: 'STRING' },
+        audioStyle: {
+          type: 'STRING',
+          enum: ['music_sfx', 'minimal_text', 'short_vo'],
+        },
         expressVideoGoal: { type: 'STRING' },
         expressDeliveryFormat: { type: 'STRING' },
         subject: { type: 'STRING' },
@@ -584,8 +634,12 @@ export function buildBriefCopilotPrompt(
       : 'TRANSCRIPT STATUS: Not yet transcribed (Auto-Extract runs on Generate). Base format advice strictly on available caption, duration, views, and metadata — DO NOT invent fake spoken quotes.'
     : 'TRANSCRIPT STATUS: Original concept (no reference Reel).';
 
+  const audioStyleLabel = input.audioStyle
+    ? `${formatCopilotEnumLabel('audioStyle', input.audioStyle)} (${input.audioStyle})`
+    : null;
   const sections: string[] = [
     `MODE: ${input.mode}`,
+    `MODAL MODE: ${input.modalMode}${audioStyleLabel ? ` | CURRENT AUDIO STYLE: ${audioStyleLabel}` : ''}`,
     `ACTIVE CREATOR NICHE (MUST USE THIS EXACT NICHE FOR ALL IDEAS & PATCHES): ${
       resolvedNicheLabel ||
       input.creatorDna?.primaryNiche ||
@@ -908,7 +962,11 @@ export async function generateBriefCopilotReply(
   const guarded = enforceCopilotIntentGuards(
     rawParsed,
     payload.userMessage,
-    payload.currentBrief
+    payload.currentBrief,
+    {
+      modalMode: payload.modalMode,
+      audioStyle: payload.audioStyle ?? null,
+    }
   );
   const reply = cleanStr(guarded.reply, 2400);
   if (!reply && guarded.ideaOptions.length === 0 && !guarded.suggestedPatch) {

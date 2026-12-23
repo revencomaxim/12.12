@@ -463,6 +463,7 @@ export interface ScriptCreativeBrief {
   footageReality?: FootageRealityKey;
   difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  keyPoints?: string[];
   selectedConcept?: BriefScriptConcept | null;
   conceptRefinementNote?: string;
   adaptFormatId?: VideoRadarFormatId;
@@ -546,6 +547,7 @@ export interface ExpressAdaptRequest {
   referenceReel?: BriefReferenceReelInput | null;
   topic: string;
   optionalProof?: string;
+  keyPoints?: string[];
   targetDurationSec?: number | null;
   deliveryFormat?: string;
   videoGoal?: string;

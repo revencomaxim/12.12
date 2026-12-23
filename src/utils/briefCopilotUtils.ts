@@ -13,9 +13,15 @@ export const BRIEF_COPILOT_MAX_IDEAS = 6;
 export const BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS = 3;
 export const BRIEF_COPILOT_MAX_CHIP_CHARS = 32;
 
+export const BRIEF_COPILOT_MAX_KEY_POINTS = 10;
+export const BRIEF_COPILOT_MAX_KEY_POINT_CHARS = 220;
+
 export const BRIEF_COPILOT_CANONICAL_PATCH_FIELDS = [
   'expressTopic',
+  'keyPoints',
+  'moodOrBeat',
   'expressProof',
+  'audioStyle',
   'expressVideoGoal',
   'expressDeliveryFormat',
   'subject',
@@ -29,6 +35,8 @@ export const BRIEF_COPILOT_CANONICAL_PATCH_FIELDS = [
 ] as const;
 
 export type BriefCopilotCanonicalPatchField = (typeof BRIEF_COPILOT_CANONICAL_PATCH_FIELDS)[number];
+export type BriefCopilotAudioStyle = 'music_sfx' | 'minimal_text' | 'short_vo';
+export type BriefCopilotKeyPointsMode = 'append' | 'replace';
 
 export interface BriefCopilotIdeaOption {
   title: string;
@@ -39,7 +47,11 @@ export interface BriefCopilotIdeaOption {
 
 export interface BriefCopilotNormalizedPatch {
   expressTopic?: string;
+  keyPoints?: string[];
+  keyPointsMode?: BriefCopilotKeyPointsMode;
+  moodOrBeat?: string;
   expressProof?: string;
+  audioStyle?: BriefCopilotAudioStyle;
   expressVideoGoal?: string;
   expressDeliveryFormat?: string;
   subject?: string;
@@ -51,6 +63,32 @@ export interface BriefCopilotNormalizedPatch {
   mustIncludeLine?: string;
   targetDurationSec?: ValidBriefCopilotDurationSec;
   patchSummary?: string;
+}
+
+export interface BriefCopilotCurrentBriefSnapshot {
+  expressTopic?: string;
+  expressProof?: string;
+  moodOrBeat?: string;
+  expressVideoGoal?: string;
+  expressDeliveryFormat?: string;
+  audioStyle?: string;
+  keyPoints?: string[];
+  subject?: string;
+  hook_angle?: string;
+  personal_proof?: string;
+  video_goal?: string;
+  shoot_style?: string;
+  storyAngleAnswer?: string;
+  mustIncludeLine?: string;
+  targetDurationSec?: number;
+}
+
+export interface BriefPatchPreviewItem {
+  key: string;
+  label: string;
+  value: string;
+  items?: string[];
+  keyPointsMode?: BriefCopilotKeyPointsMode;
 }
 
 export const VALID_COPILOT_INTENT_MODES = [
@@ -79,6 +117,9 @@ export function resolveCopilotPatchCtaLabel(
   intentMode?: CopilotIntentMode | null,
   patch?: BriefCopilotNormalizedPatch | null
 ): string {
+  if (Array.isArray(patch?.keyPoints) && patch.keyPoints.length > 0) {
+    return patch.keyPointsMode === 'replace' ? 'Apply to Video Core' : 'Add to Video Core';
+  }
   if (intentMode === 'framework_parts') return 'Apply framework to Brief';
   if (intentMode === 'hooks_or_ctas') {
     if (patch?.hook_angle && !patch?.expressVideoGoal && !patch?.video_goal) {
@@ -123,10 +164,14 @@ export interface UnifiedBriefDnaContext {
   creatorMemoryRules: string[];
 }
 
-const STRING_PATCH_MAX_LEN: Readonly<
-  Record<Exclude<BriefCopilotCanonicalPatchField, 'targetDurationSec'>, number>
-> = Object.freeze({
+type BriefCopilotStringPatchField = Exclude<
+  BriefCopilotCanonicalPatchField,
+  'targetDurationSec' | 'keyPoints' | 'audioStyle'
+>;
+
+const STRING_PATCH_MAX_LEN: Readonly<Record<BriefCopilotStringPatchField, number>> = Object.freeze({
   expressTopic: 400,
+  moodOrBeat: 400,
   expressProof: 400,
   expressVideoGoal: 120,
   expressDeliveryFormat: 120,
@@ -138,6 +183,359 @@ const STRING_PATCH_MAX_LEN: Readonly<
   storyAngleAnswer: 400,
   mustIncludeLine: 240,
 });
+
+const GOAL_ENUM_DISPLAY_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  match_reference_cta: 'Match Reel CTA',
+  match_reel_cta: 'Match Reel CTA',
+  grow_followers: 'Grow Followers',
+  build_trust: 'Build Trust',
+  show_expertise: 'Show Expertise',
+  spark_discussion: 'Spark Discussion',
+  drive_saves: 'Drive Saves',
+  drive_comments: 'Drive Comments',
+  drive_dms: 'Drive DMs',
+});
+
+const AUDIO_STYLE_DISPLAY_LABELS: Readonly<Record<BriefCopilotAudioStyle, string>> = Object.freeze({
+  music_sfx: 'Music + SFX Only',
+  minimal_text: 'Minimal Text Overlay',
+  short_vo: 'Short Voiceover',
+});
+
+const FORMAT_ENUM_DISPLAY_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  talking_head: 'Talking Head',
+  cinematic_broll: 'Cinematic B-Roll',
+  voiceover_broll: 'Voiceover + B-Roll',
+  before_after: 'Before / After',
+  pov_day_in_life: 'POV / Day in the Life',
+  storytelling_minidoc: 'Storytelling / Mini-Doc',
+  tutorial_breakdown: 'Tutorial Breakdown',
+  listicle_tips: 'Listicle / Tips',
+  split_screen_comparison: 'Split-Screen Comparison',
+  street_interview: 'Street Interview',
+  skit_character: 'Skit / Character',
+  talking_head_broll: 'Talking Head + B-Roll',
+});
+
+export function normalizeCopilotAudioStyle(raw?: unknown): BriefCopilotAudioStyle | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().toLowerCase().replace(/[\s/+&-]+/g, '_');
+  if (!clean) return undefined;
+  if (
+    clean === 'short_vo' ||
+    clean === 'short_voiceover' ||
+    clean === 'voiceover' ||
+    clean === 'vo' ||
+    clean === 'spoken_voiceover' ||
+    clean === 'spoken'
+  ) {
+    return 'short_vo';
+  }
+  if (
+    clean === 'minimal_text' ||
+    clean === 'minimal_text_overlay' ||
+    clean === 'text_overlay' ||
+    clean === 'minimal_on_screen_text'
+  ) {
+    return 'minimal_text';
+  }
+  if (
+    clean === 'music_sfx' ||
+    clean === 'music_sfx_only' ||
+    clean === 'music_only' ||
+    clean === 'silent' ||
+    clean === 'music_and_sfx'
+  ) {
+    return 'music_sfx';
+  }
+  return undefined;
+}
+
+export function sanitizeCopilotKeyPoints(raw: unknown): string[] {
+  const candidates: string[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string') candidates.push(item);
+    }
+  } else if (typeof raw === 'string' && raw.trim()) {
+    for (const line of raw.split(/\r?\n/)) {
+      candidates.push(line);
+    }
+  }
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const rawItem of candidates) {
+    const cleaned = rawItem
+      .replace(/^\s*(?:[-*•–—]|\d+[.)])\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, BRIEF_COPILOT_MAX_KEY_POINT_CHARS);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= BRIEF_COPILOT_MAX_KEY_POINTS) break;
+  }
+  return out;
+}
+
+export function mergeCopilotKeyPoints(
+  existing: readonly string[],
+  incoming: readonly string[],
+  mode: BriefCopilotKeyPointsMode = 'append'
+): string[] {
+  const cleanIncoming = sanitizeCopilotKeyPoints(incoming);
+  if (cleanIncoming.length === 0) return sanitizeCopilotKeyPoints(existing);
+  if (mode === 'replace') return cleanIncoming;
+  const merged = [...sanitizeCopilotKeyPoints(existing)];
+  const seen = new Set(merged.map((p) => p.toLowerCase()));
+  for (const pt of cleanIncoming) {
+    const k = pt.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    merged.push(pt);
+    if (merged.length >= 12) break;
+  }
+  return merged;
+}
+
+export function formatCopilotEnumLabel(fieldKey: string, rawValue: unknown): string {
+  if (fieldKey === 'targetDurationSec' || fieldKey === 'duration') {
+    const n = parseDurationNumber(rawValue);
+    return Number.isFinite(n) && n > 0 ? `${Math.round(n)}s` : String(rawValue ?? '').trim();
+  }
+  const str = String(rawValue ?? '').trim();
+  if (!str) return '';
+
+  if (fieldKey === 'audioStyle' || fieldKey === 'audioMode') {
+    const normAudio = normalizeCopilotAudioStyle(str);
+    if (normAudio) return AUDIO_STYLE_DISPLAY_LABELS[normAudio];
+  }
+
+  const normalizedSlug = str.toLowerCase().replace(/[\s-]+/g, '_');
+  if (
+    fieldKey === 'expressVideoGoal' ||
+    fieldKey === 'video_goal' ||
+    fieldKey === 'goal' ||
+    fieldKey === 'cta'
+  ) {
+    if (GOAL_ENUM_DISPLAY_LABELS[normalizedSlug]) {
+      return GOAL_ENUM_DISPLAY_LABELS[normalizedSlug];
+    }
+  }
+  if (
+    fieldKey === 'expressDeliveryFormat' ||
+    fieldKey === 'shoot_style' ||
+    fieldKey === 'delivery' ||
+    fieldKey === 'format' ||
+    fieldKey === 'cameraStyle'
+  ) {
+    if (FORMAT_ENUM_DISPLAY_LABELS[normalizedSlug]) {
+      return FORMAT_ENUM_DISPLAY_LABELS[normalizedSlug];
+    }
+  }
+
+  if (GOAL_ENUM_DISPLAY_LABELS[normalizedSlug]) {
+    return GOAL_ENUM_DISPLAY_LABELS[normalizedSlug];
+  }
+  if (FORMAT_ENUM_DISPLAY_LABELS[normalizedSlug]) {
+    return FORMAT_ENUM_DISPLAY_LABELS[normalizedSlug];
+  }
+
+  // Fallback guard: never leak raw snake_case enum identifiers into UI
+  if (/^[a-z]+(?:_[a-z0-9]+)+$/.test(str)) {
+    return str
+      .split('_')
+      .map((part) => (part === 'cta' || part === 'sfx' || part === 'vo' || part === 'pov' ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
+      .join(' ');
+  }
+  return str;
+}
+
+function normalizeForNoOpComparison(fieldKey: string, rawValue: unknown): string {
+  if (rawValue === undefined || rawValue === null) return '';
+  return formatCopilotEnumLabel(fieldKey, rawValue).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * Deduplicates aliased patch fields (`expressVideoGoal` / `video_goal`, `expressTopic` / `subject`,
+ * `expressDeliveryFormat` / `shoot_style`, `moodOrBeat` / `expressProof` / `personal_proof`),
+ * skips unchanged no-op fields against `currentBrief`, and converts every internal enum ID
+ * into its exact human-readable UI label.
+ */
+export function formatBriefPatchPreviewItems(
+  patch?: BriefCopilotNormalizedPatch | null,
+  currentBrief?: BriefCopilotCurrentBriefSnapshot | null
+): BriefPatchPreviewItem[] {
+  if (!patch) return [];
+  const items: BriefPatchPreviewItem[] = [];
+
+  // 1. Topic / Scene (deduped across expressTopic & subject)
+  const nextTopic = (patch.expressTopic || patch.subject || '').trim();
+  const currTopic = (currentBrief?.expressTopic || currentBrief?.subject || '').trim();
+  if (nextTopic && nextTopic.toLowerCase() !== currTopic.toLowerCase()) {
+    items.push({
+      key: 'topic',
+      label: 'Topic / Scene',
+      value: nextTopic,
+    });
+  }
+
+  // 2. Video Core / Key Points
+  const nextPoints = sanitizeCopilotKeyPoints(patch.keyPoints);
+  if (nextPoints.length > 0) {
+    const currPoints = sanitizeCopilotKeyPoints(currentBrief?.keyPoints);
+    const currSet = new Set(currPoints.map((p) => p.toLowerCase()));
+    const mode: BriefCopilotKeyPointsMode = patch.keyPointsMode === 'replace' ? 'replace' : 'append';
+    const effectivePoints =
+      mode === 'append' ? nextPoints.filter((p) => !currSet.has(p.toLowerCase())) : nextPoints;
+    const isExactSameReplace =
+      mode === 'replace' &&
+      effectivePoints.length === currPoints.length &&
+      effectivePoints.every((p, idx) => p.toLowerCase() === currPoints[idx]?.toLowerCase());
+    if (effectivePoints.length > 0 && !isExactSameReplace) {
+      items.push({
+        key: 'keyPoints',
+        label: `Video Core (${effectivePoints.length} ${effectivePoints.length === 1 ? 'Point' : 'Points'})`,
+        value: effectivePoints.join('\n'),
+        items: effectivePoints,
+        keyPointsMode: mode,
+      });
+    }
+  }
+
+  // 3. Opening Hook
+  const nextHook = (patch.hook_angle || '').trim();
+  const currHook = (currentBrief?.hook_angle || '').trim();
+  if (nextHook && nextHook.toLowerCase() !== currHook.toLowerCase()) {
+    items.push({
+      key: 'hook',
+      label: 'Opening Hook',
+      value: nextHook,
+    });
+  }
+
+  // 4. Mood / Story Beat / Proof (deduped across moodOrBeat, expressProof, personal_proof)
+  const nextProof = (patch.moodOrBeat || patch.expressProof || patch.personal_proof || '').trim();
+  const currProof = (
+    currentBrief?.moodOrBeat ||
+    currentBrief?.expressProof ||
+    currentBrief?.personal_proof ||
+    ''
+  ).trim();
+  if (nextProof && nextProof.toLowerCase() !== currProof.toLowerCase()) {
+    items.push({
+      key: 'proof',
+      label: patch.moodOrBeat ? 'Mood / Story Beat' : 'Proof / Mood',
+      value: nextProof,
+    });
+  }
+
+  // 5. Story Angle
+  const nextStoryAngle = (patch.storyAngleAnswer || '').trim();
+  const currStoryAngle = (currentBrief?.storyAngleAnswer || '').trim();
+  if (nextStoryAngle && nextStoryAngle.toLowerCase() !== currStoryAngle.toLowerCase()) {
+    items.push({
+      key: 'storyAngle',
+      label: 'Story Angle',
+      value: nextStoryAngle,
+    });
+  }
+
+  // 6. Audio Style
+  const nextAudio = normalizeCopilotAudioStyle(patch.audioStyle);
+  const currAudio = normalizeCopilotAudioStyle(currentBrief?.audioStyle);
+  if (nextAudio && nextAudio !== currAudio) {
+    items.push({
+      key: 'audioStyle',
+      label: 'Audio Style',
+      value: AUDIO_STYLE_DISPLAY_LABELS[nextAudio],
+    });
+  }
+
+  // 7. Video Goal (deduped across expressVideoGoal & video_goal, never raw snake_case!)
+  const rawNextGoal = (patch.expressVideoGoal || patch.video_goal || '').trim();
+  const rawCurrGoal = (currentBrief?.expressVideoGoal || currentBrief?.video_goal || '').trim();
+  if (
+    rawNextGoal &&
+    normalizeForNoOpComparison('goal', rawNextGoal) !==
+      normalizeForNoOpComparison('goal', rawCurrGoal)
+  ) {
+    items.push({
+      key: 'goal',
+      label: 'Video Goal',
+      value: formatCopilotEnumLabel('goal', rawNextGoal),
+    });
+  }
+
+  // 8. Delivery / Format (deduped across expressDeliveryFormat & shoot_style)
+  const rawNextDelivery = (patch.expressDeliveryFormat || patch.shoot_style || '').trim();
+  const rawCurrDelivery = (currentBrief?.expressDeliveryFormat || currentBrief?.shoot_style || '').trim();
+  if (
+    rawNextDelivery &&
+    normalizeForNoOpComparison('delivery', rawNextDelivery) !==
+      normalizeForNoOpComparison('delivery', rawCurrDelivery)
+  ) {
+    items.push({
+      key: 'delivery',
+      label: 'Delivery',
+      value: formatCopilotEnumLabel('delivery', rawNextDelivery),
+    });
+  }
+
+  // 9. Must-Include Line
+  const nextMustInclude = (patch.mustIncludeLine || '').trim();
+  const currMustInclude = (currentBrief?.mustIncludeLine || '').trim();
+  if (nextMustInclude && nextMustInclude.toLowerCase() !== currMustInclude.toLowerCase()) {
+    items.push({
+      key: 'mustInclude',
+      label: 'Must-Include',
+      value: nextMustInclude,
+    });
+  }
+
+  // 10. Duration
+  if (typeof patch.targetDurationSec === 'number' && patch.targetDurationSec > 0) {
+    const currDur =
+      typeof currentBrief?.targetDurationSec === 'number' ? currentBrief.targetDurationSec : null;
+    if (currDur === null || patch.targetDurationSec !== currDur) {
+      items.push({
+        key: 'duration',
+        label: 'Duration',
+        value: `${patch.targetDurationSec}s`,
+      });
+    }
+  }
+
+  return items;
+}
+
+export function buildCleanPatchSummary(
+  previewItems: readonly BriefPatchPreviewItem[],
+  rawSummary?: string | null
+): string {
+  const cleanRaw = typeof rawSummary === 'string' ? rawSummary.trim() : '';
+  const hasDuplicateOrRawEnumInSummary =
+    /\b([a-z]+)\s*\+\s*\1\b/i.test(cleanRaw) ||
+    /\b[a-z]+_[a-z0-9_]+\b/.test(cleanRaw);
+  if (cleanRaw && !hasDuplicateOrRawEnumInSummary) {
+    return cleanRaw;
+  }
+  if (previewItems.length === 0) return 'Suggested brief update';
+  const shortLabels = previewItems.map((item) => {
+    if (item.key === 'keyPoints') return 'Video Core';
+    if (item.key === 'topic') return 'topic';
+    if (item.key === 'audioStyle') return 'audio style';
+    if (item.key === 'goal') return 'goal';
+    if (item.key === 'delivery') return 'delivery';
+    if (item.key === 'proof') return 'mood / proof';
+    if (item.key === 'hook') return 'hook';
+    if (item.key === 'duration') return 'duration';
+    return item.label.toLowerCase();
+  });
+  return `Updates ${Array.from(new Set(shortLabels)).slice(0, 3).join(' + ')}`;
+}
 
 const ALLOWED_PATCH_FIELD_SET = new Set<string>(BRIEF_COPILOT_CANONICAL_PATCH_FIELDS);
 
@@ -202,12 +600,14 @@ export function sanitizeCopilotSuggestedPatch(
   const cleaned: BriefCopilotNormalizedPatch = {};
   let fieldCount = 0;
 
-  const setStringField = (
-    key: Exclude<BriefCopilotCanonicalPatchField, 'targetDurationSec'>,
-    rawVal: unknown
-  ) => {
+  const setStringField = (key: BriefCopilotStringPatchField, rawVal: unknown) => {
     if (cleaned[key] !== undefined) return;
-    const val = cleanStr(rawVal, STRING_PATCH_MAX_LEN[key]);
+    let val = cleanStr(rawVal, STRING_PATCH_MAX_LEN[key]);
+    if (val && (key === 'expressVideoGoal' || key === 'video_goal')) {
+      val = formatCopilotEnumLabel('goal', val);
+    } else if (val && (key === 'expressDeliveryFormat' || key === 'shoot_style')) {
+      val = formatCopilotEnumLabel('delivery', val);
+    }
     if (val) {
       cleaned[key] = val;
       fieldCount += 1;
@@ -223,23 +623,73 @@ export function sanitizeCopilotSuggestedPatch(
         cleaned.targetDurationSec = dur;
         fieldCount += 1;
       }
+    } else if (key === 'keyPoints') {
+      const pts = sanitizeCopilotKeyPoints(rawVal);
+      if (pts.length > 0) {
+        cleaned.keyPoints = pts;
+        cleaned.keyPointsMode = rec.keyPointsMode === 'replace' ? 'replace' : 'append';
+        fieldCount += 1;
+      }
+    } else if (key === 'audioStyle') {
+      const normAudio = normalizeCopilotAudioStyle(rawVal);
+      if (normAudio) {
+        cleaned.audioStyle = normAudio;
+        fieldCount += 1;
+      }
     } else {
-      setStringField(key as Exclude<BriefCopilotCanonicalPatchField, 'targetDurationSec'>, rawVal);
+      setStringField(key as BriefCopilotStringPatchField, rawVal);
     }
   }
 
-  // 2. Semantic alias support (`topic`, `proof`, `format`, `duration`, `cta`, `hook`)
+  // 2. Semantic alias support (`topic`, `proof`, `moodOrStoryBeat`, `audioMode`, `format`, `duration`, `cta`, `goal`, `hook`, `videoCore`)
   if (typeof rec.topic === 'string' && rec.topic.trim()) {
     setStringField(mode === 'advanced' ? 'subject' : 'expressTopic', rec.topic);
+  }
+  if (!cleaned.keyPoints && (rec.videoCore !== undefined || rec.key_points !== undefined)) {
+    const pts = sanitizeCopilotKeyPoints(rec.videoCore ?? rec.key_points);
+    if (pts.length > 0) {
+      cleaned.keyPoints = pts;
+      cleaned.keyPointsMode = rec.keyPointsMode === 'replace' ? 'replace' : 'append';
+      fieldCount += 1;
+    }
+  }
+  if (!cleaned.moodOrBeat && typeof rec.moodOrStoryBeat === 'string' && rec.moodOrStoryBeat.trim()) {
+    setStringField('moodOrBeat', rec.moodOrStoryBeat);
   }
   if (typeof rec.proof === 'string' && rec.proof.trim()) {
     setStringField(mode === 'advanced' ? 'personal_proof' : 'expressProof', rec.proof);
   }
+  if (!cleaned.audioStyle && rec.audioMode !== undefined) {
+    const normAudio = normalizeCopilotAudioStyle(rec.audioMode);
+    if (normAudio) {
+      cleaned.audioStyle = normAudio;
+      fieldCount += 1;
+    }
+  }
   if (typeof rec.format === 'string' && rec.format.trim()) {
     setStringField(mode === 'advanced' ? 'shoot_style' : 'expressDeliveryFormat', rec.format);
   }
-  if (typeof rec.cta === 'string' && rec.cta.trim()) {
-    setStringField(mode === 'advanced' ? 'video_goal' : 'expressVideoGoal', rec.cta);
+  const aliasGoal =
+    typeof rec.cta === 'string' && rec.cta.trim()
+      ? rec.cta
+      : typeof rec.goal === 'string' && rec.goal.trim()
+        ? rec.goal
+        : '';
+  if (aliasGoal && !cleaned.expressVideoGoal && !cleaned.video_goal) {
+    setStringField(mode === 'advanced' ? 'video_goal' : 'expressVideoGoal', aliasGoal);
+  }
+  // Deduplicate paired alias keys if model emitted both expressVideoGoal & video_goal
+  if (cleaned.expressVideoGoal && cleaned.video_goal) {
+    if (mode === 'express') delete cleaned.video_goal;
+    else delete cleaned.expressVideoGoal;
+  }
+  if (cleaned.expressDeliveryFormat && cleaned.shoot_style) {
+    if (mode === 'express') delete cleaned.shoot_style;
+    else delete cleaned.expressDeliveryFormat;
+  }
+  if (cleaned.expressTopic && cleaned.subject) {
+    if (mode === 'express') delete cleaned.subject;
+    else delete cleaned.expressTopic;
   }
   if (typeof rec.hook === 'string' && rec.hook.trim()) {
     setStringField('hook_angle', rec.hook);
@@ -254,29 +704,9 @@ export function sanitizeCopilotSuggestedPatch(
 
   if (fieldCount === 0) return null;
 
+  const previewItems = formatBriefPatchPreviewItems(cleaned, null);
   const rawSummary = cleanStr(rec.patchSummary, 100);
-  if (rawSummary) {
-    cleaned.patchSummary = rawSummary;
-  } else {
-    const labels: Record<BriefCopilotCanonicalPatchField, string> = {
-      expressTopic: 'topic',
-      expressProof: 'proof / mood',
-      expressVideoGoal: 'goal',
-      expressDeliveryFormat: 'delivery',
-      subject: 'idea',
-      hook_angle: 'opening hook',
-      personal_proof: 'personal proof',
-      video_goal: 'goal',
-      shoot_style: 'delivery',
-      storyAngleAnswer: 'story angle',
-      mustIncludeLine: 'must-include line',
-      targetDurationSec: 'duration',
-    };
-    const changed = BRIEF_COPILOT_CANONICAL_PATCH_FIELDS.filter(
-      (k) => cleaned[k] !== undefined
-    ).map((k) => labels[k]);
-    cleaned.patchSummary = `Updates ${changed.slice(0, 3).join(' + ')}`;
-  }
+  cleaned.patchSummary = buildCleanPatchSummary(previewItems, rawSummary);
 
   return cleaned;
 }

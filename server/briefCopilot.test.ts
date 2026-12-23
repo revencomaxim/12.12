@@ -671,3 +671,122 @@ test('Rule #10 & #11 block ideaOptions and topic overwrites on Hook/CTA requests
   assert.equal(proofOnlyGuarded.suggestedPatch, null);
   assert.equal(proofOnlyGuarded.briefPatch, undefined);
 });
+
+test('briefPatch.keyPoints parses cleanly, switches Music + SFX Only to Short Voiceover on spoken talking-points requests, and survives into script & shot-list prompts', async () => {
+  const { buildScriptGenerationPrompt } = await import('./scriptBriefService.ts');
+  const { buildCinematicShotListPrompt } = await import('./formatAdaptRegistry.ts');
+
+  const limiter = new BriefCopilotRateLimiter(10, 60_000);
+  let capturedPrompt = '';
+
+  const res = await generateBriefCopilotReply(
+    'video-core-user-1',
+    {
+      userMessage: 'give me some details what to talk on this idea during the script. actually useful stuff',
+      mode: 'express',
+      modalMode: 'build_shot_list',
+      audioStyle: 'music_sfx',
+      currentBrief: {
+        expressTopic: 'How to film travel without tourist B-roll',
+        expressVideoGoal: 'Match Reel CTA',
+        audioStyle: 'music_sfx',
+      },
+    },
+    {
+      rateLimiter: limiter,
+      loadBrainContextFn: async () => null,
+      modelCaller: async (prompt) => {
+        capturedPrompt = prompt;
+        return JSON.stringify({
+          intentMode: 'framework_parts',
+          reply:
+            'Since you want spoken talking points, switching Audio Style to Short Voiceover unlocks narration over your shots. Cover Tourist mindset, the One Thread rule, and Context vs. Content.',
+          ideaOptions: [],
+          suggestedPatch: {
+            expressTopic: 'Stop filming tourist travel B-roll: follow one story thread instead',
+            keyPoints: [
+              'Problem: Tourist mindset — filming everything leaves no story',
+              'Rule 1 (One Thread): Follow one narrative like a morning coffee hunt and cut unrelated shots',
+              'Rule 2 (Context vs. Content): Wide landmark = context; interacting with the place = content',
+            ],
+            keyPointsMode: 'append',
+            expressVideoGoal: 'match_reference_cta',
+            video_goal: 'match_reference_cta',
+            patchSummary: 'Updates topic + goal + goal',
+          },
+          followUpChips: ['Tighten Rule 1'],
+        });
+      },
+    }
+  );
+
+  assert.ok(capturedPrompt.includes('MODAL MODE: build_shot_list'));
+  assert.ok(capturedPrompt.includes('Music + SFX Only (music_sfx)'));
+  assert.equal(res.intentMode, 'framework_parts');
+  assert.deepEqual(res.ideaOptions, []);
+  assert.equal(res.suggestedPatch?.keyPoints?.length, 3);
+  assert.equal(res.suggestedPatch?.keyPointsMode, 'append');
+  assert.equal(
+    res.suggestedPatch?.audioStyle,
+    'short_vo',
+    'Spoken talking-points request while on music_sfx must automatically switch audioStyle to short_vo'
+  );
+  assert.equal(
+    res.suggestedPatch?.expressVideoGoal,
+    'Match Reel CTA',
+    'Raw match_reference_cta must be normalized to Match Reel CTA'
+  );
+  assert.equal(
+    res.suggestedPatch?.video_goal,
+    undefined,
+    'Duplicate aliased video_goal must be deduplicated in express mode'
+  );
+  assert.ok(
+    !String(res.suggestedPatch?.patchSummary || '').includes('goal + goal'),
+    `patchSummary must never leak duplicate goal + goal: ${res.suggestedPatch?.patchSummary}`
+  );
+
+  // Verify keyPoints survive into BOTH spoken script generation AND cinematic shot-list prompts
+  const keyPoints = res.suggestedPatch!.keyPoints!;
+  const { buildBrainContext } = await import('./creatorBrain.ts');
+  const minimalBrain = await buildBrainContext({
+    userId: 'video-core-user-1',
+    profileId: 'default',
+    taskType: 'script_studio',
+    creatorDna: {
+      primaryNiche: 'Travel Filmmaking',
+      toneOfVoice: 'Direct, grounded',
+      gearFormat: 'Sony FX3 + 35mm',
+      contentOutputLanguage: 'English',
+    },
+  });
+
+  const spokenPrompt = buildScriptGenerationPrompt({
+    brainCtx: minimalBrain,
+    mode: 'from_scratch',
+    answers: { subject: 'How to film travel without tourist B-roll' },
+    hookResolution: {
+      mode: 'reference_default',
+      selectedHookText: '',
+      promptInstruction: '',
+    },
+    targetDurationSec: 45,
+    shootStyle: 'Talking Head + B-Roll',
+    keyPoints,
+  });
+  assert.ok(spokenPrompt.includes('VIDEO CORE / MANDATORY KEY POINTS'));
+  assert.ok(spokenPrompt.includes('Rule 1 (One Thread)'));
+  assert.ok(spokenPrompt.includes('Context vs. Content'));
+
+  const shotListPrompt = buildCinematicShotListPrompt({
+    brainCtx: minimalBrain,
+    sceneSubjectLocation: 'Lisbon morning coffee run',
+    audioMode: 'short_vo',
+    shootStyle: 'Handheld Cinematic',
+    targetDurationSec: 35,
+    keyPoints,
+  });
+  assert.ok(shotListPrompt.includes('VIDEO CORE / MANDATORY KEY POINTS'));
+  assert.ok(shotListPrompt.includes('Rule 1 (One Thread)'));
+  assert.ok(shotListPrompt.includes('Context vs. Content'));
+});

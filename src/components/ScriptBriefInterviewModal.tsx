@@ -15,6 +15,7 @@ import {
   Layers,
   Loader2,
   MessageSquare,
+  Plus,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -40,10 +41,15 @@ import {
   type BriefCopilotPatch,
 } from './ScriptBriefCopilotPanel';
 import {
+  formatCopilotEnumLabel,
   looksLikeRawJsonLeak,
+  mergeCopilotKeyPoints,
+  normalizeCopilotAudioStyle,
   parseBriefCopilotResponse,
   resolveUnifiedBriefDnaContext,
   sanitizeCopilotIdeaOptions,
+  sanitizeCopilotKeyPoints,
+  type BriefCopilotCurrentBriefSnapshot,
 } from '../utils/briefCopilotUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { GenerationStepProgress } from './GenerationStepProgress';
@@ -185,6 +191,7 @@ export interface ScriptBriefInterviewModalProps {
     footageReality?: FootageRealityKey;
     difficultyLevel?: DifficultyLevelKey;
     mustIncludeLine?: string;
+    keyPoints?: string[];
   } | null;
   onClose: () => void;
   onScriptGenerated: (script: unknown) => void;
@@ -311,6 +318,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     const initialFormat = resolveReelAdaptFormatId(referenceReel);
     return getFormatAdaptProfile(initialFormat).modeSelector?.defaultValue || 'music_sfx';
   });
+  const [briefKeyPoints, setBriefKeyPoints] = useState<string[]>(() =>
+    sanitizeCopilotKeyPoints(initialBrief?.keyPoints)
+  );
+  const [showKeyPointsEditor, setShowKeyPointsEditor] = useState<boolean>(
+    () => sanitizeCopilotKeyPoints(initialBrief?.keyPoints).length > 0
+  );
+  const [newKeyPointDraft, setNewKeyPointDraft] = useState('');
   const [expressShowFormula, setExpressShowFormula] = useState(false);
   const [expressShowSettings, setExpressShowSettings] = useState(false);
   const [expressThumbFailed, setExpressThumbFailed] = useState(false);
@@ -337,6 +351,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       expressVideoGoal: string;
       expressDeliveryFormat: string;
       expressDurationMode: 'match_reel' | BriefDurationSec;
+      expressFormatModeValue: string;
+      briefKeyPoints: string[];
       answers: Record<string, string>;
       angleDrafts: Record<StoryAngleKey, string>;
       storyAngleKey: StoryAngleKey;
@@ -1306,6 +1322,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setExpressAdaptFormatId(detectedFormatId);
     setExpressShowFormatPicker(false);
     setExpressFormatModeValue(detectedProfile.modeSelector?.defaultValue || 'music_sfx');
+    const hydratedKeyPoints = sanitizeCopilotKeyPoints(activeInitBrief?.keyPoints);
+    setBriefKeyPoints(hydratedKeyPoints);
+    setShowKeyPointsEditor(hydratedKeyPoints.length > 0);
+    setNewKeyPointDraft('');
     setExpressTopic(String(initialState.answers.subject || '').trim());
     setExpressProof(
       String(initialState.storyAngleAnswer || initialState.answers.personal_proof || '').trim()
@@ -1813,6 +1833,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       ...(footageReality ? { footageReality } : {}),
       difficultyLevel,
       ...(trimmedMustInclude ? { mustIncludeLine: trimmedMustInclude } : {}),
+      ...(briefKeyPoints.length > 0 ? { keyPoints: sanitizeCopilotKeyPoints(briefKeyPoints) } : {}),
     };
   };
 
@@ -2346,6 +2367,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         referenceReel,
         topic: cleanTopic,
         optionalProof: expressProof,
+        keyPoints: briefKeyPoints,
         durationSelection: expressDurationMode,
         inheritedDurationSec: expressRefSummary.inheritedDurationSec,
         durationSource: expressRefSummary.durationSource,
@@ -2785,9 +2807,19 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         : {}),
     };
 
-    const currentBrief: Record<string, string | number> = {
+    const activeAudioStyle =
+      expressAdaptProfile.modeSelector?.id === 'audioMode'
+        ? normalizeCopilotAudioStyle(expressFormatModeValue)
+        : undefined;
+    const modalMode: 'adapt_script' | 'build_shot_list' = isExpressShotList
+      ? 'build_shot_list'
+      : 'adapt_script';
+
+    const currentBrief: Record<string, string | number | string[]> = {
       ...(expressTopic.trim() ? { expressTopic: expressTopic.trim() } : {}),
       ...(expressProof.trim() ? { expressProof: expressProof.trim() } : {}),
+      ...(briefKeyPoints.length > 0 ? { keyPoints: briefKeyPoints } : {}),
+      ...(activeAudioStyle ? { audioStyle: activeAudioStyle } : {}),
       ...(expressVideoGoal.trim() ? { expressVideoGoal: expressVideoGoal.trim() } : {}),
       ...(expressDeliveryFormat.trim()
         ? { expressDeliveryFormat: expressDeliveryFormat.trim() }
@@ -2813,6 +2845,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       userMessage,
       history: copilotMessages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
       mode: adaptViewMode,
+      modalMode,
+      ...(activeAudioStyle ? { audioStyle: activeAudioStyle } : {}),
       profileId: profileId || 'default',
       sourceReel,
       creatorDna: Object.keys(creatorDnaPayload).length > 0 ? creatorDnaPayload : null,
@@ -2967,6 +3001,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         expressVideoGoal,
         expressDeliveryFormat,
         expressDurationMode,
+        expressFormatModeValue,
+        briefKeyPoints: [...briefKeyPoints],
         answers: { ...answers },
         angleDrafts: { ...angleDrafts },
         storyAngleKey,
@@ -3039,6 +3075,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         expressVideoGoal,
         expressDeliveryFormat,
         expressDurationMode,
+        expressFormatModeValue,
+        briefKeyPoints: [...briefKeyPoints],
         answers: { ...answers },
         angleDrafts: { ...angleDrafts },
         storyAngleKey,
@@ -3053,23 +3091,49 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     let answersChanged = false;
 
     if (typeof patch.expressTopic === 'string' && patch.expressTopic.trim()) {
-      setExpressTopic(patch.expressTopic.trim());
+      const nextTopic = patch.expressTopic.trim();
+      setExpressTopic(nextTopic);
+      nextAnswers.subject = nextTopic;
+      answersChanged = true;
       changedHighlights.expressTopic = true;
     }
-    if (typeof patch.expressProof === 'string' && patch.expressProof.trim()) {
+    if (Array.isArray(patch.keyPoints) && patch.keyPoints.length > 0) {
+      const mergedPts = mergeCopilotKeyPoints(
+        briefKeyPoints,
+        patch.keyPoints,
+        patch.keyPointsMode === 'replace' ? 'replace' : 'append'
+      );
+      setBriefKeyPoints(mergedPts);
+      setShowKeyPointsEditor(true);
+      changedHighlights.keyPoints = true;
+    }
+    if (typeof patch.moodOrBeat === 'string' && patch.moodOrBeat.trim()) {
+      setExpressProof(patch.moodOrBeat.trim());
+      changedHighlights.expressProof = true;
+    } else if (typeof patch.expressProof === 'string' && patch.expressProof.trim()) {
       setExpressProof(patch.expressProof.trim());
       changedHighlights.expressProof = true;
     }
+    if (patch.audioStyle) {
+      const normalizedAudio = normalizeCopilotAudioStyle(patch.audioStyle);
+      if (normalizedAudio) {
+        setExpressFormatModeValue(normalizedAudio);
+        changedHighlights.audioStyle = true;
+      }
+    }
     if (typeof patch.expressVideoGoal === 'string' && patch.expressVideoGoal.trim()) {
-      setExpressVideoGoal(patch.expressVideoGoal.trim());
+      const cleanGoal = formatCopilotEnumLabel('goal', patch.expressVideoGoal.trim());
+      setExpressVideoGoal(cleanGoal);
       changedHighlights.expressVideoGoal = true;
     }
     if (typeof patch.expressDeliveryFormat === 'string' && patch.expressDeliveryFormat.trim()) {
-      setExpressDeliveryFormat(patch.expressDeliveryFormat.trim());
+      const cleanDelivery = formatCopilotEnumLabel('delivery', patch.expressDeliveryFormat.trim());
+      setExpressDeliveryFormat(cleanDelivery);
       changedHighlights.expressDeliveryFormat = true;
     }
     if (typeof patch.subject === 'string' && patch.subject.trim()) {
       nextAnswers.subject = patch.subject.trim();
+      setExpressTopic(patch.subject.trim());
       answersChanged = true;
       changedHighlights.subject = true;
     }
@@ -3084,12 +3148,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       changedHighlights.personal_proof = true;
     }
     if (typeof patch.video_goal === 'string' && patch.video_goal.trim()) {
-      nextAnswers.video_goal = patch.video_goal.trim();
+      const cleanGoal = formatCopilotEnumLabel('goal', patch.video_goal.trim());
+      nextAnswers.video_goal = cleanGoal;
+      setExpressVideoGoal(cleanGoal);
       answersChanged = true;
       changedHighlights.video_goal = true;
     }
     if (typeof patch.shoot_style === 'string' && patch.shoot_style.trim()) {
-      const styleVal = patch.shoot_style.trim();
+      const styleVal = formatCopilotEnumLabel('delivery', patch.shoot_style.trim());
       nextAnswers.shoot_style = styleVal;
       setShootStyle(styleVal);
       answersChanged = true;
@@ -3159,6 +3225,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setExpressVideoGoal(snapshot.expressVideoGoal);
       setExpressDeliveryFormat(snapshot.expressDeliveryFormat);
       setExpressDurationMode(snapshot.expressDurationMode);
+      setExpressFormatModeValue(snapshot.expressFormatModeValue);
+      setBriefKeyPoints(snapshot.briefKeyPoints);
+      setShowKeyPointsEditor(snapshot.briefKeyPoints.length > 0);
       setAnswers(snapshot.answers);
       setAngleDrafts(snapshot.angleDrafts);
       setStoryAngleKey(snapshot.storyAngleKey);
@@ -3180,6 +3249,157 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setCopilotAppliedToast(null);
   };
 
+  const copilotCurrentBriefSnapshot: BriefCopilotCurrentBriefSnapshot = {
+    expressTopic: expressTopic.trim() || undefined,
+    expressProof: expressProof.trim() || undefined,
+    moodOrBeat: isExpressShotList ? expressProof.trim() || undefined : undefined,
+    expressVideoGoal: expressVideoGoal.trim() || undefined,
+    expressDeliveryFormat: expressDeliveryFormat.trim() || undefined,
+    audioStyle:
+      expressAdaptProfile.modeSelector?.id === 'audioMode'
+        ? expressFormatModeValue
+        : undefined,
+    keyPoints: briefKeyPoints,
+    subject: answers.subject?.trim() || undefined,
+    hook_angle: answers.hook_angle?.trim() || undefined,
+    personal_proof: answers.personal_proof?.trim() || undefined,
+    video_goal: answers.video_goal?.trim() || undefined,
+    shoot_style: (answers.shoot_style || shootStyle).trim() || undefined,
+    storyAngleAnswer: (angleDrafts[storyAngleKey] || answers.story_angle || '').trim() || undefined,
+    mustIncludeLine: mustIncludeLine.trim() || undefined,
+    targetDurationSec:
+      adaptViewMode === 'express' && expressDurationMode !== 'match_reel'
+        ? expressDurationMode
+        : targetDurationSec,
+  };
+
+  const handleAddManualKeyPoint = () => {
+    const clean = newKeyPointDraft.trim().slice(0, 220);
+    if (!clean) return;
+    setBriefKeyPoints((prev) => mergeCopilotKeyPoints(prev, [clean], 'append'));
+    setNewKeyPointDraft('');
+    setShowKeyPointsEditor(true);
+    setGenerateError(null);
+  };
+
+  const handleUpdateKeyPoint = (idx: number, nextValue: string) => {
+    setBriefKeyPoints((prev) => prev.map((pt, i) => (i === idx ? nextValue.slice(0, 220) : pt)));
+    setGenerateError(null);
+  };
+
+  const handleRemoveKeyPoint = (idx: number) => {
+    setBriefKeyPoints((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      if (next.length === 0) setShowKeyPointsEditor(false);
+      return next;
+    });
+  };
+
+  const videoCoreKeyPointsSectionNode = (
+    <section
+      data-testid="brief-key-points-section"
+      className="space-y-2"
+    >
+      {briefKeyPoints.length === 0 && !showKeyPointsEditor ? (
+        <button
+          type="button"
+          data-testid="brief-key-points-add-trigger"
+          disabled={isGenerating}
+          onClick={() => setShowKeyPointsEditor(true)}
+          className="w-full min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-xl border border-dashed border-white/[0.14] bg-[#111215] hover:border-white/[0.24] text-left text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <Plus className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
+          <span>Add key points or details for the video</span>
+        </button>
+      ) : (
+        <div
+          data-testid="brief-key-points-container"
+          className={`rounded-xl border border-white/[0.10] bg-[#111215] p-3 space-y-2.5 ${getCopilotFieldHighlightClass('keyPoints')}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#f7f8f8]">
+              Video Core · Key Points &amp; Details
+            </span>
+            {briefKeyPoints.length > 0 && (
+              <span
+                data-testid="brief-key-points-count-badge"
+                className="inline-flex items-center rounded-md border border-[#22c55e]/30 bg-[#22c55e]/12 px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#34d399] tabular-nums"
+              >
+                {briefKeyPoints.length} {briefKeyPoints.length === 1 ? 'key point' : 'key points'} locked into brief
+              </span>
+            )}
+          </div>
+
+          {briefKeyPoints.length > 0 && (
+            <div className="space-y-1.5">
+              {briefKeyPoints.map((pt, idx) => (
+                <div
+                  key={`kp-${idx}`}
+                  data-testid={`brief-key-point-row-${idx}`}
+                  className="flex items-center gap-1.5"
+                >
+                  <span className="font-mono text-[11px] text-[#38bdf8] w-5 text-right shrink-0 tabular-nums">
+                    {idx + 1}.
+                  </span>
+                  <input
+                    type="text"
+                    data-testid={`brief-key-point-input-${idx}`}
+                    disabled={isGenerating}
+                    value={pt}
+                    onKeyDown={preventEnterSubmit}
+                    onChange={(e) => handleUpdateKeyPoint(idx, e.target.value)}
+                    aria-label={`Key point ${idx + 1}`}
+                    className="flex-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#191a1f] border border-white/[0.09] focus:border-[#8b5cf6] focus:outline-none text-base md:text-xs text-[#f7f8f8] leading-snug disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    data-testid={`brief-key-point-remove-${idx}`}
+                    disabled={isGenerating}
+                    aria-label={`Remove key point ${idx + 1}`}
+                    onClick={() => handleRemoveKeyPoint(idx)}
+                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-[34px] rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-[#f43f5e]/40 hover:text-[#fb7185] text-[#8a8f98] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {briefKeyPoints.length < 12 && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-testid="brief-key-point-new-input"
+                disabled={isGenerating}
+                value={newKeyPointDraft}
+                onChange={(e) => setNewKeyPointDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddManualKeyPoint();
+                  }
+                }}
+                placeholder="Add a rule, story beat, or specific point to cover..."
+                className="flex-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#08090a] border border-white/[0.09] focus:border-[#8b5cf6] focus:outline-none text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] disabled:opacity-60"
+              />
+              <button
+                type="button"
+                data-testid="brief-key-point-new-add-btn"
+                disabled={isGenerating || !newKeyPointDraft.trim()}
+                onClick={handleAddManualKeyPoint}
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[34px] px-3 rounded-lg bg-[#191a1f] hover:bg-[#23252c] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Add</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
   const copilotPanelNode = (
     <ScriptBriefCopilotPanel
       messages={copilotMessages}
@@ -3188,6 +3408,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       errorMessage={copilotError}
       canUndo={copilotUndoStack.length > 0}
       mode={adaptViewMode}
+      currentBrief={copilotCurrentBriefSnapshot}
       sourceReelHandle={referenceReel?.creatorHandle ?? null}
       contextUsed={copilotContextUsed}
       groundedNiche={copilotGroundedNiche || unifiedBriefDna.nicheDisplayLabel || null}
@@ -3607,6 +3828,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           })}
         </div>
       </section>
+
+      {/* Video Core · Key Points & Details */}
+      {videoCoreKeyPointsSectionNode}
 
       {/* Field 2 (Optional): Real Proof / Mood & Story Beat */}
       <section className="space-y-1.5">
@@ -4937,6 +5161,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       </section>
                     );
                   })()}
+
+                  {/* Video Core · Key Points & Details */}
+                  {videoCoreKeyPointsSectionNode}
 
                   {/* Quick Setup Strip */}
                   <section

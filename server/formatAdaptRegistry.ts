@@ -242,11 +242,23 @@ export interface BuildCinematicShotListPromptParams {
   structureContract?: StructureContract | null;
   sceneSubjectLocation: string;
   moodOrStoryBeat?: string;
+  keyPoints?: string[];
   audioMode: CinematicAudioMode;
   shootStyle: string;
   targetDurationSec: number;
   videoGoal?: string;
   referenceCtaDirective?: string;
+}
+
+export function formatVideoCoreKeyPointsPromptBlock(keyPoints?: string[] | null): string {
+  const clean = Array.isArray(keyPoints)
+    ? keyPoints.map((p) => cleanStr(p, 240)).filter(Boolean).slice(0, 12)
+    : [];
+  if (clean.length === 0) return '';
+  return [
+    'VIDEO CORE / MANDATORY KEY POINTS (MUST BUILD SHOTS, BEATS & VOICEOVER DIRECTLY AROUND EVERY POINT BELOW — PRESERVE EXACT NAMED CONCEPTS & RULES):',
+    ...clean.map((pt, idx) => `${idx + 1}. ${pt}`),
+  ].join('\n');
 }
 
 export function buildCinematicShotListPrompt(params: BuildCinematicShotListPromptParams): string {
@@ -258,6 +270,7 @@ export function buildCinematicShotListPrompt(params: BuildCinematicShotListPromp
     structureContract,
     sceneSubjectLocation,
     moodOrStoryBeat,
+    keyPoints,
     audioMode,
     shootStyle,
     targetDurationSec,
@@ -353,6 +366,9 @@ export function buildCinematicShotListPrompt(params: BuildCinematicShotListPromp
     `- Target Runtime: ~${targetDurationSec} seconds (~${desiredShotCount} numbered shots)`,
     videoGoal && videoGoal !== 'match_reference_cta' ? `- Video Goal: ${videoGoal}` : '',
     referenceCtaDirective ? `- Closing Cue: ${referenceCtaDirective}` : '',
+    formatVideoCoreKeyPointsPromptBlock(keyPoints)
+      ? `\n${formatVideoCoreKeyPointsPromptBlock(keyPoints)}`
+      : '',
     '',
     visualBlueprintBlock,
     structureBlock ? `\n${structureBlock}` : '',
@@ -1833,6 +1849,7 @@ export function buildDeepFormatStage1Prompt(params: {
   structureContract?: StructureContract | null;
   primaryInput: string;
   secondaryInput?: string;
+  keyPoints?: string[];
   formatInputs?: ExpressFormatInputs | null;
   shootStyle: string;
   targetDurationSec: number;
@@ -1840,59 +1857,80 @@ export function buildDeepFormatStage1Prompt(params: {
   referenceCtaDirective?: string;
 }): string {
   const { adaptFormatId, formatInputs } = params;
+  const keyPointsBlock = formatVideoCoreKeyPointsPromptBlock(params.keyPoints);
+  const appendKeyPoints = (prompt: string): string =>
+    keyPointsBlock ? `${prompt}\n\n${keyPointsBlock}` : prompt;
   if (adaptFormatId === 'voiceover_broll') {
-    return buildVoiceoverBrollPrompt({
-      ...params,
-      voTone: normalizeVoiceoverToneMode(formatInputs?.voTone),
-    });
+    return appendKeyPoints(
+      buildVoiceoverBrollPrompt({
+        ...params,
+        voTone: normalizeVoiceoverToneMode(formatInputs?.voTone),
+      })
+    );
   }
   if (adaptFormatId === 'before_after') {
-    return buildBeforeAfterPrompt({
-      ...params,
-      revealMode: normalizeBeforeAfterRevealMode(formatInputs?.revealMode),
-    });
+    return appendKeyPoints(
+      buildBeforeAfterPrompt({
+        ...params,
+        revealMode: normalizeBeforeAfterRevealMode(formatInputs?.revealMode),
+      })
+    );
   }
   if (adaptFormatId === 'pov_day_in_life') {
-    return buildPovDayInLifePrompt({
-      ...params,
-      povStyle: normalizePovStyleMode(formatInputs?.povStyle),
-    });
+    return appendKeyPoints(
+      buildPovDayInLifePrompt({
+        ...params,
+        povStyle: normalizePovStyleMode(formatInputs?.povStyle),
+      })
+    );
   }
   if (adaptFormatId === 'storytelling_minidoc') {
-    return buildStorytellingMinidocPrompt({
-      ...params,
-      storyMode: normalizeStorytellingMode(formatInputs?.storyMode),
-    });
+    return appendKeyPoints(
+      buildStorytellingMinidocPrompt({
+        ...params,
+        storyMode: normalizeStorytellingMode(formatInputs?.storyMode),
+      })
+    );
   }
   if (adaptFormatId === 'tutorial_breakdown') {
-    return buildTutorialBreakdownPrompt({
-      ...params,
-      tutorialMode: normalizeTutorialMode(formatInputs?.tutorialMode),
-    });
+    return appendKeyPoints(
+      buildTutorialBreakdownPrompt({
+        ...params,
+        tutorialMode: normalizeTutorialMode(formatInputs?.tutorialMode),
+      })
+    );
   }
   if (adaptFormatId === 'listicle_tips') {
-    return buildListicleTipsPrompt({
-      ...params,
-      listMode: normalizeListicleMode(formatInputs?.listMode),
-    });
+    return appendKeyPoints(
+      buildListicleTipsPrompt({
+        ...params,
+        listMode: normalizeListicleMode(formatInputs?.listMode),
+      })
+    );
   }
   if (adaptFormatId === 'split_screen_comparison') {
-    return buildSplitScreenComparisonPrompt({
-      ...params,
-      comparisonMode: normalizeComparisonMode(formatInputs?.comparisonMode),
-    });
+    return appendKeyPoints(
+      buildSplitScreenComparisonPrompt({
+        ...params,
+        comparisonMode: normalizeComparisonMode(formatInputs?.comparisonMode),
+      })
+    );
   }
   if (adaptFormatId === 'street_interview') {
-    return buildStreetInterviewPrompt({
-      ...params,
-      interviewMode: normalizeInterviewMode(formatInputs?.interviewMode),
-    });
+    return appendKeyPoints(
+      buildStreetInterviewPrompt({
+        ...params,
+        interviewMode: normalizeInterviewMode(formatInputs?.interviewMode),
+      })
+    );
   }
   if (adaptFormatId === 'skit_character') {
-    return buildSkitCharacterPrompt({
-      ...params,
-      skitMode: normalizeSkitMode(formatInputs?.skitMode),
-    });
+    return appendKeyPoints(
+      buildSkitCharacterPrompt({
+        ...params,
+        skitMode: normalizeSkitMode(formatInputs?.skitMode),
+      })
+    );
   }
   return buildCinematicShotListPrompt({
     brainCtx: params.brainCtx,
@@ -1904,6 +1942,7 @@ export function buildDeepFormatStage1Prompt(params: {
       cleanStr(formatInputs?.sceneSubjectLocation || '', 1000) || params.primaryInput,
     moodOrStoryBeat:
       cleanStr(formatInputs?.moodOrStoryBeat || '', 1200) || params.secondaryInput || undefined,
+    keyPoints: params.keyPoints,
     audioMode: normalizeCinematicAudioMode(formatInputs?.audioMode),
     shootStyle: params.shootStyle,
     targetDurationSec: params.targetDurationSec,

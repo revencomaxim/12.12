@@ -1872,6 +1872,7 @@ export function buildExpressAdaptRequestPayload(params: {
   referenceReel?: BriefReferenceReelInput | null;
   topic: string;
   optionalProof?: string;
+  keyPoints?: string[];
   durationSelection: 'match_reel' | BriefDurationSec;
   inheritedDurationSec: number;
   durationSource: ExpressInheritedDurationSource;
@@ -1884,6 +1885,12 @@ export function buildExpressAdaptRequestPayload(params: {
   const shortcode =
     params.referenceReel?.shortcode || params.referenceReel?.id || undefined;
   const cleanProof = String(params.optionalProof || '').trim();
+  const cleanKeyPoints = Array.isArray(params.keyPoints)
+    ? params.keyPoints
+        .map((p) => String(p || '').trim().slice(0, 220))
+        .filter(Boolean)
+        .slice(0, 12)
+    : [];
   const cleanDna =
     params.creatorDna && typeof params.creatorDna === 'object' ? params.creatorDna : {};
 
@@ -1950,6 +1957,7 @@ export function buildExpressAdaptRequestPayload(params: {
     ...(params.referenceReel ? { referenceReel: params.referenceReel } : {}),
     topic: params.topic.trim(),
     ...(cleanProof ? { optionalProof: cleanProof } : {}),
+    ...(cleanKeyPoints.length > 0 ? { keyPoints: cleanKeyPoints } : {}),
     ...(resolvedTargetDurationSec !== undefined
       ? { targetDurationSec: resolvedTargetDurationSec }
       : {}),

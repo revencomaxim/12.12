@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildCleanPatchSummary,
+  formatBriefPatchPreviewItems,
+  formatCopilotEnumLabel,
   looksLikeRawJsonLeak,
+  mergeCopilotKeyPoints,
+  normalizeCopilotAudioStyle,
   parseBriefCopilotResponse,
+  resolveCopilotPatchCtaLabel,
   resolveUnifiedBriefDnaContext,
   sanitizeCopilotDisplayText,
   sanitizeCopilotSuggestedPatch,
@@ -96,4 +102,113 @@ test('sanitizeCopilotSuggestedPatch maps both Express and Advanced mode aliases 
   assert.equal(advancedPatch.shoot_style, 'Voiceover + B-Roll');
   assert.equal(advancedPatch.hook_angle, 'Stop cutting every half second on travel footage.');
   assert.equal(advancedPatch.video_goal, 'Attract / Reach');
+});
+
+test('formatBriefPatchPreviewItems deduplicates videoGoal + goal, skips unchanged no-op fields, and formats enum labels cleanly', () => {
+  const preview = formatBriefPatchPreviewItems(
+    {
+      expressTopic: 'Stop filming tourist travel B-roll',
+      keyPoints: [
+        'Problem: Tourist mindset — filming everything leaves no story',
+        'Rule 1 (One Thread): Follow one narrative thread',
+      ],
+      keyPointsMode: 'append',
+      expressVideoGoal: 'match_reference_cta',
+      video_goal: 'match_reference_cta',
+      audioStyle: 'short_vo',
+      expressDeliveryFormat: 'cinematic_broll',
+      shoot_style: 'cinematic_broll',
+    },
+    {
+      expressTopic: 'Old topic',
+      expressVideoGoal: 'Match Reel CTA',
+      audioStyle: 'music_sfx',
+      expressDeliveryFormat: 'Cinematic B-Roll',
+      keyPoints: [],
+    }
+  );
+
+  const keys = preview.map((item) => item.key);
+  assert.deepEqual(
+    keys,
+    ['topic', 'keyPoints', 'audioStyle'],
+    'No-op goal and delivery must be skipped, with zero duplicate entries'
+  );
+  assert.equal(preview.find((i) => i.key === 'audioStyle')?.value, 'Short Voiceover');
+  assert.equal(preview.find((i) => i.key === 'keyPoints')?.label, 'Video Core (2 Points)');
+
+  const goalChangedPreview = formatBriefPatchPreviewItems(
+    {
+      expressVideoGoal: 'match_reference_cta',
+      video_goal: 'match_reference_cta',
+    },
+    {
+      expressVideoGoal: 'Grow Followers',
+    }
+  );
+  assert.equal(goalChangedPreview.length, 1);
+  assert.equal(goalChangedPreview[0].key, 'goal');
+  assert.equal(goalChangedPreview[0].label, 'Video Goal');
+  assert.equal(goalChangedPreview[0].value, 'Match Reel CTA');
+
+  const summary = buildCleanPatchSummary(preview, 'Updates topic + goal + goal');
+  assert.ok(!summary.includes('goal + goal'), `Summary must strip duplicate goal + goal, got: ${summary}`);
+  assert.ok(summary.includes('Video Core'), `Summary should mention Video Core, got: ${summary}`);
+});
+
+test('mergeCopilotKeyPoints appends additively without duplicates and replaces cleanly on replace mode', () => {
+  const existing = ['Rule 1 (One Thread): Follow one narrative', 'Start with tactile ambient sound'];
+  const appended = mergeCopilotKeyPoints(
+    existing,
+    ['Rule 1 (One Thread): Follow one narrative', 'Rule 2 (Context vs. Content): Wide = context, interaction = content'],
+    'append'
+  );
+  assert.deepEqual(appended, [
+    'Rule 1 (One Thread): Follow one narrative',
+    'Start with tactile ambient sound',
+    'Rule 2 (Context vs. Content): Wide = context, interaction = content',
+  ]);
+
+  const replaced = mergeCopilotKeyPoints(
+    existing,
+    ['New pivot beat 1', 'New pivot beat 2'],
+    'replace'
+  );
+  assert.deepEqual(replaced, ['New pivot beat 1', 'New pivot beat 2']);
+});
+
+test('formatCopilotEnumLabel, normalizeCopilotAudioStyle, sanitizeCopilotSuggestedPatch, and resolveCopilotPatchCtaLabel stay consistent', () => {
+  assert.equal(formatCopilotEnumLabel('goal', 'match_reference_cta'), 'Match Reel CTA');
+  assert.equal(formatCopilotEnumLabel('goal', 'grow_followers'), 'Grow Followers');
+  assert.equal(formatCopilotEnumLabel('goal', 'build_trust'), 'Build Trust');
+  assert.equal(formatCopilotEnumLabel('goal', 'show_expertise'), 'Show Expertise');
+  assert.equal(formatCopilotEnumLabel('goal', 'spark_discussion'), 'Spark Discussion');
+  assert.equal(formatCopilotEnumLabel('audioStyle', 'music_sfx'), 'Music + SFX Only');
+  assert.equal(formatCopilotEnumLabel('audioStyle', 'minimal_text'), 'Minimal Text Overlay');
+  assert.equal(formatCopilotEnumLabel('audioStyle', 'short_vo'), 'Short Voiceover');
+  assert.equal(normalizeCopilotAudioStyle('short_voiceover'), 'short_vo');
+  assert.equal(normalizeCopilotAudioStyle('music_sfx_only'), 'music_sfx');
+  assert.equal(normalizeCopilotAudioStyle('minimal_text_overlay'), 'minimal_text');
+
+  const sanitized = sanitizeCopilotSuggestedPatch(
+    {
+      topic: 'Travel without tourist B-roll',
+      keyPoints: ['- One Thread rule', '2. Context vs. Content shift'],
+      keyPointsMode: 'append',
+      audioStyle: 'short_voiceover',
+      expressVideoGoal: 'match_reference_cta',
+      video_goal: 'match_reference_cta',
+    },
+    'express'
+  );
+  assert.ok(sanitized);
+  assert.deepEqual(sanitized.keyPoints, ['One Thread rule', 'Context vs. Content shift']);
+  assert.equal(sanitized.audioStyle, 'short_vo');
+  assert.equal(sanitized.expressVideoGoal, 'Match Reel CTA');
+  assert.equal(sanitized.video_goal, undefined);
+  assert.equal(resolveCopilotPatchCtaLabel('framework_parts', sanitized), 'Add to Video Core');
+  assert.equal(
+    resolveCopilotPatchCtaLabel('brief_edit', { ...sanitized, keyPointsMode: 'replace' }),
+    'Apply to Video Core'
+  );
 });

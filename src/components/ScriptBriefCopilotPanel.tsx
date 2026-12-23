@@ -12,10 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import {
+  buildCleanPatchSummary,
+  formatBriefPatchPreviewItems,
   resolveCopilotPatchCtaLabel,
   sanitizeCopilotDisplayText,
+  type BriefCopilotCurrentBriefSnapshot,
   type BriefCopilotIdeaOption,
   type BriefCopilotNormalizedPatch,
+  type BriefPatchPreviewItem,
   type CopilotIntentMode,
 } from '../utils/briefCopilotUtils';
 
@@ -47,53 +51,11 @@ export const BRIEF_COPILOT_STARTER_PROMPTS = [
   'Help me write a real proof detail',
 ] as const;
 
-const PATCH_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  expressTopic: 'Topic / Scene',
-  expressProof: 'Proof / Mood',
-  expressVideoGoal: 'Video Goal',
-  expressDeliveryFormat: 'Delivery',
-  subject: 'Idea',
-  hook_angle: 'Opening Hook',
-  personal_proof: 'Personal Proof',
-  video_goal: 'Goal',
-  shoot_style: 'Delivery',
-  storyAngleAnswer: 'Story Angle',
-  mustIncludeLine: 'Must-Include',
-  targetDurationSec: 'Duration',
-});
-
-export function getPatchEntries(patch?: BriefCopilotPatch | null): Array<{
-  key: string;
-  label: string;
-  value: string;
-}> {
-  if (!patch) return [];
-  const orderedKeys = [
-    'expressTopic',
-    'expressProof',
-    'expressVideoGoal',
-    'expressDeliveryFormat',
-    'subject',
-    'hook_angle',
-    'personal_proof',
-    'storyAngleAnswer',
-    'video_goal',
-    'shoot_style',
-    'mustIncludeLine',
-    'targetDurationSec',
-  ] as const;
-
-  const entries: Array<{ key: string; label: string; value: string }> = [];
-  for (const key of orderedKeys) {
-    const raw = patch[key];
-    if (raw === undefined || raw === null || raw === '') continue;
-    entries.push({
-      key,
-      label: PATCH_FIELD_LABELS[key] || key,
-      value: key === 'targetDurationSec' ? `${raw}s` : String(raw),
-    });
-  }
-  return entries;
+export function getPatchEntries(
+  patch?: BriefCopilotPatch | null,
+  currentBrief?: BriefCopilotCurrentBriefSnapshot | null
+): BriefPatchPreviewItem[] {
+  return formatBriefPatchPreviewItems(patch, currentBrief);
 }
 
 export interface ScriptBriefCopilotPanelProps {
@@ -103,6 +65,7 @@ export interface ScriptBriefCopilotPanelProps {
   errorMessage: string | null;
   canUndo: boolean;
   mode: 'express' | 'advanced';
+  currentBrief?: BriefCopilotCurrentBriefSnapshot | null;
   sourceReelHandle?: string | null;
   contextUsed?: BriefCopilotContextUsed | null;
   groundedNiche?: string | null;
@@ -123,6 +86,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   errorMessage,
   canUndo,
   mode,
+  currentBrief,
   sourceReelHandle,
   contextUsed,
   groundedNiche,
@@ -295,7 +259,14 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           </div>
         ) : (
           messages.map((msg) => {
-            const patchEntries = getPatchEntries(msg.suggestedPatch);
+            const patchEntries = formatBriefPatchPreviewItems(
+              msg.suggestedPatch,
+              msg.applied && !msg.undone ? null : currentBrief
+            );
+            const patchSummaryTitle = buildCleanPatchSummary(
+              patchEntries,
+              msg.suggestedPatch?.patchSummary
+            );
             const ideaOptions = Array.isArray(msg.ideaOptions) ? msg.ideaOptions : [];
             const safeDisplayText =
               msg.role === 'assistant' ? sanitizeCopilotDisplayText(msg.text) : msg.text;
@@ -412,7 +383,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-[11px] font-semibold text-[#f7f8f8]">
-                          {msg.suggestedPatch.patchSummary || 'Suggested brief update'}
+                          {patchSummaryTitle}
                         </div>
                         <div className="text-[10.5px] text-[#8a8f98]">
                           {patchEntries.length} {patchEntries.length === 1 ? 'field' : 'fields'} ready
@@ -434,12 +405,38 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                       {patchEntries.map((entry) => (
                         <div
                           key={entry.key}
-                          className="rounded-lg bg-[#08090a] border border-white/[0.08] px-2.5 py-1.5 text-[11px] space-y-0.5"
+                          data-testid={`copilot-patch-entry-${entry.key}`}
+                          className="rounded-lg bg-[#08090a] border border-white/[0.08] px-2.5 py-1.5 text-[11px] space-y-1"
                         >
-                          <dt className="font-mono text-[10px] uppercase tracking-wider text-[#8a8f98]">
-                            {entry.label}
+                          <dt className="font-mono text-[10px] uppercase tracking-wider text-[#8a8f98] flex items-center justify-between gap-2">
+                            <span>{entry.label}</span>
+                            {entry.key === 'keyPoints' && (
+                              <span className="text-[9.5px] text-[#38bdf8]">
+                                {entry.keyPointsMode === 'replace' ? 'Replaces points' : 'Adds to brief'}
+                              </span>
+                            )}
                           </dt>
-                          <dd className="text-[#f7f8f8] leading-snug break-words">{entry.value}</dd>
+                          {Array.isArray(entry.items) && entry.items.length > 0 ? (
+                            <dd className="space-y-1">
+                              <ol className="space-y-1">
+                                {entry.items.map((pt, ptIdx) => (
+                                  <li
+                                    key={`${entry.key}-${ptIdx}`}
+                                    className="flex items-start gap-1.5 text-[#f7f8f8] leading-snug break-words"
+                                  >
+                                    <span className="font-mono text-[10px] text-[#38bdf8] mt-0.5 shrink-0 tabular-nums">
+                                      {ptIdx + 1}.
+                                    </span>
+                                    <span>{pt}</span>
+                                  </li>
+                                ))}
+                              </ol>
+                            </dd>
+                          ) : (
+                            <dd className="text-[#f7f8f8] leading-snug break-words">
+                              {entry.value}
+                            </dd>
+                          )}
                         </div>
                       ))}
                     </dl>

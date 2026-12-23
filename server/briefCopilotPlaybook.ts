@@ -8,6 +8,7 @@
 import {
   BRIEF_COPILOT_CANONICAL_PATCH_FIELDS,
   VALID_COPILOT_INTENT_MODES,
+  normalizeCopilotAudioStyle,
   normalizeCopilotIntentMode,
   type BriefCopilotIdeaOption,
   type BriefCopilotNormalizedPatch,
@@ -100,16 +101,16 @@ export const COPILOT_PLAYBOOK_RULES: readonly CopilotPlaybookRule[] = Object.fre
     title: 'Acronym / Framework Breakdown Inside 1 Video',
     trigger: 'e.g. "I like idea 1, give me 6 concepts for V-I-S-U-A-L starting with each letter"',
     directive:
-      'intentMode: "framework_parts", ideaOptions: [] (NEVER emit 6 overwrite cards!). List all 6 cohesive letters in reply + ONE additive briefPatch.topic merging the main concept with the full framework.',
+      'intentMode: "framework_parts", ideaOptions: [] (NEVER emit 6 overwrite cards!). List all 6 cohesive letters in reply + organize every letter/concept into briefPatch.keyPoints (keyPointsMode: "append") while keeping briefPatch.topic crisp (1–2 sentences).',
   },
   {
     id: 9,
     group: 'B',
     groupTitle: 'GROUP B: WHOLE VIDEOS VS. SUB-PARTS INSIDE 1 VIDEO',
-    title: 'Numbered Tips / Mistakes / Steps Inside 1 Video',
-    trigger: 'e.g. "Give me 5 lighting mistakes for this Reel"',
+    title: 'Numbered Tips / Details / Talking Points Inside 1 Video',
+    trigger: 'e.g. "Give me 5 lighting mistakes for this Reel" / "Give me details what to talk about on this idea"',
     directive:
-      'intentMode: "framework_parts", ideaOptions: []. List all N points cleanly in reply + ONE additive briefPatch.topic enriching the active topic.',
+      'intentMode: "framework_parts", ideaOptions: []. List all concrete points cleanly in reply + organize EVERY actionable rule, beat, or talking point into briefPatch.keyPoints (keyPointsMode: "append") while keeping topic crisp.',
   },
   {
     id: 10,
@@ -347,7 +348,10 @@ const CLARIFICATION_OR_QA_RE =
   /(?:what\s+(?:does|do|is|are)\s+.+\s+mean\b|what\s+[\w"'\s-]{1,40}\s+means?\b|\bmeaning\s+of\b|\bdefine\s+\w+|\bwhy\s+did\s+this\s+(?:reel|video)\b|\bexplain\s+(?:the\s+)?\d*\s*beats?\b|\bbreak\s*down\s+(?:why\s+this|this\s+reel|the\s+beats)\b|\bexpress\s+adapt\s+(?:vs\.?|versus|or)\s+advanced\b|\bwhy\s+is\s+adapt\s+script\s+disabled\b|\bhow\s+does\s+(?:express|advanced|adapt\s+script|co-?pilot|ask\s+ai|dna|credits?)\b|\b(?:what\s+does\s+5\s*cr|what\s+does\s+0\s*cr|how\s+many\s+credits)\b|\bis\s+this\s+(?:topic|idea|angle)\s+too\s+(?:boring|broad|long|short|generic)\b|\bcar\s+or\s+desk\b|\bwait,?\s+is\s+\d+s?\s+too\s+(?:long|short)\b|^(?:ok(?:ay)?|got\s+it|cool|nice|great|awesome|makes\s+sense|understood|noted|perfect|sounds\s+good|thanks?|thank\s+you|thx)(?:[\s,!.]*(?:got\s+it|thanks?|thank\s+you|makes\s+sense|cool|ok(?:ay)?|bro|man))*[.!?]*$)/i;
 
 const FRAMEWORK_PARTS_RE =
-  /(?:\bstarting\s+with\s+each\s+letter\b|\bfor\s+each\s+letter\b|\bfit(?:ting)?\s+(?:into\s+)?the\s+["']?[a-zA-Z-]{3,16}["']?\s+word\b|\bconcepts?\s+(?:for|that\s+fit)\s+["']?[A-Z](?:-[A-Z]){2,}["']?|\bconcepts?\s+that\s+fit\s+(?:into\s+)?(?:the\s+)?["']?[a-zA-Z]{3,16}["']?\s+word\b|\bacronym\s+(?:breakdown|letters?|for\s+this)\b|\b\d+\s+(?:[a-z]+\s+){0,2}(?:mistakes|tips|steps|rules|lessons|points|concepts|pillars|reasons)\s+(?:for|in|inside|to\s+cover\s+in)\s+(?:this|the|my)\s+(?:reel|video|idea|script|topic)\b)/i;
+  /(?:\bstarting\s+with\s+each\s+letter\b|\bfor\s+each\s+letter\b|\bfit(?:ting)?\s+(?:into\s+)?the\s+["']?[a-zA-Z-]{3,16}["']?\s+word\b|\bconcepts?\s+(?:for|that\s+fit)\s+["']?[A-Z](?:-[A-Z]){2,}["']?|\bconcepts?\s+that\s+fit\s+(?:into\s+)?(?:the\s+)?["']?[a-zA-Z]{3,16}["']?\s+word\b|\bacronym\s+(?:breakdown|letters?|for\s+this)\b|\b\d+\s+(?:[a-z]+\s+){0,2}(?:mistakes|tips|steps|rules|lessons|points|concepts|pillars|reasons)\s+(?:for|in|inside|to\s+cover\s+in)\s+(?:this|the|my)\s+(?:reel|video|idea|script|topic)\b|\b(?:details|talking\s+points?|key\s+points?|what\s+to\s+talk(?:\s+about)?)\s+(?:on|for|about|during)\s+(?:this|the|my)\s+(?:idea|video|script|reel|topic)\b|\bwhat\s+should\s+i\s+(?:talk\s+about|say|cover)\s+(?:in|during)\s+(?:this|the)\b)/i;
+
+const SPOKEN_TALKING_POINTS_RE =
+  /\b(?:what\s+to\s+talk|what\s+should\s+i\s+(?:talk|say)|talking\s+points?|during\s+the\s+script|spoken\s+(?:lines?|dialogue|script)|narration|voice\s*over|voiceover)\b/i;
 
 const HOOKS_ONLY_RE =
   /\b(?:give\s+me|write|suggest|need|want|show\s+me)\s+(?:\d+\s+)?(?:stronger\s+|better\s+|punchier\s+|more\s+|viral\s+|spoken\s+|new\s+)?(?:hooks?|opening\s+lines?|openers?)\b|\bhook\s+(?:variations?|options?|alternatives?|ideas?)\b/i;
@@ -385,13 +389,17 @@ function hasAnyCanonicalPatchField(patch: BriefCopilotNormalizedPatch | null): b
   if (!patch) return false;
   return BRIEF_COPILOT_CANONICAL_PATCH_FIELDS.some((key) => {
     const val = patch[key];
+    if (Array.isArray(val)) return val.length > 0;
     return val !== undefined && val !== null && val !== '';
   });
 }
 
 function clonePatch(patch: BriefCopilotNormalizedPatch | null): BriefCopilotNormalizedPatch | null {
   if (!patch) return null;
-  return { ...patch };
+  return {
+    ...patch,
+    ...(Array.isArray(patch.keyPoints) ? { keyPoints: [...patch.keyPoints] } : {}),
+  };
 }
 
 /**
@@ -402,7 +410,8 @@ function clonePatch(patch: BriefCopilotNormalizedPatch | null): BriefCopilotNorm
 export function enforceCopilotIntentGuards(
   parsed: GuardedCopilotInput,
   latestUserMessage: string,
-  currentBrief?: Record<string, string | number> | null
+  currentBrief?: Record<string, string | number | string[]> | null,
+  extraContext?: { modalMode?: 'adapt_script' | 'build_shot_list'; audioStyle?: string | null }
 ): GuardedCopilotOutput {
   const msg = String(latestUserMessage || '').trim();
   const hasExplicitActionClause = EXPLICIT_ACTION_CLAUSE_RE.test(msg);
@@ -490,6 +499,22 @@ export function enforceCopilotIntentGuards(
     if (!hasAnyCanonicalPatchField(patch)) {
       patch = null;
     }
+  }
+
+  // 7b. Spoken-Script vs Music + SFX Only Guard:
+  // If user is in Build Shot List with Music + SFX Only and explicitly asks what to talk about
+  // during the script, ensure the patch switches audioStyle to 'short_vo' so spoken lines generate.
+  const activeAudioStyle = normalizeCopilotAudioStyle(
+    extraContext?.audioStyle ??
+      (typeof currentBrief?.audioStyle === 'string' ? currentBrief.audioStyle : undefined)
+  );
+  if (
+    patch &&
+    activeAudioStyle === 'music_sfx' &&
+    !patch.audioStyle &&
+    SPOKEN_TALKING_POINTS_RE.test(msg)
+  ) {
+    patch.audioStyle = 'short_vo';
   }
 
   // 8. Final safety check: clarification_or_qa NEVER carries a brief patch

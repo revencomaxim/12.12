@@ -460,6 +460,7 @@ export interface GenerateScriptFromBriefParams {
   footageReality?: FootageRealityKey;
   difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  keyPoints?: string[];
   selectedConcept?: BriefScriptConcept | null;
   conceptRefinementNote?: string;
   creatorDna?: Record<string, unknown> | null;
@@ -2720,6 +2721,7 @@ export interface BuildScriptGenerationPromptParams {
   footageReality?: FootageRealityKey;
   difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  keyPoints?: string[];
   selectedConcept?: BriefScriptConcept | null;
   conceptRefinementNote?: string;
   hasSavedVoiceMemories?: boolean;
@@ -2880,6 +2882,7 @@ export function buildScriptGenerationPrompt(
     footageReality,
     difficultyLevel,
     mustIncludeLine = '',
+    keyPoints = [],
     selectedConcept = null,
     conceptRefinementNote = '',
     hasSavedVoiceMemories = true,
@@ -2908,6 +2911,16 @@ export function buildScriptGenerationPrompt(
   const resolvedFootage = normalizeFootageRealityKey(footageReality);
   const resolvedDifficulty = resolveDifficultyLevelKey(difficultyLevel);
   const cleanMustInclude = cleanText(mustIncludeLine, 400);
+  const cleanKeyPoints = Array.isArray(keyPoints)
+    ? keyPoints.map((p) => cleanText(p, 240)).filter(Boolean).slice(0, 12)
+    : [];
+  const videoCoreKeyPointsBlock =
+    cleanKeyPoints.length > 0
+      ? [
+          'VIDEO CORE / MANDATORY KEY POINTS (BUILD THE BEATS & DIALOGUE DIRECTLY AROUND EVERY POINT BELOW — PRESERVE EXACT NAMED CONCEPTS & RULES):',
+          ...cleanKeyPoints.map((pt, idx) => `${idx + 1}. ${pt}`),
+        ].join('\n')
+      : '';
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx, {
     skipPerformanceRules: true,
     skipVoicePlaybookRules: true,
@@ -3160,6 +3173,7 @@ CREATIVE BRIEF ANSWERS (NON-NEGOTIABLE SOURCE TRUTH — BUILD AROUND THESE EXACT
 - Shoot Style: ${shootStyle}
 - Target Duration: ${durationForGeneration} seconds
 ${extraDirection ? `- Extra Direction from Creator: ${extraDirection}` : ''}
+${videoCoreKeyPointsBlock ? `\n${videoCoreKeyPointsBlock}` : ''}
 
 ${selectedConceptBlock}
 
@@ -3654,6 +3668,7 @@ function normalizeAndPackScriptFromAi(params: {
   footageReality?: FootageRealityKey;
   difficultyLevel?: DifficultyLevelKey;
   mustIncludeLine?: string;
+  keyPoints?: string[];
   structureArchetype?: string;
   appliedRuleIds?: string[];
   adaptFormatId?: VideoRadarFormatId;
@@ -3682,6 +3697,7 @@ function normalizeAndPackScriptFromAi(params: {
     footageReality,
     difficultyLevel,
     mustIncludeLine,
+    keyPoints,
     structureArchetype,
     appliedRuleIds,
     adaptFormatId,
@@ -3994,6 +4010,7 @@ function normalizeAndPackScriptFromAi(params: {
     ...(footageReality ? { footageReality } : {}),
     ...(difficultyLevel ? { difficultyLevel } : {}),
     ...(mustIncludeLine ? { mustIncludeLine } : {}),
+    ...(Array.isArray(keyPoints) && keyPoints.length > 0 ? { keyPoints } : {}),
     ...(adaptFormatId ? { adaptFormatId } : {}),
     ...(formatInputs ? { formatInputs } : {}),
     generatedAt: nowIso,
@@ -4245,6 +4262,10 @@ export async function generateScriptFromBrief(
   const refVisualBlueprint =
     normalizeReelAiBreakdown(params.referenceReel?.aiBreakdown)?.visualBlueprint ?? null;
 
+  const resolvedKeyPoints = Array.isArray(params.keyPoints)
+    ? params.keyPoints.map((p) => cleanText(p, 240)).filter(Boolean).slice(0, 12)
+    : [];
+
   const staticBasePrompt =
     isDeepVisual && params.adaptFormatId
       ? buildDeepFormatStage1Prompt({
@@ -4266,6 +4287,7 @@ export async function generateScriptFromBrief(
             ) ||
             resolvedStoryAngleAnswer ||
             undefined,
+          keyPoints: resolvedKeyPoints.length > 0 ? resolvedKeyPoints : undefined,
           formatInputs: params.formatInputs,
           shootStyle,
           targetDurationSec: durationForGeneration,
@@ -4296,6 +4318,7 @@ export async function generateScriptFromBrief(
           footageReality: resolvedFootageReality,
           difficultyLevel: resolvedDifficultyLevel,
           mustIncludeLine: resolvedMustIncludeLine,
+          keyPoints: resolvedKeyPoints.length > 0 ? resolvedKeyPoints : undefined,
           selectedConcept: params.selectedConcept || null,
           conceptRefinementNote: cleanText(params.conceptRefinementNote || '', 320) || undefined,
           hasSavedVoiceMemories,
@@ -4410,6 +4433,7 @@ export async function generateScriptFromBrief(
     footageReality: resolvedFootageReality,
     difficultyLevel: resolvedDifficultyLevel,
     mustIncludeLine: resolvedMustIncludeLine,
+    ...(resolvedKeyPoints.length > 0 ? { keyPoints: resolvedKeyPoints } : {}),
     structureArchetype: resolvedArchetype,
     appliedRuleIds: learningCtx?.appliedRuleIds || [],
     adaptFormatId: params.adaptFormatId,
@@ -4509,6 +4533,7 @@ ${JSON.stringify({
       footageReality: resolvedFootageReality,
       difficultyLevel: resolvedDifficultyLevel,
       mustIncludeLine: resolvedMustIncludeLine,
+      ...(resolvedKeyPoints.length > 0 ? { keyPoints: resolvedKeyPoints } : {}),
       structureArchetype: resolvedArchetype,
       appliedRuleIds: learningCtx?.appliedRuleIds || [],
       adaptFormatId: params.adaptFormatId,
@@ -5572,6 +5597,7 @@ export interface GenerateExpressAdaptedScriptParams {
   referenceReel?: BriefReferenceReelInput | null;
   topic: string;
   optionalProof?: string;
+  keyPoints?: string[];
   targetDurationSec?: number | null;
   deliveryFormat?: string;
   videoGoal?: string;
@@ -6077,6 +6103,9 @@ export async function generateExpressAdaptedScript(
       endingStyle: ctaAlignment.endingStyle,
       referenceCtaDirective: ctaAlignment.referenceCtaDirective || undefined,
       difficultyLevel: 'intermediate',
+      ...(Array.isArray(params.keyPoints) && params.keyPoints.length > 0
+        ? { keyPoints: params.keyPoints }
+        : {}),
       creatorDna: params.creatorDna,
       adaptFormatId: resolvedAdaptFormatId,
       formatInputs: resolvedFormatInputs,
@@ -6240,6 +6269,9 @@ export function createGenerateFromBriefRouteHandler(
           ? rawAdaptFormatId
           : undefined;
         const formatInputs = extractExpressFormatInputs(body.formatInputs);
+        const expressKeyPoints = Array.isArray(body.keyPoints)
+          ? body.keyPoints.map((p) => cleanText(p, 240)).filter(Boolean).slice(0, 12)
+          : [];
 
         const outcome = await generateExpressAdaptedScript(
           {
@@ -6250,6 +6282,7 @@ export function createGenerateFromBriefRouteHandler(
             referenceReel,
             topic,
             optionalProof,
+            ...(expressKeyPoints.length > 0 ? { keyPoints: expressKeyPoints } : {}),
             targetDurationSec,
             deliveryFormat,
             videoGoal,
@@ -6404,6 +6437,9 @@ export function createGenerateFromBriefRouteHandler(
         rawProfileId && rawProfileId !== 'default'
           ? rawProfileId
           : brainIdentity.profileId || rawProfileId;
+      const advancedKeyPoints = Array.isArray(body.keyPoints)
+        ? body.keyPoints.map((p) => cleanText(p, 240)).filter(Boolean).slice(0, 12)
+        : [];
 
       const outcome = await generateScriptFromBrief(
         {
@@ -6432,6 +6468,7 @@ export function createGenerateFromBriefRouteHandler(
           footageReality,
           difficultyLevel,
           mustIncludeLine,
+          ...(advancedKeyPoints.length > 0 ? { keyPoints: advancedKeyPoints } : {}),
           selectedConcept,
           conceptRefinementNote,
           creatorDna,
