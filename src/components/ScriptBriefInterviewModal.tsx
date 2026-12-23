@@ -3547,7 +3547,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       id="express-adapt-form"
       onSubmit={(e) => void handleExpressAdaptSubmit(e)}
       data-testid="express-adapt-form"
-      className="space-y-3 md:space-y-4 overflow-x-hidden"
+      className="space-y-3 md:space-y-4 pb-8 overflow-x-hidden"
     >
       {/* Compact Reference Formula Header */}
       <section
@@ -3570,21 +3570,33 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              {expressRefSummary.creatorHandle ? (
-                <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
-                  @{expressRefSummary.creatorHandle}
-                </span>
-              ) : (
-                <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
-                  Reference Video
-                </span>
-              )}
-              {refMetricsLabel && (
-                <span className="font-mono text-[11px] text-[#8CA0AB] tabular-nums">
-                  · {refMetricsLabel}
-                </span>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                {expressRefSummary.creatorHandle ? (
+                  <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
+                    @{expressRefSummary.creatorHandle}
+                  </span>
+                ) : (
+                  <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
+                    Reference Video
+                  </span>
+                )}
+                {refMetricsLabel && (
+                  <span className="font-mono text-[11px] text-[#8CA0AB] tabular-nums">
+                    {refMetricsLabel}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                data-testid="express-format-change-btn"
+                aria-expanded={expressShowFormatPicker}
+                disabled={isGenerating}
+                onClick={() => setExpressShowFormatPicker((prev) => !prev)}
+                className="inline-flex items-center justify-center min-h-[34px] md:min-h-[26px] px-2.5 rounded-md border border-white/[0.12] bg-[#08090a] hover:border-white/[0.24] text-[11px] font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                {expressShowFormatPicker ? 'Close' : 'Change'}
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -3607,16 +3619,6 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               >
                 <span>Format: {getAdaptFormatBadgeLabel(expressAdaptFormatId)}</span>
               </span>
-              <button
-                type="button"
-                data-testid="express-format-change-btn"
-                aria-expanded={expressShowFormatPicker}
-                disabled={isGenerating}
-                onClick={() => setExpressShowFormatPicker((prev) => !prev)}
-                className="inline-flex items-center justify-center min-h-[44px] md:min-h-[24px] px-2 rounded-md border border-white/[0.1] bg-[#08090a] hover:border-white/[0.22] text-[10.5px] font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {expressShowFormatPicker ? 'Close' : 'Change'}
-              </button>
             </div>
 
             {expressShowFormatPicker && (

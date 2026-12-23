@@ -1950,7 +1950,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             className={`hidden md:flex flex-nowrap items-center gap-1 p-1 rounded-2xl absolute z-30 shrink-0 whitespace-nowrap ${
               isBoardFullscreen
                 ? 'top-3 left-5 max-w-[275px]'
-                : 'md:top-[62px] md:left-[140px] md:max-w-[248px] xl:top-3 xl:left-[164px] xl:max-w-[275px]'
+                : 'md:top-[62px] md:left-[76px] lg:left-[180px] md:max-w-[248px] xl:top-3 xl:left-[180px] xl:max-w-[275px]'
             } ${glassPillClasses}`}
           >
             {section !== 'canvas' && (

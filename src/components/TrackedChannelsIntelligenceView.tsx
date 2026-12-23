@@ -8,11 +8,16 @@ import {
   Flame,
   Layers,
   Loader2,
+  Pause,
+  Play,
+  RotateCcw,
   Sparkles,
   Trash2,
   TrendingUp,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
@@ -22,9 +27,13 @@ import {
   computeCrossChannelSuggestions,
   computeReelBreakoutMultiplier,
   computeTrackedChannelAudit,
+  formatVideoFormatBadgeLabel,
   normalizeInstagramHandle,
   type UserPulseReelLike,
 } from '../utils/trackedChannelIntelligence';
+import { useReelVideoPlayback } from '../hooks/useReelVideoPlayback';
+import { releaseMediaElement } from '../utils/mediaCleanupUtils';
+import { resolveVideoRadarThumbPlan } from '../utils/videoRadarThumbCache';
 
 export const TRACKED_CHANNELS_SYNC_EVENT = 'youtumax:tracked-channels-updated';
 
@@ -56,11 +65,316 @@ function formatRelativeUpdated(iso?: string | null): string {
 function resolveReelThumb(reel: GlobalReelItem): string | null {
   const safeR2 = getSafeR2MediaUrl(reel.thumb_r2_url);
   if (safeR2) return safeR2;
-  if (typeof reel.thumb_proxy_url === 'string' && reel.thumb_proxy_url.startsWith('/api/reels/')) {
-    return reel.thumb_proxy_url;
-  }
-  return null;
+  const plan = resolveVideoRadarThumbPlan({
+    shortcode: reel.shortcode,
+    thumb_r2_url: reel.thumb_r2_url,
+    thumb_proxy_url: reel.thumb_proxy_url,
+  });
+  return plan.primaryThumbUrl || plan.fallbackThumbUrl || null;
 }
+
+interface TrackedReelMediaFrameProps {
+  reel: GlobalReelItem;
+  multiplier: number;
+  isPlaying: boolean;
+  isMuted: boolean;
+  onStartPlay: () => void;
+  onStopPlay: () => void;
+  onToggleMute: () => void;
+  compact?: boolean;
+  testIdPrefix: string;
+}
+
+/**
+ * Reusable inline video player for Tracked Channels Watchlist & Channel X-Ray Audit.
+ * Reuses the exact `useReelVideoPlayback` R2 + `/resolve?fresh=1` proxy pipeline from VideoRadarCard.
+ */
+const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
+  reel,
+  multiplier,
+  isPlaying,
+  isMuted,
+  onStartPlay,
+  onStopPlay,
+  onToggleMute,
+  compact = false,
+  testIdPrefix,
+}) => {
+  const handle = normalizeInstagramHandle(reel.creator_handle);
+  const thumbPlan = useMemo(
+    () =>
+      resolveVideoRadarThumbPlan({
+        shortcode: reel.shortcode,
+        thumb_r2_url: reel.thumb_r2_url,
+        thumb_proxy_url: reel.thumb_proxy_url,
+      }),
+    [reel.shortcode, reel.thumb_r2_url, reel.thumb_proxy_url]
+  );
+  const [usedFallbackThumb, setUsedFallbackThumb] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const activeThumb =
+    usedFallbackThumb && thumbPlan.fallbackThumbUrl
+      ? thumbPlan.fallbackThumbUrl
+      : thumbPlan.primaryThumbUrl || resolveReelThumb(reel);
+
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
+
+  const attachVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    if (!el && videoElRef.current) {
+      releaseMediaElement(videoElRef.current);
+    }
+    videoElRef.current = el;
+    if (el) {
+      el.setAttribute('webkit-playsinline', 'true');
+      el.setAttribute('playsinline', 'true');
+      el.playsInline = true;
+      el.muted = isMutedRef.current;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (videoElRef.current) {
+        releaseMediaElement(videoElRef.current);
+        videoElRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (videoElRef.current) {
+      videoElRef.current.muted = isMuted;
+    }
+  }, [isMuted]);
+
+  const attemptPlay = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) return;
+    el.muted = isMutedRef.current;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (!el.muted) {
+          el.muted = true;
+          const retry = el.play();
+          if (retry && typeof retry.catch === 'function') {
+            retry.catch(() => {});
+          }
+        }
+      });
+    }
+  }, []);
+
+  const {
+    videoSrc,
+    videoReady,
+    isResolving,
+    videoError,
+    markVideoReady,
+    handleVideoError,
+    handleManualRetry,
+  } = useReelVideoPlayback({
+    reel,
+    active: isPlaying,
+    autoPlay: true,
+    errorMessage: 'Video stream unavailable',
+    videoRef: videoElRef,
+    onPlayAttempt: attemptPlay,
+  });
+
+  const instagramPermalink =
+    reel.permalink || `https://www.instagram.com/reel/${encodeURIComponent(reel.shortcode)}/`;
+
+  return (
+    <div
+      className={`relative bg-[#08090a] overflow-hidden select-none ${
+        compact ? 'w-[104px] sm:w-[116px] aspect-[4/5] rounded-lg border border-white/[0.09] shrink-0' : 'w-full aspect-[4/5]'
+      }`}
+    >
+      {isPlaying ? (
+        <>
+          {activeThumb && !thumbFailed && !videoReady && (
+            <img
+              src={activeThumb}
+              alt={reel.title || `@${handle} reel`}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          )}
+
+          {videoSrc && !videoError && (
+            <video
+              ref={attachVideoRef}
+              key={`${reel.shortcode}-${videoSrc}`}
+              src={videoSrc}
+              poster={!thumbFailed && activeThumb ? activeThumb : undefined}
+              playsInline
+              loop
+              muted={isMuted}
+              autoPlay
+              preload="auto"
+              onLoadedData={() => {
+                markVideoReady();
+                attemptPlay(videoElRef.current);
+              }}
+              onCanPlay={() => {
+                markVideoReady();
+                attemptPlay(videoElRef.current);
+              }}
+              onError={(e) => handleVideoError(e.currentTarget)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onStopPlay();
+              }}
+              data-testid={`${testIdPrefix}-video-${reel.shortcode}`}
+              className="relative z-10 w-full h-full object-cover cursor-pointer"
+            />
+          )}
+
+          {(isResolving || (!videoReady && !videoError)) && (
+            <div
+              aria-label="Buffering video"
+              className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#08090a]/45"
+            >
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#08090a]/80 border border-white/[0.2]">
+                <Loader2 className="w-4 h-4 text-[#ffffff] animate-spin" aria-hidden="true" />
+              </span>
+            </div>
+          )}
+
+          {videoError && (
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-[#08090a]/90 p-3 text-center">
+              <span className="text-[11px] font-medium text-[#d0d6e0]">
+                {compact ? 'Unavailable' : 'Stream unavailable'}
+              </span>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleManualRetry();
+                  }}
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-white/[0.14] bg-[#191a1f] text-[11px] font-medium text-[#f7f8f8] hover:border-white/[0.26] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+                <a
+                  href={instagramPermalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-[#ffffff] text-[#08090a] text-[11px] font-semibold"
+                >
+                  <span>Instagram</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          )}
+
+          {!videoError && (
+            <div className="absolute inset-x-2 bottom-2 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
+              <button
+                type="button"
+                data-testid={`${testIdPrefix}-pause-btn-${reel.shortcode}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStopPlay();
+                }}
+                aria-label="Pause video"
+                className="pointer-events-auto inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] px-2.5 rounded-full bg-[#08090a]/80 border border-white/[0.2] text-[11px] font-medium text-[#ffffff] hover:bg-[#08090a] cursor-pointer"
+              >
+                <Pause className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
+                {!compact && <span>Pause</span>}
+              </button>
+              <button
+                type="button"
+                data-testid={`${testIdPrefix}-mute-btn-${reel.shortcode}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleMute();
+                }}
+                aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                className="pointer-events-auto inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] px-2.5 rounded-full bg-[#08090a]/80 border border-white/[0.2] text-[11px] font-medium text-[#ffffff] hover:bg-[#08090a] cursor-pointer"
+              >
+                {isMuted ? (
+                  <VolumeX className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" aria-hidden="true" />
+                )}
+                {!compact && <span>{isMuted ? 'Muted' : 'Sound'}</span>}
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <div
+          role="button"
+          tabIndex={0}
+          data-testid={`${testIdPrefix}-play-btn-${reel.shortcode}`}
+          aria-label={`Play @${handle} reel inline`}
+          onClick={onStartPlay}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onStartPlay();
+            }
+          }}
+          className="group relative w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#38bdf8]"
+        >
+          {activeThumb && !thumbFailed ? (
+            <img
+              src={activeThumb}
+              alt={reel.title || `@${handle} reel`}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (!usedFallbackThumb && thumbPlan.fallbackThumbUrl && thumbPlan.fallbackThumbUrl !== activeThumb) {
+                  setUsedFallbackThumb(true);
+                } else {
+                  setThumbFailed(true);
+                }
+              }}
+              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-[#191a1f] text-[#8a8f98]">
+              <Layers className="w-6 h-6" aria-hidden="true" />
+            </div>
+          )}
+
+          {/* Centered flat Play overlay */}
+          <div className="absolute inset-0 flex items-center justify-center bg-[#08090a]/20 group-hover:bg-[#08090a]/30 transition-colors">
+            <span
+              className={`inline-flex items-center justify-center rounded-full bg-[#08090a]/75 border border-white/[0.22] text-[#ffffff] transition-transform duration-150 group-hover:scale-105 ${
+                compact ? 'w-10 h-10' : 'w-12 h-12'
+              }`}
+            >
+              <Play
+                className={`${compact ? 'w-4 h-4' : 'w-5 h-5'} fill-current translate-x-[1px]`}
+                aria-hidden="true"
+              />
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Top metric badges (always readable on non-compact Watchlist cards) */}
+      {!compact && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5">
+          <span className="rounded-md bg-[#08090a]/85 border border-[#22c55e]/35 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#22c55e] tabular-nums">
+            {multiplier.toFixed(1)}x
+          </span>
+          <span className="rounded-md bg-[#08090a]/85 border border-white/[0.12] px-2 py-0.5 font-mono text-[10.5px] text-[#f7f8f8] tabular-nums">
+            {formatCompactViews(Number(reel.views || 0))}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};
 
 function broadcastTrackedUpdate(handles: string[]): void {
   if (typeof window === 'undefined') return;
@@ -89,6 +403,20 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [selectedHandle, setSelectedHandle] = useState<string | null>(null);
   const [feedMode, setFeedMode] = useState<'outliers' | 'latest'>('outliers');
+  const [activePlayingKey, setActivePlayingKey] = useState<string | null>(null);
+  const [isVideoMuted, setIsVideoMuted] = useState<boolean>(false);
+
+  // Stop any playing video cleanly on unmount or tab backgrounding
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) setActivePlayingKey(null);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      setActivePlayingKey(null);
+    };
+  }, []);
 
   const [newHandleInput, setNewHandleInput] = useState('');
   const [isAddingCreator, setIsAddingCreator] = useState(false);
@@ -375,7 +703,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
             data-testid="tracked-add-handle-input"
             value={newHandleInput}
             onChange={(e) => setNewHandleInput(e.target.value)}
-            placeholder="Track @handle or Instagram URL"
+            placeholder="Track @handle or Reel URL"
             aria-label="Track Instagram creator handle"
             className="flex-1 min-w-0 min-h-[44px] md:min-h-[38px] rounded-xl border border-white/[0.09] bg-[#191a1f] px-3.5 py-2 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#38bdf8] focus:outline-none"
           />
@@ -659,13 +987,18 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                     Winning Format
                   </div>
                   <div className="mt-1 text-sm font-semibold text-[#38bdf8] truncate">
-                    {activeAudit.audit.winningFormat
-                      ? `${activeAudit.audit.winningFormat}${
-                          activeAudit.audit.winningFormatAvgMultiplier
-                            ? ` · ${activeAudit.audit.winningFormatAvgMultiplier.toFixed(1)}x`
-                            : ''
-                        }`
-                      : 'Gathering data…'}
+                    {(() => {
+                      const cleanWinningFormat = formatVideoFormatBadgeLabel(
+                        activeAudit.audit.winningFormat
+                      );
+                      return cleanWinningFormat
+                        ? `${cleanWinningFormat}${
+                            activeAudit.audit.winningFormatAvgMultiplier
+                              ? ` · ${activeAudit.audit.winningFormatAvgMultiplier.toFixed(1)}x`
+                              : ''
+                          }`
+                        : 'Gathering data…';
+                    })()}
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3">
@@ -700,35 +1033,74 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                   <div className="text-xs font-semibold text-[#d0d6e0]">
                     Top Winning Reels
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {activeAudit.audit.topBreakoutReels.map((item) => (
-                      <div
-                        key={item.reel.shortcode}
-                        className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3 flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#22c55e] tabular-nums">
-                              {item.multiplier.toFixed(1)}x
-                            </span>
-                            <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums">
-                              {formatCompactViews(item.views)} views
-                            </span>
-                          </div>
-                          <p className="text-xs text-[#d0d6e0] line-clamp-2">
-                            {item.reel.title || item.reel.caption || `Reel ${item.reel.shortcode}`}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onAdaptInStudio(item.reel)}
-                          className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[34px] px-3 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold shrink-0 cursor-pointer"
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {activeAudit.audit.topBreakoutReels.map((item) => {
+                      const xrayPlayKey = `xray:${item.reel.shortcode}`;
+                      const cleanFormatLabel = formatVideoFormatBadgeLabel(item.reel.video_format);
+                      return (
+                        <div
+                          key={item.reel.shortcode}
+                          data-testid={`tracked-xray-reel-card-${item.reel.shortcode}`}
+                          className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3 flex items-stretch gap-3"
                         >
-                          <span>Remix</span>
-                          <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
+                          <TrackedReelMediaFrame
+                            reel={item.reel}
+                            multiplier={item.multiplier}
+                            isPlaying={activePlayingKey === xrayPlayKey}
+                            isMuted={isVideoMuted}
+                            onStartPlay={() => {
+                              setIsVideoMuted(false);
+                              setActivePlayingKey(xrayPlayKey);
+                            }}
+                            onStopPlay={() => setActivePlayingKey(null)}
+                            onToggleMute={() => setIsVideoMuted((m) => !m)}
+                            compact
+                            testIdPrefix="tracked-xray"
+                          />
+                          <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
+                            <div className="space-y-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#22c55e] tabular-nums">
+                                  {item.multiplier.toFixed(1)}x
+                                </span>
+                                <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums">
+                                  {formatCompactViews(item.views)} views
+                                </span>
+                                {cleanFormatLabel && (
+                                  <span className="rounded border border-[#38bdf8]/30 bg-[#38bdf8]/12 px-1.5 py-0.5 text-[10px] font-medium text-[#38bdf8] truncate max-w-[130px]">
+                                    {cleanFormatLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-[#d0d6e0] line-clamp-3 leading-relaxed">
+                                {item.reel.title || item.reel.caption || `Reel ${item.reel.shortcode}`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onAdaptInStudio(item.reel)}
+                                className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[32px] px-3 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold shrink-0 cursor-pointer"
+                              >
+                                <span>Remix</span>
+                                <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                              </button>
+                              {item.reel.permalink && (
+                                <a
+                                  href={item.reel.permalink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  aria-label={`Open reel ${item.reel.shortcode} on Instagram`}
+                                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22]"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -790,8 +1162,9 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"
               >
                 {watchlistFeedReels.slice(0, 24).map(({ reel, multiplier }) => {
-                  const thumb = resolveReelThumb(reel);
                   const handle = normalizeInstagramHandle(reel.creator_handle);
+                  const playKey = `watchlist:${reel.shortcode}`;
+                  const cleanFormatLabel = formatVideoFormatBadgeLabel(reel.video_format);
                   return (
                     <article
                       key={reel.shortcode}
@@ -799,34 +1172,28 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                       className="rounded-xl border border-white/[0.09] bg-[#111215] overflow-hidden flex flex-col justify-between hover:border-white/[0.18] transition-colors"
                     >
                       <div>
-                        <div className="relative aspect-[16/10] bg-[#191a1f] overflow-hidden">
-                          {thumb ? (
-                            <img
-                              src={thumb}
-                              alt={reel.title || `@${handle} reel`}
-                              loading="lazy"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-[#8a8f98]">
-                              <Layers className="w-6 h-6" aria-hidden="true" />
-                            </div>
-                          )}
-                          <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                            <span className="rounded-md bg-[#08090a]/85 border border-[#22c55e]/35 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#22c55e] tabular-nums">
-                              {multiplier.toFixed(1)}x
-                            </span>
-                            <span className="rounded-md bg-[#08090a]/85 border border-white/[0.12] px-2 py-0.5 font-mono text-[10.5px] text-[#f7f8f8] tabular-nums">
-                              {formatCompactViews(Number(reel.views || 0))}
-                            </span>
-                          </div>
-                        </div>
+                        <TrackedReelMediaFrame
+                          reel={reel}
+                          multiplier={multiplier}
+                          isPlaying={activePlayingKey === playKey}
+                          isMuted={isVideoMuted}
+                          onStartPlay={() => {
+                            setIsVideoMuted(false);
+                            setActivePlayingKey(playKey);
+                          }}
+                          onStopPlay={() => setActivePlayingKey(null)}
+                          onToggleMute={() => setIsVideoMuted((m) => !m)}
+                          testIdPrefix="tracked-reel"
+                        />
                         <div className="p-3.5 space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8a8f98]">
                             <span className="truncate text-[#d0d6e0]">@{handle}</span>
-                            {reel.video_format && (
-                              <span className="rounded border border-[#38bdf8]/30 bg-[#38bdf8]/12 px-1.5 py-0.5 text-[10px] text-[#38bdf8] truncate max-w-[120px]">
-                                {reel.video_format}
+                            {cleanFormatLabel && (
+                              <span
+                                data-testid={`tracked-format-badge-${reel.shortcode}`}
+                                className="rounded border border-[#38bdf8]/30 bg-[#38bdf8]/12 px-1.5 py-0.5 text-[10px] font-sans font-medium text-[#38bdf8] truncate max-w-[136px]"
+                              >
+                                {cleanFormatLabel}
                               </span>
                             )}
                           </div>

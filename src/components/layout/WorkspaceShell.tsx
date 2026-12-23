@@ -762,7 +762,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
 
   const desktopHeaderBar = (
-    <header className="hidden md:flex relative items-center justify-between gap-2 lg:gap-2.5 xl:gap-4 h-16 w-full max-w-full min-w-0 px-3 lg:px-4 xl:px-5 pointer-events-none">
+    <header className="hidden md:flex relative items-center justify-between gap-1.5 lg:gap-2 xl:gap-4 h-16 w-full max-w-full min-w-0 px-2.5 lg:px-3.5 xl:px-5 pointer-events-none">
       {/* Zone 1: Left Brand Pill (compact icon on 768px tablet, wordmark on lg+) */}
       <div className="shrink-0 z-20 pointer-events-auto">
         <button
@@ -817,7 +817,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     aria-selected={isActive}
                     data-testid={`subtab-${activeSection}-${tab.id}`}
                     onClick={() => onSelectSubTab(activeSection, tab.id)}
-                    className={`min-h-[34px] px-3 lg:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
+                    className={`min-h-[34px] px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
                       isActive
                         ? 'bg-[#191a1f] border border-white/[0.14] text-[#f7f8f8] font-semibold'
                         : 'border border-transparent text-[#8a8f98] hover:text-[#d0d6e0] hover:bg-white/[0.04]'
@@ -841,9 +841,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         </div>
       </div>
 
-      {/* Zone 3: Right Clear Action Cluster (Search, Guide, + New, Today's Plan, Ask AI, Account) */}
+      {/* Zone 3: Right Clear Action Cluster (Search, Guide, + New, Today's Plan, Owner/Credits, Ask AI, Account) */}
       <div className="shrink-0 min-w-0 max-w-full z-20 pointer-events-auto">
-        <div className="flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 min-w-0 shrink-0">
+        <div className="flex items-center gap-1 lg:gap-1.5 xl:gap-2 min-w-0 shrink-0">
           {onOpenQuickJump && (
             <ToolHintWrapper
               enabled={toolHintsEnabled}
@@ -855,7 +855,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 data-testid="global-search-btn"
                 onClick={onOpenQuickJump}
                 aria-label="Search workspace (⌘K)"
-                className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] text-[#8a8f98] hover:text-[#f7f8f8] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
+                className="youtumax-float-pill w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] text-[#8a8f98] hover:text-[#f7f8f8] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -880,7 +880,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 aria-label="Page Guide and App Tour"
                 aria-expanded={guidePopoverOpen}
                 aria-haspopup="dialog"
-                className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
+                className={`youtumax-float-pill relative w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                   guidePopoverOpen
                     ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
                     : tourStatus === 'pending'
@@ -921,14 +921,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 aria-label="Create new item"
                 aria-expanded={quickCreateMenuOpen}
                 aria-haspopup="menu"
-                className={`youtumax-float-pill inline-flex items-center justify-center gap-1.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border text-xs font-semibold text-[#f7f8f8] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
+                className={`youtumax-float-pill inline-flex items-center justify-center gap-1.5 h-9 xl:h-10 w-9 xl:w-auto xl:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border text-xs font-semibold text-[#f7f8f8] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                   quickCreateMenuOpen
                     ? 'border-white/[0.20] bg-[#191a1f]'
                     : 'border-white/[0.09] hover:border-white/[0.18]'
                 }`}
               >
                 <Plus className="w-4 h-4 text-[#f7f8f8] shrink-0" />
-                <span className="hidden lg:inline">New</span>
+                <span className="hidden xl:inline">New</span>
               </button>
             </ToolHintWrapper>
 
@@ -1066,7 +1066,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               onClick={onToggleAiAgent}
               aria-label={aiAgentOpen ? 'Close Ask AI' : 'Open Ask AI'}
               aria-pressed={aiAgentOpen}
-              className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-10 px-3 lg:px-3.5 rounded-full backdrop-blur-md border text-xs font-semibold cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
+              className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-9 xl:h-10 px-2.5 xl:px-3.5 rounded-full backdrop-blur-md border text-xs font-semibold cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                 aiAgentOpen
                   ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a]'
                   : 'bg-[#191a1f] border-white/[0.12] text-[#f7f8f8] hover:border-white/[0.22]'
@@ -1074,7 +1074,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>
-                <span className="hidden lg:inline">Ask </span>AI
+                <span className="hidden xl:inline">Ask </span>AI
               </span>
               {linkedAssetsCount > 0 && (
                 <span
@@ -1104,7 +1104,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
               title="Account & Sync"
-              className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
+              className={`youtumax-float-pill relative w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                 accountMenuOpen
                   ? 'border-white/[0.22] text-[#f7f8f8] bg-[#191a1f]'
                   : 'border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.16] hover:text-[#f7f8f8]'
@@ -1460,8 +1460,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         role="tab"
                         aria-selected={isActive}
                         data-testid={`mobile-subtab-${activeSection}-${tab.id}`}
+                        ref={(el) => {
+                          if (isActive && el && typeof el.scrollIntoView === 'function') {
+                            el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+                          }
+                        }}
                         onClick={() => onSelectSubTab(activeSection, tab.id)}
-                        className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[#191a1f] border-white/[0.16] text-[#f7f8f8] font-semibold'
                             : 'bg-[#111215] border-white/[0.08] text-[#8a8f98]'
@@ -1513,7 +1518,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     }`
             }
           >
-            {banners}
+            {banners ? (
+              <div className={fullBleedDesktopCanvas ? 'md:pt-16 shrink-0' : 'shrink-0'}>
+                {banners}
+              </div>
+            ) : null}
 
             <div
               id="studio-tour-content-stage"

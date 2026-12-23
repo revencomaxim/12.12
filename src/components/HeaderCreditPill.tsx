@@ -97,7 +97,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
         className={`inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 font-mono font-semibold tabular-nums transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
           compact
             ? 'min-h-[44px] min-w-[44px] px-1.5 min-[430px]:px-2 rounded-xl border text-[11px]'
-            : 'youtumax-float-pill h-10 px-3 rounded-full backdrop-blur-xl border text-xs'
+            : 'youtumax-float-pill h-9 xl:h-10 px-2.5 xl:px-3 rounded-full backdrop-blur-xl border text-xs'
         } ${toneClasses}`}
       >
         {isOwner ? (

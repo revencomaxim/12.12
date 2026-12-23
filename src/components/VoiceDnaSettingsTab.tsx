@@ -1492,7 +1492,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 setMemoryFeedback(null);
               }}
               placeholder="Add a rule (e.g., 'Never use emojis in captions' or 'Open with a 2-second visual contrast cut')..."
-              className="flex-1 px-3 py-2 text-xs bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
+              className="flex-1 min-w-0 px-3 py-2 text-base md:text-xs bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
             />
             <button
               type="button"

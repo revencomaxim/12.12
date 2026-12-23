@@ -47,8 +47,16 @@ import {
   type DnaMusicQueryPlan,
 } from '../utils/audioDnaUtils.ts';
 import { extractAndUpsertAudioToSupabase } from './audioExtractorCore.ts';
+import { rankAndRotateDefaultSounds } from '../utils/soundsRotationUtils.ts';
+import {
+  hasAnyIgProviderKey,
+  igGetTrendingAudio,
+  normalizedAudioToLegacyRawItem,
+  type NormalizedIgAudio,
+} from '../../server/services/igProviders/index.ts';
 
 export const MAX_AUDIO_PULL_CALLS = 2;
+export const DEFAULT_SOUNDS_BG_REFRESH_TTL_MS = 8 * 60 * 60 * 1000; // 8-hour cooldown (0 user credits)
 
 const ITUNES_SEARCH_BASE_URL = 'https://itunes.apple.com/search';
 const ITUNES_FETCH_TIMEOUT_MS = 4_500;
@@ -105,6 +113,160 @@ interface CachedDnaQueryPlanEntry {
 
 const dnaMixCache = new Map<string, CachedDnaMixEntry>();
 const dnaQueryPlanCache = new Map<string, CachedDnaQueryPlanEntry>();
+
+// Silent TTL-gated background trending audio refresh lock (0 user credits)
+let lastBackgroundTrendingRefreshAtMs = 0;
+let backgroundTrendingRefreshInFlight: Promise<BackgroundTrendingRefreshOutcome> | null = null;
+
+export interface BackgroundTrendingRefreshOutcome {
+  triggered: boolean;
+  reason: 'refreshed' | 'cooldown' | 'in_flight' | 'no_provider' | 'empty' | 'error';
+  ingestedCount: number;
+  lastRefreshedAt: string | null;
+}
+
+export function getBackgroundTrendingAudioRefreshSnapshot(): {
+  isRefreshing: boolean;
+  lastRefreshedAt: string | null;
+} {
+  return {
+    isRefreshing: Boolean(backgroundTrendingRefreshInFlight),
+    lastRefreshedAt:
+      lastBackgroundTrendingRefreshAtMs > 0
+        ? new Date(lastBackgroundTrendingRefreshAtMs).toISOString()
+        : null,
+  };
+}
+
+export function resetBackgroundTrendingAudioRefreshForTests(): void {
+  lastBackgroundTrendingRefreshAtMs = 0;
+  backgroundTrendingRefreshInFlight = null;
+}
+
+/**
+ * Silent, non-blocking, TTL-gated background trending audio refresh using Herascrape
+ * (`igGetTrendingAudio`, 0 user credits deducted). Enforces an 8-hour cooldown and
+ * in-flight deduplication lock so concurrent visits never trigger duplicate upstream scrapes.
+ */
+export function maybeTriggerBackgroundTrendingAudioRefresh(
+  opts?: {
+    ttlMs?: number;
+    nowMs?: number;
+    fetchTrendingAudio?: () => Promise<{ items: NormalizedIgAudio[] }>;
+    upsertTracks?: (rawItems: unknown[], nowIso: string) => Promise<number>;
+    hasProviderKey?: () => boolean;
+  },
+  deps?: ReelsServiceDependencies
+): {
+  triggered: boolean;
+  reason: 'started' | 'cooldown' | 'in_flight' | 'no_provider';
+  promise?: Promise<BackgroundTrendingRefreshOutcome>;
+  lastRefreshedAt: string | null;
+} {
+  const nowMs = opts?.nowMs ?? (deps?.nowMs ? deps.nowMs() : Date.now());
+  const ttlMs =
+    typeof opts?.ttlMs === 'number' && Number.isFinite(opts.ttlMs) && opts.ttlMs > 0
+      ? opts.ttlMs
+      : DEFAULT_SOUNDS_BG_REFRESH_TTL_MS;
+  const lastIso =
+    lastBackgroundTrendingRefreshAtMs > 0
+      ? new Date(lastBackgroundTrendingRefreshAtMs).toISOString()
+      : null;
+
+  if (backgroundTrendingRefreshInFlight) {
+    return {
+      triggered: false,
+      reason: 'in_flight',
+      promise: backgroundTrendingRefreshInFlight,
+      lastRefreshedAt: lastIso,
+    };
+  }
+
+  if (lastBackgroundTrendingRefreshAtMs > 0 && nowMs - lastBackgroundTrendingRefreshAtMs < ttlMs) {
+    return {
+      triggered: false,
+      reason: 'cooldown',
+      lastRefreshedAt: lastIso,
+    };
+  }
+
+  const providerAvailable = opts?.hasProviderKey
+    ? opts.hasProviderKey()
+    : opts?.fetchTrendingAudio
+      ? true
+      : hasAnyIgProviderKey();
+  if (!providerAvailable) {
+    return {
+      triggered: false,
+      reason: 'no_provider',
+      lastRefreshedAt: lastIso,
+    };
+  }
+
+  let runPromise!: Promise<BackgroundTrendingRefreshOutcome>;
+  runPromise = (async () => {
+    const startedMs = opts?.nowMs ?? (deps?.nowMs ? deps.nowMs() : Date.now());
+    const nowIso = new Date(startedMs).toISOString();
+    try {
+      const page = opts?.fetchTrendingAudio
+        ? await opts.fetchTrendingAudio()
+        : await igGetTrendingAudio(null, { timeoutMs: 7_000, fetchImpl: deps?.fetchImpl });
+      const items = Array.isArray(page?.items) ? page.items : [];
+      if (items.length === 0) {
+        lastBackgroundTrendingRefreshAtMs = startedMs;
+        return {
+          triggered: true,
+          reason: 'empty',
+          ingestedCount: 0,
+          lastRefreshedAt: nowIso,
+        };
+      }
+      const rawItems = items.map((item) => normalizedAudioToLegacyRawItem(item));
+      let ingestedCount = 0;
+      if (opts?.upsertTracks) {
+        ingestedCount = await opts.upsertTracks(rawItems, nowIso);
+      } else {
+        const supabase = requireSupabase(deps);
+        const { tracks } = await extractAndUpsertAudioToSupabase(
+          supabase,
+          rawItems,
+          ['trending'],
+          true,
+          { nowIso, skipGenericOriginal: true }
+        );
+        rememberAudioMeta(tracks);
+        ingestedCount = tracks.length;
+      }
+      lastBackgroundTrendingRefreshAtMs = startedMs;
+      return {
+        triggered: true,
+        reason: 'refreshed',
+        ingestedCount,
+        lastRefreshedAt: nowIso,
+      };
+    } catch {
+      lastBackgroundTrendingRefreshAtMs = startedMs;
+      return {
+        triggered: true,
+        reason: 'error',
+        ingestedCount: 0,
+        lastRefreshedAt: nowIso,
+      };
+    } finally {
+      if (backgroundTrendingRefreshInFlight === runPromise) {
+        backgroundTrendingRefreshInFlight = null;
+      }
+    }
+  })();
+
+  backgroundTrendingRefreshInFlight = runPromise;
+  return {
+    triggered: true,
+    reason: 'started',
+    promise: runPromise,
+    lastRefreshedAt: lastIso,
+  };
+}
 
 function rememberAudioMeta(tracks: readonly GlobalAudioTrackRow[]): void {
   for (const track of tracks) {
@@ -195,6 +357,7 @@ export function clearAudioLibraryRuntimeCachesForTests(): void {
   dnaMixCache.clear();
   dnaQueryPlanCache.clear();
   itunesFallbackPreviewCache.clear();
+  resetBackgroundTrendingAudioRefreshForTests();
 }
 
 function rememberCatalogTrack(track: GlobalAudioTrackRow, nowMs = Date.now()): void {
@@ -228,6 +391,9 @@ export interface QueryAudioLibraryParams {
   limit?: number;
   offset?: number;
   includeOriginalAudio?: boolean;
+  sessionSeed?: string;
+  recentSeenIds?: readonly string[];
+  enableBackgroundRefresh?: boolean;
 }
 
 export interface QueryAudioLibraryResult {
@@ -235,6 +401,11 @@ export interface QueryAudioLibraryResult {
   total_cached: number;
   has_more: boolean;
   sort: AudioLibrarySortMode;
+  rotated?: boolean;
+  auto_refresh?: {
+    status: 'fresh' | 'refreshing';
+    last_refreshed_at: string | null;
+  };
 }
 
 export interface PullCreatorDnaAudioMixParams {
@@ -893,14 +1064,41 @@ export async function queryAudioLibrary(
     includeOriginalAudio,
     preserveSaved: false,
   });
-  const sorted = sortAudioTracks(deduped, sort, savedMap);
-  const pageTracks = sorted.slice(offset, offset + limit);
+  const baseSorted = sortAudioTracks(deduped, sort, savedMap);
+  const trimmedQ = String(params.q || '').trim();
+  const hasRotationHint =
+    !trimmedQ &&
+    (Boolean(params.sessionSeed && params.sessionSeed.trim()) ||
+      (Array.isArray(params.recentSeenIds) && params.recentSeenIds.length > 0));
+  const nowMs = deps?.nowMs ? deps.nowMs() : Date.now();
+  const ordered = hasRotationHint
+    ? rankAndRotateDefaultSounds(baseSorted, {
+        sessionSeed: params.sessionSeed,
+        recentSeenIds: params.recentSeenIds,
+        sort,
+        query: trimmedQ,
+        nowMs,
+      })
+    : baseSorted;
+  const pageTracks = ordered.slice(offset, offset + limit);
+
+  let autoRefreshMeta: QueryAudioLibraryResult['auto_refresh'] | undefined;
+  if (!trimmedQ && offset === 0 && params.enableBackgroundRefresh) {
+    const triggerRes = maybeTriggerBackgroundTrendingAudioRefresh({ nowMs }, deps);
+    const snap = getBackgroundTrendingAudioRefreshSnapshot();
+    autoRefreshMeta = {
+      status: triggerRes.triggered || snap.isRefreshing ? 'refreshing' : 'fresh',
+      last_refreshed_at: snap.lastRefreshedAt ?? triggerRes.lastRefreshedAt,
+    };
+  }
 
   return {
     tracks: pageTracks,
-    total_cached: sorted.length,
-    has_more: offset + pageTracks.length < sorted.length,
+    total_cached: ordered.length,
+    has_more: offset + pageTracks.length < ordered.length,
     sort,
+    ...(hasRotationHint ? { rotated: true } : {}),
+    ...(autoRefreshMeta ? { auto_refresh: autoRefreshMeta } : {}),
   };
 }
 

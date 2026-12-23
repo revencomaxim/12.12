@@ -649,8 +649,8 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           setOpen((prev) => !prev);
           if (open) setIsRenaming(false);
         }}
-        className={`inline-flex items-center gap-2 rounded-full ${
-          compact ? 'h-10 px-3' : 'px-3.5 py-1.5'
+        className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-full ${
+          compact ? 'h-9 xl:h-10 px-2.5 xl:px-3' : 'px-3.5 py-1.5'
         } bg-[#111215]/90 backdrop-blur-xl border ${
           open ? 'border-white/[0.22]' : 'border-white/[0.10] hover:border-white/[0.20]'
         } transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8b5cf6]/70`}

@@ -36,6 +36,12 @@ import {
   appendDeduplicatedSoundTracks,
   shouldPrefetchNextSoundsBatch,
 } from '../utils/soundPrefetchUtils';
+import {
+  createSoundsSessionSeed,
+  loadRecentSeenSoundIds,
+  rankAndRotateDefaultSounds,
+  recordRecentSeenSoundIds,
+} from '../utils/soundsRotationUtils';
 import { formatCompactMetric, type GlobalReelItem } from '../types/reelsFeed';
 import { getSharedAudioContext, releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
@@ -599,6 +605,11 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
   const peakDecodeInFlightRef = useRef<Map<string, Promise<{ startSec: number; endSec: number; durationSec: number } | null>>>(new Map());
 
+  // Per-session rotation seed + soft-demotion seen history for fresh default Sounds browse
+  const sessionSeedRef = useRef<string>(createSoundsSessionSeed());
+  const initialSeenSoundIdsRef = useRef<string[]>(loadRecentSeenSoundIds());
+  const [autoRefreshStatus, setAutoRefreshStatus] = useState<'fresh' | 'refreshing'>('fresh');
+
   // Expanded Reels for a track
   const [expandedAudioId, setExpandedAudioId] = useState<string | null>(null);
   const [loadingReelsId, setLoadingReelsId] = useState<string | null>(null);
@@ -836,6 +847,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         return;
       }
       void loadAndPlaySharedTrack(track, { loopRange: null });
+      recordRecentSeenSoundIds([track.audio_id]);
     },
     [playingId, stopActiveAudio, loadAndPlaySharedTrack]
   );
@@ -1209,7 +1221,14 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           offset: String(offset),
           include_original: effectiveIncludeOrig ? '1' : '0',
         });
-        if (effectiveQ) params.set('q', effectiveQ);
+        if (effectiveQ) {
+          params.set('q', effectiveQ);
+        } else if (effectiveSort !== 'saved') {
+          params.set('session_seed', sessionSeedRef.current);
+          if (initialSeenSoundIdsRef.current.length > 0) {
+            params.set('recent_seen', initialSeenSoundIdsRef.current.slice(0, 30).join(','));
+          }
+        }
 
         const res = await aiFetch(`/api/audio/library?${params.toString()}`, {
           method: 'GET',
@@ -1218,6 +1237,8 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           tracks?: GlobalAudioTrackRow[];
           total_cached?: number;
           has_more?: boolean;
+          rotated?: boolean;
+          auto_refresh?: { status?: 'fresh' | 'refreshing'; last_refreshed_at?: string | null };
           error?: string;
         };
         if (!res.ok) {
@@ -1225,7 +1246,24 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         }
         if (!isMountedRef.current) return { addedCount: 0, hasMore: false };
 
-        const rawTracks = Array.isArray(data.tracks) ? data.tracks : [];
+        if (data.auto_refresh?.status === 'refreshing' || data.auto_refresh?.status === 'fresh') {
+          setAutoRefreshStatus(data.auto_refresh.status);
+        }
+
+        const fetchedTracks = Array.isArray(data.tracks) ? data.tracks : [];
+        // Client-side rotation fallback when server didn't already rotate default browse
+        const rawTracks =
+          !effectiveQ && effectiveSort !== 'saved' && data.rotated !== true && !append
+            ? rankAndRotateDefaultSounds(fetchedTracks, {
+                sessionSeed: sessionSeedRef.current,
+                recentSeenIds: initialSeenSoundIdsRef.current,
+                sort: effectiveSort,
+                query: effectiveQ,
+              })
+            : fetchedTracks;
+        if (!effectiveQ && effectiveSort !== 'saved' && !append && rawTracks.length > 0) {
+          recordRecentSeenSoundIds(rawTracks.slice(0, 8).map((t) => t.audio_id));
+        }
         let addedCount = rawTracks.length;
         setTracks((prev) => {
           if (!append) return rawTracks;
@@ -1744,9 +1782,24 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
-            {mode === 'saved' ? 'Saved Sounds' : 'Sounds Library'}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+              {mode === 'saved' ? 'Saved Sounds' : 'Sounds Library'}
+            </h1>
+            {mode === 'library' && (
+              <span
+                data-testid="sounds-auto-status-pill"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#22c55e]/30 bg-[#22c55e]/12 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[#22c55e] whitespace-nowrap"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]" aria-hidden="true" />
+                <span>
+                  {autoRefreshStatus === 'refreshing'
+                    ? 'Auto-updating · Live'
+                    : 'Auto-updated · Live'}
+                </span>
+              </span>
+            )}
+          </div>
           <p className="text-xs sm:text-sm text-[#A1A1AA] mt-1">
             {mode === 'saved'
               ? 'Bookmarked audio tracks ready for your next shoot or edit.'
@@ -1802,7 +1855,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       </div>
 
       {/* Search + Sort Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 min-w-0">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1814,10 +1867,11 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           }}
           className="flex items-center gap-2 flex-1 min-w-0"
         >
-          <div className="relative flex-1 min-w-0">
+          <div className="relative flex-1 min-w-0 overflow-hidden">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#71717A]" />
             <input
               type="text"
+              size={1}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={

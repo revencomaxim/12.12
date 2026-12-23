@@ -426,7 +426,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                       type="button"
                       aria-pressed={isInspected}
                       onClick={() => setInspectedStyleId(profile.id)}
-                      className="flex-1 min-w-0 text-left cursor-pointer"
+                      className="flex-1 min-w-0 overflow-hidden text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm text-[#F1F5F6] leading-snug line-clamp-2">

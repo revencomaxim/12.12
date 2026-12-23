@@ -646,7 +646,7 @@ export function normalizeAudioSortMode(raw: unknown): AudioLibrarySortMode {
   return 'trending';
 }
 
-function computeViralImpactScore(track: GlobalAudioTrackRow): number {
+export function computeViralImpactScore(track: GlobalAudioTrackRow): number {
   const avgViews = Math.max(0, track.avg_reel_views || 0);
   const indexed = Math.max(0, track.usage_count || 0);
   if (avgViews > 0) {

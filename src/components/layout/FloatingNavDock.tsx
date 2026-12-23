@@ -233,7 +233,9 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
       aria-label="Primary workspace navigation"
       data-testid="workspace-floating-dock"
       data-rail-collapsed={collapsed ? 'true' : 'false'}
-      className={`hidden md:flex fixed left-3.5 top-1/2 -translate-y-1/2 ${LAYER_CLASS.APP_CHROME} items-center gap-2.5 pointer-events-none select-none`}
+      className={`hidden md:flex fixed left-3.5 top-1/2 -translate-y-1/2 ${
+        moreOpen ? 'z-[80]' : LAYER_CLASS.APP_CHROME
+      } items-center gap-2.5 pointer-events-none select-none`}
     >
       {/* Labeled Desktop Navigation Rail (compact icon rail on md or when collapsed, labeled on lg+) */}
       <div
@@ -449,7 +451,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                           data-testid={`floating-dock-${item.id}`}
                           aria-current={isActive ? 'page' : undefined}
                           onClick={() => handleSelectDirectoryTool(item)}
-                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left border transition-colors cursor-pointer ${
+                          className={`w-full min-w-0 overflow-hidden flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left border transition-colors cursor-pointer ${
                             isActive
                               ? 'bg-[#191a1f] border-white/[0.16] text-[#f7f8f8]'
                               : 'bg-[#191a1f]/45 border-white/[0.08] hover:border-white/[0.16] hover:bg-[#191a1f] text-[#d0d6e0]'

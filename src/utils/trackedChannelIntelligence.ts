@@ -5,6 +5,10 @@
  * - Cross-Channel "Try This Next" suggestions with gap analysis vs the user's own Channel Pulse reels.
  */
 
+import { formatVideoFormatBadgeLabel } from './videoRadarFormats.ts';
+
+export { formatVideoFormatBadgeLabel };
+
 export interface TrackedIntelligenceReel {
   shortcode: string;
   creator_handle?: string | null;
@@ -166,7 +170,7 @@ function computeMedian(values: number[]): number {
   return (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function resolveReelFormatLabel(reel: TrackedIntelligenceReel): string {
+function resolveReelFormatLabel(reel: TrackedIntelligenceReel): string | null {
   const deep = (reel.deep_analysis_json ?? null) as Record<string, unknown> | null;
   const raw =
     reel.format_tag ||
@@ -174,24 +178,7 @@ function resolveReelFormatLabel(reel: TrackedIntelligenceReel): string {
     reel.ai_format ||
     (typeof deep?.format === 'string' ? deep.format : '') ||
     '';
-  const cleaned = String(raw).trim();
-  if (!cleaned) return 'Talking Head';
-  const map: Record<string, string> = {
-    talking_head: 'Talking Head',
-    voiceover_broll: 'Voiceover + B-Roll',
-    vo_broll: 'Voiceover + B-Roll',
-    visual_storytelling: 'Visual Storytelling',
-    cinematic_visual: 'Cinematic Visual',
-    storytelling_minidoc: 'Mini-Doc Story',
-    tutorial_breakdown: 'Tutorial Breakdown',
-    listicle_tips: 'Listicle / Tips',
-    split_screen_comparison: 'Split-Screen',
-    before_after: 'Before & After',
-    text_broll: 'Text on B-Roll',
-    dialogue_skit: 'Dialogue Skit',
-  };
-  const key = cleaned.toLowerCase().replace(/[\s-]+/g, '_');
-  return map[key] || cleaned;
+  return formatVideoFormatBadgeLabel(raw);
 }
 
 function resolveReelDurationSec(reel: TrackedIntelligenceReel): number {
@@ -339,6 +326,7 @@ export function computeTrackedChannelAudit<T extends TrackedIntelligenceReel>(
   const formatStats = new Map<string, { sumMult: number; count: number }>();
   for (const item of scored) {
     const fmt = resolveReelFormatLabel(item.reel);
+    if (!fmt) continue;
     const prev = formatStats.get(fmt) || { sumMult: 0, count: 0 };
     prev.sumMult += item.multiplier;
     prev.count += 1;
@@ -468,7 +456,8 @@ export function computeCrossChannelSuggestions<T extends TrackedIntelligenceReel
     const multiplier = computeReelBreakoutMultiplier(reel, median);
     const views = getSafeNumber(reel.views);
     const patterns = detectHookPatternsFromText(getReelHookText(reel));
-    const tags = patterns.length > 0 ? [patterns[0]] : [resolveReelFormatLabel(reel)];
+    const fallbackFormat = resolveReelFormatLabel(reel);
+    const tags = patterns.length > 0 ? [patterns[0]] : fallbackFormat ? [fallbackFormat] : [];
 
     for (const tag of tags) {
       const existing = clusters.get(tag) || {

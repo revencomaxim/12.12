@@ -52,7 +52,7 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
       <div
         role="group"
         aria-label="Quick framing presets"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+        className="grid grid-cols-2 2xl:grid-cols-4 gap-1.5"
       >
         {VISUAL_COMPOSITION_PRESETS.map((preset) => {
           const isActive = activePresetId === preset.id;
@@ -64,7 +64,7 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
               aria-pressed={isActive}
               title={preset.hint}
               onClick={() => onApplyPreset(preset.id)}
-              className={`min-h-[40px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 ${
+              className={`min-h-[44px] md:min-h-[36px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 overflow-hidden ${
                 isActive
                   ? 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#f7f8f8]'
                   : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'

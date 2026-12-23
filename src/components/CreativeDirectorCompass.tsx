@@ -436,7 +436,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   if (launchError) setLaunchError(null);
                 }}
                 placeholder="e.g. 3 framing mistakes costing half your watch time"
-                className="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0B0E13] border border-white/[0.12] focus:border-[#8b5cf6] focus:outline-none text-xs sm:text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
+                className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-lg bg-[#0B0E13] border border-white/[0.12] focus:border-[#8b5cf6] focus:outline-none text-base sm:text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
               />
             </div>
 

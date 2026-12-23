@@ -4220,7 +4220,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 </div>
 
                 {/* Row 2: Strictly ONE Horizontal Row — 3 Short Mode Tabs (Write | Shoot | Teleprompter) + 2 Compact Menus (✦ AI, ···) */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-white/[0.06] min-w-0">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-white/[0.06] min-w-0">
                   <div
                     role="tablist"
                     aria-label="Script canvas view"
@@ -4252,7 +4252,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
 
                   {/* Consolidated Secondary Tools: Client Review + ✦ AI + ··· More */}
-                  <div className="flex items-center justify-end gap-1.5 w-full sm:w-auto shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
                     {/* Shareable Client Review Link & Script Feedback Mode */}
                     <button
                       type="button"

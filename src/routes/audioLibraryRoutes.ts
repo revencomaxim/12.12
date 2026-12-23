@@ -421,6 +421,19 @@ export function createAudioLibraryRouter() {
               : 0;
         const includeOriginalAudio =
           req.query.include_original === '1' || req.query.include_original === 'true';
+        const sessionSeed =
+          typeof req.query.session_seed === 'string'
+            ? req.query.session_seed.trim().slice(0, 80)
+            : undefined;
+        const recentSeenRaw =
+          typeof req.query.recent_seen === 'string' ? req.query.recent_seen : '';
+        const recentSeenIds = recentSeenRaw
+          ? recentSeenRaw
+              .split(',')
+              .map((s) => sanitizeAudioId(s))
+              .filter((id): id is string => Boolean(id))
+              .slice(0, 30)
+          : undefined;
 
         const result = await queryAudioLibrary({
           userId,
@@ -429,6 +442,9 @@ export function createAudioLibraryRouter() {
           limit,
           offset,
           includeOriginalAudio,
+          sessionSeed,
+          recentSeenIds,
+          enableBackgroundRefresh: !q.trim() && offset === 0 && sort !== 'saved',
         });
         return res.json(result);
       } catch (err) {

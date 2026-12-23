@@ -255,6 +255,47 @@ export function getVideoRadarFormatMeta(
   return VIDEO_RADAR_FORMAT_BY_ID[normalized] || null;
 }
 
+const HIDDEN_FORMAT_BADGE_KEYS = new Set([
+  '',
+  'all',
+  'all_formats',
+  'unclassified',
+  'unknown',
+  'none',
+  'null',
+  'undefined',
+  'n_a',
+]);
+
+/**
+ * Formats any internal `video_format` / `format_tag` enum into a crisp human-readable
+ * UI badge label (e.g. `talking_head` -> `"Talking Head"`, `cinematic_broll` -> `"Cinematic B-Roll"`).
+ * Returns `null` for `unclassified`, `unknown`, or empty values so callers hide the pill cleanly.
+ */
+export function formatVideoFormatBadgeLabel(raw?: string | null): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const key = toFormatLookupKey(trimmed);
+  if (!key || HIDDEN_FORMAT_BADGE_KEYS.has(key)) return null;
+  const meta = getVideoRadarFormatMeta(trimmed);
+  if (meta) return meta.shortLabel;
+  if (/^[a-z0-9_-]+$/i.test(trimmed) && /[_-]/.test(trimmed)) {
+    return trimmed
+      .split(/[_-]+/)
+      .filter(Boolean)
+      .map((part) => {
+        const lower = part.toLowerCase();
+        if (lower === 'broll') return 'B-Roll';
+        if (lower === 'pov') return 'POV';
+        if (lower === 'vo') return 'VO';
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      })
+      .join(' ');
+  }
+  return trimmed;
+}
+
 export interface VideoFormatClassification {
   primaryFormat: VideoRadarStoredFormat;
   secondaryFormat?: VideoRadarFormatId;

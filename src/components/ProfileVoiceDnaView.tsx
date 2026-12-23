@@ -758,7 +758,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
       {/* Floating-Glass Header + Multi-Profile Switcher Bar */}
       <header className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#8a8f98]">
               <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#c4b5fd]" />
@@ -1431,7 +1431,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             ? 'Maximum 3 secondary niches reached for this profile'
                             : 'Add a secondary content pillar (e.g. Behind the Scenes, Myths & Fixes)...'
                         }
-                        className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none disabled:opacity-50"
+                        className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none disabled:opacity-50"
                       />
                       <button
                         type="button"
@@ -1652,7 +1652,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       }
                     }}
                     placeholder="Or type custom output language (e.g. Dutch)..."
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#07090D] px-3 py-1.5 text-xs text-[#E2E8F0] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#07090D] px-3 py-1.5 text-base md:text-xs text-[#E2E8F0] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
                 </div>
               </div>
@@ -1685,7 +1685,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }
                   }}
                   placeholder="Add word or phrase to never say..."
-                  className="flex-1 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
+                  className="flex-1 min-w-0 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -2204,7 +2204,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 }
               }}
               placeholder="Or describe your custom lighting setup..."
-              className="w-full sm:max-w-md rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
+              className="w-full sm:max-w-md rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
             />
           </div>
 
@@ -2538,7 +2538,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     updatePersonalization('visualKit', { watermarkHandle: e.target.value })
                   }
                   placeholder="e.g. @yourhandle"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                 />
               </label>
 

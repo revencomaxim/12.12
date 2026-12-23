@@ -465,7 +465,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             aria-label={`Add item to ${activeTabName}`}
             data-testid="timeline-add-item-title"
             maxLength={180}
-            className="w-full sm:flex-1 min-w-0 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8]"
+            className="w-full sm:flex-1 min-w-0 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-2 text-base sm:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8]"
           />
           <button
             type="button"

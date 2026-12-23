@@ -596,7 +596,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search 210+ hooks by template wording, psychology tag (e.g. Chiaroscuro, Time Compression), or ID..."
               data-testid="vault-hook-search-input"
-              className="w-full rounded-xl border border-white/[0.08] bg-[#0B0C0E] py-2.5 pl-10 pr-9 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#38bdf8]/50 focus:outline-none"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#0B0C0E] py-2.5 pl-10 pr-9 text-base md:text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#38bdf8]/50 focus:outline-none"
             />
             {searchQuery && (
               <button

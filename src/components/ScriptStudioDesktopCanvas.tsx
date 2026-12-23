@@ -3482,11 +3482,11 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   aria-label={`Beat section name ${idx + 1}`}
                   value={beat.section}
                   onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
-                  className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-[0.07em] text-[#f7f8f8] bg-transparent border-b border-transparent hover:border-white/[0.16] focus:border-[#38bdf8] focus:outline-none truncate"
+                  className="w-full min-w-0 flex-1 text-base md:text-xs font-semibold uppercase tracking-[0.07em] text-[#f7f8f8] bg-transparent border-b border-transparent hover:border-white/[0.16] focus:border-[#38bdf8] focus:outline-none truncate"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+              <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 min-w-0 max-w-full">
                 <span
                   data-testid={`desktop-beat-duration-pill-${idx}`}
                   className="inline-flex items-center gap-1.5 px-2 py-1 md:py-0.5 rounded-md bg-[#191a1f] border border-white/[0.09] shrink-0"
@@ -3497,7 +3497,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     aria-label={`Time segment for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="min-w-[136px] w-[140px] md:min-w-[106px] md:w-[108px] font-mono text-xs md:text-[11px] tabular-nums whitespace-nowrap text-[#d0d6e0] bg-transparent focus:text-[#f7f8f8] focus:outline-none"
+                    className="min-w-[136px] w-[144px] md:min-w-[106px] md:w-[108px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#d0d6e0] bg-transparent focus:text-[#f7f8f8] focus:outline-none"
                   />
                   <span aria-hidden="true" className="text-[#8a8f98] text-[11px]">
                     ·

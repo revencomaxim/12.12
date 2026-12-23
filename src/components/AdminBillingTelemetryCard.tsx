@@ -251,7 +251,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
       </div>
 
       {/* Empty-State Notice */}
-      {report && display.isEmptySpend && report.spendByAction.length === 0 ? (
+      {report && display.isEmptySpend && (report.spendByAction ?? []).length === 0 ? (
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-xs text-[#94A3B8]">
           €0.00 spend · No paid subscribers or metered API events recorded in the last {days} days yet.
         </div>
@@ -283,7 +283,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                       </td>
                     </tr>
                   ))}
-                  {(!report || report.spendByAction.length === 0) && (
+                  {(!report || (report.spendByAction ?? []).length === 0) && (
                     <tr>
                       <td colSpan={4} className="py-3 text-center text-[#64748B]">
                         No metered actions yet
@@ -324,7 +324,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                       </td>
                     </tr>
                   ))}
-                  {(!report || report.spendByModel.length === 0) && (
+                  {(!report || (report.spendByModel ?? []).length === 0) && (
                     <tr>
                       <td colSpan={4} className="py-3 text-center text-[#64748B]">
                         No model telemetry yet
@@ -365,7 +365,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                       </td>
                     </tr>
                   ))}
-                  {(!report || report.topCostUsers.length === 0) && (
+                  {(!report || (report.topCostUsers ?? []).length === 0) && (
                     <tr>
                       <td colSpan={4} className="py-3 text-center text-[#64748B]">
                         No user spend recorded yet

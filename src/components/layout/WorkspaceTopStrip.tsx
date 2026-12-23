@@ -209,7 +209,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 <span className="text-[#71717A] tabular-nums">({completedCount}/3)</span>
               </button>
 
-              <span className="h-4 w-px bg-white/[0.08] shrink-0" aria-hidden="true" />
+              <span className="hidden xl:block h-4 w-px bg-white/[0.08] shrink-0" aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {/* Step 1 */}
@@ -229,10 +229,6 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   )}
                   <span>Creator DNA Mapped</span>
                 </button>
-
-                <span className="text-[#52525B] text-xs" aria-hidden="true">
-                  ·
-                </span>
 
                 {/* Step 2 */}
                 <button
@@ -254,10 +250,6 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   )}
                   <span>Pin 1 Reel</span>
                 </button>
-
-                <span className="text-[#52525B] text-xs" aria-hidden="true">
-                  ·
-                </span>
 
                 {/* Step 3 */}
                 <button

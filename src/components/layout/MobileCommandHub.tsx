@@ -132,7 +132,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             data-testid="hub-search-input"
             aria-label="Filter workspaces and tools"
-            placeholder="Find a tool (e.g. captions, calendar, DMs)…"
+            placeholder="Search tools…"
             className="w-full min-h-[44px] pl-10 pr-10 rounded-xl bg-[#191a1f] border border-white/[0.10] text-base text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-white/[0.22]"
           />
           {query && (

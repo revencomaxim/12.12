@@ -746,12 +746,15 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   return (
     <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
       {/* Header Row */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
-        <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-mono text-[#38bdf8] tabular-nums">
-            Quick Notes &amp; Reusable Patterns · {counts.active} active · {counts.due} due now · {counts.implemented} built
+      <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+        <div className="space-y-1.5 max-w-2xl min-w-0">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-[#38bdf8] tabular-nums">
+            <span className="whitespace-nowrap">Quick Notes &amp; Reusable Patterns</span>
+            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.active} active</span>
+            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.due} due now</span>
+            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.implemented} built</span>
           </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#F8FAFC] leading-[1.03] [text-wrap:balance]">
+          <h1 className="font-display text-3xl sm:text-4xl xl:text-5xl font-bold text-[#F8FAFC] leading-[1.06] [text-wrap:balance]">
             Capture sparks &amp; reuse winning patterns
           </h1>
         </div>
@@ -1516,7 +1519,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search notes..."
-              className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#1E2E37] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-3 py-1.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#1E2E37] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </div>
 
