@@ -70,6 +70,7 @@ import {
   writeBeatTakeMap,
   writeTeleprompterPreferences,
 } from '../utils/filmingTeleprompterModel';
+import { buildTeleprompterCueLines } from '../utils/scriptLineFormatter';
 
 interface FilmingModeModalProps {
   script: ScriptBlueprint | null;
@@ -143,6 +144,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
   const [matchedWordCount, setMatchedWordCount] = useState(0);
   const [voiceStatusMsg, setVoiceStatusMsg] = useState<string | null>(null);
   const [lastVoiceCmd, setLastVoiceCmd] = useState<string | null>(null);
+  const [activeScrollLineIdx, setActiveScrollLineIdx] = useState(0);
 
   // Director's Eye Live Camera state
   const [directorEyeOpen, setDirectorEyeOpen] = useState(false);
@@ -1623,39 +1625,67 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             )}
 
             {prefs.readMode === 'continuous-scroll' ? (
-              /* MODE B: Continuous Auto-Scroll Full-Script Teleprompter */
-              <div className="relative flex-1 min-h-0 flex flex-col">
-                {/* Fixed Amber Reading Focus Band in Upper Third */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-[14%] h-24 sm:h-28 border-y border-[#38bdf8]/30 bg-[#38bdf8]/[0.045] z-10"
-                />
-                <div
-                  ref={scrollContainerRef}
-                  data-testid="filming-continuous-scroll-stage"
-                  className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-10 lg:px-16 pt-[15vh] pb-[45vh] scroll-auto ${
-                    prefs.mirrorHorizontal ? 'scale-x-[-1]' : ''
-                  }`}
-                >
-                  <div className="max-w-3xl mx-auto space-y-8">
-                    {beats.map((b, idx) => (
-                      <div key={b.id} className="space-y-2">
-                        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#7dd3fc]/80">
-                          <span>
-                            {String(idx + 1).padStart(2, '0')} · {b.section}
-                          </span>
-                          <span className="text-[#64748B]">{b.timeSegment}</span>
-                        </div>
-                        <p className={`font-sans font-semibold text-[#F8FAFC] ${spokenSizeClass}`}>
-                          {renderStyledSpokenLine(
-                            b.spokenScript || b.voiceover || b.actionAndLighting || b.visualCue || ''
-                          )}
-                        </p>
+              /* MODE B: Continuous Auto-Scroll Full-Script Teleprompter (Breath-Line Focus) */
+              (() => {
+                const scrollCueLines = buildTeleprompterCueLines(beats, prefs.wpm);
+                const safeLineIdx =
+                  scrollCueLines.length > 0
+                    ? Math.max(0, Math.min(activeScrollLineIdx, scrollCueLines.length - 1))
+                    : 0;
+                return (
+                  <div className="relative flex-1 min-h-0 flex flex-col">
+                    {/* Fixed Eyeline Reading Focus Band in Upper Third */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-[14%] h-24 sm:h-28 border-y border-[#38bdf8]/30 bg-[#38bdf8]/[0.045] z-10"
+                    />
+                    <div
+                      ref={scrollContainerRef}
+                      data-testid="filming-continuous-scroll-stage"
+                      className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-10 lg:px-16 pt-[15vh] pb-[45vh] scroll-auto ${
+                        prefs.mirrorHorizontal ? 'scale-x-[-1]' : ''
+                      }`}
+                    >
+                      <div className="max-w-3xl mx-auto space-y-5">
+                        {scrollCueLines.map((cue, idx) => {
+                          const isNewBeat =
+                            idx === 0 || scrollCueLines[idx - 1].beatIndex !== cue.beatIndex;
+                          const isActive = idx === safeLineIdx;
+                          return (
+                            <div key={cue.id} className={isNewBeat && idx > 0 ? 'pt-6' : ''}>
+                              {isNewBeat && (
+                                <div className="mb-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#38bdf8]">
+                                  <span>
+                                    {String(cue.beatIndex + 1).padStart(2, '0')} · {cue.beatLabel}
+                                  </span>
+                                  {cue.timeSegment && (
+                                    <span className="text-[#8a8f98]">{cue.timeSegment}</span>
+                                  )}
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                data-testid={`filming-scroll-cue-line-${idx}`}
+                                data-active={isActive ? 'true' : 'false'}
+                                onClick={() => setActiveScrollLineIdx(idx)}
+                                className={`w-full text-left border-l-2 pl-4 py-1.5 transition-opacity cursor-pointer ${
+                                  isActive
+                                    ? 'border-[#38bdf8] text-[#f7f8f8] opacity-100'
+                                    : 'border-white/[0.1] text-[#d0d6e0] opacity-45 hover:opacity-85'
+                                }`}
+                              >
+                                <p className={`font-sans font-semibold leading-[1.55] ${spokenSizeClass}`}>
+                                  {renderStyledSpokenLine(cue.text)}
+                                </p>
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
-                    ))}
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })()
             ) : (
               /* MODE A: Beat-by-Beat Zero-Dead-Time Lens Stage */
               <div

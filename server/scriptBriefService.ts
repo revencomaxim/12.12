@@ -58,6 +58,7 @@ import {
   validateDeepFormatOutput,
 } from './formatAdaptRegistry.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import { formatBeatForReadability } from '../src/utils/scriptLineFormatter.ts';
 import {
   getScriptLearningContext,
   inferStructureArchetype,
@@ -3180,6 +3181,8 @@ STRICT WRITING, PACING & COMPLETENESS RULES:
 1. Spoken word budget: calibrate total spoken words across ALL beats combined to ${minWords}–${maxWords} words (~2.4 words/sec for ${durationForGeneration}s).
 2. Beats & Structural Fidelity: ${beatCountDirective} Integer startSec and endSec must start at 0 and sum cleanly to ${durationForGeneration}. Always format clock references in valid M:SS (e.g., 1:19, NEVER 0:79).
 3. Natural human voice: write word-for-word spokenText strictly in "${brainCtx.dna.contentOutputLanguage}" matching "${brainCtx.dna.toneOfVoice || 'direct conversational clarity'}". ZERO corporate/AI clichés ("reinventing the wheel", "do the heavy lifting", "on autopilot", "doesn't lie", "In today's fast-paced world", "Let's dive in", "Game-changer", "Unlock", "Secret sauce").
+3b. SENTENCE-BY-SENTENCE BREATH FORMATTING (MANDATORY FOR READABILITY & TELEPROMPTER): Format every beat's \`spokenText\` sentence-by-sentence — one spoken thought/breath per line separated by blank lines (\`\\n\\n\`). For multi-point frameworks (e.g. V-I-S-U-A-L or numbered lists), place EACH letter/step on its own separate line. For walkthrough examples, place EACH action step on its own separate line. NEVER output a single dense paragraph wall of text!
+3c. ACTIVE TOPIC LOCK (ZERO DNA PILLAR BLEED): Lock 100% of spoken lines, examples, analogies, and visual cues strictly to the active brief subject ("${subject}"). NEVER inject or blend unrelated Creator DNA pillars (e.g., never mention fitness/gym/business visuals inside a travel filmmaking script) unless explicitly requested in the brief!
 4. ZERO PLACEHOLDERS OR STUBS: Never write "[insert ...]", "[your ...]", "Rewrite your opening hook", "Core points from reference", "Tight 2-second cuts with crisp visual proof", "Save this breakdown for your next shoot", "Inspired by @", or duplicate episodeGoal verbatim inside any beat's spokenText.
 5. Every single beat MUST include concrete non-empty:
    - label (e.g. "Visual Hook", "Tension Setup", "Proof Beat", "Payoff & CTA")
@@ -3524,10 +3527,11 @@ export function applySurgicalRevisionToScript(
       (item) => Number(asRecord(item)?.index) === idx + 1
     );
     const patch = asRecord(indexedMatch ?? revBeats[idx]) || {};
+    const rawNextSpoken = cleanMultilineText(patch.spokenText ?? patch.spokenScript, 1500);
     const nextSpoken =
       (isDualRoleRevision
-        ? cleanMultilineText(patch.spokenText ?? patch.spokenScript, 1500)
-        : cleanText(patch.spokenText ?? patch.spokenScript, 1500)) || beat.spokenScript;
+        ? rawNextSpoken
+        : formatBeatForReadability(rawNextSpoken)) || beat.spokenScript;
     const spokenChanged =
       normalizePhraseForMatch(nextSpoken) !== normalizePhraseForMatch(beat.spokenScript);
 
@@ -3865,9 +3869,13 @@ function normalizeAndPackScriptFromAi(params: {
             normalizedBlueprint?.beatSkeleton[idx]?.label ||
             undefined;
           const isDualRoleDeliverable = deliverableType === 'dual_role_script';
+          const rawBeatSpoken = cleanMultilineText(
+            rec.spokenText ?? rec.spokenScript ?? rec.spoken_line,
+            1500
+          );
           const spokenScript = isDualRoleDeliverable
-            ? cleanMultilineText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 1500)
-            : cleanText(rec.spokenText ?? rec.spokenScript ?? rec.spoken_line, 1500);
+            ? rawBeatSpoken
+            : formatBeatForReadability(rawBeatSpoken);
           const deliveryNote = cleanText(rec.deliveryNote ?? rec.delivery_note, 320);
           const cameraAndFraming = isHybridStoryboard
             ? cleanText(
@@ -3930,7 +3938,7 @@ function normalizeAndPackScriptFromAi(params: {
   const fullSpokenScript = timeline
     .map((b) => b.spokenScript)
     .filter(Boolean)
-    .join(' ')
+    .join('\n\n')
     .trim();
 
   const socialCaption = sanitizeCaptionCoreOffers(

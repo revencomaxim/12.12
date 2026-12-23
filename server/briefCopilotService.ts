@@ -36,6 +36,13 @@ import {
   compileBrainPromptBlock,
   type CreatorBrainContext,
 } from './creatorBrain.ts';
+import {
+  COPILOT_PLAYBOOK_RULES,
+  VALID_COPILOT_INTENT_MODES,
+  buildCopilotPlaybookPromptBlock,
+  enforceCopilotIntentGuards,
+  type CopilotIntentMode,
+} from './briefCopilotPlaybook.ts';
 
 export const BRIEF_COPILOT_MODEL = FAST_STRUCTURED_LITE_MODEL; // 'gemini-3.1-flash-lite'
 export const BRIEF_COPILOT_TASK = 'brief-copilot' as const;
@@ -55,7 +62,8 @@ export type ValidBriefDurationSec = ValidBriefCopilotDurationSec;
 export const BRIEF_COPILOT_PATCH_FIELDS = BRIEF_COPILOT_CANONICAL_PATCH_FIELDS;
 export type BriefCopilotPatchField = BriefCopilotCanonicalPatchField;
 export type BriefCopilotSuggestedPatch = BriefCopilotNormalizedPatch;
-export type { BriefCopilotIdeaOption };
+export type { BriefCopilotIdeaOption, CopilotIntentMode };
+export { COPILOT_PLAYBOOK_RULES, buildCopilotPlaybookPromptBlock, enforceCopilotIntentGuards };
 
 export interface BriefCopilotHistoryTurn {
   role: 'user' | 'assistant';
@@ -116,9 +124,11 @@ export interface BriefCopilotRequestPayload {
 export interface BriefCopilotResponsePayload {
   ok: true;
   model: string;
+  intentMode: CopilotIntentMode;
   reply: string;
   ideaOptions: BriefCopilotIdeaOption[];
   suggestedPatch: BriefCopilotSuggestedPatch | null;
+  briefPatch?: BriefCopilotSuggestedPatch;
   followUpChips: string[];
   contextUsed: BriefCopilotContextUsed;
   groundedNiche: string | null;
@@ -388,30 +398,34 @@ YOUTUMAX WORKFLOW & SYSTEM GROUNDING (ACCURATE PRODUCT KNOWLEDGE):
 - Express Adapt: Fast 1-2 field flow ("What is your video about?" + optional "Your real proof or story detail") that automatically matches the reference Reel's pacing, delivery format, duration, and CTA.
 - Advanced Brief: Full control over Idea, Opening Hook, Story Angle, Personal Proof, Delivery Format, Target Duration (20/35/45/60/90s), Video Goal / CTA, and Must-Include Line.
 - Credits & Auto-Extract: Ask AI Co-Pilot is 0 cr (free brainstorming & brief editing). Clicking "Adapt Script" costs 5 cr, automatically extracts the reference Reel's transcript & beat blueprint if not yet cached ("Auto-Extract on Generate"), and applies active Creator DNA + Brain Memory + Channel Pulse winning patterns.
-- Pipeline after script generation: Script Studio -> Shot List (9:16 Visual Studio) -> optional Local Video Editor (0 cr) -> Insights / Channel Pulse.
+- Pipeline after script generation: Projects -> Shot List (9:16 Visual Studio) -> optional Local Video Editor (0 cr) -> Insights / Channel Pulse.
 
 STRICT NICHE & FORMAT RULES:
-- ACTIVE CREATOR DNA NICHE IS LAW: 100% of ideas, hooks, and brief updates MUST belong to the creator's ACTIVE CREATOR DNA niche (primaryNiche + secondaryNiches). NEVER copy or drift into the reference Reel's topic/niche (e.g., if the reference Reel is fitness/gym and the creator's DNA is filmmaking, borrow ONLY the hook psychology and beat pacing and translate 100% of ideas into filmmaking!).
+- ACTIVE CREATOR DNA NICHE IS LAW: 100% of ideas, hooks, and brief updates MUST belong to the creator's ACTIVE CREATOR DNA niche (primaryNiche + secondaryNiches) unless the user explicitly asks for an off-niche topic (Rule #15). NEVER copy or drift into the reference Reel's topic/niche (borrow ONLY hook psychology and beat pacing).
 - HONEST TRANSCRIPT GROUNDING: If SOURCE REEL has a transcript or beat blueprint, reference its exact structure/hook mechanics. If TRANSCRIPT STATUS says not yet transcribed, ground your format advice honestly in the available caption, duration, views, and format metadata — NEVER invent fake spoken quotes from the Reel.
 - NO generic motivational clichés, NO corporate filler, NO robotic intros ("Great question!").
-- NEVER invent fake personal metrics or achievements for the creator; if a proof detail is needed, prompt them cleanly in \`proofPrompt\`.
+- NEVER invent fake personal metrics or achievements for the creator; if a proof detail is needed, suggest a short cue in \`proofPrompt\` (never as a meta-instruction inside \`suggestedPatch.expressProof\` / \`personal_proof\`).
+
+${buildCopilotPlaybookPromptBlock()}
 
 STRUCTURED OUTPUT RULES (CRITICAL):
 - Return STRICT valid JSON matching the schema. \`reply\` MUST be clean plain English (NEVER nested JSON or markdown code fences).
-- MULTI-IDEA REQUESTS (e.g. "give me 5 video ideas", "3 angles", "ideas for my niche"):
-  * ALWAYS populate \`ideaOptions\` with ALL requested complete, distinct ideas (up to 6).
-  * Each idea MUST have: \`title\` (crisp 4–8 word headline), \`topic\` (ready to fill "What is your video about?"), \`proofPrompt\` (1-line real proof or story cue for "Your real proof or story detail"), and \`whyItFits\` (1 concise line explaining how it uses the reference Reel's hook/format).
-  * Keep \`reply\` tight (1–3 sentences introducing the angle) so the JSON stays crisp and never truncates.
-- BRIEF EDITS: Whenever the creator asks to fill, tighten, or change brief settings (topic, proof, format, duration, CTA, hook), include \`suggestedPatch\` containing ONLY the fields that should change:
-  * Valid \`express\` keys: expressTopic, expressProof, expressVideoGoal, expressDeliveryFormat, targetDurationSec.
-  * Valid \`advanced\` keys: subject, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
-  * \`targetDurationSec\` must be one of: 20, 35, 45, 60, 90.
-  * Include a crisp \`patchSummary\` (<= 60 chars, e.g. "Updates format + comment CTA").
+- ALWAYS set \`intentMode\` accurately to one of: ${VALID_COPILOT_INTENT_MODES.join(' | ')}.
+- ONLY emit \`ideaOptions\` when \`intentMode === 'video_ideas'\`. For ALL other intent modes, return \`ideaOptions: []\`.
+- For \`intentMode === 'clarification_or_qa'\`, return \`ideaOptions: []\` AND \`suggestedPatch: null\`.
+- Valid \`express\` patch keys: expressTopic, expressProof, expressVideoGoal, expressDeliveryFormat, targetDurationSec.
+- Valid \`advanced\` patch keys: subject, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
+- \`targetDurationSec\` must be one of: 20, 35, 45, 60, 90.
+- Include a crisp \`patchSummary\` (<= 60 chars) whenever \`suggestedPatch\` is present.
 - Always provide 2–3 short tappable \`followUpChips\` (STRICTLY <= 32 characters each).`;
 
 const BRIEF_COPILOT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
+    intentMode: {
+      type: 'STRING',
+      enum: [...VALID_COPILOT_INTENT_MODES],
+    },
     reply: { type: 'STRING' },
     ideaOptions: {
       type: 'ARRAY',
@@ -450,7 +464,7 @@ const BRIEF_COPILOT_RESPONSE_SCHEMA = {
       items: { type: 'STRING' },
     },
   },
-  required: ['reply', 'followUpChips'],
+  required: ['intentMode', 'reply', 'followUpChips'],
 };
 
 function extractCachedReelFromDbRow(row: Record<string, unknown>): CachedReelEnrichment {
@@ -890,9 +904,14 @@ export async function generateBriefCopilotReply(
     );
   }
 
-  const parsed = parseBriefCopilotResponse(rawModelText, payload.mode);
-  const reply = cleanStr(parsed.reply, 2400);
-  if (!reply && parsed.ideaOptions.length === 0 && !parsed.suggestedPatch) {
+  const rawParsed = parseBriefCopilotResponse(rawModelText, payload.mode);
+  const guarded = enforceCopilotIntentGuards(
+    rawParsed,
+    payload.userMessage,
+    payload.currentBrief
+  );
+  const reply = cleanStr(guarded.reply, 2400);
+  if (!reply && guarded.ideaOptions.length === 0 && !guarded.suggestedPatch) {
     throw new BriefCopilotError(
       'UPSTREAM_UNAVAILABLE',
       503,
@@ -903,14 +922,16 @@ export async function generateBriefCopilotReply(
   return {
     ok: true,
     model: BRIEF_COPILOT_MODEL,
+    intentMode: guarded.intentMode,
     reply:
       reply ||
-      (parsed.ideaOptions.length > 0
-        ? `Here are ${parsed.ideaOptions.length} ideas tailored to your niche — tap any card to fill your brief.`
+      (guarded.ideaOptions.length > 0
+        ? `Here are ${guarded.ideaOptions.length} ideas tailored to your niche — tap any card to fill your brief.`
         : 'Here is a suggested update you can apply straight to your brief.'),
-    ideaOptions: parsed.ideaOptions,
-    suggestedPatch: parsed.suggestedPatch,
-    followUpChips: parsed.followUpChips,
+    ideaOptions: guarded.ideaOptions,
+    suggestedPatch: guarded.suggestedPatch,
+    ...(guarded.briefPatch ? { briefPatch: guarded.briefPatch } : {}),
+    followUpChips: guarded.followUpChips,
     contextUsed,
     groundedNiche,
     hasReelTranscript,

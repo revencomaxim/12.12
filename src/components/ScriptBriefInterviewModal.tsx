@@ -297,6 +297,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   );
   const [expressTopic, setExpressTopic] = useState('');
   const [expressProof, setExpressProof] = useState('');
+  const [copilotProofHint, setCopilotProofHint] = useState<string | null>(null);
   const [expressDurationMode, setExpressDurationMode] = useState<'match_reel' | BriefDurationSec>(
     'match_reel'
   );
@@ -1347,6 +1348,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setCopilotError(null);
     setCopilotContextUsed(null);
     setCopilotGroundedNiche(null);
+    setCopilotProofHint(null);
     setCopilotUndoStack([]);
     setCopilotAppliedToast(null);
     setHighlightedCopilotFields({});
@@ -2849,6 +2851,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        intentMode?: string;
         reply?: string;
         ideaOptions?: BriefCopilotIdeaOption[];
         suggestedPatch?: BriefCopilotPatch | null;
@@ -2909,12 +2912,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           ? payload.suggestedFollowUps
           : recovered?.followUpChips || [];
 
+      const intentMode =
+        typeof payload.intentMode === 'string'
+          ? (payload.intentMode as BriefCopilotMessage['intentMode'])
+          : recovered?.intentMode;
       const assistantMsgId = `a-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setCopilotMessages((prev) => [
         ...prev,
         {
           id: assistantMsgId,
           role: 'assistant',
+          ...(intentMode ? { intentMode } : {}),
           text: cleanReply,
           ideaOptions,
           selectedIdeaIdx: null,
@@ -2975,17 +2983,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setAnswers((prev) => ({
         ...prev,
         subject: cleanTopic,
-        ...(idea.proofPrompt?.trim() && !prev.personal_proof?.trim()
-          ? { personal_proof: idea.proofPrompt.trim() }
-          : {}),
       }));
       changedHighlights.expressTopic = true;
       changedHighlights.subject = true;
     }
-    if (idea.proofPrompt?.trim() && !expressProof.trim()) {
-      setExpressProof(idea.proofPrompt.trim());
-      changedHighlights.expressProof = true;
-      changedHighlights.personal_proof = true;
+    // Rule #19 Safe Proof Handling: show proofPrompt ONLY as a subtle placeholder/helper hint —
+    // NEVER copy AI meta-instructions into the saved proof value or overwrite user-typed proof.
+    if (idea.proofPrompt?.trim()) {
+      setCopilotProofHint(idea.proofPrompt.trim());
+    } else {
+      setCopilotProofHint(null);
     }
 
     setGenerateError(null);
@@ -3635,12 +3642,25 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             setExpressProof(e.target.value);
           }}
           placeholder={
-            isExpressTalkingHead
-              ? 'e.g. Added 25 lb in 8 weeks'
-              : expressAdaptProfile.secondaryField.placeholder
+            copilotProofHint
+              ? `Idea cue: ${copilotProofHint}`
+              : isExpressTalkingHead
+                ? 'e.g. Added 25 lb in 8 weeks'
+                : expressAdaptProfile.secondaryField.placeholder
           }
           className={`w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#7c3aed] disabled:opacity-60 ${getCopilotFieldHighlightClass('expressProof')}`}
         />
+        {copilotProofHint && !expressProof.trim() && (
+          <p
+            data-testid="express-proof-cue-hint"
+            className="text-[11px] text-[#8a8f98] leading-snug"
+          >
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
+              Proof cue
+            </span>
+            {copilotProofHint}
+          </p>
+        )}
       </section>
 
       {/* Dynamic Format Mode Selector (Cinematic B-Roll, Voiceover + B-Roll, Before / After, POV / Day in the Life) */}

@@ -53,7 +53,52 @@ export interface BriefCopilotNormalizedPatch {
   patchSummary?: string;
 }
 
+export const VALID_COPILOT_INTENT_MODES = [
+  'video_ideas',
+  'framework_parts',
+  'hooks_or_ctas',
+  'brief_edit',
+  'creative_words',
+  'clarification_or_qa',
+] as const;
+
+export type CopilotIntentMode = (typeof VALID_COPILOT_INTENT_MODES)[number];
+
+const VALID_INTENT_MODE_SET = new Set<string>(VALID_COPILOT_INTENT_MODES);
+
+export function normalizeCopilotIntentMode(raw?: unknown): CopilotIntentMode | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().toLowerCase();
+  if (VALID_INTENT_MODE_SET.has(clean)) {
+    return clean as CopilotIntentMode;
+  }
+  return undefined;
+}
+
+export function resolveCopilotPatchCtaLabel(
+  intentMode?: CopilotIntentMode | null,
+  patch?: BriefCopilotNormalizedPatch | null
+): string {
+  if (intentMode === 'framework_parts') return 'Apply framework to Brief';
+  if (intentMode === 'hooks_or_ctas') {
+    if (patch?.hook_angle && !patch?.expressVideoGoal && !patch?.video_goal) {
+      return 'Apply hook to Brief';
+    }
+    if ((patch?.expressVideoGoal || patch?.video_goal) && !patch?.hook_angle) {
+      return 'Apply CTA to Brief';
+    }
+  }
+  if (patch?.hook_angle && !patch?.expressTopic && !patch?.subject && !patch?.expressVideoGoal && !patch?.video_goal) {
+    return 'Apply hook to Brief';
+  }
+  if ((patch?.expressVideoGoal || patch?.video_goal) && !patch?.expressTopic && !patch?.subject && !patch?.hook_angle) {
+    return 'Apply CTA to Brief';
+  }
+  return 'Apply changes to Brief';
+}
+
 export interface ParsedBriefCopilotResponse {
+  intentMode?: CopilotIntentMode;
   reply: string;
   ideaOptions: BriefCopilotIdeaOption[];
   suggestedPatch: BriefCopilotNormalizedPatch | null;
@@ -605,6 +650,7 @@ export function parseBriefCopilotResponse(
   }
 
   if (parsedObj) {
+    let intentMode = normalizeCopilotIntentMode(parsedObj.intentMode);
     let reply = cleanStr(parsedObj.reply, 2400);
     let ideaOptions = sanitizeCopilotIdeaOptions(parsedObj.ideaOptions);
     let suggestedPatch = sanitizeCopilotSuggestedPatch(
@@ -619,6 +665,9 @@ export function parseBriefCopilotResponse(
     if (reply && looksLikeRawJsonLeak(reply)) {
       const inner = parseBriefCopilotResponse(reply, mode);
       reply = inner.reply;
+      if (!intentMode && inner.intentMode) {
+        intentMode = inner.intentMode;
+      }
       if (ideaOptions.length === 0 && inner.ideaOptions.length > 0) {
         ideaOptions = inner.ideaOptions;
       }
@@ -635,6 +684,7 @@ export function parseBriefCopilotResponse(
     }
 
     return {
+      ...(intentMode ? { intentMode } : {}),
       reply,
       ideaOptions,
       suggestedPatch,
@@ -645,6 +695,9 @@ export function parseBriefCopilotResponse(
 
   // Attempt 2: Truncated / partial JSON recovery
   if (looksLikeRawJsonLeak(fenceStripped)) {
+    const recoveredIntentMode = normalizeCopilotIntentMode(
+      extractJsonStringFieldValue(fenceStripped, 'intentMode')?.value
+    );
     const recoveredReply = extractJsonStringFieldValue(fenceStripped, 'reply');
     const recoveredIdeas = sanitizeCopilotIdeaOptions(
       extractCompleteObjectsFromArrayField(fenceStripped, 'ideaOptions')
@@ -670,6 +723,7 @@ export function parseBriefCopilotResponse(
     }
 
     return {
+      ...(recoveredIntentMode ? { intentMode: recoveredIntentMode } : {}),
       reply: finalReply.slice(0, 2400),
       ideaOptions: recoveredIdeas,
       suggestedPatch: recoveredPatch,

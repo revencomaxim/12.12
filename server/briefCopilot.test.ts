@@ -10,6 +10,9 @@ import {
   BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS,
   BRIEF_COPILOT_TASK,
   BriefCopilotRateLimiter,
+  COPILOT_PLAYBOOK_RULES,
+  buildCopilotPlaybookPromptBlock,
+  enforceCopilotIntentGuards,
   generateBriefCopilotReply,
   handleBriefCopilotRequest,
   parseBriefCopilotRequest,
@@ -440,4 +443,231 @@ test('markdown-fenced JSON and partial ideaOptions array recover cleanly', () =>
   assert.equal(recovered.ideaOptions.length, 2);
   assert.equal(recovered.ideaOptions[0]?.topic, 'Topic 1');
   assert.equal(recovered.ideaOptions[1]?.topic, 'Topic 2');
+});
+
+test('30-rule playbook contains all 30 unique IDs (1..30) and renders every rule into the system prompt block', async () => {
+  assert.equal(COPILOT_PLAYBOOK_RULES.length, 30);
+  const ids = COPILOT_PLAYBOOK_RULES.map((r) => r.id);
+  assert.deepEqual(
+    ids,
+    Array.from({ length: 30 }, (_, idx) => idx + 1)
+  );
+
+  const block = buildCopilotPlaybookPromptBlock();
+  for (let i = 1; i <= 30; i += 1) {
+    assert.ok(block.includes(`\n${i}. `), `Missing rule #${i} in playbook prompt block`);
+  }
+
+  // Confirm system instruction sent to modelCaller embeds the 30-rule playbook
+  let capturedSystem = '';
+  const limiter = new BriefCopilotRateLimiter(20, BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS);
+  await generateBriefCopilotReply(
+    'playbook-user',
+    { userMessage: 'What does proprietary mean in this context?', mode: 'express' },
+    {
+      rateLimiter: limiter,
+      loadBrainContextFn: async () => null,
+      modelCaller: async (_prompt, sys) => {
+        capturedSystem = sys;
+        return JSON.stringify({
+          intentMode: 'clarification_or_qa',
+          reply: 'In this context, proprietary means your own signature process or framework.',
+          ideaOptions: [],
+          suggestedPatch: null,
+          followUpChips: ['Give me 5 ideas'],
+        });
+      },
+    }
+  );
+  assert.ok(capturedSystem.includes('30-SCENARIO CREATIVE DIRECTOR PLAYBOOK'));
+  assert.ok(capturedSystem.includes('30. Bad Format Fit, Verbatim Copy, or Full-Script Request Inside Sidebar'));
+});
+
+test('Rule #1 & #5 deterministic guard strips leaked ideaOptions and briefPatch on vocabulary Q&A and acknowledgments', async () => {
+  const limiter = new BriefCopilotRateLimiter(20, BRIEF_COPILOT_RATE_LIMIT_WINDOW_MS);
+
+  // Rule #1: Vocabulary question where a naughty mock LLM attempts to leak idea cards + patch
+  const vocabRes = await generateBriefCopilotReply(
+    'guard-user-1',
+    { userMessage: 'What proprietary means in this context?', mode: 'express' },
+    {
+      rateLimiter: limiter,
+      loadBrainContextFn: async () => null,
+      modelCaller: async () =>
+        JSON.stringify({
+          intentMode: 'video_ideas',
+          reply: 'Proprietary here means a repeatable workflow or technique that belongs to your brand.',
+          ideaOptions: [
+            { title: 'Leaked Card 1', topic: 'Should never appear' },
+            { title: 'Leaked Card 2', topic: 'Should never appear either' },
+          ],
+          suggestedPatch: {
+            expressTopic: 'Accidental overwrite',
+            patchSummary: 'Unwanted patch',
+          },
+          followUpChips: ['Give me 5 ideas'],
+        }),
+    }
+  );
+  assert.equal(vocabRes.intentMode, 'clarification_or_qa');
+  assert.deepEqual(vocabRes.ideaOptions, []);
+  assert.equal(vocabRes.suggestedPatch, null);
+  assert.equal(vocabRes.briefPatch, undefined);
+  assert.ok(vocabRes.reply.includes('Proprietary'));
+
+  // Rule #5: Simple acknowledgment right after an idea turn -> zero leftover cards or patches
+  const ackRes = await generateBriefCopilotReply(
+    'guard-user-1',
+    {
+      userMessage: 'Okay got it, thanks',
+      mode: 'express',
+      history: [
+        { role: 'user', text: 'Give me 5 ideas' },
+        { role: 'assistant', text: 'Here are 5 ideas.' },
+      ],
+    },
+    {
+      rateLimiter: limiter,
+      loadBrainContextFn: async () => null,
+      modelCaller: async () =>
+        JSON.stringify({
+          intentMode: 'video_ideas',
+          reply: 'Anytime — pick whichever angle feels sharpest and we can tighten the brief.',
+          ideaOptions: [{ title: 'Stale Card', topic: 'Leftover from prior turn' }],
+          suggestedPatch: { expressTopic: 'Stale overwrite' },
+          followUpChips: ['Tighten hook'],
+        }),
+    }
+  );
+  assert.equal(ackRes.intentMode, 'clarification_or_qa');
+  assert.deepEqual(ackRes.ideaOptions, []);
+  assert.equal(ackRes.suggestedPatch, null);
+  assert.equal(ackRes.briefPatch, undefined);
+});
+
+test('Rule #6 preserves all 5 video_ideas while Rule #8 forces framework_parts with 0 ideaOptions and 1 additive topic patch', () => {
+  const fiveIdeas = Array.from({ length: 5 }, (_, idx) => ({
+    title: `Film Idea ${idx + 1}`,
+    topic: `Cinematic filmmaking angle #${idx + 1}`,
+    proofPrompt: `Show clip #${idx + 1}`,
+  }));
+
+  // Rule #6: Whole video ideas -> preserve all 5 cards
+  const ideasGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'video_ideas',
+      reply: 'Here are 5 niche ideas matching this format.',
+      ideaOptions: fiveIdeas,
+      suggestedPatch: null,
+      followUpChips: ['Sharpen #1'],
+    },
+    'Give me 5 video ideas in my niche for this format',
+    {}
+  );
+  assert.equal(ideasGuarded.intentMode, 'video_ideas');
+  assert.equal(ideasGuarded.ideaOptions.length, 5);
+
+  // Rule #8: Acronym letters inside 1 video -> strip ideaOptions, keep ONE additive briefPatch.topic
+  const frameworkGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'video_ideas',
+      reply: 'V - Vignette light, I - Intent, S - Shadow ratio, U - Undertone, A - Angle, L - Lens.',
+      ideaOptions: [
+        { title: 'V is for Vignette', topic: 'Vignette' },
+        { title: 'I is for Intent', topic: 'Intent' },
+      ],
+      suggestedPatch: {
+        expressTopic: 'How the V-I-S-U-A-L 6-step lighting framework fixes flat travel footage',
+        patchSummary: 'Adds V-I-S-U-A-L framework to topic',
+      },
+      followUpChips: ['Change U letter'],
+    },
+    'okay i like idea 1. now give me 6 concepts that fit into the VISUAL word starting with each letter',
+    { expressTopic: 'My signature lighting workflow' }
+  );
+  assert.equal(frameworkGuarded.intentMode, 'framework_parts');
+  assert.deepEqual(frameworkGuarded.ideaOptions, []);
+  assert.ok(frameworkGuarded.suggestedPatch?.expressTopic?.includes('V-I-S-U-A-L'));
+  assert.ok(frameworkGuarded.briefPatch?.expressTopic?.includes('V-I-S-U-A-L'));
+});
+
+test('Rule #10 & #11 block ideaOptions and topic overwrites on Hook/CTA requests, and Rule #19 strips meta-instruction proof', () => {
+  // Rule #10: Hooks request -> blocks topic overwrite, keeps hook_angle
+  const hooksGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'hooks_or_ctas',
+      reply: 'Here are 5 sharper spoken hooks.',
+      ideaOptions: [{ title: 'Should strip', topic: 'Bad card' }],
+      suggestedPatch: {
+        expressTopic: 'Do not overwrite topic!',
+        subject: 'Do not overwrite subject!',
+        hook_angle: 'Stop buying five lights before you master one.',
+      },
+      followUpChips: ['Shorter hook'],
+    },
+    'Give me 5 stronger hooks for this video',
+    { expressTopic: 'One-light darkroom setup' }
+  );
+  assert.equal(hooksGuarded.intentMode, 'hooks_or_ctas');
+  assert.deepEqual(hooksGuarded.ideaOptions, []);
+  assert.equal(hooksGuarded.suggestedPatch?.expressTopic, undefined);
+  assert.equal(hooksGuarded.suggestedPatch?.subject, undefined);
+  assert.equal(hooksGuarded.suggestedPatch?.hook_angle, 'Stop buying five lights before you master one.');
+
+  // Rule #11: CTAs request -> blocks topic overwrite, keeps CTA goal
+  const ctasGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'hooks_or_ctas',
+      reply: 'Here are 3 save/comment CTAs.',
+      ideaOptions: [{ title: 'Should strip', topic: 'Bad card' }],
+      suggestedPatch: {
+        expressTopic: 'Do not overwrite topic!',
+        expressVideoGoal: 'Spark Discussion',
+      },
+      followUpChips: ['More direct CTA'],
+    },
+    'Give me 3 CTAs that drive saves or comments',
+    { expressTopic: 'One-light darkroom setup' }
+  );
+  assert.equal(ctasGuarded.intentMode, 'hooks_or_ctas');
+  assert.deepEqual(ctasGuarded.ideaOptions, []);
+  assert.equal(ctasGuarded.suggestedPatch?.expressTopic, undefined);
+  assert.equal(ctasGuarded.suggestedPatch?.expressVideoGoal, 'Spark Discussion');
+
+  // Rule #19: Meta-instruction proof stripped cleanly (and if only proof was in patch, patch becomes null)
+  const metaProofGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'brief_edit',
+      reply: 'Tightened your brief angle.',
+      ideaOptions: [],
+      suggestedPatch: {
+        expressTopic: 'One-light travel framing in 35s',
+        expressProof: 'Mention how you filmed 12 cities using only one portable LED panel',
+        personal_proof: 'Share a clip showing your raw log footage vs final grade',
+      },
+      followUpChips: ['Cut to 20s'],
+    },
+    'Make it punchier and tighten the angle',
+    {}
+  );
+  assert.equal(metaProofGuarded.suggestedPatch?.expressTopic, 'One-light travel framing in 35s');
+  assert.equal(metaProofGuarded.suggestedPatch?.expressProof, undefined);
+  assert.equal(metaProofGuarded.suggestedPatch?.personal_proof, undefined);
+
+  // If ONLY a meta-instruction proof was in the patch -> patch collapses cleanly to null / undefined
+  const proofOnlyGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'brief_edit',
+      reply: 'Try showing a side-by-side clip from your last shoot.',
+      ideaOptions: [],
+      suggestedPatch: {
+        expressProof: 'Mention how your retention jumped after switching lenses',
+      },
+      followUpChips: ['Use experiment proof'],
+    },
+    'What proof should I use?',
+    {}
+  );
+  assert.equal(proofOnlyGuarded.suggestedPatch, null);
+  assert.equal(proofOnlyGuarded.briefPatch, undefined);
 });

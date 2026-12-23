@@ -12,9 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  resolveCopilotPatchCtaLabel,
   sanitizeCopilotDisplayText,
   type BriefCopilotIdeaOption,
   type BriefCopilotNormalizedPatch,
+  type CopilotIntentMode,
 } from '../utils/briefCopilotUtils';
 
 export type { BriefCopilotIdeaOption };
@@ -29,6 +31,7 @@ export interface BriefCopilotContextUsed {
 export interface BriefCopilotMessage {
   id: string;
   role: 'user' | 'assistant';
+  intentMode?: CopilotIntentMode;
   text: string;
   ideaOptions?: BriefCopilotIdeaOption[];
   selectedIdeaIdx?: number | null;
@@ -449,8 +452,8 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                           onClick={() => onApplyPatch(msg.id, msg.suggestedPatch!)}
                           className="flex-1 min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Apply changes to Brief</span>
+                          <span>{resolveCopilotPatchCtaLabel(msg.intentMode, msg.suggestedPatch)}</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         </button>
                       ) : (
                         <button

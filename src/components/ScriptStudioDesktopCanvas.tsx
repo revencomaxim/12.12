@@ -58,6 +58,12 @@ import {
   formatDurationClock,
   parseSpokenDeliveryTokens,
 } from '../utils/filmingTeleprompterModel';
+import {
+  buildTeleprompterCueLines,
+  formatBeatForReadability,
+  isDenseUnformattedBeat,
+  splitIntoSpokenSentences,
+} from '../utils/scriptLineFormatter';
 
 interface ScriptStudioDesktopCanvasProps {
   script: ScriptBlueprint;
@@ -194,6 +200,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   const [copiedDualRole, setCopiedDualRole] = useState(false);
   const [expandedCuesByBeatId, setExpandedCuesByBeatId] = useState<Record<string, boolean>>({});
   const [expandedVoiceoverByBeatId, setExpandedVoiceoverByBeatId] = useState<Record<string, boolean>>({});
+  const [editingBeatIds, setEditingBeatIds] = useState<Record<string, boolean>>({});
+  const [activeTeleprompterLineIdx, setActiveTeleprompterLineIdx] = useState<number>(0);
   const [filmedShotById, setFilmedShotById] = useState<Record<string, boolean>>({});
   const [activeDialogueRoleFilter, setActiveDialogueRoleFilter] = useState<string>('all');
   const [shotListViewMode, setShotListViewMode] = useState<'cards' | 'table'>(() => {
@@ -207,7 +215,40 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
   React.useEffect(() => {
     setActiveDialogueRoleFilter('all');
+    setEditingBeatIds({});
+    setActiveTeleprompterLineIdx(0);
   }, [script.id]);
+
+  const teleprompterCueLines = React.useMemo(
+    () => buildTeleprompterCueLines(script.timeline),
+    [script.timeline]
+  );
+
+  React.useEffect(() => {
+    if (canvasMode !== 'teleprompter' || teleprompterCueLines.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        setActiveTeleprompterLineIdx((prev) =>
+          Math.min(teleprompterCueLines.length - 1, prev + 1)
+        );
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        setActiveTeleprompterLineIdx((prev) => Math.max(0, prev - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canvasMode, teleprompterCueLines.length]);
 
   const changeShotListViewMode = (nextMode: 'cards' | 'table') => {
     setShotListViewMode(nextMode);
@@ -2977,26 +3018,31 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     );
   }
 
-  // Mode 3: Clean Read / Teleprompter
+  // Mode 3: Clean Read / Teleprompter (Sentence-by-Sentence Breath Lines + Eyeline Focus Band)
   if (canvasMode === 'teleprompter') {
     const blocks = compileTeleprompterBlocks(script.timeline, script.full_spoken_script);
+    const cueLines = teleprompterCueLines;
+    const safeActiveIdx =
+      cueLines.length > 0 ? Math.max(0, Math.min(activeTeleprompterLineIdx, cueLines.length - 1)) : 0;
+
     return (
       <div
         data-testid="desktop-canvas-teleprompter"
-        className="rounded-xl border border-white/[0.08] bg-[#090F13] p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6"
+        className="rounded-xl border border-white/[0.09] bg-[#111215] p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.09]">
           <div className="space-y-0.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-[#F1F5F6]">
+              <h2 className="text-sm font-semibold text-[#f7f8f8]">
                 Clean Read &amp; Teleprompter
               </h2>
-              <span className="font-mono text-[10.5px] text-[#7dd3fc] tabular-nums">
-                {blocks.length} {blocks.length === 1 ? 'beat' : 'beats'} · ~{formatDurationClock(scriptTargetSeconds)}
+              <span className="font-mono text-[10.5px] text-[#38bdf8] tabular-nums">
+                {blocks.length} {blocks.length === 1 ? 'beat' : 'beats'} · {cueLines.length}{' '}
+                {cueLines.length === 1 ? 'line' : 'lines'} · ~{formatDurationClock(scriptTargetSeconds)}
               </span>
             </div>
-            <p className="text-xs text-[#7D939E]">
-              Pure spoken lines for live rehearsal or straight-to-camera lens recording.
+            <p className="text-xs text-[#8a8f98]">
+              Breath-paced single-sentence lines with eyeline focus — tap any line or use ↑ / ↓ arrows to step.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -3005,7 +3051,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 type="button"
                 data-testid="teleprompter-launch-filming-btn"
                 onClick={onStartFilmingMode}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Video className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Launch Filming Mode</span>
@@ -3015,10 +3061,10 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               type="button"
               data-testid="teleprompter-rehearsal-toggle-btn"
               onClick={onToggleRehearsal}
-              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                 showRehearsal
-                  ? 'bg-[#38bdf8]/16 text-[#7dd3fc] border-[#38bdf8]/45'
-                  : 'bg-[#0D1418] text-[#C6D4DB] border-white/[0.1] hover:border-white/[0.2]'
+                  ? 'bg-[#38bdf8]/12 text-[#38bdf8] border-[#38bdf8]/40'
+                  : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.1] hover:border-white/[0.22]'
               }`}
             >
               <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -3028,11 +3074,11 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               type="button"
               data-testid="teleprompter-copy-full-btn"
               onClick={() => void handleCopyFullSpoken()}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:border-[#38bdf8]/45 border border-white/[0.12] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.22] border border-white/[0.1] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               {copiedFullSpoken ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 text-[#22c55e] shrink-0" aria-hidden="true" />
                   <span>Copied Full Script</span>
                 </>
               ) : (
@@ -3045,17 +3091,59 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           </div>
         </div>
 
+        {/* Eyeline Focus Stepper Bar */}
+        {cueLines.length > 0 && (
+          <div
+            data-testid="teleprompter-eyeline-focus-band"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-[#08090a] border border-white/[0.09] px-3.5 py-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              <span className="inline-block w-2 h-2 rounded-full bg-[#38bdf8] shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#38bdf8] shrink-0">
+                Eyeline Focus
+              </span>
+              <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums truncate">
+                Line {safeActiveIdx + 1} / {cueLines.length} · ~{cueLines[safeActiveIdx]?.estSeconds}s
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="teleprompter-prev-line-btn"
+                disabled={safeActiveIdx <= 0}
+                onClick={() => setActiveTeleprompterLineIdx((prev) => Math.max(0, prev - 1))}
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[32px] px-3 rounded-lg border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Prev Line</span>
+              </button>
+              <button
+                type="button"
+                data-testid="teleprompter-next-line-btn"
+                disabled={safeActiveIdx >= cueLines.length - 1}
+                onClick={() =>
+                  setActiveTeleprompterLineIdx((prev) => Math.min(cueLines.length - 1, prev + 1))
+                }
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[32px] px-3 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <span>Next Line</span>
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {showRehearsal && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#0D1418] border border-white/[0.08] px-4 py-3">
-            <div className="font-mono text-lg font-medium tabular-nums text-[#F1F5F6]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#08090a] border border-white/[0.09] px-4 py-3">
+            <div className="font-mono text-lg font-medium tabular-nums text-[#f7f8f8]">
               {elapsedSeconds}s{' '}
-              <span className="text-xs text-[#7D939E]">/ ~{scriptTargetSeconds}s target</span>
+              <span className="text-xs text-[#8a8f98]">/ ~{scriptTargetSeconds}s target</span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onToggleTimerRunning}
-                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer"
               >
                 {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 <span>{timerRunning ? 'Pause' : 'Start Read'}</span>
@@ -3063,7 +3151,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <button
                 type="button"
                 onClick={onResetTimer}
-                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs text-[#C6D4DB] border border-white/[0.1] hover:bg-white/[0.05] rounded-md cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[32px] px-3 text-xs text-[#d0d6e0] border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] rounded-lg cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset</span>
@@ -3072,57 +3160,71 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           </div>
         )}
 
-        {blocks.length === 0 ? (
-          <p className="py-10 text-center text-sm text-[#7D939E]">
+        {cueLines.length === 0 ? (
+          <p className="py-10 text-center text-sm text-[#8a8f98]">
             No spoken lines drafted yet. Switch to Write to draft Beat 01.
           </p>
         ) : (
-          <div className="space-y-6 max-w-2xl">
-            {blocks.map((block, idx) => {
-              const tokens = parseSpokenDeliveryTokens(block.spokenText);
+          <div data-testid="teleprompter-cue-list" className="space-y-4 max-w-2xl">
+            {cueLines.map((cue, idx) => {
+              const isNewBeat = idx === 0 || cueLines[idx - 1].beatIndex !== cue.beatIndex;
+              const isActive = idx === safeActiveIdx;
+              const isAdjacent = Math.abs(idx - safeActiveIdx) === 1;
+              const tokens = parseSpokenDeliveryTokens(cue.text);
+
               return (
-                <div key={block.id} className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#6D828D] tabular-nums">
-                    <span className="text-[#7dd3fc] font-semibold">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    {block.timeSegment && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="whitespace-nowrap">{block.timeSegment}</span>
-                      </>
-                    )}
-                    {block.section && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[#8CA0AB]">{block.section}</span>
-                      </>
-                    )}
-                    {block.deliveryNote && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-emerald-300/85">{block.deliveryNote}</span>
-                      </>
-                    )}
-                  </div>
-                  <p className="text-lg xl:text-xl leading-[1.85] text-[#F4F6F8] font-normal tracking-[-0.005em]">
-                    {tokens.map((tok, tIdx) =>
-                      tok.kind === 'cue' ? (
-                        <span
-                          key={tIdx}
-                          className="inline-flex items-center align-middle mx-1 px-1.5 py-0.5 rounded bg-[#38bdf8]/16 border border-[#38bdf8]/40 font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#7dd3fc]"
-                        >
-                          {tok.value}
-                        </span>
-                      ) : tok.kind === 'emphasis' ? (
-                        <strong key={tIdx} className="text-[#7dd3fc] font-semibold">
-                          {tok.value}
-                        </strong>
-                      ) : (
-                        <React.Fragment key={tIdx}>{tok.value}</React.Fragment>
-                      )
-                    )}
-                  </p>
+                <div key={cue.id} className={isNewBeat && idx > 0 ? 'pt-4 border-t border-white/[0.08]' : ''}>
+                  {isNewBeat && (
+                    <div className="mb-2.5 flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#8a8f98] tabular-nums">
+                      <span className="text-[#38bdf8] font-semibold">
+                        {String(cue.beatIndex + 1).padStart(2, '0')} · {cue.beatLabel}
+                      </span>
+                      {cue.timeSegment && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="whitespace-nowrap">{cue.timeSegment}</span>
+                        </>
+                      )}
+                      {cue.deliveryNote && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#22c55e]">{cue.deliveryNote}</span>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    data-testid={`teleprompter-cue-line-${idx}`}
+                    data-active={isActive ? 'true' : 'false'}
+                    onClick={() => setActiveTeleprompterLineIdx(idx)}
+                    className={`w-full text-left rounded-xl px-4 py-3 border-l-2 transition-all cursor-pointer ${
+                      isActive
+                        ? 'border-[#38bdf8] bg-[#191a1f] text-[#f7f8f8] opacity-100'
+                        : isAdjacent
+                          ? 'border-white/[0.12] bg-transparent text-[#d0d6e0] opacity-65 hover:opacity-95'
+                          : 'border-white/[0.07] bg-transparent text-[#d0d6e0] opacity-40 hover:opacity-85'
+                    }`}
+                  >
+                    <p className="text-lg sm:text-xl leading-[1.75] font-normal tracking-[-0.005em]">
+                      {tokens.map((tok, tIdx) =>
+                        tok.kind === 'cue' ? (
+                          <span
+                            key={tIdx}
+                            className="inline-flex items-center align-middle mx-1 px-1.5 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/35 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#38bdf8]"
+                          >
+                            {tok.value}
+                          </span>
+                        ) : tok.kind === 'emphasis' ? (
+                          <strong key={tIdx} className="text-[#38bdf8] font-semibold">
+                            {tok.value}
+                          </strong>
+                        ) : (
+                          <React.Fragment key={tIdx}>{tok.value}</React.Fragment>
+                        )
+                      )}
+                    </p>
+                  </button>
                 </div>
               );
             })}
@@ -3130,15 +3232,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
         )}
 
         {onOpenVideoEditor && (
-          <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[#8CA0AB]">
+          <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-[#8a8f98]">
               Done filming? Cut dead air, add captions &amp; export in one tap.
             </span>
             <button
               type="button"
               data-testid="teleprompter-open-video-editor-btn"
               onClick={onOpenVideoEditor}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 py-2 md:py-1.5 rounded-lg bg-[#38bdf8]/14 hover:bg-[#38bdf8]/22 border border-[#38bdf8]/45 text-xs font-semibold text-[#7dd3fc] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 py-2 md:py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.24] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Scissors className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
               <span>Done Filming? Open in Video Editor</span>
@@ -3346,6 +3448,9 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
         const isFocused = focusedBeatId === beat.id;
         const cuesExpanded = Boolean(expandedCuesByBeatId[beat.id]);
         const filledCuesCount = countFilledProductionCues(beat);
+        const spokenSentenceLines = splitIntoSpokenSentences(spokenVal);
+        const canSplitDenseParagraph = isDenseUnformattedBeat(spokenVal);
+        const isEditingText = Boolean(editingBeatIds[beat.id]) || !spokenVal.trim();
         const injectedForBeat =
           rhythmReviewReport?.scriptId === script.id
             ? rhythmReviewReport.byBeatId[beat.id] || []
@@ -3358,16 +3463,16 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             data-beat-index={idx + 1}
             data-testid={`desktop-beat-card-${idx}`}
             onFocus={() => onFocusBeatIndex?.(idx)}
-            className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-5 space-y-3 transition-colors min-w-0 ${
+            className={`rounded-xl border bg-[#111215] p-3.5 sm:p-5 space-y-3 transition-colors min-w-0 ${
               isFocused
-                ? 'border-[#38bdf8] ring-1 ring-[#38bdf8]/40'
-                : 'border-white/[0.08] hover:border-white/[0.14]'
+                ? 'border-[#38bdf8]/70'
+                : 'border-white/[0.09] hover:border-white/[0.16]'
             }`}
           >
             {/* Crisp Beat Header Row */}
-            <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 pb-2.5 border-b border-white/[0.06] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 pb-2.5 border-b border-white/[0.07] min-w-0">
               <div className="flex items-center gap-2 flex-1 min-w-[140px]">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] tabular-nums text-[#38bdf8] font-semibold shrink-0">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#191a1f] border border-white/[0.09] font-mono text-[11px] tabular-nums text-[#38bdf8] font-semibold shrink-0">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
                 <input
@@ -3377,14 +3482,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   aria-label={`Beat section name ${idx + 1}`}
                   value={beat.section}
                   onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
-                  className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-[0.07em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#2BB3C0] focus:outline-none truncate"
+                  className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-[0.07em] text-[#f7f8f8] bg-transparent border-b border-transparent hover:border-white/[0.16] focus:border-[#38bdf8] focus:outline-none truncate"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
                 <span
                   data-testid={`desktop-beat-duration-pill-${idx}`}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 md:py-0.5 rounded-md bg-[#0D1418] border border-white/[0.08] shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 md:py-0.5 rounded-md bg-[#191a1f] border border-white/[0.09] shrink-0"
                 >
                   <input
                     type="text"
@@ -3392,27 +3497,66 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     aria-label={`Time segment for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="min-w-[136px] w-[140px] md:min-w-[106px] md:w-[108px] font-mono text-xs md:text-[11px] tabular-nums whitespace-nowrap text-[#CBD5E1] bg-transparent focus:text-[#F1F5F6] focus:outline-none"
+                    className="min-w-[136px] w-[140px] md:min-w-[106px] md:w-[108px] font-mono text-xs md:text-[11px] tabular-nums whitespace-nowrap text-[#d0d6e0] bg-transparent focus:text-[#f7f8f8] focus:outline-none"
                   />
-                  <span aria-hidden="true" className="text-[#2C404C] text-[11px]">
+                  <span aria-hidden="true" className="text-[#8a8f98] text-[11px]">
                     ·
                   </span>
                   <span
                     className={`font-mono text-[11px] tabular-nums whitespace-nowrap ${
-                      isDragging ? 'text-[#7dd3fc]' : 'text-[#7D939E]'
+                      isDragging ? 'text-[#38bdf8]' : 'text-[#8a8f98]'
                     }`}
                   >
                     {beatWords}w{beatPace ? ` · ~${beatPace.estimatedSeconds}s` : ''}
                     {isDragging ? ' · Slow' : ''}
                   </span>
                 </span>
+                {spokenVal.trim() && (
+                  <button
+                    type="button"
+                    data-testid={`beat-edit-mode-btn-${idx}`}
+                    onClick={() => {
+                      if (!isEditingText && canSplitDenseParagraph) {
+                        onBeatFieldChange(
+                          beat.id,
+                          'spokenScript',
+                          formatBeatForReadability(spokenVal)
+                        );
+                      }
+                      setEditingBeatIds((prev) => ({ ...prev, [beat.id]: !isEditingText }));
+                    }}
+                    className={`inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-2.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      isEditingText
+                        ? 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#38bdf8]'
+                        : 'bg-[#191a1f] border-white/[0.1] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.2]'
+                    }`}
+                  >
+                    <span>{isEditingText ? 'Done' : 'Edit text'}</span>
+                  </button>
+                )}
+                {canSplitDenseParagraph && (
+                  <button
+                    type="button"
+                    data-testid={`beat-split-sentences-btn-${idx}`}
+                    onClick={() =>
+                      onBeatFieldChange(
+                        beat.id,
+                        'spokenScript',
+                        formatBeatForReadability(spokenVal, { force: true })
+                      )
+                    }
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-2.5 rounded-md border border-[#38bdf8]/35 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/18 text-[11px] font-medium text-[#38bdf8] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Split by sentence</span>
+                  </button>
+                )}
                 {renderQuickRewriteControl(beat)}
                 <VoiceDictationButton
                   iconOnly
                   subtle
                   label={`Dictate spoken lines for ${beat.section}`}
                   onTranscript={(spoken) => {
-                    const next = spokenVal.trim() ? `${spokenVal.trim()} ${spoken}` : spoken;
+                    const next = spokenVal.trim() ? `${spokenVal.trim()}\n\n${spoken}` : spoken;
                     onBeatFieldChange(beat.id, 'spokenScript', next);
                   }}
                 />
@@ -3421,7 +3565,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     type="button"
                     aria-label={`Remove ${beat.section} beat`}
                     onClick={() => onRemoveBeat(beat.id)}
-                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#8a8f98] hover:text-[#fb7185] hover:bg-[#fb7185]/12 rounded-md cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
                   </button>
@@ -3429,22 +3573,50 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               </div>
             </div>
 
-            {/* Spoken Script Front-and-Center */}
-            <div className="space-y-1.5">
-              <AutoResizeTextarea
-                id={`desktop-spoken-beat-${beat.id}`}
-                rows={2}
-                data-testid={`desktop-beat-spoken-${idx}`}
-                aria-label={`Spoken script for ${beat.section}`}
-                value={spokenVal}
-                placeholder="Write your verbatim spoken lines here..."
-                onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
-                className={`w-full px-3.5 py-2.5 text-[15px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] bg-[#0D1418]/75 border border-white/[0.07] focus:border-[#2BB3C0] focus:bg-[#0D1418] focus:outline-none rounded-lg transition-colors ${
-                  injectedForBeat.length > 0 && rhythmReviewReport?.isFlashActive
-                    ? 'bg-[#1A1308] border-[#38bdf8]/60'
-                    : ''
-                }`}
-              />
+            {/* Spoken Script Front-and-Center: Breath-Paced Sentence-by-Sentence View OR Seamless Direct Edit */}
+            <div className="space-y-2">
+              {!isEditingText ? (
+                <div
+                  data-testid={`desktop-beat-sentence-list-${idx}`}
+                  className="space-y-2.5 rounded-lg bg-[#08090a] border border-white/[0.08] p-3.5 sm:p-4"
+                >
+                  {spokenSentenceLines.map((sentence, sIdx) => (
+                    <button
+                      key={`${beat.id}-s-${sIdx}`}
+                      type="button"
+                      data-testid={`desktop-beat-sentence-line-${idx}-${sIdx}`}
+                      onClick={() => {
+                        if (canSplitDenseParagraph) {
+                          onBeatFieldChange(
+                            beat.id,
+                            'spokenScript',
+                            formatBeatForReadability(spokenVal)
+                          );
+                        }
+                        setEditingBeatIds((prev) => ({ ...prev, [beat.id]: true }));
+                      }}
+                      className="w-full text-left border-l-2 border-white/[0.12] hover:border-[#38bdf8] pl-3.5 py-1 text-[15px] leading-[1.75] text-[#f7f8f8] hover:bg-white/[0.02] rounded-r-md transition-colors cursor-text"
+                    >
+                      {sentence}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <AutoResizeTextarea
+                  id={`desktop-spoken-beat-${beat.id}`}
+                  rows={Math.max(3, Math.min(12, spokenSentenceLines.length * 2))}
+                  data-testid={`desktop-beat-spoken-${idx}`}
+                  aria-label={`Spoken script for ${beat.section}`}
+                  value={spokenVal}
+                  placeholder="Write your verbatim spoken lines here (one breath per line)..."
+                  onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
+                  className={`w-full px-3.5 py-3 text-base md:text-[15px] leading-[1.75] text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none rounded-lg transition-colors ${
+                    injectedForBeat.length > 0 && rhythmReviewReport?.isFlashActive
+                      ? 'border-[#38bdf8]'
+                      : ''
+                  }`}
+                />
+              )}
 
               {injectedForBeat.length > 0 && (
                 <div className="mt-2 rounded-lg px-3 py-2 border border-[#38bdf8]/30 bg-[#12161A] text-xs leading-relaxed text-[#D7E2E7]">
