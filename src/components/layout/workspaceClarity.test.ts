@@ -56,15 +56,25 @@ test('WorkspaceShell, FloatingNavDock, and App preserve clarity invariants and U
   );
   const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
 
+  const workspaceEn = JSON.parse(
+    fs.readFileSync(path.resolve('src/i18n/locales/en/workspace.json'), 'utf8')
+  ) as {
+    nav?: { shell?: { askAi?: string; allTools?: string } };
+    dock?: { directoryTitle?: string };
+  };
+
   // Unified + New menu, docked compact Today's Plan, labeled Ask AI, no duplicate standalone IG Stories icon
   assert.match(shellSrc, /data-testid="desktop-quick-create-btn"/);
   assert.match(shellSrc, /<PersonalHelperPill \{\.\.\.mobileHelperProps\} compact \/>/);
-  assert.match(shellSrc, /<span className="hidden lg:inline">Ask <\/span>AI/);
+  assert.match(shellSrc, /t\('nav\.shell\.askAi'\)/);
+  assert.equal(workspaceEn.nav?.shell?.askAi, 'Ask AI');
   assert.doesNotMatch(shellSrc, /data-testid="global-quick-ig-stories-btn"/);
-  assert.match(shellSrc, /All Tools/);
+  assert.match(shellSrc, /t\('nav\.shell\.allTools'\)/);
+  assert.equal(workspaceEn.nav?.shell?.allTools, 'All Tools');
 
   // Labeled left rail + searchable All Tools directory with pinned footer
-  assert.match(dockSrc, /All YouTuMax Tools/);
+  assert.match(dockSrc, /t\('workspace:dock\.directoryTitle'\)/);
+  assert.equal(workspaceEn.dock?.directoryTitle, 'All YouTuMax Tools');
   assert.match(dockSrc, /data-testid="desktop-all-tools-search"/);
   assert.match(dockSrc, /flex-1 min-h-0 overflow-y-auto/);
 

@@ -43,7 +43,12 @@ import {
   applyCreatorDnaPreset,
   type CreatorDnaPresetId,
 } from '../utils/creatorDnaPulseModel';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatShortDate } from '../i18n/formatters';
+import {
+  getLocalizedContentLanguageLabel,
+  getLocalizedNicheLabel,
+} from '../i18n/nicheLabels';
 import type { CreatorProfile } from '../utils/onboardingUtils';
 import type { VoiceDnaProfile } from '../utils/voiceDnaUtils';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
@@ -105,11 +110,11 @@ import {
   type UpdatedBrainPreferencesPayload,
 } from '../constants/brainPreferences';
 import {
-  CREATOR_ARCHETYPE_OPTIONS,
   DAILY_TIME_WINDOW_OPTIONS,
   SKILL_COMPETENCY_KEYS,
-  SKILL_COMPETENCY_LABELS,
-  WEEKLY_SHOOT_STYLE_OPTIONS,
+  getLocalizedCreatorArchetypeOptions,
+  getLocalizedSkillCompetencyLabel,
+  getLocalizedWeeklyShootStyleOptions,
   getVerbosityDisplayLabel,
   normalizeCreatorArchetype,
   normalizeDailyTimeWindowMin,
@@ -129,14 +134,14 @@ type DnaPersonalizationSubTab =
 
 const SUB_PILL_TABS: readonly {
   id: DnaPersonalizationSubTab;
-  label: string;
+  labelKey: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'identity-voice', label: 'Identity & Voice', icon: UserCheck },
-  { id: 'gear-format', label: 'Gear & Format', icon: Camera },
-  { id: 'visual-kit', label: 'Visual Kit', icon: Palette },
-  { id: 'channels-rhythm', label: 'Channels & Rhythm', icon: Calendar },
-  { id: 'ai-workspace', label: 'AI & Workspace', icon: Bot },
+  { id: 'identity-voice', labelKey: 'settings:profileDna.subTabs.identity-voice', icon: UserCheck },
+  { id: 'gear-format', labelKey: 'settings:profileDna.subTabs.gear-format', icon: Camera },
+  { id: 'visual-kit', labelKey: 'settings:profileDna.subTabs.visual-kit', icon: Palette },
+  { id: 'channels-rhythm', labelKey: 'settings:profileDna.subTabs.channels-rhythm', icon: Calendar },
+  { id: 'ai-workspace', labelKey: 'settings:profileDna.subTabs.ai-workspace', icon: Bot },
 ];
 
 const QUICK_TABOO_SUGGESTIONS = [
@@ -149,12 +154,12 @@ const QUICK_TABOO_SUGGESTIONS = [
   'skyrocket',
 ];
 
-const CTA_TYPE_LABELS: Record<SavedCtaType, string> = {
-  dm_keyword: 'DM Keyword',
-  link: 'Link in Bio',
-  newsletter: 'Newsletter',
-  follow: 'Follow / Save',
-  custom: 'Custom CTA',
+const CTA_TYPE_LABEL_KEYS: Record<SavedCtaType, string> = {
+  dm_keyword: 'settings:profileDna.savedCtas.types.dm_keyword',
+  link: 'settings:profileDna.savedCtas.types.link',
+  newsletter: 'settings:profileDna.savedCtas.types.newsletter',
+  follow: 'settings:profileDna.savedCtas.types.follow',
+  custom: 'settings:profileDna.savedCtas.types.custom',
 };
 
 interface ProfileVoiceDnaViewProps {
@@ -247,7 +252,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onToggleAdvancedMode,
   onApplyBrainPreferencesUpdate,
 }) => {
-  const { language, setLanguage, supportedLanguages } = useLanguage();
+  useRequireNamespace('settings');
+  const { language, setLanguage, supportedLanguages, t } = useLanguage();
   const [activeSubTab, setActiveSubTab] =
     useState<DnaPersonalizationSubTab>('identity-voice');
 
@@ -467,7 +473,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       );
       const cleanRecord: CreatorProfileRecord = {
         ...draft,
-        name: draft.name.trim() || draft.brandIdentity.brandName.trim() || 'Main Profile',
+        name:
+          draft.name.trim() ||
+          draft.brandIdentity.brandName.trim() ||
+          t('settings:profileDna.defaultMainProfileName'),
         instagramHandle: normalizedIgHandle,
         niche: normalizedPrimaryNiche,
         secondaryNiches: normalizedSecondaryNiches,
@@ -492,11 +501,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       }
       setDraft(cleanRecord);
       setIsDirty(false);
-      setSavedNotice('Saved ✓');
+      setSavedNotice(t('settings:profileDna.savedBadge'));
       window.setTimeout(() => setSavedNotice(null), 3500);
     } catch (err) {
       setSaveError(
-        err instanceof Error ? err.message : 'Saved locally, but cloud sync could not complete.'
+        err instanceof Error ? err.message : t('settings:profileDna.saveErrorFallback')
       );
     } finally {
       setIsSaving(false);
@@ -682,7 +691,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
     const current = draft.personalization.channelsRhythm.activePlatforms;
     const exists = current.includes(platformId);
     if (exists && current.length <= 1) {
-      setPlatformGuardNote('Keep at least 1 active platform selected.');
+      setPlatformGuardNote(t('settings:profileDna.channelsRhythm.platformGuardNote'));
       window.setTimeout(() => setPlatformGuardNote(null), 2400);
       return;
     }
@@ -720,21 +729,33 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
     try {
       const res = await onReanalyzeRadarProfile();
       setReanalyzeNote(
-        `Updated niche "${res.nicheLabel}" (${res.interestTags.length} interests, ${res.count} seeded Reels).`
+        t('settings:profileDna.radarCalibration.reanalyzeSuccess', {
+          niche: getLocalizedNicheLabel(res.nicheLabel, t),
+          interests: res.interestTags.length,
+          count: res.count,
+        })
       );
     } catch (err) {
-      setReanalyzeNote(err instanceof Error ? err.message : 'Re-analysis failed.');
+      setReanalyzeNote(
+        err instanceof Error
+          ? err.message
+          : t('settings:profileDna.radarCalibration.reanalyzeFailed')
+      );
     } finally {
       setReanalyzing(false);
     }
   };
 
-  const activeNicheDisplay =
+  const rawActiveNiche =
     draft.niche ||
     creatorProfile?.radarProfile?.nicheLabel ||
     creatorProfile?.aiContext?.nicheLabel ||
     creatorProfile?.niche ||
-    'Not calibrated yet';
+    '';
+
+  const activeNicheDisplay = rawActiveNiche
+    ? getLocalizedNicheLabel(rawActiveNiche, t)
+    : t('settings:profileDna.brandIdentity.notCalibratedYet');
 
   const interestTags: string[] =
     draft.radarProfile?.interestTags ||
@@ -777,13 +798,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#8a8f98]">
               <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#c4b5fd]" />
-              <span>CREATOR DNA · PERSONALIZATION ENGINE</span>
+              <span>{t('settings:profileDna.eyebrow')}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#f7f8f8] truncate">
-              {draft.name || 'Creator Profile'}
+              {draft.name || t('settings:profileDna.defaultProfileName')}
             </h1>
             <p className="text-xs sm:text-[13px] text-[#8a8f98] max-w-2xl leading-relaxed">
-              Every block saved here adapts Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper, and Instagram DM Auto-Pilot.
+              {t('settings:profileDna.headerSubtitle')}
             </p>
           </div>
 
@@ -794,7 +815,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
             >
               <Inbox className="w-3.5 h-3.5 text-[#8a8f98]" />
-              <span>DM Inbox</span>
+              <span>{t('settings:profileDna.dmInboxBtn')}</span>
             </button>
             <button
               type="button"
@@ -802,7 +823,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5 text-[#8a8f98]" />
-              <span>Replay Tour</span>
+              <span>{t('settings:profileDna.replayTourBtn')}</span>
             </button>
             <button
               type="button"
@@ -811,7 +832,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5 text-[#8a8f98]" />
-              <span>Studio Settings</span>
+              <span>{t('settings:profileDna.studioSettingsBtn')}</span>
             </button>
             <button
               type="button"
@@ -823,7 +844,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               {isSaving ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving…</span>
+                  <span>{t('settings:profileDna.savingBtn')}</span>
                 </>
               ) : (
                 <>
@@ -834,7 +855,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     />
                   )}
                   <Check className="w-3.5 h-3.5" />
-                  <span>{savedNotice || 'Save Profile'}</span>
+                  <span>{savedNotice || t('settings:profileDna.saveProfileBtn')}</span>
                 </>
               )}
             </button>
@@ -845,7 +866,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98] mr-1">
-              Profiles:
+              {t('settings:profileDna.profilesLabel')}
             </span>
             {profilesList.map((profile) => {
               const isSelected = profile.id === draft.id;
@@ -890,7 +911,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-cyan-500/12 border border-cyan-400/30 hover:border-cyan-400/60 text-xs md:text-[11px] font-medium text-cyan-200 cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>New Profile</span>
+                <span>{t('settings:profileDna.newProfileBtn')}</span>
               </button>
             )}
             {onDuplicateProfile && (
@@ -901,7 +922,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs md:text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
               >
                 <Copy className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>Duplicate</span>
+                <span>{t('settings:profileDna.duplicateBtn')}</span>
               </button>
             )}
             {onRenameProfile && (
@@ -915,7 +936,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs md:text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>Rename</span>
+                <span>{t('settings:profileDna.renameBtn')}</span>
               </button>
             )}
             {onDeleteProfile && canDeleteProfile && (
@@ -926,7 +947,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25 hover:border-red-400/60 text-xs md:text-[11px] text-red-300 cursor-pointer transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>Delete</span>
+                <span>{t('settings:profileDna.deleteBtn')}</span>
               </button>
             )}
           </div>
@@ -959,7 +980,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               <div
                 role="dialog"
                 aria-modal="true"
-                aria-label="Create Creator Profile"
+                aria-label={t('settings:profileDna.createModal.dialogAria')}
                 data-testid="profile-create-modal"
                 onClick={(e) => e.stopPropagation()}
                 className="w-full max-w-md rounded-2xl bg-[#0D1016] border border-cyan-400/35 p-5 shadow-2xl space-y-4"
@@ -967,15 +988,15 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
                   <div>
                     <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">
-                      Creator DNA
+                      {t('settings:profileDna.createModal.eyebrow')}
                     </span>
                     <h3 className="text-sm font-semibold text-[#F8FAFC] mt-0.5">
-                      Create New Creator Profile
+                      {t('settings:profileDna.createModal.title')}
                     </h3>
                   </div>
                   <button
                     type="button"
-                    aria-label="Close new profile modal"
+                    aria-label={t('settings:profileDna.createModal.closeAria')}
                     onClick={closeNewProfileModal}
                     className="inline-flex items-center justify-center min-h-[38px] min-w-[38px] rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-white cursor-pointer"
                   >
@@ -988,34 +1009,34 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   className="space-y-3"
                 >
                   <label className="block space-y-1">
-                    <span className="text-[11px] text-[#94A3B8]">Profile Name *</span>
+                    <span className="text-[11px] text-[#94A3B8]">{t('settings:profileDna.createModal.nameLabel')}</span>
                     <input
                       autoFocus
                       type="text"
                       required
                       value={newProfileName}
                       onChange={(e) => setNewProfileName(e.target.value)}
-                      placeholder="e.g. Client Lab or Fitness"
+                      placeholder={t('settings:profileDna.createModal.namePlaceholder')}
                       className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] text-[#94A3B8]">Instagram Handle</span>
+                    <span className="text-[11px] text-[#94A3B8]">{t('settings:profileDna.createModal.handleLabel')}</span>
                     <input
                       type="text"
                       value={newProfileHandle}
                       onChange={(e) => setNewProfileHandle(e.target.value)}
-                      placeholder="@newhandle"
+                      placeholder={t('settings:profileDna.createModal.handlePlaceholder')}
                       className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] text-[#94A3B8]">Primary Niche</span>
+                    <span className="text-[11px] text-[#94A3B8]">{t('settings:profileDna.createModal.nicheLabel')}</span>
                     <input
                       type="text"
                       value={newProfileNiche}
                       onChange={(e) => setNewProfileNiche(e.target.value)}
-                      placeholder="e.g. SaaS Product Growth"
+                      placeholder={t('settings:profileDna.createModal.nichePlaceholder')}
                       className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
                     />
                   </label>
@@ -1025,13 +1046,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       onClick={closeNewProfileModal}
                       className="px-3.5 py-2 rounded-xl border border-white/[0.08] text-xs text-[#94A3B8] hover:text-white cursor-pointer"
                     >
-                      Cancel
+                      {t('settings:profileDna.createModal.cancelBtn')}
                     </button>
                     <button
                       type="submit"
                       className="px-4 py-2 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold cursor-pointer hover:bg-cyan-300"
                     >
-                      Create Profile
+                      {t('settings:profileDna.createModal.createBtn')}
                     </button>
                   </div>
                 </form>
@@ -1050,21 +1071,21 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               required
               value={renameDraft}
               onChange={(e) => setRenameDraft(e.target.value)}
-              placeholder="Profile name"
+              placeholder={t('settings:profileDna.renameForm.placeholder')}
               className="flex-1 min-w-[200px] rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-sky-400 focus:outline-none"
             />
             <button
               type="submit"
               className="px-4 py-2 rounded-xl bg-sky-500 text-[#090B0E] text-xs font-semibold cursor-pointer"
             >
-              Apply Name
+              {t('settings:profileDna.renameForm.applyBtn')}
             </button>
             <button
               type="button"
               onClick={() => setIsRenamingProfile(false)}
               className="px-3 py-2 rounded-xl bg-white/[0.05] text-xs text-[#94A3B8] cursor-pointer"
             >
-              Cancel
+              {t('settings:profileDna.renameForm.cancelBtn')}
             </button>
           </form>
         )}
@@ -1072,7 +1093,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         {confirmDeleteOpen && canDeleteProfile && (
           <div className="rounded-2xl bg-red-500/10 border border-red-500/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-red-200">
-              Delete profile <strong>{draft.name}</strong>? Your scripts and boards stay untouched, and your remaining profile becomes active.
+              {t('settings:profileDna.deleteConfirm.promptBefore')}
+              <strong>{draft.name}</strong>
+              {t('settings:profileDna.deleteConfirm.promptAfter')}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -1083,14 +1106,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 }}
                 className="px-3.5 py-1.5 rounded-xl bg-red-500 text-white text-xs font-semibold cursor-pointer"
               >
-                Confirm Delete
+                {t('settings:profileDna.deleteConfirm.confirmBtn')}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="px-3 py-1.5 rounded-xl bg-white/[0.06] text-xs text-[#CBD5E1] cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-white/[0.06] text-xs text-[#CBD5E1] cursor-pointer"
               >
-                Cancel
+                {t('settings:profileDna.deleteConfirm.cancelBtn')}
               </button>
             </div>
           </div>
@@ -1105,7 +1128,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
       {/* 5 Floating Glass Sub-Pills Navigation */}
       <nav
-        aria-label="Creator Personalization Blocks"
+        aria-label={t('settings:profileDna.subTabsAria')}
         className="flex justify-center"
       >
         <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl md:rounded-full bg-[#111215] border border-white/[0.09]">
@@ -1125,7 +1148,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
+                <span>{t(tab.labelKey)}</span>
               </button>
             );
           })}
@@ -1149,10 +1172,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                    Brand Identity &amp; Language
+                    {t('settings:profileDna.brandIdentity.title')}
                   </h2>
                   <p className="text-xs text-[#94A3B8]">
-                    Your brand voice, offer, Instagram handle, and Content Output Language.
+                    {t('settings:profileDna.brandIdentity.subtitle')}
                   </p>
                 </div>
               </div>
@@ -1170,7 +1193,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Brand / Profile Name
+                  {t('settings:profileDna.brandIdentity.brandNameLabel')}
                 </span>
                 <input
                   type="text"
@@ -1183,14 +1206,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, brandName: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Your Brand or Channel Name"
+                  placeholder={t('settings:profileDna.brandIdentity.brandNamePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Instagram Handle
+                  {t('settings:profileDna.brandIdentity.handleLabel')}
                 </span>
                 <input
                   type="text"
@@ -1198,14 +1221,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updateDraft((p) => ({ ...p, instagramHandle: e.target.value }))
                   }
-                  placeholder="e.g. @yourhandle"
+                  placeholder={t('settings:profileDna.brandIdentity.handlePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Target Audience
+                  {t('settings:profileDna.brandIdentity.targetAudienceLabel')}
                 </span>
                 <textarea
                   rows={2}
@@ -1217,14 +1240,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, targetAudience: e.target.value },
                     }))
                   }
-                  placeholder="e.g. People learning your topic or solving a shared problem"
+                  placeholder={t('settings:profileDna.brandIdentity.targetAudiencePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none resize-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Primary Niche
+                  {t('settings:profileDna.brandIdentity.primaryNicheLabel')}
                 </span>
                 <input
                   type="text"
@@ -1242,7 +1265,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       ),
                     }));
                   }}
-                  placeholder="e.g. Your Primary Topic or Niche"
+                  placeholder={t('settings:profileDna.brandIdentity.primaryNichePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
               </label>
@@ -1255,10 +1278,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                      On-Camera Persona
+                      {t('settings:profileDna.brandIdentity.personaTitle')}
                     </span>
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                      Optional
+                      {t('settings:profileDna.brandIdentity.optionalTag')}
                     </span>
                   </div>
                   {normalizeCreatorOnCameraPersona(draft.personalization.identityVoice.creatorPersona) !== 'any' && (
@@ -1279,13 +1302,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       }
                       className="min-h-[44px] sm:min-h-[28px] px-2.5 text-xs sm:text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
                     >
-                      Clear
+                      {t('settings:profileDna.brandIdentity.clearBtn')}
                     </button>
                   )}
                 </div>
                 <div
                   role="radiogroup"
-                  aria-label="On-Camera Persona"
+                  aria-label={t('settings:profileDna.brandIdentity.personaTitle')}
                   className="flex flex-wrap items-center gap-2"
                 >
                   {CREATOR_ON_CAMERA_PERSONA_OPTIONS.map((opt) => {
@@ -1318,13 +1341,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             : 'bg-[#0E131B] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.16]'
                         }`}
                       >
-                        {opt.label}
+                        {t(`settings:profileDna.brandIdentity.personas.${opt.id}`)}
                       </button>
                     );
                   })}
                 </div>
                 <p className="text-[11px] text-[#64748B] leading-relaxed">
-                  Optional — guides VideoRadar toward relatable on-camera creators (~65% tuned, ~35% broad discovery). Change or clear anytime.
+                  {t('settings:profileDna.brandIdentity.personaHint')}
                 </p>
               </div>
 
@@ -1377,14 +1400,15 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   }));
                 };
 
+                const fallbackPrimaryNiche = t('settings:profileDna.brandIdentity.primaryNicheFallback');
                 const weightedPreview = computeNicheQuotas(
-                  draft.niche || 'Primary Niche',
+                  draft.niche || fallbackPrimaryNiche,
                   draftSecondaryNiches,
                   'weighted',
                   30
                 );
                 const balancedPreview = computeNicheQuotas(
-                  draft.niche || 'Primary Niche',
+                  draft.niche || fallbackPrimaryNiche,
                   draftSecondaryNiches,
                   'balanced',
                   30
@@ -1397,34 +1421,42 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                        Secondary Niches (Up to 3)
+                        {t('settings:profileDna.brandIdentity.secondaryNichesTitle')}
                       </span>
                       <span
                         data-testid="creator-dna-niche-counter"
                         className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[10px] text-sky-300"
                       >
-                        1 Primary + {draftSecondaryNiches.length}/{MAX_SECONDARY_NICHES} Secondary
+                        {t('settings:profileDna.brandIdentity.nicheCounter', {
+                          count: draftSecondaryNiches.length,
+                          max: MAX_SECONDARY_NICHES,
+                        })}
                       </span>
                     </div>
 
                     {draftSecondaryNiches.length > 0 && (
                       <div className="flex flex-wrap gap-1.5" data-testid="creator-dna-secondary-niche-list">
-                        {draftSecondaryNiches.map((sec) => (
-                          <span
-                            key={sec}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs text-[#F8FAFC]"
-                          >
-                            <span>{sec}</span>
-                            <button
-                              type="button"
-                              aria-label={`Remove secondary niche ${sec}`}
-                              onClick={() => handleRemoveSecondaryNiche(sec)}
-                              className="text-[#64748B] hover:text-red-300 cursor-pointer transition-colors"
+                        {draftSecondaryNiches.map((sec) => {
+                          const displaySec = getLocalizedNicheLabel(sec, t);
+                          return (
+                            <span
+                              key={sec}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs text-[#F8FAFC]"
                             >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
+                              <span>{displaySec}</span>
+                              <button
+                                type="button"
+                                aria-label={t('settings:profileDna.brandIdentity.removeSecondaryNicheAria', {
+                                  niche: displaySec,
+                                })}
+                                onClick={() => handleRemoveSecondaryNiche(sec)}
+                                className="text-[#64748B] hover:text-red-300 cursor-pointer transition-colors"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -1443,8 +1475,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         }}
                         placeholder={
                           draftSecondaryNiches.length >= MAX_SECONDARY_NICHES
-                            ? 'Maximum 3 secondary niches reached for this profile'
-                            : 'Add a secondary content pillar (e.g. Behind the Scenes, Myths & Fixes)...'
+                            ? t('settings:profileDna.brandIdentity.secondaryMaxPlaceholder')
+                            : t('settings:profileDna.brandIdentity.secondaryAddPlaceholder')
                         }
                         className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none disabled:opacity-50"
                       />
@@ -1456,13 +1488,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs font-medium text-[#F8FAFC] hover:border-sky-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Add</span>
+                        <span>{t('settings:profileDna.brandIdentity.addBtn')}</span>
                       </button>
                     </div>
 
                     {isDuplicateCandidate && (
                       <p className="text-[11px] text-sky-300">
-                        That niche is already active on this profile.
+                        {t('settings:profileDna.brandIdentity.duplicateNicheNote')}
                       </p>
                     )}
 
@@ -1470,8 +1502,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       data-testid="creator-dna-multi-profile-helper"
                       className="text-[11px] text-[#64748B] leading-relaxed"
                     >
-                      Add up to 3 secondary niches for this profile. Need a separate channel or
-                      brand? Create another profile to get a fresh 1 primary + 3 secondary niches.
+                      {t('settings:profileDna.brandIdentity.multiProfileHelper')}
                     </p>
 
                     {draftSecondaryNiches.length >= 1 && (
@@ -1481,10 +1512,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                            30-Video Learning Split
+                            {t('settings:profileDna.brandIdentity.learningSplitTitle')}
                           </span>
                           <span className="text-[10px] font-mono text-[#64748B]">
-                            {weightedPreview.length} active pillars
+                            {t('settings:profileDna.brandIdentity.activePillarsCount', {
+                              count: weightedPreview.length,
+                            })}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -1500,9 +1533,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 : 'bg-[#0B0F17] border-white/[0.08] text-[#94A3B8] hover:border-white/20'
                             }`}
                           >
-                            <div className="text-xs font-semibold">Weighted (Primary-First)</div>
+                            <div className="text-xs font-semibold">
+                              {t('settings:profileDna.brandIdentity.weightedLabel')}
+                            </div>
                             <div className="text-[11px] font-mono text-sky-300/90 mt-0.5">
-                              {weightedPreview.map((q) => q.quota).join(' / ')} videos
+                              {t('settings:profileDna.brandIdentity.videosSplit', {
+                                split: weightedPreview.map((q) => q.quota).join(' / '),
+                              })}
                             </div>
                           </button>
 
@@ -1518,9 +1555,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 : 'bg-[#0B0F17] border-white/[0.08] text-[#94A3B8] hover:border-white/20'
                             }`}
                           >
-                            <div className="text-xs font-semibold">Balanced (Equal Split)</div>
+                            <div className="text-xs font-semibold">
+                              {t('settings:profileDna.brandIdentity.balancedLabel')}
+                            </div>
                             <div className="text-[11px] font-mono text-cyan-300/90 mt-0.5">
-                              {balancedPreview.map((q) => q.quota).join(' / ')} videos
+                              {t('settings:profileDna.brandIdentity.videosSplit', {
+                                split: balancedPreview.map((q) => q.quota).join(' / '),
+                              })}
                             </div>
                           </button>
                         </div>
@@ -1532,7 +1573,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Positioning
+                  {t('settings:profileDna.brandIdentity.positioningLabel')}
                 </span>
                 <textarea
                   rows={2}
@@ -1544,14 +1585,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, positioning: e.target.value },
                     }))
                   }
-                  placeholder="What makes your perspective unmistakable in 1–2 sentences?"
+                  placeholder={t('settings:profileDna.brandIdentity.positioningPlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none resize-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Visual / Creative Vibe
+                  {t('settings:profileDna.brandIdentity.visualVibeLabel')}
                 </span>
                 <textarea
                   rows={2}
@@ -1563,14 +1604,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, visualVibe: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Bright natural daylight, clean tabletop frames, warm tones"
+                  placeholder={t('settings:profileDna.brandIdentity.visualVibePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none resize-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Core Offers / Products
+                  {t('settings:profileDna.brandIdentity.coreOffersLabel')}
                 </span>
                 <textarea
                   rows={2}
@@ -1582,14 +1623,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, coreOffers: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Newsletter, Digital Guide, Coaching, or Product"
+                  placeholder={t('settings:profileDna.brandIdentity.coreOffersPlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none resize-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Tone of Voice
+                  {t('settings:profileDna.brandIdentity.toneOfVoiceLabel')}
                 </span>
                 <textarea
                   rows={2}
@@ -1601,14 +1642,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, toneOfVoice: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Direct, calm authority, zero-fluff, tactile specificity"
+                  placeholder={t('settings:profileDna.brandIdentity.toneOfVoicePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none resize-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Personal AI Helper Name
+                  {t('settings:profileDna.brandIdentity.helperNameLabel')}
                 </span>
                 <input
                   type="text"
@@ -1618,19 +1659,19 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updateDraft((p) => ({ ...p, personalHelperName: e.target.value }))
                   }
-                  placeholder="e.g. Poppy, Max, Tom, AI Helper"
+                  placeholder={t('settings:profileDna.brandIdentity.helperNamePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
               </label>
 
               {/* Content Output Language (Strictly separate from Workspace UI Language) */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-300">
-                    Content Output Language
+                    {t('settings:profileDna.brandIdentity.contentOutputLanguageLabel')}
                   </span>
                   <span className="text-[10px] text-[#64748B]">
-                    AI scripts, hooks &amp; captions only
+                    {t('settings:profileDna.brandIdentity.contentOutputLanguageHint')}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -1650,7 +1691,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                       }`}
                     >
-                      {lang}
+                      {getLocalizedContentLanguageLabel(lang, t)}
                     </button>
                   ))}
                 </div>
@@ -1666,7 +1707,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         });
                       }
                     }}
-                    placeholder="Or type custom output language (e.g. Dutch)..."
+                    placeholder={t('settings:profileDna.brandIdentity.customOutputLanguagePlaceholder')}
                     className="w-full rounded-xl border border-white/[0.08] bg-[#07090D] px-3 py-1.5 text-base md:text-xs text-[#E2E8F0] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
                 </div>
@@ -1699,10 +1740,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     </div>
                     <div className="min-w-0">
                       <h2 className="text-sm font-semibold text-[#f7f8f8]">
-                        Creator Stage &amp; Coaching Style
+                        {t('settings:profileDna.stageCoaching.title')}
                       </h2>
                       <p className="text-xs text-[#8a8f98]">
-                        Calibrates AI strategy depth, time-budget realism, and coaching verbosity from Novice lessons to Mastered shorthand.
+                        {t('settings:profileDna.stageCoaching.subtitle')}
                       </p>
                     </div>
                   </div>
@@ -1712,8 +1753,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       className="inline-flex items-center px-2.5 py-1 rounded-full border border-sky-400/30 bg-sky-500/10 text-[11px] font-medium text-sky-300 whitespace-nowrap"
                     >
                       {activeVerbosityOverride === 'auto'
-                        ? `Auto · ${getVerbosityDisplayLabel(resolvedVerbosity.mode)}`
-                        : getVerbosityDisplayLabel(resolvedVerbosity.mode)}
+                        ? t('settings:mastery.verbosity.autoPrefix', {
+                            label: getVerbosityDisplayLabel(resolvedVerbosity.mode, t),
+                          })
+                        : getVerbosityDisplayLabel(resolvedVerbosity.mode, t)}
                     </span>
                     {isDirty && (
                       <button
@@ -1723,7 +1766,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         onClick={() => void handleSaveAll()}
                         className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[34px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
                       >
-                        {isSaving ? 'Saving...' : 'Save Changes'}
+                        {isSaving
+                          ? t('settings:profileDna.stageCoaching.savingBtn')
+                          : t('settings:profileDna.stageCoaching.saveChangesBtn')}
                       </button>
                     )}
                   </div>
@@ -1732,10 +1777,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 {/* 5 Creator Archetypes */}
                 <div className="space-y-2">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Creator Archetype
+                    {t('settings:profileDna.stageCoaching.archetypeLabel')}
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {CREATOR_ARCHETYPE_OPTIONS.map((opt) => {
+                    {getLocalizedCreatorArchetypeOptions(t).map((opt) => {
                       const isSelected = activeArchetype === opt.id;
                       return (
                         <button
@@ -1781,7 +1826,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-3 border-t border-white/[0.08]">
                   <div className="space-y-2">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                      Daily Time Window
+                      {t('settings:profileDna.stageCoaching.dailyTimeWindowLabel')}
                     </span>
                     <div className="grid grid-cols-4 gap-1.5">
                       {DAILY_TIME_WINDOW_OPTIONS.map((mins) => {
@@ -1803,7 +1848,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 : 'bg-[#191a1f] border-white/[0.09] text-[#d0d6e0] hover:border-white/[0.18]'
                             }`}
                           >
-                            {mins}m
+                            {t('settings:profileDna.stageCoaching.minutesShort', { mins })}
                           </button>
                         );
                       })}
@@ -1812,10 +1857,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
                   <div className="space-y-2">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                      Weekly Shoot Style
+                      {t('settings:profileDna.stageCoaching.weeklyShootStyleLabel')}
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {WEEKLY_SHOOT_STYLE_OPTIONS.map((opt) => {
+                      {getLocalizedWeeklyShootStyleOptions(t).map((opt) => {
                         const isSelected = activeShootStyle === opt.id;
                         return (
                           <button
@@ -1843,15 +1888,15 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
                   <div className="space-y-2">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                      Coaching Verbosity
+                      {t('settings:profileDna.stageCoaching.coachingVerbosityLabel')}
                     </span>
                     <div className="grid grid-cols-4 gap-1.5">
                       {(
                         [
-                          { id: 'auto' as VerbosityOverrideMode, label: 'Auto' },
-                          { id: 'novice_full' as VerbosityOverrideMode, label: 'Full' },
-                          { id: 'developing_fading' as VerbosityOverrideMode, label: 'Fading' },
-                          { id: 'mastered_shorthand' as VerbosityOverrideMode, label: 'Short' },
+                          { id: 'auto' as VerbosityOverrideMode, label: t('settings:mastery.verbosity.short.auto') },
+                          { id: 'novice_full' as VerbosityOverrideMode, label: t('settings:mastery.verbosity.short.novice_full') },
+                          { id: 'developing_fading' as VerbosityOverrideMode, label: t('settings:mastery.verbosity.short.developing_fading') },
+                          { id: 'mastered_shorthand' as VerbosityOverrideMode, label: t('settings:mastery.verbosity.short.mastered_shorthand') },
                         ] as const
                       ).map((opt) => {
                         const isSelected = activeVerbosityOverride === opt.id;
@@ -1884,10 +1929,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <div className="pt-3 border-t border-white/[0.08] space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                      6-Competency Mastery (Auto-Updated by Pre-Flight Audits)
+                      {t('settings:profileDna.stageCoaching.masteryHeading')}
                     </span>
                     <span className="text-[11px] font-mono text-[#d0d6e0] tabular-nums">
-                      Avg {resolvedVerbosity.avgScore}/100
+                      {t('settings:profileDna.stageCoaching.avgScore', {
+                        score: resolvedVerbosity.avgScore,
+                      })}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -1906,7 +1953,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         >
                           <div className="flex items-center justify-between gap-1 text-[11px]">
                             <span className="text-[#8a8f98] truncate">
-                              {SKILL_COMPETENCY_LABELS[key]}
+                              {getLocalizedSkillCompetencyLabel(key, t)}
                             </span>
                             <span className="font-mono text-[#f7f8f8] tabular-nums">{score}</span>
                           </div>
@@ -1931,10 +1978,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <section className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-semibold text-[#F8FAFC]">
-                  Taboo Words / Never-Say List
+                  {t('settings:profileDna.tabooWords.title')}
                 </h3>
                 <p className="text-xs text-[#94A3B8] mt-0.5">
-                  Stripped &amp; banned across AI Scripts, Hook Bank, Repurpose &amp; DM Auto-Pilot.
+                  {t('settings:profileDna.tabooWords.subtitle')}
                 </p>
               </div>
 
@@ -1950,7 +1997,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       handleAddTabooWord();
                     }
                   }}
-                  placeholder="Add word or phrase to never say..."
+                  placeholder={t('settings:profileDna.tabooWords.inputPlaceholder')}
                   className="flex-1 min-w-0 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
                 />
                 <button
@@ -1959,14 +2006,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onClick={() => handleAddTabooWord()}
                   className="px-3.5 py-2 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-xs font-semibold text-sky-300 hover:bg-sky-500/30 cursor-pointer"
                 >
-                  Add
+                  {t('settings:profileDna.tabooWords.addBtn')}
                 </button>
               </div>
 
               <div className="flex flex-wrap gap-1.5 min-h-[32px]">
                 {idVoice.tabooWords.length === 0 ? (
                   <span className="text-xs text-[#64748B] italic">
-                    No taboo words added yet — add clichés below or type your own.
+                    {t('settings:profileDna.tabooWords.emptyState')}
                   </span>
                 ) : (
                   idVoice.tabooWords.map((word) => (
@@ -1979,7 +2026,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         type="button"
                         onClick={() => handleRemoveTabooWord(word)}
                         className="hover:text-white cursor-pointer"
-                        aria-label={`Remove ${word}`}
+                        aria-label={t('settings:profileDna.tabooWords.removeAria', { word })}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -1990,7 +2037,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
               <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                  Quick cliché bans
+                  {t('settings:profileDna.tabooWords.quickBansLabel')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_TABOO_SUGGESTIONS.filter(
@@ -2013,9 +2060,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Saved CTAs Library */}
             <section className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 space-y-4">
               <div>
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">Saved CTAs Library</h3>
+                <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                  {t('settings:profileDna.savedCtas.title')}
+                </h3>
                 <p className="text-xs text-[#94A3B8] mt-0.5">
-                  1-click insert into captions, Repurpose pinned comments, and carousel end cards.
+                  {t('settings:profileDna.savedCtas.subtitle')}
                 </p>
               </div>
 
@@ -2025,17 +2074,17 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     type="text"
                     value={ctaLabelInput}
                     onChange={(e) => setCtaLabelInput(e.target.value)}
-                    placeholder="Short label (e.g. LUT Guide DM)"
+                    placeholder={t('settings:profileDna.savedCtas.labelPlaceholder')}
                     className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-2 sm:py-1.5 text-base sm:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
                   <ObsidianSelect
-                    ariaLabel="Saved CTA type"
+                    ariaLabel={t('settings:profileDna.savedCtas.typeAria')}
                     size="sm"
                     value={ctaTypeInput}
                     onChange={(nextVal) => setCtaTypeInput(nextVal as SavedCtaType)}
-                    options={Object.entries(CTA_TYPE_LABELS).map(([k, lbl]) => ({
+                    options={Object.entries(CTA_TYPE_LABEL_KEYS).map(([k, key]) => ({
                       value: k,
-                      label: lbl,
+                      label: t(key),
                     }))}
                   />
                 </div>
@@ -2045,7 +2094,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     data-testid="saved-cta-text-input"
                     value={ctaTextInput}
                     onChange={(e) => setCtaTextInput(e.target.value)}
-                    placeholder='Exact CTA line (e.g. Comment "LIGHT" and I will DM you the setup map)'
+                    placeholder={t('settings:profileDna.savedCtas.textPlaceholder')}
                     className="flex-1 rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-2 sm:py-1.5 text-base sm:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
                   <button
@@ -2054,7 +2103,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     onClick={handleSaveCtaItem}
                     className="px-3.5 py-1.5 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold hover:bg-cyan-300 cursor-pointer"
                   >
-                    {editingCtaId ? 'Update' : 'Add CTA'}
+                    {editingCtaId
+                      ? t('settings:profileDna.savedCtas.updateBtn')
+                      : t('settings:profileDna.savedCtas.addCtaBtn')}
                   </button>
                 </div>
               </div>
@@ -2062,7 +2113,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1">
                 {idVoice.savedCtas.length === 0 ? (
                   <p className="text-xs text-[#64748B] italic py-2">
-                    No saved CTAs yet — add your DM trigger, newsletter link, or follow CTA above.
+                    {t('settings:profileDna.savedCtas.emptyState')}
                   </p>
                 ) : (
                   idVoice.savedCtas.map((cta) => (
@@ -2071,16 +2122,16 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       className="rounded-2xl bg-[#07090D]/90 border border-white/[0.07] p-3 flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-semibold text-[#F8FAFC]">
                             {cta.label}
                           </span>
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-[#94A3B8]">
-                            {CTA_TYPE_LABELS[cta.type]}
+                            {t(CTA_TYPE_LABEL_KEYS[cta.type])}
                           </span>
                           {cta.isDefault && (
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">
-                              Default
+                              {t('settings:profileDna.savedCtas.defaultBadge')}
                             </span>
                           )}
                         </div>
@@ -2090,7 +2141,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSetDefaultCta(cta.id)}
-                          title="Set as default CTA"
+                          title={t('settings:profileDna.savedCtas.setDefaultTooltip')}
+                          aria-label={t('settings:profileDna.savedCtas.setDefaultTooltip')}
                           className={`p-1.5 rounded-xl cursor-pointer transition-colors ${
                             cta.isDefault
                               ? 'text-sky-400 bg-sky-500/15'
@@ -2107,7 +2159,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             setCtaTextInput(cta.text);
                             setCtaTypeInput(cta.type);
                           }}
-                          title="Edit CTA"
+                          title={t('settings:profileDna.savedCtas.editTooltip')}
+                          aria-label={t('settings:profileDna.savedCtas.editTooltip')}
                           className="p-1.5 rounded-xl text-[#64748B] hover:text-white bg-white/[0.03] cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -2115,7 +2168,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteCta(cta.id)}
-                          title="Delete CTA"
+                          title={t('settings:profileDna.savedCtas.deleteTooltip')}
+                          aria-label={t('settings:profileDna.savedCtas.deleteTooltip')}
                           className="p-1.5 rounded-xl text-[#64748B] hover:text-red-300 bg-white/[0.03] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -2133,7 +2187,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
-                  ACTIVE NICHE &amp; VIDEORADAR CALIBRATION
+                  {t('settings:profileDna.radarCalibration.eyebrow')}
                 </div>
                 <h3 className="text-base font-semibold text-[#F8FAFC] mt-0.5">
                   {activeNicheDisplay}
@@ -2153,7 +2207,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     ) : (
                       <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
                     )}
-                    <span>Refresh Feed Interests</span>
+                    <span>{t('settings:profileDna.radarCalibration.refreshInterestsBtn')}</span>
                   </button>
                 )}
                 {onRerunBrandAutoDetect && (
@@ -2164,7 +2218,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/12 border border-sky-400/35 hover:border-sky-400 text-xs font-medium text-sky-200 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                    <span>Auto-Detect Brand</span>
+                    <span>{t('settings:profileDna.radarCalibration.autoDetectBrandBtn')}</span>
                   </button>
                 )}
                 <button
@@ -2173,7 +2227,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-sky-400/40 text-xs font-medium text-[#CBD5E1] cursor-pointer"
                 >
                   <Compass className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Recalibrate</span>
+                  <span>{t('settings:profileDna.radarCalibration.recalibrateBtn')}</span>
                 </button>
               </div>
             </div>
@@ -2185,7 +2239,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     key={tag}
                     className="px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] font-mono text-[11px] text-[#CBD5E1]"
                   >
-                    #{tag}
+                    #{getLocalizedNicheLabel(tag, t)}
                   </span>
                 ))}
               </div>
@@ -2220,15 +2274,18 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     <Brain className="w-4 h-4 text-[#8b5cf6] shrink-0" />
                     <div>
                       <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                        Learned Dislikes &amp; Preferences
+                        {t('settings:profileDna.learnedPreferences.title')}
                       </h2>
                       <p className="text-xs text-[#94A3B8] mt-0.5">
-                        Confirmed in Ask AI or Strategy Board — avoided automatically across your studio unless you override it.
+                        {t('settings:profileDna.learnedPreferences.subtitle')}
                       </p>
                     </div>
                   </div>
                   <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
-                    {totalDislikes} {totalDislikes === 1 ? 'dislike' : 'dislikes'} · {idVoice.tabooWords.length} taboo
+                    {t('settings:profileDna.learnedPreferences.countsSummary', {
+                      dislikes: totalDislikes,
+                      taboo: idVoice.tabooWords.length,
+                    })}
                   </span>
                 </div>
 
@@ -2239,10 +2296,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="rounded-2xl bg-[#07090D] border border-white/[0.06] p-3.5 space-y-2.5"
                   >
                     <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                      Disliked Formats
+                      {t('settings:profileDna.learnedPreferences.dislikedFormatsTitle')}
                     </div>
                     {learnedFormats.length === 0 ? (
-                      <p className="text-xs text-[#64748B] italic">None learned yet</p>
+                      <p className="text-xs text-[#64748B] italic">
+                        {t('settings:profileDna.learnedPreferences.noneLearnedYet')}
+                      </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {learnedFormats.map((fmt) => {
@@ -2260,7 +2319,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 disabled={isBusy}
                                 onClick={() => void handleRemoveLearnedPreference('disliked_format', fmt)}
                                 className="hover:text-white cursor-pointer disabled:opacity-40"
-                                aria-label={`Remove disliked format ${label}`}
+                                aria-label={t('settings:profileDna.learnedPreferences.removeFormatAria', { label })}
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -2277,10 +2336,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="rounded-2xl bg-[#07090D] border border-white/[0.06] p-3.5 space-y-2.5"
                   >
                     <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                      Disliked Visual Styles
+                      {t('settings:profileDna.learnedPreferences.dislikedStylesTitle')}
                     </div>
                     {learnedStyles.length === 0 ? (
-                      <p className="text-xs text-[#64748B] italic">None learned yet</p>
+                      <p className="text-xs text-[#64748B] italic">
+                        {t('settings:profileDna.learnedPreferences.noneLearnedYet')}
+                      </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {learnedStyles.map((st) => {
@@ -2298,7 +2359,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 disabled={isBusy}
                                 onClick={() => void handleRemoveLearnedPreference('disliked_style', st)}
                                 className="hover:text-white cursor-pointer disabled:opacity-40"
-                                aria-label={`Remove disliked style ${label}`}
+                                aria-label={t('settings:profileDna.learnedPreferences.removeStyleAria', { label })}
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -2315,10 +2376,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="rounded-2xl bg-[#07090D] border border-white/[0.06] p-3.5 space-y-2.5"
                   >
                     <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                      Disliked Archetypes
+                      {t('settings:profileDna.learnedPreferences.dislikedArchetypesTitle')}
                     </div>
                     {learnedArchetypes.length === 0 ? (
-                      <p className="text-xs text-[#64748B] italic">None learned yet</p>
+                      <p className="text-xs text-[#64748B] italic">
+                        {t('settings:profileDna.learnedPreferences.noneLearnedYet')}
+                      </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {learnedArchetypes.map((arch) => {
@@ -2338,7 +2401,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                   void handleRemoveLearnedPreference('disliked_archetype', arch)
                                 }
                                 className="hover:text-white cursor-pointer disabled:opacity-40"
-                                aria-label={`Remove disliked archetype ${label}`}
+                                aria-label={t('settings:profileDna.learnedPreferences.removeArchetypeAria', { label })}
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -2351,7 +2414,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 </div>
 
                 <p className="text-[11px] text-[#64748B]">
-                  Chat-confirmed Taboo Words appear in the Never-Say List above; recurring creative rules appear in Voice DNA &amp; Creator Memory below.
+                  {t('settings:profileDna.learnedPreferences.footerNote')}
                 </p>
               </section>
             );
@@ -2362,7 +2425,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-white/[0.06]">
               <Mic className="w-4 h-4 text-sky-400" />
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                Voice DNA &amp; Creator Memory
+                {t('settings:profileDna.voiceDnaSectionTitle')}
               </h2>
             </div>
             <VoiceDnaSettingsTab
@@ -2390,10 +2453,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                Gear, Speaking Pace &amp; Format Defaults
+                {t('settings:profileDna.gearFormat.title')}
               </h2>
               <p className="text-xs text-[#94A3B8]">
-                Powers Script Studio shot cues, live read-time WPM pacing, Edit Prompt NLE templates, and Sounds format preferences.
+                {t('settings:profileDna.gearFormat.subtitle')}
               </p>
             </div>
           </div>
@@ -2401,39 +2464,39 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1.5">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Camera Body
+                {t('settings:profileDna.gearFormat.cameraBodyLabel')}
               </span>
               <input
                 type="text"
                 value={gear.cameraBody}
                 onChange={(e) => updatePersonalization('gearFormat', { cameraBody: e.target.value })}
-                placeholder="e.g. Phone, webcam, or camera"
+                placeholder={t('settings:profileDna.gearFormat.cameraBodyPlaceholder')}
                 className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1.5">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Primary Lens
+                {t('settings:profileDna.gearFormat.primaryLensLabel')}
               </span>
               <input
                 type="text"
                 value={gear.primaryLens}
                 onChange={(e) => updatePersonalization('gearFormat', { primaryLens: e.target.value })}
-                placeholder="e.g. Built-in lens or focal length"
+                placeholder={t('settings:profileDna.gearFormat.primaryLensPlaceholder')}
                 className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1.5">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Microphone
+                {t('settings:profileDna.gearFormat.microphoneLabel')}
               </span>
               <input
                 type="text"
                 value={gear.microphone}
                 onChange={(e) => updatePersonalization('gearFormat', { microphone: e.target.value })}
-                placeholder="e.g. Built-in mic, USB mic, or clip-on mic"
+                placeholder={t('settings:profileDna.gearFormat.microphonePlaceholder')}
                 className="w-full rounded-2xl border border-white/[0.08] bg-[#191a1f] px-3.5 py-2.5 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
               />
             </label>
@@ -2442,7 +2505,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           {/* Lighting Style Presets + Custom */}
           <div className="space-y-2">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-              Lighting Style
+              {t('settings:profileDna.gearFormat.lightingStyleLabel')}
             </span>
             <div className="flex flex-wrap gap-2">
               {LIGHTING_STYLE_PRESETS.map((preset) => (
@@ -2456,7 +2519,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                   }`}
                 >
-                  {preset}
+                  {t(`settings:profileDna.gearFormat.lightingPresets.${preset}`, { defaultValue: preset })}
                 </button>
               ))}
             </div>
@@ -2469,7 +2532,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   updatePersonalization('gearFormat', { lightingStyle: e.target.value });
                 }
               }}
-              placeholder="Or describe your custom lighting setup..."
+              placeholder={t('settings:profileDna.gearFormat.customLightingPlaceholder')}
               className="w-full sm:max-w-md rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-sky-400/60 focus:outline-none"
             />
           </div>
@@ -2478,7 +2541,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Editing Software */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Editing Software (NLE)
+                {t('settings:profileDna.gearFormat.editingSoftwareLabel')}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {EDITING_SOFTWARE_OPTIONS.map((nle) => (
@@ -2493,7 +2556,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
-                    {nle === 'Other' ? 'Other / Mobile App' : nle}
+                    {nle === 'Other' ? t('settings:profileDna.gearFormat.otherMobileApp') : nle}
                   </button>
                 ))}
               </div>
@@ -2502,7 +2565,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Default Audio Export Format */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Preferred Audio Download
+                {t('settings:profileDna.gearFormat.audioDownloadLabel')}
               </span>
               <div className="flex items-center gap-2">
                 {(['m4a', 'wav'] as const).map((fmt) => (
@@ -2519,7 +2582,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
-                    .{fmt.toUpperCase()} {fmt === 'm4a' ? '(Standard)' : '(Uncompressed)'}
+                    {fmt === 'm4a'
+                      ? t('settings:profileDna.gearFormat.audioStandard')
+                      : t('settings:profileDna.gearFormat.audioUncompressed')}
                   </button>
                 ))}
               </div>
@@ -2528,13 +2593,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Speaking Pace WPM */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Speaking Pace (Read-Time)
+                {t('settings:profileDna.gearFormat.speakingPaceLabel')}
               </span>
               <div className="grid grid-cols-3 gap-1.5">
                 {([
-                  { wpm: 125 as SpeakingPaceWpm, label: 'Calm 125' },
-                  { wpm: 150 as SpeakingPaceWpm, label: 'Normal 150' },
-                  { wpm: 175 as SpeakingPaceWpm, label: 'Fast 175' },
+                  { wpm: 125 as SpeakingPaceWpm, label: t('settings:profileDna.gearFormat.paceCalm') },
+                  { wpm: 150 as SpeakingPaceWpm, label: t('settings:profileDna.gearFormat.paceNormal') },
+                  { wpm: 175 as SpeakingPaceWpm, label: t('settings:profileDna.gearFormat.paceFast') },
                 ]).map((opt) => (
                   <button
                     key={opt.wpm}
@@ -2560,7 +2625,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Primary Video Format */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Primary Video Format (New Scripts &amp; Hook Adapt)
+                {t('settings:profileDna.gearFormat.primaryFormatLabel')}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {GEAR_PRIMARY_FORMAT_OPTIONS.map((fmt) => (
@@ -2577,8 +2642,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         : 'bg-[#07090D] border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2]'
                     }`}
                   >
-                    <div className="text-xs font-semibold">{fmt.label}</div>
-                    <div className="text-[11px] text-[#94A3B8] mt-0.5">{fmt.hint}</div>
+                    <div className="text-xs font-semibold">
+                      {t(`settings:profileDna.gearFormat.formats.${fmt.id}.label`)}
+                    </div>
+                    <div className="text-[11px] text-[#94A3B8] mt-0.5">
+                      {t(`settings:profileDna.gearFormat.formats.${fmt.id}.hint`)}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -2587,7 +2656,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Default Script Runtime */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Default Script Target Length
+                {t('settings:profileDna.gearFormat.defaultRuntimeLabel')}
               </span>
               <div className="grid grid-cols-5 gap-2">
                 {([20, 30, 45, 60, 90] as DefaultRuntimeSec[]).map((sec) => (
@@ -2604,12 +2673,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
-                    {sec}s
+                    {t('settings:profileDna.gearFormat.secondsShort', { sec })}
                   </button>
                 ))}
               </div>
               <p className="text-[11px] text-[#64748B] pt-1">
-                Applies automatically to new scripts, Hook Bank adaptations, and AI drafts without altering existing saved scripts.
+                {t('settings:profileDna.gearFormat.runtimeNote')}
               </p>
             </div>
           </div>
@@ -2631,10 +2700,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                  Carousel &amp; Storyboard Visual Kit
+                  {t('settings:profileDna.visualKit.title')}
                 </h2>
                 <p className="text-xs text-[#94A3B8]">
-                  Automatically seeds new decks in Carousels without modifying existing saved decks.
+                  {t('settings:profileDna.visualKit.subtitle')}
                 </p>
               </div>
             </div>
@@ -2643,7 +2712,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Primary Accent Hex
+                  {t('settings:profileDna.visualKit.primaryAccentLabel')}
                 </span>
                 <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3 py-2">
                   <input
@@ -2669,7 +2738,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
               <label className="space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Secondary Accent Hex
+                  {t('settings:profileDna.visualKit.secondaryAccentLabel')}
                 </span>
                 <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3 py-2">
                   <input
@@ -2697,10 +2766,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Font Pairing */}
             <div className="block space-y-1.5">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Carousel Typography Pairing
+                {t('settings:profileDna.visualKit.typographyLabel')}
               </span>
               <ObsidianSelect
-                ariaLabel="Carousel Typography Pairing"
+                ariaLabel={t('settings:profileDna.visualKit.typographyLabel')}
                 data-testid="visual-kit-font-select"
                 value={visualKit.fontPairingId}
                 onChange={(nextVal) =>
@@ -2710,7 +2779,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   CAROUSEL_FONT_COMBINATIONS.filter((c) => c.category === cat).map((combo) => ({
                     value: combo.id,
                     label: `${combo.name} — ${combo.headlineFont} + ${combo.bodyFont} (${combo.vibeTag})`,
-                    group: cat.toUpperCase(),
+                    group: t(`settings:profileDna.visualKit.fontGroups.${cat}`),
                   }))
                 )}
               />
@@ -2720,7 +2789,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Aspect Ratio
+                  {t('settings:profileDna.visualKit.aspectRatioLabel')}
                 </span>
                 <div className="flex gap-1.5">
                   {(['4:5', '3:4', '16:9'] as VisualKitAspectRatio[]).map((ratio) => (
@@ -2744,7 +2813,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
               <div className="space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Default Slides
+                  {t('settings:profileDna.visualKit.defaultSlidesLabel')}
                 </span>
                 <div className="flex gap-1.5">
                   {([5, 7, 10] as VisualKitSlideCount[]).map((count) => (
@@ -2768,7 +2837,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
               <div className="space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Scrim Darkness
+                  {t('settings:profileDna.visualKit.scrimDarknessLabel')}
                 </span>
                 <div className="flex gap-1.5">
                   {(['subtle', 'balanced', 'deep'] as ScrimIntensity[]).map((scrim) => (
@@ -2778,13 +2847,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       onClick={() =>
                         updatePersonalization('visualKit', { scrimIntensity: scrim })
                       }
-                      className={`flex-1 py-2 rounded-xl text-[11px] capitalize font-medium cursor-pointer ${
+                      className={`flex-1 py-2 rounded-xl text-[11px] font-medium cursor-pointer ${
                         visualKit.scrimIntensity === scrim
                           ? 'bg-sky-500 text-[#090B0E] font-semibold'
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
                       }`}
                     >
-                      {scrim}
+                      {t(`settings:profileDna.visualKit.scrimLevels.${scrim}`)}
                     </button>
                   ))}
                 </div>
@@ -2795,7 +2864,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="pt-2 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <label className="flex-1 space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Watermark Handle
+                  {t('settings:profileDna.visualKit.watermarkHandleLabel')}
                 </span>
                 <input
                   type="text"
@@ -2803,7 +2872,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updatePersonalization('visualKit', { watermarkHandle: e.target.value })
                   }
-                  placeholder="e.g. @yourhandle"
+                  placeholder={t('settings:profileDna.brandIdentity.handlePlaceholder')}
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-base md:text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                 />
               </label>
@@ -2824,7 +2893,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     visualKit.showWatermark ? 'bg-cyan-400' : 'bg-[#475569]'
                   }`}
                 />
-                <span>Show Watermark on New Decks</span>
+                <span>{t('settings:profileDna.visualKit.showWatermarkBtn')}</span>
               </button>
             </div>
           </section>
@@ -2854,10 +2923,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                Publishing Channels &amp; Weekly Rhythm
+                {t('settings:profileDna.channelsRhythm.title')}
               </h2>
               <p className="text-xs text-[#94A3B8]">
-                Shapes Repurpose platform pills, IG caption list defaults, schedule times, and your Personal AI Helper weekly progress.
+                {t('settings:profileDna.channelsRhythm.subtitle')}
               </p>
             </div>
           </div>
@@ -2866,7 +2935,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Active Publishing Channels (Min 1)
+                {t('settings:profileDna.channelsRhythm.activeChannelsLabel')}
               </span>
               {platformGuardNote && (
                 <span className="text-xs text-sky-300">{platformGuardNote}</span>
@@ -2898,13 +2967,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Default IG List Format */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Default IG Caption Format
+                {t('settings:profileDna.channelsRhythm.igCaptionFormatLabel')}
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {([
-                  { id: 'emoji' as IgListFormat, label: 'Emoji Beats' },
-                  { id: 'steps' as IgListFormat, label: 'Numbered Steps' },
-                  { id: 'minimal' as IgListFormat, label: 'Clean Minimal' },
+                  { id: 'emoji' as IgListFormat, label: t('settings:profileDna.channelsRhythm.igFormats.emoji') },
+                  { id: 'steps' as IgListFormat, label: t('settings:profileDna.channelsRhythm.igFormats.steps') },
+                  { id: 'minimal' as IgListFormat, label: t('settings:profileDna.channelsRhythm.igFormats.minimal') },
                 ]).map((opt) => (
                   <button
                     key={opt.id}
@@ -2927,13 +2996,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Hashtag Strategy */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Hashtag Strategy
+                {t('settings:profileDna.channelsRhythm.hashtagStrategyLabel')}
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {([
-                  { id: 'none' as HashtagStrategy, label: 'No Hashtags' },
-                  { id: 'niche_3_5' as HashtagStrategy, label: '3–5 Niche' },
-                  { id: 'full' as HashtagStrategy, label: 'Full Pack' },
+                  { id: 'none' as HashtagStrategy, label: t('settings:profileDna.channelsRhythm.hashtagStrategies.none') },
+                  { id: 'niche_3_5' as HashtagStrategy, label: t('settings:profileDna.channelsRhythm.hashtagStrategies.niche_3_5') },
+                  { id: 'full' as HashtagStrategy, label: t('settings:profileDna.channelsRhythm.hashtagStrategies.full') },
                 ]).map((opt) => (
                   <button
                     key={opt.id}
@@ -2958,7 +3027,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Weekly Goal Stepper */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Weekly Posting Goal
+                {t('settings:profileDna.channelsRhythm.weeklyGoalLabel')}
               </span>
               <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3 py-2">
                 <button
@@ -2973,7 +3042,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   −
                 </button>
                 <span className="flex-1 text-center font-mono text-sm font-semibold text-sky-300">
-                  {channels.weeklyPostingGoal} posts / wk
+                  {t('settings:profileDna.channelsRhythm.postsPerWeek', {
+                    count: channels.weeklyPostingGoal,
+                  })}
                 </span>
                 <button
                   type="button"
@@ -2992,7 +3063,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Default Posting Time */}
             <label className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Default Posting Time
+                {t('settings:profileDna.channelsRhythm.defaultPostingTimeLabel')}
               </span>
               <input
                 type="time"
@@ -3009,7 +3080,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             {/* Preferred Filming Days */}
             <div className="space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Preferred Filming Days
+                {t('settings:profileDna.channelsRhythm.preferredFilmingDaysLabel')}
               </span>
               <div className="grid grid-cols-7 gap-1.5">
                 {WEEKDAY_CODES.map((day) => {
@@ -3025,7 +3096,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                           : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:border-white/[0.18]'
                       }`}
                     >
-                      {day}
+                      {t(`settings:profileDna.channelsRhythm.weekdays.${day}`)}
                     </button>
                   );
                 })}
@@ -3037,15 +3108,29 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <div className="pt-2 border-t border-white/[0.06] space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                Content Funnel Mix (%)
+                {t('settings:profileDna.channelsRhythm.funnelMixLabel')}
               </span>
-              <span className="font-mono text-[#64748B]">Total: {mixTotal}%</span>
+              <span className="font-mono text-[#64748B]">
+                {t('settings:profileDna.channelsRhythm.funnelTotal', { total: mixTotal })}
+              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {([
-                { key: 'attract', label: 'Attract (Reach)', color: 'text-sky-300' },
-                { key: 'nurture', label: 'Nurture (Depth)', color: 'text-cyan-300' },
-                { key: 'positioning', label: 'Positioning (Offer)', color: 'text-emerald-300' },
+                {
+                  key: 'attract',
+                  label: t('settings:profileDna.channelsRhythm.funnelAttract'),
+                  color: 'text-sky-300',
+                },
+                {
+                  key: 'nurture',
+                  label: t('settings:profileDna.channelsRhythm.funnelNurture'),
+                  color: 'text-cyan-300',
+                },
+                {
+                  key: 'positioning',
+                  label: t('settings:profileDna.channelsRhythm.funnelPositioning'),
+                  color: 'text-emerald-300',
+                },
               ] as const).map((item) => (
                 <label
                   key={item.key}
@@ -3086,10 +3171,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                  AI Behavior, Workspace Mode &amp; Automations
+                  {t('settings:profileDna.aiWorkspace.title')}
                 </h2>
                 <p className="text-xs text-[#94A3B8]">
-                  Switch between the focused Discover-to-Shoot core loop and all Advanced Studios, and tune AI coaching defaults.
+                  {t('settings:profileDna.aiWorkspace.subtitle')}
                 </p>
               </div>
             </div>
@@ -3098,12 +3183,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-[#0B0E11] border border-white/[0.08] p-4">
                 <div className="space-y-1 min-w-0">
                   <div className="text-sm font-semibold text-[#F3F5F7]">
-                    Advanced Studios
+                    {t('settings:profileDna.aiWorkspace.advancedStudiosTitle')}
                   </div>
                   <p className="text-xs text-[#8D99A6]">
                     {advancedMode
-                      ? 'All 21 studios are visible in navigation and AI Agent tools (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).'
-                      : 'Core Loop active — navigation and AI Agent stay focused on Discover, Vault, Script Studio, On-Set Filming, and Pipeline. Toggle ON anytime without losing data.'}
+                      ? t('settings:profileDna.aiWorkspace.advancedStudiosOnDesc')
+                      : t('settings:profileDna.aiWorkspace.advancedStudiosOffDesc')}
                   </p>
                 </div>
                 <button
@@ -3115,7 +3200,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   className="inline-flex items-center gap-2.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] cursor-pointer shrink-0"
                 >
                   <span className="text-xs font-medium text-[#f7f8f8] whitespace-nowrap">
-                    {advancedMode ? 'Full Suite' : 'Core Loop'}
+                    {advancedMode
+                      ? t('settings:profileDna.aiWorkspace.fullSuite')
+                      : t('settings:profileDna.aiWorkspace.coreLoop')}
                   </span>
                   <span
                     aria-hidden="true"
@@ -3137,14 +3224,14 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               {/* DM Auto-Pilot Mode */}
               <div className="space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Default DM Auto-Pilot Output (When Sender Sends Plain Reel)
+                  {t('settings:profileDna.aiWorkspace.dmAutopilotLabel')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   {([
-                    { id: 'default' as DmAutopilotMode, label: 'Full Concept + Script' },
-                    { id: 'hook' as DmAutopilotMode, label: '3 Viral Hooks' },
-                    { id: 'lighting' as DmAutopilotMode, label: 'Lighting & Gear Plan' },
-                    { id: 'board' as DmAutopilotMode, label: 'AI Agent Board Card' },
+                    { id: 'default' as DmAutopilotMode, label: t('settings:profileDna.aiWorkspace.dmAutopilotModes.default') },
+                    { id: 'hook' as DmAutopilotMode, label: t('settings:profileDna.aiWorkspace.dmAutopilotModes.hook') },
+                    { id: 'lighting' as DmAutopilotMode, label: t('settings:profileDna.aiWorkspace.dmAutopilotModes.lighting') },
+                    { id: 'board' as DmAutopilotMode, label: t('settings:profileDna.aiWorkspace.dmAutopilotModes.board') },
                   ]).map((opt) => (
                     <button
                       key={opt.id}
@@ -3168,7 +3255,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               {/* DM Preferred Production Formats */}
               <div className="space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  DM Concept Preferred Formats
+                  {t('settings:profileDna.aiWorkspace.dmPreferredFormatsLabel')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   {GEAR_PRIMARY_FORMAT_OPTIONS.map((fmt) => {
@@ -3184,7 +3271,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
                         }`}
                       >
-                        {fmt.label}
+                        {t(`settings:profileDna.gearFormat.formats.${fmt.id}.label`)}
                       </button>
                     );
                   })}
@@ -3196,13 +3283,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               {/* Coaching Style */}
               <div className="space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  AI Coaching Style
+                  {t('settings:profileDna.aiWorkspace.coachingStyleLabel')}
                 </span>
                 <div className="grid grid-cols-3 gap-2">
                   {([
-                    { id: 'direct_director' as CoachingStyle, label: 'Direct Director' },
-                    { id: 'calm_strategist' as CoachingStyle, label: 'Calm Strategist' },
-                    { id: 'fast_executor' as CoachingStyle, label: 'Fast Executor' },
+                    { id: 'direct_director' as CoachingStyle, label: t('settings:profileDna.aiWorkspace.coachingStyles.direct_director') },
+                    { id: 'calm_strategist' as CoachingStyle, label: t('settings:profileDna.aiWorkspace.coachingStyles.calm_strategist') },
+                    { id: 'fast_executor' as CoachingStyle, label: t('settings:profileDna.aiWorkspace.coachingStyles.fast_executor') },
                   ]).map((opt) => (
                     <button
                       key={opt.id}
@@ -3225,10 +3312,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               {/* Desktop Default Start Page */}
               <div className="space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Desktop Default Start Page (When Opening App Root)
+                  {t('settings:profileDna.aiWorkspace.defaultStartPageLabel')}
                 </span>
                 <ObsidianSelect
-                  ariaLabel="Desktop Default Start Page"
+                  ariaLabel={t('settings:profileDna.aiWorkspace.defaultStartPageAria')}
                   data-testid="default-start-page-select"
                   value={aiWs.defaultStartPage}
                   onChange={(nextVal) =>
@@ -3237,12 +3324,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     })
                   }
                   options={[
-                    { value: 'discover', label: '01 Discover · VideoRadar' },
-                    { value: 'pulse', label: 'My Channel Pulse' },
-                    { value: 'studio', label: '03 Studio · AI Agent' },
-                    { value: 'script-studio', label: '03 Studio · Script Studio' },
-                    { value: 'brainstorm', label: 'Brainstorm Lab' },
-                    { value: 'pipeline', label: '04 Pipeline' },
+                    { value: 'discover', label: t('settings:profileDna.aiWorkspace.startPages.discover') },
+                    { value: 'pulse', label: t('settings:profileDna.aiWorkspace.startPages.pulse') },
+                    { value: 'studio', label: t('settings:profileDna.aiWorkspace.startPages.studio') },
+                    { value: 'script-studio', label: t('settings:profileDna.aiWorkspace.startPages.script-studio') },
+                    { value: 'brainstorm', label: t('settings:profileDna.aiWorkspace.startPages.brainstorm') },
+                    { value: 'pipeline', label: t('settings:profileDna.aiWorkspace.startPages.pipeline') },
                   ]}
                 />
               </div>
@@ -3252,10 +3339,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <div className="pt-3 border-t border-white/[0.06] grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               <div className="space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Viral Pattern Mode (30-Video Playbook &amp; Style Lock)
+                  {t('settings:profileDna.aiWorkspace.viralPatternModeLabel')}
                 </span>
                 <ObsidianSelect
-                  ariaLabel="Viral Pattern Mode"
+                  ariaLabel={t('settings:profileDna.aiWorkspace.viralPatternModeAria')}
                   data-testid="viral-pattern-mode-select"
                   value={aiWs.viralPatternMode || DEFAULT_VIRAL_PATTERN_MODE}
                   onChange={(nextVal) =>
@@ -3265,16 +3352,20 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   }
                   options={VIRAL_PATTERN_MODE_OPTIONS.map((opt) => ({
                     value: opt.value,
-                    label: opt.label,
+                    label: t(`settings:profileDna.aiWorkspace.viralPatternModes.${opt.value}.label`),
                   }))}
                 />
               </div>
               <div className="rounded-2xl bg-[#07090D] border border-white/[0.08] px-3.5 py-2.5 text-xs text-[#94A3B8] leading-relaxed lg:mt-6">
-                {(
-                  VIRAL_PATTERN_MODE_OPTIONS.find(
-                    (o) => o.value === (aiWs.viralPatternMode || DEFAULT_VIRAL_PATTERN_MODE)
-                  ) || VIRAL_PATTERN_MODE_OPTIONS[0]
-                ).description}
+                {t(
+                  `settings:profileDna.aiWorkspace.viralPatternModes.${
+                    (
+                      VIRAL_PATTERN_MODE_OPTIONS.find(
+                        (o) => o.value === (aiWs.viralPatternMode || DEFAULT_VIRAL_PATTERN_MODE)
+                      ) || VIRAL_PATTERN_MODE_OPTIONS[0]
+                    ).value
+                  }.description`
+                )}
               </div>
             </div>
 
@@ -3292,10 +3383,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-semibold text-[#F8FAFC]">
-                          Learned Niche Playbook
+                          {t('settings:profileDna.aiWorkspace.playbook.title')}
                         </span>
                         <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                          Read-Only
+                          {t('settings:profileDna.aiWorkspace.playbook.readOnlyBadge')}
                         </span>
                         {(learnedPlaybookStatus === 'empty' || learnedPlaybookStatus === 'learning') &&
                           learnedPersonalWinnersCount > 0 && (
@@ -3303,23 +3394,30 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                               data-testid="personal-winners-active-badge"
                               className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/20 text-[10px] font-medium text-emerald-300"
                             >
-                              {learnedPersonalWinnersCount}{' '}
-                              {learnedPersonalWinnersCount === 1
-                                ? 'personal winner'
-                                : 'personal winners'}{' '}
-                              active
+                              {t('settings:profileDna.aiWorkspace.playbook.personalWinnersActive', {
+                                count: learnedPersonalWinnersCount,
+                              })}
                             </span>
                           )}
                       </div>
                       {learnedPlaybookStatus === 'active' && learnedPlaybook && (
                         <p className="text-[11px] text-[#94A3B8] truncate">
-                          {learnedPlaybook.niche_label || 'Active Niche'} ·{' '}
-                          {Number(learnedPlaybook.videos_analyzed || 0)} analyzed videos
+                          {learnedPlaybook.niche_label
+                            ? getLocalizedNicheLabel(learnedPlaybook.niche_label, t)
+                            : t('settings:profileDna.aiWorkspace.playbook.activeNicheFallback')}{' '}
+                          ·{' '}
+                          {t('settings:profileDna.aiWorkspace.playbook.analyzedVideosSummary', {
+                            count: Number(learnedPlaybook.videos_analyzed || 0),
+                          })}
                           {Number(learnedPlaybook.personal_winners_count || 0) > 0
-                            ? ` · ${learnedPlaybook.personal_winners_count} personal winners`
+                            ? ` · ${t('settings:profileDna.aiWorkspace.playbook.personalWinnersSummary', {
+                                count: Number(learnedPlaybook.personal_winners_count || 0),
+                              })}`
                             : ''}
                           {learnedPlaybook.updated_at
-                            ? ` · Updated ${new Date(learnedPlaybook.updated_at).toLocaleDateString()}`
+                            ? ` · ${t('settings:profileDna.aiWorkspace.playbook.updatedDate', {
+                                date: formatShortDate(learnedPlaybook.updated_at, language),
+                              })}`
                             : ''}
                         </p>
                       )}
@@ -3334,7 +3432,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         onClick={() => setPlaybookCollapsed((prev) => !prev)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#11161F] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] hover:border-white/20 cursor-pointer transition-colors"
                       >
-                        <span>{playbookCollapsed ? 'Inspect Patterns' : 'Collapse'}</span>
+                        <span>
+                          {playbookCollapsed
+                            ? t('settings:profileDna.aiWorkspace.playbook.inspectPatternsBtn')
+                            : t('settings:profileDna.aiWorkspace.playbook.collapseBtn')}
+                        </span>
                         {playbookCollapsed ? (
                           <ChevronDown className="w-3.5 h-3.5" />
                         ) : (
@@ -3344,7 +3446,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     )}
                     <button
                       type="button"
-                      aria-label="Refresh learned niche playbook"
+                      aria-label={t('settings:profileDna.aiWorkspace.playbook.refreshAria')}
                       data-testid="refresh-learned-playbook-btn"
                       disabled={!isSignedInForPlaybook || isLoadingPlaybook}
                       onClick={() => {
@@ -3364,26 +3466,26 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   <div className="flex items-center gap-2.5 rounded-xl bg-[#0D1117] border border-sky-500/20 px-3 py-2 text-xs text-sky-200">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400 shrink-0" />
                     <span>
-                      Learning your niche patterns in the background (
-                      {learnedActiveJob?.completedVideos ?? 0} /{' '}
-                      {learnedActiveJob?.targetVideos ?? 30} videos
-                      {learnedActiveJob?.nicheLabel
-                        ? ` · ${learnedActiveJob.nicheLabel}`
-                        : ''}
-                      ).
+                      {t('settings:profileDna.aiWorkspace.playbook.learningInProgress', {
+                        completed: learnedActiveJob?.completedVideos ?? 0,
+                        target: learnedActiveJob?.targetVideos ?? 30,
+                        nicheSuffix: learnedActiveJob?.nicheLabel
+                          ? ` · ${getLocalizedNicheLabel(learnedActiveJob.nicheLabel, t)}`
+                          : '',
+                      })}
                     </span>
                   </div>
                 )}
 
                 {learnedPlaybookStatus === 'empty' && !isLoadingPlaybook && (
                   <p className="text-xs text-[#64748B]">
-                    No 30-video niche playbook built for this profile yet. Once an analysis job finishes, winning formats, hooks, and pacing rules appear here automatically.
+                    {t('settings:profileDna.aiWorkspace.playbook.emptyNote')}
                   </p>
                 )}
 
                 {isLoadingPlaybook && learnedPlaybookStatus === 'empty' && (
                   <p className="text-xs text-[#64748B]">
-                    Checking learned playbook for active profile...
+                    {t('settings:profileDna.aiWorkspace.playbook.checkingNote')}
                   </p>
                 )}
 
@@ -3400,9 +3502,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                           key={`${pillar.niche}-${idx}`}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0D1117] border border-white/[0.08] text-[11px] text-[#CBD5E1]"
                         >
-                          <span className="font-medium text-[#F8FAFC]">{pillar.niche}</span>
+                          <span className="font-medium text-[#F8FAFC]">
+                            {getLocalizedNicheLabel(pillar.niche, t)}
+                          </span>
                           <span className="font-mono text-[10px] text-sky-300">
-                            {pillar.videoCount}v
+                            {t('settings:profileDna.aiWorkspace.playbook.videosShortCount', {
+                              count: pillar.videoCount,
+                            })}
                           </span>
                         </span>
                       ))}
@@ -3416,11 +3522,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       <div className="flex flex-wrap gap-1.5">
                         {(
                           [
-                            { id: 'formats', label: 'Top Formats' },
-                            { id: 'hooks', label: 'Winning Hooks' },
-                            { id: 'retention', label: 'Retention Rules' },
-                            { id: 'cta', label: 'CTA Playbook' },
-                            { id: 'anti', label: 'Anti-Patterns' },
+                            { id: 'formats', label: t('settings:profileDna.aiWorkspace.playbook.tabs.formats') },
+                            { id: 'hooks', label: t('settings:profileDna.aiWorkspace.playbook.tabs.hooks') },
+                            { id: 'retention', label: t('settings:profileDna.aiWorkspace.playbook.tabs.retention') },
+                            { id: 'cta', label: t('settings:profileDna.aiWorkspace.playbook.tabs.cta') },
+                            { id: 'anti', label: t('settings:profileDna.aiWorkspace.playbook.tabs.anti') },
                           ] as const
                         ).map((tab) => (
                           <button
@@ -3441,7 +3547,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       {activePlaybookTab === 'formats' && (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                           {(learnedPlaybook.top_formats || []).length === 0 ? (
-                            <p className="text-xs text-[#64748B]">No format breakdown stored yet.</p>
+                            <p className="text-xs text-[#64748B]">
+                              {t('settings:profileDna.aiWorkspace.playbook.noFormats')}
+                            </p>
                           ) : (
                             (learnedPlaybook.top_formats || []).slice(0, 6).map((fmt, idx) => (
                               <div
@@ -3461,7 +3569,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                 </p>
                                 {fmt.best_when && (
                                   <p className="text-[11px] text-[#64748B]">
-                                    Best when: {fmt.best_when}
+                                    {t('settings:profileDna.aiWorkspace.playbook.bestWhen', {
+                                      text: fmt.best_when,
+                                    })}
                                   </p>
                                 )}
                               </div>
@@ -3473,7 +3583,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       {activePlaybookTab === 'hooks' && (
                         <div className="space-y-2">
                           {(learnedPlaybook.winning_hook_patterns || []).length === 0 ? (
-                            <p className="text-xs text-[#64748B]">No hook patterns stored yet.</p>
+                            <p className="text-xs text-[#64748B]">
+                              {t('settings:profileDna.aiWorkspace.playbook.noHooks')}
+                            </p>
                           ) : (
                             (learnedPlaybook.winning_hook_patterns || [])
                               .slice(0, 6)
@@ -3489,13 +3601,17 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                                   {(hk.on_screen_text_template || hk.visual_interrupt) && (
                                     <p className="text-[11px] text-[#94A3B8]">
                                       {hk.on_screen_text_template
-                                        ? `On-screen: ${hk.on_screen_text_template}`
+                                        ? t('settings:profileDna.aiWorkspace.playbook.onScreenPrefix', {
+                                            text: hk.on_screen_text_template,
+                                          })
                                         : ''}
                                       {hk.on_screen_text_template && hk.visual_interrupt
                                         ? ' · '
                                         : ''}
                                       {hk.visual_interrupt
-                                        ? `Visual: ${hk.visual_interrupt}`
+                                        ? t('settings:profileDna.aiWorkspace.playbook.visualPrefix', {
+                                            text: hk.visual_interrupt,
+                                          })
                                         : ''}
                                     </p>
                                   )}
@@ -3511,12 +3627,16 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                             <div className="rounded-xl bg-[#0D1117] border border-white/[0.06] p-3 text-[11px] text-[#CBD5E1] flex flex-wrap gap-x-4 gap-y-1">
                               {learnedPlaybook.spoken_delivery_profile.target_wpm_range && (
                                 <span>
-                                  Pace: {learnedPlaybook.spoken_delivery_profile.target_wpm_range}
+                                  {t('settings:profileDna.aiWorkspace.playbook.pacePrefix', {
+                                    text: learnedPlaybook.spoken_delivery_profile.target_wpm_range,
+                                  })}
                                 </span>
                               )}
                               {learnedPlaybook.spoken_delivery_profile.sentence_rhythm && (
                                 <span>
-                                  Rhythm: {learnedPlaybook.spoken_delivery_profile.sentence_rhythm}
+                                  {t('settings:profileDna.aiWorkspace.playbook.rhythmPrefix', {
+                                    text: learnedPlaybook.spoken_delivery_profile.sentence_rhythm,
+                                  })}
                                 </span>
                               )}
                             </div>
@@ -3537,7 +3657,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       {activePlaybookTab === 'cta' && (
                         <div className="space-y-2">
                           {(learnedPlaybook.cta_playbook || []).length === 0 ? (
-                            <p className="text-xs text-[#64748B]">No CTA patterns stored yet.</p>
+                            <p className="text-xs text-[#64748B]">
+                              {t('settings:profileDna.aiWorkspace.playbook.noCta')}
+                            </p>
                           ) : (
                             (learnedPlaybook.cta_playbook || []).slice(0, 6).map((cta, idx) => (
                               <div
@@ -3558,7 +3680,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       {activePlaybookTab === 'anti' && (
                         <ul className="space-y-1.5 text-xs text-[#CBD5E1]">
                           {(learnedPlaybook.anti_patterns || []).length === 0 ? (
-                            <li className="text-[#64748B]">No anti-patterns stored yet.</li>
+                            <li className="text-[#64748B]">
+                              {t('settings:profileDna.aiWorkspace.playbook.noAnti')}
+                            </li>
                           ) : (
                             (learnedPlaybook.anti_patterns || []).slice(0, 8).map((item, idx) => (
                               <li
@@ -3576,7 +3700,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
             </div>
 
-            {/* Auto-Reference Channel Pulse Winners Toggle + Workspace UI Language */}
+            {/* Auto-Reference Channel Pulse Winners Toggle + Interface Language */}
             <div className="pt-3 border-t border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-4">
               <button
                 type="button"
@@ -3597,16 +3721,22 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     aiWs.autoReferencePulseWinners ? 'bg-cyan-400' : 'bg-[#475569]'
                   }`}
                 />
-                <span>Auto-reference My Channel Pulse winners in AI briefs &amp; drafts</span>
+                <span>{t('settings:profileDna.aiWorkspace.autoReferencePulseBtn')}</span>
               </button>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-[#08090a] border border-white/[0.09] px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs text-[#d0d6e0] shrink-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#d0d6e0] shrink-0">
                   <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
-                  <span>Workspace UI Language</span>
-                  <span className="text-[10px] text-[#8a8f98]">(interface &amp; coaching)</span>
+                  <span>{t('settings:profileDna.aiWorkspace.interfaceLanguageTitle')}</span>
+                  <span className="text-[10px] text-[#8a8f98]">
+                    {t('settings:profileDna.aiWorkspace.interfaceLanguageHint')}
+                  </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Workspace UI Language">
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label={t('settings:profileDna.aiWorkspace.interfaceLanguageAria')}
+                >
                   {supportedLanguages.map((langOpt) => (
                     <button
                       key={langOpt.code}
@@ -3639,22 +3769,22 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <section className="rounded-2xl bg-[#111215] border border-white/[0.09] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                Account &amp; Sync Session
+                {t('settings:profileDna.account.eyebrow')}
               </div>
               {user ? (
                 <>
                   <div className="text-sm font-semibold text-[#F8FAFC] truncate">
-                    {user.displayName || user.email || 'Signed-in Creator'}
+                    {user.displayName || user.email || t('settings:profileDna.account.signedInCreatorFallback')}
                   </div>
                   <div className="text-xs font-mono text-[#94A3B8] truncate">
-                    {user.email || 'Cloud sync enabled'}
+                    {user.email || t('settings:profileDna.account.cloudSyncEnabledFallback')}
                   </div>
                 </>
               ) : (
                 <div className="text-xs text-[#CBD5E1]">
                   {isGuestSession
-                    ? 'Temporary Guest Sandbox active. Sign in with Google to save permanently across devices.'
-                    : 'Not signed in to cloud sync.'}
+                    ? t('settings:profileDna.account.guestSandboxNote')
+                    : t('settings:profileDna.account.notSignedInNote')}
                 </div>
               )}
             </div>
@@ -3669,7 +3799,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 >
                   <Shield className="w-3.5 h-3.5 text-sky-400" />
                   <Activity className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>System Status (Admin)</span>
+                  <span>{t('settings:profileDna.account.systemStatusAdminBtn')}</span>
                 </button>
               )}
 
@@ -3680,7 +3810,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-xs font-semibold text-red-200 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
+                  <span>{t('settings:profileDna.account.signOutBtn')}</span>
                 </button>
               ) : (
                 <>
@@ -3691,7 +3821,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sky-500 text-[#090B0E] text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
                     <LogIn className="w-3.5 h-3.5" />
-                    <span>{isSigningIn ? 'Signing in...' : 'Sign In with Google'}</span>
+                    <span>
+                      {isSigningIn
+                        ? t('settings:profileDna.account.signingInBtn')
+                        : t('settings:profileDna.account.signInGoogleBtn')}
+                    </span>
                   </button>
                   {isGuestSession && (
                     <button
@@ -3699,7 +3833,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       onClick={() => void onExitGuest()}
                       className="px-4 py-2 rounded-full border border-white/[0.1] text-xs text-[#94A3B8] hover:text-white cursor-pointer"
                     >
-                      Exit Guest Session
+                      {t('settings:profileDna.account.exitGuestBtn')}
                     </button>
                   )}
                 </>

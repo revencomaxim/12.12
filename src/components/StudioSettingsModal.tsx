@@ -38,7 +38,8 @@ import {
   buildCalibrationSummary,
   type CalibrationUserIdentity,
 } from '../utils/calibrationMemory';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getUiLanguageMeta } from '../i18n/supportedLanguages';
 import { VoiceDnaSettingsTab } from './VoiceDnaSettingsTab';
 import {
   aiFetch,
@@ -150,6 +151,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
   onOpenDmInbox,
 }) => {
   const { language, setLanguage, supportedLanguages, t } = useLanguage();
+  useRequireNamespace('settings');
+  const bcp47Locale = getUiLanguageMeta(language).bcp47;
   const handleOpenDmInbox = onOpenDmInbox
     ? () => {
         onClose();
@@ -372,7 +375,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       if (nextProvider === 'vertex_ai' && providerReadiness && !providerReadiness.vertexAi.ready) {
         setProviderNotice({
           kind: 'error',
-          text: `Cannot switch to Vertex AI until required environment variables are configured: ${providerReadiness.vertexAi.missingEnvVars.join(', ')}.`,
+          text: t('settings:studioSettings.adminProvider.vertexMissingEnvError', {
+            vars: providerReadiness.vertexAi.missingEnvVars.join(', '),
+          }),
         });
         return;
       }
@@ -411,7 +416,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         if (!resp.ok || !data.ok) {
           setProviderNotice({
             kind: 'error',
-            text: data.error || 'Could not switch server AI provider.',
+            text: data.error || t('settings:studioSettings.adminProvider.switchProviderError'),
           });
           return;
         }
@@ -420,20 +425,25 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           kind: 'success',
           text:
             nextProvider === 'vertex_ai'
-              ? `Active server provider switched to Vertex AI (${data.providerLocation || providerLocation}).`
-              : 'Active server provider switched to Google AI Studio.',
+              ? t('settings:studioSettings.adminProvider.switchedToVertex', {
+                  location: data.providerLocation || providerLocation,
+                })
+              : t('settings:studioSettings.adminProvider.switchedToAiStudio'),
         });
         void refreshRouterDiagnostics();
       } catch (err) {
         setProviderNotice({
           kind: 'error',
-          text: err instanceof Error ? err.message : 'Failed to update AI provider.',
+          text:
+            err instanceof Error
+              ? err.message
+              : t('settings:studioSettings.adminProvider.updateProviderError'),
         });
       } finally {
         setIsSwitchingProvider(false);
       }
     },
-    [isSwitchingProvider, providerLocation, providerReadiness, refreshRouterDiagnostics]
+    [isSwitchingProvider, providerLocation, providerReadiness, refreshRouterDiagnostics, t]
   );
 
   const handleToggleVertexPowerMode = useCallback(async () => {
@@ -456,7 +466,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       if (!resp.ok || !data.ok) {
         setProviderNotice({
           kind: 'error',
-          text: data.error || 'Could not update Vertex Max Power setting.',
+          text: data.error || t('settings:studioSettings.adminProvider.updatePowerError'),
         });
         return;
       }
@@ -473,12 +483,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
     } catch (err) {
       setProviderNotice({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Failed to update Vertex Max Power setting.',
+        text:
+          err instanceof Error
+            ? err.message
+            : t('settings:studioSettings.adminProvider.updatePowerFailed'),
       });
     } finally {
       setIsSwitchingProvider(false);
     }
-  }, [isSwitchingProvider, refreshRouterDiagnostics, vertexPowerMode]);
+  }, [isSwitchingProvider, refreshRouterDiagnostics, t, vertexPowerMode]);
 
   const handleTestActiveProvider = useCallback(async () => {
     if (isTestingProvider) return;
@@ -541,12 +554,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         status: 'Error',
         latencyMs: 0,
         errorCode: null,
-        error: err instanceof Error ? err.message : 'Provider connectivity check failed.',
+        error:
+          err instanceof Error
+            ? err.message
+            : t('settings:studioSettings.adminProvider.connectivityFailed'),
       });
     } finally {
       setIsTestingProvider(false);
     }
-  }, [activeServerProvider, isTestingProvider, providerLocation, refreshRouterDiagnostics, vertexPowerMode]);
+  }, [activeServerProvider, isTestingProvider, providerLocation, refreshRouterDiagnostics, t, vertexPowerMode]);
 
   useEffect(() => {
     if (open) {
@@ -557,7 +573,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
   const calibrationSummary = buildCalibrationSummary(
     creatorProfile,
     activeUserIdentity,
-    language === 'ro' ? 'ro-RO' : 'en-US'
+    bcp47Locale
   );
   const backupFileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupNotice, setBackupNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(
@@ -580,7 +596,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Studio Settings"
+        aria-label={t('settings:studioSettings.dialogAria')}
         data-testid="studio-settings-modal"
         className="w-full max-w-2xl bg-[#0D1418] border border-[#24353F] rounded-xl shadow-2xl overflow-hidden transition-all"
         onClick={(e) => e.stopPropagation()}
@@ -593,7 +609,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close studio settings"
+            aria-label={t('settings:studioSettings.closeAria')}
             className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] rounded-md cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -603,7 +619,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         {/* Settings Tab Bar: General | Voice DNA | AI Engine & Quota | Integrations */}
         <div
           role="tablist"
-          aria-label="Settings sections"
+          aria-label={t('settings:studioSettings.tabsAria')}
           className="px-4 pt-2.5 bg-[#090F13] border-b border-[#1A2830] flex items-center gap-1 overflow-x-auto no-scrollbar"
         >
           <button
@@ -619,7 +635,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             }`}
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>General</span>
+            <span>{t('settings:studioSettings.tabs.general')}</span>
           </button>
           <button
             type="button"
@@ -634,7 +650,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             }`}
           >
             <Mic className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-            <span>Voice DNA</span>
+            <span>{t('settings:studioSettings.tabs.voiceDna')}</span>
             {voiceDna && (
               <span
                 className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
@@ -643,7 +659,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     : 'bg-[#1A2830] text-[#8CA0AB]'
                 }`}
               >
-                {voiceDna.enabled ? `${voiceDna.measuredWpm} WPM` : 'OFF'}
+                {voiceDna.enabled
+                  ? `${voiceDna.measuredWpm} WPM`
+                  : t('settings:studioSettings.tabs.voiceDnaOff')}
               </span>
             )}
           </button>
@@ -660,7 +678,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             }`}
           >
             <Cpu className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            <span>AI Engine &amp; Quota</span>
+            <span>{t('settings:studioSettings.tabs.aiEngine')}</span>
             <span
               className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
                 hasSavedByok
@@ -668,7 +686,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   : 'bg-[#2BB3C0]/15 text-[#7DE3ED]'
               }`}
             >
-              {hasSavedByok ? 'Personal API Key' : 'Shared Quota'}
+              {hasSavedByok
+                ? t('settings:studioSettings.tabs.personalApiKey')
+                : t('settings:studioSettings.tabs.sharedQuota')}
             </span>
           </button>
           <button
@@ -684,9 +704,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-            <span>Integrations</span>
+            <span>{t('settings:studioSettings.tabs.integrations')}</span>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-[#38bdf8]">
-              IG DM Bot
+              {t('settings:studioSettings.tabs.igDmBot')}
             </span>
           </button>
         </div>
@@ -723,11 +743,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
                       <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                        Bring Your Own Gemini API Key (Optional)
+                        {t('settings:studioSettings.byok.title')}
                       </h3>
                     </div>
                     <p className="text-xs text-[#8CA0AB] leading-relaxed">
-                      Using our shared free quota? Paste your own free Google AI Studio API key for dedicated personal limits.
+                      {t('settings:studioSettings.byok.desc')}
                     </p>
                   </div>
                   <a
@@ -737,14 +757,14 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     data-testid="byok-get-free-key-link"
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#10242D] hover:bg-[#173542] border border-[#2BB3C0]/45 text-[11px] font-semibold text-[#7DE3ED] shrink-0"
                   >
-                    <span>Get Free Key</span>
+                    <span>{t('settings:studioSettings.byok.getFreeKey')}</span>
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
                 </div>
 
                 <div className="space-y-2 pt-1">
                   <label htmlFor="byok-api-key-input" className="block text-xs font-medium text-[#C6D4DB]">
-                    Google AI Studio API Key
+                    {t('settings:studioSettings.byok.inputLabel')}
                   </label>
                   <input
                     id="byok-api-key-input"
@@ -756,7 +776,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       setByokInput(e.target.value);
                       setByokNotice(null);
                     }}
-                    placeholder="AIzaSy..."
+                    placeholder={t('settings:studioSettings.byokPlaceholder')}
                     className="w-full px-3 py-2 rounded-md border border-[#24353F] bg-[#0D1418] text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
@@ -798,7 +818,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         if (!resp.ok || !data.valid) {
                           setByokNotice({
                             kind: 'error',
-                            text: data.error || 'Could not verify that API key. Please check it and try again.',
+                            text: data.error || t('settings:studioSettings.byok.verifyError'),
                           });
                           return;
                         }
@@ -806,13 +826,16 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         setHasSavedByok(true);
                         setByokNotice({
                           kind: 'success',
-                          text: 'Personal Gemini API key verified and saved locally in this browser.',
+                          text: t('settings:studioSettings.byok.savedSuccess'),
                         });
                         void refreshRouterDiagnostics();
                       } catch (err) {
                         setByokNotice({
                           kind: 'error',
-                          text: err instanceof Error ? err.message : 'Network error testing API key.',
+                          text:
+                            err instanceof Error
+                              ? err.message
+                              : t('settings:studioSettings.byok.networkError'),
                         });
                       } finally {
                         setIsTestingByok(false);
@@ -821,7 +844,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isTestingByok ? 'Testing Key...' : 'Test & Save Key'}</span>
+                    <span>
+                      {isTestingByok
+                        ? t('settings:studioSettings.byok.testingKeyBtn')
+                        : t('settings:studioSettings.byok.testSaveKeyBtn')}
+                    </span>
                   </button>
 
                   <button
@@ -834,13 +861,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       setHasSavedByok(false);
                       setByokNotice({
                         kind: 'success',
-                        text: 'Removed personal key. Now using YouTuMax Shared Quota.',
+                        text: t('settings:studioSettings.byok.removedSuccess'),
                       });
                       void refreshRouterDiagnostics();
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-50"
                   >
-                    <span>Remove / Use Default</span>
+                    <span>{t('settings:studioSettings.byok.removeUseDefaultBtn')}</span>
                   </button>
                 </div>
               </section>
@@ -864,7 +891,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   <div className="flex items-center gap-2">
                     <Cpu className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                     <span className="text-sm font-semibold text-[#F1F5F6]">
-                      Advanced / Usage Diagnostics
+                      {t('settings:studioSettings.diagnostics.title')}
                     </span>
                     <span
                       data-testid="ai-engine-quota-source-badge"
@@ -874,11 +901,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                           : 'bg-[#2BB3C0]/15 border-[#2BB3C0]/40 text-[#7DE3ED]'
                       }`}
                     >
-                      {hasSavedByok ? 'Personal API Key' : 'Shared Quota'}
+                      {hasSavedByok
+                        ? t('settings:studioSettings.tabs.personalApiKey')
+                        : t('settings:studioSettings.tabs.sharedQuota')}
                     </span>
                   </div>
                   <span className="text-xs font-mono text-[#8CA0AB]">
-                    {advancedAccordionOpen ? 'Hide' : 'Show'}
+                    {advancedAccordionOpen
+                      ? t('settings:studioSettings.diagnostics.hide')
+                      : t('settings:studioSettings.diagnostics.show')}
                   </span>
                 </button>
 
@@ -887,26 +918,28 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     <div className="flex items-center justify-between gap-3">
                       <div className="space-y-0.5">
                         <span className="text-xs font-semibold text-[#F1F5F6]">
-                          Active Quota Source
+                          {t('settings:studioSettings.diagnostics.activeQuotaSource')}
                         </span>
                         <p className="text-[11px] text-[#8CA0AB]">
                           {hasSavedByok
-                            ? 'Requests route through your personal Google AI Studio API key with automatic 3-tier fallback protection.'
-                            : 'Requests route through the shared 3-tier AI Router with persistent caching and automatic 429 fallback.'}
+                            ? t('settings:studioSettings.diagnostics.byokRouteDesc')
+                            : t('settings:studioSettings.diagnostics.sharedRouteDesc')}
                         </p>
                       </div>
                       <span className="font-mono text-xs font-semibold text-[#F1F5F6] shrink-0">
-                        {hasSavedByok ? 'Personal API Key' : 'Shared Quota'}
+                        {hasSavedByok
+                          ? t('settings:studioSettings.tabs.personalApiKey')
+                          : t('settings:studioSettings.tabs.sharedQuota')}
                       </span>
                     </div>
 
                     <div className="pt-3 border-t border-[#1A2830] flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <span className="text-xs font-semibold text-[#F1F5F6]">
-                          Deep Reasoning
+                          {t('settings:studioSettings.diagnostics.deepReasoningTitle')}
                         </span>
                         <p className="text-[11px] text-[#8CA0AB] leading-relaxed">
-                          Escalates heavy multimodal &amp; strategy tasks from fast low-thinking mode to medium/high thinking depth. Default OFF to preserve quota and speed.
+                          {t('settings:studioSettings.diagnostics.deepReasoningDesc')}
                         </p>
                       </div>
                       <button
@@ -926,7 +959,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             : 'bg-[#111B21] border-[#2C404C]'
                         }`}
                       >
-                        <span className="sr-only">Toggle Deep Reasoning</span>
+                        <span className="sr-only">
+                          {t('settings:studioSettings.diagnostics.deepReasoningSrToggle')}
+                        </span>
                         <span
                           className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                             deepReasoningEnabled
@@ -945,10 +980,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <div className="space-y-0.5">
                           <span className="text-xs font-semibold text-[#F1F5F6]">
-                            Session Usage &amp; Prefix Cache Diagnostics
+                            {t('settings:studioSettings.diagnostics.sessionUsageTitle')}
                           </span>
                           <p className="text-[11px] text-[#8CA0AB]">
-                            Live read-only token, prompt-cache hit, and DB-cache counters for your active key scope.
+                            {t('settings:studioSettings.diagnostics.sessionUsageDesc')}
                           </p>
                         </div>
                         <button
@@ -962,83 +997,85 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             className={`w-3 h-3 ${isLoadingDiagnostics ? 'animate-spin' : ''}`}
                             aria-hidden="true"
                           />
-                          <span>Refresh</span>
+                          <span>{t('settings:studioSettings.diagnostics.refreshBtn')}</span>
                         </button>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         <div className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2">
                           <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                            Cached Prefix Tokens
+                            {t('settings:studioSettings.diagnostics.cachedPrefixTokens')}
                           </div>
                           <div
                             data-testid="diag-cached-tokens"
                             className="text-sm font-mono font-bold tabular-nums text-[#34D399] mt-0.5"
                           >
-                            {(routerDiagnostics?.totalCachedContentTokens ?? 0).toLocaleString()}
+                            {(routerDiagnostics?.totalCachedContentTokens ?? 0).toLocaleString(bcp47Locale)}
                           </div>
                         </div>
                         <div className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2">
                           <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                            Input Tokens
+                            {t('settings:studioSettings.diagnostics.inputTokens')}
                           </div>
                           <div
                             data-testid="diag-input-tokens"
                             className="text-sm font-mono font-bold tabular-nums text-[#F1F5F6] mt-0.5"
                           >
-                            {(routerDiagnostics?.totalPromptTokens ?? 0).toLocaleString()}
+                            {(routerDiagnostics?.totalPromptTokens ?? 0).toLocaleString(bcp47Locale)}
                           </div>
                         </div>
                         <div className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2">
                           <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                            Output Tokens
+                            {t('settings:studioSettings.diagnostics.outputTokens')}
                           </div>
                           <div
                             data-testid="diag-output-tokens"
                             className="text-sm font-mono font-bold tabular-nums text-[#F1F5F6] mt-0.5"
                           >
-                            {(routerDiagnostics?.totalOutputTokens ?? 0).toLocaleString()}
+                            {(routerDiagnostics?.totalOutputTokens ?? 0).toLocaleString(bcp47Locale)}
                           </div>
                         </div>
                         <div className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2">
                           <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                            Thinking Tokens
+                            {t('settings:studioSettings.diagnostics.thinkingTokens')}
                           </div>
                           <div
                             data-testid="diag-thoughts-tokens"
                             className="text-sm font-mono font-bold tabular-nums text-[#7DE3ED] mt-0.5"
                           >
-                            {(routerDiagnostics?.totalThoughtsTokens ?? 0).toLocaleString()}
+                            {(routerDiagnostics?.totalThoughtsTokens ?? 0).toLocaleString(bcp47Locale)}
                           </div>
                         </div>
                         <div className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2">
                           <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                            DB Cache Hits
+                            {t('settings:studioSettings.diagnostics.dbCacheHits')}
                           </div>
                           <div
                             data-testid="diag-db-cache-hits"
                             className="text-sm font-mono font-bold tabular-nums text-[#38bdf8] mt-0.5"
                           >
-                            {(routerDiagnostics?.cacheHits ?? 0).toLocaleString()}
+                            {(routerDiagnostics?.cacheHits ?? 0).toLocaleString(bcp47Locale)}
                           </div>
                         </div>
                         <div className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2">
                           <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                            Model Calls
+                            {t('settings:studioSettings.diagnostics.modelCalls')}
                           </div>
                           <div
                             data-testid="diag-model-calls"
                             className="text-sm font-mono font-bold tabular-nums text-[#F1F5F6] mt-0.5"
                           >
-                            {(routerDiagnostics?.calls ?? 0).toLocaleString()}
+                            {(routerDiagnostics?.calls ?? 0).toLocaleString(bcp47Locale)}
                           </div>
                         </div>
                       </div>
 
                       {routerDiagnostics?.lastModelUsed && (
                         <div className="text-[11px] font-mono text-[#7D939E]">
-                          Last routed: {routerDiagnostics.lastModelUsed}
-                          {routerDiagnostics.lastTier ? ` (${routerDiagnostics.lastTier})` : ''}
+                          {t('settings:studioSettings.diagnostics.lastRouted', {
+                            model: routerDiagnostics.lastModelUsed,
+                            tier: routerDiagnostics.lastTier ? ` (${routerDiagnostics.lastTier})` : '',
+                          })}
                         </div>
                       )}
 
@@ -1048,15 +1085,19 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                           className="rounded border border-[#1E2E37] bg-[#0D1418] px-2.5 py-2 space-y-1 text-[11px] font-mono"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[#7D939E]">Active Server Provider</span>
+                            <span className="text-[#7D939E]">
+                              {t('settings:studioSettings.diagnostics.activeServerProvider')}
+                            </span>
                             <span data-testid="diag-active-provider-name" className="text-[#7DE3ED] font-semibold">
                               {hasSavedByok
-                                ? 'Google AI Studio (BYOK Override)'
+                                ? t('settings:studioSettings.diagnostics.byokOverrideAiStudio')
                                 : activeProviderLabel}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[#7D939E]">Active Profile</span>
+                            <span className="text-[#7D939E]">
+                              {t('settings:studioSettings.diagnostics.activeProfile')}
+                            </span>
                             <span
                               data-testid="diag-active-routing-profile"
                               className={
@@ -1065,17 +1106,24 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   : 'text-[#6EE7B7] font-semibold'
                               }
                             >
-                              {hasSavedByok ? 'AI Studio Lean (BYOK Override)' : activeRoutingProfileLabel}
+                              {hasSavedByok
+                                ? t('settings:studioSettings.diagnostics.byokOverrideLean')
+                                : activeRoutingProfileLabel}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[#7D939E]">Last Model Used</span>
+                            <span className="text-[#7D939E]">
+                              {t('settings:studioSettings.diagnostics.lastModelUsed')}
+                            </span>
                             <span data-testid="diag-last-model-used" className="text-[#F1F5F6] font-semibold">
-                              {routerDiagnostics?.lastModelUsed || 'None yet'}
+                              {routerDiagnostics?.lastModelUsed ||
+                                t('settings:studioSettings.diagnostics.noneYet')}
                             </span>
                           </div>
                           <div className="flex items-start justify-between gap-2">
-                            <span className="text-[#7D939E] shrink-0">Last Upstream Error</span>
+                            <span className="text-[#7D939E] shrink-0">
+                              {t('settings:studioSettings.diagnostics.lastUpstreamError')}
+                            </span>
                             <span
                               data-testid="diag-last-error-code"
                               className={
@@ -1090,18 +1138,24 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                       ? `HTTP ${routerDiagnostics.lastErrorCode} · `
                                       : ''
                                   }${routerDiagnostics.lastErrorMessage}`
-                                : 'None'}
+                                : t('settings:studioSettings.diagnostics.none')}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[#7D939E]">Structured Self-Repairs / Fallbacks</span>
+                            <span className="text-[#7D939E]">
+                              {t('settings:studioSettings.diagnostics.structuredRepairsLabel')}
+                            </span>
                             <span data-testid="diag-structured-repairs" className="text-[#F1F5F6] font-semibold">
-                              {routerDiagnostics?.structuredRepairCount ?? 0} repairs ·{' '}
-                              {routerDiagnostics?.structuredFallbackCount ?? 0} fallbacks
+                              {t('settings:studioSettings.diagnostics.structuredRepairsValue', {
+                                repairs: routerDiagnostics?.structuredRepairCount ?? 0,
+                                fallbacks: routerDiagnostics?.structuredFallbackCount ?? 0,
+                              })}
                             </span>
                           </div>
                           <div className="flex items-start justify-between gap-2">
-                            <span className="text-[#7D939E] shrink-0">Last Structured Failure</span>
+                            <span className="text-[#7D939E] shrink-0">
+                              {t('settings:studioSettings.diagnostics.lastStructuredFailure')}
+                            </span>
                             <span
                               data-testid="diag-last-structured-failure"
                               className={
@@ -1110,7 +1164,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   : 'text-[#6EE7B7]'
                               }
                             >
-                              {routerDiagnostics?.lastStructuredFailure || 'None'}
+                              {routerDiagnostics?.lastStructuredFailure ||
+                                t('settings:studioSettings.diagnostics.none')}
                             </span>
                           </div>
                         </div>
@@ -1128,11 +1183,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             <div className="flex items-center gap-2">
                               <Server className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                               <span className="text-xs font-semibold text-[#F1F5F6]">
-                                Developer Mode
+                                {t('settings:studioSettings.adminProvider.developerModeTitle')}
                               </span>
                             </div>
                             <p className="text-[11px] text-[#8CA0AB] leading-relaxed">
-                              Admin-only switch for server AI infrastructure between Google AI Studio and Vertex AI.
+                              {t('settings:studioSettings.adminProvider.developerModeDesc')}
                             </p>
                           </div>
                           <button
@@ -1147,7 +1202,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                 : 'bg-[#111B21] border-[#2C404C]'
                             }`}
                           >
-                            <span className="sr-only">Toggle Developer Mode</span>
+                            <span className="sr-only">
+                              {t('settings:studioSettings.adminProvider.developerModeSrToggle')}
+                            </span>
                             <span
                               className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                                 advancedMode
@@ -1166,10 +1223,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             <div className="flex items-center justify-between gap-2">
                               <div>
                                 <div className="text-xs font-semibold text-[#F1F5F6]">
-                                  AI Provider Switch (AI Studio &harr; Vertex AI)
+                                  {t('settings:studioSettings.adminProvider.providerSwitchTitle')}
                                 </div>
                                 <p className="text-[11px] text-[#8CA0AB] mt-0.5">
-                                  Personal BYOK keys always route through Google AI Studio.
+                                  {t('settings:studioSettings.adminProvider.providerSwitchDesc')}
                                 </p>
                               </div>
                               <span
@@ -1197,7 +1254,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-semibold text-[#F1F5F6]">
-                                    Google AI Studio
+                                    {t('settings:studioSettings.providerLabels.aiStudio')}
                                   </span>
                                   <span
                                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
@@ -1207,12 +1264,14 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                     }`}
                                   >
                                     {providerReadiness?.aiStudio.ready
-                                      ? 'Configured'
-                                      : 'Missing env var: GEMINI_API_KEY'}
+                                      ? t('settings:studioSettings.adminProvider.configured')
+                                      : t('settings:studioSettings.adminProvider.missingEnvVar', {
+                                          name: 'GEMINI_API_KEY',
+                                        })}
                                   </span>
                                 </div>
                                 <p className="text-[11px] text-[#8CA0AB] mt-1">
-                                  Monthly Credits / API Key
+                                  {t('settings:studioSettings.adminProvider.aiStudioSubtitle')}
                                 </p>
                               </button>
 
@@ -1230,7 +1289,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-semibold text-[#F1F5F6]">
-                                    Vertex AI
+                                    {t('settings:studioSettings.providerLabels.vertexAi')}
                                   </span>
                                   <span
                                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
@@ -1240,15 +1299,18 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                     }`}
                                   >
                                     {providerReadiness?.vertexAi.ready
-                                      ? 'Configured'
-                                      : `Missing env var: ${
-                                          providerReadiness?.vertexAi.missingEnvVars[0] ||
-                                          'GOOGLE_CLOUD_PROJECT'
-                                        }`}
+                                      ? t('settings:studioSettings.adminProvider.configured')
+                                      : t('settings:studioSettings.adminProvider.missingEnvVar', {
+                                          name:
+                                            providerReadiness?.vertexAi.missingEnvVars[0] ||
+                                            'GOOGLE_CLOUD_PROJECT',
+                                        })}
                                   </span>
                                 </div>
                                 <p className="text-[11px] text-[#8CA0AB] mt-1">
-                                  Google Cloud Billing ({providerReadiness?.vertexAi.location || 'global'})
+                                  {t('settings:studioSettings.adminProvider.vertexSubtitle', {
+                                    location: providerReadiness?.vertexAi.location || 'global',
+                                  })}
                                 </p>
                               </button>
                             </div>
@@ -1263,8 +1325,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   <span>
                                     {providerReadiness.vertexAi.ready
-                                      ? 'Vertex AI configuration notice:'
-                                      : 'Vertex AI environment checklist required before switching:'}
+                                      ? t('settings:studioSettings.adminProvider.vertexNoticeTitle')
+                                      : t('settings:studioSettings.adminProvider.vertexChecklistTitle')}
                                   </span>
                                 </div>
                                 <ul className="space-y-1 font-mono text-[10px] pl-1">
@@ -1282,11 +1344,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   {providerReadiness.vertexAi.projectConfigured &&
                                     providerReadiness.vertexAi.projectWarning && (
                                       <li className="text-[#7dd3fc]">
-                                        [NOTE] {providerReadiness.vertexAi.projectWarning} Using credentials.project_id instead.
+                                        {t('settings:studioSettings.providerLabels.vertexNote', {
+                                          warning: providerReadiness.vertexAi.projectWarning,
+                                        })}
                                       </li>
                                     )}
                                   <li>
-                                    [OK] GOOGLE_CLOUD_LOCATION={providerReadiness.vertexAi.location}
+                                    {t('settings:studioSettings.providerLabels.vertexLocationOk', {
+                                      location: providerReadiness.vertexAi.location,
+                                    })}
                                   </li>
                                   <li>
                                     {providerReadiness.vertexAi.authSource !== 'missing'
@@ -1318,10 +1384,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                               >
                                 <div className="space-y-0.5">
                                   <div className="text-xs font-semibold text-[#F1F5F6]">
-                                    Vertex Max Power (Hydrogen Everywhere)
+                                    {t('settings:studioSettings.adminProvider.vertexPowerTitle')}
                                   </div>
                                   <p className="text-[11px] text-[#8CA0AB] leading-relaxed">
-                                    Routes heavy &amp; creative tasks to Gemini 4 Hydrogen (HIGH/MEDIUM) and utility tasks to Gemini 3.8 Flash.
+                                    {t('settings:studioSettings.adminProvider.vertexPowerDesc')}
                                   </p>
                                 </div>
                                 <button
@@ -1337,7 +1403,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                       : 'bg-[#111B21] border-[#2C404C]'
                                   }`}
                                 >
-                                  <span className="sr-only">Toggle Vertex Max Power (Hydrogen Everywhere)</span>
+                                  <span className="sr-only">
+                                    {t('settings:studioSettings.adminProvider.vertexPowerSrToggle')}
+                                  </span>
                                   <span
                                     className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                                       vertexPowerMode
@@ -1354,8 +1422,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[11px] text-[#8CA0AB]">
                                   {activeServerProvider === 'vertex_ai' && vertexPowerMode
-                                    ? 'Runs a lightweight Hydrogen health check through Vertex Max Power.'
-                                    : 'Runs a 1-token Tier 3 health check through the active server provider.'}
+                                    ? t('settings:studioSettings.adminProvider.healthCheckHydrogen')
+                                    : t('settings:studioSettings.adminProvider.healthCheckTier3')}
                                 </span>
                                 <button
                                   type="button"
@@ -1366,7 +1434,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                                   <span>
-                                    {isTestingProvider ? 'Testing...' : 'Test Active Provider'}
+                                    {isTestingProvider
+                                      ? t('settings:studioSettings.adminProvider.testingBtn')
+                                      : t('settings:studioSettings.adminProvider.testActiveProviderBtn')}
                                   </span>
                                 </button>
                               </div>
@@ -1381,9 +1451,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                                    <span>Active Provider: {providerTestResult.providerLabel}</span>
+                                    <span>
+                                      {t('settings:studioSettings.adminProvider.activeProviderLabel', {
+                                        label: providerTestResult.providerLabel,
+                                      })}
+                                    </span>
                                     <span className="font-semibold">
-                                      {providerTestResult.status}
+                                      {providerTestResult.ok
+                                        ? t('settings:studioSettings.adminProvider.statusConnected')
+                                        : t('settings:studioSettings.adminProvider.statusError')}
                                       {!providerTestResult.ok && providerTestResult.errorCode
                                         ? ` · HTTP ${providerTestResult.errorCode}`
                                         : ''}
@@ -1393,7 +1469,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                     </span>
                                   </div>
                                   <div className="font-mono text-[11px] text-[#C6D4DB]">
-                                    Model responded: {providerTestResult.modelResponded}
+                                    {t('settings:studioSettings.adminProvider.modelResponded', {
+                                      model: providerTestResult.modelResponded,
+                                    })}
                                   </div>
                                   {!providerTestResult.ok && providerTestResult.error && (
                                     <div className="text-[11px] text-[#FCA5A5] pt-0.5 break-words space-y-1">
@@ -1401,13 +1479,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                       {providerTestResult.provider === 'vertex_ai' &&
                                         providerTestResult.errorCode === 403 && (
                                           <div className="text-[10px] text-[#7dd3fc]">
-                                            Verify GOOGLE_CLOUD_PROJECT is the lowercase GCP Project ID (not display name), Vertex AI API is enabled, billing is linked, and the service account / Cloud Run ADC has roles/aiplatform.user.
+                                            {t('settings:studioSettings.adminProvider.vertex403Hint')}
                                           </div>
                                         )}
                                       {providerTestResult.provider === 'ai_studio' &&
                                         /spending cap|spend cap/i.test(providerTestResult.error) && (
                                           <div className="text-[10px] text-[#7dd3fc]">
-                                            Google AI Studio monthly project spending cap reached (ai.studio/spend). Raise the cap, switch to Vertex AI, or add a personal BYOK key.
+                                            {t('settings:studioSettings.adminProvider.aiStudioSpendCapHint')}
                                           </div>
                                         )}
                                     </div>
@@ -1438,9 +1516,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-[#f7f8f8]">{t('language.label') !== 'language.label' ? t('language.label') : t('languageLabel')}</h3>
+                <h3 className="text-sm font-semibold text-[#f7f8f8]">
+                  {t('settings:studioSettings.language.title')}
+                </h3>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Interface language">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label={t('settings:studioSettings.language.groupAria')}
+              >
                 {supportedLanguages.map((langOpt) => (
                   <button
                     key={langOpt.code}
@@ -1458,7 +1542,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 ))}
               </div>
             </div>
-            <p className="text-xs text-[#8a8f98]">{t('language.description') !== 'language.description' ? t('language.description') : t('languageDesc')}</p>
+            <p className="text-xs text-[#8a8f98]">
+              {t('settings:studioSettings.language.description')}
+            </p>
           </section>
 
           {/* 0. Creator AI Profile Calibration & Product Tour */}
@@ -1528,7 +1614,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 </div>
               ) : (
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
-                  Calibrate your niche, growth goals, and voice DNA so every AI endpoint adapts to your channel.
+                  {t('settings:studioSettings.calibration.notStartedDesc')}
                 </p>
               )}
 
@@ -1545,7 +1631,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     {calibrationSummary.status === 'skipped'
-                      ? 'Complete Calibration'
+                      ? t('settings:studioSettings.calibration.completeCalibrationBtn')
                       : t('settingsRecalibrateBtn')}
                   </button>
                 )}
@@ -1562,13 +1648,19 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         const tagCount = result.interestTags.length;
                         const statusNote =
                           result.source === 'database'
-                            ? `matched ${result.count} library videos`
+                            ? t('settings:studioSettings.calibration.matchedLibraryNote', {
+                                count: result.count,
+                              })
                             : result.radarStatus === 'seeding'
-                              ? 'warming up initial VideoRadar batch in background'
-                              : 'VideoRadar library synced';
+                              ? t('settings:studioSettings.calibration.seedingNote')
+                              : t('settings:studioSettings.calibration.syncedNote');
                         setReanalyzeRadarNotice({
                           kind: 'success',
-                          text: `Updated "${result.nicheLabel}" (${tagCount} interest tags) — ${statusNote}.`,
+                          text: t('settings:studioSettings.calibration.reanalyzeSuccess', {
+                            niche: result.nicheLabel,
+                            tags: tagCount,
+                            status: statusNote,
+                          }),
                         });
                       } catch (err) {
                         setReanalyzeRadarNotice({
@@ -1576,7 +1668,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                           text:
                             err instanceof Error
                               ? err.message
-                              : 'Could not re-analyze profile and interests.',
+                              : t('settings:studioSettings.calibration.reanalyzeError'),
                         });
                       } finally {
                         setIsReanalyzingRadar(false);
@@ -1588,7 +1680,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       className={`w-3.5 h-3.5 text-[#2BB3C0] ${isReanalyzingRadar ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
-                    {isReanalyzingRadar ? 'Analyzing…' : 'Re-analyze Profile & Interests'}
+                    {isReanalyzingRadar
+                      ? t('settings:studioSettings.calibration.analyzingBtn')
+                      : t('settings:studioSettings.calibration.reanalyzeBtn')}
                   </button>
                 )}
                 {onReplayProductTour && (
@@ -1611,7 +1705,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 creatorProfile.radarProfile.interestTags.length > 0 && (
                   <div className="pt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#8CA0AB]">
                     <span className="font-mono uppercase tracking-wider text-[#6D8591]">
-                      VideoRadar Tags:
+                      {t('settings:studioSettings.calibration.videoRadarTagsLabel')}
                     </span>
                     {creatorProfile.radarProfile.interestTags.map((tag) => (
                       <span
@@ -1653,7 +1747,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-[#2BB3C0] hover:text-[#7DE3ED] bg-[#0D1418] border border-[#24353F] rounded cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                  Sync ({postedScriptsCount})
+                  {t('settings:studioSettings.videoGoal.syncBtn', { count: postedScriptsCount })}
                 </button>
               )}
             </div>
@@ -1669,7 +1763,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    aria-label="Decrease videos done"
+                    aria-label={t('settings:studioSettings.videoGoal.decreaseDoneAria')}
                     onClick={() => updateField('videosDone', Math.max(0, settings.videosDone - 1))}
                     className="p-2 text-[#D7E2E7] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer"
                   >
@@ -1689,7 +1783,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   />
                   <button
                     type="button"
-                    aria-label="Increase videos done"
+                    aria-label={t('settings:studioSettings.videoGoal.increaseDoneAria')}
                     onClick={() => updateField('videosDone', Math.min(9999, settings.videosDone + 1))}
                     className="p-2 text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md cursor-pointer"
                   >
@@ -1700,7 +1794,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
 
               <div className="space-y-1.5">
                 <label htmlFor="settings-video-goal" className="block text-xs font-medium text-[#A2B3BC]">
-                  Video Goal (Target)
+                  {t('settings:studioSettings.videoGoal.targetLabel')}
                 </label>
                 <input
                   id="settings-video-goal"
@@ -1728,13 +1822,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 <div className="flex items-center gap-2">
                   <CalendarDays className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                    Series Mode (Day X of Y)
+                    {t('settings:studioSettings.seriesMode.title')}
                   </h3>
                 </div>
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
                   {settings.seriesModeEnabled
-                    ? 'ON: Scripts, hooks, captions, and headers include episodic "Day X of Y" numbering.'
-                    : 'OFF: Standalone videos with no "Day X of Y" labels or AI prompts.'}
+                    ? t('settings:studioSettings.seriesMode.onDesc')
+                    : t('settings:studioSettings.seriesMode.offDesc')}
                 </p>
               </div>
 
@@ -1750,7 +1844,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     : 'bg-[#111B21] border-[#2C404C]'
                 }`}
               >
-                <span className="sr-only">Toggle Series Mode (Day X of Y)</span>
+                <span className="sr-only">{t('settings:studioSettings.seriesMode.srToggle')}</span>
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                     settings.seriesModeEnabled
@@ -1764,7 +1858,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             {settings.seriesModeEnabled && (
               <div className="pt-2 border-t border-[#1A2830] flex items-center justify-between gap-3">
                 <label htmlFor="settings-series-total" className="text-xs font-medium text-[#A2B3BC]">
-                  Default Series Length (Days)
+                  {t('settings:studioSettings.seriesMode.defaultLengthLabel')}
                 </label>
                 <input
                   id="settings-series-total"
@@ -1788,10 +1882,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             className="space-y-2 bg-[#090F13] border border-[#1A2830] rounded-lg p-4"
           >
             <label htmlFor="settings-camera-gear" className="block text-sm font-semibold text-[#F1F5F6]">
-              Camera Gear &amp; Lighting Kit (Optional)
+              {t('settings:studioSettings.cameraGear.title')}
             </label>
             <p className="text-xs text-[#8CA0AB]">
-              Used by Video Blueprint Remix &amp; Filming Mode to tailor camera movement and lighting instructions to your actual gear.
+              {t('settings:studioSettings.cameraGear.desc')}
             </p>
             <input
               id="settings-camera-gear"
@@ -1799,7 +1893,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
               type="text"
               value={settings.cameraGear || ''}
               onChange={(e) => updateField('cameraGear', e.target.value)}
-              placeholder="e.g., Phone on tripod, window light, clip-on mic"
+              placeholder={t('settings:studioSettings.cameraGear.placeholder')}
               className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </section>
@@ -1814,7 +1908,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 htmlFor="settings-gravity-master-prompt"
                 className="block text-sm font-semibold text-[#F1F5F6]"
               >
-                DaVinci Resolve · Gravity Master Prompt Template
+                {t('settings:studioSettings.gravityMaster.title')}
               </label>
               <button
                 type="button"
@@ -1830,11 +1924,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded-md cursor-pointer transition-colors"
               >
                 <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                Reset to Default
+                {t('settings:studioSettings.gravityMaster.resetBtn')}
               </button>
             </div>
             <p className="text-xs text-[#8CA0AB]">
-              Permanent editing rules merged automatically above your Session Inputs and Reference Script in the Scripts tab.
+              {t('settings:studioSettings.gravityMaster.desc')}
             </p>
             <textarea
               id="settings-gravity-master-prompt"
@@ -1870,13 +1964,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 <div className="flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-[#8CA0AB]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                    Advanced / Developer Mode
+                    {t('settings:studioSettings.advancedMode.title')}
                   </h3>
                 </div>
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
                   {advancedMode
-                    ? 'ON: Exposes manual AI reasoning depth controls and optional model/system telemetry across the workspace.'
-                    : 'OFF: Keeps the creator workspace clean by hiding manual reasoning selectors and technical diagnostics.'}
+                    ? t('settings:studioSettings.advancedMode.onDesc')
+                    : t('settings:studioSettings.advancedMode.offDesc')}
                 </p>
               </div>
               <button
@@ -1891,7 +1985,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     : 'bg-[#111B21] border-[#2C404C]'
                 }`}
               >
-                <span className="sr-only">Toggle Advanced / Developer Mode</span>
+                <span className="sr-only">
+                  {t('settings:studioSettings.advancedMode.srToggle')}
+                </span>
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                     advancedMode
@@ -1909,32 +2005,26 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
               >
                 <div className="space-y-0.5">
                   <h4 className="text-xs font-semibold text-[#E2EBEE]">
-                    AI Reasoning Depth
+                    {t('settings:studioSettings.advancedMode.reasoningTitle')}
                   </h4>
                   <p className="text-[11px] text-[#8CA0AB] leading-relaxed">
-                    Choose <strong className="text-[#D7E2E7]">LOW</strong> for instant UI actions, <strong className="text-[#D7E2E7]">MEDIUM</strong> for scripts &amp; strategy, or <strong className="text-[#D7E2E7]">HIGH</strong> for deep multi-step audits.
+                    {t('settings:studioSettings.advancedMode.reasoningDesc')}
                   </p>
                 </div>
                 <div
                   role="group"
-                  aria-label="Select AI reasoning depth"
+                  aria-label={t('settings:studioSettings.advancedMode.reasoningGroupAria')}
                   className="grid grid-cols-3 gap-2"
                 >
-                  {(
-                    [
-                      { id: 'LOW', label: 'LOW', note: 'Fastest' },
-                      { id: 'MEDIUM', label: 'MEDIUM', note: 'Balanced depth' },
-                      { id: 'HIGH', label: 'HIGH', note: 'Deep reasoning' },
-                    ] as const
-                  ).map((opt) => {
-                    const active = reasoningLevel === opt.id;
+                  {(['LOW', 'MEDIUM', 'HIGH'] as const).map((levelId) => {
+                    const active = reasoningLevel === levelId;
                     return (
                       <button
-                        key={opt.id}
+                        key={levelId}
                         type="button"
-                        data-testid={`settings-reasoning-${opt.id}`}
+                        data-testid={`settings-reasoning-${levelId}`}
                         aria-pressed={active}
-                        onClick={() => onChangeReasoningLevel(opt.id)}
+                        onClick={() => onChangeReasoningLevel(levelId)}
                         className={`px-3 py-2 rounded-md border text-left transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#0C1D22] border-[#2BB3C0] text-[#F1F5F6]'
@@ -1946,10 +2036,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                             active ? 'text-[#2BB3C0]' : 'text-[#D7E2E7]'
                           }`}
                         >
-                          {opt.label}
+                          {t(`settings:studioSettings.advancedMode.levels.${levelId}.label`)}
                         </div>
                         <div className="text-[11px] text-[#7D939E] leading-tight mt-0.5">
-                          {opt.note}
+                          {t(`settings:studioSettings.advancedMode.levels.${levelId}.note`)}
                         </div>
                       </button>
                     );
@@ -1980,7 +2070,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             <div className="flex items-center gap-2">
               <CloudUpload className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
               <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                Auto Doc &amp; Image Sync
+                {t('settings:studioSettings.sync.title')}
               </h3>
             </div>
 
@@ -1990,18 +2080,26 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                   <span className="text-xs font-semibold text-[#F1F5F6]">
-                    Auto Google Docs Sync
+                    {t('settings:studioSettings.sync.autoDocsTitle')}
                   </span>
                   <span className="font-mono text-[11px] text-[#7D939E]">
-                    ({linkedDocsCount} linked{pendingDocsCount > 0 ? ` · ${pendingDocsCount} pending` : ''})
+                    {t('settings:studioSettings.sync.docsLinkedSummary', {
+                      linked: linkedDocsCount,
+                      pendingSuffix:
+                        pendingDocsCount > 0
+                          ? t('settings:studioSettings.sync.docsPendingSuffix', {
+                              pending: pendingDocsCount,
+                            })
+                          : '',
+                    })}
                   </span>
                 </div>
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
                   {autoDocSyncEnabled
                     ? hasGoogleDocsToken
-                      ? 'ON: Automatically updates dedicated Google Docs created from your scripts.'
-                      : 'ON: Authorize Google Docs in Vault → Docs to push automatic edits.'
-                    : 'OFF: Prompts before updating any linked Google Doc. Appended series docs stay manual.'}
+                      ? t('settings:studioSettings.sync.docsOnAuthorized')
+                      : t('settings:studioSettings.sync.docsOnUnauthorized')
+                    : t('settings:studioSettings.sync.docsOff')}
                 </p>
               </div>
               <button
@@ -2016,7 +2114,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     : 'bg-[#111B21] border-[#2C404C]'
                 }`}
               >
-                <span className="sr-only">Toggle Auto Google Docs Sync</span>
+                <span className="sr-only">{t('settings:studioSettings.sync.docsSrToggle')}</span>
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                     autoDocSyncEnabled
@@ -2036,7 +2134,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] rounded cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${isSyncingDocs ? 'animate-spin text-[#2BB3C0]' : ''}`} />
-                  {isSyncingDocs ? 'Syncing Docs...' : `Sync Pending Docs (${pendingDocsCount})`}
+                  {isSyncingDocs
+                    ? t('settings:studioSettings.sync.syncingDocsBtn')
+                    : t('settings:studioSettings.sync.syncPendingDocsBtn', {
+                        count: pendingDocsCount,
+                      })}
                 </button>
               </div>
             )}
@@ -2047,20 +2149,23 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <ImageIcon className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
                   <span className="text-xs font-semibold text-[#F1F5F6]">
-                    Auto Carousel Image Sync
+                    {t('settings:studioSettings.sync.autoImageTitle')}
                   </span>
                   {imageSyncSummary && (
                     <span className="font-mono text-[11px] text-[#7D939E]">
-                      ({imageSyncSummary.syncedToCloud}/{imageSyncSummary.totalReferenced} cloud)
+                      {t('settings:studioSettings.sync.imageCloudSummary', {
+                        synced: imageSyncSummary.syncedToCloud,
+                        total: imageSyncSummary.totalReferenced,
+                      })}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
                   {autoImageSyncEnabled
                     ? isCloudSignedIn
-                      ? 'ON: Carousel photos auto-sync securely across your phone, tablet, and desktop.'
-                      : 'ON: Photos save locally now and sync to cloud automatically once signed in.'
-                    : 'OFF: Carousel photos stay stored in this browser only.'}
+                      ? t('settings:studioSettings.sync.imageOnSignedIn')
+                      : t('settings:studioSettings.sync.imageOnSignedOut')
+                    : t('settings:studioSettings.sync.imageOff')}
                 </p>
               </div>
               <button
@@ -2075,7 +2180,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     : 'bg-[#111B21] border-[#2C404C]'
                 }`}
               >
-                <span className="sr-only">Toggle Auto Carousel Image Sync</span>
+                <span className="sr-only">{t('settings:studioSettings.sync.imageSrToggle')}</span>
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                     autoImageSyncEnabled
@@ -2095,7 +2200,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] rounded cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${isSyncingImages ? 'animate-spin text-[#2BB3C0]' : ''}`} />
-                  {isSyncingImages ? 'Syncing Photos...' : 'Sync Carousel Photos Now'}
+                  {isSyncingImages
+                    ? t('settings:studioSettings.sync.syncingPhotosBtn')
+                    : t('settings:studioSettings.sync.syncPhotosNowBtn')}
                 </button>
               </div>
             )}
@@ -2114,21 +2221,27 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   <ShieldCheck className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
                 )}
                 <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                  Cloud Sync &amp; Local Backup Safety
+                  {t('settings:studioSettings.backup.title')}
                 </h3>
               </div>
               <span className="font-mono text-[11px] text-[#8CA0AB] tabular-nums shrink-0">
-                {localWorkspaceItemCount} local items
-                {pendingCloudSyncCount > 0 ? ` · ${pendingCloudSyncCount} queued` : ''}
+                {t('settings:studioSettings.backup.localItemsCount', {
+                  count: localWorkspaceItemCount,
+                })}
+                {pendingCloudSyncCount > 0
+                  ? t('settings:studioSettings.backup.queuedSuffix', {
+                      count: pendingCloudSyncCount,
+                    })
+                  : ''}
               </span>
             </div>
 
             <p className="text-xs text-[#8CA0AB] leading-relaxed">
               {cloudQuotaPaused
-                ? 'Cloud sync is temporarily paused. Every edit continues saving automatically in this browser and stays queued so nothing is overwritten.'
+                ? t('settings:studioSettings.backup.pausedDesc')
                 : isCloudSignedIn
-                  ? 'Real-time Cloud Sync is active across your signed-in devices, including uploaded carousel photos, while changes also mirror locally in your browser.'
-                  : 'You are working in local browser storage. Sign in to enable live Cloud Sync for scripts, boards, notes, settings, and photos across all devices, or download a full backup file anytime.'}
+                  ? t('settings:studioSettings.backup.activeDesc')
+                  : t('settings:studioSettings.backup.localOnlyDesc')}
             </p>
 
             {backupNotice && (
@@ -2154,20 +2267,22 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       const file = onDownloadWorkspaceBackup();
                       setBackupNotice({
                         kind: 'success',
-                        text: `Downloaded full backup (${file}).`,
+                        text: t('settings:studioSettings.backup.downloadSuccess', { file }),
                       });
                     } catch (err) {
                       setBackupNotice({
                         kind: 'error',
                         text:
-                          err instanceof Error ? err.message : 'Could not create backup file.',
+                          err instanceof Error
+                            ? err.message
+                            : t('settings:studioSettings.backup.downloadError'),
                       });
                     }
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#4AD1DF] rounded-md cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  Download Full Backup (.json)
+                  {t('settings:studioSettings.backup.downloadBtn')}
                 </button>
               )}
 
@@ -2188,14 +2303,18 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                         .then((res) => {
                           setBackupNotice({
                             kind: 'success',
-                            text: `Restored ${res.itemCount} workspace items from backup and queued them for cloud sync.`,
+                            text: t('settings:studioSettings.backup.restoreSuccess', {
+                              count: res.itemCount,
+                            }),
                           });
                         })
                         .catch((err) => {
                           setBackupNotice({
                             kind: 'error',
                             text:
-                              err instanceof Error ? err.message : 'Could not restore backup file.',
+                              err instanceof Error
+                                ? err.message
+                                : t('settings:studioSettings.backup.restoreError'),
                           });
                         })
                         .finally(() => {
@@ -2211,7 +2330,9 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-50"
                   >
                     <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                    {isRestoringBackup ? 'Restoring...' : 'Restore Backup (.json)'}
+                    {isRestoringBackup
+                      ? t('settings:studioSettings.backup.restoringBtn')
+                      : t('settings:studioSettings.backup.restoreBtn')}
                   </button>
                 </>
               )}
@@ -2224,7 +2345,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Sync Now
+                  {t('settings:studioSettings.backup.syncNowBtn')}
                 </button>
               )}
             </div>
@@ -2233,7 +2354,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
               <div className="pt-2 border-t border-[#1A2830] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
                 <span className="inline-flex items-center gap-1.5">
                   <HardDriveDownload className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                  Need higher daily database reads immediately?
+                  {t('settings:studioSettings.backup.upgradePrompt')}
                 </span>
                 <a
                   href={firestoreUpgradeUrl}
@@ -2241,7 +2362,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-[#2BB3C0] hover:text-[#4AD1DF]"
                 >
-                  Upgrade Cloud Sync Plan
+                  {t('settings:studioSettings.backup.upgradeLink')}
                   <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </a>
               </div>
@@ -2257,7 +2378,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
           >
-            Done
+            {t('settings:studioSettings.doneBtn')}
           </button>
         </div>
       </div>

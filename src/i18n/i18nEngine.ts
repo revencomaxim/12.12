@@ -42,8 +42,33 @@ function getPluralRules(lang: UiLanguage): Intl.PluralRules {
   return rules;
 }
 
-export function resolveNestedKey(dict: TranslationDict | undefined | null, key: string): string | null {
-  if (!dict || typeof dict !== 'object' || !key) return null;
+const KNOWN_NAMESPACES = new Set<I18nNamespace>([
+  'public',
+  'common',
+  'workspace',
+  'explore',
+  'studio',
+  'settings',
+]);
+
+export function parseNamespacedKey(rawKey: string): {
+  ns: I18nNamespace | null;
+  key: string;
+} {
+  const colonIdx = rawKey.indexOf(':');
+  if (colonIdx > 0) {
+    const candidate = rawKey.slice(0, colonIdx) as I18nNamespace;
+    if (KNOWN_NAMESPACES.has(candidate)) {
+      return { ns: candidate, key: rawKey.slice(colonIdx + 1) };
+    }
+  }
+  return { ns: null, key: rawKey };
+}
+
+export function resolveNestedKey(dict: TranslationDict | undefined | null, rawKey: string): string | null {
+  if (!dict || typeof dict !== 'object' || !rawKey) return null;
+  const { key } = parseNamespacedKey(rawKey);
+  if (!key) return null;
   // Direct flat lookup first (supports legacy flat camelCase keys cleanly)
   const direct = dict[key];
   if (typeof direct === 'string') return direct;

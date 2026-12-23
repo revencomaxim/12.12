@@ -16,6 +16,7 @@ import {
   getCachedLocaleNamespace,
   hasLocaleGlobLoaders,
   loadLocaleNamespace,
+  parseNamespacedKey,
   tFromDict,
   type I18nNamespace,
   type TranslationDict,
@@ -48,7 +49,7 @@ export interface LanguageContextValue {
   language: UiLanguage;
   locale: string;
   setLanguage: (lang: UiLanguage | string) => Promise<void>;
-  t: (key: string, params?: TranslationParams) => string;
+  t: (key: string, params?: TranslationParams, fallback?: string) => string;
   loadNamespace: (ns: I18nNamespace) => Promise<TranslationDict>;
   weekdays: readonly string[];
   supportedLanguages: readonly UiLanguageMeta[];
@@ -72,14 +73,25 @@ const LanguageContext = createContext<LanguageContextValue>({
   language: 'en',
   locale: 'en-US',
   setLanguage: async () => {},
-  t: (key: string, params?: TranslationParams) => {
+  t: (key: string, params?: TranslationParams, fallback?: string) => {
+    const parsed = parseNamespacedKey(key);
+    if (parsed.ns) {
+      const nsDict = getCachedLocaleNamespace('en', parsed.ns);
+      const fromNs = tFromDict('en', nsDict, parsed.key, params);
+      if (fromNs !== parsed.key) return fromNs;
+    }
     const publicDict = getCachedLocaleNamespace('en', 'public');
-    const fromPublic = tFromDict('en', publicDict, key, params);
-    if (fromPublic !== key) return fromPublic;
+    const fromPublic = tFromDict('en', publicDict, parsed.key, params);
+    if (fromPublic !== parsed.key) return fromPublic;
     const common = getCachedLocaleNamespace('en', 'common');
-    const resolved = tFromDict('en', common, key, params);
-    if (resolved !== key) return resolved;
-    return resolveFromLegacyTable('en', key) ?? key;
+    const resolved = tFromDict('en', common, parsed.key, params);
+    if (resolved !== parsed.key) return resolved;
+    const legacy = resolveFromLegacyTable('en', parsed.key);
+    if (legacy !== null) return legacy;
+    if (typeof fallback === 'string') {
+      return params ? tFromDict('en', { __fb: fallback }, '__fb', params) : fallback;
+    }
+    return key;
   },
   loadNamespace: (ns: I18nNamespace) => loadLocaleNamespace('en', ns),
   weekdays: DEFAULT_WEEKDAYS,
@@ -188,18 +200,28 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             .filter((d): d is TranslationDict => Boolean(d))
         : [];
 
-    const t = (key: string, params?: TranslationParams): string => {
+    const t = (key: string, params?: TranslationParams, fallback?: string): string => {
+      const parsed = parseNamespacedKey(key);
+      if (parsed.ns) {
+        const nsActive = getCachedLocaleNamespace(language, parsed.ns);
+        const nsFallback = language !== 'en' ? getCachedLocaleNamespace('en', parsed.ns) : undefined;
+        const direct = tFromDict(language, nsActive, parsed.key, params, nsFallback);
+        if (direct !== parsed.key) return direct;
+      }
       for (let i = 0; i < activeDicts.length; i += 1) {
-        const translated = tFromDict(language, activeDicts[i], key, params, fallbackDicts[i]);
-        if (translated !== key) return translated;
+        const translated = tFromDict(language, activeDicts[i], parsed.key, params, fallbackDicts[i]);
+        if (translated !== parsed.key) return translated;
       }
       for (const fb of fallbackDicts) {
-        const translated = tFromDict(language, fb, key, params);
-        if (translated !== key) return translated;
+        const translated = tFromDict(language, fb, parsed.key, params);
+        if (translated !== parsed.key) return translated;
       }
-      const legacy = resolveFromLegacyTable(language, key);
+      const legacy = resolveFromLegacyTable(language, parsed.key);
       if (legacy !== null) {
-        return params ? tFromDict(language, { [key]: legacy }, key, params) : legacy;
+        return params ? tFromDict(language, { [parsed.key]: legacy }, parsed.key, params) : legacy;
+      }
+      if (typeof fallback === 'string') {
+        return params ? tFromDict(language, { __fb: fallback }, '__fb', params) : fallback;
       }
       return key;
     };

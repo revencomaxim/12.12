@@ -219,12 +219,19 @@ test('Metered routes reject 402 BEFORE invoking AI, attach credit headers + USD 
     assert.equal(aiInvocations, 0, 'AI must NEVER be invoked when balance is insufficient');
     const body402 = (await res402.json()) as Record<string, unknown>;
     assert.deepEqual(body402, {
+      ok: false,
       code: 'INSUFFICIENT_CREDITS',
       actionKey: 'script_generate',
       requiredCredits: 5,
       remainingCredits: 1,
       planTier: 'free',
       nextResetAt: null,
+      params: {
+        required: 5,
+        remaining: 1,
+        actionKey: 'script_generate',
+      },
+      error: 'Insufficient credits (1 remaining, 5 required). Upgrade or add a credit pack to continue.',
     });
 
     // 2. Starter user succeeds: drains 4 monthly + 1 topup = 5 cr, sets response headers, persists summed tokens + USD cost
@@ -388,10 +395,16 @@ test('VideoRadar Free-tier anti-bleed blocks auto-scout & manual pulls (403), ca
     });
     assert.equal(freeManualRes.status, 403);
     assert.deepEqual(await freeManualRes.json(), {
+      ok: false,
       code: 'PLAN_UPGRADE_REQUIRED',
       feature: 'radar_manual_pull',
       requiredPlan: 'starter',
       message: 'Upgrade to Starter to pull live fresh niche waves.',
+      params: {
+        requiredPlan: 'Starter',
+        feature: 'radar_manual_pull',
+      },
+      error: 'Upgrade to Starter to pull live fresh niche waves.',
     });
 
     // 3. Paid Starter user manual fresh pull deducts 3 cr + records ScrapeCreators call telemetry

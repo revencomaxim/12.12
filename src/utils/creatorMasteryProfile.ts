@@ -349,10 +349,74 @@ const VERBOSITY_PROMPT_SHORT: Readonly<Record<MasteryVerbosityMode, string>> = O
   mastered_shorthand: 'mastered_shorthand (<=15w peer shorthand)',
 });
 
-export function getVerbosityDisplayLabel(mode: MasteryVerbosityMode): string {
-  if (mode === 'mastered_shorthand') return 'Mastered · Shorthand';
-  if (mode === 'developing_fading') return 'Developing · Fading';
-  return 'Novice · Full';
+export type MasteryTranslator = (key: string, params?: Record<string, string | number>) => string;
+
+function translateOrFallback(
+  t: MasteryTranslator | undefined,
+  key: string,
+  fallback: string,
+  params?: Record<string, string | number>
+): string {
+  if (!t) return fallback;
+  const translated = t(key, params);
+  if (!translated || translated === key || translated === key.replace(/^settings:/, '')) {
+    return fallback;
+  }
+  return translated;
+}
+
+export function getLocalizedCreatorArchetypeOptions(
+  t?: MasteryTranslator
+): CreatorArchetypeOption[] {
+  return CREATOR_ARCHETYPE_OPTIONS.map((opt) => ({
+    ...opt,
+    label: translateOrFallback(t, `settings:mastery.archetypes.${opt.id}.label`, opt.label),
+    shortLabel: translateOrFallback(
+      t,
+      `settings:mastery.archetypes.${opt.id}.shortLabel`,
+      opt.shortLabel
+    ),
+    stageBadge: translateOrFallback(
+      t,
+      `settings:mastery.archetypes.${opt.id}.stageBadge`,
+      opt.stageBadge
+    ),
+    description: translateOrFallback(
+      t,
+      `settings:mastery.archetypes.${opt.id}.description`,
+      opt.description
+    ),
+  }));
+}
+
+export function getLocalizedWeeklyShootStyleOptions(
+  t?: MasteryTranslator
+): { id: WeeklyShootStyle; label: string; hint: string }[] {
+  return WEEKLY_SHOOT_STYLE_OPTIONS.map((opt) => ({
+    id: opt.id,
+    label: translateOrFallback(t, `settings:mastery.weeklyShootStyles.${opt.id}.label`, opt.label),
+    hint: translateOrFallback(t, `settings:mastery.weeklyShootStyles.${opt.id}.hint`, opt.hint),
+  }));
+}
+
+export function getLocalizedSkillCompetencyLabel(
+  key: SkillCompetencyKey,
+  t?: MasteryTranslator
+): string {
+  return translateOrFallback(t, `settings:mastery.skills.${key}`, SKILL_COMPETENCY_LABELS[key]);
+}
+
+export function getVerbosityDisplayLabel(
+  mode: MasteryVerbosityMode,
+  t?: MasteryTranslator
+): string {
+  if (mode === 'mastered_shorthand') {
+    return translateOrFallback(t, 'settings:mastery.verbosity.mastered_shorthand', 'Mastered · Shorthand');
+  }
+  if (mode === 'developing_fading') {
+    return translateOrFallback(t, 'settings:mastery.verbosity.developing_fading', 'Developing · Fading');
+  }
+  return translateOrFallback(t, 'settings:mastery.verbosity.novice_full', 'Novice · Full');
 }
 
 /**

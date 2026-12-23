@@ -35,6 +35,7 @@ import {
   type WorkspaceToolRegistryItem,
 } from './workspaceNavigation';
 import type { PersonalHelperBrief } from '../../utils/personalHelperBrief';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 const TOOL_ICON_MAP: Record<
   WorkspaceToolIconKey,
@@ -97,11 +98,13 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
   onAskHelper,
   onStartTour,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
 
   const groupedTools = useMemo(
-    () => getOrganizedToolDirectory(true, query),
-    [query]
+    () => getOrganizedToolDirectory(true, query, t),
+    [query, t]
   );
 
   const handleClose = () => {
@@ -115,8 +118,8 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
       onClose={handleClose}
       overlayId="mobile-command-hub"
       testId="mobile-command-hub"
-      title="All Tools"
-      subtitle="Every YouTuMax studio organized by step"
+      title={t('workspace:mobileHub.title')}
+      subtitle={t('workspace:mobileHub.subtitle')}
       heightMode="tall"
     >
       <div className="space-y-4">
@@ -131,15 +134,15 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             data-testid="hub-search-input"
-            aria-label="Filter workspaces and tools"
-            placeholder="Search tools…"
+            aria-label={t('workspace:mobileHub.searchAria')}
+            placeholder={t('workspace:mobileHub.searchPlaceholder')}
             className="w-full min-h-[44px] pl-10 pr-10 rounded-xl bg-[#191a1f] border border-white/[0.10] text-base text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-white/[0.22]"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              aria-label="Clear filter"
+              aria-label={t('workspace:mobileHub.clearFilterAria')}
               className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-[38px] min-w-[38px] rounded-lg text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -164,7 +167,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-[#f7f8f8] cursor-pointer transition-colors"
               >
                 <span className="h-2 w-2 rounded-full bg-[#38bdf8] shrink-0" />
-                <span className="truncate">Today&apos;s Plan</span>
+                <span className="truncate">{t('workspace:mobileHub.todaysPlan')}</span>
                 {helperBrief.badgeCount > 0 && (
                   <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-[10px] font-semibold text-[#38bdf8]">
                     {helperBrief.badgeCount}
@@ -183,7 +186,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-[#d0d6e0] cursor-pointer transition-colors shrink-0"
               >
                 <Compass className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                <span>Tour</span>
+                <span>{t('workspace:mobileHub.tour')}</span>
               </button>
             )}
             {helperBrief && onAskHelper && (
@@ -197,7 +200,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-xs font-semibold text-[#08090a] cursor-pointer transition-colors shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
-                <span>Ask AI</span>
+                <span>{t('workspace:mobileHub.askAi')}</span>
               </button>
             )}
           </div>
@@ -207,7 +210,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
         {!query.trim() && (
           <div data-testid="mobile-pro-quick-studios" className="space-y-1.5">
             <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] px-0.5">
-              Pro Power Studios
+              {t('workspace:mobileHub.proPowerStudios')}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {([
@@ -221,11 +224,17 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 'storyboard',
                 'dm-inbox',
               ] as const)
-                .map((id) => WORKSPACE_TOOL_REGISTRY.find((t) => t.id === id))
+                .map((id) => WORKSPACE_TOOL_REGISTRY.find((item) => item.id === id))
                 .filter((item): item is WorkspaceToolRegistryItem => Boolean(item))
                 .map((item) => {
                   const Icon = TOOL_ICON_MAP[item.icon] || LayoutGrid;
                   const isActive = activeSurfaceKey === item.surfaceKey;
+                  const localizedLabel =
+                    item.id === 'calendar'
+                      ? t('workspace:mobileHub.quickCalendar')
+                      : item.id === 'pulse'
+                        ? t('workspace:mobileHub.quickPulse')
+                        : t(`workspace:nav.tools.${item.id}.label`, undefined, item.label);
                   return (
                     <button
                       key={`quick-${item.id}`}
@@ -243,11 +252,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                     >
                       <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#38bdf8]' : 'text-[#d0d6e0]'}`} aria-hidden="true" />
                       <span className="text-[11px] font-medium leading-tight line-clamp-1">
-                        {item.id === 'calendar'
-                          ? 'Calendar'
-                          : item.id === 'pulse'
-                            ? 'Channel Pulse'
-                            : item.label}
+                        {localizedLabel}
                       </span>
                     </button>
                   );
@@ -284,14 +289,14 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-[13.5px] font-semibold text-[#f7f8f8]">
-                      Video Editor
+                      {t('workspace:mobileHub.videoEditorTitle')}
                     </span>
                     <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#38bdf8]">
-                      Rough Cut Studio
+                      {t('workspace:mobileHub.roughCutStudioBadge')}
                     </span>
                   </div>
                   <p className="text-[11.5px] text-[#8a8f98] truncate mt-0.5">
-                    Cut silence, add captions &amp; export MP4
+                    {t('workspace:mobileHub.videoEditorDesc')}
                   </p>
                 </div>
                 <ArrowRight className="w-4 h-4 text-[#8a8f98] shrink-0" />
@@ -302,14 +307,14 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
         {/* 4. Categorized All Tools Directory */}
         {groupedTools.length === 0 ? (
           <div className="rounded-2xl bg-[#0B0E11]/70 border border-white/[0.06] px-4 py-6 text-center text-xs text-[#8D99A6]">
-            No tools match &ldquo;{query}&rdquo;.
+            {t('workspace:mobileHub.noToolsMatch', { query })}
           </div>
         ) : (
           <div className="space-y-4">
             {groupedTools.map((bucket) => (
               <section
                 key={bucket.group}
-                aria-label={`${bucket.label} tools`}
+                aria-label={t('workspace:mobileHub.groupAria', { label: bucket.label })}
                 className="space-y-1.5"
               >
                 <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] px-0.5">
@@ -359,7 +364,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                             </span>
                             {isActive && (
                               <span className="text-[11px] font-medium text-[#38bdf8] shrink-0">
-                                · Active
+                                {t('workspace:mobileHub.activeSuffix')}
                               </span>
                             )}
                           </div>
@@ -389,12 +394,12 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
           >
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-[#f7f8f8]">
-                Show Extra Tabs in Top Bar
+                {t('workspace:mobileHub.extraTabsTitle')}
               </div>
               <p className="text-[11.5px] text-[#8a8f98] truncate">
                 {advancedMode
-                  ? 'Strategy Board, Visual Studio & Blueprints pinned to top bar'
-                  : 'Keep top bar simple (every tool is always right here)'}
+                  ? t('workspace:mobileHub.extraTabsOnDesc')
+                  : t('workspace:mobileHub.extraTabsOffDesc')}
               </p>
             </div>
             <span

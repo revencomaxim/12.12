@@ -19,6 +19,7 @@ import {
   type PersistedAgentMessage,
   type PersistedAgentThread,
 } from '../utils/copilotThreadUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface StrategyBoardAgentPanelProps {
   isOpen: boolean;
@@ -70,12 +71,12 @@ function summarizeSelectedContext(selectedItems: StrategyBoardItem[]): string {
     .join('\n\n');
 }
 
-function extractDropTitle(text: string): string {
+function extractDropTitle(text: string, fallbackTitle: string): string {
   const firstLine = (text || '')
     .split('\n')
     .map((l) => l.replace(/^#+\s*/, '').replace(/^Angle:\s*/i, '').trim())
     .find(Boolean);
-  if (!firstLine) return 'AI Agent Synthesis';
+  if (!firstLine) return fallbackTitle;
   return firstLine.length > 72 ? `${firstLine.slice(0, 69)}...` : firstLine;
 }
 
@@ -99,6 +100,8 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
   onOpenVideoRadar,
   renderCollapsedBar = false,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const threadStorageKeySuffix = `${userId || 'guest'}:board-${boardId || 'default'}`;
 
   const [thread, setThread] = useState<PersistedAgentThread>(() => {
@@ -107,7 +110,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
     return createNewAgentThread({
       userId: threadStorageKeySuffix,
       contextScope: 'workspace',
-      title: `${boardTitle} Agent`,
+      title: t('agent.panel.threadTitle', { boardTitle }),
     });
   });
 
@@ -127,7 +130,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
         createNewAgentThread({
           userId: threadStorageKeySuffix,
           contextScope: 'workspace',
-          title: `${boardTitle} Agent`,
+          title: t('agent.panel.threadTitle', { boardTitle }),
         })
       );
     }
@@ -180,7 +183,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
     }));
     setInputValue('');
     setIsSending(true);
-    setStatusLabel('Reading selected board context...');
+    setStatusLabel(t('agent.panel.readingContext'));
 
     const selectedSummary = summarizeSelectedContext(selectedItems);
     const boardSummary =
@@ -242,7 +245,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
               reader.read(),
               new Promise<never>((_, reject) => {
                 timerId = setTimeout(
-                  () => reject(new Error('AI Agent stream timed out.')),
+                  () => reject(new Error(t('agent.panel.streamTimedOut'))),
                   90_000
                 );
               }),
@@ -271,17 +274,17 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                   error?: string;
                 };
                 if (evt.type === 'step' && evt.step) {
-                  setStatusLabel(evt.step.label || evt.step.title || 'Synthesizing...');
+                  setStatusLabel(evt.step.label || evt.step.title || t('agent.panel.synthesizing'));
                 } else if (evt.type === 'final' && evt.payload) {
                   finalReply = String(evt.payload.reply || '').trim();
                   receivedFinal = true;
                   void reader.cancel().catch(() => {});
                   break streamLoop;
                 } else if (evt.type === 'error') {
-                  throw new Error(evt.error || 'AI Agent failed to respond.');
+                  throw new Error(evt.error || t('agent.panel.failedToRespond'));
                 }
               } catch (parseErr) {
-                if (parseErr instanceof Error && /AI Agent failed/i.test(parseErr.message)) {
+                if (parseErr instanceof Error && parseErr.message) {
                   throw parseErr;
                 }
               }
@@ -309,14 +312,13 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
       } else {
         const data = (await resp.json()) as { reply?: string; error?: string };
         if (!resp.ok) {
-          throw new Error(data.error || 'AI Agent request failed.');
+          throw new Error(data.error || t('agent.panel.requestFailed'));
         }
         finalReply = String(data.reply || '').trim();
       }
 
       if (!finalReply) {
-        finalReply =
-          'Synthesized your selected board context. Click "+ Drop to Board" below to pin this breakdown directly onto your canvas.';
+        finalReply = t('agent.panel.emptyFallbackReply');
       }
 
       setThread((prev) => ({
@@ -330,14 +332,14 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
       }));
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Could not reach AI Agent right now.';
+        err instanceof Error ? err.message : t('agent.panel.couldNotReach');
       setThread((prev) => ({
         ...prev,
         messages: prev.messages.map((m) =>
           m.id === assistantId
             ? {
                 ...m,
-                text: `Unable to complete synthesis: ${msg}`,
+                text: t('agent.panel.unableToComplete', { error: msg }),
                 isStreaming: false,
               }
             : m
@@ -365,10 +367,8 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
   }, [externalPromptRequest]);
 
   const selectedCount = selectedItems.length;
-  const selectedLabel =
-    selectedCount === 1 ? '1 card selected' : `${selectedCount} cards selected`;
-  const compactCountLabel =
-    selectedCount === 1 ? '1 card' : `${selectedCount} cards`;
+  const selectedLabel = t('agent.panel.selectedCardsCount', { count: selectedCount });
+  const compactCountLabel = t('agent.panel.compactCardsCount', { count: selectedCount });
 
   // Collapsed State: ONLY the single floating bottom bar input is rendered
   if (!isOpen) {
@@ -396,8 +396,8 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask AI Agent about this board..."
-            aria-label="Ask AI Agent about this board"
+            placeholder={t('agent.panel.askPlaceholder')}
+            aria-label={t('agent.panel.askAria')}
             className="w-full bg-transparent border-0 p-0 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none"
           />
         </div>
@@ -406,8 +406,8 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             type="button"
             data-testid="expand-agent-btn"
             onClick={() => onToggleOpen(true)}
-            aria-label="Expand AI Agent panel"
-            title="Expand AI Agent panel"
+            aria-label={t('agent.panel.expandAria')}
+            title={t('agent.panel.expandAria')}
             className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#0B0E11] transition-colors cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -415,7 +415,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
           <button
             type="submit"
             disabled={!inputValue.trim() || isSending}
-            aria-label="Send prompt to AI Agent"
+            aria-label={t('agent.panel.sendAria')}
             className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#8b5cf6] text-[#0B0E11] hover:opacity-90 disabled:opacity-45 transition-opacity cursor-pointer"
           >
             <ArrowUp className="w-4 h-4" />
@@ -427,7 +427,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
 
   const handleDropMessage = async (msg: PersistedAgentMessage) => {
     await onDropReplyToBoard({
-      title: extractDropTitle(msg.text),
+      title: extractDropTitle(msg.text, t('agent.panel.defaultDropTitle')),
       body: msg.text,
     });
     setDroppedMessageIds((prev) => ({ ...prev, [msg.id]: true }));
@@ -438,7 +438,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
       createNewAgentThread({
         userId: threadStorageKeySuffix,
         contextScope: 'workspace',
-        title: `${boardTitle} Agent`,
+        title: t('agent.panel.threadTitle', { boardTitle }),
       })
     );
     setDroppedMessageIds({});
@@ -448,14 +448,14 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
     <aside
       id="ai-agent-panel"
       data-testid="ai-agent-panel"
-      aria-label="AI Agent"
+      aria-label={t('agent.panel.panelAria')}
       className="fixed inset-x-0 bottom-0 max-h-[75dvh] rounded-t-[12px] z-40 lg:static lg:inset-auto lg:max-h-none lg:rounded-none lg:z-auto w-full lg:w-[380px] shrink-0 bg-[#13181E] border-t lg:border-t-0 lg:border-l border-[#222B35] flex flex-col justify-between min-h-0 overflow-hidden shadow-2xl lg:shadow-none"
     >
       {/* Header */}
       <div className="px-4 py-3 border-b border-[#222B35] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="font-label text-[16px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-            AI AGENT
+            {t('agent.panel.headerTitle')}
           </span>
           <span
             id="selected-context-pill"
@@ -471,8 +471,8 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             <button
               type="button"
               onClick={handleResetThread}
-              title="Clear thread"
-              aria-label="Clear AI Agent thread"
+              title={t('agent.panel.clearThreadTitle')}
+              aria-label={t('agent.panel.clearThreadAria')}
               className="p-1.5 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#0B0E11] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -483,8 +483,8 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             data-testid="collapse-agent-btn"
             type="button"
             onClick={() => onToggleOpen(false)}
-            aria-label="Collapse AI Agent panel"
-            title="Collapse AI Agent panel"
+            aria-label={t('agent.panel.collapseAria')}
+            title={t('agent.panel.collapseAria')}
             className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#0B0E11] transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
@@ -501,15 +501,14 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
           <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8b5cf6]">
-                READY TO SYNTHESIZE
+                {t('agent.panel.readyToSynthesize')}
               </span>
               <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
-                {selectedCount} active
+                {t('agent.panel.activeCount', { count: selectedCount })}
               </span>
             </div>
             <p className="text-[13px] leading-[1.45] text-[#C2CBD4]">
-              Select cards on your Strategy Board to combine winning Reel hooks,
-              pacing beat sheets, and priority notes into shoot-ready scripts.
+              {t('agent.panel.emptyDescription')}
             </p>
             {selectedItems.length > 0 && (
               <div className="pt-2 border-t border-[#222B35] space-y-1">
@@ -552,19 +551,21 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8b5cf6] inline-flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
-                    SYNTHESIS · {selectedCount > 0 ? `${selectedCount} SOURCES` : 'BOARD'}
+                    {selectedCount > 0
+                      ? t('agent.panel.synthesisSources', { count: selectedCount })
+                      : t('agent.panel.synthesisBoard')}
                   </span>
                   {msg.isStreaming && (
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#38B27A]">
                       <Loader2 className="w-3 h-3 animate-spin" />
-                      Live
+                      {t('agent.panel.liveBadge')}
                     </span>
                   )}
                 </div>
 
                 {msg.isStreaming && !msg.text ? (
                   <div className="text-[12px] text-[#8D99A6] py-2">
-                    {statusLabel || 'Synthesizing selected cards...'}
+                    {statusLabel || t('agent.panel.synthesizingSelected')}
                   </div>
                 ) : (
                   <div className="text-[13px] leading-[1.5] text-[#D6DEE6] whitespace-pre-wrap">
@@ -585,7 +586,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>{isDropped ? 'Dropped to Board' : '+ Drop to Board'}</span>
+                      <span>{isDropped ? t('agent.panel.droppedToBoard') : t('agent.panel.dropToBoardBtn')}</span>
                     </button>
                   </div>
                 )}
@@ -610,7 +611,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             }
             className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#8b5cf6] transition-colors cursor-pointer disabled:opacity-50"
           >
-            Synthesize Selected
+            {t('agent.panel.chipSynthesizeSelected')}
           </button>
           <button
             type="button"
@@ -624,7 +625,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             }
             className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#8b5cf6] transition-colors cursor-pointer disabled:opacity-50"
           >
-            Shoot-Ready Script
+            {t('agent.panel.chipShootReadyScript')}
           </button>
           <button
             type="button"
@@ -639,7 +640,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             }}
             className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0B0E11] border border-[#222B35] text-[#8D99A6] text-[12px] font-medium hover:text-[#F3F5F7] hover:border-[#8b5cf6] transition-colors cursor-pointer"
           >
-            Find Niche Outliers
+            {t('agent.panel.chipFindOutliers')}
           </button>
         </div>
 
@@ -656,14 +657,14 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask AI Agent about this board..."
-            aria-label="Ask AI Agent about this board"
+            placeholder={t('agent.panel.askPlaceholder')}
+            aria-label={t('agent.panel.askAria')}
             className="flex-1 min-w-0 bg-transparent border-0 p-0 text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none"
           />
           <button
             type="submit"
             disabled={!inputValue.trim() || isSending}
-            aria-label="Send prompt to AI Agent"
+            aria-label={t('agent.panel.sendAria')}
             className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-[#8b5cf6] text-[#0B0E11] hover:opacity-90 disabled:opacity-45 transition-opacity shrink-0 cursor-pointer"
           >
             {isSending ? (

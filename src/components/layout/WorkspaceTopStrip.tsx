@@ -5,6 +5,7 @@ import {
   isFirstVideoChecklistDone,
   type FirstVideoChecklistState,
 } from '../../utils/firstVideoChecklist';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 export interface WorkspaceResumeTarget {
   id: string;
@@ -42,6 +43,8 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
   onStartTour,
   onLaunchExpressReelToScript,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const showChecklist = !isFirstVideoChecklistDone(checklist);
 
@@ -58,9 +61,13 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
       {
         id: 'dna',
         number: 1,
-        title: checklist.dnaMapped ? 'Creator DNA Mapped' : 'Map Creator DNA',
-        description: 'Dial in your voice, niche positioning, and target audience.',
-        actionLabel: checklist.dnaMapped ? 'Review' : 'Map DNA',
+        title: checklist.dnaMapped
+          ? t('nav.topStrip.dnaMappedTitle')
+          : t('nav.topStrip.dnaMapTitle'),
+        description: t('nav.topStrip.dnaDesc'),
+        actionLabel: checklist.dnaMapped
+          ? t('nav.topStrip.dnaReviewAction')
+          : t('nav.topStrip.dnaMapAction'),
         completed: checklist.dnaMapped,
         isCurrent: !checklist.dnaMapped,
         testId: 'checklist-guide-step-dna',
@@ -69,9 +76,13 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
       {
         id: 'pin',
         number: 2,
-        title: checklist.pinnedReel ? '1 Reel Pinned to Studio' : 'Pin 1 Reel to Studio',
-        description: 'Tap Adapt in Studio on any standout Reel in your feed.',
-        actionLabel: checklist.pinnedReel ? 'Browse' : 'Pin 1 Reel',
+        title: checklist.pinnedReel
+          ? t('nav.topStrip.pinDoneTitle')
+          : t('nav.topStrip.pinTodoTitle'),
+        description: t('nav.topStrip.pinDesc'),
+        actionLabel: checklist.pinnedReel
+          ? t('nav.topStrip.pinBrowseAction')
+          : t('nav.topStrip.pinAction'),
         completed: checklist.pinnedReel,
         isCurrent: checklist.dnaMapped && !checklist.pinnedReel,
         testId: 'checklist-guide-step-pin',
@@ -80,9 +91,13 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
       {
         id: 'draft',
         number: 3,
-        title: checklist.draftedScript ? 'First Script Drafted' : 'Draft First Script',
-        description: 'Turn your pinned hook and structure into a shoot-ready script.',
-        actionLabel: checklist.draftedScript ? 'Open Studio' : 'Draft Script',
+        title: checklist.draftedScript
+          ? t('nav.topStrip.draftDoneTitle')
+          : t('nav.topStrip.draftTodoTitle'),
+        description: t('nav.topStrip.draftDesc'),
+        actionLabel: checklist.draftedScript
+          ? t('nav.topStrip.draftOpenAction')
+          : t('nav.topStrip.draftAction'),
         completed: checklist.draftedScript,
         isCurrent: checklist.dnaMapped && checklist.pinnedReel && !checklist.draftedScript,
         testId: 'checklist-guide-step-draft',
@@ -98,28 +113,28 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
     } = onLaunchExpressReelToScript && !checklist.draftedScript
       ? {
           number: 2,
-          label: '1-Click Reel to Script',
-          actionLabel: '60s Script',
+          label: t('nav.topStrip.expressLabel'),
+          actionLabel: t('nav.topStrip.expressMobileAction'),
           onClick: () => handleTriggerAndCollapse(onLaunchExpressReelToScript),
         }
       : !checklist.dnaMapped
         ? {
             number: 1,
-            label: 'Map Creator DNA',
-            actionLabel: '1. Map DNA',
+            label: t('nav.topStrip.dnaMapTitle'),
+            actionLabel: t('nav.topStrip.dnaNextAction'),
             onClick: () => handleTriggerAndCollapse(onTriggerStepDna),
           }
         : !checklist.pinnedReel
           ? {
               number: 2,
-              label: 'Pin 1 Reel to Studio',
-              actionLabel: '2. Pin 1 Reel',
+              label: t('nav.topStrip.pinTodoTitle'),
+              actionLabel: t('nav.topStrip.pinNextAction'),
               onClick: () => handleTriggerAndCollapse(onTriggerStepPinReel),
             }
           : {
               number: 3,
-              label: 'Draft First Script',
-              actionLabel: '3. Draft Script',
+              label: t('nav.topStrip.draftTodoTitle'),
+              actionLabel: t('nav.topStrip.draftNextAction'),
               onClick: () => handleTriggerAndCollapse(onTriggerStepDraftScript),
             };
 
@@ -156,7 +171,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               </span>
               <div className="min-w-0">
                 <div
-                  className={`text-xs font-semibold truncate ${
+                  className={`text-xs font-semibold line-clamp-2 ${
                     step.completed
                       ? 'text-emerald-200'
                       : step.isCurrent
@@ -205,7 +220,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-sky-400 shrink-0 cursor-pointer hover:text-sky-300 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>FIRST VIDEO</span>
+                <span>{t('nav.topStrip.firstVideoLabel')}</span>
                 <span className="text-[#71717A] tabular-nums">({completedCount}/3)</span>
               </button>
 
@@ -227,7 +242,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   ) : (
                     <span className="font-mono text-[11px] text-sky-400">1.</span>
                   )}
-                  <span>Creator DNA Mapped</span>
+                  <span>{t('nav.topStrip.dnaMappedTitle')}</span>
                 </button>
 
                 {/* Step 2 */}
@@ -248,7 +263,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   ) : (
                     <span className="font-mono text-[11px]">2.</span>
                   )}
-                  <span>Pin 1 Reel</span>
+                  <span>{t('nav.topStrip.pinShortLabel')}</span>
                 </button>
 
                 {/* Step 3 */}
@@ -269,7 +284,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   ) : (
                     <span className="font-mono text-[11px]">3.</span>
                   )}
-                  <span>Draft First Script</span>
+                  <span>{t('nav.topStrip.draftTodoTitle')}</span>
                 </button>
               </div>
             </div>
@@ -283,7 +298,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-[#ffffff] hover:bg-[#e5e7eb] text-[11px] font-semibold text-[#08090a] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>60s Reel → Script</span>
+                  <span>{t('nav.topStrip.expressDesktopAction')}</span>
                 </button>
               )}
               {onStartTour && (
@@ -293,7 +308,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                   onClick={onStartTour}
                   className="hidden lg:inline-flex items-center gap-1 px-2.5 h-7 rounded-md border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.16] hover:text-[#f7f8f8] text-[11px] font-medium text-[#d0d6e0] whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <span>30s Tour</span>
+                  <span>{t('nav.topStrip.tourShort')}</span>
                 </button>
               )}
               <button
@@ -301,8 +316,16 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 data-testid="desktop-expand-first-video-strip-btn"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
-                aria-label={expanded ? 'Collapse First Video guide' : 'Expand First Video guide'}
-                title={expanded ? 'Collapse guide' : 'Expand 3-step guide'}
+                aria-label={
+                  expanded
+                    ? t('nav.topStrip.collapseGuideAria')
+                    : t('nav.topStrip.expandGuideAria')
+                }
+                title={
+                  expanded
+                    ? t('nav.topStrip.collapseGuideTitle')
+                    : t('nav.topStrip.expandGuideTitle')
+                }
                 className="flex items-center justify-center w-7 h-7 rounded-md text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] cursor-pointer transition-colors"
               >
                 <ChevronDown
@@ -315,8 +338,8 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 type="button"
                 data-testid="dismiss-first-video-strip-btn"
                 onClick={onDismissChecklist}
-                aria-label="Dismiss First Video checklist"
-                title="Dismiss checklist"
+                aria-label={t('nav.topStrip.dismissChecklistAria')}
+                title={t('nav.topStrip.dismissChecklistTitle')}
                 className="flex items-center justify-center w-7 h-7 rounded-md text-[#71717A] hover:text-[#F8FAFC] hover:bg-white/[0.06] cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
@@ -334,7 +357,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               className="flex items-center gap-1.5 min-w-0 cursor-pointer text-left"
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-sky-400 whitespace-nowrap shrink-0">
-                FIRST VIDEO
+                {t('nav.topStrip.firstVideoLabel')}
               </span>
               <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E4E4E7] shrink-0">
                 {completedCount}/3
@@ -363,7 +386,11 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 data-testid="mobile-expand-first-video-strip-btn"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
-                aria-label={expanded ? 'Collapse First Video checklist' : 'Expand First Video checklist'}
+                aria-label={
+                  expanded
+                    ? t('nav.topStrip.collapseChecklistAria')
+                    : t('nav.topStrip.expandChecklistAria')
+                }
                 className="flex items-center justify-center min-w-[32px] min-h-[32px] rounded-lg border border-white/[0.08] bg-white/[0.03] text-[#D4D4D8] hover:text-sky-300 cursor-pointer shrink-0 transition-colors"
               >
                 <ChevronDown
@@ -377,7 +404,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
                 type="button"
                 data-testid="mobile-dismiss-first-video-strip-btn"
                 onClick={onDismissChecklist}
-                aria-label="Dismiss checklist"
+                aria-label={t('nav.topStrip.dismissChecklistTitle')}
                 className="flex items-center justify-center min-w-[30px] min-h-[32px] rounded-lg text-[#71717A] hover:text-[#F8FAFC] cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
@@ -407,7 +434,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
       >
         <div className="flex items-center gap-2 min-w-0">
           <PlayCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="text-xs text-[#A1A1AA] shrink-0">Continue:</span>
+          <span className="text-xs text-[#A1A1AA] shrink-0">{t('nav.topStrip.continueLabel')}</span>
           <span className="text-xs font-medium text-[#F8FAFC] truncate">
             {resumeTarget.title}
           </span>

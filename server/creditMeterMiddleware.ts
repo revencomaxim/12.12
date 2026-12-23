@@ -33,6 +33,8 @@ import {
   recordRefundedFailure,
 } from './refundAbuseGuard.ts';
 import { sanitizeInstagramHandleInput } from '../src/utils/channelPulseViewMath.ts';
+import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export type RouteCreditPolicy =
   | {
@@ -312,6 +314,7 @@ const ALLOWED_ERROR_RESPONSE_KEYS = new Set([
   'error',
   'message',
   'code',
+  'params',
   'violations',
   'retryAfterSec',
   'retryAfterSeconds',
@@ -328,9 +331,23 @@ const ALLOWED_ERROR_RESPONSE_KEYS = new Set([
 /**
  * Zero-Data-on-Refund sanitizer: guarantees refunded HTTP 4xx/5xx error bodies
  * NEVER leak partial generated scripts, concepts, images, or ideas while always
- * including `{ refunded: true, refundNotice: 'No credits were charged.' }`.
+ * including localized `{ refunded: true, refundNotice }`.
  */
-function sanitizeRefundedErrorPayload(payload: unknown): Record<string, unknown> {
+function sanitizeRefundedErrorPayload(
+  payload: unknown,
+  uiLanguage: UiLanguage = 'en'
+): Record<string, unknown> {
+  const defaultError = localizeServerError(
+    'GENERATION_FAILED_SHORT',
+    uiLanguage,
+    'Generation failed. Please try again.'
+  ).error;
+  const refundNotice = localizeServerError(
+    'NO_CREDITS_CHARGED',
+    uiLanguage,
+    'No credits were charged.'
+  ).error;
+
   if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
     const src = payload as Record<string, unknown>;
     const clean: Record<string, unknown> = { ok: false };
@@ -341,21 +358,19 @@ function sanitizeRefundedErrorPayload(payload: unknown): Record<string, unknown>
     }
     if (!clean.error) {
       clean.error =
-        typeof clean.message === 'string' && clean.message
-          ? clean.message
-          : 'Generation failed. Please try again.';
+        typeof clean.message === 'string' && clean.message ? clean.message : defaultError;
     }
     clean.refunded = true;
-    clean.refundNotice = 'No credits were charged.';
+    clean.refundNotice = refundNotice;
     return clean;
   }
 
-  const msg = typeof payload === 'string' && payload.trim() ? payload.trim() : 'Generation failed. Please try again.';
+  const msg = typeof payload === 'string' && payload.trim() ? payload.trim() : defaultError;
   return {
     ok: false,
     error: msg,
     refunded: true,
-    refundNotice: 'No credits were charged.',
+    refundNotice,
   };
 }
 
@@ -404,13 +419,19 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       });
 
       if (!rate.allowed) {
+        const uiLang = getRequestUiLanguage(req);
+        const localized = localizeServerError(
+          'FAIR_USE_RATE_LIMITED',
+          uiLang,
+          `Hourly fair-use limit (${rate.limit}/hr) reached for this helper. Try again shortly or upgrade.`,
+          { limit: rate.limit, retryAfterSeconds: rate.retryAfterSeconds }
+        );
         res.setHeader('Retry-After', String(rate.retryAfterSeconds));
         return res.status(429).json({
-          code: 'FAIR_USE_RATE_LIMITED',
+          ...localized,
           actionKey: policy.actionKey,
           limitPerHour: rate.limit,
           retryAfterSeconds: rate.retryAfterSeconds,
-          error: `Hourly fair-use limit (${rate.limit}/hr) reached for this helper. Try again shortly or upgrade.`,
         });
       }
 
@@ -523,7 +544,7 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         actionKey = policy.actionKey;
       }
     } catch (err) {
-      if (sendBillingGuardError(res, err)) return;
+      if (sendBillingGuardError(res, err, getRequestUiLanguage(req))) return;
       return next(err);
     }
 
@@ -581,7 +602,7 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
         store,
       });
     } catch (err) {
-      if (sendBillingGuardError(res, err)) return;
+      if (sendBillingGuardError(res, err, getRequestUiLanguage(req))) return;
       return next(err);
     }
 
@@ -724,7 +745,9 @@ export function createCreditMeterMiddleware(options: { store?: CreditStore } = {
       if (!isError && isFallbackJsonPayload(payload)) {
         fallbackNoChargeRequested = true;
       }
-      const safePayload = isError ? sanitizeRefundedErrorPayload(payload) : payload;
+      const safePayload = isError
+        ? sanitizeRefundedErrorPayload(payload, getRequestUiLanguage(req))
+        : payload;
 
       void finalizeBeforeFlush(statusCode, false).finally(() => {
         if (!res.headersSent) {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, CheckCircle2, Sparkles } from 'lucide-react';
 import type { AgentActionReceiptItem } from '../utils/ecosystemBus';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AgentActionReceiptsCardProps {
   actions: AgentActionReceiptItem[];
@@ -11,6 +12,9 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
   actions,
   onOpenReceipt,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
+
   if (!Array.isArray(actions) || actions.length === 0) return null;
 
   return (
@@ -21,10 +25,10 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#222B35]/80">
         <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
           <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
-          <span>ACTIONS COMPLETED</span>
+          <span>{t('agent.receipts.header')}</span>
         </span>
         <span className="font-mono text-[10px] tabular-nums text-[#38B27A]">
-          {actions.length} {actions.length === 1 ? 'TOOL' : 'TOOLS'}
+          {t('agent.receipts.toolsCount', { count: actions.length })}
         </span>
       </div>
 
@@ -47,7 +51,7 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
                     </span>
                     {receipt.cached && (
                       <span className="px-1.5 py-0.5 rounded-[4px] bg-[#123138] border border-[#1D4D57] font-mono text-[9px] uppercase tracking-[0.04em] text-[#38B27A] shrink-0">
-                        CACHED
+                        {t('agent.receipts.cachedBadge')}
                       </span>
                     )}
                   </div>
@@ -64,10 +68,10 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
                   type="button"
                   data-testid={`agent-receipt-open-btn-${index}`}
                   onClick={() => onOpenReceipt(receipt)}
-                  aria-label={`Open ${receipt.label}`}
+                  aria-label={t('agent.receipts.openAria', { label: receipt.label })}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#8b5cf6] hover:text-[#8b5cf6] font-mono text-[10px] font-medium text-[#F3F5F7] transition-colors shrink-0 cursor-pointer"
                 >
-                  <span>Open</span>
+                  <span>{t('agent.receipts.openBtn')}</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               )}
@@ -83,7 +87,7 @@ export const AgentActionReceiptsCard: React.FC<AgentActionReceiptsCardProps> = (
                         : found.views >= 1_000
                           ? `${(found.views / 1_000).toFixed(1).replace(/\.0$/, '')}K`
                           : String(found.views)
-                      : 'Reel';
+                      : t('agent.receipts.reelFallback');
                   return (
                     <button
                       key={found.shortcode}

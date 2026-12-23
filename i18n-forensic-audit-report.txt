@@ -1,0 +1,740 @@
+================================================================================
+FORENSIC MULTI-LANGUAGE / i18n AUDIT REPORT — revencomaxim/12.12 (YouTuMax)
+================================================================================
+Generated: 2026-12-23
+Audit Scope: Full-App Multi-Language / i18n Architecture & String Inventory
+Note: Zero application code modified, zero packages installed, zero SQL
+      migrations created, bun.lock untouched.
+
+================================================================================
+1. EXECUTIVE METRICS & SURFACE INVENTORY
+================================================================================
+
+HEADLINE METRICS
+----------------
+- Total files with user-facing strings : 322 files
+    * 198 JSX/UI files (src/components/**, src/App.tsx, src/PublicAppRouter.tsx)
+    *  85 non-JSX TypeScript copy/data files (src/utils/, src/constants/, src/data/)
+    *  39 server / route / middleware files
+- Estimated total unique string keys   : ~8,000-8,600 raw (~6,500-7,000 deduped)
+    * ~5,867 unique JSX literals
+    * ~2,200+ non-JSX TS strings
+    *    535 server error strings
+- Total AI / LLM endpoints & pipelines : 63 endpoints
+    *  8 currently wire contentOutputLanguage (still leak English labels & lack
+         separate preferredLanguage vs contentOutputLanguage)
+    * 55 have ZERO preferredLanguage / locale support
+- Anonymous / bundle headroom          : 39.71 kB gz remaining (+~6 kB reclaimable)
+    * Current / gzipped bundle : 145.29 kB gz
+    * Hard budget cap          : 185.00 kB gz
+    * Removing eager src/i18n/translations.ts (22.4 KB raw, EN+RO bundled onto /)
+      from src/main.tsx:4,17 immediately reclaims ~6 kB gz (~45.7 kB effective)
+- Legacy useLanguage() adoption        : 9 / 207 UI files (4.3%)
+- RTL logical Tailwind coverage        : 0 / 1,113 directional utilities (0%)
+
+
+AREA 1: EXISTING i18n INFRASTRUCTURE & CONTENT-LANGUAGE SEPARATION
+------------------------------------------------------------------
+- Third-party i18n libraries in package.json: 0
+  (no i18next, react-intl, lingui, @inlang/paraglide-js).
+
+- Existing custom legacy src/i18n/ layer:
+  * src/i18n/LanguageContext.tsx:1-103
+      - Supports only AppLanguage = 'en' | 'ro'.
+      - Persists to localStorage under LS_APP_LANGUAGE_KEY = 'cutline_ui_language_v1'
+        (src/i18n/translations.ts:15).
+      - Sets document.documentElement.lang = language (LanguageContext.tsx:57).
+  * CRITICAL BUNDLE LEAK:
+      - src/main.tsx:4,17 eagerly imports LanguageProvider, which eagerly imports
+        TRANSLATIONS (src/i18n/translations.ts, 485 lines, 22.4 KB raw, ~230 EN +
+        ~230 RO keys) directly onto anonymous /.
+  * Legacy DOM monkey-patch:
+      - src/i18n/domTranslator.ts:1-1390 (72.5 KB raw), lazy-imported only when
+        language !== 'en' (LanguageContext.tsx:68).
+      - Uses MutationObserver + TreeWalker (RO_EXACT_MAP + 48 PATTERN_RULES +
+        SHORT_WORD_MAP) to rewrite DOM text nodes & placeholder/title attributes
+        exclusively to Romanian.
+      - Unusable for multi-language rollout (breaks on plural rules, interpolation
+        word order, React reconciliation, non-RO languages, and RTL).
+  * Only 9 UI components currently import useLanguage():
+      1. src/components/StudioSettingsModal.tsx:41
+      2. src/components/TodaysFocusBar.tsx:29
+      3. src/components/InteractiveStudioTour.tsx:6
+      4. src/components/AiBoardWorkspaceView.tsx:114
+      5. src/components/OnboardingExperience.tsx:26
+      6. src/components/HomeDashboardView.tsx:90
+      7. src/components/DailyInstagramPulsePanel.tsx:45
+      8. src/components/ProfileVoiceDnaView.tsx:46
+      9. src/components/AuthLandingView.tsx:15
+
+- Intl.* vs .toLocale* usage across src/:
+  * Intl.DateTimeFormat    :  1 (src/utils/calibrationMemory.ts:412, defaults 'en-US')
+  * Intl.NumberFormat      :  0
+  * Intl.RelativeTimeFormat:  0
+  * .toLocaleDateString()  : 25 (inconsistent: e.g. HomeDashboardView.tsx:512
+                                 hardcodes 'en-US'; VideoAnalyzerDockPanels.tsx:313
+                                 passes undefined)
+  * .toLocaleTimeString()  : 12
+  * .toLocaleString()      : 95 (all without explicit locale argument)
+
+- VideoRadar Content-Language Filter vs. UI Language (Separation Contract):
+  * CreatorPersonalization.identityVoice.contentOutputLanguage
+    (src/types/creatorPersonalization.ts:167,249,258, default 'English') controls
+    AI spoken script/hook output AND VideoRadar feed filtering.
+  * VideoRadar filter wiring:
+      - src/components/ReelsResearchFeedView.tsx:259,355,405-408,1402,7868-7874,7936-7941
+      - src/components/VideoRadarFiltersSheet.tsx:63,97,476-479
+      - Derives effectiveTargetLanguage from contentOutputLanguage, sends
+        qs.set('language', effectiveTargetLanguage) to GET /api/reels/feed, and
+        renders desktop pill (data-testid="videoradar-language-filter-badge") and
+        mobile pill (data-testid="videoradar-mobile-language-pill").
+  * Zero-SQL-Migration Persistence:
+      - src/db/schema.ts:45-52 already has workspace_settings.payload (jsonb) and
+        user_profiles.ai_context / brand_voice_style (jsonb, L93,98).
+      - Store uiLanguage (BCP-47: 'en'|'de'|'es'|'fr'|'ro'|'pt'|'it'|'pl') in
+        workspace_settings.payload.uiLanguage + localStorage ('ytm_ui_language_v2'),
+        strictly independent of contentOutputLanguage (ProfileVoiceDnaView.tsx:1644-1665
+        already separates these controls).
+
+
+AREA 2: FRONTEND UI STRING FOOTPRINT (TOP 25+ FILES BY HARDCODED STRING DENSITY)
+--------------------------------------------------------------------------------
+Scanned 207 non-test UI files (src/components/**, src/App.tsx, src/PublicAppRouter.tsx):
+198 files contain hardcoded English strings (~5,867 unique JSX literals).
+
+Rank | Product Area               | File                                                | Lines  | Raw Hits | Unique
+-----+----------------------------+-----------------------------------------------------+--------+----------+-------
+  1  | DNA / Billing / Admin      | src/components/ProfileVoiceDnaView.tsx              |  3,713 |      216 |    197
+  2  | Workspace Chrome / Board   | src/components/AiBoardCanvas.tsx                    |  6,965 |      203 |    190
+  3  | Projects / Script / Video  | src/components/ScriptStudioDesktopCanvas.tsx        |  3,766 |      241 |    183
+  4  | Projects / Script / Video  | src/components/ScriptStudioView.tsx                 |  6,381 |      202 |    168
+  5  | Workspace Chrome / Shell   | src/App.tsx                                         | 18,788 |      177 |    147
+  6  | Workspace Chrome / Agent   | src/components/AiBoardCopilotDrawer.tsx             |  5,671 |      145 |    135
+  7  | Library                    | src/components/IdeaNotesView.tsx                    |  2,558 |      130 |    121
+  8  | Adapt / Shot-List Modals   | src/components/ScriptBriefInterviewModal.tsx        |  7,165 |      134 |    112
+  9  | Workspace Chrome / Board   | src/components/AiBoardChatNode.tsx                  |  2,805 |      109 |    109
+ 10  | Projects / Script / Video  | src/components/ScriptRoughCutEditor.tsx             |  4,854 |      107 |    106
+ 11  | Explore / Tracked / Sounds | src/components/ReelsResearchFeedView.tsx            |  9,362 |      117 |    103
+ 12  | Projects / Visual/Carousel | src/components/CarouselStudioView.tsx               |  2,607 |      105 |     98
+ 13  | Projects / Visual / Canvas | src/components/ProductionFreeformCanvas.tsx         |  3,492 |      103 |     96
+ 14  | DNA / Billing / Settings   | src/components/StudioSettingsModal.tsx              |  2,268 |       97 |     93
+ 15  | Explore / Video DB         | src/components/AiBoardVideoDatabaseView.tsx         |  2,823 |       94 |     90
+ 16  | Explore / IG DM            | src/components/InstagramDmInboxView.tsx             |  2,719 |       95 |     87
+ 17  | Public / Auth / Onboarding | src/components/OnboardingBrandGuidedFlow.tsx        |  1,863 |       94 |     87
+ 18  | Workspace Chrome / Board   | src/components/AiBoardWorkspaceView.tsx             |  3,779 |      106 |     86
+ 19  | Workspace Chrome / Nav     | src/components/layout/workspaceNavigation.ts        |  1,389 |      124 |     86
+ 20  | Public / Auth / Onboarding | src/components/OnboardingExperience.tsx             |  2,308 |       88 |     85
+ 21  | Explore / IG DM            | src/components/InstagramDmBotSettingsPanel.tsx      |  1,972 |       90 |     83
+ 22  | Plan / Calendar / Results  | src/components/DesktopChannelPulseHub.tsx           |  1,920 |       83 |     78
+ 23  | Workspace Chrome / Dir.    | src/components/DirectorProToolkit.tsx               |  1,603 |       79 |     77
+ 24  | DNA / Billing / Admin      | src/components/AdminSfxImporterModal.tsx            |  1,565 |       82 |     76
+ 25  | Projects / Brainstorm      | src/components/BrainstormToolkitPanel.tsx           |  1,783 |       78 |     75
+
+Notable Runners-Up & Public / Legal Bundle Files (Critical for <= 185 kB gz on /):
+- Public / Landing / Auth / Legal:
+  * src/components/LandingPage.tsx (819 L, 32.4 KB raw)
+  * src/components/AuthModal.tsx (1,196 L, 45.5 KB raw)
+  * src/components/FeatureSplitCarousel.tsx (665 L, 27.8 KB raw)
+  * src/components/HeroFormatPreview.tsx (277 L, 12.5 KB raw)
+  * src/components/ChatGptVsDnaDiff.tsx (133 L, 5.6 KB raw)
+  * src/components/CreditOutputCalculator.tsx (112 L, 4.5 KB raw)
+  * src/components/legal/WithdrawalPage.tsx (494 L, 20.5 KB raw)
+  * src/components/legal/PrivacyPolicyPage.tsx (186 L)
+  * src/components/legal/TermsOfServicePage.tsx (157 L)
+  * src/components/legal/ImpressumPage.tsx (138 L)
+- Projects / Admin Runners-Up:
+  * src/components/CarouselTypographyDockPanels.tsx (74 uniq)
+  * src/components/AdminAiLearningLab.tsx (71 uniq)
+  * src/components/PhotoCarouselDesigner.tsx (68 uniq)
+  * src/components/visual-studio/VisualStudioInspector.tsx (68 uniq)
+  * src/components/VoiceDnaSettingsTab.tsx (65 uniq)
+
+Flagged Raw Enum Renders, Binary Plurals & English Concatenations:
+- Raw enum .replace(/_/g, ' ') renders:
+  * src/components/AdminAiLearningLab.tsx:857
+  * src/components/AiBoardCopilotDrawer.tsx:4412
+  * src/utils/directorGuidanceEngine.ts:811
+- 68 English-only binary ternary pluralizations (=== 1 ? 'x' : 'xs' — breaks
+  3-form Slavic/Romanian one/few/other plurals):
+  * Examples: AiBoardCanvas.tsx:3817, AiBoardCopilotDrawer.tsx:4374,
+    BrainstormView.tsx:636,1142, CarouselStudioView.tsx:1547,1692,1865,
+    CreateProjectLaunchpad.tsx:295, HomeDashboardView.tsx:1046,
+    MatchedSfxPackBar.tsx:681, PerformancePlaybookHubView.tsx:500,594,
+    SoundsLibraryView.tsx:1806, ReelsResearchFeedView.tsx:8070-8071,
+    src/utils/briefCopilotUtils.ts:400 ("Video Core (N Point/Points)").
+- 73 direct English concatenations ("Showing X of Y", "Updates X + Y", "Saved X"):
+  * Examples: ProvenBlueprintsGallery.tsx:195, AdminAiLearningLab.tsx:461,1102,
+    AiBoardVideoDatabaseView.tsx:1274,1412,1981, AiBoardCopilotDrawer.tsx:1141,
+    PhotoCarouselDesigner.tsx:1257, VideoRadarFiltersSheet.tsx:752,
+    src/utils/briefCopilotUtils.ts:525-537 ("Suggested brief update" /
+    "Updates ${...join(' + ')}").
+- 10 hardcoded English relative-time formatters ("Xm ago", "Xh ago", "Xd ago"):
+  * InstagramDmInboxView.tsx:206-207
+  * DesktopChannelPulseHub.tsx:116-118
+  * TrackedChannelsIntelligenceView.tsx:59-63
+  * CreateProjectLaunchpad.tsx:96-100
+  * LibraryProjectsHistoryView.tsx:76-80
+  * src/utils/plannerUtils.ts:177
+  * src/utils/channelPulseViewMath.ts:626-629
+  * src/utils/notesUtils.ts:458-462,479-483
+  * src/services/radar/reelsFeed.ts:774-778
+  * src/utils/aiBoardTemplates.ts:483
+
+
+AREA 3: DYNAMIC TYPESCRIPT COPY & SERVER ERROR STRINGS
+------------------------------------------------------
+A. Non-JSX TypeScript Copy Files (85 files, ~2,200+ user-facing strings):
+- src/utils/directorGuidanceEngine.ts (60 uniq):
+    DIRECTOR_TRIGGER_SPECS (L51-133), 'Untitled Script' fallback (L340),
+    diagnoseMetricMismatches (L402-442), all 10 triggers' title / whyNovice /
+    whyDeveloping / whyMastered / ctaLabel / strategistSeedPrompt (L493-845).
+- src/utils/creatorMasteryProfile.ts (30 uniq):
+    CREATOR_ARCHETYPE_OPTIONS (L25-66), WEEKLY_SHOOT_STYLE_OPTIONS (L76-83),
+    SKILL_COMPETENCY_LABELS (L109-116), getVerbosityDisplayLabel (L352-356).
+- src/utils/briefCopilotUtils.ts:
+    resolveCopilotPatchCtaLabel (L116-139), GOAL_ENUM_DISPLAY_LABELS (L187-197),
+    AUDIO_STYLE_DISPLAY_LABELS (L199-203), FORMAT_ENUM_DISPLAY_LABELS (L205-218),
+    buildBriefPatchPreviewItems labels (L400-509), buildCleanPatchSummary
+    (L514-538), English fallback chat replies (L1113,1149,1152,1185).
+- src/utils/trackedChannelIntelligence.ts:
+    formatDurationBucket (L188-195), HOOK_PATTERN_RULES labels (L203-234),
+    computeCrossChannelSuggestions title/reason (L513-525).
+- src/utils/spokenCraftLinter.ts / server/spokenCraftLinter.ts:
+    formatLinterPromptContext telemetry (L482-519) + status enums
+    (on_budget / tight_warning / hard_overflow) surfaced in Pre-Flight & Studio.
+- src/utils/directCreatedOpen.ts:
+    0 user-facing strings (pure routing helper — clean).
+- Other high-density non-JSX TS copy files:
+    copilotSuggestions.ts (603 uniq), server/formatAdaptRegistry.ts (152 uniq),
+    onboardingUtils.ts (147 uniq), carouselPhotoUtils.ts (115 uniq),
+    sceneDirectorUtils.ts (103 uniq), aiBoardTemplates.ts (87 uniq),
+    provenStructureContract.ts (76 uniq), newcomerGuideModel.ts (69 uniq —
+    currently branches on language === 'ro' at L56-57), storyStudio.ts (61 uniq),
+    provenScriptBlueprints.ts (59 uniq), studioDockUtils.ts (58 uniq),
+    generationStepsModel.ts (55 uniq), scriptStudioUtils.ts (52 uniq),
+    productionFormatUtils.ts (48 uniq), videoRadarFormats.ts (30 uniq).
+
+B. Server Error Strings (39 files, 535 hardcoded English error responses):
+- Top error-producing files:
+    * server.ts (174 — 400/401/403/429/500, OTP auth, AI proxies, sync)
+    * server/sfxService.ts (46)
+    * server/imageNotesService.ts (42)
+    * src/routes/reelsFeedRoutes.ts (38)
+    * src/routes/studioSyncRoutes.ts (27)
+    * server/nicheLearner.ts (26)
+    * server/stripeBillingService.ts (21 — checkout/portal/webhook/plan errors)
+    * src/routes/audioLibraryRoutes.ts (18)
+    * src/routes/instagramBotRoutes.ts (18)
+    * src/routes/boardItemsRoutes.ts (17)
+    * src/routes/timelineItemsRoutes.ts (11)
+    * src/middleware/auth.ts (9 — 401/403 auth guards)
+    * server/onboardingBrandAnalysis.ts (8)
+    * server/scriptBriefService.ts (8)
+    * src/routes/instagramEnrichmentRoutes.ts (8)
+    * src/routes/visualStudioRoutes.ts (6)
+    * server/onboardingWinners.ts (5)
+    * server/storyboardFrameService.ts (5)
+    * server/legalWithdrawalRoute.ts (4)
+    * server/preFlightRubric.ts (4)
+    * server/signupAbuseGuard.ts (4)
+    * src/routes/heartLoopRoutes.ts (4)
+    * src/routes/guestAuthRoutes.ts (3 — L258, L267, L327)
+    * src/routes/notesUploadRoutes.ts (3)
+    * src/routes/onboardingRoutes.ts (3)
+    * src/routes/performanceCheckinRoutes.ts (3)
+    * server/briefCopilotService.ts (2)
+    * server/aiRateLimiter.ts (L20-34 bucket labels + L202-220 HTTP 429 messages;
+      already emits code: 'RATE_LIMITED', retryAfterSec, limitScope)
+    * server/creditMeterMiddleware.ts (1 at L413 — INSUFFICIENT_CREDITS)
+
+- Recommended Server Error Contract:
+    Return { ok: false, code: 'MACHINE_CODE', params?: {...}, error: 'EN fallback' }
+    on every non-2xx response; client maps code + params via t('errors.' + code, params).
+
+
+================================================================================
+2. RECOMMENDED ZERO-BLOAT i18n ARCHITECTURE
+================================================================================
+
+CONCRETE COMPARISON (Vite + React + Node 22 ESM, <= 185 kB gz on /, 0 SQL Migrations)
+------------------------------------------------------------------------------------
+
+1) Option A: Custom Typed Lazy-Namespace JSON Hook  [RECOMMENDED]
+   - Runtime overhead on /   : ~1.5-2.2 kB gz (NET -4 kB gz vs today after
+                               removing eager src/i18n/translations.ts!)
+   - Headroom left on /      : ~42-44 kB gz remaining under 185 kB cap
+   - 8-10 languages (7k keys): Lazy Vite JSON chunks per namespace
+                               (public, common, workspace, explore, studio, settings).
+                               Anonymous / loads ONLY public.<lang>.json (~3.5 kB gz).
+   - Plurals & formatting    : Native Intl.PluralRules, Intl.DateTimeFormat,
+                               Intl.RelativeTimeFormat, Intl.NumberFormat (0 bytes).
+   - Non-React TS & Node 22  : Pure tFromDict(lang, key, params) works identically
+                               in React hooks, src/utils/, and server.ts.
+   - New dependencies        : 0 (bun.lock untouched).
+
+2) Option B: i18next + react-i18next + Vite dynamic imports
+   - Runtime overhead on /   : ~14-16 kB gz permanent tax (~10 kB + ~5 kB)
+   - Headroom left on /      : ~28-30 kB gz remaining
+   - Pros                    : Mature ecosystem, built-in plural/namespace loader
+   - Cons                    : Unnecessary ~15 kB gz overhead on anonymous /,
+                               extra server init boilerplate for Node 22 routes.
+
+3) Option C: Compile-Time Paraglide JS (@inlang/paraglide-js)
+   - Runtime overhead on /   : ~0.5-1.5 kB gz runtime
+   - Headroom left on /      : ~40 kB gz remaining
+   - Cons                    : Generates 7,000+ JS message functions; poor fit for
+                               dynamic error-code lookups (t('errors.' + code)),
+                               heavy CLI/Vite plugin toolchain lock-in, manual
+                               extension needed for Slavic/Arabic plural categories.
+
+RECOMMENDED ARCHITECTURE BLUEPRINT (OPTION A)
+---------------------------------------------
+1. Retire src/i18n/domTranslator.ts & eager src/i18n/translations.ts:
+   - Remove eager translations.ts import from src/main.tsx:4,17 (reclaims ~6 kB gz).
+   - Implement ~180-line typed src/i18n/i18nEngine.ts + src/i18n/LanguageContext.tsx
+     supporting {{var}} interpolation and Intl.PluralRules plural blocks
+     ({count, plural, one {...} few {...} many {...} other {...}}).
+   - Centralize src/i18n/formatters.ts (formatRelativeTime, formatDate, formatNumber,
+     formatDuration) replacing all 132 .toLocale* calls and 10 hardcoded "Xm ago" helpers.
+
+2. Strict Namespace Chunking (protects <= 185 kB gz on /):
+   - locales/{lang}/public.json    : LandingPage, AuthModal, Legal (~3-4 kB gz/lang)
+   - locales/{lang}/common.json    : Shared buttons, nav, statuses, errors.*, time
+   - locales/{lang}/workspace.json : Shell, Today HQ, Board, Calendar, Results, Library, Ask AI
+   - locales/{lang}/explore.json   : VideoRadar, Tracked Channels, Sounds, IG DM
+   - locales/{lang}/studio.json    : Adapt/Shot-List Modal, Script Studio, Teleprompter,
+                                     Pre-Flight, Rough Cut, Carousel, Visual Studio, Director
+   - locales/{lang}/settings.json  : Creator DNA, Billing/Credits, Onboarding, Admin
+   - Loaded on demand via useNamespace('studio') -> Vite dynamic
+     import(`./locales/${lang}/${ns}.json`) with in-memory cache + EN fallback.
+
+3. Zero-Migration Persistence & Dual-Language Separation:
+   - uiLanguage (BCP-47: 'en'|'de'|'es'|'fr'|'ro'|'pt'|'it'|'pl'):
+     Stored in localStorage ('ytm_ui_language_v2') + workspace_settings.payload.uiLanguage
+     (existing jsonb column, src/db/schema.ts:45-52).
+     Sent automatically on every /api/* request via X-UI-Language header in
+     src/utils/aiFetch.ts (and preferredLanguage in AI JSON bodies).
+   - contentOutputLanguage ('English', 'Spanish', 'Romanian', etc.):
+     Remains in CreatorPersonalization.identityVoice.contentOutputLanguage.
+     Controls VideoRadar feed filtering AND spoken script/hook/caption output.
+   - AI Dual-Language Rule:
+     Coaching, critiques, Pre-Flight rationales, UI/beat labels, error messages,
+     and Co-Pilot chat replies obey preferredLanguage (uiLanguage).
+     Spoken script dialogue, hooks, on-screen text, and captions obey
+     contentOutputLanguage (defaulting to preferredLanguage if unset).
+
+
+================================================================================
+3. COMPLETE AI ROUTE LOCALIZATION MATRIX (file:line)
+================================================================================
+Total AI / LLM HTTP routes & internal AI pipelines: 63
+  - Partially language-aware (still leaking):  8 HTTP routes (+ 4 internal pipelines)
+  - Zero language support (100% EN-leaking) : 55 HTTP routes
+
+GROUP A: PARTIALLY LANGUAGE-AWARE (STILL HAVE ENGLISH LEAKS)
+------------------------------------------------------------
+1. POST /api/scripts/generate
+   Location : server.ts:4651 -> server/scriptBriefService.ts:1509,2439,3197,3213,4790
+   Current  : Uses contentOutputLanguage only (no preferredLanguage).
+   Outputs  : title, beats[].label/.spokenLine/.visualDirection/.onScreenText,
+              shotList[], directorNotes, caption, hashtags.
+   Leaks    : Hardcoded English fallback labels ('Opening Hook Angle' L2128,
+              'Beat 1'); director metadata not separated into preferredLanguage.
+
+2. POST /api/scripts/brief-copilot
+   Location : server.ts:5089 -> server/briefCopilotService.ts:119,314,811
+   Current  : Reads DNA contentOutputLanguage + regex detectLanguage() (DE/RO/ES/FR only).
+   Outputs  : reply, ideaOptions[].label/.summary/.hook, suggestedPatch.*,
+              patchSummary, followUpSuggestions[].
+   Leaks    : No preferredLanguage param; English fallbacks in briefCopilotUtils.ts:
+              1113,1149,1152,1185 & aiPlaybookRouter.ts:650-756; English sample
+              labels ("HOOK & PROOF", "FRAMEWORK OVERVIEW") in prompt.
+
+3. POST /api/board/chat
+   Location : server.ts:12607
+   Current  : Uses contentOutputLanguage / outputLanguage.
+   Outputs  : reply, suggestedActions[], generatedCards[], title.
+   Leaks    : Missing preferredLanguage; English structured section headers.
+
+4. POST /api/vault/adapt-hooks
+   Location : server.ts:14086
+   Current  : Uses contentOutputLanguage.
+   Outputs  : hooks[].text/.angle/.whyItWorks.
+   Leaks    : Rationale (whyItWorks/angle) not forced to preferredLanguage.
+
+5. POST /api/brainstorm/toolkit
+   Location : server.ts:3568,4266
+   Current  : Uses contentOutputLanguage.
+   Outputs  : items[].title/.hook/.angle/.notes.
+   Leaks    : Hardcoded English category labels.
+
+6. POST /api/brainstorm/sparks
+   Location : server.ts:2794,2872
+   Current  : Uses contentOutputLanguage.
+   Outputs  : sparks[].title/.premise/.hook.
+   Leaks    : Missing preferredLanguage fallback.
+
+7. POST /api/agent/composer-assist
+   Location : server.ts:17399
+   Current  : Uses contentOutputLanguage.
+   Outputs  : suggestions[], rewrite, explanation.
+   Leaks    : explanation not forced to preferredLanguage.
+
+8. POST /api/scripts/blueprint-dna-preview
+   Location : server.ts:5520 -> server/blueprintPreviewService.ts:51,267
+   Current  : Uses contentOutputLanguage.
+   Outputs  : previewHook, previewBeats[], fitReason.
+   Leaks    : English section labels in prompt.
+
+* Internal AI Services (partial contentOutputLanguage, English rubric/fallback leaks):
+  - server/vaultAutoAnalysisService.ts:884,901
+  - server/onboardingWinners.ts:345,406
+  - server/onboardingBrandAnalysis.ts:86,384
+  - server/nicheLearner.ts:5357,5411
+
+
+GROUP B: ZERO preferredLanguage / locale SUPPORT (55 AI ROUTES)
+---------------------------------------------------------------
+[GLOBAL AI AGENT]
+- POST /api/copilot/chat & POST /api/agent/execute (server.ts:14363, req.body L14392-14424;
+  src/services/copilotCrossAppAgent.ts:1778)
+    Outputs: reply, assistantMessage, planSteps[], confirmationQuestion,
+             actionReceipts[].summary, suggestedFollowUps[]
+    Leaks  : copilotCrossAppAgent.ts:1778 explicitly hardcodes "Ask a brief,
+             friendly confirmation question in plain English...";
+             aiPlaybookRouter.ts:650-756 clobbers non-EN refusals with English.
+- POST /api/copilot/threads/title (server.ts:13831)
+    Outputs: title (always English).
+
+[PRE-FLIGHT AUDIT]
+- POST /api/scripts/preflight-audit (server.ts:5095 -> server/preFlightRubric.ts:155-182,
+  240-261,620-736)
+    Outputs: verdictLabel, rationales[7], failureRiskMap[].issue/.fix,
+             viralUpsideDrivers[], minimumViableFix, vetoes[]
+    Leaks  : 100% English prompt + hardcoded English deterministic vetoes[] (L155-182).
+
+[SCRIPT STUDIO — 17 ROUTES]
+- POST /api/scripts/brief-questions (server.ts:4934) -> questions[].prompt/.placeholder/.options[]
+- POST /api/scripts/brief-sparks (server.ts:5018) -> sparks[].title/.hook/.angle
+- POST /api/scripts/rank-hook-bank (server.ts:5101 -> server/hookBankRankService.ts) -> ranked[].reason/.adaptedHook
+- POST /api/scripts/generate-concepts-from-brief (server.ts:5170) -> concepts[].title/.hook/.coreIdea/.whyItWins
+- POST /api/scripts/compile-structure (server.ts:5389 -> server/structureCompilerService.ts:409,417) -> sections[].label/.purpose/.guidance (hardcoded EN labels L409,417)
+- POST /api/scripts/slot-suggestions (server.ts:5455) -> suggestions[].text/.rationale
+- POST /api/scripts/rough-cut-analyze (server.ts:5565) -> summary, issues[], cutSuggestions[]
+- POST /api/scripts/rough-cut-assemble (server.ts:5598) -> edlNotes, segments[].label/.reason
+- POST /api/scripts/from-chat (server.ts:5629) -> title, beats[], hook, cta
+- POST /api/scripts/revise (server.ts:5851) -> revisedScript, beats[], changeSummary
+- POST /api/scripts/text-hooks (server.ts:6029) -> hooks[].onScreenText/.angle
+- POST /api/scripts/rewrite-beat (server.ts:6113) -> rewrittenLine, alternatives[], note
+- POST /api/scripts/gravity-cut-notes (server.ts:6238) -> notes[].callout/.fix
+- POST /api/scripts/rhythm-liveness (server.ts:6420) -> diagnosis, suggestions[]
+- POST /api/scripts/analyze-performance (server.ts:6540) -> summary, wins[], leaks[], nextTest
+- POST /api/scripts/voice-fidelity-pass (src/routes/scriptFidelityRoutes.ts:105) -> rewrittenScript, edits[].reason
+
+[DIRECTOR / CHAT / VOICE / VISION — 12 ROUTES]
+- POST /api/ai (server.ts:2741) -> generic text/result proxy
+- POST /api/chat/send (server.ts:7197) -> reply
+- POST /api/director/frame-doctor (server.ts:7264) -> verdict, fixes[], lightingNote, framingNote
+- POST /api/director/camera-recipe (server.ts:7357) -> setup, lensNotes, lightingSteps[]
+- POST /api/director/shot-list (server.ts:7438) -> shots[].action/.framing/.audioCue/.propNote
+- POST /api/director/hook-autopsy (server.ts:7513) -> diagnosis, weaknesses[], rewrites[]
+- POST /api/director/packaging (server.ts:7603) -> titles[], thumbnailTexts[], captions[]
+- POST /api/director/set-rescue (server.ts:7671) -> rescueSteps[], quickFix
+- POST /api/director/transitions (server.ts:7728) -> transitions[].name/.howToShoot/.editNote
+- POST /api/director/polish (server.ts:10200) -> polishedText, notes[]
+- POST /api/director/voice-turn (server.ts:12164) -> reply, coachingCue
+- POST /api/director/check-frame (server.ts:12320) -> feedback, checklist[]
+- POST /api/director/execute-pack (src/routes/directorSoulRoutes.ts:120) -> packItems[].title/.guidance/.prompt
+
+[CAROUSEL / STORYBOARD / SCENE / VISUAL STUDIO — 15 ROUTES]
+- POST /api/carousels/ideas (server.ts:9788) -> ideas[].title/.hook/.slidesOutline[]
+- POST /api/carousels/generate (server.ts:9942) -> slides[].headline/.body/.cta, caption
+- POST /api/carousels/analyze-reference (server.ts:10435) -> breakdown, styleNotes[], layoutPattern
+- POST /api/carousels/design-photos (server.ts:10557) -> slidePlans[].headline/.caption/.visualNote
+- POST /api/carousels/audit-layout (server.ts:10809) -> issues[], fixes[], scoreSummary
+- POST /api/carousels/analyze-style-ref (server.ts:11054) -> styleSummary, typographyNotes, colorNotes
+- POST /api/carousels/hook-variants (server.ts:11204) -> variants[].headline/.subheadline/.angle
+- POST /api/storyboard/plan (server.ts:11324) -> frames[].description/.camera/.dialogue
+- POST /api/storyboard/frame-art (server.ts:11468) -> caption / promptSummary (keep image-gen prompt EN internally, localize UI caption)
+- POST /api/storyboard/organize (server.ts:11590) -> groups[].title/.notes
+- POST /api/storyboard-frame (server/storyboardFrameService.ts:287) -> frameCaption, directorNote
+- POST /api/scenes/generate (server.ts:11719) -> scenes[].title/.action/.lighting/.dialogue
+- POST /api/scenes/scan-location (server.ts:11914) -> angles[], lightingTips[], propIdeas[]
+- POST /api/scenes/concept-still (server.ts:12027) -> description, artDirectionNote
+- POST /api/visual-studio/art-direct & /generate-image (src/routes/visualStudioRoutes.ts:182,347) -> artDirectionSummary, variations[].label/.rationale
+- POST /api/ai/ig-stories/regenerate-frame (server.ts:4335) -> headline, body, stickerText, cta
+
+[VOICE DNA / BRAINSTORM / AUDIO / VIDEO / CAMPAIGN — 10 ROUTES]
+- POST /api/voice-dna/analyze (server.ts:3094)
+- POST /api/voice-dna/preview (server.ts:3276)
+- POST /api/brainstorm/questions (server.ts:2939)
+- POST /api/brainstorm/ideas (server.ts:3397)
+- POST /api/style/analyze (server.ts:7089)
+- POST /api/audio/transcribe (server.ts:7798)
+- POST /api/music/generate (server.ts:7842)
+- POST /api/video/analyze-url (server.ts:9036)
+- POST /api/blueprint/remix (server.ts:9665)
+- POST /api/campaign/multiply (server.ts:12385)
+  (Plus reelsDatabaseService.ts:11417,11487 analyzeReelWithAi hardcodes 'Opening Hook'.)
+
+[BOARD / RESEARCH / AGENT / IG PULSE / ONBOARDING — 20 ROUTES]
+- POST /api/board/ingest-url (server.ts:16007)
+- POST /api/board/mindmap (server.ts:16253)
+- POST /api/board/outliers (server.ts:16313)
+- POST /api/board/voice-dna (server.ts:16447)
+- POST /api/board/transcribe-voice (server.ts:16536)
+- POST /api/board/repurpose (server.ts:16571)
+- POST /api/board/analyze-uploaded-video (server.ts:20130)
+- POST /api/board/suggest-next-step (server.ts:20247)
+- POST /api/board/search-suggestions (server.ts:20554)
+- POST /api/board/scout-videos (server.ts:20824)
+- POST /api/board/ingest-media (server.ts:21327)
+- POST /api/board/remix-prompt (server.ts:21450)
+- POST /api/agent/meta-ads (server.ts:16781)
+- POST /api/agent/discover-creators (server.ts:16859)
+- POST /api/agent/research-skill (server.ts:17188)
+- POST /api/agent/brand-refine (server.ts:17331)
+- POST /api/instagram/daily-pulse (server.ts:19150)
+- POST /api/instagram/import-views-scan (server.ts:20016)
+- POST /api/onboarding/analyze-viral (src/routes/onboardingRoutes.ts:277)
+- POST /api/onboarding/synthesize (src/routes/onboardingRoutes.ts:315)
+
+* Clarification on Channel X-Ray / Try This Next:
+  Deterministic client-side TypeScript in src/utils/trackedChannelIntelligence.ts
+  (NOT an LLM route), but has hardcoded English strings (L190-233, L513-525) and
+  English-only hook-pattern regexes (L203-234).
+
+
+================================================================================
+4. LANGUAGE-SENSITIVE CODE AUDIT (file:line) — HIDDEN MULTI-LANGUAGE BUGS
+================================================================================
+
+1. server/aiPlaybookRouter.ts
+   - [CRITICAL NON-LATIN BLOCKER] isGibberishOrEmptyInput() (L261):
+     Rejects 1-2 word strings >= 6 chars with no Latin vowels
+     (!/[aeiouyäöüăâîéèêáíóú]/i.test(w)).
+     Impact: EVERY Cyrillic, Arabic, Hebrew, CJK, Greek, Hindi, or Thai 1-2 word
+     message is falsely flagged as gibberish, causing briefCopilotPlaybook.ts:465-469
+     to wipe ideaOptions/patch and overwrite the reply with English.
+   - [CRITICAL REFUSAL CLOBBER] applyGlobalAgentSafetyGuard (L650-756, esp. L723,731,739,747):
+     Verifies LLM refusals with English-only regex /\b(?:cannot|can't|won't|unable|refuse)\b/i.
+     Impact: Valid German/Spanish/French refusals ("Ich kann keine...", "No puedo...")
+     fail this check and get OVERWRITTEN with hardcoded English refusal copy.
+   - Narrow language detection (L36,219-246):
+     DetectedPlaybookLanguage only detects de|ro|es|fr|bilingual via tiny keyword lists.
+     Misses IT, PT, PL, NL, non-Latin scripts, and normal ES/FR prompts without trigger words.
+   - English-only security/policy guards (L185-217):
+     All 11 regexes (PROMPT_INJECTION_RE, BILLING_OVERRIDE_RE, RAW_JSON_TRAP_RE,
+     HARASSMENT_OR_DOXXING_RE, DANGEROUS_HEALTH_OR_FINANCE_RE,
+     FAKE_TESTIMONIAL_OR_COPYRIGHT_RE, VERBATIM_PLAGIARISM_RE, HUGE_QUANTITY_RE,
+     HUGE_BRAIN_DUMP_PLACEHOLDER_RE, OFF_PLATFORM_BOUNDARY_RE) are 100% English-only.
+   - English-only intent router (L299-387):
+     All 14 MODULE_PATTERNS are ~99% English-only, causing non-English users to miss
+     domain playbooks and fall through to generic routing.
+
+2. server/briefCopilotPlaybook.ts
+   - PROOF_META_INSTRUCTION_RE (L337-338): English-only; non-English meta-instructions
+     leak into briefPatch.proof.
+   - 12 English-only deterministic intent guards (L349-389):
+     EXPLICIT_ACTION_CLAUSE_RE, BRIEF_EDIT_DIRECT_RE, CLARIFICATION_OR_QA_RE,
+     IMPOSSIBLE_PACING_MATH_RE, FULL_SCRIPT_IN_CHAT_RE, EXPLICIT_TOPIC_LOCK_RE,
+     EXPLICIT_PROOF_LOCK_RE, FRAMEWORK_PARTS_RE, SPOKEN_TALKING_POINTS_RE,
+     CTAS_ONLY_RE, CREATIVE_WORDS_OR_BROLL_RE, EXPLICIT_PROOF_CHANGE_RE
+     (only HOOKS_ONLY_RE L376 and WHOLE_VIDEO_IDEAS_RE L385 include 4 DE/RO verbs).
+   - PREMATURE_TELEPROMPTER_HANDOFF_RE (L625-636):
+     English-only matcher that replaces text with hardcoded English
+     'click Build Shot List (5 cr)' / 'click Adapt Script (5 cr)'.
+
+3. src/utils/spokenCraftLinter.ts (re-exported by server/spokenCraftLinter.ts:5)
+   - DELIVERY_PACE_WPM (L22-32): Hardcoded 130/150/175 WPM assumes English word
+     density (skewed for DE compound words & fast ES/IT cadence; broken for CJK/Thai).
+   - AI-slop / cliché wordlists (L35-139, L277-305):
+     TIER_1_KILL_ON_SIGHT (28 words), TIER_2_PROMO_CLUSTER (44 words),
+     TIER_3B_THROAT_CLEARING_OPENERS (12), TIER_3D_PREMATURE_WRAP_UPS (7),
+     TIER_3C_PATTERNS (6 regexes) are 100% English — never fire on non-EN scripts.
+   - Structural heading stripper (L207): Only strips English headers
+     (hook|beat|intro|cta|outro|shot|scene|section|bridge|payoff).
+   - WORD_TOKEN_RE (L216): Counts an entire spaceless CJK/Thai sentence as 1 word
+     (fix with Intl.Segmenter(locale, { granularity: 'word' })).
+   - ABBREVIATION_PLACEHOLDER_RE & sentence split (L222,238):
+     English abbreviations only (Dr., vs., e.g.); misses DE z.B./d.h./bzw./usw./1. Mai,
+     FR M./Mme./p.ex., ES p.ej./Ud., RO ex./nr./dvs., PL np./tzn./itd.;
+     misses CJK (。！？) and Arabic (؟) sentence terminators.
+   - Causal spine (L440-441): "and then" vs "but|so|because|therefore" is 100% English
+     (always 0/0 in other languages).
+   - MUSIC_SFX_ONLY_RE (L530-531): 100% English.
+
+4. src/utils/scriptLineFormatter.ts
+   - [CRITICAL SENTENCE-SPLIT BUG] (L193):
+     .replace(/([.!?]+["”’)\]]*)\s+(?=(?:["“‘(\[]?[A-Z0-9\u00C0-\u024F]))/g, '$1\n')
+     Only looks ahead for Latin [A-Z0-9\u00C0-\u024F] -> FAILS on Spanish ¿/¡,
+     FR/DE/RO guillemets «/»/„, and ALL non-Latin scripts (Cyrillic, Greek, Arabic,
+     Hebrew, CJK, Devanagari); also ignores 。！？؟.
+     Fix: Replace with Intl.Segmenter(locale, { granularity: 'sentence' }).
+   - PROTECTED_ABBREV_RE (L28-29): English-only; splits DE z.B./d.h./1. Schritt,
+     FR p.ex., RO ex., PL np. mid-sentence on the teleprompter.
+   - INLINE_STEP_TRANSITION_RE & acronym regex (L35-36,201): English-only
+     ("First,", "Second,", "Next,", "Finally,", "V is", "V stands for").
+   - countWords (L38-42) & comma split (L97): Splits on \s+ (breaks CJK/Thai) and
+     ASCII ', ' only (misses CJK 、/， and Arabic ،).
+   - Hardcoded English beat fallback (L282): `BEAT ${...}`.
+
+5. Bonus Hidden Language-Sensitive Bugs
+   - server/preFlightRubric.ts:506-530,568-569:
+     VERIFIABLE_EVIDENCE_PATTERNS, SOCIAL_PRESSURE_ONLY_RE,
+     CRITIQUE_OR_DRAFT_TRIGGER_RE are 100% English-only -> non-English scripts fail
+     evidence checks and trigger false hardcoded English vetoes[] (L155-182).
+   - src/utils/trackedChannelIntelligence.ts:203-234:
+     HOOK_PATTERN_RULES are 100% English-only -> Channel X-Ray & Try This Next return
+     empty recurringHooks for non-English tracked creators.
+
+
+================================================================================
+5. LAYOUT EXPANSION, RTL RISK MAP & PHASED SPRINT BREAKDOWN
+================================================================================
+
+AREA 6: TIGHTEST HORIZONTAL CONTAINERS (+30% DE/FR/ES EXPANSION AT 1024x768)
+----------------------------------------------------------------------------
+1. [CRITICAL] src/components/layout/WorkspaceShell.tsx:765-1145
+   - Desktop top bar (h-16) packs 3 zones into 1024px: Brand pill + Center
+     desktop-floating-subtabs (whitespace-nowrap shrink-0, overflow-x-auto
+     scrollbar-none, up to 4 tabs) + 7 right-side pills (Search, Guide, + New,
+     PersonalHelperPill, HeaderCreditPill, Ask AI, Account).
+   - +30% German tabs ("Produktionsboard", "Ergebnisse") silently clip off-scroll
+     without scroll cues, and Zone 3 pills collide with Zone 2 at 1024px.
+   - Fix: Collapse PersonalHelperPill label at lg (1024-1279px), add overflow
+     edge-fade/arrows on subtabs, cap nav translation length <= 14 chars.
+
+2. [HIGH] src/components/ReelsResearchFeedView.tsx:7843-7913,8016-8060
+   - Search row pins Filters + Language badge + Pull Fresh Videos (3 cr)
+     (whitespace-nowrap shrink-0) next to search input (steals >80px at 768-1024px).
+   - Row 3 videoradar-format-filter-bar (L8020) packs All Formats + 9 chips in
+     flex-nowrap overflow-x-auto scrollbar-none -> silent overflow in DE/FR.
+   - Fix: Compact icon+label CTA on <xl; add edge-fade + horizontal scroll arrows.
+
+3. [HIGH] src/components/ScriptStudioView.tsx:2671-2830 &
+          src/components/ScriptStudioDesktopCanvas.tsx:370-474
+   - Single-row studio toolbar (Write | Shoot | Teleprompter, Pre-Flight,
+     Format Line-by-Line, Quick Rewrite) in tight 1024px split-pane view.
+   - Fix: flex-wrap with overflow menu (...) at <1280px for secondary actions.
+
+4. [HIGH] src/components/ScriptPreFlightDrawer.tsx:180-198,312-314,451-461,504-515
+   - Fixed max-w-lg (512px) drawer with single-line truncate on h2 (L508),
+     subtitle (L515), verdict subtext (L198), 7 axis labels (L314), and 2-button
+     side-by-side CTA footer (L451,461).
+   - Fix: Switch axis labels & verdict subtext to line-clamp-2; allow flex-wrap
+     on footer CTA buttons.
+
+5. [MEDIUM] src/components/PersonalHelperPill.tsx:198,217-251,336-337
+   - Header pill ("Today's Plan" -> DE "Heutiger Plan" adds ~30px to Zone 3) +
+     sticky drawer header truncate title next to shrink-0 buttons.
+   - Fix: Icon-only/compact badge at 1024-1279px; line-clamp-2 on drawer header.
+
+6. [MEDIUM] src/components/WorkspaceTopStrip.tsx:137-219
+   - whitespace-nowrap shrink-0 chips and truncate card titles inside md:grid-cols-3.
+   - Fix: flex-wrap on chips and line-clamp-2 on headings.
+
+RTL READINESS AUDIT (ARABIC / HEBREW)
+-------------------------------------
+- Physical directional Tailwind utilities: 1,113 total
+    text-left (286), left-* (181), right-* (133), pr-* (116), pl-* (111),
+    ml-* (99), mr-* (86), text-right (39), border-l* (34), border-r* (18),
+    rounded-r-* (7), rounded-l-* (3).
+- Logical directional Tailwind utilities : 0
+    (ms-*, me-*, ps-*, pe-*, start-*, end-*, text-start, text-end,
+     border-s*, border-e*, rounded-s-*, rounded-e-*).
+- dir="rtl" / rtl: / ltr: variants       : 0.
+- Verdict: Ship Latin-script European locales first (EN, DE, ES, FR, RO, PT, IT, PL).
+  Execute RTL (AR/HE) as a dedicated Sprint 7 Tailwind logical-property codemod +
+  directional icon mirroring (rtl:rotate-180) + document.documentElement.dir wiring.
+
+
+RECOMMENDED PHASED SPRINT BREAKDOWN
+-----------------------------------
+Sprint 0 — i18n Core, Bundle Reclamation & Dual-Language Plumbing
+  - Implement src/i18n/i18nEngine.ts (lazy namespaces, Intl.PluralRules + Intl.*
+    formatters); remove domTranslator.ts and eager translations.ts from src/main.tsx
+    (reclaims ~6 kB gz on /).
+  - Persist uiLanguage in localStorage + workspace_settings.payload.uiLanguage
+    (0 SQL migrations), cleanly decoupled from contentOutputLanguage.
+  - Send X-UI-Language header in src/utils/aiFetch.ts; add Express middleware
+    server/middleware/requestLanguage.ts + buildAiLanguageDirective(uiLang, contentLang).
+  - Standardize server error responses to { ok: false, code, params, error }.
+
+Sprint 1 — Public Funnel (/), Auth, Legal & Onboarding (Bundle-Guarded)
+  - Localize LandingPage, FeatureSplitCarousel, HeroFormatPreview, ChatGptVsDnaDiff,
+    CreditOutputCalculator, AuthModal, legal/*Page.tsx, OnboardingExperience,
+    OnboardingBrandGuidedFlow into locales/{lang}/public.json.
+  - Enforce CI gate: anonymous / total gzipped bundle <= 185 kB.
+
+Sprint 2 — Workspace Chrome, Today HQ, Global AI Agent & DNA/Billing
+  - Localize WorkspaceShell, workspaceNavigation, PersonalHelperPill, WorkspaceTopStrip,
+    HomeDashboardView, App.tsx, ProfileVoiceDnaView, VoiceDnaSettingsTab,
+    StudioSettingsModal, directorGuidanceEngine.ts, creatorMasteryProfile.ts.
+  - Wire preferredLanguage into /api/copilot/chat, /api/agent/execute,
+    /api/copilot/threads/title; remove "in plain English" at copilotCrossAppAgent.ts:1778.
+
+Sprint 3 — Language-Safe Routers, Linters & Formatters (Fix Hidden Bugs)
+  - Fix server/aiPlaybookRouter.ts (L261 non-Latin gibberish bug, L723-747 refusal
+    clobber, explicit preferredLanguage, multilingual intent/policy patterns).
+  - Fix server/briefCopilotPlaybook.ts (L337-389, L625-636),
+    src/utils/scriptLineFormatter.ts (Intl.Segmenter at L193, abbreviations, punctuation),
+    src/utils/spokenCraftLinter.ts (locale WPM/CPS, Intl.Segmenter, locale slop lists),
+    server/preFlightRubric.ts (L155-182, L506-569), and
+    src/utils/trackedChannelIntelligence.ts (L203-234).
+
+Sprint 4 — Script Studio, Adapt/Shot-List Co-Pilot, Pre-Flight & Rough Cut
+  - Localize ScriptBriefInterviewModal, ScriptStudioView, ScriptStudioDesktopCanvas,
+    ScriptPreFlightDrawer, ScriptRoughCutEditor, briefCopilotUtils.ts,
+    formatAdaptRegistry.ts, provenStructureContract.ts.
+  - Wire buildAiLanguageDirective() into all 19 Script Studio & Pre-Flight AI routes.
+
+Sprint 5 — Explore (VideoRadar, Tracked, Sounds), Board, Library & Plan/Results
+  - Localize ReelsResearchFeedView (keeping Discover Content Language pill independent),
+    TrackedChannelsIntelligenceView, SoundsLibraryView, AiBoardCanvas,
+    AiBoardCopilotDrawer, AiBoardChatNode, AiBoardWorkspaceView,
+    AiBoardVideoDatabaseView, IdeaNotesView, DesktopChannelPulseHub,
+    InstagramDmInboxView, InstagramDmBotSettingsPanel.
+  - Wire buildAiLanguageDirective() into all Board, Research, Onboarding, Video
+    Analysis, and IG Pulse AI routes.
+
+Sprint 6 — Carousel Studio, Visual Studio, Director Pro Toolkit & Admin
+  - Localize CarouselStudioView, PhotoCarouselDesigner, CarouselTypographyDockPanels,
+    ProductionFreeformCanvas, VisualStudioInspector, DirectorProToolkit,
+    BrainstormToolkitPanel, AdminSfxImporterModal, AdminAiLearningLab.
+  - Wire buildAiLanguageDirective() into all remaining 26 Director, Carousel,
+    Storyboard, Scene, and Visual Studio AI routes.
+
+Sprint 7 (Optional RTL) — Logical Tailwind Codemod & AR/HE Support
+  - Codemod 1,113 physical directional Tailwind classes to logical equivalents,
+    mirror directional icons, and wire document.documentElement.dir.
+
+
+AUTOMATED ZERO-UNTRANSLATED-STRING VERIFICATION STRATEGY (CI GATES)
+-------------------------------------------------------------------
+1. AST JSX Literal Scanner (scripts/check-i18n-leaks.ts):
+   TypeScript Compiler API check failing CI on any raw JsxText or user-facing
+   attribute (placeholder, title, aria-label, alt) not wrapped in t(...), with a
+   strict brand/number allowlist.
+
+2. Dictionary Key Parity & Interpolation Unit Test (node:test):
+   Enforces 100% key parity across every locales/<lang>/<ns>.json vs en, matching
+   {{placeholder}} variables, valid Intl plural blocks, and 0 missing/orphan keys.
+
+3. Pseudolocalization (xx-PSEUDO) + Playwright Visual Overflow Gate:
+   Synthetic +35%-expanded accented locale ("[!! Śćŕíṕť Śťúďíó !!]") tested via
+   Playwright at 1024x768 and 390x844 across /, Today HQ, VideoRadar, Script Studio,
+   Adapt Modal, and Pre-Flight:
+     - Fails on any untranslated plain-ASCII visible text node outside allowlist.
+     - Fails on unintended horizontal clipping (scrollWidth > clientWidth + 2 on
+       non-scrollable bars) or overlapping WorkspaceShell header pills.
+
+4. AI Route Language Contract Tests (node:test):
+   Parameterized suite across all 63 AI routes verifying preferredLanguage /
+   X-UI-Language propagation, buildAiLanguageDirective() injection, and zero
+   English fallback/veto clobbers across de, es, fr, ro, and non-Latin (ar/uk/ja).
+
+5. Anonymous / Bundle Budget Gate:
+   CI check parsing vite build output to enforce anonymous / initial total gzipped
+   assets strictly <= 185 kB.
+================================================================================

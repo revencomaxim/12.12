@@ -378,7 +378,7 @@ export type ReelContextStatusKind =
 export interface ReelContextEvaluation {
   hasRichContext: boolean;
   status: ReelContextStatusKind;
-  badgeLabel: 'Script Linked' | 'Video Analyzed' | 'Summary Attached' | 'Caption Ready' | 'Needs Context';
+  badgeLabel: string;
   matchedScript: ScriptBlueprint | null;
   matchedAnalysis: VideoAnalysisResult | null;
   cleanCaption: string;

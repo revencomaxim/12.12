@@ -117,6 +117,279 @@ export function buildAiLanguageDirective(opts: {
   return `[LANG=UI:${uiMeta.englishName}|SCRIPT:${contentMeta.englishName}] Coaching, critiques & labels in ${uiMeta.englishName}; spoken dialogue, hooks & captions in ${contentMeta.englishName} unless user requests ${uiMeta.englishName}.`;
 }
 
+// Server-only 8-language templates for billing, credit, and rate-limit error codes (0 bytes added to frontend `/`)
+const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
+  Record<UiLanguage, Readonly<Record<string, string>>>
+> = {
+  en: {
+    BILLING_UNAVAILABLE: 'Billing service temporarily unavailable. Please try again.',
+    STRIPE_NOT_CONFIGURED: 'Stripe billing is not configured on this server.',
+    INVALID_CHECKOUT_PARAMETERS: 'Client-supplied price, amount, or credit overrides are not permitted.',
+    INVALID_CHECKOUT_REQUEST: 'Invalid checkout request. Please select a valid plan or credit pack.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Unsupported subscription plan or billing interval.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Unsupported billing interval. Choose monthly or yearly.',
+    BILLING_INTERVAL_CONFLICT: 'Billing interval "{{interval}}" conflicts with the selected plan.',
+    UNSUPPORTED_TOPUP_PACK: 'Unsupported credit top-up pack.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'Stripe Price ID for "{{lookupKey}}" is not configured on this server.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe did not return a hosted Checkout URL. Please try again.',
+    NO_STRIPE_CUSTOMER: 'No billing profile found yet. Subscribe or buy a credit pack first.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe did not return a Billing Portal URL. Please try again.',
+    OWNER_ONLY: 'Forbidden: Owner billing telemetry access required.',
+    ADMIN_TELEMETRY_FAILED: 'Failed to load admin billing telemetry.',
+    BILLING_UNAUTHORIZED: 'Unauthorized: Sign in required.',
+    INSUFFICIENT_CREDITS: 'Insufficient credits ({{remaining}} remaining, {{required}} required). Upgrade or add a credit pack to continue.',
+    PLAN_UPGRADE_REQUIRED: 'Upgrade to {{requiredPlan}} to use this feature.',
+    EMAIL_VERIFICATION_REQUIRED: 'Please verify your email address before using free credits.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Too many failed attempts in a short window. Please wait {{wait}} before trying again.',
+    FAIR_USE_RATE_LIMITED: 'Hourly fair-use limit ({{limit}}/hr) reached for this helper. Try again shortly or upgrade.',
+    RATE_LIMITED: 'Too many {{label}} requests right now — please wait {{wait}} and try again.',
+    RATE_LIMITED_DAY: "You've reached today's {{label}} limit ({{limit}}/day). Try again in {{wait}}.",
+    NO_CREDITS_CHARGED: 'No credits were charged.',
+    GENERATION_FAILED_SHORT: 'Generation failed. Please try again.',
+  },
+  de: {
+    BILLING_UNAVAILABLE: 'Der Abrechnungsdienst ist vorübergehend nicht verfügbar. Bitte versuche es erneut.',
+    STRIPE_NOT_CONFIGURED: 'Die Stripe-Abrechnung ist auf diesem Server nicht konfiguriert.',
+    INVALID_CHECKOUT_PARAMETERS: 'Vom Client übermittelte Preis-, Betrags- oder Credit-Änderungen sind nicht zulässig.',
+    INVALID_CHECKOUT_REQUEST: 'Ungültige Checkout-Anfrage. Bitte wähle einen gültigen Tarif oder ein Credit-Paket.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Nicht unterstützter Abo-Tarif oder Abrechnungszeitraum.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Nicht unterstützter Abrechnungszeitraum. Wähle monatlich oder jährlich.',
+    BILLING_INTERVAL_CONFLICT: 'Der Abrechnungszeitraum "{{interval}}" passt nicht zum gewählten Tarif.',
+    UNSUPPORTED_TOPUP_PACK: 'Nicht unterstütztes Credit-Paket.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'Die Stripe-Preis-ID für "{{lookupKey}}" ist auf diesem Server noch nicht konfiguriert.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe hat keine Checkout-URL zurückgegeben. Bitte versuche es erneut.',
+    NO_STRIPE_CUSTOMER: 'Noch kein Abrechnungsprofil vorhanden. Schließe zuerst ein Abo ab oder kaufe ein Credit-Paket.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe hat keine Abrechnungsportal-URL zurückgegeben. Bitte versuche es erneut.',
+    OWNER_ONLY: 'Zugriff verweigert: Inhaber-Berechtigung für Abrechnungstelemetrie erforderlich.',
+    ADMIN_TELEMETRY_FAILED: 'Abrechnungstelemetrie konnte nicht geladen werden.',
+    BILLING_UNAUTHORIZED: 'Nicht autorisiert: Bitte melde dich an.',
+    INSUFFICIENT_CREDITS: 'Nicht genügend Credits ({{remaining}} übrig, {{required}} benötigt). Upgrade deinen Tarif oder lade Credits nach.',
+    PLAN_UPGRADE_REQUIRED: 'Upgrade auf {{requiredPlan}}, um diese Funktion zu nutzen.',
+    EMAIL_VERIFICATION_REQUIRED: 'Bitte bestätige zuerst deine E-Mail-Adresse, um kostenlose Credits zu nutzen.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Zu viele fehlgeschlagene Versuche in kurzer Zeit. Bitte warte {{wait}} und versuche es erneut.',
+    FAIR_USE_RATE_LIMITED: 'Stündliches Fair-Use-Limit ({{limit}}/Std.) für diesen Helfer erreicht. Versuche es bald erneut oder upgrade.',
+    RATE_LIMITED: 'Zu viele {{label}}-Anfragen gerade — bitte warte {{wait}} und versuche es erneut.',
+    RATE_LIMITED_DAY: 'Du hast das heutige {{label}}-Limit ({{limit}}/Tag) erreicht. Versuche es in {{wait}} erneut.',
+    NO_CREDITS_CHARGED: 'Es wurden keine Credits abgezogen.',
+    GENERATION_FAILED_SHORT: 'Generierung fehlgeschlagen. Bitte versuche es erneut.',
+  },
+  ro: {
+    BILLING_UNAVAILABLE: 'Serviciul de facturare este temporar indisponibil. Te rugăm să încerci din nou.',
+    STRIPE_NOT_CONFIGURED: 'Facturarea Stripe nu este configurată pe acest server.',
+    INVALID_CHECKOUT_PARAMETERS: 'Modificarea prețului, sumei sau creditelor din client nu este permisă.',
+    INVALID_CHECKOUT_REQUEST: 'Cerere de checkout invalidă. Alege un plan sau un pachet de credite valid.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Plan de abonament sau interval de facturare nesuportat.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Interval de facturare nesuportat. Alege lunar sau anual.',
+    BILLING_INTERVAL_CONFLICT: 'Intervalul "{{interval}}" nu corespunde planului selectat.',
+    UNSUPPORTED_TOPUP_PACK: 'Pachet de credite nesuportat.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'Prețul Stripe pentru "{{lookupKey}}" nu este configurat încă pe server.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe nu a returnat un link de plată. Te rugăm să încerci din nou.',
+    NO_STRIPE_CUSTOMER: 'Nu există încă un profil de facturare. Abonează-te sau cumpără un pachet de credite mai întâi.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe nu a returnat linkul portalului de facturare. Te rugăm să încerci din nou.',
+    OWNER_ONLY: 'Acces interzis: este necesar rolul de proprietar pentru telemetria de facturare.',
+    ADMIN_TELEMETRY_FAILED: 'Nu s-a putut încărca telemetria de facturare.',
+    BILLING_UNAUTHORIZED: 'Neautorizat: autentificarea este necesară.',
+    INSUFFICIENT_CREDITS: 'Credite insuficiente ({{remaining}} rămase, {{required}} necesare). Fă upgrade sau adaugă un pachet de credite.',
+    PLAN_UPGRADE_REQUIRED: 'Treci la planul {{requiredPlan}} pentru a folosi această funcție.',
+    EMAIL_VERIFICATION_REQUIRED: 'Confirmă adresa de e-mail înainte de a folosi creditele gratuite.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Prea multe încercări eșuate într-un timp scurt. Așteaptă {{wait}} și încearcă din nou.',
+    FAIR_USE_RATE_LIMITED: 'Ai atins limita orară de utilizare echitabilă ({{limit}}/oră) pentru acest instrument. Încearcă din nou curând sau fă upgrade.',
+    RATE_LIMITED: 'Prea multe cereri {{label}} acum — așteaptă {{wait}} și încearcă din nou.',
+    RATE_LIMITED_DAY: 'Ai atins limita zilnică {{label}} ({{limit}}/zi). Încearcă din nou peste {{wait}}.',
+    NO_CREDITS_CHARGED: 'Nu au fost consumate credite.',
+    GENERATION_FAILED_SHORT: 'Generarea a eșuat. Te rugăm să încerci din nou.',
+  },
+  es: {
+    BILLING_UNAVAILABLE: 'El servicio de facturación no está disponible temporalmente. Inténtalo de nuevo.',
+    STRIPE_NOT_CONFIGURED: 'La facturación de Stripe no está configurada en este servidor.',
+    INVALID_CHECKOUT_PARAMETERS: 'No se permite modificar precios, importes o créditos desde el cliente.',
+    INVALID_CHECKOUT_REQUEST: 'Solicitud de pago no válida. Selecciona un plan o paquete de créditos válido.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Plan de suscripción o intervalo de facturación no compatible.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Intervalo de facturación no compatible. Elige mensual o anual.',
+    BILLING_INTERVAL_CONFLICT: 'El intervalo "{{interval}}" no coincide con el plan elegido.',
+    UNSUPPORTED_TOPUP_PACK: 'Paquete de recarga de créditos no compatible.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'El precio de Stripe para "{{lookupKey}}" aún no está configurado en el servidor.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe no devolvió una URL de pago. Inténtalo de nuevo.',
+    NO_STRIPE_CUSTOMER: 'Aún no hay perfil de facturación. Suscríbete o compra un paquete de créditos primero.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe no devolvió la URL del portal de facturación. Inténtalo de nuevo.',
+    OWNER_ONLY: 'Acceso denegado: se requiere permiso de propietario para la telemetría de facturación.',
+    ADMIN_TELEMETRY_FAILED: 'No se pudo cargar la telemetría de facturación.',
+    BILLING_UNAUTHORIZED: 'No autorizado: inicia sesión para continuar.',
+    INSUFFICIENT_CREDITS: 'Créditos insuficientes ({{remaining}} disponibles, {{required}} necesarios). Mejora tu plan o añade créditos.',
+    PLAN_UPGRADE_REQUIRED: 'Mejora al plan {{requiredPlan}} para usar esta función.',
+    EMAIL_VERIFICATION_REQUIRED: 'Verifica tu correo electrónico antes de usar los créditos gratuitos.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Demasiados intentos fallidos en poco tiempo. Espera {{wait}} antes de reintentar.',
+    FAIR_USE_RATE_LIMITED: 'Límite horario de uso justo ({{limit}}/h) alcanzado para este asistente. Reintenta pronto o mejora tu plan.',
+    RATE_LIMITED: 'Demasiadas solicitudes de {{label}} ahora mismo — espera {{wait}} e inténtalo de nuevo.',
+    RATE_LIMITED_DAY: 'Alcanzaste el límite diario de {{label}} ({{limit}}/día). Vuelve a intentarlo en {{wait}}.',
+    NO_CREDITS_CHARGED: 'No se descontaron créditos.',
+    GENERATION_FAILED_SHORT: 'Error al generar. Inténtalo de nuevo.',
+  },
+  fr: {
+    BILLING_UNAVAILABLE: 'Le service de facturation est temporairement indisponible. Veuillez réessayer.',
+    STRIPE_NOT_CONFIGURED: 'La facturation Stripe n’est pas configurée sur ce serveur.',
+    INVALID_CHECKOUT_PARAMETERS: 'Les modifications de prix, de montant ou de crédits côté client ne sont pas autorisées.',
+    INVALID_CHECKOUT_REQUEST: 'Demande de paiement invalide. Sélectionnez une offre ou un pack de crédits valide.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Offre d’abonnement ou cycle de facturation non pris en charge.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Cycle de facturation non pris en charge. Choisissez mensuel ou annuel.',
+    BILLING_INTERVAL_CONFLICT: 'Le cycle « {{interval}} » ne correspond pas à l’offre sélectionnée.',
+    UNSUPPORTED_TOPUP_PACK: 'Pack de recharge de crédits non pris en charge.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'Le tarif Stripe pour « {{lookupKey}} » n’est pas encore configuré sur le serveur.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe n’a pas renvoyé d’URL de paiement. Veuillez réessayer.',
+    NO_STRIPE_CUSTOMER: 'Aucun profil de facturation trouvé. Abonnez-vous ou achetez d’abord un pack de crédits.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe n’a pas renvoyé l’URL du portail de facturation. Veuillez réessayer.',
+    OWNER_ONLY: 'Accès refusé : autorisation propriétaire requise pour la télémétrie de facturation.',
+    ADMIN_TELEMETRY_FAILED: 'Impossible de charger la télémétrie de facturation.',
+    BILLING_UNAUTHORIZED: 'Non autorisé : connexion requise.',
+    INSUFFICIENT_CREDITS: 'Crédits insuffisants ({{remaining}} restants, {{required}} requis). Passez à une offre supérieure ou ajoutez des crédits.',
+    PLAN_UPGRADE_REQUIRED: 'Passez au forfait {{requiredPlan}} pour utiliser cette fonctionnalité.',
+    EMAIL_VERIFICATION_REQUIRED: 'Veuillez vérifier votre adresse e-mail avant d’utiliser les crédits gratuits.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Trop de tentatives échouées en peu de temps. Patientez {{wait}} avant de réessayer.',
+    FAIR_USE_RATE_LIMITED: 'Limite horaire d’utilisation équitable ({{limit}}/h) atteinte pour cet outil. Réessayez bientôt ou passez à un forfait supérieur.',
+    RATE_LIMITED: 'Trop de requêtes {{label}} en ce moment — patientez {{wait}} puis réessayez.',
+    RATE_LIMITED_DAY: 'Vous avez atteint la limite quotidienne de {{label}} ({{limit}}/jour). Réessayez dans {{wait}}.',
+    NO_CREDITS_CHARGED: 'Aucun crédit n’a été débité.',
+    GENERATION_FAILED_SHORT: 'Échec de la génération. Veuillez réessayer.',
+  },
+  it: {
+    BILLING_UNAVAILABLE: 'Il servizio di fatturazione è temporaneamente non disponibile. Riprova.',
+    STRIPE_NOT_CONFIGURED: 'La fatturazione Stripe non è configurata su questo server.',
+    INVALID_CHECKOUT_PARAMETERS: 'Non è consentito sovrascrivere prezzi, importi o crediti dal client.',
+    INVALID_CHECKOUT_REQUEST: 'Richiesta di checkout non valida. Seleziona un piano o un pacchetto crediti valido.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Piano di abbonamento o intervallo di fatturazione non supportato.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Intervallo di fatturazione non supportato. Scegli mensile o annuale.',
+    BILLING_INTERVAL_CONFLICT: 'L’intervallo "{{interval}}" non corrisponde al piano selezionato.',
+    UNSUPPORTED_TOPUP_PACK: 'Pacchetto di ricarica crediti non supportato.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'Il prezzo Stripe per "{{lookupKey}}" non è ancora configurato sul server.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe non ha restituito un URL di pagamento. Riprova.',
+    NO_STRIPE_CUSTOMER: 'Nessun profilo di fatturazione trovato. Abbonati o acquista prima un pacchetto crediti.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe non ha restituito l’URL del portale di fatturazione. Riprova.',
+    OWNER_ONLY: 'Accesso negato: privilegi proprietario richiesti per la telemetria di fatturazione.',
+    ADMIN_TELEMETRY_FAILED: 'Impossibile caricare la telemetria di fatturazione.',
+    BILLING_UNAUTHORIZED: 'Non autorizzato: accedi per continuare.',
+    INSUFFICIENT_CREDITS: 'Crediti insufficienti ({{remaining}} residui, {{required}} richiesti). Passa a un piano superiore o aggiungi crediti.',
+    PLAN_UPGRADE_REQUIRED: 'Passa al piano {{requiredPlan}} per usare questa funzione.',
+    EMAIL_VERIFICATION_REQUIRED: 'Verifica il tuo indirizzo email prima di usare i crediti gratuiti.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Troppi tentativi falliti in poco tempo. Attendi {{wait}} prima di riprovare.',
+    FAIR_USE_RATE_LIMITED: 'Limite orario di utilizzo equo ({{limit}}/ora) raggiunto per questo strumento. Riprova tra poco o fai upgrade.',
+    RATE_LIMITED: 'Troppe richieste per {{label}} in questo momento — attendi {{wait}} e riprova.',
+    RATE_LIMITED_DAY: 'Hai raggiunto il limite giornaliero di {{label}} ({{limit}}/giorno). Riprova tra {{wait}}.',
+    NO_CREDITS_CHARGED: 'Nessun credito è stato addebitato.',
+    GENERATION_FAILED_SHORT: 'Generazione non riuscita. Riprova.',
+  },
+  pt: {
+    BILLING_UNAVAILABLE: 'Serviço de cobrança temporariamente indisponível. Tente novamente.',
+    STRIPE_NOT_CONFIGURED: 'A cobrança via Stripe não está configurada neste servidor.',
+    INVALID_CHECKOUT_PARAMETERS: 'Não é permitido alterar preço, valor ou créditos pelo cliente.',
+    INVALID_CHECKOUT_REQUEST: 'Solicitação de checkout inválida. Escolha um plano ou pacote de créditos válido.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Plano de assinatura ou intervalo de cobrança não suportado.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Intervalo de cobrança não suportado. Escolha mensal ou anual.',
+    BILLING_INTERVAL_CONFLICT: 'O intervalo "{{interval}}" não corresponde ao plano selecionado.',
+    UNSUPPORTED_TOPUP_PACK: 'Pacote de recarga de créditos não suportado.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'O preço do Stripe para "{{lookupKey}}" ainda não está configurado no servidor.',
+    STRIPE_CHECKOUT_URL_MISSING: 'O Stripe não retornou uma URL de pagamento. Tente novamente.',
+    NO_STRIPE_CUSTOMER: 'Nenhum perfil de cobrança encontrado ainda. Assine um plano ou compre um pacote de créditos primeiro.',
+    STRIPE_PORTAL_URL_MISSING: 'O Stripe não retornou a URL do portal de cobrança. Tente novamente.',
+    OWNER_ONLY: 'Acesso negado: permissão de proprietário necessária para a telemetria de cobrança.',
+    ADMIN_TELEMETRY_FAILED: 'Não foi possível carregar a telemetria de cobrança.',
+    BILLING_UNAUTHORIZED: 'Não autorizado: faça login para continuar.',
+    INSUFFICIENT_CREDITS: 'Créditos insuficientes ({{remaining}} restantes, {{required}} necessários). Faça upgrade ou adicione um pacote de créditos.',
+    PLAN_UPGRADE_REQUIRED: 'Faça upgrade para o plano {{requiredPlan}} para usar este recurso.',
+    EMAIL_VERIFICATION_REQUIRED: 'Confirme seu e-mail antes de usar créditos gratuitos.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Muitas tentativas com falha em pouco tempo. Aguarde {{wait}} antes de tentar novamente.',
+    FAIR_USE_RATE_LIMITED: 'Limite horário de uso justo ({{limit}}/h) atingido para este recurso. Tente novamente em breve ou faça upgrade.',
+    RATE_LIMITED: 'Muitas solicitações de {{label}} agora — aguarde {{wait}} e tente novamente.',
+    RATE_LIMITED_DAY: 'Você atingiu o limite diário de {{label}} ({{limit}}/dia). Tente novamente em {{wait}}.',
+    NO_CREDITS_CHARGED: 'Nenhum crédito foi cobrado.',
+    GENERATION_FAILED_SHORT: 'Falha na geração. Tente novamente.',
+  },
+  ru: {
+    BILLING_UNAVAILABLE: 'Сервис оплаты временно недоступен. Попробуйте ещё раз.',
+    STRIPE_NOT_CONFIGURED: 'Оплата через Stripe не настроена на этом сервере.',
+    INVALID_CHECKOUT_PARAMETERS: 'Переопределение цены, суммы или кредитов на стороне клиента запрещено.',
+    INVALID_CHECKOUT_REQUEST: 'Некорректный запрос оплаты. Выберите действительный тариф или пакет кредитов.',
+    UNSUPPORTED_SUBSCRIPTION_PLAN: 'Неподдерживаемый тариф подписки или период оплаты.',
+    UNSUPPORTED_BILLING_INTERVAL: 'Неподдерживаемый период оплаты. Выберите помесячный или годовой.',
+    BILLING_INTERVAL_CONFLICT: 'Период оплаты «{{interval}}» не соответствует выбранному тарифу.',
+    UNSUPPORTED_TOPUP_PACK: 'Неподдерживаемый пакет пополнения кредитов.',
+    STRIPE_PRICE_NOT_CONFIGURED: 'Цена Stripe для «{{lookupKey}}» ещё не настроена на сервере.',
+    STRIPE_CHECKOUT_URL_MISSING: 'Stripe не вернул ссылку на оплату. Попробуйте ещё раз.',
+    NO_STRIPE_CUSTOMER: 'Платёжный профиль ещё не создан. Сначала оформите подписку или купите пакет кредитов.',
+    STRIPE_PORTAL_URL_MISSING: 'Stripe не вернул ссылку на платёжный портал. Попробуйте ещё раз.',
+    OWNER_ONLY: 'Доступ запрещён: требуется доступ владельца к биллинговой телеметрии.',
+    ADMIN_TELEMETRY_FAILED: 'Не удалось загрузить биллинговую телеметрию.',
+    BILLING_UNAUTHORIZED: 'Не авторизовано: выполните вход.',
+    INSUFFICIENT_CREDITS: 'Недостаточно кредитов (осталось {{remaining}}, нужно {{required}}). Обновите тариф или докупите пакет кредитов.',
+    PLAN_UPGRADE_REQUIRED: 'Перейдите на тариф {{requiredPlan}}, чтобы использовать эту функцию.',
+    EMAIL_VERIFICATION_REQUIRED: 'Подтвердите адрес электронной почты перед использованием бесплатных кредитов.',
+    TOO_MANY_FAILED_ATTEMPTS: 'Слишком много неудачных попыток за короткое время. Подождите {{wait}} и попробуйте снова.',
+    FAIR_USE_RATE_LIMITED: 'Достигнут часовой лимит честного использования ({{limit}}/ч) для этого инструмента. Повторите позже или обновите тариф.',
+    RATE_LIMITED: 'Слишком много запросов к «{{label}}» прямо сейчас — подождите {{wait}} и попробуйте снова.',
+    RATE_LIMITED_DAY: 'Достигнут дневной лимит «{{label}}» ({{limit}}/день). Повторите попытку через {{wait}}.',
+    NO_CREDITS_CHARGED: 'Кредиты не списаны.',
+    GENERATION_FAILED_SHORT: 'Не удалось выполнить генерацию. Попробуйте ещё раз.',
+  },
+};
+
+const AI_RATE_LIMIT_BUCKET_LABELS: Readonly<
+  Record<UiLanguage, Readonly<Record<string, string>>>
+> = {
+  en: {
+    brief_copilot: 'Ask AI Co-Pilot',
+    preflight_audit: 'Pre-Flight Check',
+    global_agent: 'Global AI Agent',
+  },
+  de: {
+    brief_copilot: 'AI Co-Pilot',
+    preflight_audit: 'Pre-Flight-Check',
+    global_agent: 'Globaler AI-Agent',
+  },
+  ro: {
+    brief_copilot: 'Co-Pilot AI',
+    preflight_audit: 'Verificare Pre-Flight',
+    global_agent: 'Agent AI Global',
+  },
+  es: {
+    brief_copilot: 'Copiloto IA',
+    preflight_audit: 'Revisión Pre-Flight',
+    global_agent: 'Agente IA Global',
+  },
+  fr: {
+    brief_copilot: 'Copilote IA',
+    preflight_audit: 'Contrôle Pre-Flight',
+    global_agent: 'Agent IA Global',
+  },
+  it: {
+    brief_copilot: 'Co-Pilota IA',
+    preflight_audit: 'Controllo Pre-Flight',
+    global_agent: 'Agente IA Globale',
+  },
+  pt: {
+    brief_copilot: 'Copiloto IA',
+    preflight_audit: 'Revisão Pre-Flight',
+    global_agent: 'Agente IA Global',
+  },
+  ru: {
+    brief_copilot: 'AI-Копилот',
+    preflight_audit: 'Предполётная проверка',
+    global_agent: 'Глобальный AI-агент',
+  },
+};
+
+export function localizeRateLimitBucketLabel(
+  bucket: string,
+  uiLanguage: UiLanguage | string = 'en',
+  fallbackLabel?: string
+): string {
+  const lang = normalizeUiLanguage(uiLanguage);
+  return (
+    AI_RATE_LIMIT_BUCKET_LABELS[lang]?.[bucket] ??
+    AI_RATE_LIMIT_BUCKET_LABELS.en[bucket] ??
+    fallbackLabel ??
+    bucket
+  );
+}
+
 // Lazy disk cache for server-side localized error messages from `src/i18n/locales/{lang}/common.json`
 const commonDictDiskCache = new Map<UiLanguage, TranslationDict>();
 
@@ -147,7 +420,8 @@ export interface LocalizedServerErrorPayload {
 
 /**
  * Localizes standardized server error responses (`{ ok: false, code, params, error }`)
- * using `src/i18n/locales/{lang}/common.json` with safe English fallback.
+ * using server-only 8-language templates first (0 bytes added to frontend `/`),
+ * then `src/i18n/locales/{lang}/common.json`, with safe English fallback.
  */
 export function localizeServerError(
   code: string,
@@ -156,6 +430,26 @@ export function localizeServerError(
   params?: TranslationParams
 ): LocalizedServerErrorPayload {
   const lang = normalizeUiLanguage(uiLanguage);
+  const serverLangTemplate = SERVER_ONLY_ERROR_TEMPLATES[lang]?.[code];
+  const serverEnTemplate = SERVER_ONLY_ERROR_TEMPLATES.en?.[code];
+
+  if (serverLangTemplate || serverEnTemplate) {
+    const resolvedServer = tFromDict(
+      lang,
+      serverLangTemplate ? { [code]: serverLangTemplate } : {},
+      code,
+      params,
+      serverEnTemplate ? { [code]: serverEnTemplate } : undefined
+    );
+    const finalError = resolvedServer && resolvedServer !== code ? resolvedServer : fallbackEn;
+    return {
+      ok: false,
+      code,
+      ...(params && Object.keys(params).length > 0 ? { params } : {}),
+      error: finalError,
+    };
+  }
+
   const key = `errors.${code}`;
   const dict = loadCommonDictFromDisk(lang);
   const enDict = lang === 'en' ? dict : loadCommonDictFromDisk('en');

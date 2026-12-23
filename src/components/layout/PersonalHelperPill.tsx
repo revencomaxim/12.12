@@ -34,6 +34,9 @@ import type {
   DirectorTriggerId,
 } from '../../utils/directorGuidanceEngine';
 import { MobileSheet } from './MobileSheet';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
+import { getIntlLocale } from '../../i18n/formatters';
+import type { UiLanguage } from '../../i18n/supportedLanguages';
 
 export interface PersonalHelperPillProps {
   brief: PersonalHelperBrief;
@@ -63,14 +66,6 @@ export interface PersonalHelperPillProps {
   compact?: boolean;
 }
 
-const CATEGORY_LABELS: Record<CalendarPlanCategory, string> = {
-  film: 'Film',
-  edit: 'Edit',
-  script: 'Script',
-  post: 'Post',
-  task: 'Task',
-};
-
 const CATEGORY_STYLES: Record<CalendarPlanCategory, string> = {
   film: 'bg-[#38bdf8]/12 text-[#38bdf8] border-[#38bdf8]/30',
   edit: 'bg-[#8b5cf6]/12 text-[#a78bfa] border-[#8b5cf6]/30',
@@ -93,19 +88,24 @@ const DIRECTOR_BADGE_PILL_STYLES: Record<DirectorMoveTone, string> = {
   strategist: 'bg-violet-500/15 border-violet-400/35 text-violet-300',
 };
 
-function formatReminderTime(iso?: string | null): string {
-  if (!iso) return 'Due now';
+function formatReminderTime(
+  iso: string | null | undefined,
+  language: UiLanguage,
+  dueNowLabel: string
+): string {
+  if (!iso) return dueNowLabel;
   const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return 'Due now';
+  if (Number.isNaN(dt.getTime())) return dueNowLabel;
+  const locale = getIntlLocale(language);
   const now = new Date();
   const isSameDay =
     dt.getFullYear() === now.getFullYear() &&
     dt.getMonth() === now.getMonth() &&
     dt.getDate() === now.getDate();
   if (isSameDay) {
-    return dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return dt.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
   }
-  return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return dt.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 interface SharedBriefBodyProps extends PersonalHelperPillProps {
@@ -147,115 +147,118 @@ const PersonalHelperHeaderRow: React.FC<{
   onAsk,
   onCloseMobile,
   mobileLayout = false,
-}) => (
-  <div className="flex items-center justify-between gap-2.5">
-    <div className="min-w-0 flex-1">
-      {isRenaming ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            commitRename();
-          }}
-          className="flex items-center gap-1.5"
-        >
-          <input
-            ref={renameInputRef}
-            type="text"
-            value={nameDraft}
-            maxLength={MAX_PERSONAL_HELPER_NAME_LENGTH}
-            data-testid="helper-rename-input"
-            aria-label="Personal AI Helper Name"
-            placeholder="e.g. Poppy, Max, Tom, AI"
-            onChange={(e) => setNameDraft(e.target.value)}
-            className={`${
-              mobileLayout ? 'min-h-[44px] w-36 text-base' : 'w-40 text-[13px]'
-            } rounded-lg bg-[#191a1f] border border-[#38bdf8]/45 px-2.5 py-1 font-medium text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:ring-1 focus:ring-[#38bdf8]`}
-          />
-          <button
-            type="submit"
-            data-testid="helper-rename-save-btn"
-            className={`inline-flex items-center justify-center ${
-              mobileLayout ? 'min-h-[44px] px-3 text-xs' : 'h-7 px-2.5 text-[11px]'
-            } rounded-lg bg-[#ffffff] text-[#08090a] font-semibold hover:bg-[#e5e7eb] transition-colors cursor-pointer`}
+}) => {
+  const { t } = useLanguage();
+  return (
+    <div className="flex items-center justify-between gap-2.5">
+      <div className="min-w-0 flex-1">
+        {isRenaming ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              commitRename();
+            }}
+            className="flex items-center gap-1.5"
           >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={cancelRename}
-            aria-label="Cancel rename"
-            className={`inline-flex items-center justify-center ${
-              mobileLayout ? 'min-h-[44px] min-w-[44px]' : 'h-7 w-7'
-            } rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer`}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </form>
-      ) : (
-        <div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#8b5cf6] shrink-0" />
-            <h2 className="text-[14px] font-semibold text-[#f7f8f8] truncate">
-              {brief.helperName}
-            </h2>
+            <input
+              ref={renameInputRef}
+              type="text"
+              value={nameDraft}
+              maxLength={MAX_PERSONAL_HELPER_NAME_LENGTH}
+              data-testid="helper-rename-input"
+              aria-label={t('helper.renameInputAria')}
+              placeholder={t('helper.renamePlaceholder')}
+              onChange={(e) => setNameDraft(e.target.value)}
+              className={`${
+                mobileLayout ? 'min-h-[44px] w-36 text-base' : 'w-40 text-[13px]'
+              } rounded-lg bg-[#191a1f] border border-[#38bdf8]/45 px-2.5 py-1 font-medium text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:ring-1 focus:ring-[#38bdf8]`}
+            />
+            <button
+              type="submit"
+              data-testid="helper-rename-save-btn"
+              className={`inline-flex items-center justify-center ${
+                mobileLayout ? 'min-h-[44px] px-3 text-xs' : 'h-7 px-2.5 text-[11px]'
+              } rounded-lg bg-[#ffffff] text-[#08090a] font-semibold hover:bg-[#e5e7eb] transition-colors cursor-pointer`}
+            >
+              {t('helper.save')}
+            </button>
             <button
               type="button"
-              data-testid="helper-rename-btn"
-              onClick={() => {
-                setNameDraft(brief.helperName);
-                setIsRenaming(true);
-              }}
-              title="Rename your AI helper"
-              aria-label="Rename your AI helper"
+              onClick={cancelRename}
+              aria-label={t('helper.cancelRenameAria')}
               className={`inline-flex items-center justify-center ${
-                mobileLayout ? 'min-h-[36px] min-w-[36px]' : 'h-6 w-6'
-              } rounded-md text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer`}
+                mobileLayout ? 'min-h-[44px] min-w-[44px]' : 'h-7 w-7'
+              } rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer`}
             >
-              <Pencil className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
-          </div>
-          <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5 flex flex-wrap items-center gap-2">
-            <span>Daily Brief · {brief.dateLabel}</span>
-            {brief.weeklyGoalStatus && (
-              <span
-                data-testid="helper-weekly-goal-status"
-                className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[10px] font-medium text-[#67E8F9]"
+          </form>
+        ) : (
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#8b5cf6] shrink-0" />
+              <h2 className="text-[14px] font-semibold text-[#f7f8f8] truncate">
+                {brief.helperName}
+              </h2>
+              <button
+                type="button"
+                data-testid="helper-rename-btn"
+                onClick={() => {
+                  setNameDraft(brief.helperName);
+                  setIsRenaming(true);
+                }}
+                title={t('helper.renameTitle')}
+                aria-label={t('helper.renameAria')}
+                className={`inline-flex items-center justify-center ${
+                  mobileLayout ? 'min-h-[36px] min-w-[36px]' : 'h-6 w-6'
+                } rounded-md text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer`}
               >
-                {brief.weeklyGoalStatus.label}
-              </span>
-            )}
-          </p>
-        </div>
-      )}
-    </div>
+                <Pencil className="w-3 h-3" />
+              </button>
+            </div>
+            <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5 flex flex-wrap items-center gap-2">
+              <span>{t('helper.dailyBriefWithDate', { date: brief.dateLabel })}</span>
+              {brief.weeklyGoalStatus && (
+                <span
+                  data-testid="helper-weekly-goal-status"
+                  className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[10px] font-medium text-[#67E8F9]"
+                >
+                  {brief.weeklyGoalStatus.label}
+                </span>
+              )}
+            </p>
+          </div>
+        )}
+      </div>
 
-    <div className="flex items-center gap-1.5 shrink-0">
-      <button
-        type="button"
-        data-testid={mobileLayout ? 'mobile-helper-ask-ai-btn' : 'helper-ask-ai-btn'}
-        onClick={onAsk}
-        className={`inline-flex items-center gap-1.5 shrink-0 ${
-          mobileLayout ? 'min-h-[44px] px-3.5' : 'px-3 py-1.5'
-        } rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[12px] font-semibold transition-colors cursor-pointer`}
-      >
-        <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
-        <span>Ask {brief.helperName}</span>
-        <ArrowRight className="w-3.5 h-3.5" />
-      </button>
-      {mobileLayout && onCloseMobile && (
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
-          onClick={onCloseMobile}
-          aria-label="Close Daily Brief"
-          data-testid="mobile-helper-sheet-close-btn"
-          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-1 rounded-xl text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer"
+          data-testid={mobileLayout ? 'mobile-helper-ask-ai-btn' : 'helper-ask-ai-btn'}
+          onClick={onAsk}
+          className={`inline-flex items-center gap-1.5 shrink-0 ${
+            mobileLayout ? 'min-h-[44px] px-3.5' : 'px-3 py-1.5'
+          } rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[12px] font-semibold transition-colors cursor-pointer`}
         >
-          <X className="w-5 h-5" />
+          <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
+          <span>{t('helper.askHelper', { name: brief.helperName })}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
-      )}
+        {mobileLayout && onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label={t('helper.closeAria')}
+            data-testid="mobile-helper-sheet-close-btn"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-1 rounded-xl text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
   brief,
@@ -290,6 +293,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
   hideHeader = false,
   mobileLayout = false,
 }) => {
+  const { t, language } = useLanguage();
   const visibleDueNotes = dueNotes.slice(0, 3);
   const extraDueCount = Math.max(0, dueNotes.length - visibleDueNotes.length);
   const hasTodayItems =
@@ -323,7 +327,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
         {/* 2. Proactive Director Guidance & Notification Center */}
         {directorGuidance ? (
           <section
-            aria-label="Director Guidance Center"
+            aria-label={t('helper.directorCenterAria')}
             data-testid="director-guidance-center"
             className="space-y-3"
           >
@@ -336,7 +340,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8a8f98]">
-                      #1 Move Today
+                      {t('helper.primaryMoveKicker')}
                     </span>
                     <span
                       data-testid="director-primary-tone-badge"
@@ -348,13 +352,13 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                     </span>
                   </div>
                   <span className="font-mono text-[10.5px] text-[#8a8f98] tabular-nums shrink-0">
-                    ~{directorGuidance.primaryMove.estimatedMinutes} min
+                    {t('helper.estMinutes', { min: directorGuidance.primaryMove.estimatedMinutes })}
                   </span>
                 </div>
 
                 <div
                   data-testid="director-primary-move-title"
-                  className="text-[13.5px] font-semibold text-[#f7f8f8] leading-snug"
+                  className="text-[13.5px] font-semibold text-[#f7f8f8] leading-snug line-clamp-2"
                 >
                   {directorGuidance.primaryMove.title}
                 </div>
@@ -398,21 +402,21 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                       } rounded-lg border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap`}
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Discuss with AI Strategist →</span>
+                      <span>{t('helper.discussWithStrategist')}</span>
                     </button>
                   )}
                 </div>
 
                 {(onSnoozeDirectorMove || onDismissDirectorMove) && (
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
                     <span className="font-mono text-[10px] text-[#8a8f98]">
                       {directorGuidance.verbosityMode === 'mastered_shorthand'
-                        ? 'Peer shorthand'
+                        ? t('helper.verbosityShorthand')
                         : directorGuidance.verbosityMode === 'developing_fading'
-                          ? 'Tactical cue'
-                          : 'Director guide'}
+                          ? t('helper.verbosityFading')
+                          : t('helper.verbosityFull')}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {onSnoozeDirectorMove && (
                         <button
                           type="button"
@@ -426,7 +430,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                             mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[28px] px-2'
                           } rounded-md border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap`}
                         >
-                          Snooze 24h
+                          {t('helper.snooze24h')}
                         </button>
                       )}
                       {onDismissDirectorMove && (
@@ -442,7 +446,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                             mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[28px] px-2'
                           } rounded-md border border-white/[0.09] bg-transparent hover:bg-white/[0.05] text-[11px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap`}
                         >
-                          Dismiss
+                          {t('helper.dismiss')}
                         </button>
                       )}
                     </div>
@@ -457,11 +461,11 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
                   <span className="text-[12.5px] font-semibold text-[#f7f8f8]">
-                    All caught up · Studio clear
+                    {t('helper.caughtUpTitle')}
                   </span>
                 </div>
                 <p className="text-[12px] text-[#8a8f98] leading-snug">
-                  You&apos;re caught up — nothing urgent blocking your next video.
+                  {t('helper.caughtUpDesc')}
                 </p>
                 {(onOpenExplore || onOpenCreate) && (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -476,7 +480,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                           mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[32px] px-2.5'
                         } rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] transition-colors cursor-pointer`}
                       >
-                        Browse Explore →
+                        {t('helper.browseExplore')}
                       </button>
                     )}
                     {onOpenCreate && (
@@ -490,7 +494,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                           mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[32px] px-2.5'
                         } rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-xs font-semibold text-[#08090a] transition-colors cursor-pointer`}
                       >
-                        Start New Project →
+                        {t('helper.startNewProject')}
                       </button>
                     )}
                   </div>
@@ -502,7 +506,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
             {directorGuidance.secondaryMoves.length > 0 && (
               <div className="space-y-1.5">
                 <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8f98]">
-                  Secondary Signals
+                  {t('helper.secondarySignals')}
                 </span>
                 <div className="space-y-1.5">
                   {directorGuidance.secondaryMoves.map((move) => (
@@ -513,7 +517,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                       className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.09] bg-[#111215] px-3 py-2"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`inline-flex items-center px-1.5 py-0.2 rounded border text-[9.5px] font-semibold shrink-0 ${
                               DIRECTOR_TONE_CHIP_STYLES[move.tone]
@@ -522,10 +526,10 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                             {move.categoryLabel}
                           </span>
                           <span className="font-mono text-[10px] text-[#8a8f98] tabular-nums shrink-0">
-                            ~{move.estimatedMinutes}m
+                            {t('helper.estMinutesShort', { min: move.estimatedMinutes })}
                           </span>
                         </div>
-                        <div className="text-[12px] font-medium text-[#f7f8f8] truncate">
+                        <div className="text-[12px] font-medium text-[#f7f8f8] line-clamp-2">
                           {move.title}
                         </div>
                       </div>
@@ -547,7 +551,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                         {onDismissDirectorMove && (
                           <button
                             type="button"
-                            aria-label={`Dismiss ${move.categoryLabel}`}
+                            aria-label={t('helper.dismissCategoryAria', { category: move.categoryLabel })}
                             data-testid={`director-secondary-dismiss-${move.id}`}
                             onClick={() => onDismissDirectorMove(move.id)}
                             className={`inline-flex items-center justify-center ${
@@ -590,21 +594,21 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                       mobileLayout ? 'min-h-[44px] px-3' : 'min-h-[30px] px-2.5'
                     } rounded-lg border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 text-[11px] font-semibold text-violet-300 transition-colors cursor-pointer whitespace-nowrap`}
                   >
-                    Ask AI Strategist why →
+                    {t('helper.askStrategistWhy')}
                   </button>
                 )}
               </div>
             )}
           </section>
         ) : brief.nextBestMoves.length > 0 ? (
-          <section aria-label="Next Best Move" className="space-y-2">
+          <section aria-label={t('helper.nextBestMove')} className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
-                Next Best Move
+                {t('helper.nextBestMove')}
               </span>
               {brief.readyScriptsCount > 0 && (
                 <span className="font-mono text-[10px] text-[#38bdf8]">
-                  {brief.readyScriptsCount} ready to film
+                  {t('helper.readyToFilmCount', { count: brief.readyScriptsCount })}
                 </span>
               )}
             </div>
@@ -615,10 +619,10 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                   className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/[0.09] hover:border-white/[0.18] px-3.5 py-2.5 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12.5px] font-medium text-[#f7f8f8] truncate">
+                    <div className="text-[12.5px] font-medium text-[#f7f8f8] line-clamp-2">
                       {stripMarkdownForPreview(move.title)}
                     </div>
-                    <div className="text-[11px] text-[#8a8f98] truncate mt-0.5">
+                    <div className="text-[11px] text-[#8a8f98] line-clamp-2 mt-0.5">
                       {stripMarkdownForPreview(move.detail)}
                     </div>
                   </div>
@@ -641,10 +645,10 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
         ) : null}
 
         {/* 3. Today's Reminders & Schedule */}
-        <section aria-label="Today's Reminders and Schedule" className="space-y-2">
+        <section aria-label={t('helper.todaysRemindersAria')} className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
-              Today&apos;s Reminders &amp; Schedule
+              {t('helper.todaysRemindersTitle')}
             </span>
             <button
               type="button"
@@ -657,14 +661,14 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
               } text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer`}
             >
               <Plus className="w-3 h-3 text-[#38bdf8]" />
-              <span>Quick Note</span>
+              <span>{t('helper.quickNote')}</span>
             </button>
           </div>
 
           {!hasTodayItems ? (
             <div className="rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-3 flex items-center justify-between gap-3">
               <p className="text-[12px] text-[#8a8f98]">
-                All clear for today — no due reminders or open tasks.
+                {t('helper.allClearToday')}
               </p>
               <button
                 type="button"
@@ -674,7 +678,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                 }}
                 className="shrink-0 text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] transition-colors cursor-pointer"
               >
-                Plan Today →
+                {t('helper.planToday')}
               </button>
             </div>
           ) : (
@@ -711,11 +715,13 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-3 h-3 text-[#fb7185] shrink-0" />
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#fb7185]">
-                            Reminder · {formatReminderTime(note.remindAt)}
+                            {t('helper.reminderLabel', {
+                              time: formatReminderTime(note.remindAt, language, t('helper.dueNow')),
+                            })}
                           </span>
                         </div>
-                        <div className="text-[12.5px] font-medium text-[#F8FAFC] truncate mt-0.5">
-                          {cleanTitle || cleanContent.slice(0, 64) || 'Quick Note'}
+                        <div className="text-[12.5px] font-medium text-[#F8FAFC] line-clamp-2 mt-0.5">
+                          {cleanTitle || cleanContent.slice(0, 64) || t('helper.quickNote')}
                         </div>
                         {cleanTitle && cleanContent && (
                           <p className="text-[11px] text-[#94A3B8] line-clamp-1 mt-0.5">
@@ -732,21 +738,21 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                         className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25 text-[11px] font-medium text-emerald-300 transition-colors cursor-pointer"
                       >
                         <Check className="w-3 h-3" />
-                        <span>Mark Done</span>
+                        <span>{t('helper.markDoneBtn')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onSnoozeReminder(note.id, '1h')}
                         className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] transition-colors cursor-pointer"
                       >
-                        <span>Snooze 1h</span>
+                        <span>{t('helper.snooze1hBtn')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onSnoozeReminder(note.id, 'tomorrow_9am')}
                         className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] transition-colors cursor-pointer"
                       >
-                        <span>Tomorrow</span>
+                        <span>{t('helper.tomorrowBtn')}</span>
                       </button>
                       <button
                         type="button"
@@ -757,7 +763,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                         className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-[#8b5cf6]/12 hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/30 text-[11px] font-medium text-[#a78bfa] transition-colors cursor-pointer"
                       >
                         <Sparkles className="w-3 h-3" />
-                        <span>Build in Brainstorm</span>
+                        <span>{t('helper.buildInBrainstorm')}</span>
                       </button>
                       <button
                         type="button"
@@ -768,7 +774,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                         className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] transition-colors cursor-pointer"
                       >
                         <Layers className="w-3 h-3" />
-                        <span>Send to Carousels</span>
+                        <span>{t('helper.sendToCarousels')}</span>
                       </button>
                     </div>
                   </div>
@@ -784,7 +790,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                   }}
                   className="w-full text-center min-h-[40px] py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-[11.5px] font-medium text-[#38bdf8] transition-colors cursor-pointer"
                 >
-                  +{extraDueCount} more due in Notes →
+                  {t('helper.moreDueInNotes', { count: extraDueCount })}
                 </button>
               )}
             </div>
@@ -793,12 +799,12 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
 
         {/* 4. Tomorrow's Heads-Up */}
         <section
-          aria-label="Tomorrow's Heads-Up"
+          aria-label={t('helper.tomorrowsHeadsUp')}
           className="space-y-2 pt-2 border-t border-white/[0.07]"
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
-              Tomorrow&apos;s Heads-Up
+              {t('helper.tomorrowsHeadsUp')}
             </span>
             <button
               type="button"
@@ -809,14 +815,14 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
               className="inline-flex items-center gap-1 min-h-[36px] text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
             >
               <Calendar className="w-3 h-3 text-[#38bdf8]" />
-              <span>Open Timeline</span>
+              <span>{t('helper.openTimeline')}</span>
             </button>
           </div>
 
           {brief.tomorrowTasks.length === 0 ? (
             <div className="rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-3">
               <span className="text-[12px] text-[#94A3B8]">
-                Nothing scheduled for tomorrow yet
+                {t('helper.nothingScheduledTomorrow')}
               </span>
               <button
                 type="button"
@@ -827,7 +833,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                 }}
                 className="shrink-0 inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-[11px] font-semibold text-[#F8FAFC] transition-colors cursor-pointer"
               >
-                <span>Schedule Tomorrow →</span>
+                <span>{t('helper.scheduleTomorrow')}</span>
               </button>
             </div>
           ) : (
@@ -843,7 +849,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                       <span
                         className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-semibold ${CATEGORY_STYLES[cat]}`}
                       >
-                        {CATEGORY_LABELS[cat]}
+                        {t(`helper.categories.${cat}`)}
                       </span>
                       <span
                         className={`text-[12px] truncate ${
@@ -867,7 +873,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
                   }}
                   className="text-[11px] font-medium text-[#8a8f98] hover:text-[#38bdf8] transition-colors cursor-pointer pl-1"
                 >
-                  +{brief.tomorrowTasks.length - 4} more on tomorrow&apos;s timeline →
+                  {t('helper.moreOnTomorrowTimeline', { count: brief.tomorrowTasks.length - 4 })}
                 </button>
               )}
             </div>
@@ -879,6 +885,8 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
 };
 
 export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const { brief, directorGuidance, onDirectorMovesViewed, onRenameHelper, compact = false } = props;
   const [open, setOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -968,8 +976,10 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
     setIsRenaming(false);
   };
 
-  const compactDisplayName =
-    brief.helperName === 'AI Helper' ? "Today's Plan" : brief.helperName;
+  const isDefaultHelperName = brief.helperName === 'AI Helper';
+  const compactDisplayName = isDefaultHelperName
+    ? t('helper.todaysPlan')
+    : brief.helperName;
   const effectiveBadgeCount = directorGuidance
     ? directorGuidance.activeBadgeCount
     : brief.badgeCount;
@@ -980,13 +990,17 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
       ref={containerRef}
       className="hidden md:flex relative items-center justify-center pointer-events-auto"
     >
-      {/* Top-bar Trigger Pill */}
+      {/* Top-bar Trigger Pill (compact icon + count badge at lg 1024-1279px; full localized label at xl >=1280px) */}
       <button
         type="button"
         data-testid="desktop-personal-helper-pill"
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`${brief.helperName} Daily Brief: ${brief.headlineCue}`}
+        aria-label={t('helper.dailyBriefCueAria', {
+          name: compactDisplayName,
+          cue: brief.headlineCue,
+        })}
+        title={compactDisplayName}
         onClick={() => {
           setOpen((prev) => !prev);
           if (open) setIsRenaming(false);
@@ -1004,22 +1018,17 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           <span className="relative inline-flex h-2 w-2 rounded-full bg-[#8b5cf6]" />
         </span>
 
+        {compact && (
+          <Sparkles className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0 xl:hidden" aria-hidden="true" />
+        )}
+
         <span
           data-testid="desktop-personal-helper-name"
-          className="text-[12px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap"
+          className={`${
+            compact ? 'hidden xl:inline' : 'inline'
+          } text-[12px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap`}
         >
-          {compact ? (
-            compactDisplayName === "Today's Plan" ? (
-              <>
-                <span className="hidden xl:inline">Today&apos;s </span>
-                <span>Plan</span>
-              </>
-            ) : (
-              compactDisplayName
-            )
-          ) : (
-            brief.helperName
-          )}
+          {compact ? compactDisplayName : brief.helperName}
         </span>
 
         {!compact && (
@@ -1059,7 +1068,7 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
       {open && (
         <div
           role="dialog"
-          aria-label={`${brief.helperName} Daily Brief`}
+          aria-label={t('helper.dailyBriefAria', { name: brief.helperName })}
           data-testid="desktop-personal-helper-popover"
           className={`absolute ${
             compact ? 'right-0' : 'left-1/2 -translate-x-1/2'
@@ -1115,6 +1124,8 @@ export const PersonalHelperMobileSheet: React.FC<PersonalHelperMobileSheetProps>
   onClose,
   ...props
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const { brief, directorGuidance, onDirectorMovesViewed, onRenameHelper, onAskHelper } = props;
   const [isRenaming, setIsRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(brief.helperName);
@@ -1184,7 +1195,7 @@ export const PersonalHelperMobileSheet: React.FC<PersonalHelperMobileSheetProps>
       onClose={dismiss}
       overlayId="mobile-personal-helper-sheet"
       testId="mobile-personal-helper-sheet"
-      ariaLabel={`${brief.helperName} Daily Brief`}
+      ariaLabel={t('helper.dailyBriefAria', { name: brief.helperName })}
       heightMode="tall"
       headerContent={
         <PersonalHelperHeaderRow
@@ -1251,7 +1262,9 @@ const TaskRow: React.FC<TaskRowProps> = ({
   onToggle,
   onMoveToToday,
 }) => {
+  const { t } = useLanguage();
   const cat = task.category || 'task';
+  const cleanTitle = stripMarkdownForPreview(task.title);
   return (
     <div
       className={`flex items-center justify-between gap-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2 transition-opacity ${
@@ -1264,8 +1277,8 @@ const TaskRow: React.FC<TaskRowProps> = ({
           onClick={onToggle}
           aria-label={
             task.completed
-              ? `Mark "${stripMarkdownForPreview(task.title)}" incomplete`
-              : `Complete "${stripMarkdownForPreview(task.title)}"`
+              ? t('helper.markIncompleteAria', { title: cleanTitle })
+              : t('helper.completeTaskAria', { title: cleanTitle })
           }
           className="shrink-0 text-[#8a8f98] hover:text-[#22c55e] transition-colors cursor-pointer"
         >
@@ -1277,21 +1290,21 @@ const TaskRow: React.FC<TaskRowProps> = ({
         </button>
         <div className="min-w-0 flex-1">
           <div
-            className={`text-[12.5px] truncate ${
+            className={`text-[12.5px] line-clamp-2 ${
               task.completed ? 'line-through text-[#64748B]' : 'text-[#F8FAFC]'
             }`}
           >
-            {stripMarkdownForPreview(task.title)}
+            {cleanTitle}
           </div>
-          <div className="flex items-center gap-1.5 mt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
             <span
               className={`px-1.5 py-0.2 rounded border text-[9.5px] font-semibold ${CATEGORY_STYLES[cat]}`}
             >
-              {CATEGORY_LABELS[cat]}
+              {t(`helper.categories.${cat}`)}
             </span>
             {carriedOver && (
               <span className="px-1.5 py-0.2 rounded border border-[#f43f5e]/30 bg-[#f43f5e]/12 text-[9.5px] font-semibold text-[#fb7185]">
-                Carried Over
+                {t('helper.carriedOver')}
               </span>
             )}
           </div>
@@ -1304,7 +1317,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
           onClick={onMoveToToday}
           className="shrink-0 px-2 py-1 rounded-md bg-[#191a1f] hover:bg-white/[0.1] border border-white/[0.10] hover:border-white/[0.22] text-[10.5px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
         >
-          Move to Today
+          {t('helper.moveToToday')}
         </button>
       )}
     </div>

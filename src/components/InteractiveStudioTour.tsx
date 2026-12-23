@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Compass, X } from 'lucide-r
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import type { CreatorProfile } from '../utils/onboardingUtils';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import type { WorkspaceSection } from './layout/workspaceNavigation';
 import {
   buildCoreToolTourSteps,
@@ -70,7 +71,8 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
   onSkipTour,
   onFinishTour,
 }) => {
-  const { language, setLanguage } = useLanguage();
+  useRequireNamespace('workspace');
+  const { language, t } = useLanguage();
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<TourRect | null>(null);
   const [viewport, setViewport] = useState<{ width: number; height: number }>({
@@ -89,7 +91,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
   }, [onNavigateSection, onNavigateTab]);
 
   const steps = useMemo(
-    () => buildCoreToolTourSteps(language === 'ro' ? 'ro' : 'en'),
+    () => buildCoreToolTourSteps(language),
     [language]
   );
   const currentStep = steps[stepIndex] || steps[0];
@@ -227,7 +229,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
         {/* Click outside scrim dismisses safely */}
         <button
           type="button"
-          aria-label="Close tour overlay"
+          aria-label={t('guide.tour.closeOverlayAria')}
           onClick={handleSkip}
           className="fixed inset-0 bg-transparent cursor-default"
         />
@@ -242,7 +244,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
           }}
           className="fixed z-20 rounded-2xl bg-[#111419]/98 backdrop-blur-2xl border border-white/[0.14] shadow-[0_24px_64px_rgba(0,0,0,0.82)] p-4 sm:p-5 text-left max-h-[calc(100dvh-116px)] overflow-y-auto"
         >
-          {/* Card Header: Step Kicker + EN/RO + Skip */}
+          {/* Card Header: Step Kicker + 8-Language Switcher + Skip */}
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 min-w-0">
               <Compass className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
@@ -255,29 +257,13 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <div className="inline-flex items-center rounded-lg bg-[#0B0D10] border border-white/[0.10] p-0.5">
-                {(['en', 'ro'] as const).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => setLanguage(code)}
-                    aria-label={`Switch tour language to ${code.toUpperCase()}`}
-                    className={`min-h-[26px] px-2 rounded-md font-mono text-[10px] font-semibold uppercase transition-colors cursor-pointer ${
-                      language === code
-                        ? 'bg-[#38bdf8] text-[#0B0D10]'
-                        : 'text-[#8D99A6] hover:text-[#F8FAFC]'
-                    }`}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
+              <LanguageSwitcher variant="compact" testId="tour-language-switcher" />
 
               <button
                 type="button"
                 data-testid="tour-skip-btn"
                 onClick={handleSkip}
-                aria-label="Skip guided tour"
+                aria-label={t('guide.tour.skipTour')}
                 className="inline-flex items-center justify-center min-h-[32px] min-w-[32px] rounded-lg text-[#8D99A6] hover:text-[#F8FAFC] hover:bg-white/[0.06] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
@@ -306,14 +292,14 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
           </ul>
 
           {/* Step Progress Dots */}
-          <div className="mt-4 flex items-center gap-1.5" role="tablist" aria-label="Tour steps">
+          <div className="mt-4 flex items-center gap-1.5" role="tablist" aria-label={t('guide.tour.stepsAria')}>
             {steps.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
                 role="tab"
                 aria-selected={idx === stepIndex}
-                aria-label={`Go to step ${idx + 1}: ${s.label}`}
+                aria-label={t('guide.tour.goToStepAria', { step: idx + 1, label: s.label })}
                 onClick={() => setStepIndex(idx)}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
                   idx === stepIndex
@@ -340,7 +326,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
               }`}
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{language === 'ro' ? 'Înapoi' : 'Back'}</span>
+              <span>{t('guide.tour.back')}</span>
             </button>
 
             <div className="flex items-center gap-2">
@@ -349,7 +335,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                 onClick={handleSkip}
                 className="min-h-[44px] sm:min-h-[38px] px-3 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
               >
-                {language === 'ro' ? 'Sari' : 'Skip'}
+                {t('guide.tour.skip')}
               </button>
 
               {isLast ? (
@@ -360,7 +346,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{language === 'ro' ? 'Gata, să începem' : 'Got it, let’s start'}</span>
+                  <span>{t('guide.tour.finish')}</span>
                 </button>
               ) : (
                 <button
@@ -369,7 +355,7 @@ export const InteractiveStudioTour: React.FC<InteractiveStudioTourProps> = ({
                   onClick={() => setStepIndex((idx) => Math.min(steps.length - 1, idx + 1))}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
-                  <span>{language === 'ro' ? 'Următorul' : 'Next'}</span>
+                  <span>{t('guide.tour.next')}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
               )}

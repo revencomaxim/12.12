@@ -1,5 +1,12 @@
 import { getUiLanguageMeta, normalizeUiLanguage, type UiLanguage } from './supportedLanguages.ts';
 
+/**
+ * Returns the canonical BCP-47 locale tag for Intl.* formatters (e.g. `en-US`, `de-DE`, `ru-RU`).
+ */
+export function getIntlLocale(lang: UiLanguage | string): string {
+  return getUiLanguageMeta(normalizeUiLanguage(lang)).bcp47;
+}
+
 function toTimestampMs(input: Date | number | string): number {
   if (input instanceof Date) return input.getTime();
   if (typeof input === 'number') return input;
@@ -59,6 +66,19 @@ export function formatShortDate(
   return new Intl.DateTimeFormat(bcp47, { month: 'short', day: 'numeric' }).format(
     new Date(targetMs)
   );
+}
+
+/**
+ * Native `Intl.NumberFormat` standard number formatter (e.g. `1,250`, `1.250`, `1 250`).
+ */
+export function formatNumber(
+  value: number,
+  lang: UiLanguage | string,
+  options?: Intl.NumberFormatOptions
+): string {
+  if (!Number.isFinite(value)) return '0';
+  const bcp47 = getUiLanguageMeta(normalizeUiLanguage(lang)).bcp47;
+  return new Intl.NumberFormat(bcp47, options).format(value);
 }
 
 /**

@@ -26,7 +26,7 @@ import {
   getStageMeta,
   pickTodaysFocus,
 } from '../utils/workflowUtils';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface TodaysFocusBarProps {
   notes: IdeaNote[];
@@ -95,6 +95,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
   onResumeActivity,
   onCompleteSprint,
 }) => {
+  useRequireNamespace('workspace');
   const { t } = useLanguage();
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -147,8 +148,8 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
     onCompleteSprint(record);
     setSprintCompletedToast(
       completedEarly
-        ? `Sprint logged: "${activeGoal}"`
-        : `${durationMinutes}m sprint finished: "${activeGoal}"`
+        ? t('focus.sprintLoggedToast', { goal: activeGoal })
+        : t('focus.sprintFinishedToast', { min: durationMinutes, goal: activeGoal })
     );
     setRemainingSeconds(durationMinutes * 60);
     window.setTimeout(() => setSprintCompletedToast(null), 4000);
@@ -186,7 +187,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
 
   return (
     <section
-      aria-label="Today's Focus command bar"
+      aria-label={t('focus.commandBarAria')}
       data-testid="todays-focus-bar"
       className={
         embedded
@@ -203,7 +204,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
       >
         {/* Compact Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
             <button
               type="button"
               onClick={() => setCollapsed((prev) => !prev)}
@@ -211,7 +212,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
               className="inline-flex items-center gap-1.5 text-left cursor-pointer group"
             >
               <span className="text-[11px] font-mono uppercase tracking-[0.12em] font-semibold text-[#38bdf8]">
-                {t('focusTitle')}
+                {t('focus.title')}
               </span>
               <span className="text-[#6D828D] group-hover:text-[#F1F5F6] transition-colors">
                 {collapsed ? (
@@ -222,12 +223,15 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
               </span>
             </button>
             <span className="hidden sm:inline text-xs font-mono tabular-nums text-[#7D939E]">
-              {t('focusNextStep')} · {weekStreak > 0 ? `${weekStreak}${t('focusWeekStreakSuffix')}` : t('focusStartStreak')} ·{' '}
-              {sprintsThisWeek} {sprintsThisWeek === 1 ? t('focusSprintSingular') : t('focusSprintPlural')} {t('focusThisWeek')}
+              {t('focus.nextStep')} ·{' '}
+              {weekStreak > 0
+                ? t('focus.weekStreak', { count: weekStreak })
+                : t('focus.startStreak')}{' '}
+              · {t('focus.sprintsThisWeek', { count: sprintsThisWeek })}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {sprintCompletedToast && (
               <span
                 role="status"
@@ -263,7 +267,11 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
               }`}
             >
               <Timer className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-              <span>{isRunning ? `Sprint ${formatClock(remainingSeconds)}` : t('focus25mSprint')}</span>
+              <span>
+                {isRunning
+                  ? t('focus.sprintClockBtn', { clock: formatClock(remainingSeconds) })
+                  : t('focus.sprint25mBtn')}
+              </span>
             </button>
           </div>
         </div>
@@ -281,46 +289,46 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                     }`}
                     aria-hidden="true"
                   />
-                  <span>{focus.focusNote?.isDue ? t('focusDueNote') : t('focusTopNote')}</span>
+                  <span>{focus.focusNote?.isDue ? t('focus.dueNote') : t('focus.topNote')}</span>
                 </div>
                 {focus.focusNote ? (
-                  <p className="mt-0.5 text-xs font-medium text-[#F1F5F6] truncate">
+                  <p className="mt-0.5 text-xs font-medium text-[#F1F5F6] line-clamp-2">
                     {focus.focusNote.note.title}
                   </p>
                 ) : (
                   <p className="mt-0.5 text-xs text-[#6D828D] truncate">
-                    {t('focusInboxClear')}
+                    {t('focus.inboxClear')}
                   </p>
                 )}
               </div>
               {focus.focusNote && (
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex flex-wrap items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => onSendNoteToBrainstorm(focus.focusNote!.note)}
                     className="px-2 py-1.5 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    Brainstorm
+                    {t('focus.brainstorm')}
                   </button>
                   {onSendNoteToCarousel && (
                     <button
                       type="button"
                       data-testid="focus-top-note-carousel-btn"
-                      title={t('homeCarouselIdeasChip')}
+                      title={t('focus.carouselIdeasTitle')}
                       onClick={() => onSendNoteToCarousel(focus.focusNote!.note)}
                       className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                      <span>{t('homeCarouselChip')}</span>
+                      <span>{t('focus.carouselChip')}</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => onOpenNote(focus.focusNote!.note)}
-                    aria-label={`Open note ${focus.focusNote.note.title}`}
+                    aria-label={t('focus.openNoteAria', { title: focus.focusNote.note.title })}
                     className="px-2 py-1.5 text-[11px] font-medium text-[#C6D4DB] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {t('focusViewBtn')}
+                    {t('focus.viewBtn')}
                   </button>
                 </div>
               )}
@@ -334,37 +342,40 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   <span>
                     {focus.nextScriptToFilm
                       ? `${focus.nextScriptToFilm.reason} · ${getStageMeta(focus.nextScriptToFilm.stage).shortLabel}`
-                      : t('focusNextToFilm')}
+                      : t('focus.nextToFilm')}
                   </span>
                 </div>
                 {focus.nextScriptToFilm ? (
-                  <p className="mt-0.5 text-xs font-medium text-[#F1F5F6] truncate">
+                  <p className="mt-0.5 text-xs font-medium text-[#F1F5F6] line-clamp-2">
                     {seriesModeEnabled
-                      ? `Day ${focus.nextScriptToFilm.script.dayNumber}: ${focus.nextScriptToFilm.script.title}`
+                      ? t('focus.dayPrefix', {
+                          day: focus.nextScriptToFilm.script.dayNumber,
+                          title: focus.nextScriptToFilm.script.title,
+                        })
                       : focus.nextScriptToFilm.script.title}
                   </p>
                 ) : (
                   <p className="mt-0.5 text-xs text-[#6D828D] truncate">
-                    {t('focusDraftNextScript')}
+                    {t('focus.draftNextScript')}
                   </p>
                 )}
               </div>
               {focus.nextScriptToFilm && (
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex flex-wrap items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => onStartFilmingScript(focus.nextScriptToFilm!.script.id)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Video className="w-3 h-3" aria-hidden="true" />
-                    {t('focusFilmBtn')}
+                    {t('focus.filmBtn')}
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenScript(focus.nextScriptToFilm!.script.id)}
                     className="px-2 py-1.5 text-[11px] font-medium text-[#C6D4DB] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {t('focusEditBtn')}
+                    {t('focus.editBtn')}
                   </button>
                 </div>
               )}
@@ -375,15 +386,15 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
                   <Flame className="w-3.5 h-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
-                  <span>{t('focusResumeSession')}</span>
+                  <span>{t('focus.resumeSession')}</span>
                 </div>
                 {focus.resumeTarget ? (
-                  <p className="mt-0.5 text-xs font-medium text-[#F1F5F6] truncate">
+                  <p className="mt-0.5 text-xs font-medium text-[#F1F5F6] line-clamp-2">
                     {focus.resumeTarget.actionLabel}: {focus.resumeTarget.itemTitle}
                   </p>
                 ) : (
                   <p className="mt-0.5 text-xs text-[#6D828D] truncate">
-                    {t('focusResumeFallback')}
+                    {t('focus.resumeFallback')}
                   </p>
                 )}
               </div>
@@ -393,7 +404,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   onClick={() => onResumeActivity(focus.resumeTarget!)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] hover:border-[#34D399] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <span>{t('focusResumeBtn')}</span>
+                  <span>{t('focus.resumeBtn')}</span>
                   <ArrowRight className="w-3 h-3" aria-hidden="true" />
                 </button>
               ) : focus.nextScriptToFilm ? (
@@ -402,7 +413,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   onClick={() => onOpenScript(focus.nextScriptToFilm!.script.id)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <span>{t('focusOpenStudioBtn')}</span>
+                  <span>{t('focus.openStudioBtn')}</span>
                   <ArrowRight className="w-3 h-3" aria-hidden="true" />
                 </button>
               ) : null}
@@ -425,7 +436,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                 >
                   {formatClock(remainingSeconds)}
                 </div>
-                <div className="flex items-center gap-1" role="group" aria-label="Sprint duration">
+                <div className="flex items-center gap-1" role="group" aria-label={t('focus.sprintDurationAria')}>
                   {FOCUS_SPRINT_DURATIONS.map((mins) => (
                     <button
                       key={mins}
@@ -437,7 +448,7 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                           : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
                       }`}
                     >
-                      {mins}m
+                      {t('focus.minutesShort', { min: mins })}
                     </button>
                   ))}
                 </div>
@@ -466,20 +477,20 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   );
                 })}
                 <label htmlFor="focus-sprint-custom-goal" className="sr-only">
-                  Custom sprint goal
+                  {t('focus.customGoalSr')}
                 </label>
                 <input
                   id="focus-sprint-custom-goal"
                   type="text"
                   value={customGoal}
                   onChange={(e) => setCustomGoal(e.target.value)}
-                  placeholder={t('focusCustomGoalPlaceholder')}
+                  placeholder={t('focus.customGoalPlaceholder')}
                   className="min-w-[160px] flex-1 px-2.5 py-1 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
 
               {/* Sprint Controls */}
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsRunning((prev) => !prev)}
@@ -488,12 +499,12 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   {isRunning ? (
                     <>
                       <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                      {t('focusPauseBtn')}
+                      {t('focus.pauseBtn')}
                     </>
                   ) : (
                     <>
                       <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                      {t('focusStartSprintBtn')}
+                      {t('focus.startSprintBtn')}
                     </>
                   )}
                 </button>
@@ -503,11 +514,11 @@ export const TodaysFocusBar: React.FC<TodaysFocusBarProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#34D399] bg-[#0B221B] hover:bg-[#103026] border border-[#34D399]/40 rounded-md transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  {t('focusCompleteSprintBtn')}
+                  {t('focus.completeSprintBtn')}
                 </button>
                 <button
                   type="button"
-                  aria-label="Reset focus sprint timer"
+                  aria-label={t('focus.resetTimerAria')}
                   onClick={() => {
                     setIsRunning(false);
                     setRemainingSeconds(durationMinutes * 60);

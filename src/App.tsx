@@ -1247,7 +1247,7 @@ Save this checklist for your next script and follow for more repeatable growth s
 }
 
 export default function App() {
-  const { language: activeUiLanguage, setLanguage: setAppUiLanguage } = useLanguage();
+  const { language: activeUiLanguage, setLanguage: setAppUiLanguage, t: appT } = useLanguage();
   const uiLanguageRef = useRef<UiLanguage>(activeUiLanguage);
   const uiLanguageInitialMountRef = useRef(true);
   const uiLanguageUserChangedRef = useRef(false);
@@ -14297,6 +14297,8 @@ export default function App() {
       creatorDna: { personalization: activePersonalization },
       lastUserActivityAtMs: lastActivity?.updatedAt ? Date.parse(lastActivity.updatedAt) || null : null,
       history: directorNudgeHistory,
+      uiLanguage: activeUiLanguage,
+      t: appT,
     });
   }, [
     creatorNervousSystemCtx.businessSummary,
@@ -14312,6 +14314,8 @@ export default function App() {
     activePersonalization,
     lastActivity?.updatedAt,
     directorNudgeHistory,
+    activeUiLanguage,
+    appT,
   ]);
 
   // Auto-resolve snoozes/dismissals once their underlying workflow trigger resolves

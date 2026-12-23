@@ -28,6 +28,7 @@ import {
   getUserStarterGrantThrottleState,
   isUserEmailVerifiedForCredits,
 } from './signupAbuseGuard.ts';
+import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
 
 export interface StripeClientLike {
   checkout: {
@@ -834,7 +835,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       const email = req.user?.email || req.verifiedActor?.email || null;
 
       if (!userId) {
-        return res.status(401).json({ error: 'Unauthorized: Sign in required.' });
+        return res
+          .status(401)
+          .json(
+            localizeServerError(
+              'BILLING_UNAUTHORIZED',
+              getRequestUiLanguage(req),
+              'Unauthorized: Sign in required.'
+            )
+          );
       }
 
       const clientIp = extractClientIpForAbuseGuard(req);
@@ -869,26 +878,45 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       });
     } catch (err) {
       console.error('[billing] Failed to fetch billing status:', err);
-      return res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
+      return res
+        .status(500)
+        .json(
+          localizeServerError(
+            'BILLING_UNAVAILABLE',
+            getRequestUiLanguage(req),
+            GENERIC_BILLING_UNAVAILABLE_MESSAGE
+          )
+        );
     }
   });
 
   router.post('/checkout', requireAuth, async (req: AuthRequest, res: Response) => {
+    const uiLang = getRequestUiLanguage(req);
     try {
       const env = options.env ?? process.env;
       const store = options.store ?? getCreditStore();
       const stripe = options.stripeClient ?? getStripeClient(env);
 
       if (!stripe) {
-        return res.status(503).json({
-          error: 'Stripe billing is not configured on this server (missing STRIPE_SECRET_KEY).',
-        });
+        return res
+          .status(503)
+          .json(
+            localizeServerError(
+              'STRIPE_NOT_CONFIGURED',
+              uiLang,
+              'Stripe billing is not configured on this server (missing STRIPE_SECRET_KEY).'
+            )
+          );
       }
 
       const userId = String(req.user?.uid || req.verifiedActor?.uid || '').trim();
       const email = req.user?.email || req.verifiedActor?.email || undefined;
       if (!userId) {
-        return res.status(401).json({ error: 'Unauthorized: Sign in required.' });
+        return res
+          .status(401)
+          .json(
+            localizeServerError('BILLING_UNAUTHORIZED', uiLang, 'Unauthorized: Sign in required.')
+          );
       }
 
       const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
@@ -897,10 +925,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       >;
 
       if (hasTamperedClientPriceParams(body)) {
-        return res.status(400).json({
-          code: 'INVALID_CHECKOUT_PARAMETERS',
-          error: 'Client-supplied price, amount, or credit overrides are not permitted.',
-        });
+        return res
+          .status(400)
+          .json(
+            localizeServerError(
+              'INVALID_CHECKOUT_PARAMETERS',
+              uiLang,
+              'Client-supplied price, amount, or credit overrides are not permitted.'
+            )
+          );
       }
 
       const inferredSubscription =
@@ -913,10 +946,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
             : null;
 
       if (!kind) {
-        return res.status(400).json({
-          error:
-            'Invalid request: expected { kind: "subscription" | "topup", lookupKey: string } or { planId: "starter" | "pro" | "studio", interval: "month" | "year" }.',
-        });
+        return res
+          .status(400)
+          .json(
+            localizeServerError(
+              'INVALID_CHECKOUT_REQUEST',
+              uiLang,
+              'Invalid checkout request. Please select a valid plan or credit pack.'
+            )
+          );
       }
 
       let resolvedLookupKey = '';
@@ -929,33 +967,58 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
           billingInterval: body.billingInterval,
         });
         if (!derived) {
-          return res.status(400).json({
-            error:
-              'Unsupported subscription plan or interval. Expected starter|pro|studio with interval "month" | "year".',
-          });
+          return res
+            .status(400)
+            .json(
+              localizeServerError(
+                'UNSUPPORTED_SUBSCRIPTION_PLAN',
+                uiLang,
+                'Unsupported subscription plan or billing interval.'
+              )
+            );
         }
         // Guard against contradictory lookupKey + explicit interval
         if (body.interval !== undefined || body.billingInterval !== undefined) {
           const explicitInterval = normalizeCheckoutInterval(body.interval ?? body.billingInterval);
           if (!explicitInterval) {
-            return res.status(400).json({
-              error: 'Unsupported billing interval. Expected "month" or "year".',
-            });
+            return res
+              .status(400)
+              .json(
+                localizeServerError(
+                  'UNSUPPORTED_BILLING_INTERVAL',
+                  uiLang,
+                  'Unsupported billing interval. Choose monthly or yearly.'
+                )
+              );
           }
           const expectedSuffix = explicitInterval === 'yearly' ? '_yearly' : '_monthly';
           if (!derived.endsWith(expectedSuffix)) {
-            return res.status(400).json({
-              error: `Billing interval "${explicitInterval}" conflicts with lookupKey "${derived}".`,
-            });
+            return res
+              .status(400)
+              .json(
+                localizeServerError(
+                  'BILLING_INTERVAL_CONFLICT',
+                  uiLang,
+                  `Billing interval "${explicitInterval}" conflicts with the selected plan.`,
+                  { interval: explicitInterval, lookupKey: derived }
+                )
+              );
           }
         }
         resolvedLookupKey = derived;
       } else {
         const rawTopupKey = typeof body.lookupKey === 'string' ? body.lookupKey.trim() : '';
         if (!rawTopupKey || !isTopupLookupKey(rawTopupKey)) {
-          return res.status(400).json({
-            error: `Unsupported top-up lookupKey: ${rawTopupKey || '(empty)'}`,
-          });
+          return res
+            .status(400)
+            .json(
+              localizeServerError(
+                'UNSUPPORTED_TOPUP_PACK',
+                uiLang,
+                'Unsupported credit top-up pack.',
+                { lookupKey: rawTopupKey || '(empty)' }
+              )
+            );
         }
         resolvedLookupKey = rawTopupKey;
       }
@@ -973,8 +1036,12 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
               : 'month'
             : undefined;
         return res.status(503).json({
-          code: 'STRIPE_PRICE_NOT_CONFIGURED',
-          error: `Stripe Price ID for "${resolvedLookupKey}" is not configured in server environment variables.`,
+          ...localizeServerError(
+            'STRIPE_PRICE_NOT_CONFIGURED',
+            uiLang,
+            `Stripe Price ID for "${resolvedLookupKey}" is not configured on this server.`,
+            { lookupKey: resolvedLookupKey }
+          ),
           lookupKey: resolvedLookupKey,
           ...(intervalShort ? { interval: intervalShort } : {}),
         });
@@ -1063,7 +1130,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
 
       const session = await stripe.checkout.sessions.create(sessionParams, requestOptions);
       if (!session.url) {
-        return res.status(502).json({ error: 'Stripe did not return a hosted Checkout URL.' });
+        return res
+          .status(502)
+          .json(
+            localizeServerError(
+              'STRIPE_CHECKOUT_URL_MISSING',
+              uiLang,
+              'Stripe did not return a hosted Checkout URL. Please try again.'
+            )
+          );
       }
 
       return res.status(200).json({
@@ -1072,26 +1147,45 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       });
     } catch (err) {
       console.error('[billing] Failed to create Checkout Session:', err);
-      return res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
+      return res
+        .status(500)
+        .json(
+          localizeServerError(
+            'BILLING_UNAVAILABLE',
+            uiLang,
+            GENERIC_BILLING_UNAVAILABLE_MESSAGE
+          )
+        );
     }
   });
 
   router.post('/portal', requireAuth, async (req: AuthRequest, res: Response) => {
+    const uiLang = getRequestUiLanguage(req);
     try {
       const env = options.env ?? process.env;
       const store = options.store ?? getCreditStore();
       const stripe = options.stripeClient ?? getStripeClient(env);
 
       if (!stripe) {
-        return res.status(503).json({
-          error: 'Stripe billing is not configured on this server (missing STRIPE_SECRET_KEY).',
-        });
+        return res
+          .status(503)
+          .json(
+            localizeServerError(
+              'STRIPE_NOT_CONFIGURED',
+              uiLang,
+              'Stripe billing is not configured on this server (missing STRIPE_SECRET_KEY).'
+            )
+          );
       }
 
       const userId = String(req.user?.uid || req.verifiedActor?.uid || '').trim();
       const email = req.user?.email || req.verifiedActor?.email || undefined;
       if (!userId) {
-        return res.status(401).json({ error: 'Unauthorized: Sign in required.' });
+        return res
+          .status(401)
+          .json(
+            localizeServerError('BILLING_UNAUTHORIZED', uiLang, 'Unauthorized: Sign in required.')
+          );
       }
 
       const wallet = await getUserWallet({
@@ -1102,9 +1196,15 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
       });
 
       if (!wallet.stripeCustomerId) {
-        return res.status(400).json({
-          error: 'No Stripe customer profile found yet. Subscribe or buy a credit pack first.',
-        });
+        return res
+          .status(400)
+          .json(
+            localizeServerError(
+              'NO_STRIPE_CUSTOMER',
+              uiLang,
+              'No billing profile found yet. Subscribe or buy a credit pack first.'
+            )
+          );
       }
 
       const origin = resolveSafeAppOrigin(req, env);
@@ -1120,21 +1220,45 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
 
       const portalSession = await stripe.billingPortal.sessions.create(portalParams);
       if (!portalSession.url) {
-        return res.status(502).json({ error: 'Stripe did not return a Billing Portal URL.' });
+        return res
+          .status(502)
+          .json(
+            localizeServerError(
+              'STRIPE_PORTAL_URL_MISSING',
+              uiLang,
+              'Stripe did not return a Billing Portal URL. Please try again.'
+            )
+          );
       }
 
       return res.status(200).json({ url: portalSession.url });
     } catch (err) {
       console.error('[billing] Failed to create Billing Portal session:', err);
-      return res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
+      return res
+        .status(500)
+        .json(
+          localizeServerError(
+            'BILLING_UNAVAILABLE',
+            uiLang,
+            GENERIC_BILLING_UNAVAILABLE_MESSAGE
+          )
+        );
     }
   });
 
   // Defensive catch-all so no uncaught Postgres/pooler/tenant error leaks raw internals from /api/billing/*
-  router.use((err: unknown, _req: AuthRequest, res: Response, _next: express.NextFunction) => {
+  router.use((err: unknown, req: AuthRequest, res: Response, _next: express.NextFunction) => {
     console.error('[billing] Unhandled billing route error:', err);
     if (res.headersSent) return;
-    res.status(500).json({ error: GENERIC_BILLING_UNAVAILABLE_MESSAGE });
+    res
+      .status(500)
+      .json(
+        localizeServerError(
+          'BILLING_UNAVAILABLE',
+          getRequestUiLanguage(req),
+          GENERIC_BILLING_UNAVAILABLE_MESSAGE
+        )
+      );
   });
 
   return router;
@@ -1146,6 +1270,7 @@ export function createStripeBillingRouter(options: StripeBillingOptions = {}): R
  */
 export function createAdminBillingTelemetryHandler(options: StripeBillingOptions = {}) {
   return async (req: AuthRequest, res: Response) => {
+    const uiLang = getRequestUiLanguage(req);
     try {
       const env = options.env ?? process.env;
       const store = options.store ?? getCreditStore();
@@ -1153,7 +1278,11 @@ export function createAdminBillingTelemetryHandler(options: StripeBillingOptions
       const email = req.user?.email || req.verifiedActor?.email || null;
 
       if (!userId) {
-        return res.status(401).json({ error: 'Unauthorized: Sign in required.' });
+        return res
+          .status(401)
+          .json(
+            localizeServerError('BILLING_UNAUTHORIZED', uiLang, 'Unauthorized: Sign in required.')
+          );
       }
 
       const ownerByEmail = isOwnerUnlimitedEmail(email, env);
@@ -1164,10 +1293,15 @@ export function createAdminBillingTelemetryHandler(options: StripeBillingOptions
       }
 
       if (!isOwner) {
-        return res.status(403).json({
-          error: 'Forbidden: Owner billing telemetry access required.',
-          code: 'OWNER_ONLY',
-        });
+        return res
+          .status(403)
+          .json(
+            localizeServerError(
+              'OWNER_ONLY',
+              uiLang,
+              'Forbidden: Owner billing telemetry access required.'
+            )
+          );
       }
 
       const rawDays = Number(req.query?.days ?? 30);
@@ -1185,7 +1319,15 @@ export function createAdminBillingTelemetryHandler(options: StripeBillingOptions
       return res.status(200).json(report);
     } catch (err) {
       console.error('[admin/billing-telemetry] Failed to compute telemetry:', err);
-      return res.status(500).json({ error: 'Failed to load admin billing telemetry.' });
+      return res
+        .status(500)
+        .json(
+          localizeServerError(
+            'ADMIN_TELEMETRY_FAILED',
+            uiLang,
+            'Failed to load admin billing telemetry.'
+          )
+        );
     }
   };
 }

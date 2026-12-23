@@ -87,7 +87,8 @@ import type {
 import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
 import { TodaysFocusBar } from './TodaysFocusBar';
 import type { CreatorProfile, RecommendedFirstAction } from '../utils/onboardingUtils';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatShortDate } from '../i18n/formatters';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { resolveNextProductionAction } from '../utils/todayHqUtils';
 import {
@@ -271,28 +272,39 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
   activeProfileId,
   onRunDirectorNudge,
 }) => {
-  const { locale, t, weekdays } = useLanguage();
+  useRequireNamespace('workspace');
+  const { language, locale, t, weekdays } = useLanguage();
   const priorityOptions = useMemo(
     () =>
       [
-        { id: 'important' as const, label: t('homeFilterImportant'), shortLabel: t('homeFilterImportant') },
-        { id: 'normal' as const, label: t('homeFilterNormal'), shortLabel: t('homeFilterNormal') },
-        { id: 'low' as const, label: t('homeFilterLess'), shortLabel: t('homeFilterLess') },
+        { id: 'important' as const, label: t('home.filterImportant'), shortLabel: t('home.filterImportant') },
+        { id: 'normal' as const, label: t('home.filterNormal'), shortLabel: t('home.filterNormal') },
+        { id: 'low' as const, label: t('home.filterLess'), shortLabel: t('home.filterLess') },
       ],
     [t]
   );
+  const priorityLabel = (priority: IdeaNotePriority): string => {
+    switch (priority) {
+      case 'important':
+        return t('home.priorityImportant');
+      case 'low':
+        return t('home.priorityLow');
+      default:
+        return t('home.priorityNormal');
+    }
+  };
   const categoryLabel = (cat: CalendarPlanCategory): string => {
     switch (cat) {
       case 'film':
-        return t('catFilm');
+        return t('home.categories.film');
       case 'edit':
-        return t('catEdit');
+        return t('home.categories.edit');
       case 'script':
-        return t('catScript');
+        return t('home.categories.script');
       case 'post':
-        return t('catPost');
+        return t('home.categories.post');
       default:
-        return t('catTask');
+        return t('home.categories.task');
     }
   };
   const todayKey = useMemo(() => toLocalDateKey(nowMs), [nowMs]);
@@ -509,11 +521,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       ? Math.floor(postedTimestampMs / 1000)
       : 0;
     const postedDate = Number.isFinite(postedTimestampMs)
-      ? new Date(postedTimestampMs).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })
+      ? formatShortDate(postedTimestampMs, language)
       : '';
     const isPastWeek = Number.isFinite(postedTimestampMs)
       ? Date.now() - postedTimestampMs <= 7 * 24 * 60 * 60 * 1000
@@ -521,8 +529,15 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     const trendOnly = isTrendOnlyOutlier(reel.outlier_score);
     const mult = trendOnly ? 1 : Number(reel.outlier_score ?? 1);
     const metricLabel = trendOnly
-      ? `${formatCompactReelMetric(reel.views)} views · @${reel.creator_handle} · Trend`
-      : `${formatCompactReelMetric(reel.views)} views (${formatOutlierMultiplier(reel.outlier_score)} median) · @${reel.creator_handle}`;
+      ? t('home.viewsTrendMetric', {
+          views: formatCompactReelMetric(reel.views),
+          handle: reel.creator_handle,
+        })
+      : t('home.viewsMedianMetric', {
+          views: formatCompactReelMetric(reel.views),
+          mult: formatOutlierMultiplier(reel.outlier_score),
+          handle: reel.creator_handle,
+        });
     const hasCaptionOrTranscript = Boolean(
       (reel.caption && reel.caption.trim().length > 10) ||
         (reel.transcript && reel.transcript.trim().length > 10) ||
@@ -575,11 +590,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             : reel.video_r2_url
               ? 'video_analyzed'
               : 'needs_context',
-        badgeLabel: reel.transcript || reel.video_r2_url
-          ? 'Video Analyzed'
-          : reel.caption
-            ? 'Caption Ready'
-            : 'Needs Context',
+        badgeLabel:
+          reel.transcript || reel.video_r2_url
+            ? t('home.badgeVideoAnalyzed')
+            : reel.caption
+              ? t('home.badgeCaptionReady')
+              : t('home.badgeNeedsContext'),
         matchedScript: null,
         matchedAnalysis: null,
         cleanCaption: reel.caption || '',
@@ -587,12 +603,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       },
       chip: {
         id: `supabase-winner-${reel.shortcode}`,
-        label: 'Dissect Winner into New Script',
+        label: t('home.dissectWinnerCta'),
         prompt: `Dissect "${reel.title}" (@${reel.creator_handle}, ${metricLabel}, ${safePermalink}) into a fresh short-form script.`,
         actionKind: 'dissect-winner-script',
       },
     };
-  }, [supabaseWinner]);
+  }, [supabaseWinner, language, t]);
 
   const activeOutlierInsight = supabaseOutlierInsight || pulseOutlierInsight;
 
@@ -730,7 +746,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     const cleaned =
       taskTitle.trim() || stripMarkdownPlainText(linkedNote?.title) || linkedNote?.title.trim() || '';
     if (!cleaned) {
-      setTaskError('Type what you want to do on this day or attach an existing note first.');
+      setTaskError(t('home.taskErrorEmpty'));
       return;
     }
     const extraNotes =
@@ -775,7 +791,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     e.preventDefault();
     const cleaned = quickNoteText.trim();
     if (!cleaned) {
-      setQuickNoteError('Write a quick thought first.');
+      setQuickNoteError(t('home.quickNoteErrorEmpty'));
       return;
     }
     onCreateNote({
@@ -826,10 +842,10 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       >
         <div className="space-y-1">
           <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#2BB3C0] tabular-nums">
-            {todayDisplayHeading} · {todayProgress.completed}/{todayProgress.total} {t('homeTodayDone')}
+            {todayDisplayHeading} · {todayProgress.completed}/{todayProgress.total} {t('home.todayDone')}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-[1.04]">
-            {t('homeTitle')}
+            {t('home.title')}
           </h1>
         </div>
 
@@ -841,12 +857,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               onClick={onRecalibrateProfile}
               className="px-3 py-1.5 rounded-md border border-[#24353F] bg-[#0D1418] hover:border-[#2BB3C0] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Deepen Creator Profile{creatorProfile?.niche ? ` · ${creatorProfile.niche}` : ''}
+              {t('home.deepenProfile')}{creatorProfile?.niche ? ` · ${creatorProfile.niche}` : ''}
             </button>
           )}
           <button
             type="button"
-            aria-label="Edit studio settings"
+            aria-label={t('home.editSettingsAria')}
             onClick={onOpenSettings}
             className="w-8 h-8 inline-flex items-center justify-center rounded-md bg-[#0D1418] border border-[#24353F] text-[#8CA0AB] hover:border-[#2BB3C0] hover:text-[#F1F5F6] transition-colors cursor-pointer"
           >
@@ -873,7 +889,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       {/* 1. PRIMARY ANCHOR: Single Next Production Action Hero Card */}
       <section
         data-testid="hq-next-action-hero"
-        aria-label="Next production action"
+        aria-label={t('home.nextActionAria')}
         className="bg-gradient-to-br from-[#0F1A20] via-[#0C1419] to-[#0A1014] border border-[#243944] rounded-xl p-5 sm:p-7 space-y-5"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -968,7 +984,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                {t('homeVideosGoal')}
+                {t('home.videosGoal')}
               </span>
               <span className="font-mono text-xs font-semibold tabular-nums text-[#F1F5F6]">
                 {videoGoal.done} / {videoGoal.goal}
@@ -983,15 +999,15 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             </div>
             <p className="text-[11px] text-[#7D939E] tabular-nums">
               {videoGoal.remaining === 0
-                ? t('homeTargetReached')
-                : `${videoGoal.remaining} ${t('homeMoreToGoal')}`}
+                ? t('home.targetReached')
+                : t('home.moreToGoal', { count: videoGoal.remaining })}
             </p>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              aria-label="Decrease videos done"
+              aria-label={t('home.decreaseVideosAria')}
               onClick={() => handleAdjustVideosDone(-1)}
               className="w-8 h-8 inline-flex items-center justify-center rounded-md bg-[#090F13] border border-[#24353F] text-[#C6D4DB] hover:border-[#2BB3C0] hover:text-[#F1F5F6] transition-colors cursor-pointer"
             >
@@ -999,12 +1015,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Increase videos done"
+              aria-label={t('home.increaseVideosAria')}
               onClick={() => handleAdjustVideosDone(1)}
               className="h-8 px-2.5 inline-flex items-center gap-1 rounded-md bg-[#38bdf8] hover:bg-[#7dd3fc] text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t('homePlusOneVideo')}</span>
+              <span>{t('home.plusOneVideo')}</span>
             </button>
           </div>
         </div>
@@ -1018,21 +1034,21 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
               <Instagram className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Daily Instagram Pulse</span>
+              <span>{t('home.dailyIgPulse')}</span>
               {cleanIgHandle && (
                 <span className="text-[#E2EBEE] normal-case tracking-normal">@{cleanIgHandle}</span>
               )}
             </div>
-            <p className="text-xs text-[#A2B3BC] truncate">
+            <p className="text-xs text-[#A2B3BC] line-clamp-2">
               {latestIgPostsCount > 0
-                ? `${latestIgPostsCount} recent posts synced · Live metrics + data-backed hypotheses ready.`
+                ? t('home.igPostsSynced', { count: latestIgPostsCount })
                 : cleanIgHandle
-                  ? 'Ready to pull live public Reel metrics for your handle.'
-                  : 'Connect your Instagram handle to sync live metrics & daily content hypotheses.'}
+                  ? t('home.igReadyToPull')
+                  : t('home.igConnectPrompt')}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {latestIgPostsCount > 0 ? (
               (() => {
                 const syncedReels = igPulseState?.latestSnapshot?.recentPosts || [];
@@ -1043,11 +1059,11 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 );
                 const avgIgViews =
                   syncedReels.length > 0 ? Math.round(totalIgViews / syncedReels.length) : 0;
-                const countLabel = `${syncedReels.length} ${syncedReels.length === 1 ? 'Reel' : 'Reels'}`;
+                const countLabel = t('home.reelCount', { count: syncedReels.length });
                 const metricsText =
                   avgIgViews > 0
-                    ? `${countLabel} · ${formatCompactMetric(avgIgViews)} avg`
-                    : `${countLabel} synced`;
+                    ? t('home.reelAvgMetrics', { countLabel, avg: formatCompactMetric(avgIgViews) })
+                    : t('home.reelCountSynced', { countLabel });
                 return onOpenViralFormulaLab ? (
                   <button
                     type="button"
@@ -1064,7 +1080,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               })()
             ) : !cleanIgHandle ? (
               <span className="h-8 px-2.5 inline-flex items-center text-[11px] font-medium text-[#7D939E] bg-[#090F13] border border-[#1C2A32] rounded-md whitespace-nowrap">
-                Not connected
+                {t('home.notConnected')}
               </span>
             ) : null}
             {igPulseState && (
@@ -1075,7 +1091,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 onClick={() => setIgPulseExpanded((prev) => !prev)}
                 className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-[#0E1E25] border border-[#2BB3C0]/55 hover:bg-[#142B35] text-xs font-semibold text-[#7DE3ED] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>{showExpandedIgPulse ? 'Hide Pulse' : 'Open Pulse'}</span>
+                <span>{showExpandedIgPulse ? t('home.hidePulse') : t('home.openPulse')}</span>
                 {showExpandedIgPulse ? (
                   <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
@@ -1151,10 +1167,10 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#38bdf8]">
-                Personal Outlier Detector
+                {t('home.outlierDetectorTitle')}
               </p>
               <p className="text-xs sm:text-sm text-[#D9E4EA] font-medium">
-                Connect &amp; sync your Instagram handle to detect your top-performing Reels
+                {t('home.outlierDetectorDesc')}
               </p>
             </div>
           </div>
@@ -1172,8 +1188,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               >
                 <Instagram className="w-3.5 h-3.5" />
                 {isSyncingIgPulse
-                  ? `Syncing @${myNormalizedInstagramHandle}...`
-                  : `Sync @${myNormalizedInstagramHandle}`}
+                  ? t('home.syncingHandle', { handle: myNormalizedInstagramHandle })
+                  : t('home.syncHandle', { handle: myNormalizedInstagramHandle })}
               </button>
             ) : (
               <button
@@ -1189,7 +1205,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#38bdf8] text-[#0B0C0E] hover:bg-[#38bdf8] transition-colors cursor-pointer"
               >
                 <Instagram className="w-3.5 h-3.5" />
-                Connect &amp; Sync Instagram
+                {t('home.connectSyncIg')}
               </button>
             )}
           </div>
@@ -1233,27 +1249,27 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         <div
           data-testid="hq-utilities-tabs"
           role="tablist"
-          aria-label="Studio HQ utilities"
+          aria-label={t('home.utilitiesAria')}
           className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1A2830] pb-2"
         >
-          <div className="inline-flex items-center gap-1">
+          <div className="inline-flex flex-wrap items-center gap-1">
             {(
               [
                 {
                   id: 'calendar' as const,
-                  label: 'Schedule & Calendar',
+                  label: t('home.tabCalendar'),
                   count: todayProgress.total,
                   icon: CalendarDays,
                 },
                 {
                   id: 'notes' as const,
-                  label: 'Priority Notes',
+                  label: t('home.tabNotes'),
                   count: noteCounts.all,
                   icon: StickyNote,
                 },
                 {
                   id: 'sprint' as const,
-                  label: 'Focus Sprint',
+                  label: t('home.tabSprint'),
                   count: sprintsThisWeek,
                   icon: Timer,
                 },
@@ -1297,8 +1313,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             >
               <Clock className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
               <span>
-                {upcomingExpanded ? 'Hide' : 'Show'} Upcoming Timeline ({upcomingPlan.upcomingDays.length}d
-                {upcomingPlan.carriedOver.length > 0 ? ` · ${upcomingPlan.carriedOver.length} carried` : ''})
+                {t('home.upcomingTimelineToggle', {
+                  action: upcomingExpanded ? t('home.hideUpcoming') : t('home.showUpcoming'),
+                  days: upcomingPlan.upcomingDays.length,
+                  carried:
+                    upcomingPlan.carriedOver.length > 0
+                      ? t('home.upcomingCarriedSuffix', { count: upcomingPlan.carriedOver.length })
+                      : '',
+                })}
               </span>
             </button>
           )}
@@ -1326,7 +1348,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <div className="lg:col-span-7 min-w-0">
           {/* 1. Interactive Visual Production Calendar */}
           <section
-            aria-label="Production progress calendar"
+            aria-label={t('home.calendarSectionAria')}
             data-testid="home-calendar-section"
             className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
           >
@@ -1342,11 +1364,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     {formatMonthYear(viewYear, viewMonth)}
                   </h2>
                   <p className="text-xs font-mono tabular-nums text-[#8CA0AB] mt-1">
-                    {monthProgress.completed}/{monthProgress.total} {t('homePlannedDone')} ({monthProgress.percent}%) ·{' '}
-                    {monthProgress.completedDays}{' '}
-                    {monthProgress.completedDays === 1
-                      ? t('homeFullDayCompleted')
-                      : t('homeFullDaysCompleted')}
+                    {monthProgress.completed}/{monthProgress.total} {t('home.plannedDone')} ({monthProgress.percent}%) ·{' '}
+                    {t('home.fullDaysCompleted', { count: monthProgress.completedDays })}
                   </p>
                 </div>
               </div>
@@ -1354,7 +1373,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <div className="flex items-center gap-1.5 self-start sm:self-auto">
                 <button
                   type="button"
-                  aria-label="Previous month"
+                  aria-label={t('home.prevMonthAria')}
                   onClick={handlePrevMonth}
                   className="w-9 h-9 inline-flex items-center justify-center rounded-md bg-[#090F13] border border-[#24353F] text-[#A2B3BC] hover:text-[#F1F5F6] hover:border-[#2BB3C0] transition-colors cursor-pointer"
                 >
@@ -1365,11 +1384,11 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   onClick={() => handleJumpToDate(todayKey)}
                   className="h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] border border-[#24353F] hover:border-[#38bdf8] hover:text-[#38bdf8] rounded-md transition-colors cursor-pointer"
                 >
-                  {t('homeTodayBtn')}
+                  {t('home.todayBtn')}
                 </button>
                 <button
                   type="button"
-                  aria-label="Next month"
+                  aria-label={t('home.nextMonthAria')}
                   onClick={handleNextMonth}
                   className="w-9 h-9 inline-flex items-center justify-center rounded-md bg-[#090F13] border border-[#24353F] text-[#A2B3BC] hover:text-[#F1F5F6] hover:border-[#2BB3C0] transition-colors cursor-pointer"
                 >
@@ -1402,7 +1421,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 })}
                 <span className="inline-flex items-center gap-1.5 ml-auto text-[#34D399]">
                   <span aria-hidden="true" className="w-3 h-1 rounded-full bg-[#34D399]" />
-                  <span>{t('homeDayDone')}</span>
+                  <span>{t('home.dayDone')}</span>
                 </span>
               </div>
             </div>
@@ -1420,7 +1439,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             </div>
 
             {/* Monthly Grid */}
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5" role="grid" aria-label="Monthly schedule">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5" role="grid" aria-label={t('home.monthlyScheduleAria')}>
               {calendarCells.map((cell) => {
                 const isSelected = cell.dateKey === selectedDateKey;
                 const allDone = cell.totalCount > 0 && cell.completedCount === cell.totalCount;
@@ -1429,7 +1448,11 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     key={cell.dateKey}
                     type="button"
                     data-testid={`calendar-day-${cell.dateKey}`}
-                    aria-label={`${cell.dateKey}, ${cell.completedCount} of ${cell.totalCount} tasks completed`}
+                    aria-label={t('home.calendarDayAria', {
+                      date: cell.dateKey,
+                      completed: cell.completedCount,
+                      total: cell.totalCount,
+                    })}
                     aria-pressed={isSelected}
                     onClick={() => handleJumpToDate(cell.dateKey)}
                     className={`relative min-h-[54px] sm:min-h-[68px] p-1.5 sm:p-2 rounded-lg border text-left flex flex-col justify-between transition-colors cursor-pointer ${
@@ -1465,7 +1488,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         />
                       ) : cell.importantCount > 0 ? (
                         <span
-                          title={`${cell.importantCount} important`}
+                          title={t('home.importantCountTitle', { count: cell.importantCount })}
                           className="font-mono text-[10px] font-bold text-[#fb7185] leading-none"
                         >
                           !
@@ -1513,14 +1536,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               {/* Selected Day Action Plan */}
               <div className="lg:col-span-5">
                 <section
-                  aria-label="Selected day plan"
+                  aria-label={t('home.selectedDayAria')}
                   data-testid="selected-day-plan"
                   className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
                 >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#38bdf8]">
-                  {selectedDateKey === todayKey ? t('homeWhatToDoToday') : t('homePlannedDay')}
+                  {selectedDateKey === todayKey ? t('home.whatToDoToday') : t('home.plannedDay')}
                 </p>
                 <h2 className="font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
                   {formatDisplayDate(selectedDateKey, todayKey)}
@@ -1529,7 +1552,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
 
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs tabular-nums text-[#8CA0AB]">
-                  {selectedDayProgress.completed}/{selectedDayProgress.total} {t('homeDoneShort')}
+                  {selectedDayProgress.completed}/{selectedDayProgress.total} {t('home.doneShort')}
                 </span>
                 {selectedDateKey !== todayKey && (
                   <button
@@ -1537,7 +1560,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     onClick={() => handleJumpToDate(todayKey)}
                     className="px-2.5 py-1.5 text-xs font-medium text-[#2BB3C0] bg-[#0C1D22] border border-[#2BB3C0]/45 rounded-md cursor-pointer"
                   >
-                    {t('homeBackToToday')}
+                    {t('home.backToToday')}
                   </button>
                 )}
               </div>
@@ -1547,7 +1570,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             <form onSubmit={handleAddCalendarTask} className="space-y-3 bg-[#090F13] border border-[#1A2830] rounded-lg p-3">
               <div className="flex flex-col sm:flex-row gap-2">
                 <label htmlFor="day-plan-task-input" className="sr-only">
-                  Plan a task for {selectedDateKey}
+                  {t('home.planTaskForLabel', { date: selectedDateKey })}
                 </label>
                 <AutoResizeTextarea
                   id="day-plan-task-input"
@@ -1567,8 +1590,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   }}
                   placeholder={
                     selectedDateKey === todayKey
-                      ? t('homeAddTodayPlaceholder')
-                      : `${t('homePlanDayPlaceholder')} ${formatDisplayDate(selectedDateKey, todayKey)}...`
+                      ? t('home.addTodayPlaceholder')
+                      : t('home.planDayPlaceholder', { date: formatDisplayDate(selectedDateKey, todayKey) })
                   }
                   className="flex-1 px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                 />
@@ -1578,13 +1601,13 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('homeAddToDayBtn')}</span>
+                  <span>{t('home.addToDayBtn')}</span>
                 </button>
               </div>
 
               {/* Category + Priority + Optional Script Link */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Task category">
+                <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('home.taskCategoryAria')}>
                   {CALENDAR_PLAN_CATEGORIES.map((cat) => {
                     const meta = CALENDAR_CATEGORY_META[cat];
                     const active = taskCategory === cat;
@@ -1611,7 +1634,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1" role="group" aria-label="Task priority">
+                  <div className="inline-flex items-center gap-1" role="group" aria-label={t('home.taskPriorityAria')}>
                     {priorityOptions.map((opt) => (
                       <button
                         key={opt.id}
@@ -1636,16 +1659,16 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     <div className="w-full sm:w-44 min-w-0">
                       <ObsidianSelect
                         size="sm"
-                        ariaLabel="Attach an existing note to this day"
+                        ariaLabel={t('home.attachExistingNoteAria')}
                         data-testid="day-plan-attach-note-select"
                         value={taskLinkedNoteId}
                         onChange={handleSelectNoteForDayPlan}
-                        placeholder={t('homeAttachExistingNote')}
+                        placeholder={t('home.attachExistingNote')}
                         options={[
-                          { value: '', label: t('homeAttachExistingNote') },
+                          { value: '', label: t('home.attachExistingNote') },
                           ...activeNotes.slice(0, 20).map((note) => ({
                             value: note.id,
-                            label: stripMarkdownPlainText(note.title) || 'Untitled Note',
+                            label: stripMarkdownPlainText(note.title) || t('home.untitledNote'),
                           })),
                         ]}
                       />
@@ -1656,12 +1679,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     <div className="w-full sm:w-44 min-w-0">
                       <ObsidianSelect
                         size="sm"
-                        ariaLabel="Link a script to this task"
+                        ariaLabel={t('home.linkScriptAria')}
                         value={taskLinkedScriptId}
                         onChange={setTaskLinkedScriptId}
-                        placeholder={t('homeNoLinkedScript')}
+                        placeholder={t('home.noLinkedScript')}
                         options={[
-                          { value: '', label: t('homeNoLinkedScript') },
+                          { value: '', label: t('home.noLinkedScript') },
                           ...scripts.slice(0, 15).map((sc) => ({
                             value: sc.id,
                             label: sc.title,
@@ -1684,10 +1707,10 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             {selectedDayTasks.length === 0 ? (
               <div className="py-6 text-center border border-dashed border-[#1E2E37] rounded-lg space-y-1">
                 <p className="text-sm font-medium text-[#D7E2E7]">
-                  {t('homeTaskEmptyTitle')} ({formatDisplayDate(selectedDateKey, todayKey)})
+                  {t('home.taskEmptyTitle')} ({formatDisplayDate(selectedDateKey, todayKey)})
                 </p>
                 <p className="text-xs text-[#7D939E]">
-                  {t('homeTaskEmptyDesc')}
+                  {t('home.taskEmptyDesc')}
                 </p>
               </div>
             ) : (
@@ -1702,7 +1725,9 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                     : undefined;
                   const nextDateTarget =
                     task.dateKey === todayKey ? addDaysToDateKey(todayKey, 1) : todayKey;
-                  const nextDateLabel = task.dateKey === todayKey ? 'Tomorrow' : 'Today';
+                  const nextDateLabel =
+                    task.dateKey === todayKey ? t('home.tomorrow') : t('home.today');
+                  const taskName = stripMarkdownPlainText(task.title) || t('home.defaultTaskName');
 
                   return (
                     <div
@@ -1721,8 +1746,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           type="button"
                           aria-label={
                             task.completed
-                              ? `Mark '${stripMarkdownPlainText(task.title) || 'task'}' not done`
-                              : `Mark '${stripMarkdownPlainText(task.title) || 'task'}' done`
+                              ? t('home.markTaskNotDoneAria', { title: taskName })
+                              : t('home.markTaskDoneAria', { title: taskName })
                           }
                           onClick={() =>
                             onUpdateCalendarTask(task.id, { completed: !task.completed })
@@ -1739,14 +1764,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono">
                             <span className={`font-semibold ${catMeta.textClass}`}>
-                              {catMeta.label}
+                              {categoryLabel(task.category)}
                             </span>
                             {task.priority === 'important' && !task.completed && (
                               <>
                                 <span aria-hidden="true" className="text-[#4E6572]">
                                   ·
                                 </span>
-                                <span className="text-[#38bdf8] font-semibold">Important</span>
+                                <span className="text-[#38bdf8] font-semibold">{t('home.priorityImportant')}</span>
                               </>
                             )}
                             {task.priority === 'low' && !task.completed && (
@@ -1754,7 +1779,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 <span aria-hidden="true" className="text-[#4E6572]">
                                   ·
                                 </span>
-                                <span className="text-[#6D828D]">Less Important</span>
+                                <span className="text-[#6D828D]">{t('home.priorityLow')}</span>
                               </>
                             )}
                             {linkedNote && (
@@ -1767,7 +1792,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                   className="inline-flex items-center gap-1 text-[#2BB3C0]"
                                 >
                                   <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                  <span>Linked Note</span>
+                                  <span>{t('home.linkedNote')}</span>
                                 </span>
                               </>
                             )}
@@ -1797,14 +1822,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 className="inline-flex items-center gap-1 max-w-full min-w-0 px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer"
                               >
                                 <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                <span className="truncate">Film: {linkedScript.title}</span>
+                                <span className="truncate">{t('home.filmPrefix', { title: linkedScript.title })}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => onOpenScript(linkedScript.id)}
                                 className="px-2 py-1 text-[11px] font-medium text-[#C6D4DB] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
                               >
-                                Open Script
+                                {t('home.openScript')}
                               </button>
                             </div>
                           )}
@@ -1816,24 +1841,24 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 onClick={() => onSendNoteToBrainstorm(linkedNote)}
                                 className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                               >
-                                Brainstorm Note
+                                {t('home.brainstormNote')}
                               </button>
                               <button
                                 type="button"
                                 data-testid={`plan-task-carousel-note-${task.id}`}
-                                title="Move this note into Carousel Ideas Developer"
+                                title={t('home.carouselIdeasTitle')}
                                 onClick={() => onSendNoteToCarousel(linkedNote)}
                                 className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                                <span>Carousel Ideas</span>
+                                <span>{t('home.carouselIdeas')}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={onOpenNotesTab}
                                 className="px-2 py-1 text-[11px] font-medium text-[#C6D4DB] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
                               >
-                                Open Notes
+                                {t('home.openNotes')}
                               </button>
                             </div>
                           )}
@@ -1860,12 +1885,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 }
                                 className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                               >
-                                Brainstorm
+                                {t('home.brainstorm')}
                               </button>
                               <button
                                 type="button"
                                 data-testid={`plan-task-carousel-${task.id}`}
-                                title="Move this calendar idea into Carousel Ideas Developer"
+                                title={t('home.carouselCalendarTitle')}
                                 onClick={() =>
                                   onSendNoteToCarousel({
                                     id: `cal-note-${task.id}`,
@@ -1884,7 +1909,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                                <span>Carousel Ideas</span>
+                                <span>{t('home.carouselIdeas')}</span>
                               </button>
                             </div>
                           )}
@@ -1899,7 +1924,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             id: task.id,
                             type: 'timeline',
                             title: stripMarkdownPlainText(task.title) || task.title,
-                            subtitle: `${task.category} · ${task.dateKey}${task.completed ? ' · Done' : ''}`,
+                            subtitle: `${categoryLabel(task.category)} · ${task.dateKey}${task.completed ? ` · ${t('home.doneShort')}` : ''}`,
                             payload: {
                               date: task.dateKey,
                               category: task.category,
@@ -1911,18 +1936,18 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         {!task.completed && (
                           <button
                             type="button"
-                            title={`Move to ${nextDateLabel}`}
+                            title={t('home.moveToTitle', { target: nextDateLabel })}
                             onClick={() =>
                               onUpdateCalendarTask(task.id, { dateKey: nextDateTarget })
                             }
                             className="px-2 py-1.5 text-[11px] font-medium text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            → {nextDateLabel}
+                            {t('home.moveToArrow', { target: nextDateLabel })}
                           </button>
                         )}
                         <button
                           type="button"
-                          aria-label={`Delete '${stripMarkdownPlainText(task.title) || 'task'}'`}
+                          aria-label={t('home.deleteTaskAria', { title: taskName })}
                           onClick={() => onDeleteCalendarTask(task.id)}
                           className="p-2 text-[#6D828D] hover:text-[#FCA5A5] hover:bg-[#EF4444]/10 rounded transition-colors cursor-pointer"
                         >
@@ -1941,7 +1966,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             {/* Collapsible Upcoming Timeline + Carried-Over Rescue */}
             {(upcomingExpanded || upcomingPlan.carriedOver.length > 0) && (
               <section
-                aria-label="Upcoming schedule timeline"
+                aria-label={t('home.upcomingSectionAria')}
                 data-testid="upcoming-timeline-section"
                 className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
               >
@@ -1949,26 +1974,23 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
                 <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
-                  {t('homeUpcomingTitle')}
+                  {t('home.upcomingTitle')}
                 </h2>
               </div>
               <span className="font-mono text-xs text-[#7D939E] tabular-nums">
-                {upcomingPlan.upcomingDays.length}{' '}
-                {upcomingPlan.upcomingDays.length === 1
-                  ? t('homeDayScheduled')
-                  : t('homeDaysScheduled')}
+                {t('home.daysScheduled', { count: upcomingPlan.upcomingDays.length })}
               </span>
             </div>
 
             {/* Carried-Over Unfinished Tasks (Zero-Guilt 1-Tap Rescue) */}
             {upcomingPlan.carriedOver.length > 0 && (
               <div className="bg-[#16120C] border border-[#38bdf8]/45 rounded-lg p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-mono font-semibold text-[#38bdf8]">
-                    {t('homeCarriedOver')} ({upcomingPlan.carriedOver.length})
+                    {t('home.carriedOver')} ({upcomingPlan.carriedOver.length})
                   </span>
                   <span className="text-[11px] text-[#A2B3BC]">
-                    {t('homeCarriedOverHint')}
+                    {t('home.carriedOverHint')}
                   </span>
                 </div>
                 <div className="space-y-1.5">
@@ -1990,7 +2012,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         onClick={() => onUpdateCalendarTask(item.id, { dateKey: todayKey })}
                         className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        {t('homeMoveToToday')}
+                        {t('home.moveToToday')}
                       </button>
                     </div>
                   ))}
@@ -2001,7 +2023,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             {/* Chronological Upcoming Visual Timeline */}
             {upcomingPlan.upcomingDays.length === 0 ? (
               <p className="text-sm text-[#7D939E]">
-                {t('homeUpcomingEmpty')}
+                {t('home.upcomingEmpty')}
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -2039,7 +2061,10 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           </span>
                         </button>
                         <span className="font-mono text-[11px] tabular-nums text-[#7D939E]">
-                          {group.completedCount}/{group.items.length} done
+                          {t('home.groupDoneCount', {
+                            completed: group.completedCount,
+                            total: group.items.length,
+                          })}
                         </span>
                       </div>
 
@@ -2078,7 +2103,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 </span>
                               </button>
                               <span className={`font-mono text-[10px] shrink-0 ${catMeta.textClass}`}>
-                                {catMeta.shortLabel}
+                                {categoryLabel(item.category)}
                               </span>
                             </div>
                           );
@@ -2104,7 +2129,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         {/* TAB 2: PRIORITY NOTES */}
         {activeHqTab === 'notes' && (
           <aside
-            aria-label="Priority notes panel"
+            aria-label={t('home.priorityNotesAria')}
             data-testid="home-priority-notes"
             className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
           >
@@ -2113,7 +2138,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <div className="flex items-center gap-2">
                 <StickyNote className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
                 <h2 className="font-display text-2xl font-bold text-[#F1F5F6] leading-none">
-                  {t('homePriorityNotesTitle')}
+                  {t('home.priorityNotesTitle')}
                 </h2>
               </div>
             </div>
@@ -2122,7 +2147,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               onClick={onOpenNotesTab}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2BB3C0] bg-[#090F13] border border-[#1E2E37] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>{t('homeFullVaultBtn')}</span>
+              <span>{t('home.fullVaultBtn')}</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -2130,15 +2155,15 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           {/* Priority Filter Tabs */}
           <div
             role="tablist"
-            aria-label="Filter notes by importance"
+            aria-label={t('home.filterNotesAria')}
             className="grid grid-cols-4 gap-1 p-1 bg-[#090F13] border border-[#1A2830] rounded-lg"
           >
             {(
               [
-                { id: 'all', label: `${t('homeFilterAll')} (${noteCounts.all})` },
-                { id: 'important', label: `${t('homeFilterImportant')} (${noteCounts.important})` },
-                { id: 'normal', label: `${t('homeFilterNormal')} (${noteCounts.normal})` },
-                { id: 'low', label: `${t('homeFilterLess')} (${noteCounts.low})` },
+                { id: 'all', label: `${t('home.filterAll')} (${noteCounts.all})` },
+                { id: 'important', label: `${t('home.filterImportant')} (${noteCounts.important})` },
+                { id: 'normal', label: `${t('home.filterNormal')} (${noteCounts.normal})` },
+                { id: 'low', label: `${t('home.filterLess')} (${noteCounts.low})` },
               ] as Array<{ id: NotePriorityFilter; label: string }>
             ).map((tab) => (
               <button
@@ -2167,7 +2192,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             className="bg-[#090F13] border border-[#1A2830] rounded-lg p-3 space-y-2.5"
           >
             <label htmlFor="home-quick-note-input" className="sr-only">
-              Quick capture a priority note
+              {t('home.quickCaptureLabel')}
             </label>
             <AutoResizeTextarea
               id="home-quick-note-input"
@@ -2186,12 +2211,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   handleQuickAddPriorityNote(e);
                 }
               }}
-              placeholder={t('homeQuickNotePlaceholder')}
+              placeholder={t('home.quickNotePlaceholder')}
               className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] leading-snug"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1" role="group" aria-label="New note importance">
+              <div className="flex items-center gap-1" role="group" aria-label={t('home.newNoteImportanceAria')}>
                 {priorityOptions.map((opt) => (
                   <button
                     key={opt.id}
@@ -2218,7 +2243,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 data-testid="home-quick-note-save"
                 className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                {t('homeSaveNoteBtn')}
+                {t('home.saveNoteBtn')}
               </button>
             </div>
 
@@ -2234,13 +2259,13 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
             <div className="py-8 px-4 text-center border border-dashed border-[#1E2E37] rounded-lg space-y-1.5">
               <p className="text-sm font-medium text-[#D7E2E7]">
                 {noteFilter === 'important'
-                  ? t('homeNoImportantNotes')
+                  ? t('home.noImportantNotes')
                   : noteFilter === 'low'
-                    ? t('homeNoLessNotes')
-                    : t('homeNotesBoardClear')}
+                    ? t('home.noLessNotes')
+                    : t('home.notesBoardClear')}
               </p>
               <p className="text-xs text-[#7D939E]">
-                {t('homeNotesBoardHint')}
+                {t('home.notesBoardHint')}
               </p>
             </div>
           ) : (
@@ -2251,6 +2276,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 const scheduledDates = getScheduledDatesForNote(calendarTasks, note.id);
                 const isAttaching = attachingNoteId === note.id;
                 const tomorrowKey = addDaysToDateKey(todayKey, 1);
+                const noteName = stripMarkdownPlainText(note.title) || t('home.defaultNoteName');
 
                 return (
                   <article
@@ -2277,7 +2303,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             }`}
                           >
                             <Flag className="w-3 h-3" aria-hidden="true" />
-                            {IDEA_NOTE_PRIORITY_LABELS[priority]}
+                            {priorityLabel(priority)}
                           </span>
                           {isDue && (
                             <>
@@ -2302,7 +2328,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                               >
                                 <CalendarDays className="w-3 h-3" aria-hidden="true" />
                                 <span>
-                                  On Calendar · {formatRelativeDayBadge(scheduledDates[0], todayKey)}
+                                  {t('home.onCalendar')} · {formatRelativeDayBadge(scheduledDates[0], todayKey)}
                                   {scheduledDates.length > 1 ? ` +${scheduledDates.length - 1}` : ''}
                                 </span>
                               </button>
@@ -2329,7 +2355,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
 
                       <button
                         type="button"
-                        aria-label={`Delete '${stripMarkdownPlainText(note.title) || 'note'}'`}
+                        aria-label={t('home.deleteNoteAria', { title: noteName })}
                         onClick={() => onDeleteNote(note.id)}
                         className="p-1.5 text-[#5B707B] hover:text-[#FCA5A5] rounded transition-colors cursor-pointer shrink-0"
                       >
@@ -2342,7 +2368,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       <div
                         className="inline-flex items-center gap-1"
                         role="group"
-                        aria-label={`Set importance for ${stripMarkdownPlainText(note.title) || 'note'}`}
+                        aria-label={t('home.setImportanceAria', { title: noteName })}
                       >
                         {priorityOptions.map((opt) => (
                           <button
@@ -2364,12 +2390,12 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         ))}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           data-testid={`home-note-attach-btn-${note.id}`}
                           aria-expanded={isAttaching}
-                          title="Attach this note to a calendar day"
+                          title={t('home.attachNoteTitle')}
                           onClick={() => openInlineAttachForNote(note)}
                           className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer whitespace-nowrap ${
                             isAttaching
@@ -2378,30 +2404,30 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           }`}
                         >
                           <CalendarPlus className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                          <span>{t('homeAddToDayChip')}</span>
+                          <span>{t('home.addToDayChip')}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onSendNoteToBrainstorm(note)}
                           className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                         >
-                          Brainstorm
+                          {t('home.brainstorm')}
                         </button>
                         <button
                           type="button"
                           data-testid={`home-note-carousel-btn-${note.id}`}
-                          title="Move this note into Carousel Ideas Developer"
+                          title={t('home.carouselIdeasTitle')}
                           onClick={() => onSendNoteToCarousel(note)}
                           className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
-                          aria-label={`Send '${stripMarkdownPlainText(note.title) || 'note'}' to Carousel Ideas`}
+                          aria-label={t('home.sendToCarouselAria', { title: noteName })}
                         >
                           <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                          <span>Carousel</span>
+                          <span>{t('home.carousel')}</span>
                         </button>
                         <button
                           type="button"
-                          title="Mark note done"
-                          aria-label={`Mark '${stripMarkdownPlainText(note.title) || 'note'}' implemented`}
+                          title={t('home.markNoteDoneTitle')}
+                          aria-label={t('home.markNoteImplementedAria', { title: noteName })}
                           onClick={() =>
                             onUpdateNote(note.id, { status: 'implemented', remindAt: null })
                           }
@@ -2419,7 +2445,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         className="pt-2.5 border-t border-[#1C2A32] space-y-2"
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] text-[#8CA0AB] mr-0.5">Attach to:</span>
+                          <span className="text-[11px] text-[#8CA0AB] mr-0.5">{t('home.attachToLabel')}</span>
                           {selectedDateKey !== todayKey && selectedDateKey !== tomorrowKey && (
                             <button
                               type="button"
@@ -2442,7 +2468,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 : 'bg-[#0D1418] border-[#1E2E37] text-[#A2B3BC]'
                             }`}
                           >
-                            Today
+                            {t('home.today')}
                           </button>
                           <button
                             type="button"
@@ -2453,14 +2479,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 : 'bg-[#0D1418] border-[#1E2E37] text-[#A2B3BC]'
                             }`}
                           >
-                            Tomorrow
+                            {t('home.tomorrow')}
                           </button>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <input
                             type="date"
-                            aria-label="Pick calendar day for this note"
+                            aria-label={t('home.pickCalendarDayAria')}
                             data-testid={`home-note-attach-date-${note.id}`}
                             value={attachDateKey}
                             onChange={(e) => setAttachDateKey(e.target.value)}
@@ -2469,14 +2495,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           <div className="w-32 shrink-0">
                             <ObsidianSelect
                               size="sm"
-                              ariaLabel="Calendar task category"
+                              ariaLabel={t('home.calendarCategoryAria')}
                               value={attachCategory}
                               onChange={(val) =>
                                 setAttachCategory(val as CalendarPlanCategory)
                               }
                               options={CALENDAR_PLAN_CATEGORIES.map((cat) => ({
                                 value: cat,
-                                label: CALENDAR_CATEGORY_META[cat].shortLabel,
+                                label: categoryLabel(cat),
                               }))}
                             />
                           </div>
@@ -2486,7 +2512,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             onClick={() => confirmInlineAttachForNote(note)}
                             className="min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer whitespace-nowrap"
                           >
-                            Attach
+                            {t('home.attachBtn')}
                           </button>
                         </div>
                       </div>
@@ -2501,7 +2527,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   onClick={onOpenNotesTab}
                   className="w-full py-2 text-xs font-medium text-[#2BB3C0] bg-[#090F13] border border-[#1E2E37] hover:border-[#2BB3C0] rounded-lg cursor-pointer"
                 >
-                  View all {filteredNotes.length} notes in Notes Vault
+                  {t('home.viewAllNotes', { count: filteredNotes.length })}
                 </button>
               )}
             </div>

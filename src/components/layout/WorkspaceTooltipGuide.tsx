@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Compass, HelpCircle, Lightbulb, Play, Sparkles, X } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
 import { getContextualPageTooltipGuide } from '../../utils/newcomerGuideModel';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 export interface WorkspaceTooltipGuidePopoverProps {
   open: boolean;
@@ -31,7 +32,9 @@ const GuideContentBody: React.FC<{
   onClose,
   mobileLayout = false,
 }) => {
-  const guide = getContextualPageTooltipGuide(surfaceKey);
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
+  const guide = getContextualPageTooltipGuide(surfaceKey, t);
 
   return (
     <div className="space-y-3.5 text-left">
@@ -40,13 +43,13 @@ const GuideContentBody: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#38bdf8]">
             <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>How this page works</span>
+            <span>{t('guide.howPageWorks')}</span>
           </div>
           {!mobileLayout && (
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close page guide"
+              aria-label={t('guide.closePageGuide')}
               className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8D99A6] hover:text-[#F8FAFC] hover:bg-white/[0.06] cursor-pointer transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -61,7 +64,7 @@ const GuideContentBody: React.FC<{
       <div className="space-y-2">
         {guide.quickTips.map((tip, index) => (
           <div
-            key={tip.label}
+            key={`${guide.surfaceKey}-tip-${index}`}
             className="flex items-start gap-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2.5"
           >
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-[10px] font-bold text-[#38bdf8] tabular-nums">
@@ -97,7 +100,7 @@ const GuideContentBody: React.FC<{
           } px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer`}
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
-          <span>{tourCompleted ? 'Replay 6-Step App Tour' : 'Start 6-Step Guided Tour'}</span>
+          <span>{tourCompleted ? t('guide.replayTour') : t('guide.startTour')}</span>
         </button>
       )}
 
@@ -114,9 +117,9 @@ const GuideContentBody: React.FC<{
           }`}
         >
           <div className="min-w-0">
-            <div className="text-xs font-medium text-[#f7f8f8]">Quick Tool Hints</div>
+            <div className="text-xs font-medium text-[#f7f8f8]">{t('guide.quickToolHints')}</div>
             <div className="text-[11px] text-[#8a8f98]">
-              Show short tooltips when hovering top controls
+              {t('guide.quickToolHintsDesc')}
             </div>
           </div>
           <span
@@ -148,6 +151,8 @@ export const WorkspaceTooltipGuidePopover: React.FC<WorkspaceTooltipGuidePopover
   mobileLayout = false,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (!open || mobileLayout) return;
@@ -165,9 +170,9 @@ export const WorkspaceTooltipGuidePopover: React.FC<WorkspaceTooltipGuidePopover
         onClose={onClose}
         overlayId="mobile-page-guide-sheet"
         testId="mobile-page-guide-sheet"
-        ariaLabel="Page Guide and App Tour"
-        title="Page Guide & Tour"
-        subtitle="Instant help for the current screen"
+        ariaLabel={t('guide.pageGuideAria')}
+        title={t('guide.pageGuideTitle')}
+        subtitle={t('guide.pageGuideSubtitle')}
         heightMode="auto"
       >
         <div className="px-4 py-3 pb-5">
@@ -191,7 +196,7 @@ export const WorkspaceTooltipGuidePopover: React.FC<WorkspaceTooltipGuidePopover
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="Page Guide and App Tour"
+      aria-label={t('guide.pageGuideAria')}
       data-testid="desktop-page-guide-popover"
       className="absolute top-[calc(100%+10px)] right-0 z-[75] w-[340px] max-w-[calc(100vw-32px)] rounded-2xl bg-[#111419]/98 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.78)] p-4"
     >

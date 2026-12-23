@@ -842,36 +842,60 @@ const DEFAULT_PAGE_GUIDE: ContextualPageGuide = {
   proTip: 'Ask AI is available on every screen whenever you want a hook, rewrite, or idea.',
 };
 
-export function getContextualPageTooltipGuide(surfaceKey: string): ContextualPageGuide {
+export type GuideTranslator = (key: string, params?: Record<string, string | number>) => string;
+
+function localizeContextualPageGuide(
+  base: ContextualPageGuide,
+  t?: GuideTranslator
+): ContextualPageGuide {
+  if (!t) return base;
+  const prefix = `guide.pages.${base.surfaceKey}`;
+  const pick = (key: string, fallback: string): string => {
+    const translated = t(key);
+    return translated && translated !== key ? translated : fallback;
+  };
+  return {
+    surfaceKey: base.surfaceKey,
+    title: pick(`${prefix}.title`, base.title),
+    summary: pick(`${prefix}.summary`, base.summary),
+    quickTips: base.quickTips.map((tip, idx) => ({
+      label: pick(`${prefix}.tip${idx + 1}Label`, tip.label),
+      detail: pick(`${prefix}.tip${idx + 1}Detail`, tip.detail),
+    })),
+    proTip: pick(`${prefix}.proTip`, base.proTip),
+  };
+}
+
+export function getContextualPageTooltipGuide(
+  surfaceKey: string,
+  t?: GuideTranslator
+): ContextualPageGuide {
   const normalized = (surfaceKey || '').trim().toLowerCase();
+  let base: ContextualPageGuide = DEFAULT_PAGE_GUIDE;
   if (CONTEXTUAL_PAGE_GUIDES[normalized]) {
-    return CONTEXTUAL_PAGE_GUIDES[normalized];
+    base = CONTEXTUAL_PAGE_GUIDES[normalized];
+  } else if (normalized.includes('sound') || normalized.includes('sfx')) {
+    base = CONTEXTUAL_PAGE_GUIDES.sounds;
+  } else if (normalized.includes('note')) {
+    base = CONTEXTUAL_PAGE_GUIDES.notes;
+  } else if (normalized.includes('vault') || normalized.includes('library')) {
+    base = CONTEXTUAL_PAGE_GUIDES.vault;
+  } else if (
+    normalized.includes('script') ||
+    normalized.includes('studio') ||
+    normalized.includes('carousel')
+  ) {
+    base = CONTEXTUAL_PAGE_GUIDES.scripts;
+  } else if (normalized.includes('editor')) {
+    base = CONTEXTUAL_PAGE_GUIDES['video-editor'];
+  } else if (normalized.includes('calendar') || normalized.includes('timeline')) {
+    base = CONTEXTUAL_PAGE_GUIDES.calendar;
+  } else if (normalized.includes('pipeline') || normalized.includes('board')) {
+    base = CONTEXTUAL_PAGE_GUIDES.pipeline;
+  } else if (normalized.includes('dna') || normalized.includes('profile')) {
+    base = CONTEXTUAL_PAGE_GUIDES.dna;
   }
-  if (normalized.includes('sound') || normalized.includes('sfx')) {
-    return CONTEXTUAL_PAGE_GUIDES.sounds;
-  }
-  if (normalized.includes('note')) {
-    return CONTEXTUAL_PAGE_GUIDES.notes;
-  }
-  if (normalized.includes('vault') || normalized.includes('library')) {
-    return CONTEXTUAL_PAGE_GUIDES.vault;
-  }
-  if (normalized.includes('script') || normalized.includes('studio') || normalized.includes('carousel')) {
-    return CONTEXTUAL_PAGE_GUIDES.scripts;
-  }
-  if (normalized.includes('editor')) {
-    return CONTEXTUAL_PAGE_GUIDES['video-editor'];
-  }
-  if (normalized.includes('calendar') || normalized.includes('timeline')) {
-    return CONTEXTUAL_PAGE_GUIDES.calendar;
-  }
-  if (normalized.includes('pipeline') || normalized.includes('board')) {
-    return CONTEXTUAL_PAGE_GUIDES.pipeline;
-  }
-  if (normalized.includes('dna') || normalized.includes('profile')) {
-    return CONTEXTUAL_PAGE_GUIDES.dna;
-  }
-  return DEFAULT_PAGE_GUIDE;
+  return localizeContextualPageGuide(base, t);
 }
 
 /**

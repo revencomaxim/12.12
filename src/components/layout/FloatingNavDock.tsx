@@ -38,6 +38,7 @@ import {
   type WorkspaceToolIconKey,
   type WorkspaceToolRegistryItem,
 } from './workspaceNavigation';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 interface DockItemDescriptor {
   id: FloatingDockItemId;
@@ -184,11 +185,14 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   const isMoreActive =
     MORE_DOCK_ID_SET.has(activeDockId) && !visibleDockIds.includes(activeDockId);
 
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
+
   // Inside the "All Tools" directory, always show all organized tools so newcomers
   // can discover 100% of capabilities in 1 click without hunting behind a hidden switch.
   const directoryGroups = useMemo(
-    () => getOrganizedToolDirectory(true, toolQuery),
-    [toolQuery]
+    () => getOrganizedToolDirectory(true, toolQuery, t),
+    [toolQuery, t]
   );
 
   const handleSelectDirectoryTool = (item: WorkspaceToolRegistryItem) => {
@@ -230,7 +234,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   return (
     <nav
       ref={dockRef}
-      aria-label="Primary workspace navigation"
+      aria-label={t('workspace:dock.primaryNavAria')}
       data-testid="workspace-floating-dock"
       data-rail-collapsed={collapsed ? 'true' : 'false'}
       className={`hidden md:flex fixed left-3.5 top-1/2 -translate-y-1/2 ${
@@ -248,12 +252,14 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           const item = DOCK_ITEM_META[id];
           const Icon = item.icon;
           const isActive = activeDockId === id;
+          const itemLabel = t(`workspace:dock.items.${id}.label`, undefined, item.label);
+          const itemHint = t(`workspace:dock.items.${id}.hint`, undefined, item.hint);
           return (
             <div key={id} className="relative group flex items-center w-full">
               <button
                 type="button"
                 data-testid={`floating-dock-${id}`}
-                aria-label={item.label}
+                aria-label={itemLabel}
                 aria-current={isActive ? 'page' : undefined}
                 onMouseEnter={() => setHoveredDockId(id)}
                 onMouseLeave={() => setHoveredDockId((cur) => (cur === id ? null : cur))}
@@ -276,7 +282,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                 <Icon className="w-[17px] h-[17px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-105 group-active:scale-95" />
                 {!collapsed && (
                   <span className="hidden lg:inline text-[12.5px] font-medium whitespace-nowrap truncate">
-                    {item.label}
+                    {itemLabel}
                   </span>
                 )}
                 {id === 'pipeline' && dueReminderCount > 0 && (
@@ -300,8 +306,8 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                     collapsed ? 'block' : 'block lg:hidden'
                   }`}
                 >
-                  <div className="font-medium text-[#f7f8f8]">{item.label}</div>
-                  <div className="text-[10.5px] text-[#8a8f98]">{item.hint}</div>
+                  <div className="font-medium text-[#f7f8f8]">{itemLabel}</div>
+                  <div className="text-[10.5px] text-[#8a8f98]">{itemHint}</div>
                 </div>
               )}
             </div>
@@ -315,7 +321,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           <button
             type="button"
             data-testid="floating-dock-more-btn"
-            aria-label="All Tools"
+            aria-label={t('workspace:dock.allTools')}
             aria-expanded={moreOpen}
             aria-haspopup="menu"
             onMouseEnter={() => setHoveredDockId('more')}
@@ -338,7 +344,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
             <LayoutGrid className="w-[17px] h-[17px] shrink-0" />
             {!collapsed && (
               <span className="hidden lg:inline text-[12.5px] font-medium whitespace-nowrap truncate">
-                All Tools
+                {t('workspace:dock.allTools')}
               </span>
             )}
           </button>
@@ -350,7 +356,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                 collapsed ? 'block' : 'block lg:hidden'
               }`}
             >
-              All Tools Directory
+              {t('workspace:dock.allToolsDirectory')}
             </div>
           )}
 
@@ -362,8 +368,8 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
             type="button"
             data-testid="floating-dock-collapse-btn"
             onClick={onToggleCollapsed}
-            aria-label={collapsed ? 'Expand sidebar labels' : 'Collapse sidebar labels'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? t('workspace:dock.expandSidebarAria') : t('workspace:dock.collapseSidebarAria')}
+            title={collapsed ? t('workspace:dock.expandSidebarTitle') : t('workspace:dock.collapseSidebarTitle')}
             className={`hidden lg:flex w-full h-8 mt-0.5 rounded-lg items-center text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.05] transition-colors cursor-pointer ${
               collapsed ? 'justify-center px-0' : 'justify-start gap-2 px-2.5'
             }`}
@@ -373,7 +379,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
             ) : (
               <>
                 <PanelLeftClose className="w-3.5 h-3.5 shrink-0" />
-                <span className="text-[11px] font-medium whitespace-nowrap">Compact</span>
+                <span className="text-[11px] font-medium whitespace-nowrap">{t('workspace:dock.compact')}</span>
               </>
             )}
           </button>
@@ -390,10 +396,10 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           <div className="shrink-0 px-4 py-3 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 bg-[#08090a]/90">
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-[#f7f8f8]">
-                All YouTuMax Tools
+                {t('workspace:dock.directoryTitle')}
               </div>
               <div className="text-[11px] text-[#8a8f98]">
-                Every studio and workflow organized by step
+                {t('workspace:dock.directorySubtitle')}
               </div>
             </div>
             <div className="relative flex-1 min-w-[180px] max-w-[240px]">
@@ -406,15 +412,15 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                 value={toolQuery}
                 onChange={(e) => setToolQuery(e.target.value)}
                 data-testid="desktop-all-tools-search"
-                placeholder="Find a tool…"
-                aria-label="Filter all tools"
+                placeholder={t('workspace:dock.searchPlaceholder')}
+                aria-label={t('workspace:dock.searchAria')}
                 className="w-full h-8 pl-8 pr-7 rounded-lg bg-[#191a1f] border border-white/[0.10] text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#7c3aed]"
               />
               {toolQuery && (
                 <button
                   type="button"
                   onClick={() => setToolQuery('')}
-                  aria-label="Clear filter"
+                  aria-label={t('workspace:dock.clearFilterAria')}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                 >
                   <X className="w-3 h-3" />
@@ -427,7 +433,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-4">
             {directoryGroups.length === 0 ? (
               <div className="py-8 text-center text-xs text-[#8a8f98]">
-                No tools match &ldquo;{toolQuery}&rdquo;.
+                {t('workspace:dock.noToolsMatch', { query: toolQuery })}
               </div>
             ) : (
               directoryGroups.map((bucket) => (
@@ -496,12 +502,12 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
               >
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-[#f7f8f8] group-hover:text-white">
-                    Pro Studio Mode (Power Tools Upfront)
+                    {t('workspace:dock.proStudioModeTitle')}
                   </div>
                   <div className="text-[11px] text-[#8a8f98] truncate">
                     {advancedMode
-                      ? 'All pro studios pinned to sidebar & top tabs (Brainstorm, Analyzer, Repurpose, DMs)'
-                      : 'Compact Core Loop sidebar (all 22 tools still accessible right here)'}
+                      ? t('workspace:dock.proStudioModeOnDesc')
+                      : t('workspace:dock.proStudioModeOffDesc')}
                   </div>
                 </div>
                 <span

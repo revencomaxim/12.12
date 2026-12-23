@@ -15,7 +15,7 @@ import {
   type LinkedAgentAsset,
   type LinkedAssetType,
 } from '../utils/ecosystemBus';
-import { LINKED_ASSET_TYPE_LABELS } from '../utils/rootNetworkUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface LinkedContextTrayProps {
   assets: LinkedAgentAsset[];
@@ -44,18 +44,21 @@ export function renderLinkedAssetTypeIcon(type: LinkedAssetType, className = 'w-
  * rendered directly above the AI Agent prompt input whenever linkedAssets.length > 0.
  */
 export const LinkedContextTray: React.FC<LinkedContextTrayProps> = ({ assets }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
+
   if (!assets || assets.length === 0) return null;
 
   return (
     <div
       data-testid="linked-context-tray"
-      aria-label="Linked context assets"
+      aria-label={t('agent.tray.trayAria')}
       className="flex items-center gap-1.5 pb-1.5 min-w-0 max-w-full"
     >
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
         {assets.map((asset) => {
           const key = getLinkedAssetKey(asset.type, asset.id);
-          const typeShort = LINKED_ASSET_TYPE_LABELS[asset.type]?.short || asset.type;
+          const typeShort = t(`agent.mention.types.${asset.type}`);
           return (
             <span
               key={key}
@@ -72,7 +75,7 @@ export const LinkedContextTray: React.FC<LinkedContextTrayProps> = ({ assets }) 
                 type="button"
                 data-testid={`linked-context-remove-${asset.type}-${asset.id}`}
                 onClick={() => unlinkAssetFromAgent(asset.type, asset.id)}
-                aria-label={`Remove ${asset.title} from AI Agent context`}
+                aria-label={t('agent.tray.removeAria', { title: asset.title })}
                 className="p-0.5 rounded hover:bg-[#0B0E11]/60 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-3 h-3" />
@@ -88,7 +91,7 @@ export const LinkedContextTray: React.FC<LinkedContextTrayProps> = ({ assets }) 
         onClick={() => clearLinkedAssets()}
         className="text-[10.5px] font-mono text-[#8D99A6] hover:text-[#38bdf8] px-1.5 py-0.5 rounded hover:bg-[#13181E] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
       >
-        Clear
+        {t('agent.tray.clearBtn')}
       </button>
     </div>
   );

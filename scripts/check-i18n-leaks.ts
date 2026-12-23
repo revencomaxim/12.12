@@ -23,6 +23,32 @@ export const SPRINT1_LOCALIZED_FILES: readonly string[] = [
   'src/components/OnboardingWinnerStudio.tsx',
 ];
 
+export const SPRINT2_LOCALIZED_FILES: readonly string[] = [
+  'src/components/layout/WorkspaceShell.tsx',
+  'src/components/layout/PersonalHelperPill.tsx',
+  'src/components/layout/WorkspaceTopStrip.tsx',
+  'src/components/layout/FloatingNavDock.tsx',
+  'src/components/layout/MobileCommandHub.tsx',
+  'src/components/layout/WorkspaceTooltipGuide.tsx',
+  'src/components/TodaysFocusBar.tsx',
+  'src/components/InteractiveStudioTour.tsx',
+  'src/components/CreativeDirectorCompass.tsx',
+  'src/components/HomeDashboardView.tsx',
+  'src/components/StrategyBoardAgentPanel.tsx',
+  'src/components/AgentActionReceiptsCard.tsx',
+  'src/components/AgentMentionPopover.tsx',
+  'src/components/LinkedContextTray.tsx',
+  'src/components/LinkToAgentButton.tsx',
+  'src/components/VoiceDnaSettingsTab.tsx',
+  'src/components/ProfileVoiceDnaView.tsx',
+  'src/components/StudioSettingsModal.tsx',
+];
+
+export const ALL_LOCALIZED_FILES: readonly string[] = [
+  ...SPRINT1_LOCALIZED_FILES,
+  ...SPRINT2_LOCALIZED_FILES,
+];
+
 const TARGET_ATTRS = new Set(['placeholder', 'title', 'aria-label', 'alt']);
 const IGNORED_TAGS = new Set(['code', 'pre', 'style', 'script']);
 
@@ -275,7 +301,7 @@ export function scanFileSourceForI18nLeaks(
 
 export function scanFilesForI18nLeaks(
   rootDir: string,
-  files: readonly string[] = SPRINT1_LOCALIZED_FILES
+  files: readonly string[] = ALL_LOCALIZED_FILES
 ): I18nLeakFinding[] {
   const allFindings: I18nLeakFinding[] = [];
   for (const relPath of files) {
@@ -296,7 +322,7 @@ const isDirectEntry =
 if (isDirectEntry) {
   const rootDir = process.cwd();
   const extraFiles = process.argv.slice(2).filter((arg) => !arg.startsWith('-'));
-  const targetFiles = extraFiles.length > 0 ? extraFiles : SPRINT1_LOCALIZED_FILES;
+  const targetFiles = extraFiles.length > 0 ? extraFiles : ALL_LOCALIZED_FILES;
   const leaks = scanFilesForI18nLeaks(rootDir, targetFiles);
 
   if (leaks.length === 0) {

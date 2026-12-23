@@ -1,0 +1,805 @@
+{
+  "mastery": {
+    "archetypes": {
+      "complete_beginner": {
+        "label": "Complete Beginner",
+        "shortLabel": "Beginner",
+        "stageBadge": "0–1K",
+        "description": "Building shipping reps, overcoming camera friction, and using honest process proof."
+      },
+      "part_time_builder": {
+        "label": "Part-Time Builder",
+        "shortLabel": "Part-Time",
+        "stageBadge": "9–5 / 10h Shift",
+        "description": "Protecting tight time windows with batch efficiency and low-friction filming."
+      },
+      "plateaued_intermediate": {
+        "label": "Plateaued Intermediate",
+        "shortLabel": "Plateaued",
+        "stageBadge": "5K–50K",
+        "description": "Breaking view ceilings by sharpening Frame-1 hooks, 3–7s bridges, and Sends/Reach."
+      },
+      "personal_brand_multipillar": {
+        "label": "Personal-Brand / Multi-Pillar",
+        "shortLabel": "Multi-Pillar",
+        "stageBadge": "Story-Led",
+        "description": "Unifying lifestyle, craft, and education through a sharp point of view with zero pillar bleed."
+      },
+      "monetizing_coach_founder": {
+        "label": "Monetizing Coach / Founder",
+        "shortLabel": "Coach / Founder",
+        "stageBadge": "Leads & Trust",
+        "description": "Driving trust, saves, DM leads, and authority conversions with zero rage-bait."
+      }
+    },
+    "weeklyShootStyles": {
+      "daily_sprint": {
+        "label": "Daily Sprint",
+        "hint": "Short daily shoot/post loops"
+      },
+      "weekend_batch": {
+        "label": "Weekend Batch",
+        "hint": "Batch-film 3–5 Reels in 1 block"
+      }
+    },
+    "skills": {
+      "hook_craft": "Hook Craft",
+      "bridge_retention": "3–7s Bridge",
+      "causal_storytelling": "Causal & Pace",
+      "funnel_persuasion": "Funnel & Psych",
+      "spoken_anti_slop": "Spoken Purity",
+      "workflow_chaining": "Visual & CTA"
+    },
+    "verbosity": {
+      "novice_full": "Novice · Full",
+      "developing_fading": "Developing · Fading",
+      "mastered_shorthand": "Mastered · Shorthand",
+      "autoPrefix": "Auto · {{label}}",
+      "short": {
+        "auto": "Auto",
+        "novice_full": "Full",
+        "developing_fading": "Fading",
+        "mastered_shorthand": "Short"
+      }
+    }
+  },
+  "voiceDna": {
+    "statusActive": "Voice DNA Active Globally",
+    "statusPaused": "Voice DNA Paused",
+    "wpmBadge": "{{wpm}} WPM",
+    "statusDesc": "Applied automatically to YouTuMax AI Agent, Instagram Stories, Scripts, Hooks, Brainstorms, and Carousels.",
+    "applyGloballyLabel": "Apply Voice DNA globally",
+    "backToProfile": "Back to Profile",
+    "rerecordTest": "Re-record Test",
+    "recorderTitle": "Speaking Test — Voice & Delivery",
+    "recorderGuidance": "Topic does not matter. Talk like you're sending a voice note to a friend. We ignore what you did—we only study how you talk.",
+    "step1Badge": "Step 1 · Required · 30–60s",
+    "step1Label": "Step 1 — Everyday Voice Note",
+    "recordedDuration": "Recorded · {{duration}}",
+    "shufflePrompt": "Shuffle prompt",
+    "aimDuration": "Aim for 30–60s",
+    "stopRecording": "Stop Recording",
+    "rerecordStep1": "Re-record Step 1",
+    "startSpeakingTest": "Start Speaking Test",
+    "removeStep1Aria": "Remove Step 1 recording",
+    "bonusToggleTitle": "Optional Bonus Prompts (Higher Accuracy — Skippable)",
+    "bonusToggleSubtitle": "Add ~30s opinion/hook tone or teaching tone clips so YouTuMax nails your hook delivery too.",
+    "bonusSampleFallback": "Bonus Sample",
+    "casualSampleFallback": "Casual spoken sample",
+    "stopBtn": "Stop",
+    "rerecordBtn": "Re-record",
+    "record30sBtn": "Record ~30s",
+    "removeBonusAria": "Remove {{label}} recording",
+    "step1Prompts": {
+      "0": "What did you do today?",
+      "1": "Walk me through the last two hours.",
+      "2": "Tell me about something random that happened this week.",
+      "3": "What is the last small thing that mildly annoyed you?",
+      "4": "Describe your morning from waking up until right now."
+    },
+    "bonusPrompts": {
+      "opinion": {
+        "label": "Prompt 2 (Optional)",
+        "toneTag": "Opinion / Hook Tone",
+        "prompt": "What's one piece of common advice you think is totally wrong?"
+      },
+      "teaching": {
+        "label": "Prompt 3 (Optional)",
+        "toneTag": "Teaching Tone",
+        "prompt": "Explain one simple thing you're good at like you're talking to a friend."
+      }
+    },
+    "fallbackToggleLabel": "No microphone? Upload a voice memo or paste raw spoken text",
+    "uploadVoiceMemoBtn": "Upload Voice Memo (.mp3 / .m4a / .wav)",
+    "uploadedMemoStepLabel": "Uploaded Voice Memo ({{fileName}})",
+    "orTypeBelow": "Or type/paste raw unedited speech below:",
+    "fallbackTextareaSrLabel": "Paste raw unedited spoken text",
+    "fallbackTextareaPlaceholder": "Type or dictate 3–5 unedited sentences exactly how you naturally talk to a friend (e.g., answering what you did today—we ignore the topic and study only your phrasing and rhythm)...",
+    "clipsReadyStatus": "{count, plural, one {# audio clip ready for multimodal voice analysis} other {# audio clips ready for multimodal voice analysis}}",
+    "textReadyStatus": "Raw spoken text sample ready for Voice DNA analysis",
+    "recordToUnlockStatus": "Record Step 1 (or use fallback above) to unlock analysis",
+    "analyzingVoiceBtn": "Analyzing How You Speak...",
+    "analyzeVoiceBtn": "Analyze My Voice DNA",
+    "errors": {
+      "readAudioFailed": "Failed to read audio recording.",
+      "micUnsupported": "Microphone recording is not supported in this browser. Use the voice memo upload or paste spoken text option below.",
+      "micBlocked": "Microphone access was blocked. Allow microphone permission or use the upload / paste spoken text fallback below.",
+      "micUnavailable": "Could not access microphone. You can upload a short voice memo or paste natural spoken text below.",
+      "fileTooLarge": "Please upload a short voice memo under 16 MB (30–90 seconds is ideal).",
+      "analyzeFallbackError": "Could not analyze Voice DNA right now.",
+      "analyzeFailed": "Voice DNA analysis failed.",
+      "previewFallbackError": "Could not generate a Voice Mirror preview.",
+      "previewFailed": "Preview generation failed."
+    },
+    "notices": {
+      "extractedFromText": "Voice DNA extracted from your spoken text sample and activated globally.",
+      "extractedFromVoice": "Voice DNA extracted directly from your voice sample and activated globally."
+    },
+    "targetSpeedLabel": "Target Speed (WPM)",
+    "measuredSpeedLabel": "Measured Speed (WPM)",
+    "wordsPerSecond": "({{wps}} w/s)",
+    "paceNotMeasured": "Pace not measured (record audio for exact WPM)",
+    "toneAndEnergyLabel": "Tone & Energy",
+    "rhythmAndPacingLabel": "Rhythm & Pacing",
+    "wordsYouUseTitle": "Words & Connectors You Use",
+    "removePhraseAria": "Remove phrase {{phrase}}",
+    "noneAddedYet": "None added yet.",
+    "addConnectorPlaceholder": "Add natural connector...",
+    "addConnectorAria": "Add natural word or connector",
+    "addPhraseAria": "Add phrase",
+    "wordsWeBanTitle": "Words We Ban",
+    "antiSlopLocked": "Anti-AI-slop locked",
+    "removeBannedAria": "Remove banned word {{word}}",
+    "banWordPlaceholder": "Ban a word or cliché...",
+    "addBannedAria": "Add banned word",
+    "addBannedBtnAria": "Add banned word button",
+    "writingRulesTitle": "Your Writing & Speaking Rules",
+    "writingRulesSubtitle": "Edit, delete, or add rules anytime",
+    "writingRuleAria": "Writing rule {{index}}",
+    "deleteRuleAria": "Delete rule {{index}}",
+    "addRulePlaceholder": "Add custom rule (e.g. \"Never use emojis\" or \"Keep it blunt and dry\")...",
+    "addRuleAria": "Add custom writing rule",
+    "addRuleBtn": "Add Rule",
+    "cadenceSnippetsTitle": "Captured Cadence Snippets ({{count}})",
+    "cadenceSnippetsBadge": "Mimic rhythm only · topic ignored",
+    "voiceMirrorTitle": "Voice Mirror — Test My Voice",
+    "voiceMirrorDesc": "Generate a sample raw Instagram Story sequence and a YouTuMax AI Agent reply to verify it actually sounds like you.",
+    "voiceMirrorPlaceholder": "Optional topic (e.g., why I scrapped a video halfway through)...",
+    "voiceMirrorAria": "Optional test topic for Voice Mirror",
+    "testingVoiceBtn": "Testing Your Voice...",
+    "testMyVoiceBtn": "Test My Voice",
+    "sampleStoryHeader": "Sample Instagram Story Sequence · {{title}}",
+    "framesCount": "{count, plural, one {# frame} other {# frames}}",
+    "frameNumber": "Frame {{number}}",
+    "stickerPrefix": "Sticker: {{sticker}}",
+    "sampleAgentReplyHeader": "Sample YouTuMax AI Agent Reply (In Your Voice)",
+    "memory": {
+      "title": "Creator Memory",
+      "desc": "Saved style rules that automatically guide your scripts, hooks, and captions. Overlapping notes are merged and outdated rules are replaced as your voice evolves (up to {{maxRules}} rules / {{maxWords}} words).",
+      "rulesCap": "{{count}} / {{max}} rules",
+      "wordsCap": "{{count}} / {{max}} words",
+      "categoryAria": "Creator Memory Rule Category",
+      "categories": {
+        "provenPatternsOption": "Proven Pattern (What Works)",
+        "avoidListOption": "Avoid List (Flops & Dislikes)",
+        "activeContextOption": "Active Context (Gear, Pillars, Goal)"
+      },
+      "ruleInputPlaceholder": "Add a rule (e.g., 'Never use emojis in captions' or 'Open with a 2-second visual contrast cut')...",
+      "pinTooltip": "Pin rule so auto-pruning never removes it",
+      "pinned": "Pinned",
+      "pin": "Pin",
+      "addToBrainBtn": "Add to Creator Brain",
+      "feedback": {
+        "replaced": "{count, plural, one {Replaced # conflicting older rule in Creator Brain.} other {Replaced # conflicting older rules in Creator Brain.}}",
+        "added": "Rule added to Creator Brain.",
+        "removed": "Rule removed from Creator Brain.",
+        "updated": "Rule updated in Creator Brain."
+      },
+      "buckets": {
+        "provenPatterns": {
+          "title": "Proven Patterns",
+          "subtitle": "Winning hooks, pacing & formats",
+          "empty": "No rules in proven patterns yet."
+        },
+        "avoidList": {
+          "title": "Avoid List",
+          "subtitle": "Flop patterns & user dislikes",
+          "empty": "No rules in avoid list yet."
+        },
+        "activeContext": {
+          "title": "Active Context",
+          "subtitle": "Saved camera gear, pillars & goals",
+          "empty": "No rules in active context yet."
+        }
+      },
+      "cancelBtn": "Cancel",
+      "saveBtn": "Save",
+      "sources": {
+        "bright_data": "Bright Data Sync",
+        "settings": "Workspace Sync",
+        "flop_feedback": "Flop Rescue",
+        "explicit": "Explicit Rule"
+      },
+      "unpinRuleTooltip": "Unpin rule",
+      "pinRuleTooltip": "Pin rule",
+      "editRuleTooltip": "Edit rule",
+      "deleteRuleTooltip": "Delete rule"
+    }
+  },
+  "profileDna": {
+    "eyebrow": "CREATOR DNA · PERSONALIZATION ENGINE",
+    "defaultProfileName": "Creator Profile",
+    "defaultMainProfileName": "Main Profile",
+    "headerSubtitle": "Every block saved here adapts Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper, and Instagram DM Auto-Pilot.",
+    "dmInboxBtn": "DM Inbox",
+    "replayTourBtn": "Replay Tour",
+    "studioSettingsBtn": "Studio Settings",
+    "savingBtn": "Saving…",
+    "saveProfileBtn": "Save Profile",
+    "savedBadge": "Saved ✓",
+    "saveErrorFallback": "Saved locally, but cloud sync could not complete.",
+    "profilesLabel": "Profiles:",
+    "newProfileBtn": "New Profile",
+    "duplicateBtn": "Duplicate",
+    "renameBtn": "Rename",
+    "deleteBtn": "Delete",
+    "createModal": {
+      "dialogAria": "Create Creator Profile",
+      "eyebrow": "Creator DNA",
+      "title": "Create New Creator Profile",
+      "closeAria": "Close new profile modal",
+      "nameLabel": "Profile Name *",
+      "namePlaceholder": "e.g. Client Lab or Fitness",
+      "handleLabel": "Instagram Handle",
+      "handlePlaceholder": "@newhandle",
+      "nicheLabel": "Primary Niche",
+      "nichePlaceholder": "e.g. SaaS Product Growth",
+      "cancelBtn": "Cancel",
+      "createBtn": "Create Profile"
+    },
+    "renameForm": {
+      "placeholder": "Profile name",
+      "applyBtn": "Apply Name",
+      "cancelBtn": "Cancel"
+    },
+    "deleteConfirm": {
+      "promptBefore": "Delete profile ",
+      "promptAfter": "? Your scripts and boards stay untouched, and your remaining profile becomes active.",
+      "confirmBtn": "Confirm Delete",
+      "cancelBtn": "Cancel"
+    },
+    "subTabsAria": "Creator Personalization Blocks",
+    "subTabs": {
+      "identity-voice": "Identity & Voice",
+      "gear-format": "Gear & Format",
+      "visual-kit": "Visual Kit",
+      "channels-rhythm": "Channels & Rhythm",
+      "ai-workspace": "AI & Workspace"
+    },
+    "brandIdentity": {
+      "title": "Brand Identity & Language",
+      "subtitle": "Your brand voice, offer, Instagram handle, and Content Output Language.",
+      "brandNameLabel": "Brand / Profile Name",
+      "brandNamePlaceholder": "e.g. Your Brand or Channel Name",
+      "handleLabel": "Instagram Handle",
+      "handlePlaceholder": "e.g. @yourhandle",
+      "targetAudienceLabel": "Target Audience",
+      "targetAudiencePlaceholder": "e.g. People learning your topic or solving a shared problem",
+      "primaryNicheLabel": "Primary Niche",
+      "primaryNichePlaceholder": "e.g. Your Primary Topic or Niche",
+      "primaryNicheFallback": "Primary Niche",
+      "notCalibratedYet": "Not calibrated yet",
+      "personaTitle": "On-Camera Persona",
+      "optionalTag": "Optional",
+      "clearBtn": "Clear",
+      "personaHint": "Optional — guides VideoRadar toward relatable on-camera creators (~65% tuned, ~35% broad discovery). Change or clear anytime.",
+      "personas": {
+        "any": "Any",
+        "female": "Female",
+        "male": "Male",
+        "couple": "Couple / Duo",
+        "faceless": "Faceless / Brand"
+      },
+      "secondaryNichesTitle": "Secondary Niches (Up to 3)",
+      "nicheCounter": "1 Primary + {{count}}/{{max}} Secondary",
+      "removeSecondaryNicheAria": "Remove secondary niche {{niche}}",
+      "secondaryMaxPlaceholder": "Maximum 3 secondary niches reached for this profile",
+      "secondaryAddPlaceholder": "Add a secondary content pillar (e.g. Behind the Scenes, Myths & Fixes)...",
+      "addBtn": "Add",
+      "duplicateNicheNote": "That niche is already active on this profile.",
+      "multiProfileHelper": "Add up to 3 secondary niches for this profile. Need a separate channel or brand? Create another profile to get a fresh 1 primary + 3 secondary niches.",
+      "learningSplitTitle": "30-Video Learning Split",
+      "activePillarsCount": "{count, plural, one {# active pillar} other {# active pillars}}",
+      "weightedLabel": "Weighted (Primary-First)",
+      "balancedLabel": "Balanced (Equal Split)",
+      "videosSplit": "{{split}} videos",
+      "positioningLabel": "Positioning",
+      "positioningPlaceholder": "What makes your perspective unmistakable in 1–2 sentences?",
+      "visualVibeLabel": "Visual / Creative Vibe",
+      "visualVibePlaceholder": "e.g. Bright natural daylight, clean tabletop frames, warm tones",
+      "coreOffersLabel": "Core Offers / Products",
+      "coreOffersPlaceholder": "e.g. Newsletter, Digital Guide, Coaching, or Product",
+      "toneOfVoiceLabel": "Tone of Voice",
+      "toneOfVoicePlaceholder": "e.g. Direct, calm authority, zero-fluff, tactile specificity",
+      "helperNameLabel": "Personal AI Helper Name",
+      "helperNamePlaceholder": "e.g. Poppy, Max, Tom, AI Helper",
+      "contentOutputLanguageLabel": "Content Output Language",
+      "contentOutputLanguageHint": "AI scripts, hooks & captions only (separate from Interface Language)",
+      "customOutputLanguagePlaceholder": "Or type custom output language (e.g. Dutch, Russian)..."
+    },
+    "stageCoaching": {
+      "title": "Creator Stage & Coaching Style",
+      "subtitle": "Calibrates AI strategy depth, time-budget realism, and coaching verbosity from Novice lessons to Mastered shorthand.",
+      "savingBtn": "Saving...",
+      "saveChangesBtn": "Save Changes",
+      "archetypeLabel": "Creator Archetype",
+      "dailyTimeWindowLabel": "Daily Time Window",
+      "minutesShort": "{{mins}}m",
+      "weeklyShootStyleLabel": "Weekly Shoot Style",
+      "coachingVerbosityLabel": "Coaching Verbosity",
+      "masteryHeading": "6-Competency Mastery (Auto-Updated by Pre-Flight Audits)",
+      "avgScore": "Avg {{score}}/100"
+    },
+    "tabooWords": {
+      "title": "Taboo Words / Never-Say List",
+      "subtitle": "Stripped & banned across AI Scripts, Hook Bank, Repurpose & DM Auto-Pilot.",
+      "inputPlaceholder": "Add word or phrase to never say...",
+      "addBtn": "Add",
+      "emptyState": "No taboo words added yet — add clichés below or type your own.",
+      "removeAria": "Remove {{word}}",
+      "quickBansLabel": "Quick cliché bans"
+    },
+    "savedCtas": {
+      "title": "Saved CTAs Library",
+      "subtitle": "1-click insert into captions, Repurpose pinned comments, and carousel end cards.",
+      "labelPlaceholder": "Short label (e.g. LUT Guide DM)",
+      "typeAria": "Saved CTA type",
+      "types": {
+        "dm_keyword": "DM Keyword",
+        "link": "Link in Bio",
+        "newsletter": "Newsletter",
+        "follow": "Follow / Save",
+        "custom": "Custom CTA"
+      },
+      "textPlaceholder": "Exact CTA line (e.g. Comment \"LIGHT\" and I will DM you the setup map)",
+      "updateBtn": "Update",
+      "addCtaBtn": "Add CTA",
+      "emptyState": "No saved CTAs yet — add your DM trigger, newsletter link, or follow CTA above.",
+      "defaultBadge": "Default",
+      "setDefaultTooltip": "Set as default CTA",
+      "editTooltip": "Edit CTA",
+      "deleteTooltip": "Delete CTA"
+    },
+    "radarCalibration": {
+      "eyebrow": "ACTIVE NICHE & VIDEORADAR CALIBRATION",
+      "refreshInterestsBtn": "Refresh Feed Interests",
+      "autoDetectBrandBtn": "Auto-Detect Brand",
+      "recalibrateBtn": "Recalibrate",
+      "reanalyzeSuccess": "Updated niche \"{{niche}}\" ({{interests}} interests, {{count}} seeded Reels).",
+      "reanalyzeFailed": "Re-analysis failed."
+    },
+    "learnedPreferences": {
+      "title": "Learned Dislikes & Preferences",
+      "subtitle": "Confirmed in Ask AI or Strategy Board — avoided automatically across your studio unless you override it.",
+      "countsSummary": "{dislikes, plural, one {# dislike} other {# dislikes}} · {{taboo}} taboo",
+      "dislikedFormatsTitle": "Disliked Formats",
+      "dislikedStylesTitle": "Disliked Visual Styles",
+      "dislikedArchetypesTitle": "Disliked Archetypes",
+      "noneLearnedYet": "None learned yet",
+      "removeFormatAria": "Remove disliked format {{label}}",
+      "removeStyleAria": "Remove disliked style {{label}}",
+      "removeArchetypeAria": "Remove disliked archetype {{label}}",
+      "footerNote": "Chat-confirmed Taboo Words appear in the Never-Say List above; recurring creative rules appear in Voice DNA & Creator Memory below."
+    },
+    "voiceDnaSectionTitle": "Voice DNA & Creator Memory",
+    "gearFormat": {
+      "title": "Gear, Speaking Pace & Format Defaults",
+      "subtitle": "Powers Script Studio shot cues, live read-time WPM pacing, Edit Prompt NLE templates, and Sounds format preferences.",
+      "cameraBodyLabel": "Camera Body",
+      "cameraBodyPlaceholder": "e.g. Phone, webcam, or camera",
+      "primaryLensLabel": "Primary Lens",
+      "primaryLensPlaceholder": "e.g. Built-in lens or focal length",
+      "microphoneLabel": "Microphone",
+      "microphonePlaceholder": "e.g. Built-in mic, USB mic, or clip-on mic",
+      "lightingStyleLabel": "Lighting Style",
+      "lightingPresets": {
+        "Dark Directional Key + Negative Fill": "Dark Directional Key + Negative Fill",
+        "Natural Window Light": "Natural Window Light",
+        "Clean Studio Softbox": "Clean Studio Softbox",
+        "Warm Night Streetlight": "Warm Night Streetlight",
+        "Minimal Phone-Only": "Minimal Phone-Only"
+      },
+      "customLightingPlaceholder": "Or describe your custom lighting setup...",
+      "editingSoftwareLabel": "Editing Software (NLE)",
+      "otherMobileApp": "Other / Mobile App",
+      "audioDownloadLabel": "Preferred Audio Download",
+      "audioStandard": ".M4A (Standard)",
+      "audioUncompressed": ".WAV (Uncompressed)",
+      "speakingPaceLabel": "Speaking Pace (Read-Time)",
+      "paceCalm": "Calm 125",
+      "paceNormal": "Normal 150",
+      "paceFast": "Fast 175",
+      "primaryFormatLabel": "Primary Video Format (New Scripts & Hook Adapt)",
+      "formats": {
+        "talking_head": {
+          "label": "Talking Head",
+          "hint": "Direct-to-camera delivery + visual cutaways"
+        },
+        "cinematic_visual": {
+          "label": "Cinematic Visual",
+          "hint": "Moody shot-first storytelling & B-roll"
+        },
+        "vo_broll": {
+          "label": "Voiceover + B-Roll",
+          "hint": "Narrated clips & action sequences"
+        },
+        "text_broll": {
+          "label": "Text + B-Roll",
+          "hint": "Silent/music-led visual overlays"
+        }
+      },
+      "defaultRuntimeLabel": "Default Script Target Length",
+      "secondsShort": "{{sec}}s",
+      "runtimeNote": "Applies automatically to new scripts, Hook Bank adaptations, and AI drafts without altering existing saved scripts."
+    },
+    "visualKit": {
+      "title": "Carousel & Storyboard Visual Kit",
+      "subtitle": "Automatically seeds new decks in Carousels without modifying existing saved decks.",
+      "primaryAccentLabel": "Primary Accent Hex",
+      "secondaryAccentLabel": "Secondary Accent Hex",
+      "typographyLabel": "Carousel Typography Pairing",
+      "fontGroups": {
+        "editorial": "EDITORIAL",
+        "bold": "BOLD",
+        "modern": "MODERN",
+        "warm": "WARM"
+      },
+      "aspectRatioLabel": "Aspect Ratio",
+      "defaultSlidesLabel": "Default Slides",
+      "scrimDarknessLabel": "Scrim Darkness",
+      "scrimLevels": {
+        "subtle": "Subtle",
+        "balanced": "Balanced",
+        "deep": "Deep"
+      },
+      "watermarkHandleLabel": "Watermark Handle",
+      "showWatermarkBtn": "Show Watermark on New Decks"
+    },
+    "channelsRhythm": {
+      "title": "Publishing Channels & Weekly Rhythm",
+      "subtitle": "Shapes Repurpose platform pills, IG caption list defaults, schedule times, and your Personal AI Helper weekly progress.",
+      "activeChannelsLabel": "Active Publishing Channels (Min 1)",
+      "platformGuardNote": "Keep at least 1 active platform selected.",
+      "igCaptionFormatLabel": "Default IG Caption Format",
+      "igFormats": {
+        "emoji": "Emoji Beats",
+        "steps": "Numbered Steps",
+        "minimal": "Clean Minimal"
+      },
+      "hashtagStrategyLabel": "Hashtag Strategy",
+      "hashtagStrategies": {
+        "none": "No Hashtags",
+        "niche_3_5": "3–5 Niche",
+        "full": "Full Pack"
+      },
+      "weeklyGoalLabel": "Weekly Posting Goal",
+      "postsPerWeek": "{count, plural, one {# post / wk} other {# posts / wk}}",
+      "defaultPostingTimeLabel": "Default Posting Time",
+      "preferredFilmingDaysLabel": "Preferred Filming Days",
+      "weekdays": {
+        "Mon": "Mon",
+        "Tue": "Tue",
+        "Wed": "Wed",
+        "Thu": "Thu",
+        "Fri": "Fri",
+        "Sat": "Sat",
+        "Sun": "Sun"
+      },
+      "funnelMixLabel": "Content Funnel Mix (%)",
+      "funnelTotal": "Total: {{total}}%",
+      "funnelAttract": "Attract (Reach)",
+      "funnelNurture": "Nurture (Depth)",
+      "funnelPositioning": "Positioning (Offer)"
+    },
+    "aiWorkspace": {
+      "title": "AI Behavior, Workspace Mode & Automations",
+      "subtitle": "Switch between the focused Discover-to-Shoot core loop and all Advanced Studios, and tune AI coaching defaults.",
+      "advancedStudiosTitle": "Advanced Studios",
+      "advancedStudiosOnDesc": "All 21 studios are visible in navigation and AI Agent tools (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosOffDesc": "Core Loop active — navigation and AI Agent stay focused on Discover, Vault, Script Studio, On-Set Filming, and Pipeline. Toggle ON anytime without losing data.",
+      "fullSuite": "Full Suite",
+      "coreLoop": "Core Loop",
+      "dmAutopilotLabel": "Default DM Auto-Pilot Output (When Sender Sends Plain Reel)",
+      "dmAutopilotModes": {
+        "default": "Full Concept + Script",
+        "hook": "3 Viral Hooks",
+        "lighting": "Lighting & Gear Plan",
+        "board": "AI Agent Board Card"
+      },
+      "dmPreferredFormatsLabel": "DM Concept Preferred Formats",
+      "coachingStyleLabel": "AI Coaching Style",
+      "coachingStyles": {
+        "direct_director": "Direct Director",
+        "calm_strategist": "Calm Strategist",
+        "fast_executor": "Fast Executor"
+      },
+      "defaultStartPageLabel": "Desktop Default Start Page (When Opening App Root)",
+      "defaultStartPageAria": "Desktop Default Start Page",
+      "startPages": {
+        "discover": "01 Discover · VideoRadar",
+        "pulse": "My Channel Pulse",
+        "studio": "03 Studio · AI Agent",
+        "script-studio": "03 Studio · Script Studio",
+        "brainstorm": "Brainstorm Lab",
+        "pipeline": "04 Pipeline"
+      },
+      "viralPatternModeLabel": "Viral Pattern Mode (30-Video Playbook & Style Lock)",
+      "viralPatternModeAria": "Viral Pattern Mode",
+      "viralPatternModes": {
+        "respect_debate": {
+          "label": "Respect & Debate (Default)",
+          "description": "Honors your blueprint, tone, gear, and language first—then adds a brief Creative Director check from your 30-video playbook."
+        },
+        "strict_lock": {
+          "label": "Strict Lock",
+          "description": "Follows your active script structure and Reference Blueprint verbatim with zero structural pushback unless asked."
+        },
+        "full_viral_remix": {
+          "label": "Full Viral Remix",
+          "description": "Lets the AI freely restructure hooks and pacing around the top-performing pattern from your personal winners and 30-video playbook."
+        }
+      },
+      "playbook": {
+        "title": "Learned Niche Playbook",
+        "readOnlyBadge": "Read-Only",
+        "personalWinnersActive": "{count, plural, one {# personal winner active} other {# personal winners active}}",
+        "activeNicheFallback": "Active Niche",
+        "analyzedVideosSummary": "{count, plural, one {# analyzed video} other {# analyzed videos}}",
+        "personalWinnersSummary": "{count, plural, one {# personal winner} other {# personal winners}}",
+        "updatedDate": "Updated {{date}}",
+        "inspectPatternsBtn": "Inspect Patterns",
+        "collapseBtn": "Collapse",
+        "refreshAria": "Refresh learned niche playbook",
+        "learningInProgress": "Learning your niche patterns in the background ({{completed}} / {{target}} videos{{nicheSuffix}}).",
+        "emptyNote": "No 30-video niche playbook built for this profile yet. Once an analysis job finishes, winning formats, hooks, and pacing rules appear here automatically.",
+        "checkingNote": "Checking learned playbook for active profile...",
+        "videosShortCount": "{{count}}v",
+        "tabs": {
+          "formats": "Top Formats",
+          "hooks": "Winning Hooks",
+          "retention": "Retention Rules",
+          "cta": "CTA Playbook",
+          "anti": "Anti-Patterns"
+        },
+        "noFormats": "No format breakdown stored yet.",
+        "bestWhen": "Best when: {{text}}",
+        "noHooks": "No hook patterns stored yet.",
+        "onScreenPrefix": "On-screen: {{text}}",
+        "visualPrefix": "Visual: {{text}}",
+        "pacePrefix": "Pace: {{text}}",
+        "rhythmPrefix": "Rhythm: {{text}}",
+        "noCta": "No CTA patterns stored yet.",
+        "noAnti": "No anti-patterns stored yet."
+      },
+      "autoReferencePulseBtn": "Auto-reference My Channel Pulse winners in AI briefs & drafts",
+      "interfaceLanguageTitle": "Interface Language",
+      "interfaceLanguageHint": "(menus, coaching & AI explanations)",
+      "interfaceLanguageAria": "Interface Language"
+    },
+    "account": {
+      "eyebrow": "Account & Sync Session",
+      "signedInCreatorFallback": "Signed-in Creator",
+      "cloudSyncEnabledFallback": "Cloud sync enabled",
+      "guestSandboxNote": "Temporary Guest Sandbox active. Sign in with Google to save permanently across devices.",
+      "notSignedInNote": "Not signed in to cloud sync.",
+      "systemStatusAdminBtn": "System Status (Admin)",
+      "signOutBtn": "Sign Out",
+      "signingInBtn": "Signing in...",
+      "signInGoogleBtn": "Sign In with Google",
+      "exitGuestBtn": "Exit Guest Session"
+    }
+  },
+  "studioSettings": {
+    "dialogAria": "Studio Settings",
+    "closeAria": "Close studio settings",
+    "tabsAria": "Settings sections",
+    "tabs": {
+      "general": "General",
+      "voiceDna": "Voice DNA",
+      "voiceDnaOff": "OFF",
+      "aiEngine": "AI Engine & Quota",
+      "personalApiKey": "Personal API Key",
+      "sharedQuota": "Shared Quota",
+      "integrations": "Integrations",
+      "igDmBot": "IG DM Bot"
+    },
+    "byok": {
+      "title": "Bring Your Own Gemini API Key (Optional)",
+      "desc": "Using our shared free quota? Paste your own free Google AI Studio API key for dedicated personal limits.",
+      "getFreeKey": "Get Free Key",
+      "inputLabel": "Google AI Studio API Key",
+      "verifyError": "Could not verify that API key. Please check it and try again.",
+      "savedSuccess": "Personal Gemini API key verified and saved locally in this browser.",
+      "networkError": "Network error testing API key.",
+      "testingKeyBtn": "Testing Key...",
+      "testSaveKeyBtn": "Test & Save Key",
+      "removedSuccess": "Removed personal key. Now using YouTuMax Shared Quota.",
+      "removeUseDefaultBtn": "Remove / Use Default"
+    },
+    "diagnostics": {
+      "title": "Advanced / Usage Diagnostics",
+      "hide": "Hide",
+      "show": "Show",
+      "activeQuotaSource": "Active Quota Source",
+      "byokRouteDesc": "Requests route through your personal Google AI Studio API key with automatic 3-tier fallback protection.",
+      "sharedRouteDesc": "Requests route through the shared 3-tier AI Router with persistent caching and automatic 429 fallback.",
+      "deepReasoningTitle": "Deep Reasoning",
+      "deepReasoningDesc": "Escalates heavy multimodal & strategy tasks from fast low-thinking mode to medium/high thinking depth. Default OFF to preserve quota and speed.",
+      "deepReasoningSrToggle": "Toggle Deep Reasoning",
+      "sessionUsageTitle": "Session Usage & Prefix Cache Diagnostics",
+      "sessionUsageDesc": "Live read-only token, prompt-cache hit, and DB-cache counters for your active key scope.",
+      "refreshBtn": "Refresh",
+      "cachedPrefixTokens": "Cached Prefix Tokens",
+      "inputTokens": "Input Tokens",
+      "outputTokens": "Output Tokens",
+      "thinkingTokens": "Thinking Tokens",
+      "dbCacheHits": "DB Cache Hits",
+      "modelCalls": "Model Calls",
+      "lastRouted": "Last routed: {{model}}{{tier}}",
+      "activeServerProvider": "Active Server Provider",
+      "byokOverrideAiStudio": "Google AI Studio (BYOK Override)",
+      "activeProfile": "Active Profile",
+      "byokOverrideLean": "AI Studio Lean (BYOK Override)",
+      "lastModelUsed": "Last Model Used",
+      "noneYet": "None yet",
+      "lastUpstreamError": "Last Upstream Error",
+      "none": "None",
+      "structuredRepairsLabel": "Structured Self-Repairs / Fallbacks",
+      "structuredRepairsValue": "{{repairs}} repairs · {{fallbacks}} fallbacks",
+      "lastStructuredFailure": "Last Structured Failure"
+    },
+    "adminProvider": {
+      "developerModeTitle": "Developer Mode",
+      "developerModeDesc": "Admin-only switch for server AI infrastructure between Google AI Studio and Vertex AI.",
+      "developerModeSrToggle": "Toggle Developer Mode",
+      "providerSwitchTitle": "AI Provider Switch (AI Studio ↔ Vertex AI)",
+      "providerSwitchDesc": "Personal BYOK keys always route through Google AI Studio.",
+      "configured": "Configured",
+      "missingEnvVar": "Missing env var: {{name}}",
+      "aiStudioSubtitle": "Monthly Credits / API Key",
+      "vertexSubtitle": "Google Cloud Billing ({{location}})",
+      "vertexMissingEnvError": "Cannot switch to Vertex AI until required environment variables are configured: {{vars}}.",
+      "switchProviderError": "Could not switch server AI provider.",
+      "switchedToVertex": "Active server provider switched to Vertex AI ({{location}}).",
+      "switchedToAiStudio": "Active server provider switched to Google AI Studio.",
+      "updateProviderError": "Failed to update AI provider.",
+      "updatePowerError": "Could not update Vertex Max Power setting.",
+      "updatePowerFailed": "Failed to update Vertex Max Power setting.",
+      "connectivityFailed": "Provider connectivity check failed.",
+      "vertexNoticeTitle": "Vertex AI configuration notice:",
+      "vertexChecklistTitle": "Vertex AI environment checklist required before switching:",
+      "vertexPowerTitle": "Vertex Max Power (Hydrogen Everywhere)",
+      "vertexPowerDesc": "Routes heavy & creative tasks to Gemini 4 Hydrogen (HIGH/MEDIUM) and utility tasks to Gemini 3.8 Flash.",
+      "vertexPowerSrToggle": "Toggle Vertex Max Power (Hydrogen Everywhere)",
+      "healthCheckHydrogen": "Runs a lightweight Hydrogen health check through Vertex Max Power.",
+      "healthCheckTier3": "Runs a 1-token Tier 3 health check through the active server provider.",
+      "testingBtn": "Testing...",
+      "testActiveProviderBtn": "Test Active Provider",
+      "activeProviderLabel": "Active Provider: {{label}}",
+      "statusConnected": "Connected",
+      "statusError": "Error",
+      "modelResponded": "Model responded: {{model}}",
+      "vertex403Hint": "Verify GOOGLE_CLOUD_PROJECT is the lowercase GCP Project ID (not display name), Vertex AI API is enabled, billing is linked, and the service account / Cloud Run ADC has roles/aiplatform.user.",
+      "aiStudioSpendCapHint": "Google AI Studio monthly project spending cap reached (ai.studio/spend). Raise the cap, switch to Vertex AI, or add a personal BYOK key."
+    },
+    "language": {
+      "title": "Interface Language",
+      "groupAria": "Interface language",
+      "description": "Controls menus, coaching, and AI explanations across YouTuMax. Content Output Language for scripts & captions is configured separately in Creator DNA."
+    },
+    "calibration": {
+      "notStartedDesc": "Calibrate your niche, growth goals, and voice DNA so every AI endpoint adapts to your channel.",
+      "completeCalibrationBtn": "Complete Calibration",
+      "analyzingBtn": "Analyzing…",
+      "reanalyzeBtn": "Re-analyze Profile & Interests",
+      "matchedLibraryNote": "matched {{count}} library videos",
+      "seedingNote": "warming up initial VideoRadar batch in background",
+      "syncedNote": "VideoRadar library synced",
+      "reanalyzeSuccess": "Updated \"{{niche}}\" ({{tags}} interest tags) — {{status}}.",
+      "reanalyzeError": "Could not re-analyze profile and interests.",
+      "videoRadarTagsLabel": "VideoRadar Tags:"
+    },
+    "videoGoal": {
+      "syncBtn": "Sync ({{count}})",
+      "decreaseDoneAria": "Decrease videos done",
+      "increaseDoneAria": "Increase videos done",
+      "targetLabel": "Video Goal (Target)"
+    },
+    "seriesMode": {
+      "title": "Series Mode (Day X of Y)",
+      "onDesc": "ON: Scripts, hooks, captions, and headers include episodic \"Day X of Y\" numbering.",
+      "offDesc": "OFF: Standalone videos with no \"Day X of Y\" labels or AI prompts.",
+      "srToggle": "Toggle Series Mode (Day X of Y)",
+      "defaultLengthLabel": "Default Series Length (Days)"
+    },
+    "cameraGear": {
+      "title": "Camera Gear & Lighting Kit (Optional)",
+      "desc": "Used by Video Blueprint Remix & Filming Mode to tailor camera movement and lighting instructions to your actual gear.",
+      "placeholder": "e.g., Phone on tripod, window light, clip-on mic"
+    },
+    "gravityMaster": {
+      "title": "DaVinci Resolve · Gravity Master Prompt Template",
+      "resetBtn": "Reset to Default",
+      "desc": "Permanent editing rules merged automatically above your Session Inputs and Reference Script in the Scripts tab."
+    },
+    "advancedMode": {
+      "title": "Advanced / Developer Mode",
+      "onDesc": "ON: Exposes manual AI reasoning depth controls and optional model/system telemetry across the workspace.",
+      "offDesc": "OFF: Keeps the creator workspace clean by hiding manual reasoning selectors and technical diagnostics.",
+      "srToggle": "Toggle Advanced / Developer Mode",
+      "reasoningTitle": "AI Reasoning Depth",
+      "reasoningDesc": "Choose LOW for instant UI actions, MEDIUM for scripts & strategy, or HIGH for deep multi-step audits.",
+      "reasoningGroupAria": "Select AI reasoning depth",
+      "levels": {
+        "LOW": {
+          "label": "LOW",
+          "note": "Fastest"
+        },
+        "MEDIUM": {
+          "label": "MEDIUM",
+          "note": "Balanced depth"
+        },
+        "HIGH": {
+          "label": "HIGH",
+          "note": "Deep reasoning"
+        }
+      }
+    },
+    "sync": {
+      "title": "Auto Doc & Image Sync",
+      "autoDocsTitle": "Auto Google Docs Sync",
+      "docsLinkedSummary": "({{linked}} linked{{pendingSuffix}})",
+      "docsPendingSuffix": " · {{pending}} pending",
+      "docsOnAuthorized": "ON: Automatically updates dedicated Google Docs created from your scripts.",
+      "docsOnUnauthorized": "ON: Authorize Google Docs in Vault → Docs to push automatic edits.",
+      "docsOff": "OFF: Prompts before updating any linked Google Doc. Appended series docs stay manual.",
+      "docsSrToggle": "Toggle Auto Google Docs Sync",
+      "syncingDocsBtn": "Syncing Docs...",
+      "syncPendingDocsBtn": "Sync Pending Docs ({{count}})",
+      "autoImageTitle": "Auto Carousel Image Sync",
+      "imageCloudSummary": "({{synced}}/{{total}} cloud)",
+      "imageOnSignedIn": "ON: Carousel photos auto-sync securely across your phone, tablet, and desktop.",
+      "imageOnSignedOut": "ON: Photos save locally now and sync to cloud automatically once signed in.",
+      "imageOff": "OFF: Carousel photos stay stored in this browser only.",
+      "imageSrToggle": "Toggle Auto Carousel Image Sync",
+      "syncingPhotosBtn": "Syncing Photos...",
+      "syncPhotosNowBtn": "Sync Carousel Photos Now"
+    },
+    "backup": {
+      "title": "Cloud Sync & Local Backup Safety",
+      "localItemsCount": "{count, plural, one {# local item} other {# local items}}",
+      "queuedSuffix": " · {{count}} queued",
+      "pausedDesc": "Cloud sync is temporarily paused. Every edit continues saving automatically in this browser and stays queued so nothing is overwritten.",
+      "activeDesc": "Real-time Cloud Sync is active across your signed-in devices, including uploaded carousel photos, while changes also mirror locally in your browser.",
+      "localOnlyDesc": "You are working in local browser storage. Sign in to enable live Cloud Sync for scripts, boards, notes, settings, and photos across all devices, or download a full backup file anytime.",
+      "downloadSuccess": "Downloaded full backup ({{file}}).",
+      "downloadError": "Could not create backup file.",
+      "downloadBtn": "Download Full Backup (.json)",
+      "restoreSuccess": "{count, plural, one {Restored # workspace item from backup and queued it for cloud sync.} other {Restored # workspace items from backup and queued them for cloud sync.}}",
+      "restoreError": "Could not restore backup file.",
+      "restoringBtn": "Restoring...",
+      "restoreBtn": "Restore Backup (.json)",
+      "syncNowBtn": "Sync Now",
+      "upgradePrompt": "Need higher daily database reads immediately?",
+      "upgradeLink": "Upgrade Cloud Sync Plan"
+    },
+    "doneBtn": "Done",
+    "byokPlaceholder": "AIzaSy...",
+    "providerLabels": {
+      "aiStudio": "Google AI Studio",
+      "vertexAi": "Vertex AI",
+      "vertexNote": "[NOTE] {{warning}} Using credentials.project_id instead.",
+      "vertexLocationOk": "[OK] GOOGLE_CLOUD_LOCATION={{location}}"
+    }
+  }
+}

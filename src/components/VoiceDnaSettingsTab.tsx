@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { ObsidianSelect } from './ObsidianSelect';
 import {
   MAX_CREATOR_MEMORY_RULES,
@@ -115,6 +116,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
   creatorMemory = null,
   onUpdateCreatorMemory,
 }) => {
+  useRequireNamespace('settings');
+  const { t } = useLanguage();
   // Show recorder flow when no profile exists OR user clicked "Re-record Test"
   const [isRecordingFlowOpen, setIsRecordingFlowOpen] = useState<boolean>(() => !voiceDna);
   const [step1PromptIdx, setStep1PromptIdx] = useState<number>(0);
@@ -188,13 +191,9 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
     setMemoryTextInput('');
     setMemoryPinInput(false);
     if (replacedCount > 0) {
-      setMemoryFeedback(
-        `Replaced ${replacedCount} conflicting older rule${
-          replacedCount > 1 ? 's' : ''
-        } in Creator Brain.`
-      );
+      setMemoryFeedback(t('settings:voiceDna.memory.feedback.replaced', { count: replacedCount }));
     } else {
-      setMemoryFeedback('Rule added to Creator Brain.');
+      setMemoryFeedback(t('settings:voiceDna.memory.feedback.added'));
     }
 
     setIsMergingMemory(true);
@@ -254,7 +253,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
       updatedAtIso: new Date().toISOString(),
     });
     onUpdateCreatorMemory?.(nextStore);
-    setMemoryFeedback('Rule removed from Creator Brain.');
+    setMemoryFeedback(t('settings:voiceDna.memory.feedback.removed'));
     void aiFetch('/api/creator-memory', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -286,7 +285,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
     onUpdateCreatorMemory?.(merged);
     setEditingRuleId(null);
     setEditingRuleText('');
-    setMemoryFeedback('Rule updated in Creator Brain.');
+    setMemoryFeedback(t('settings:voiceDna.memory.feedback.updated'));
     void aiFetch('/api/creator-memory', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -342,7 +341,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
     };
   }, []);
 
-  const currentStep1Prompt = VOICE_DNA_STEP1_PROMPTS[step1PromptIdx % VOICE_DNA_STEP1_PROMPTS.length];
+  const normalizedStep1Idx = step1PromptIdx % VOICE_DNA_STEP1_PROMPTS.length;
+  const currentStep1Prompt = t(`settings:voiceDna.step1Prompts.${normalizedStep1Idx}`);
 
   const handleShufflePrompt = () => {
     setStep1PromptIdx((prev) => (prev + 1) % VOICE_DNA_STEP1_PROMPTS.length);
@@ -350,12 +350,16 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
 
   const getSlotMeta = (slot: ClipSlotId): { stepLabel: string; promptText: string } => {
     if (slot === 'step1') {
-      return { stepLabel: 'Step 1 — Everyday Voice Note', promptText: currentStep1Prompt };
+      return { stepLabel: t('settings:voiceDna.step1Label'), promptText: currentStep1Prompt };
     }
     const found = VOICE_DNA_BONUS_PROMPTS.find((p) => p.id === slot);
     return {
-      stepLabel: found ? `${found.label} (${found.toneTag})` : 'Bonus Sample',
-      promptText: found?.prompt || 'Casual spoken sample',
+      stepLabel: found
+        ? `${t(`settings:voiceDna.bonusPrompts.${found.id}.label`)} (${t(`settings:voiceDna.bonusPrompts.${found.id}.toneTag`)})`
+        : t('settings:voiceDna.bonusSampleFallback'),
+      promptText: found
+        ? t(`settings:voiceDna.bonusPrompts.${found.id}.prompt`)
+        : t('settings:voiceDna.casualSampleFallback'),
     };
   };
 
@@ -364,9 +368,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
     setAnalyzeError(null);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setRecorderError(
-        'Microphone recording is not supported in this browser. Use the voice memo upload or paste spoken text option below.'
-      );
+      setRecorderError(t('settings:voiceDna.errors.micUnsupported'));
       setShowFallbackPanel(true);
       return;
     }
@@ -455,8 +457,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
       setActiveSlot(null);
       const msg =
         err instanceof Error && /denied|permission/i.test(err.message)
-          ? 'Microphone access was blocked. Allow microphone permission or use the upload / paste spoken text fallback below.'
-          : 'Could not access microphone. You can upload a short voice memo or paste natural spoken text below.';
+          ? t('settings:voiceDna.errors.micBlocked')
+          : t('settings:voiceDna.errors.micUnavailable');
       setRecorderError(msg);
       setShowFallbackPanel(true);
     }
@@ -485,7 +487,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
     e.target.value = '';
     if (!file) return;
     if (file.size > 16 * 1024 * 1024) {
-      setRecorderError('Please upload a short voice memo under 16 MB (30–90 seconds is ideal).');
+      setRecorderError(t('settings:voiceDna.errors.fileTooLarge'));
       return;
     }
     setRecorderError(null);
@@ -501,7 +503,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           mimeType: file.type || 'audio/mp4',
           durationSec: 45,
           promptText: meta.promptText,
-          stepLabel: `Uploaded Voice Memo (${file.name})`,
+          stepLabel: t('settings:voiceDna.uploadedMemoStepLabel', { fileName: file.name }),
           fileName: file.name,
         },
       };
@@ -546,7 +548,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
         error?: string;
       };
       if (!res.ok || !data.voiceDna) {
-        throw new Error(data.error || 'Could not analyze Voice DNA right now.');
+        throw new Error(data.error || t('settings:voiceDna.errors.analyzeFallbackError'));
       }
 
       onUpdateVoiceDna(data.voiceDna);
@@ -554,11 +556,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
       setPreviewResult(null);
       setAnalyzeNotice(
         data.fallbackUsed
-          ? 'Voice DNA extracted from your spoken text sample and activated globally.'
-          : 'Voice DNA extracted directly from your voice sample and activated globally.'
+          ? t('settings:voiceDna.notices.extractedFromText')
+          : t('settings:voiceDna.notices.extractedFromVoice')
       );
     } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : 'Voice DNA analysis failed.');
+      setAnalyzeError(err instanceof Error ? err.message : t('settings:voiceDna.errors.analyzeFailed'));
     } finally {
       setIsAnalyzing(false);
     }
@@ -627,11 +629,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
       });
       const data = (await res.json()) as { preview?: VoiceDnaPreviewResult; error?: string };
       if (!res.ok || !data.preview) {
-        throw new Error(data.error || 'Could not generate a Voice Mirror preview.');
+        throw new Error(data.error || t('settings:voiceDna.errors.previewFallbackError'));
       }
       setPreviewResult(data.preview);
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : 'Preview generation failed.');
+      setPreviewError(err instanceof Error ? err.message : t('settings:voiceDna.errors.previewFailed'));
     } finally {
       setIsTestingVoice(false);
     }
@@ -646,25 +648,25 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             <div className="flex items-center gap-2">
               <Volume2 className="w-4 h-4 text-[#22c55e]" aria-hidden="true" />
               <span className="text-sm font-semibold text-[#f7f8f8]">
-                Voice DNA {voiceDna.enabled ? 'Active Globally' : 'Paused'}
+                {voiceDna.enabled ? t('settings:voiceDna.statusActive') : t('settings:voiceDna.statusPaused')}
               </span>
               <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0]">
-                {voiceDna.measuredWpm} WPM
+                {t('settings:voiceDna.wpmBadge', { wpm: voiceDna.measuredWpm })}
               </span>
             </div>
             <p className="text-xs text-[#8a8f98]">
-              Applied automatically to YouTuMax AI Agent, Instagram Stories, Scripts, Hooks, Brainstorms, and Carousels.
+              {t('settings:voiceDna.statusDesc')}
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             <label className="inline-flex items-center gap-2 text-xs text-[#d0d6e0] cursor-pointer select-none">
-              <span>Apply Voice DNA globally</span>
+              <span>{t('settings:voiceDna.applyGloballyLabel')}</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={voiceDna.enabled}
-                aria-label="Apply Voice DNA globally"
+                aria-label={t('settings:voiceDna.applyGloballyLabel')}
                 data-testid="voice-dna-global-toggle"
                 onClick={() => updateProfileField({ enabled: !voiceDna.enabled })}
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
@@ -685,7 +687,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              {isRecordingFlowOpen ? 'Back to Profile' : 'Re-record Test'}
+              {isRecordingFlowOpen ? t('settings:voiceDna.backToProfile') : t('settings:voiceDna.rerecordTest')}
             </button>
           </div>
         </div>
@@ -710,10 +712,10 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           <div className="bg-[#121A20] border border-[#38bdf8]/40 rounded-lg p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#38bdf8]">
               <Mic className="w-4 h-4" aria-hidden="true" />
-              <span>Speaking Test — Voice &amp; Delivery</span>
+              <span>{t('settings:voiceDna.recorderTitle')}</span>
             </div>
             <p className="text-xs text-[#E2EBEF] leading-relaxed font-medium">
-              Topic does not matter. Talk like you&apos;re sending a voice note to a friend. We ignore what you did—we only study how you talk.
+              {t('settings:voiceDna.recorderGuidance')}
             </p>
           </div>
 
@@ -730,11 +732,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/35">
-                    Step 1 · Required · 30–60s
+                    {t('settings:voiceDna.step1Badge')}
                   </span>
                   {clips.step1 && (
                     <span className="text-[11px] font-mono text-[#34D399]">
-                      Recorded · {formatTimer(clips.step1.durationSec)}
+                      {t('settings:voiceDna.recordedDuration', { duration: formatTimer(clips.step1.durationSec) })}
                     </span>
                   )}
                 </div>
@@ -742,7 +744,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   data-testid="voice-dna-step1-prompt"
                   className="text-base font-semibold text-[#F1F5F6] mt-2"
                 >
-                  &ldquo;{currentStep1Prompt}&rdquo;
+                  “{currentStep1Prompt}”
                 </p>
               </div>
               <button
@@ -753,7 +755,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer disabled:opacity-50 shrink-0"
               >
                 <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
-                Shuffle prompt
+                {t('settings:voiceDna.shufflePrompt')}
               </button>
             </div>
 
@@ -768,7 +770,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   <span className="text-xs font-mono tabular-nums text-[#F1F5F6]">
                     {formatTimer(elapsedSec)}
                   </span>
-                  <span className="text-[11px] text-[#8CA0AB]">Aim for 30–60s</span>
+                  <span className="text-[11px] text-[#8CA0AB]">{t('settings:voiceDna.aimDuration')}</span>
                 </div>
                 <div className="flex items-center gap-1 h-7 flex-1 justify-end" aria-hidden="true">
                   {waveformBars.map((level, idx) => (
@@ -792,7 +794,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#EF4444] rounded-md cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                  Stop Recording
+                  {t('settings:voiceDna.stopRecording')}
                 </button>
               ) : (
                 <button
@@ -803,7 +805,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   <Mic className="w-3.5 h-3.5" aria-hidden="true" />
-                  {clips.step1 ? 'Re-record Step 1' : 'Start Speaking Test'}
+                  {clips.step1 ? t('settings:voiceDna.rerecordStep1') : t('settings:voiceDna.startSpeakingTest')}
                 </button>
               )}
 
@@ -812,7 +814,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   <audio controls preload="metadata" src={clips.step1.url} className="h-8 max-w-[220px]" />
                   <button
                     type="button"
-                    aria-label="Remove Step 1 recording"
+                    aria-label={t('settings:voiceDna.removeStep1Aria')}
                     onClick={() => handleClearClip('step1')}
                     className="p-1.5 text-[#8CA0AB] hover:text-[#FCA5A5] rounded-md cursor-pointer"
                   >
@@ -834,10 +836,10 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             >
               <div>
                 <span className="text-xs font-semibold text-[#E2EBEF]">
-                  Optional Bonus Prompts (Higher Accuracy — Skippable)
+                  {t('settings:voiceDna.bonusToggleTitle')}
                 </span>
                 <p className="text-[11px] text-[#7D939E] mt-0.5">
-                  Add ~30s opinion/hook tone or teaching tone clips so YouTuMax nails your hook delivery too.
+                  {t('settings:voiceDna.bonusToggleSubtitle')}
                 </p>
               </div>
               {showBonusPrompts ? (
@@ -852,6 +854,9 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 {VOICE_DNA_BONUS_PROMPTS.map((bonus) => {
                   const slotClip = clips[bonus.id];
                   const isRec = activeSlot === bonus.id;
+                  const bonusLabel = t(`settings:voiceDna.bonusPrompts.${bonus.id}.label`);
+                  const bonusToneTag = t(`settings:voiceDna.bonusPrompts.${bonus.id}.toneTag`);
+                  const bonusPrompt = t(`settings:voiceDna.bonusPrompts.${bonus.id}.prompt`);
                   return (
                     <div
                       key={bonus.id}
@@ -859,15 +864,15 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-                          {bonus.label} · {bonus.toneTag} ({bonus.targetSeconds})
+                          {bonusLabel} · {bonusToneTag} ({bonus.targetSeconds})
                         </span>
                         {slotClip && (
                           <span className="text-[11px] font-mono text-[#34D399]">
-                            Recorded · {formatTimer(slotClip.durationSec)}
+                            {t('settings:voiceDna.recordedDuration', { duration: formatTimer(slotClip.durationSec) })}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-medium text-[#F1F5F6]">&ldquo;{bonus.prompt}&rdquo;</p>
+                      <p className="text-xs font-medium text-[#F1F5F6]">“{bonusPrompt}”</p>
 
                       {isRec && (
                         <div className="flex items-center justify-between gap-3 bg-[#090F13] border border-[#2BB3C0]/40 rounded px-2.5 py-2">
@@ -897,7 +902,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#EF4444] rounded-md cursor-pointer"
                           >
                             <Square className="w-3 h-3 fill-current" aria-hidden="true" />
-                            Stop
+                            {t('settings:voiceDna.stopBtn')}
                           </button>
                         ) : (
                           <button
@@ -907,7 +912,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer disabled:opacity-50"
                           >
                             <Mic className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                            {slotClip ? 'Re-record' : 'Record ~30s'}
+                            {slotClip ? t('settings:voiceDna.rerecordBtn') : t('settings:voiceDna.record30sBtn')}
                           </button>
                         )}
                         {slotClip && !isRec && (
@@ -915,7 +920,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                             <audio controls preload="metadata" src={slotClip.url} className="h-7 max-w-[200px]" />
                             <button
                               type="button"
-                              aria-label={`Remove ${bonus.label} recording`}
+                              aria-label={t('settings:voiceDna.removeBonusAria', { label: bonusLabel })}
                               onClick={() => handleClearClip(bonus.id)}
                               className="p-1 text-[#8CA0AB] hover:text-[#FCA5A5] cursor-pointer"
                             >
@@ -943,7 +948,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               <div className="flex items-center gap-2">
                 <FileAudio className="w-4 h-4 text-[#8CA0AB]" aria-hidden="true" />
                 <span className="text-xs font-medium text-[#C6D4DB]">
-                  No microphone? Upload a voice memo or paste raw spoken text
+                  {t('settings:voiceDna.fallbackToggleLabel')}
                 </span>
               </div>
               {showFallbackPanel ? (
@@ -970,16 +975,16 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded-md cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                    Upload Voice Memo (.mp3 / .m4a / .wav)
+                    {t('settings:voiceDna.uploadVoiceMemoBtn')}
                   </button>
                   <span className="text-[11px] text-[#7D939E]">
-                    Or type/paste raw unedited speech below:
+                    {t('settings:voiceDna.orTypeBelow')}
                   </span>
                 </div>
 
                 <div>
                   <label htmlFor="voice-dna-fallback-textarea" className="sr-only">
-                    Paste raw unedited spoken text
+                    {t('settings:voiceDna.fallbackTextareaSrLabel')}
                   </label>
                   <textarea
                     id="voice-dna-fallback-textarea"
@@ -987,7 +992,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     rows={4}
                     value={fallbackTranscript}
                     onChange={(e) => setFallbackTranscript(e.target.value)}
-                    placeholder="Type or dictate 3–5 unedited sentences exactly how you naturally talk to a friend (e.g., answering what you did today—we ignore the topic and study only your phrasing and rhythm)..."
+                    placeholder={t('settings:voiceDna.fallbackTextareaPlaceholder')}
                     className="w-full px-3 py-2 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#38bdf8] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none resize-y"
                   />
                 </div>
@@ -1006,10 +1011,10 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           <div className="flex items-center justify-between gap-3 pt-1">
             <span className="text-[11px] text-[#7D939E]">
               {recordedList.length > 0
-                ? `${recordedList.length} audio clip${recordedList.length > 1 ? 's' : ''} ready for multimodal voice analysis`
+                ? t('settings:voiceDna.clipsReadyStatus', { count: recordedList.length })
                 : fallbackTranscript.trim().length >= 25
-                  ? 'Raw spoken text sample ready for Voice DNA analysis'
-                  : 'Record Step 1 (or use fallback above) to unlock analysis'}
+                  ? t('settings:voiceDna.textReadyStatus')
+                  : t('settings:voiceDna.recordToUnlockStatus')}
             </span>
             <button
               type="button"
@@ -1023,7 +1028,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               ) : (
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              {isAnalyzing ? 'Analyzing How You Speak...' : 'Analyze My Voice DNA'}
+              {isAnalyzing ? t('settings:voiceDna.analyzingVoiceBtn') : t('settings:voiceDna.analyzeVoiceBtn')}
             </button>
           </div>
         </div>
@@ -1043,8 +1048,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   className="block text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB]"
                 >
                   {voiceDna.wpmSource === 'estimated'
-                    ? 'Target Speed (WPM)'
-                    : 'Measured Speed (WPM)'}
+                    ? t('settings:voiceDna.targetSpeedLabel')
+                    : t('settings:voiceDna.measuredSpeedLabel')}
                 </label>
                 <div className="flex items-center gap-2 mt-1.5">
                   <input
@@ -1063,12 +1068,12 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     className="w-20 px-2 py-1 text-sm font-mono font-bold text-[#38bdf8] bg-[#090F13] border border-[#24353F] rounded outline-none"
                   />
                   <span className="text-[11px] font-mono text-[#7D939E]">
-                    ({(voiceDna.measuredWpm / 60).toFixed(2)} w/s)
+                    {t('settings:voiceDna.wordsPerSecond', { wps: (voiceDna.measuredWpm / 60).toFixed(2) })}
                   </span>
                 </div>
                 {voiceDna.wpmSource === 'estimated' && (
                   <p className="mt-1.5 text-[10px] leading-snug text-[#8CA0AB]">
-                    Pace not measured (record audio for exact WPM)
+                    {t('settings:voiceDna.paceNotMeasured')}
                   </p>
                 )}
               </div>
@@ -1078,7 +1083,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   htmlFor="voice-dna-tone-input"
                   className="block text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB]"
                 >
-                  Tone &amp; Energy
+                  {t('settings:voiceDna.toneAndEnergyLabel')}
                 </label>
                 <input
                   id="voice-dna-tone-input"
@@ -1095,7 +1100,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 htmlFor="voice-dna-rhythm-textarea"
                 className="block text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB] mb-1"
               >
-                Rhythm &amp; Pacing
+                {t('settings:voiceDna.rhythmAndPacingLabel')}
               </label>
               <textarea
                 id="voice-dna-rhythm-textarea"
@@ -1111,7 +1116,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Words You Use */}
             <section className="bg-[#090F13] border border-[#1A2830] rounded-lg p-4 space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#F1F5F6]">Words &amp; Connectors You Use</h3>
+              <h3 className="text-xs font-semibold text-[#F1F5F6]">{t('settings:voiceDna.wordsYouUseTitle')}</h3>
               <div className="flex flex-wrap gap-1.5">
                 {voiceDna.signaturePhrases.map((phrase, idx) => (
                   <span
@@ -1121,7 +1126,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     <span>{phrase}</span>
                     <button
                       type="button"
-                      aria-label={`Remove phrase ${phrase}`}
+                      aria-label={t('settings:voiceDna.removePhraseAria', { phrase })}
                       onClick={() =>
                         updateProfileField({
                           signaturePhrases: voiceDna.signaturePhrases.filter((_, i) => i !== idx),
@@ -1134,7 +1139,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   </span>
                 ))}
                 {voiceDna.signaturePhrases.length === 0 && (
-                  <span className="text-[11px] text-[#6D828D]">None added yet.</span>
+                  <span className="text-[11px] text-[#6D828D]">{t('settings:voiceDna.noneAddedYet')}</span>
                 )}
               </div>
               <div className="flex items-center gap-1.5 pt-1">
@@ -1148,14 +1153,14 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                       handleAddPhrase();
                     }
                   }}
-                  placeholder="Add natural connector..."
-                  aria-label="Add natural word or connector"
+                  placeholder={t('settings:voiceDna.addConnectorPlaceholder')}
+                  aria-label={t('settings:voiceDna.addConnectorAria')}
                   className="flex-1 px-2.5 py-1.5 text-xs bg-[#0D1418] border border-[#24353F] rounded text-[#F1F5F6] placeholder-[#526873] outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddPhrase}
-                  aria-label="Add phrase"
+                  aria-label={t('settings:voiceDna.addPhraseAria')}
                   className="px-2.5 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1166,8 +1171,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             {/* Words We Ban */}
             <section className="bg-[#090F13] border border-[#1A2830] rounded-lg p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-[#F1F5F6]">Words We Ban</h3>
-                <span className="text-[10px] font-mono text-[#7D939E]">Anti-AI-slop locked</span>
+                <h3 className="text-xs font-semibold text-[#F1F5F6]">{t('settings:voiceDna.wordsWeBanTitle')}</h3>
+                <span className="text-[10px] font-mono text-[#7D939E]">{t('settings:voiceDna.antiSlopLocked')}</span>
               </div>
               <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
                 {voiceDna.wordsToAvoid.map((word, idx) => {
@@ -1181,7 +1186,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                       {!isPermanent && (
                         <button
                           type="button"
-                          aria-label={`Remove banned word ${word}`}
+                          aria-label={t('settings:voiceDna.removeBannedAria', { word })}
                           onClick={() =>
                             updateProfileField({
                               wordsToAvoid: voiceDna.wordsToAvoid.filter((_, i) => i !== idx),
@@ -1207,14 +1212,14 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                       handleAddBannedWord();
                     }
                   }}
-                  placeholder="Ban a word or cliché..."
-                  aria-label="Add banned word"
+                  placeholder={t('settings:voiceDna.banWordPlaceholder')}
+                  aria-label={t('settings:voiceDna.addBannedAria')}
                   className="flex-1 px-2.5 py-1.5 text-xs bg-[#0D1418] border border-[#24353F] rounded text-[#F1F5F6] placeholder-[#526873] outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddBannedWord}
-                  aria-label="Add banned word button"
+                  aria-label={t('settings:voiceDna.addBannedBtnAria')}
                   className="px-2.5 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1226,8 +1231,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           {/* Writing Rules (Editable + Add Custom Rule) */}
           <section className="bg-[#090F13] border border-[#1A2830] rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-[#F1F5F6]">Your Writing &amp; Speaking Rules</h3>
-              <span className="text-[11px] text-[#7D939E]">Edit, delete, or add rules anytime</span>
+              <h3 className="text-xs font-semibold text-[#F1F5F6]">{t('settings:voiceDna.writingRulesTitle')}</h3>
+              <span className="text-[11px] text-[#7D939E]">{t('settings:voiceDna.writingRulesSubtitle')}</span>
             </div>
 
             <ul className="space-y-2" data-testid="voice-dna-rules-list">
@@ -1235,7 +1240,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 <li key={idx} className="flex items-center gap-2">
                   <input
                     type="text"
-                    aria-label={`Writing rule ${idx + 1}`}
+                    aria-label={t('settings:voiceDna.writingRuleAria', { index: idx + 1 })}
                     value={rule}
                     onChange={(e) => {
                       const nextRules = [...voiceDna.summaryRules];
@@ -1246,7 +1251,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   />
                   <button
                     type="button"
-                    aria-label={`Delete rule ${idx + 1}`}
+                    aria-label={t('settings:voiceDna.deleteRuleAria', { index: idx + 1 })}
                     onClick={() =>
                       updateProfileField({
                         summaryRules: voiceDna.summaryRules.filter((_, i) => i !== idx),
@@ -1272,8 +1277,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     handleAddRule();
                   }
                 }}
-                placeholder='Add custom rule (e.g. "Never use emojis" or "Keep it blunt and dry")...'
-                aria-label="Add custom writing rule"
+                placeholder={t('settings:voiceDna.addRulePlaceholder')}
+                aria-label={t('settings:voiceDna.addRuleAria')}
                 className="flex-1 px-3 py-1.5 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#38bdf8] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
               />
               <button
@@ -1283,7 +1288,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                Add Rule
+                {t('settings:voiceDna.addRuleBtn')}
               </button>
             </div>
           </section>
@@ -1299,10 +1304,10 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-[#C6D4DB]">
-                    Captured Cadence Snippets ({voiceDna.cadenceSnippets.length})
+                    {t('settings:voiceDna.cadenceSnippetsTitle', { count: voiceDna.cadenceSnippets.length })}
                   </span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#111B21] text-[#2BB3C0] border border-[#24353F]">
-                    Mimic rhythm only · topic ignored
+                    {t('settings:voiceDna.cadenceSnippetsBadge')}
                   </span>
                 </div>
                 {showCadenceSnippets ? (
@@ -1318,7 +1323,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                       key={idx}
                       className="text-xs italic text-[#9EB1BC] bg-[#0D1418] border border-[#1A2830] rounded px-3 py-1.5"
                     >
-                      &ldquo;{snip}&rdquo;
+                      “{snip}”
                     </li>
                   ))}
                 </ul>
@@ -1336,11 +1341,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                    Voice Mirror — Test My Voice
+                    {t('settings:voiceDna.voiceMirrorTitle')}
                   </h3>
                 </div>
                 <p className="text-xs text-[#8CA0AB] mt-0.5">
-                  Generate a sample raw Instagram Story sequence and a YouTuMax AI Agent reply to verify it actually sounds like you.
+                  {t('settings:voiceDna.voiceMirrorDesc')}
                 </p>
               </div>
             </div>
@@ -1351,8 +1356,8 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 data-testid="voice-dna-preview-topic-input"
                 value={previewTopic}
                 onChange={(e) => setPreviewTopic(e.target.value)}
-                placeholder="Optional topic (e.g., why I scrapped a video halfway through)..."
-                aria-label="Optional test topic for Voice Mirror"
+                placeholder={t('settings:voiceDna.voiceMirrorPlaceholder')}
+                aria-label={t('settings:voiceDna.voiceMirrorAria')}
                 className="flex-1 px-3 py-2 text-xs bg-[#0D1418] border border-[#24353F] focus:border-[#2BB3C0] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
               />
               <button
@@ -1367,7 +1372,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 ) : (
                   <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                {isTestingVoice ? 'Testing Your Voice...' : 'Test My Voice'}
+                {isTestingVoice ? t('settings:voiceDna.testingVoiceBtn') : t('settings:voiceDna.testMyVoiceBtn')}
               </button>
             </div>
 
@@ -1383,10 +1388,10 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 <div className="bg-[#0D1418] border border-[#1E313B] rounded-md p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                      Sample Instagram Story Sequence · {previewResult.storyTitle}
+                      {t('settings:voiceDna.sampleStoryHeader', { title: previewResult.storyTitle })}
                     </span>
                     <span className="text-[10px] font-mono text-[#7D939E]">
-                      {previewResult.storySequence.length} frames
+                      {t('settings:voiceDna.framesCount', { count: previewResult.storySequence.length })}
                     </span>
                   </div>
                   <ol className="space-y-2">
@@ -1397,7 +1402,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-mono font-semibold text-[#38bdf8]">
-                            Frame {frame.frameNumber}
+                            {t('settings:voiceDna.frameNumber', { number: frame.frameNumber })}
                           </span>
                           <span className="text-[10px] font-mono text-[#8CA0AB]">
                             {frame.frameType}
@@ -1409,7 +1414,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                         </p>
                         {frame.optionalSticker && frame.optionalSticker.trim() && (
                           <p className="text-[11px] font-mono text-[#2BB3C0]">
-                            Sticker: {frame.optionalSticker}
+                            {t('settings:voiceDna.stickerPrefix', { sticker: frame.optionalSticker })}
                           </p>
                         )}
                       </li>
@@ -1420,7 +1425,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 {/* Sample YouTuMax AI Agent Reply */}
                 <div className="bg-[#0D1418] border border-[#1E313B] rounded-md p-3.5 space-y-1.5">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-                    Sample YouTuMax AI Agent Reply (In Your Voice)
+                    {t('settings:voiceDna.sampleAgentReplyHeader')}
                   </span>
                   <p className="text-xs text-[#E2EBEF] leading-relaxed whitespace-pre-wrap">
                     {previewResult.copilotReply}
@@ -1442,11 +1447,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             <div className="flex items-center gap-2">
               <Brain className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
               <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                Creator Memory
+                {t('settings:voiceDna.memory.title')}
               </h3>
             </div>
             <p className="text-xs text-[#8CA0AB] leading-relaxed max-w-2xl">
-              Saved style rules that automatically guide your scripts, hooks, and captions. Overlapping notes are merged and outdated rules are replaced as your voice evolves (up to {MAX_CREATOR_MEMORY_RULES} rules / {MAX_CREATOR_MEMORY_WORDS} words).
+              {t('settings:voiceDna.memory.desc', { maxRules: MAX_CREATOR_MEMORY_RULES, maxWords: MAX_CREATOR_MEMORY_WORDS })}
             </p>
           </div>
           <div
@@ -1454,11 +1459,11 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#0D161C] border border-[#24353F] text-[11px] font-mono text-[#7DE3ED] shrink-0"
           >
             <span>
-              {activeMemoryRuleCount} / {MAX_CREATOR_MEMORY_RULES} rules
+              {t('settings:voiceDna.memory.rulesCap', { count: activeMemoryRuleCount, max: MAX_CREATOR_MEMORY_RULES })}
             </span>
             <span className="text-[#4E6470]">·</span>
             <span>
-              {activeMemoryWordCount} / {MAX_CREATOR_MEMORY_WORDS} words
+              {t('settings:voiceDna.memory.wordsCap', { count: activeMemoryWordCount, max: MAX_CREATOR_MEMORY_WORDS })}
             </span>
           </div>
         </div>
@@ -1472,14 +1477,14 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             <div className="sm:w-[220px] shrink-0">
               <ObsidianSelect
                 data-testid="creator-memory-category-select"
-                ariaLabel="Creator Memory Rule Category"
+                ariaLabel={t('settings:voiceDna.memory.categoryAria')}
                 size="sm"
                 value={memoryCategoryInput}
                 onChange={(nextVal) => setMemoryCategoryInput(nextVal as CreatorMemoryCategory)}
                 options={[
-                  { value: 'provenPatterns', label: 'Proven Pattern (What Works)' },
-                  { value: 'avoidList', label: 'Avoid List (Flops & Dislikes)' },
-                  { value: 'activeContext', label: 'Active Context (Gear, Pillars, Goal)' },
+                  { value: 'provenPatterns', label: t('settings:voiceDna.memory.categories.provenPatternsOption') },
+                  { value: 'avoidList', label: t('settings:voiceDna.memory.categories.avoidListOption') },
+                  { value: 'activeContext', label: t('settings:voiceDna.memory.categories.activeContextOption') },
                 ]}
               />
             </div>
@@ -1491,14 +1496,14 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                 setMemoryTextInput(e.target.value);
                 setMemoryFeedback(null);
               }}
-              placeholder="Add a rule (e.g., 'Never use emojis in captions' or 'Open with a 2-second visual contrast cut')..."
+              placeholder={t('settings:voiceDna.memory.ruleInputPlaceholder')}
               className="flex-1 min-w-0 px-3 py-2 text-base md:text-xs bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
             />
             <button
               type="button"
               data-testid="creator-memory-pin-toggle"
               onClick={() => setMemoryPinInput((prev) => !prev)}
-              title="Pin rule so auto-pruning never removes it"
+              title={t('settings:voiceDna.memory.pinTooltip')}
               className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-md border text-xs font-medium transition-colors cursor-pointer shrink-0 ${
                 memoryPinInput
                   ? 'bg-[#2BB3C0]/15 border-[#2BB3C0] text-[#7DE3ED]'
@@ -1506,7 +1511,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               }`}
             >
               <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{memoryPinInput ? 'Pinned' : 'Pin'}</span>
+              <span>{memoryPinInput ? t('settings:voiceDna.memory.pinned') : t('settings:voiceDna.memory.pin')}</span>
             </button>
             <button
               type="submit"
@@ -1519,7 +1524,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
               ) : (
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>Add to Creator Brain</span>
+              <span>{t('settings:voiceDna.memory.addToBrainBtn')}</span>
             </button>
           </div>
           {memoryFeedback && (
@@ -1538,22 +1543,25 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
             [
               {
                 key: 'provenPatterns' as CreatorMemoryCategory,
-                title: 'Proven Patterns',
-                subtitle: 'Winning hooks, pacing & formats',
+                title: t('settings:voiceDna.memory.buckets.provenPatterns.title'),
+                subtitle: t('settings:voiceDna.memory.buckets.provenPatterns.subtitle'),
+                empty: t('settings:voiceDna.memory.buckets.provenPatterns.empty'),
                 accent: 'text-[#6EE7B7]',
                 borderAccent: 'border-[#10B981]/30',
               },
               {
                 key: 'avoidList' as CreatorMemoryCategory,
-                title: 'Avoid List',
-                subtitle: 'Flop patterns & user dislikes',
+                title: t('settings:voiceDna.memory.buckets.avoidList.title'),
+                subtitle: t('settings:voiceDna.memory.buckets.avoidList.subtitle'),
+                empty: t('settings:voiceDna.memory.buckets.avoidList.empty'),
                 accent: 'text-[#FCA5A5]',
                 borderAccent: 'border-[#EF4444]/30',
               },
               {
                 key: 'activeContext' as CreatorMemoryCategory,
-                title: 'Active Context',
-                subtitle: 'Saved camera gear, pillars & goals',
+                title: t('settings:voiceDna.memory.buckets.activeContext.title'),
+                subtitle: t('settings:voiceDna.memory.buckets.activeContext.subtitle'),
+                empty: t('settings:voiceDna.memory.buckets.activeContext.empty'),
                 accent: 'text-[#7DE3ED]',
                 borderAccent: 'border-[#2BB3C0]/30',
               },
@@ -1579,7 +1587,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
 
                   {items.length === 0 ? (
                     <p className="text-[11px] text-[#647A85] italic py-3">
-                      No rules in {bucket.title.toLowerCase()} yet.
+                      {bucket.empty}
                     </p>
                   ) : (
                     <ul className="space-y-2">
@@ -1612,7 +1620,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                                     }}
                                     className="px-2 py-0.5 text-[10px] rounded bg-[#162229] text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                                   >
-                                    Cancel
+                                    {t('settings:voiceDna.memory.cancelBtn')}
                                   </button>
                                   <button
                                     type="button"
@@ -1620,7 +1628,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                                     onClick={() => handleSaveEditedMemoryRule(bucket.key, rule)}
                                     className="px-2 py-0.5 text-[10px] font-semibold rounded bg-[#2BB3C0] text-[#070B0E] cursor-pointer"
                                   >
-                                    Save
+                                    {t('settings:voiceDna.memory.saveBtn')}
                                   </button>
                                 </div>
                               </div>
@@ -1635,19 +1643,19 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                                 <div className="flex items-center justify-between gap-2 pt-0.5">
                                   <span className="text-[10px] font-mono text-[#647A85]">
                                     {rule.source === 'bright_data'
-                                      ? 'Bright Data Sync'
+                                      ? t('settings:voiceDna.memory.sources.bright_data')
                                       : rule.source === 'settings'
-                                      ? 'Workspace Sync'
+                                      ? t('settings:voiceDna.memory.sources.settings')
                                       : rule.source === 'flop_feedback'
-                                      ? 'Flop Rescue'
-                                      : 'Explicit Rule'}
+                                      ? t('settings:voiceDna.memory.sources.flop_feedback')
+                                      : t('settings:voiceDna.memory.sources.explicit')}
                                   </span>
                                   <div className="flex items-center gap-1">
                                     <button
                                       type="button"
                                       data-testid="creator-memory-pin-btn"
                                       onClick={() => handleTogglePinMemoryRule(bucket.key, rule.id)}
-                                      title={rule.pinned ? 'Unpin rule' : 'Pin rule'}
+                                      title={rule.pinned ? t('settings:voiceDna.memory.unpinRuleTooltip') : t('settings:voiceDna.memory.pinRuleTooltip')}
                                       className={`p-1 rounded transition-colors cursor-pointer ${
                                         rule.pinned
                                           ? 'text-[#2BB3C0] bg-[#2BB3C0]/15'
@@ -1663,7 +1671,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                                         setEditingRuleId(rule.id);
                                         setEditingRuleText(rule.text);
                                       }}
-                                      title="Edit rule"
+                                      title={t('settings:voiceDna.memory.editRuleTooltip')}
                                       className="p-1 rounded text-[#647A85] hover:text-[#C6D4DB] transition-colors cursor-pointer"
                                     >
                                       <Edit3 className="w-3 h-3" aria-hidden="true" />
@@ -1672,7 +1680,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                                       type="button"
                                       data-testid="creator-memory-delete-btn"
                                       onClick={() => handleDeleteMemoryRule(bucket.key, rule.id)}
-                                      title="Delete rule"
+                                      title={t('settings:voiceDna.memory.deleteRuleTooltip')}
                                       className="p-1 rounded text-[#647A85] hover:text-[#FCA5A5] transition-colors cursor-pointer"
                                     >
                                       <Trash2 className="w-3 h-3" aria-hidden="true" />

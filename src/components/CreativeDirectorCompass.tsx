@@ -22,6 +22,7 @@ import type {
   DirectorMoveTone,
   DirectorTriggerId,
 } from '../utils/directorGuidanceEngine';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 const STUDIO_HQ_TONE_CLASSES: Record<DirectorMoveTone, string> = {
   urgent: 'border-rose-400/30 bg-rose-500/10 text-rose-300',
@@ -56,11 +57,11 @@ export interface CreativeDirectorCompassProps {
   onOpenResultsTab?: () => void;
 }
 
-const PACK_FORMAT_OPTIONS: Array<{ id: ProductionFormat; shortLabel: string }> = [
-  { id: 'talking_head', shortLabel: 'Talking Head' },
-  { id: 'voiceover_broll', shortLabel: 'VO + B-Roll' },
-  { id: 'cinematic_visual', shortLabel: 'Cinematic' },
-  { id: 'hybrid', shortLabel: 'Hybrid' },
+const PACK_FORMAT_IDS: ProductionFormat[] = [
+  'talking_head',
+  'voiceover_broll',
+  'cinematic_visual',
+  'hybrid',
 ];
 
 interface ExecutedPackReceipt {
@@ -93,6 +94,8 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
   onStartFilmingScript,
   onOpenResultsTab,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const safeProfileId = (profileId || '').trim() || 'profile-primary';
   const topicInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -170,7 +173,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
     }) => {
       const finalTopic = String(overrides?.topic ?? topicInput).trim();
       if (!finalTopic) {
-        setLaunchError('Enter a video topic or select one of your notes first.');
+        setLaunchError(t('compass.errorEmptyTopic'));
         topicInputRef.current?.focus();
         return;
       }
@@ -211,7 +214,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
         };
 
         if (!res.ok || !data.script || !Array.isArray(data.calendarTasks)) {
-          throw new Error(data.error || 'Could not launch Production Pack right now.');
+          throw new Error(data.error || t('compass.errorLaunchPack'));
         }
 
         onCommitProductionPack({
@@ -233,7 +236,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
         setSelectedNoteId(null);
       } catch (err) {
         setLaunchError(
-          err instanceof Error ? err.message : 'Could not execute Production Pack.'
+          err instanceof Error ? err.message : t('compass.errorExecutePack')
         );
       } finally {
         setIsLaunchingPack(false);
@@ -249,6 +252,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
       scripts.length,
       selectedFormat,
       selectedNoteId,
+      t,
       todayDateKey,
       topicInput,
     ]
@@ -292,7 +296,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
 
   return (
     <section
-      aria-label="Creative Director Compass"
+      aria-label={t('compass.ariaLabel')}
       data-testid="creative-director-compass"
       className="rounded-2xl border border-white/[0.08] bg-[#11151B] p-4 sm:p-5 space-y-4"
     >
@@ -301,28 +305,28 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
         <div className="min-w-0 space-y-1">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-[#94A3B8] tabular-nums">
             <span className="uppercase tracking-[0.09em] text-[#8b5cf6] font-medium">
-              Creative Director
+              {t('compass.badge')}
             </span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">
               ·
             </span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span>{briefing?.activeRulesCount ?? 0} Active Patterns</span>
+              <span>{t('compass.activePatterns', { count: briefing?.activeRulesCount ?? 0 })}</span>
               <span className="text-white/25" aria-hidden="true">
                 ·
               </span>
-              <span>{briefing?.goldenExemplarsCount ?? 0} Top Examples</span>
+              <span>{t('compass.topExamples', { count: briefing?.goldenExemplarsCount ?? 0 })}</span>
               <span className="text-white/25" aria-hidden="true">
                 ·
               </span>
               <span>
-                {diagnosis.weeklyPace.readyToFilmCount} Ready to Film
+                {t('compass.readyToFilm', { count: diagnosis.weeklyPace.readyToFilmCount })}
               </span>
             </div>
           </div>
           <h2
             data-testid="director-bottleneck-headline"
-            className="text-sm sm:text-base font-semibold text-[#F8FAFC] leading-snug"
+            className="text-sm sm:text-base font-semibold text-[#F8FAFC] leading-snug line-clamp-2"
           >
             {diagnosis.bottleneckHeadline}
           </h2>
@@ -342,7 +346,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
             className={`w-3.5 h-3.5 ${isLoadingPulse ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          <span>Refresh Brief</span>
+          <span>{t('compass.refreshBrief')}</span>
         </button>
       </div>
 
@@ -357,7 +361,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#8a8f98]">
-                    #1 Move Today
+                    {t('compass.primaryMoveKicker')}
                   </span>
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-semibold ${
@@ -368,11 +372,11 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums">
-                  ~{directorGuidance.primaryMove.estimatedMinutes} min
+                  {t('compass.estMinutes', { min: directorGuidance.primaryMove.estimatedMinutes })}
                 </span>
               </div>
 
-              <div className="text-sm font-semibold text-[#f7f8f8] leading-snug">
+              <div className="text-sm font-semibold text-[#f7f8f8] leading-snug line-clamp-2">
                 {directorGuidance.primaryMove.title}
               </div>
               <p className="text-xs text-[#d0d6e0] leading-relaxed max-w-3xl">
@@ -405,13 +409,13 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                       className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Discuss with AI Strategist →</span>
+                      <span>{t('compass.discussWithStrategist')}</span>
                     </button>
                   )}
                 </div>
 
                 {(onSnoozeDirectorMove || onDismissDirectorMove) && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {onSnoozeDirectorMove && (
                       <button
                         type="button"
@@ -422,7 +426,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                         }}
                         className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[11px] font-medium text-[#d0d6e0] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        Snooze 24h
+                        {t('compass.snooze24h')}
                       </button>
                     )}
                     {onDismissDirectorMove && (
@@ -435,7 +439,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                         }}
                         className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg border border-white/[0.09] bg-transparent hover:bg-white/[0.05] text-[11px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        Dismiss
+                        {t('compass.dismiss')}
                       </button>
                     )}
                   </div>
@@ -455,18 +459,18 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                       }
                       className="self-start sm:self-center shrink-0 text-[11px] font-semibold text-violet-300 hover:text-violet-200 cursor-pointer whitespace-nowrap"
                     >
-                      Ask AI Strategist why →
+                      {t('compass.askStrategistWhy')}
                     </button>
                   )}
                 </div>
               )}
             </>
           ) : (
-            <div className="flex items-center gap-2 text-xs text-[#d0d6e0]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#d0d6e0]">
               <span className="h-2 w-2 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
-              <span className="font-semibold text-[#f7f8f8]">All caught up</span>
+              <span className="font-semibold text-[#f7f8f8]">{t('compass.allCaughtUp')}</span>
               <span className="text-[#8a8f98]">
-                — nothing urgent blocking your next video.
+                {t('compass.allCaughtUpSuffix')}
               </span>
             </div>
           )}
@@ -483,15 +487,15 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                 : 'font-medium text-[#CBD5E1]'
             }
           >
-            Format Mix: {diagnosis.formatMix.fatigue.headline}
+            {t('compass.formatMixPrefix', { headline: diagnosis.formatMix.fatigue.headline })}
           </span>
           <span className="text-[#94A3B8] ml-1.5">
             — {diagnosis.formatMix.fatigue.detail}
           </span>
         </div>
         {briefing?.topWinningRule && (
-          <div className="text-[11px] font-mono text-emerald-300 sm:text-right shrink-0 max-w-md truncate">
-            Active Winner: {briefing.topWinningRule}
+          <div className="text-[11px] font-mono text-emerald-300 sm:text-right shrink-0 max-w-md line-clamp-2">
+            {t('compass.activeWinnerPrefix', { rule: briefing.topWinningRule })}
           </div>
         )}
       </div>
@@ -500,13 +504,15 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
       <div className="border-t border-white/[0.07] pt-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: 3-Move Weekly Battle Plan */}
         <div className="lg:col-span-7 space-y-2.5 min-w-0">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-[#F8FAFC] tracking-tight">
-              This Week&apos;s 3-Move Battle Plan
+              {t('compass.battlePlanTitle')}
             </h3>
             <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
-              {diagnosis.weeklyPace.scheduledPostsThisWeek}/
-              {diagnosis.weeklyPace.weeklyPostTarget} posts booked
+              {t('compass.postsBooked', {
+                scheduled: diagnosis.weeklyPace.scheduledPostsThisWeek,
+                target: diagnosis.weeklyPace.weeklyPostTarget,
+              })}
             </span>
           </div>
 
@@ -556,10 +562,10 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
         >
           <div className="space-y-0.5">
             <h3 className="text-xs font-semibold text-[#F8FAFC] tracking-tight">
-              One-Click Production Pack
+              {t('compass.packLauncherTitle')}
             </h3>
             <p className="text-[11.5px] text-[#94A3B8] leading-snug">
-              Generates a personalized 4-beat script and schedules Film, Edit, and Post blocks across the next 3 days.
+              {t('compass.packLauncherDesc')}
             </p>
           </div>
 
@@ -575,7 +581,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                 htmlFor="director-pack-topic-input"
                 className="block text-[11px] font-medium text-[#CBD5E1] mb-1.5"
               >
-                Video Topic or Hook Idea
+                {t('compass.topicInputLabel')}
               </label>
               <input
                 ref={topicInputRef}
@@ -588,7 +594,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   if (selectedNoteId) setSelectedNoteId(null);
                   if (launchError) setLaunchError(null);
                 }}
-                placeholder="e.g. 3 framing mistakes costing half your watch time"
+                placeholder={t('compass.topicInputPlaceholder')}
                 className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-lg bg-[#0B0E13] border border-white/[0.12] focus:border-[#8b5cf6] focus:outline-none text-base sm:text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
               />
             </div>
@@ -596,7 +602,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
             {activeNotes.length > 0 && (
               <div className="space-y-1.5">
                 <span className="block text-[11px] text-[#94A3B8]">
-                  Or pull from your saved notes:
+                  {t('compass.pullFromNotes')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {activeNotes.map((note) => {
@@ -627,30 +633,30 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
             {/* Format Segmented Control */}
             <div className="space-y-1.5">
               <span className="block text-[11px] font-medium text-[#CBD5E1]">
-                Format
+                {t('compass.formatLabel')}
               </span>
               <div
                 role="radiogroup"
-                aria-label="Production pack format"
+                aria-label={t('compass.formatRadioAria')}
                 className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B0E13] border border-white/[0.07]"
               >
-                {PACK_FORMAT_OPTIONS.map((opt) => {
-                  const active = selectedFormat === opt.id;
+                {PACK_FORMAT_IDS.map((formatId) => {
+                  const active = selectedFormat === formatId;
                   return (
                     <button
-                      key={opt.id}
+                      key={formatId}
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      data-testid={`director-format-${opt.id}`}
-                      onClick={() => setSelectedFormat(opt.id)}
+                      data-testid={`director-format-${formatId}`}
+                      onClick={() => setSelectedFormat(formatId)}
                       className={`min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap text-center ${
                         active
                           ? 'bg-white/[0.1] text-[#F8FAFC]'
                           : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                       }`}
                     >
-                      {opt.shortLabel}
+                      {t(`compass.formats.${formatId}`)}
                     </button>
                   );
                 })}
@@ -672,12 +678,12 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
               {isLaunchingPack ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Building Pack…</span>
+                  <span>{t('compass.buildingPack')}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                  <span>Launch Production Pack</span>
+                  <span>{t('compass.launchPack')}</span>
                 </>
               )}
             </button>
@@ -692,7 +698,9 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
             >
               <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Pack Live: {lastReceipt.scriptTitle}</span>
+                <span className="line-clamp-2">
+                  {t('compass.packLivePrefix', { title: lastReceipt.scriptTitle })}
+                </span>
               </div>
               <ul className="space-y-1 text-[11.5px] text-[#94A3B8]">
                 {lastReceipt.receipts.map((line, i) => (
@@ -707,7 +715,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   className="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:border-[#8b5cf6]/60 text-xs font-medium text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <FileText className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-                  <span>Open Script</span>
+                  <span>{t('compass.openScript')}</span>
                 </button>
                 <button
                   type="button"
@@ -716,7 +724,7 @@ export const CreativeDirectorCompass: React.FC<CreativeDirectorCompassProps> = (
                   className="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Video className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
-                  <span>Start Filming</span>
+                  <span>{t('compass.startFilming')}</span>
                 </button>
               </div>
             </div>

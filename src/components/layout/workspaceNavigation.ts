@@ -117,6 +117,83 @@ export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: st
   dna: { label: 'Creator Profile', mobileLabel: 'Profile' },
 };
 
+export type WorkspaceNavTranslator = (
+  key: string,
+  params?: Record<string, string | number>
+) => string;
+
+function trNav(t: WorkspaceNavTranslator | undefined, key: string, fallback: string): string {
+  if (!t) return fallback;
+  const resolved = t(key);
+  return resolved && resolved !== key ? resolved : fallback;
+}
+
+const SECTION_LABEL_KEYS: Record<WorkspaceSection, { labelKey: string; mobileKey: string }> = {
+  discover: { labelKey: 'nav.sections.discover', mobileKey: 'nav.sections.discoverMobile' },
+  vault: { labelKey: 'nav.sections.vault', mobileKey: 'nav.sections.vaultMobile' },
+  'dm-inbox': { labelKey: 'nav.sections.dmInbox', mobileKey: 'nav.sections.dmInboxMobile' },
+  'video-analyzer': {
+    labelKey: 'nav.sections.videoAnalyzer',
+    mobileKey: 'nav.sections.videoAnalyzerMobile',
+  },
+  studio: { labelKey: 'nav.sections.studio', mobileKey: 'nav.sections.studioMobile' },
+  'video-editor': {
+    labelKey: 'nav.sections.videoEditor',
+    mobileKey: 'nav.sections.videoEditorMobile',
+  },
+  'content-studio': {
+    labelKey: 'nav.sections.contentStudio',
+    mobileKey: 'nav.sections.contentStudioMobile',
+  },
+  pipeline: { labelKey: 'nav.sections.pipeline', mobileKey: 'nav.sections.pipelineMobile' },
+  dna: { labelKey: 'nav.sections.dna', mobileKey: 'nav.sections.dnaMobile' },
+};
+
+const SUBTAB_LABEL_KEYS: Record<string, string> = {
+  videoradar: 'nav.subtabs.feed',
+  tracked: 'nav.subtabs.tracked',
+  saved: 'nav.subtabs.saved',
+  sounds: 'nav.subtabs.sounds',
+  projects: 'nav.subtabs.projects',
+  blueprints: 'nav.subtabs.blueprintsHooks',
+  'saved-sounds': 'nav.subtabs.savedSounds',
+  'quick-notes': 'nav.subtabs.quickNotes',
+  scripts: 'nav.subtabs.projects',
+  'ai-agent': 'nav.subtabs.strategyBoard',
+  'visual-studio': 'nav.subtabs.visualStudio',
+  carousels: 'nav.subtabs.carousels',
+  profile: 'nav.subtabs.creatorDna',
+  usage: 'nav.subtabs.planUsage',
+  'system-status': 'nav.subtabs.systemStatus',
+};
+
+export function getLocalizedSectionMeta(
+  section: WorkspaceSection,
+  t?: WorkspaceNavTranslator
+): { step?: string; label: string; mobileLabel: string } {
+  const base = SECTION_TITLES[section];
+  const keys = SECTION_LABEL_KEYS[section];
+  return {
+    step: base.step,
+    label: trNav(t, keys.labelKey, base.label),
+    mobileLabel: trNav(t, keys.mobileKey, base.mobileLabel),
+  };
+}
+
+function localizeSubTabs<T extends string>(
+  tabs: SubTabDescriptor<T>[],
+  t?: WorkspaceNavTranslator
+): SubTabDescriptor<T>[] {
+  if (!t) return tabs;
+  return tabs.map((tab) => {
+    const key = SUBTAB_LABEL_KEYS[tab.id];
+    return {
+      ...tab,
+      label: key ? trNav(t, key, tab.label) : tab.label,
+    };
+  });
+}
+
 export interface DesktopSubTabContext {
   activeSection: WorkspaceSection;
   activeSubTabs: WorkspaceSubTabMap;
@@ -126,6 +203,7 @@ export interface DesktopSubTabContext {
   isAdmin?: boolean;
   /** When false (default public SaaS Core Loop), hides secondary Advanced studios from top sub-tabs */
   advancedMode?: boolean;
+  t?: WorkspaceNavTranslator;
 }
 
 /**
@@ -144,19 +222,23 @@ export function getDesktopSubTabsForView({
   studioScriptsMode = 'scripts',
   isAdmin = false,
   advancedMode = true,
+  t,
 }: DesktopSubTabContext): SubTabDescriptor[] {
   if (activeSection === 'discover') {
     if (activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
       return [];
     }
-    return SECTION_SUB_TABS.discover;
+    return localizeSubTabs(SECTION_SUB_TABS.discover, t);
   }
 
   if (activeSection === 'vault') {
     if (activeSubTabs.vault === 'quick-notes') {
       return [];
     }
-    return SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'quick-notes');
+    return localizeSubTabs(
+      SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'quick-notes'),
+      t
+    );
   }
 
   if (activeSection === 'studio') {
@@ -172,16 +254,22 @@ export function getDesktopSubTabsForView({
     if (!advancedMode) {
       return [];
     }
-    return SECTION_SUB_TABS.studio.filter((tab) => tab.id !== 'carousels');
+    return localizeSubTabs(
+      SECTION_SUB_TABS.studio.filter((tab) => tab.id !== 'carousels'),
+      t
+    );
   }
 
   if (activeSection === 'dna') {
     const base: SubTabDescriptor<DnaSubTab>[] = [
-      { id: 'profile', label: 'Profile & Brand DNA' },
-      { id: 'usage', label: 'Plan & Usage' },
+      { id: 'profile', label: trNav(t, 'nav.subtabs.profileBrandDna', 'Profile & Brand DNA') },
+      { id: 'usage', label: trNav(t, 'nav.subtabs.planUsage', 'Plan & Usage') },
     ];
     if (isAdmin) {
-      base.push({ id: 'system-status', label: 'System Status' });
+      base.push({
+        id: 'system-status',
+        label: trNav(t, 'nav.subtabs.systemStatus', 'System Status'),
+      });
     }
     return base;
   }
@@ -196,23 +284,28 @@ export function getDesktopSubTabsForView({
 export function getMobileSubTabsForSection(
   section: WorkspaceSection,
   isAdmin = false,
-  advancedMode = true
+  advancedMode = true,
+  t?: WorkspaceNavTranslator
 ): SubTabDescriptor[] {
   if (section === 'dna') {
-    return isAdmin
+    const list = isAdmin
       ? SECTION_SUB_TABS.dna
       : SECTION_SUB_TABS.dna.filter((tab) => tab.id !== 'system-status');
+    return localizeSubTabs(list, t);
   }
   if (!advancedMode) {
     if (section === 'discover') {
-      return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'sounds');
+      return localizeSubTabs(
+        SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'sounds'),
+        t
+      );
     }
     if (section === 'studio') {
       // Single focused Projects launchpad/workspace in Core Loop — omit redundant 1-item sub-tab bar to preserve mobile viewport
       return [];
     }
   }
-  return SECTION_SUB_TABS[section];
+  return localizeSubTabs(SECTION_SUB_TABS[section], t);
 }
 
 /**
@@ -225,42 +318,53 @@ export function getDesktopStandaloneSectionLabel({
   discoverTrackedMode = 'creators',
   studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
+  t,
 }: DesktopSubTabContext): { step?: string; label: string } {
   if (activeSection === 'discover' && activeSubTabs.discover === 'tracked') {
     return {
-      label: discoverTrackedMode === 'my-channel' ? 'My Channel Pulse' : 'Tracked Channels',
+      label:
+        discoverTrackedMode === 'my-channel'
+          ? trNav(t, 'nav.standalone.myChannelPulse', 'My Channel Pulse')
+          : trNav(t, 'nav.standalone.trackedChannels', 'Tracked Channels'),
     };
   }
   if (activeSection === 'vault' && activeSubTabs.vault === 'quick-notes') {
-    return { label: 'Notes' };
+    return { label: trNav(t, 'nav.standalone.notes', 'Notes') };
   }
   if (activeSection === 'studio' && activeSubTabs.studio === 'carousels') {
-    return { label: 'Carousels' };
+    return { label: trNav(t, 'nav.standalone.carousels', 'Carousels') };
   }
   if (activeSection === 'studio' && activeSubTabs.studio === 'scripts') {
-    if (studioScriptsMode === 'brainstorm') return { label: 'Brainstorm' };
-    if (studioScriptsMode === 'storyboard') return { label: 'Storyboard' };
+    if (studioScriptsMode === 'brainstorm') {
+      return { label: trNav(t, 'nav.standalone.brainstorm', 'Brainstorm') };
+    }
+    if (studioScriptsMode === 'storyboard') {
+      return { label: trNav(t, 'nav.standalone.storyboard', 'Storyboard') };
+    }
   }
   if (activeSection === 'dm-inbox') {
-    return { label: 'DM Inbox' };
+    return { label: trNav(t, 'nav.standalone.dmInbox', 'DM Inbox') };
   }
   if (activeSection === 'video-analyzer') {
-    return { label: 'Video Analyzer' };
+    return { label: trNav(t, 'nav.standalone.videoAnalyzer', 'Video Analyzer') };
   }
   if (activeSection === 'video-editor') {
-    return { label: 'Video Editor' };
+    return { label: trNav(t, 'nav.standalone.videoEditor', 'Video Editor') };
   }
   if (activeSection === 'content-studio') {
-    return { label: 'Repurpose' };
+    return { label: trNav(t, 'nav.standalone.repurpose', 'Repurpose') };
   }
   if (activeSection === 'pipeline') {
-    return pipelineMode === 'timeline'
-      ? { label: 'Timeline & Calendar' }
-      : { step: SECTION_TITLES.pipeline.step, label: SECTION_TITLES.pipeline.label };
+    if (pipelineMode === 'timeline') {
+      return { label: trNav(t, 'nav.standalone.timelineCalendar', 'Timeline & Calendar') };
+    }
+    const meta = getLocalizedSectionMeta('pipeline', t);
+    return { step: meta.step, label: meta.label };
   }
+  const meta = getLocalizedSectionMeta(activeSection, t);
   return {
-    step: SECTION_TITLES[activeSection].step,
-    label: SECTION_TITLES[activeSection].label,
+    step: meta.step,
+    label: meta.label,
   };
 }
 
@@ -1010,25 +1114,34 @@ export interface OrganizedToolDirectoryGroup {
  */
 export function getOrganizedToolDirectory(
   includeAllTools = true,
-  query = ''
+  query = '',
+  t?: WorkspaceNavTranslator
 ): OrganizedToolDirectoryGroup[] {
   const q = query.trim().toLowerCase();
   const basePool = q || includeAllTools
     ? WORKSPACE_TOOL_REGISTRY
     : WORKSPACE_TOOL_REGISTRY.filter((item) => !item.advancedOnly);
 
+  const localizedPool = t
+    ? basePool.map((item) => ({
+        ...item,
+        label: trNav(t, `nav.tools.${item.id}.label`, item.label),
+        description: trNav(t, `nav.tools.${item.id}.desc`, item.description),
+      }))
+    : basePool;
+
   const filtered = q
-    ? basePool.filter(
+    ? localizedPool.filter(
         (item) =>
           item.label.toLowerCase().includes(q) ||
           item.description.toLowerCase().includes(q) ||
           item.keywords.some((k) => k.toLowerCase().includes(q))
       )
-    : basePool;
+    : localizedPool;
 
   return WORKSPACE_TOOL_GROUP_ORDER.map((group) => ({
     group,
-    label: WORKSPACE_TOOL_GROUP_LABELS[group],
+    label: trNav(t, `nav.toolGroups.${group}`, WORKSPACE_TOOL_GROUP_LABELS[group]),
     items: filtered.filter((item) => item.group === group),
   })).filter((bucket) => bucket.items.length > 0);
 }
@@ -1125,13 +1238,25 @@ const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
   },
 };
 
-export function getWorkspacePageGuide(surfaceKey: string): WorkspacePageGuide {
-  return (
-    WORKSPACE_PAGE_GUIDES[surfaceKey] ?? {
-      title: 'YouTuMax Studio',
-      subtitle: 'Discover ideas, write scripts, edit videos, and stay on schedule.',
-    }
-  );
+export function getWorkspacePageGuide(
+  surfaceKey: string,
+  t?: WorkspaceNavTranslator
+): WorkspacePageGuide {
+  const base = WORKSPACE_PAGE_GUIDES[surfaceKey];
+  if (!base) {
+    return {
+      title: trNav(t, 'nav.pageGuides.fallback.title', 'YouTuMax Studio'),
+      subtitle: trNav(
+        t,
+        'nav.pageGuides.fallback.subtitle',
+        'Discover ideas, write scripts, edit videos, and stay on schedule.'
+      ),
+    };
+  }
+  return {
+    title: trNav(t, `nav.pageGuides.${surfaceKey}.title`, base.title),
+    subtitle: trNav(t, `nav.pageGuides.${surfaceKey}.subtitle`, base.subtitle),
+  };
 }
 
 export interface WorkspaceRuntimeRouteState {

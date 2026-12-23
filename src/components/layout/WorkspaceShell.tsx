@@ -29,15 +29,16 @@ import { useScrollRevealHeader } from '../../hooks/useScrollRevealHeader';
 import {
   getDesktopStandaloneSectionLabel,
   getDesktopSubTabsForView,
+  getLocalizedSectionMeta,
   getMobileSubTabsForSection,
   isSecondaryMobileHubDestination,
   resolveCanonicalSurfaceKey,
-  SECTION_TITLES,
   type WorkspaceSection,
   type WorkspaceSubTab,
   type WorkspaceSubTabMap,
   type WorkspaceToolRegistryItem,
 } from './workspaceNavigation';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 import { FloatingNavDock } from './FloatingNavDock';
 import { MobileCommandHub } from './MobileCommandHub';
 import { MobileQuickCreateSheet } from './MobileQuickCreateSheet';
@@ -140,14 +141,14 @@ const PRIMARY_STEPS: Array<{
     'dna' | 'content-studio' | 'dm-inbox' | 'video-analyzer' | 'video-editor'
   >;
   step: string;
-  label: string;
-  mobileLabel: string;
+  labelKey: string;
+  mobileLabelKey: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'discover', step: '01', label: 'Discover', mobileLabel: 'Discover', icon: Radar },
-  { id: 'vault', step: '02', label: 'Library', mobileLabel: 'Library', icon: Bookmark },
-  { id: 'studio', step: '03', label: 'Create', mobileLabel: 'Create', icon: Sparkles },
-  { id: 'pipeline', step: '04', label: 'Plan', mobileLabel: 'Plan', icon: Kanban },
+  { id: 'discover', step: '01', labelKey: 'nav.sections.discover', mobileLabelKey: 'nav.sections.discoverMobile', icon: Radar },
+  { id: 'vault', step: '02', labelKey: 'nav.sections.vault', mobileLabelKey: 'nav.sections.vaultMobile', icon: Bookmark },
+  { id: 'studio', step: '03', labelKey: 'nav.sections.studio', mobileLabelKey: 'nav.sections.studioMobile', icon: Sparkles },
+  { id: 'pipeline', step: '04', labelKey: 'nav.sections.pipeline', mobileLabelKey: 'nav.sections.pipelineMobile', icon: Kanban },
 ];
 
 export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
@@ -205,6 +206,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   videoRadarSlot,
   children,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickCreateMenuOpen, setQuickCreateMenuOpen] = useState(false);
   const [guidePopoverOpen, setGuidePopoverOpen] = useState(false);
@@ -269,8 +272,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const linkedAssetsCount = useLinkedAgentAssets().length;
   const resolvedIsAdmin = isAdminProp ?? isAdminUser(userEmail);
   const currentSubTabs = useMemo(
-    () => getMobileSubTabsForSection(activeSection, resolvedIsAdmin, advancedMode),
-    [activeSection, resolvedIsAdmin, advancedMode]
+    () => getMobileSubTabsForSection(activeSection, resolvedIsAdmin, advancedMode, t),
+    [activeSection, resolvedIsAdmin, advancedMode, t]
   );
   const desktopSubTabs = useMemo(
     () =>
@@ -282,6 +285,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         pipelineMode,
         isAdmin: resolvedIsAdmin,
         advancedMode,
+        t,
       }),
     [
       activeSection,
@@ -291,6 +295,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       pipelineMode,
       resolvedIsAdmin,
       advancedMode,
+      t,
     ]
   );
   const desktopStandaloneMeta = useMemo(
@@ -301,11 +306,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         discoverTrackedMode,
         studioScriptsMode,
         pipelineMode,
+        t,
       }),
-    [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode]
+    [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode, t]
   );
   const currentSubTabId = activeSubTabs[activeSection];
-  const sectionMeta = SECTION_TITLES[activeSection];
+  const sectionMeta = useMemo(
+    () => getLocalizedSectionMeta(activeSection, t),
+    [activeSection, t]
+  );
   const cleanHandle = formatHandle(creatorHandle) || null;
 
   const activeDockId = useMemo(
@@ -613,10 +622,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       {/* Identity Summary */}
       <div className="pb-2.5 mb-2.5 border-b border-white/[0.08]">
         <div className="text-xs font-semibold text-[#F8FAFC] truncate">
-          {creatorDisplayName || (isGuestSession ? 'Guest Session' : 'Creator Workspace')}
+          {creatorDisplayName ||
+            (isGuestSession ? t('nav.shell.guestSession') : t('nav.shell.creatorWorkspace'))}
         </div>
         <div className="text-[11px] font-mono text-[#71717A] truncate mt-0.5">
-          {userEmail || cleanHandle || 'Local workspace'}
+          {userEmail || cleanHandle || t('nav.shell.localWorkspace')}
         </div>
       </div>
 
@@ -630,12 +640,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           )}
           <span className="text-[11px] text-[#d0d6e0] truncate">
             {pendingCloudSyncCount > 0
-              ? `${pendingCloudSyncCount} pending sync`
+              ? t('nav.shell.pendingSync', { count: pendingCloudSyncCount })
               : cloudSynced
-                ? 'Cloud Synced'
+                ? t('nav.shell.cloudSynced')
                 : isGuestSession
-                  ? 'Guest Local Mode'
-                  : 'Offline / Local'}
+                  ? t('nav.shell.guestLocalMode')
+                  : t('nav.shell.offlineLocal')}
           </span>
         </div>
         {onRetryCloudSync && cloudSynced && pendingCloudSyncCount > 0 && (
@@ -645,7 +655,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               onRetryCloudSync();
               setAccountMenuOpen(false);
             }}
-            aria-label="Retry cloud sync"
+            aria-label={t('nav.shell.retryCloudSyncAria')}
             className="p-1 rounded-lg text-[#d0d6e0] hover:bg-white/[0.08] cursor-pointer"
           >
             <RefreshCw className="w-3 h-3" />
@@ -685,7 +695,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
         >
           <Dna className="w-3.5 h-3.5 text-[#d0d6e0]" />
-          <span>Creator DNA &amp; Plan</span>
+          <span>{t('nav.shell.creatorDnaPlan')}</span>
         </button>
 
         {onOpenSettings && (
@@ -699,7 +709,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
           >
             <Settings className="w-3.5 h-3.5 text-[#8a8f98]" />
-            <span>Workspace Settings</span>
+            <span>{t('nav.shell.workspaceSettings')}</span>
           </button>
         )}
 
@@ -712,7 +722,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer transition-colors"
           >
             <Compass className="w-3.5 h-3.5 text-[#d0d6e0]" />
-            <span>Take 6-Step App Tour</span>
+            <span>{t('nav.shell.takeAppTour')}</span>
           </button>
         )}
 
@@ -729,7 +739,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#f7f8f8] hover:bg-[#191a1f] cursor-pointer transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Sign In to Sync</span>
+                <span>{t('nav.shell.signInToSync')}</span>
               </button>
             )}
             {isGuestSession && onExitGuest && (
@@ -743,7 +753,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200 cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Exit Guest Session</span>
+                <span>{t('nav.shell.exitGuestSession')}</span>
               </button>
             )}
           </>
@@ -759,7 +769,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 cursor-pointer transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <span>{t('nav.shell.signOut')}</span>
             </button>
           )
         )}
@@ -768,16 +778,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
 
   const desktopHeaderBar = (
-    <header className="hidden md:flex relative items-center justify-between gap-1.5 lg:gap-2 xl:gap-4 h-16 w-full max-w-full min-w-0 px-2.5 lg:px-3.5 xl:px-5 pointer-events-none">
+    <header className="hidden md:flex relative items-center justify-between gap-1.5 lg:gap-2 xl:gap-4 h-16 w-full max-w-full min-w-0 px-2.5 lg:px-3 xl:px-5 pointer-events-none">
       {/* Zone 1: Left Brand Pill (compact icon on 768px tablet, wordmark on lg+) */}
       <div className="shrink-0 z-20 pointer-events-auto">
         <button
           type="button"
           data-testid="desktop-brand-pill"
           onClick={triggerBrandLogoReset}
-          aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
-          title="Jump to top & load fresh VideoRadar"
-          className="youtumax-float-pill inline-flex items-center justify-center gap-2.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
+          aria-label={t('nav.shell.brandResetAria')}
+          title={t('nav.shell.brandResetTitle')}
+          className="youtumax-float-pill inline-flex items-center justify-center gap-2 h-10 w-10 lg:w-auto lg:px-3 xl:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
         >
           <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.12] bg-[#191a1f] shrink-0">
             <svg
@@ -803,15 +813,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         </button>
       </div>
 
-      {/* Zone 2: Center Sub-Tab Bar or Current Section Indicator */}
-      <div className="flex-1 min-w-0 flex items-center justify-center px-1 pointer-events-none">
-        <div className="pointer-events-auto min-w-0 max-w-full">
+      {/* Zone 2: Center Sub-Tab Bar or Current Section Indicator (overflow-x-auto defense at 1024px) */}
+      <div className="flex-1 min-w-0 flex items-center justify-center px-1 overflow-hidden pointer-events-none">
+        <div className="pointer-events-auto min-w-0 max-w-full overflow-hidden">
           {desktopSubTabs.length > 0 ? (
             <div
               role="tablist"
-              aria-label={`${sectionMeta.label} views`}
+              aria-label={t('nav.shell.sectionViewsAria', { section: sectionMeta.label })}
               data-testid="desktop-floating-subtabs"
-              className="youtumax-float-pill inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] p-1"
+              className="youtumax-float-pill flex items-center gap-0.5 xl:gap-1 min-w-0 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] p-1"
             >
               {desktopSubTabs.map((tab) => {
                 const isActive = currentSubTabId === tab.id;
@@ -823,7 +833,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     aria-selected={isActive}
                     data-testid={`subtab-${activeSection}-${tab.id}`}
                     onClick={() => onSelectSubTab(activeSection, tab.id)}
-                    className={`min-h-[34px] px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
+                    className={`min-h-[34px] px-2 lg:px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
                       isActive
                         ? 'bg-[#191a1f] border border-white/[0.14] text-[#f7f8f8] font-semibold'
                         : 'border border-transparent text-[#8a8f98] hover:text-[#d0d6e0] hover:bg-white/[0.04]'
@@ -837,9 +847,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           ) : (
             <div
               data-testid="desktop-floating-section-pill"
-              className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09]"
+              className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-3.5 xl:px-4 max-w-full rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09]"
             >
-              <span className="text-xs font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">
+              <span className="text-xs font-semibold tracking-tight text-[#f7f8f8] truncate">
                 {desktopStandaloneMeta.label}
               </span>
             </div>
@@ -853,14 +863,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           {onOpenQuickJump && (
             <ToolHintWrapper
               enabled={toolHintsEnabled}
-              label="Quick Search (⌘K)"
-              hint="Jump straight to any script, tool, or saved video."
+              label={t('nav.shell.quickSearchLabel')}
+              hint={t('nav.shell.quickSearchHint')}
             >
               <button
                 type="button"
                 data-testid="global-search-btn"
                 onClick={onOpenQuickJump}
-                aria-label="Search workspace (⌘K)"
+                aria-label={t('nav.shell.quickSearchAria')}
                 className="youtumax-float-pill w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.16] text-[#8a8f98] hover:text-[#f7f8f8] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
               >
                 <Search className="w-4 h-4" />
@@ -872,8 +882,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           <div ref={guideMenuRef} className="relative">
             <ToolHintWrapper
               enabled={toolHintsEnabled && !guidePopoverOpen}
-              label="Page Guide & Tour"
-              hint="See how this page works or start the 6-step app tour."
+              label={t('nav.shell.pageGuideHintLabel')}
+              hint={t('nav.shell.pageGuideHintDesc')}
             >
               <button
                 type="button"
@@ -883,7 +893,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   setAccountMenuOpen(false);
                   setGuidePopoverOpen((open) => !open);
                 }}
-                aria-label="Page Guide and App Tour"
+                aria-label={t('guide.pageGuideAria')}
                 aria-expanded={guidePopoverOpen}
                 aria-haspopup="dialog"
                 className={`youtumax-float-pill relative w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
@@ -913,8 +923,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           <div ref={quickCreateMenuRef} className="relative">
             <ToolHintWrapper
               enabled={toolHintsEnabled && !quickCreateMenuOpen}
-              label="Quick Create"
-              hint="Start a guided script, quick note, photo note, or edit video."
+              label={t('nav.shell.quickCreateLabel')}
+              hint={t('nav.shell.quickCreateHint')}
             >
               <button
                 type="button"
@@ -924,7 +934,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   setGuidePopoverOpen(false);
                   setQuickCreateMenuOpen((open) => !open);
                 }}
-                aria-label="Create new item"
+                aria-label={t('nav.shell.quickCreateAria')}
                 aria-expanded={quickCreateMenuOpen}
                 aria-haspopup="menu"
                 className={`youtumax-float-pill inline-flex items-center justify-center gap-1.5 h-9 xl:h-10 w-9 xl:w-auto xl:px-3.5 rounded-full bg-[#111215]/90 backdrop-blur-md border text-xs font-semibold text-[#f7f8f8] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
@@ -934,7 +944,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 }`}
               >
                 <Plus className="w-4 h-4 text-[#f7f8f8] shrink-0" />
-                <span className="hidden xl:inline">New</span>
+                <span className="hidden xl:inline">{t('nav.shell.newBtn')}</span>
               </button>
             </ToolHintWrapper>
 
@@ -957,8 +967,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   >
                     <FileText className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#f7f8f8]">New Guided Script</div>
-                      <div className="text-[11px] text-[#8a8f98]">Write a beat-by-beat video script</div>
+                      <div className="font-medium text-[#f7f8f8]">{t('nav.shell.newGuidedScript')}</div>
+                      <div className="text-[11px] text-[#8a8f98]">{t('nav.shell.newGuidedScriptDesc')}</div>
                     </div>
                   </button>
                 )}
@@ -975,8 +985,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 >
                   <StickyNote className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                   <div className="min-w-0">
-                    <div className="font-medium text-[#f7f8f8]">Quick Note</div>
-                    <div className="text-[11px] text-[#8a8f98]">Save an idea, hook, or reminder</div>
+                    <div className="font-medium text-[#f7f8f8]">{t('nav.shell.quickNote')}</div>
+                    <div className="text-[11px] text-[#8a8f98]">{t('nav.shell.quickNoteDesc')}</div>
                   </div>
                 </button>
 
@@ -993,8 +1003,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   >
                     <Camera className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#f7f8f8]">Photo / Image Note</div>
-                      <div className="text-[11px] text-[#8a8f98]">Capture visual inspiration</div>
+                      <div className="font-medium text-[#f7f8f8]">{t('nav.shell.photoImageNote')}</div>
+                      <div className="text-[11px] text-[#8a8f98]">{t('nav.shell.photoImageNoteDesc')}</div>
                     </div>
                   </button>
                 )}
@@ -1012,8 +1022,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#f7f8f8]">Quick IG Stories</div>
-                      <div className="text-[11px] text-[#8a8f98]">Draft a daily story sequence</div>
+                      <div className="font-medium text-[#f7f8f8]">{t('nav.shell.quickIgStories')}</div>
+                      <div className="text-[11px] text-[#8a8f98]">{t('nav.shell.quickIgStoriesDesc')}</div>
                     </div>
                   </button>
                 )}
@@ -1031,8 +1041,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   >
                     <Scissors className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#f7f8f8]">Edit Video</div>
-                      <div className="text-[11px] text-[#8a8f98]">Cut silence, add captions &amp; export</div>
+                      <div className="font-medium text-[#f7f8f8]">{t('nav.shell.editVideo')}</div>
+                      <div className="text-[11px] text-[#8a8f98]">{t('nav.shell.editVideoDesc')}</div>
                     </div>
                   </button>
                 )}
@@ -1062,15 +1072,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           {/* Single Clear Ask AI Entry */}
           <ToolHintWrapper
             enabled={toolHintsEnabled}
-            label="Ask AI"
-            hint="Get hooks, script rewrites, or schedule changes on any page."
+            label={t('nav.shell.askAi')}
+            hint={t('nav.shell.askAiHint')}
             align="right"
           >
             <button
               type="button"
               data-testid="global-ai-agent-btn"
               onClick={onToggleAiAgent}
-              aria-label={aiAgentOpen ? 'Close Ask AI' : 'Open Ask AI'}
+              aria-label={aiAgentOpen ? t('nav.shell.closeAskAiAria') : t('nav.shell.openAskAiAria')}
               aria-pressed={aiAgentOpen}
               className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-9 xl:h-10 px-2.5 xl:px-3.5 rounded-full backdrop-blur-md border text-xs font-semibold cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                 aiAgentOpen
@@ -1079,9 +1089,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                <span className="hidden xl:inline">Ask </span>AI
-              </span>
+              <span className="xl:hidden">{t('nav.shell.askAiShort')}</span>
+              <span className="hidden xl:inline">{t('nav.shell.askAi')}</span>
               {linkedAssetsCount > 0 && (
                 <span
                   className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold tabular-nums ${
@@ -1106,10 +1115,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 setGuidePopoverOpen(false);
                 setAccountMenuOpen((open) => !open);
               }}
-              aria-label="Account and Cloud Sync"
+              aria-label={t('nav.shell.accountSyncAria')}
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
-              title="Account & Sync"
+              title={t('nav.shell.accountSyncTitle')}
               className={`youtumax-float-pill relative w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
                 accountMenuOpen
                   ? 'border-white/[0.22] text-[#f7f8f8] bg-[#191a1f]'
@@ -1226,8 +1235,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   type="button"
                   data-testid="mobile-brand-pill"
                   onClick={triggerBrandLogoReset}
-                  aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
-                  title="YouTuMax — Load fresh VideoRadar"
+                  aria-label={t('nav.shell.brandResetAria')}
+                  title={t('nav.shell.brandResetMobileTitle')}
                   className="flex items-center gap-1.5 min-[390px]:gap-2 min-w-0 min-h-[44px] pr-0.5 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70"
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.12] bg-[#191a1f] shrink-0">
@@ -1258,7 +1267,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     <button
                       type="button"
                       data-testid="mobile-personal-helper-chip"
-                      aria-label={`${mobileHelperProps.brief.helperName} Daily Brief`}
+                      aria-label={t('nav.shell.mobileDailyBriefAria', {
+                        name: mobileHelperProps.brief.helperName,
+                      })}
                       aria-expanded={mobileHelperSheetOpen}
                       aria-haspopup="dialog"
                       onClick={() => {
@@ -1283,8 +1294,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <span className="hidden min-[430px]:inline max-w-[78px] truncate">
                         {mobileHelperProps.brief.helperName === 'AI Helper' ? (
                           <>
-                            <span className="hidden min-[460px]:inline">Daily </span>
-                            <span>Plan</span>
+                            <span className="min-[460px]:hidden">{t('nav.shell.dailyPlanShort')}</span>
+                            <span className="hidden min-[460px]:inline">{t('nav.shell.dailyPlanFull')}</span>
                           </>
                         ) : (
                           mobileHelperProps.brief.helperName
@@ -1317,7 +1328,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       type="button"
                       data-testid="mobile-search-btn"
                       onClick={onOpenQuickJump}
-                      aria-label="Search workspace"
+                      aria-label={t('nav.shell.searchWorkspaceAria')}
                       className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border border-white/[0.09] bg-[#111215] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                     >
                       <Search className="w-4 h-4 shrink-0" />
@@ -1334,7 +1345,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       setAccountMenuOpen(false);
                       setMobileQuickCreateOpen(true);
                     }}
-                    aria-label="Quick Create"
+                    aria-label={t('nav.shell.quickCreateLabel')}
                     aria-expanded={mobileQuickCreateOpen}
                     aria-haspopup="dialog"
                     className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
@@ -1351,7 +1362,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       type="button"
                       data-testid="mobile-ai-agent-btn"
                       onClick={onToggleAiAgent}
-                      aria-label="Open AI Agent"
+                      aria-label={t('nav.shell.openAiAgentAria')}
                       aria-pressed={aiAgentOpen}
                       className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1.5 min-[430px]:px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         aiAgentOpen
@@ -1360,7 +1371,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden min-[430px]:inline">AI</span>
+                      <span className="hidden min-[430px]:inline">{t('nav.shell.askAiShort')}</span>
                       {linkedAssetsCount > 0 && (
                         <span className="font-mono text-[10px] tabular-nums">
                           {linkedAssetsCount}
@@ -1392,7 +1403,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       setAccountMenuOpen(false);
                       setMobileGuideOpen(true);
                     }}
-                    aria-label="Page Guide and App Tour"
+                    aria-label={t('guide.pageGuideAria')}
                     aria-expanded={mobileGuideOpen}
                     aria-haspopup="dialog"
                     className={`hidden min-[430px]:inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#111215] transition-colors cursor-pointer ${
@@ -1414,7 +1425,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         setMobileGuideOpen(false);
                         setAccountMenuOpen((open) => !open);
                       }}
-                      aria-label="Account and Cloud Sync"
+                      aria-label={t('nav.shell.accountSyncAria')}
                       aria-expanded={accountMenuOpen}
                       aria-haspopup="menu"
                       className={`relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#111215] cursor-pointer ${
@@ -1457,7 +1468,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                             className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center gap-2 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:bg-[#191a1f] cursor-pointer"
                           >
                             <HelpCircle className="w-4 h-4 text-[#d0d6e0] shrink-0" />
-                            <span>Page Guide &amp; App Tour</span>
+                            <span>{t('guide.pageGuideTitle')}</span>
                           </button>
                         </div>
                       </div>
@@ -1470,7 +1481,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               {currentSubTabs.length > 0 && (
                 <div
                   role="tablist"
-                  aria-label={`${sectionMeta.label} sub-navigation`}
+                  aria-label={t('nav.shell.sectionSubnavAria', { section: sectionMeta.label })}
                   className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-3 pb-2 pt-0.5"
                 >
                   {currentSubTabs.map((tab) => {
@@ -1594,7 +1605,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           ========================================================= */}
       {!hideMobileBottomNav && (
       <nav
-        aria-label="Mobile workspace navigation"
+        aria-label={t('nav.shell.mobileNavAria')}
         data-testid="workspace-mobile-bottom-nav"
         className={`md:hidden fixed bottom-0 inset-x-0 ${LAYER_CLASS.APP_CHROME} bg-[#08090a]/92 backdrop-blur-md border-t border-white/[0.08]`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
@@ -1628,7 +1639,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               >
                 <Icon className="w-5 h-5" />
                 <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
-                  {item.mobileLabel}
+                  {t(item.mobileLabelKey)}
                 </span>
               </button>
             );
@@ -1637,7 +1648,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           <button
             type="button"
             data-testid="mobile-nav-hub"
-            aria-label="Open All Tools"
+            aria-label={t('nav.shell.openAllToolsAria')}
             aria-current={isSecondaryHubActive ? 'page' : undefined}
             aria-expanded={mobileHubOpen}
             aria-haspopup="dialog"
@@ -1655,7 +1666,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           >
             <LayoutGrid className="w-5 h-5" />
             <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
-              All Tools
+              {t('nav.shell.allTools')}
             </span>
             {isSecondaryHubActive && !mobileHubOpen && (
               <span

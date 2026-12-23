@@ -37,6 +37,8 @@ import {
   isUserEmailVerifiedForCredits,
   type EmailVerificationCheckUser,
 } from './signupAbuseGuard.ts';
+import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export interface CreditWalletSnapshot {
   userId: string;
@@ -121,9 +123,28 @@ export function isInsufficientCreditsError(err: unknown): err is InsufficientCre
   return err instanceof InsufficientCreditsError;
 }
 
-export function sendInsufficientCreditsIfApplicable(res: Response, err: unknown): boolean {
+export function sendInsufficientCreditsIfApplicable(
+  res: Response,
+  err: unknown,
+  uiLanguage?: UiLanguage | string
+): boolean {
   if (!isInsufficientCreditsError(err)) return false;
-  res.status(402).json(err.toResponseBody());
+  const body = err.toResponseBody();
+  const lang = uiLanguage ?? getRequestUiLanguage(res.req);
+  const localized = localizeServerError(
+    'INSUFFICIENT_CREDITS',
+    lang,
+    `Insufficient credits (${body.remainingCredits} remaining, ${body.requiredCredits} required). Upgrade or add a credit pack to continue.`,
+    {
+      required: body.requiredCredits,
+      remaining: body.remainingCredits,
+      actionKey: body.actionKey,
+    }
+  );
+  res.status(402).json({
+    ...body,
+    ...localized,
+  });
   return true;
 }
 
@@ -186,32 +207,98 @@ export {
   isEmailVerificationRequiredError,
 };
 
-export function sendBillingGuardError(res: Response, err: unknown): boolean {
+export function sendBillingGuardError(
+  res: Response,
+  err: unknown,
+  uiLanguage?: UiLanguage | string
+): boolean {
+  const lang = uiLanguage ?? getRequestUiLanguage(res.req);
+
   if (isInsufficientCreditsError(err)) {
-    res.status(402).json(err.toResponseBody());
+    const body = err.toResponseBody();
+    const localized = localizeServerError(
+      'INSUFFICIENT_CREDITS',
+      lang,
+      `Insufficient credits (${body.remainingCredits} remaining, ${body.requiredCredits} required). Upgrade or add a credit pack to continue.`,
+      {
+        required: body.requiredCredits,
+        remaining: body.remainingCredits,
+        actionKey: body.actionKey,
+      }
+    );
+    res.status(402).json({
+      ...body,
+      ...localized,
+    });
     return true;
   }
   if (isEmailVerificationRequiredError(err)) {
-    res.status(403).json(err.toResponseBody());
+    const body = err.toResponseBody();
+    const localized = localizeServerError(
+      'EMAIL_VERIFICATION_REQUIRED',
+      lang,
+      body.message || 'Please verify your email address before using free credits.'
+    );
+    res.status(403).json({
+      ...body,
+      ...localized,
+      message: localized.error,
+    });
     return true;
   }
   if (isPlanUpgradeRequiredError(err)) {
-    res.status(403).json(err.toResponseBody());
+    const body = err.toResponseBody();
+    const planLabel = body.requiredPlan.charAt(0).toUpperCase() + body.requiredPlan.slice(1);
+    const localized = localizeServerError(
+      'PLAN_UPGRADE_REQUIRED',
+      lang,
+      body.message || `Upgrade to ${planLabel} to use this feature.`,
+      { requiredPlan: planLabel, feature: body.feature }
+    );
+    const finalMessage = lang === 'en' && body.message ? body.message : localized.error;
+    res.status(403).json({
+      ...body,
+      ...localized,
+      error: finalMessage,
+      message: finalMessage,
+    });
     return true;
   }
   if (isRefundAbuseLimitError(err)) {
-    res.setHeader('Retry-After', String(err.payload.retryAfterSec));
-    res.status(429).json(err.toResponseBody());
+    const body = err.toResponseBody();
+    const waitSec = body.retryAfterSec;
+    const waitLabel =
+      waitSec >= 3600
+        ? `${Math.ceil(waitSec / 3600)}h`
+        : waitSec >= 60
+          ? `${Math.ceil(waitSec / 60)}m`
+          : `${waitSec}s`;
+    const localized = localizeServerError(
+      'TOO_MANY_FAILED_ATTEMPTS',
+      lang,
+      `Too many failed attempts in a short window. Please wait ${waitLabel} before trying again.`,
+      { wait: waitLabel, retryAfterSec: waitSec }
+    );
+    res.setHeader('Retry-After', String(body.retryAfterSec));
+    res.status(429).json({
+      ...body,
+      ...localized,
+    });
     return true;
   }
   if (isMeteredExecutionError(err)) {
+    const refundNotice = localizeServerError(
+      'NO_CREDITS_CHARGED',
+      lang,
+      'No credits were charged.'
+    ).error;
     res.status(err.httpStatus).json({
       ok: false,
       code: err.code,
       error: err.publicMessage,
       ...(err.violations && err.violations.length > 0 ? { violations: err.violations } : {}),
       refunded: true,
-      refundNotice: 'No credits were charged.',
+      refundNotice,
     });
     return true;
   }

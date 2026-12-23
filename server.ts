@@ -3154,8 +3154,14 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
         goalHint: cleanFallbackText.slice(0, 120) || 'Voice DNA Extraction',
       });
       const compiledVoiceBrain = compileBrainPromptBlock(voiceBrainCtx);
+      const voiceUiLang = getRequestUiLanguage(req);
+      const voiceLangDirective = buildAiLanguageDirective({
+        uiLanguage: voiceUiLang,
+        contentLanguage: voiceBrainCtx?.dna?.contentOutputLanguage || null,
+        scope: 'chat_and_coaching',
+      });
 
-      const analysisPrompt = `${compiledVoiceBrain}\n\n${buildVoiceDnaMultimodalAnalysisPrompt(
+      const analysisPrompt = `${voiceLangDirective}\n\n${compiledVoiceBrain}\n\n${buildVoiceDnaMultimodalAnalysisPrompt(
         validRecordings.map((r) => ({
           stepLabel: r.stepLabel,
           promptText: r.promptText,
@@ -3312,8 +3318,16 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
         goalHint: safeTopic,
       });
       const compiledPreviewBrain = compileBrainPromptBlock(previewBrainCtx);
+      const previewUiLang = getRequestUiLanguage(req);
+      const previewLangDirective = buildAiLanguageDirective({
+        uiLanguage: previewUiLang,
+        contentLanguage: previewBrainCtx?.dna?.contentOutputLanguage || null,
+        scope: 'chat_and_coaching',
+      });
 
-      const previewPrompt = `${compiledPreviewBrain}
+      const previewPrompt = `${previewLangDirective}
+
+${compiledPreviewBrain}
 
 Generate a quick, ultra-authentic "Voice Mirror" preview proving you have nailed this creator's natural spoken voice.
 
@@ -7113,7 +7127,15 @@ RETURN STRICT JSON WITH:
           .json({ error: 'Provide at least a short sample script (80+ characters) to analyze its Style DNA.' });
       }
 
-      const prompt = `Analyze the following creator script document and reverse-engineer its exact Style DNA so we can generate brand-new original scripts in this exact structure and voice.
+      const styleUiLang = getRequestUiLanguage(req);
+      const styleLangDirective = buildAiLanguageDirective({
+        uiLanguage: styleUiLang,
+        scope: 'chat_and_coaching',
+      });
+
+      const prompt = `${styleLangDirective}
+
+Analyze the following creator script document and reverse-engineer its exact Style DNA so we can generate brand-new original scripts in this exact structure and voice.
 
 SOURCE LABEL: ${sourceLabel || 'Imported Reference Document'}
 RAW SCRIPT SAMPLE:
@@ -7132,7 +7154,7 @@ Extract:
 - beatStructure: Array of 5–6 timecoded beats (timeSegment, section, purpose)
 - signaturePhrases: 4–6 recurring structural phrases or transitions found in the scripts`;
 
-      const styleCacheKey = buildCompactCacheKey([sourceLabel || 'doc', rawText.slice(0, 600), rawText.length]);
+      const styleCacheKey = buildCompactCacheKey([styleUiLang, sourceLabel || 'doc', rawText.slice(0, 600), rawText.length]);
       const cachedStyle = styleAnalyzeCache.get(styleCacheKey);
       if (cachedStyle) {
         return res.json({ styleDNA: cachedStyle.value });
@@ -7243,6 +7265,16 @@ Extract:
         activeScript
       );
 
+      const chatUiLang = getRequestUiLanguage(req);
+      const chatContentLang =
+        (creatorCtx?.aiContext as { contentOutputLanguage?: string } | undefined)
+          ?.contentOutputLanguage || null;
+      const chatLangDirective = buildAiLanguageDirective({
+        uiLanguage: chatUiLang,
+        contentLanguage: chatContentLang,
+        scope: 'chat_and_coaching',
+      });
+
       const composed = composePrefixCachedChatPrompt({
         staticSystemInstruction:
           'You are the Creator AI Director. Deliver concise, practical, camera-ready creative direction with zero fluff.',
@@ -7251,6 +7283,7 @@ Extract:
         activeProjectContextBlock: roleInstruction,
         rollingSummary: summaryResult.rollingSummary,
         recentMessages: windowSplit.recentMessages,
+        volatileTurnContextBlock: chatLangDirective,
         userMessage: message.trim().slice(0, 4000),
       });
 
@@ -13546,6 +13579,13 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
           ? { mimeType: attachMatch[1], data: attachMatch[2] }
           : null;
 
+      const boardChatUiLang = getRequestUiLanguage(req);
+      const boardChatLangDirective = buildAiLanguageDirective({
+        uiLanguage: boardChatUiLang,
+        contentLanguage: boardBrainCtx?.dna?.contentOutputLanguage || null,
+        scope: 'chat_and_coaching',
+      });
+
       const composedBoard = composePrefixCachedChatPrompt({
         staticSystemInstruction: staticBoardSystemInstruction,
         creatorProfileBlock: creatorCtx?.contextBlock,
@@ -13553,7 +13593,9 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         activeProjectContextBlock: activeBoardProjectBlock,
         rollingSummary: summaryResult.rollingSummary,
         recentMessages: windowSplit.recentMessages,
-        volatileTurnContextBlock: volatileBoardTurnContext,
+        volatileTurnContextBlock: [boardChatLangDirective, volatileBoardTurnContext]
+          .filter(Boolean)
+          .join('\n\n'),
         userMessage: message.trim().slice(0, 4000),
         attachmentInlineData: validAttachment,
       });
@@ -16518,7 +16560,19 @@ Respond ONLY with a JSON object inside a \`\`\`json code fence:
         }
       }
 
-      const dnaPrompt = `Synthesize a crisp, creator-usable Brand Voice DNA profile for "${cleanName}".
+      const boardDnaUiLang = getRequestUiLanguage(req);
+      const boardDnaLangDirective = buildAiLanguageDirective({
+        uiLanguage: boardDnaUiLang,
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string'
+            ? req.body.contentOutputLanguage
+            : null,
+        scope: 'chat_and_coaching',
+      });
+
+      const dnaPrompt = `${boardDnaLangDirective}
+
+Synthesize a crisp, creator-usable Brand Voice DNA profile for "${cleanName}".
 
 NICHE: ${typeof niche === 'string' && niche.trim() ? niche.trim().slice(0, 220) : 'Personal Brand & High-Retention Content'}
 SOCIAL & WEBSITE SIGNALS:
@@ -16837,11 +16891,22 @@ Return JSON with:
       }
 
       try {
+        const metaAdsUiLang = getRequestUiLanguage(req);
+        const metaAdsLangDirective = buildAiLanguageDirective({
+          uiLanguage: metaAdsUiLang,
+          contentLanguage:
+            typeof req.body?.contentOutputLanguage === 'string'
+              ? req.body.contentOutputLanguage
+              : null,
+          scope: 'chat_and_coaching',
+        });
         const ai = getGenAIClient();
         const searchResp = await ai.models.generateContent({
           model: TIER_2_CREATIVE_MODEL,
           __aiTask: 'director-tool',
-          contents: `Search live web / Meta Ad Library references for ${mode === 'facebook-page' ? `Facebook Page URL or handle "${q}"` : `keyword/brand "${q}"`} tailored to ${typeof brandName === 'string' ? brandName.slice(0, 60) : 'YouTuMax'}.
+          contents: `${metaAdsLangDirective}
+
+Search live web / Meta Ad Library references for ${mode === 'facebook-page' ? `Facebook Page URL or handle "${q}"` : `keyword/brand "${q}"`} tailored to ${typeof brandName === 'string' ? brandName.slice(0, 60) : 'YouTuMax'}.
 Return ONLY a valid JSON object matching:
 {"ads":[{"brandName":"...","pageHandle":"@...","platform":"instagram"|"facebook","headline":"...","primaryText":"...","ctaLabel":"...","format":"Video Ad"|"Static Image"|"Carousel Ad","activeDays":28,"hookAngle":"...","whyItConverts":"...","landingUrl":"https://..."}]}`,
           config: {
@@ -17249,8 +17314,16 @@ Return ONLY valid JSON:
       const safeScope: 'today' | 'always' = scope === 'today' ? 'today' : 'always';
       const todayKey = new Date().toISOString().slice(0, 10);
 
+      const skillUiLang = getRequestUiLanguage(req);
+      const skillLangDirective = buildAiLanguageDirective({
+        uiLanguage: skillUiLang,
+        scope: 'all_fields',
+      });
+
       const ai = getGenAIClient();
-      const researchPrompt = `You are a Master Researcher and World-Class Practitioner Builder.
+      const researchPrompt = `${skillLangDirective}
+
+You are a Master Researcher and World-Class Practitioner Builder.
 The creator (${safeBrand}) wants to train an AI Specialist Agent for the following mission:
 
 CREATOR SKILL BRIEF:
@@ -17375,8 +17448,19 @@ Return ONLY a single valid JSON object (no markdown fences needed, or clean JSON
         return res.status(400).json({ error: 'Tell the Brand Editor what you want to refine.' });
       }
       const brandSummaryJson = currentBrand ? JSON.stringify(currentBrand).slice(0, 3000) : '{}';
+      const brandRefineUiLang = getRequestUiLanguage(req);
+      const brandRefineLangDirective = buildAiLanguageDirective({
+        uiLanguage: brandRefineUiLang,
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string'
+            ? req.body.contentOutputLanguage
+            : null,
+        scope: 'chat_and_coaching',
+      });
       const parsed = (await generateStructuredJson({
-        prompt: `You are an elite Brand Voice & Positioning Editor. Refine this Brand Profile based on the creator's instruction.
+        prompt: `${brandRefineLangDirective}
+
+You are an elite Brand Voice & Positioning Editor. Refine this Brand Profile based on the creator's instruction.
 
 CURRENT BRAND PROFILE:
 ${brandSummaryJson}
@@ -17457,6 +17541,15 @@ Return JSON with refined fields:
         applyVoiceDna = true,
       } = req.body ?? {};
       const chList = Array.isArray(channels) && channels.length > 0 ? channels.join(', ') : 'Instagram, LinkedIn';
+      const composerUiLang = getRequestUiLanguage(req);
+      const composerLangDirective = buildAiLanguageDirective({
+        uiLanguage: composerUiLang,
+        contentLanguage:
+          applyVoiceDna !== false && typeof contentOutputLanguage === 'string'
+            ? contentOutputLanguage
+            : null,
+        scope: 'script_and_content',
+      });
 
       if (structuredPack) {
         const safePlatform =
@@ -17490,7 +17583,9 @@ Return JSON with refined fields:
             ? `\nPREFERRED CTA ANCHOR: Reuse or naturally adapt "${defaultCta.trim().slice(0, 180)}" inside pinnedComment or caption closing.`
             : '';
 
-        const structuredPrompt = `Generate a publish-ready platform packaging pack tailored strictly for ${safePlatform}.
+        const structuredPrompt = `${composerLangDirective}
+
+Generate a publish-ready platform packaging pack tailored strictly for ${safePlatform}.
 
 ${typeof brandVoiceBlock === 'string' && brandVoiceBlock.trim() ? brandVoiceBlock.trim().slice(0, 3000) : 'Voice: Direct, clear, high-retention creator copy.'}${langLine}${tabooLine}${ctaLine}
 
@@ -17539,7 +17634,9 @@ Return ONLY JSON with keys: coverTitle, caption, pinnedComment, hashtags (array 
       }
 
       const ai = getGenAIClient();
-      const prompt = `Write or polish a publish-ready social post in the creator's exact Brand Voice.
+      const prompt = `${composerLangDirective}
+
+Write or polish a publish-ready social post in the creator's exact Brand Voice.
 TARGET CHANNELS: ${chList}
 POST TITLE: ${typeof title === 'string' ? title.slice(0, 160) : 'Untitled Post'}
 BRAND VOICE DNA:
@@ -20315,7 +20412,14 @@ Respond ONLY with a valid JSON object inside a \`\`\`json code fence:
 
       const ai = getGenAIClient();
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `You are a Creative Strategist advising a creator inside their MR Agent Board "${safeTitle}".
+      const nextStepUiLang = getRequestUiLanguage(req);
+      const nextStepLangDirective = buildAiLanguageDirective({
+        uiLanguage: nextStepUiLang,
+        scope: 'all_fields',
+      });
+      const prompt = `${nextStepLangDirective}
+
+You are a Creative Strategist advising a creator inside their MR Agent Board "${safeTitle}".
 Brand: ${String(brandName || activeCreator.handle || 'MR').slice(0, 80)} (${String(brandNiche || activeCreator.niche).slice(0, 120)})
 Brand Voice: ${String(brandVoiceSummary || '').slice(0, 400)}
 

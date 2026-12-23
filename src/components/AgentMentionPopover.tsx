@@ -5,11 +5,11 @@ import { LAYER_CLASS } from '../utils/layerScale';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { getLinkedAssetKey, type LinkedAgentAsset } from '../utils/ecosystemBus';
 import {
-  LINKED_ASSET_TYPE_LABELS,
   type WorkspaceSearchMatch,
   type WorkspaceSearchTypeFilter,
 } from '../utils/rootNetworkUtils';
 import { renderLinkedAssetTypeIcon } from './LinkedContextTray';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AgentMentionPopoverProps {
   query: string;
@@ -23,14 +23,14 @@ interface AgentMentionPopoverProps {
   onSelectMatch: (match: WorkspaceSearchMatch) => void;
 }
 
-const FILTER_TABS: Array<{ id: WorkspaceSearchTypeFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'reel', label: 'Reels' },
-  { id: 'template', label: 'Templates' },
-  { id: 'script', label: 'Scripts' },
-  { id: 'hook', label: 'Hooks' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'board', label: 'Board' },
+const FILTER_TAB_IDS: WorkspaceSearchTypeFilter[] = [
+  'all',
+  'reel',
+  'template',
+  'script',
+  'hook',
+  'timeline',
+  'board',
 ];
 
 /**
@@ -48,6 +48,9 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
   onHoverIndex,
   onSelectMatch,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
+
   const linkedKeys = new Set(
     linkedAssets.map((item) => getLinkedAssetKey(item.type, item.id))
   );
@@ -56,7 +59,7 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
     <motion.div
       data-testid="agent-at-mention-popover"
       role="listbox"
-      aria-label="Link workspace asset to AI Agent"
+      aria-label={t('agent.mention.listboxAria')}
       initial={{ opacity: 0, y: 6, scale: 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 460, damping: 32, duration: 0.16 }}
@@ -68,12 +71,14 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
         <div className="flex items-center gap-1.5 min-w-0">
           <Search className="w-3 h-3 text-[#8b5cf6] shrink-0" />
           <span className="font-mono uppercase tracking-wider text-[#C2CBD4] truncate">
-            {query.trim() ? `Link "@${query.trim()}"` : 'Link Workspace Asset'}
+            {query.trim()
+              ? t('agent.mention.linkQueryHeader', { query: query.trim() })
+              : t('agent.mention.linkAssetHeader')}
           </span>
         </div>
         <div className="flex items-center gap-2 font-mono text-[10px] text-[#8D99A6] shrink-0">
           {isLoading && <Loader2 className="w-3 h-3 animate-spin text-[#8b5cf6]" />}
-          <span>↑↓ · Enter / Tab · Esc</span>
+          <span>{t('agent.mention.keyboardHint')}</span>
         </div>
       </div>
 
@@ -82,22 +87,22 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
         data-testid="agent-at-filter-bar"
         className="px-2 sm:px-2.5 py-1.5 border-b border-[#222B35] flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar bg-[#0B0E11]/55"
       >
-        {FILTER_TABS.map((tab) => {
-          const isActive = activeType === tab.id;
+        {FILTER_TAB_IDS.map((tabId) => {
+          const isActive = activeType === tabId;
           return (
             <button
-              key={tab.id}
+              key={tabId}
               type="button"
-              data-testid={`agent-at-filter-${tab.id}`}
+              data-testid={`agent-at-filter-${tabId}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChangeType(tab.id)}
+              onClick={() => onChangeType(tabId)}
               className={`px-1.5 sm:px-2 py-0.5 rounded-[5px] text-[10px] sm:text-[10.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 isActive
                   ? 'bg-[#123138] border border-[#8b5cf6]/60 text-[#F3F5F7]'
                   : 'border border-transparent text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#13181E]'
               }`}
             >
-              {tab.label}
+              {t(`agent.mention.filters.${tabId}`)}
             </button>
           );
         })}
@@ -111,16 +116,16 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
             className="px-3.5 py-5 text-center text-[11.5px] text-[#8D99A6]"
           >
             {isLoading
-              ? 'Searching workspace records...'
+              ? t('agent.mention.searching')
               : query.trim()
-                ? `No matching workspace assets for "${query.trim()}".`
-                : 'No workspace assets in this category yet.'}
+                ? t('agent.mention.noMatchesQuery', { query: query.trim() })
+                : t('agent.mention.noMatchesCategory')}
           </div>
         ) : (
           matches.map((match, idx) => {
             const isHighlighted = idx === highlightIndex % Math.max(1, matches.length);
             const isAlreadyLinked = linkedKeys.has(getLinkedAssetKey(match.type, match.id));
-            const typeMeta = LINKED_ASSET_TYPE_LABELS[match.type];
+            const typeLabel = t(`agent.mention.types.${match.type}`);
             return (
               <button
                 key={`${match.type}:${match.id}`}
@@ -165,7 +170,7 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
                     </div>
                     <div className="text-[10.5px] text-[#8D99A6] truncate flex items-center gap-1.5 mt-0.5">
                       <span className="font-mono text-[9.5px] uppercase text-[#C2CBD4]">
-                        {typeMeta?.short || match.type}
+                        {typeLabel}
                       </span>
                       {match.subtitle && (
                         <>
@@ -181,10 +186,10 @@ export const AgentMentionPopover: React.FC<AgentMentionPopoverProps> = ({
                   {isAlreadyLinked ? (
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#38B27A]">
                       <Check className="w-3 h-3" />
-                      Linked
+                      {t('agent.mention.linkedStatus')}
                     </span>
                   ) : isHighlighted ? (
-                    <span className="font-mono text-[10px] text-[#8b5cf6]">Link ↵</span>
+                    <span className="font-mono text-[10px] text-[#8b5cf6]">{t('agent.mention.linkEnterHint')}</span>
                   ) : null}
                 </div>
               </button>

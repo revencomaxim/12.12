@@ -6,7 +6,11 @@
  */
 
 import type { Request, Response } from 'express';
-import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
+import {
+  getRequestUiLanguage,
+  localizeRateLimitBucketLabel,
+  localizeServerError,
+} from './requestLanguage.ts';
 
 export type AiRateLimitBucketId = 'brief_copilot' | 'preflight_audit' | 'global_agent';
 
@@ -208,13 +212,14 @@ export function enforceExpressAiRateLimit(
         : `${verdict.retryAfterSec}s`;
 
   const uiLang = getRequestUiLanguage(req);
+  const localizedLabel = localizeRateLimitBucketLabel(bucket, uiLang, cfg.label);
   const errorCode = verdict.limitScope === 'day' ? 'RATE_LIMITED_DAY' : 'RATE_LIMITED';
   const fallbackMsg =
     verdict.limitScope === 'day'
-      ? `You've reached today's ${cfg.label} limit (${cfg.perDayLimit}/day). Try again in ${waitLabel}.`
-      : `Too many ${cfg.label} requests right now — please wait ${waitLabel} and try again.`;
+      ? `You've reached today's ${localizedLabel} limit (${cfg.perDayLimit}/day). Try again in ${waitLabel}.`
+      : `Too many ${localizedLabel} requests right now — please wait ${waitLabel} and try again.`;
   const localized = localizeServerError(errorCode, uiLang, fallbackMsg, {
-    label: cfg.label,
+    label: localizedLabel,
     limit: cfg.perDayLimit,
     wait: waitLabel,
   });
