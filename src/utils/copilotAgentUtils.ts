@@ -293,6 +293,70 @@ export function buildCleanBlueprintSummary(
 }
 
 /**
+ * Computes a canonical `section:subtab` key (e.g. `discover:tracked`, `plan:results`,
+ * `studio:teleprompter`, `dna:usage`, `insights:pulse`) so ultra-short queries in Global AI Agent
+ * route accurately to the user's currently open domain module.
+ */
+export function resolveCanonicalActiveViewKey(params: {
+  activeSection?: string;
+  activeSubTabs?: {
+    discover?: string;
+    vault?: string;
+    studio?: string;
+    pipeline?: string;
+    dna?: string;
+  } | null;
+  activeTab?: string;
+  discoverTrackedMode?: string;
+  pipelineMode?: string;
+  isTeleprompterActive?: boolean;
+}): string {
+  const section = String(params.activeSection || '').trim().toLowerCase();
+  const subTabs = params.activeSubTabs || {};
+  const tab = String(params.activeTab || '').trim().toLowerCase();
+
+  if (params.isTeleprompterActive) {
+    return 'studio:teleprompter';
+  }
+  if (tab === 'performance' || (section === 'discover' && subTabs.discover === 'tracked' && params.discoverTrackedMode === 'my-channel')) {
+    return 'insights:pulse';
+  }
+  if (section === 'discover') {
+    const sub = String(subTabs.discover || (tab === 'tracked' ? 'tracked' : tab === 'sound' ? 'sounds' : 'videoradar')).toLowerCase();
+    return `discover:${sub}`;
+  }
+  if (section === 'vault' || tab === 'vault' || tab === 'library') {
+    const sub = String(subTabs.vault || 'projects').toLowerCase();
+    return `library:${sub}`;
+  }
+  if (section === 'studio') {
+    const sub = String(subTabs.studio || (tab === 'carousels' ? 'carousels' : tab === 'storyboard' ? 'storyboard' : 'scripts')).toLowerCase();
+    return `studio:${sub}`;
+  }
+  if (section === 'video-editor') {
+    return 'video-editor:editor';
+  }
+  if (section === 'pipeline' || tab === 'schedule' || tab === 'home') {
+    const sub =
+      params.pipelineMode === 'timeline'
+        ? 'calendar'
+        : String(subTabs.pipeline || 'board').toLowerCase();
+    return `plan:${sub}`;
+  }
+  if (section === 'dna' || tab === 'profile' || tab === 'system-status') {
+    const sub =
+      tab === 'system-status'
+        ? 'system-status'
+        : String(subTabs.dna || 'profile').toLowerCase();
+    return `dna:${sub}`;
+  }
+  if (tab === 'notes') {
+    return 'library:quick-notes';
+  }
+  return section ? `${section}:${tab || 'default'}` : tab || 'studio:scripts';
+}
+
+/**
  * Builds the compact, read-only `activeViewContext` attached on every Copilot message.
  * Contains strictly NO base64 image data.
  */

@@ -221,6 +221,7 @@ import {
 } from './utils/creatorMemoryUtils';
 import {
   buildActiveViewContext,
+  resolveCanonicalActiveViewKey,
   type CopilotPendingConfirmation,
   type NextMoveActionChip,
   type PulseOutlierInsight,
@@ -15687,6 +15688,14 @@ export default function App() {
                                   : activeTab === 'sound'
                                     ? 'Sound Lab · Audio & SFX'
                                     : String(activeTab).toUpperCase();
+    const activeViewKey = resolveCanonicalActiveViewKey({
+      activeSection,
+      activeSubTabs,
+      activeTab,
+      discoverTrackedMode,
+      pipelineMode,
+      isTeleprompterActive: Boolean(filmingScriptId),
+    });
     const resolvedAgentUid = syncedUid || googleUser?.uid || 'guest';
     const resolvedAgentProfileId = activeCreatorProfileRecord?.id || 'default';
     const canonicalWorkspaceSnapshot = buildCanonicalWorkspaceSnapshot({
@@ -15746,6 +15755,7 @@ export default function App() {
         pendingModeRequest={copilotPendingMode}
         onConsumePendingModeRequest={() => setCopilotPendingMode(null)}
         activeViewLabel={activeViewLabel}
+        activeViewKey={activeViewKey}
         selectedContext={copilotContext}
         onClearSelectedContext={() => setCopilotContext(null)}
         selectedBoardCards={selectedBoardCards}

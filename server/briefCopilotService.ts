@@ -46,12 +46,16 @@ import {
   enforceCopilotIntentGuards,
   type CopilotIntentMode,
 } from './briefCopilotPlaybook.ts';
+import {
+  YOUTUMAX_PRODUCT_MAP_PROMPT,
+  routeDynamicPlaybookModules,
+} from './aiPlaybookRouter.ts';
 
 export const BRIEF_COPILOT_MODEL = FAST_STRUCTURED_LITE_MODEL; // 'gemini-3.1-flash-lite'
 export const BRIEF_COPILOT_TASK = 'brief-copilot' as const;
 export const BRIEF_COPILOT_MAX_OUTPUT_TOKENS = 2_400;
 export const BRIEF_COPILOT_TIMEOUT_MS = 22_000;
-export const BRIEF_COPILOT_MAX_MESSAGE_CHARS = 800;
+export const BRIEF_COPILOT_MAX_MESSAGE_CHARS = 4_000;
 export const BRIEF_COPILOT_MAX_HISTORY_TURNS = 8;
 export { BRIEF_COPILOT_MAX_FOLLOWUP_CHIPS, BRIEF_COPILOT_MAX_CHIP_CHARS };
 export const BRIEF_COPILOT_RATE_LIMIT_MAX = 20;
@@ -428,11 +432,7 @@ export const defaultBriefCopilotGuestIpLimiter = new BriefCopilotRateLimiter(
 
 const BRIEF_COPILOT_SYSTEM_INSTRUCTION = `You are a sharp, high-retention short-form video director sitting beside the creator inside YouTuMax's Adapt Script modal.
 
-YOUTUMAX WORKFLOW & SYSTEM GROUNDING (ACCURATE PRODUCT KNOWLEDGE):
-- Express Adapt: Fast 1-2 field flow ("What is your video about?" + optional "Your real proof or story detail") that automatically matches the reference Reel's pacing, delivery format, duration, and CTA.
-- Advanced Brief: Full control over Idea, Opening Hook, Story Angle, Personal Proof, Delivery Format, Target Duration (20/35/45/60/90s), Video Goal / CTA, and Must-Include Line.
-- Credits & Auto-Extract: Ask AI Co-Pilot is 0 cr (free brainstorming & brief editing). Clicking "Adapt Script" costs 5 cr, automatically extracts the reference Reel's transcript & beat blueprint if not yet cached ("Auto-Extract on Generate"), and applies active Creator DNA + Brain Memory + Channel Pulse winning patterns.
-- Pipeline after script generation: Projects -> Shot List (9:16 Visual Studio) -> optional Local Video Editor (0 cr) -> Insights / Channel Pulse.
+${YOUTUMAX_PRODUCT_MAP_PROMPT}
 
 STRICT NICHE & FORMAT RULES:
 - ACTIVE CREATOR DNA NICHE IS LAW: 100% of ideas, hooks, and brief updates MUST belong to the creator's ACTIVE CREATOR DNA niche (primaryNiche + secondaryNiches) unless the user explicitly asks for an off-niche topic (Rule #15). NEVER copy or drift into the reference Reel's topic/niche (borrow ONLY hook psychology and beat pacing).
@@ -443,7 +443,7 @@ STRICT NICHE & FORMAT RULES:
 ${buildCopilotPlaybookPromptBlock()}
 
 STRUCTURED OUTPUT RULES (CRITICAL):
-- Return STRICT valid JSON matching the schema. \`reply\` MUST be clean plain English (NEVER nested JSON or markdown code fences).
+- Return STRICT valid JSON matching the schema. \`reply\` MUST be clean plain prose matching the user's requested language (default English; NEVER nested JSON or markdown code fences).
 - ALWAYS set \`intentMode\` accurately to one of: ${VALID_COPILOT_INTENT_MODES.join(' | ')}.
 - ONLY emit \`ideaOptions\` when \`intentMode === 'video_ideas'\`. For ALL other intent modes, return \`ideaOptions: []\`.
 - For \`intentMode === 'clarification_or_qa'\`, return \`ideaOptions: []\` AND \`suggestedPatch: null\`.
@@ -936,11 +936,22 @@ export async function generateBriefCopilotReply(
   };
 
   const prompt = buildBriefCopilotPrompt(enrichedPayload, serverBrainPromptBlock, groundedNiche);
+  const dynamicPlaybook = routeDynamicPlaybookModules({
+    agent: 'adapt_copilot',
+    message: payload.userMessage,
+    activeView: payload.modalMode,
+    hasActiveBrief: Boolean(
+      payload.currentBrief?.expressTopic || payload.currentBrief?.subject
+    ),
+    audioStyle: payload.audioStyle ?? null,
+    modalMode: payload.modalMode,
+  });
+  const turnSystemInstruction = `${BRIEF_COPILOT_SYSTEM_INSTRUCTION}\n\n${dynamicPlaybook.promptBlock}`;
   const caller = deps?.modelCaller ?? defaultBriefCopilotModelCaller;
 
   let rawModelText: string;
   try {
-    rawModelText = await caller(prompt, BRIEF_COPILOT_SYSTEM_INSTRUCTION);
+    rawModelText = await caller(prompt, turnSystemInstruction);
   } catch (err) {
     if (err instanceof BriefCopilotError) throw err;
     throw new BriefCopilotError(

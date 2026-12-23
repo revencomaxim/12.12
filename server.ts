@@ -482,6 +482,11 @@ import { createLegalWithdrawalRouter } from './server/legalWithdrawalRoute.ts';
 import { createCreditMeterMiddleware } from './server/creditMeterMiddleware.ts';
 import { handleBriefCopilotRequest } from './server/briefCopilotService.ts';
 import {
+  YOUTUMAX_PRODUCT_MAP_PROMPT,
+  applyGlobalAgentSafetyGuard,
+  routeDynamicPlaybookModules,
+} from './server/aiPlaybookRouter.ts';
+import {
   accumulatorToCreditTelemetry,
   runWithCostAccumulator,
 } from './server/costTelemetry.ts';
@@ -14375,6 +14380,7 @@ ${normalizedSourceHooks
         brandName,
         brandVoice,
         activeView,
+        activeViewSubTab,
         activeViewContext,
         selectedContext,
         recentActions,
@@ -15216,7 +15222,9 @@ PURE DISCOVERY ISOLATION RULES (CRITICAL):
 BEHAVIOR & VISUAL FORMATTING RULES:
 - Start with a crisp 1-sentence executive summary at the very top.
 - Group recommendations under clear \`### Section Title\` headings with concise \`* **Key Label:** value\` bullets (1-2 lines max).
-- Put exact spoken hook examples inside a blockquote (\`> "Spoken hook line..."\`).`
+- Put exact spoken hook examples inside a blockquote (\`> "Spoken hook line..."\`).
+
+${YOUTUMAX_PRODUCT_MAP_PROMPT}`
         : `You are YouTuMax AI Agent ("The Brain") — a live, streaming, ecosystem-wide operator with Hand 1 (16 unified Cross-App Tools) and Hand 2 (Live UI Co-Pilot).
 
 ADAPTIVE COACHING & FLEXIBILITY MANDATE:
@@ -15242,7 +15250,9 @@ YOUR 16 UNIFIED FOUR-HANDS TOOLS (CALL IN PARALLEL WHEN INDEPENDENT):
 BEHAVIOR & VISUAL FORMATTING RULES:
 - Never say you lack browsing, UI control, or workspace access. Execute directly via your tools and confirm concisely what you did. Every write turn is recorded in a server-side Undo batch so users can 1-tap Undo safely.
 - Start with a crisp 1-sentence executive summary at the very top.
-- Organize structured outputs under clear \`### Section Title\` headings with concise \`* **Key Label:** value\` bullets (1-2 lines max) and \`> "Spoken hook line..."\` blockquotes.`;
+- Organize structured outputs under clear \`### Section Title\` headings with concise \`* **Key Label:** value\` bullets (1-2 lines max) and \`> "Spoken hook line..."\` blockquotes.
+
+${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
 
       const resolvedBrandVoice =
         typeof brandVoice === 'string' && brandVoice.trim()
@@ -15399,8 +15409,20 @@ BEHAVIOR & VISUAL FORMATTING RULES:
             .filter(Boolean)
             .join('\n\n');
 
+      const cleanActiveViewSubTab =
+        typeof activeViewSubTab === 'string' && activeViewSubTab.trim()
+          ? activeViewSubTab.trim().slice(0, 80)
+          : '';
+      const dynamicAgentPlaybook = routeDynamicPlaybookModules({
+        agent: 'global_agent',
+        message: cleanMessage,
+        activeView: cleanActiveViewSubTab || safeView,
+        hasActiveBrief: Boolean(normalizedApprovedBrief),
+      });
+
       const volatileTurnContext = isDiscoveryMode
         ? [
+            dynamicAgentPlaybook.promptBlock,
             discoveredVideos.length > 0
               ? `VERIFIED LIVE PLAYABLE VIDEOS MATCHING THIS REQUEST (cite their exact titles & URLs):\n${discoveredVideos
                   .map(
@@ -15419,6 +15441,7 @@ MANDATORY RESPONSE RULES:
             .filter(Boolean)
             .join('\n\n')
         : [
+            dynamicAgentPlaybook.promptBlock,
             episodicMemoriesPromptBlock,
             canonicalSnapshotPrompt,
             activeViewPromptBlock,
@@ -15734,6 +15757,12 @@ MANDATORY RESPONSE RULES:
             targetSeconds: requestedDurationSec ?? undefined,
           }).text
         : sanitizeAgentOutputHygiene(gatedReplyText);
+
+      gatedReplyText = applyGlobalAgentSafetyGuard({
+        userMessage: cleanMessage,
+        replyText: gatedReplyText,
+        routeResult: dynamicAgentPlaybook,
+      }).text;
 
       const gatedMutations =
         !copilotIsTabooRecall && activeTabooWords.length > 0

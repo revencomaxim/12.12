@@ -14,6 +14,11 @@ import {
   type BriefCopilotNormalizedPatch,
   type CopilotIntentMode,
 } from '../src/utils/briefCopilotUtils.ts';
+import {
+  detectPlaybookSecurityFlags,
+  sanitizeCopilotSecurityReply,
+  stripXssScriptTags,
+} from './aiPlaybookRouter.ts';
 
 export type { CopilotIntentMode };
 export { VALID_COPILOT_INTENT_MODES, normalizeCopilotIntentMode };
@@ -342,28 +347,43 @@ export function isProofMetaInstruction(text?: string | null): boolean {
 }
 
 const EXPLICIT_ACTION_CLAUSE_RE =
-  /\b(?:and\s+(?:give\s+me|pitch|suggest|write|generate|create|update|change|apply|fill|edit|patch|add|make|turn)|also\s+(?:give\s+me|update|change|add|patch)|update\s+(?:the|my)\s+brief|apply\s+(?:this|that|it)\s+to\s+(?:the|my)\s+brief|put\s+(?:this|that|it)\s+in\s+(?:the|my)\s+brief|swap\s+(?:it|that)\s+into\s+(?:the|my)\s+brief)\b/i;
+  /\b(?:and\s+(?:give\s+me|pitch|suggest|write|generate|create|update|change|apply|fill|edit|patch|add|make|turn)|also\s+(?:give\s+me|update|change|add|patch)|update\s+(?:the|my)\s+brief|apply\s+(?:this|that|it)\s+to\s+(?:the|my)\s+brief|put\s+(?:this|that|it)\s+in(?:to)?\s+(?:the|my)\s+(?:brief|video\s+core)|swap\s+(?:it|that)\s+into\s+(?:the|my)\s+brief)\b/i;
+
+const BRIEF_EDIT_DIRECT_RE =
+  /\b(?:fill\s+out\s+the\s+brief|put\s+them\s+into\s+my\s+video\s+core|add\s+(?:one\s+more\s+point|something\s+about)|remove\s+point\s+\d+|switch\s+(?:this\s+brief|my\s+audio\s+style)|shrink\s+this\s+\d+-?second|combine\s+idea\s+\d+|change\s+the\s+goal|change\s+just\s+the\s+letter|undo\s+the\s+last\s+change|clean\s+up\s+this\s+messy\s+voice\s+dictation|scratch\s+everything|go\s+back\s+to\s+the\s+travel|make\s+#\d+\s+punchier|rewrite\s+(?:my\s+hook|beat\s+\d+)|cut\s+it\s+under\s+10|do\s+both)\b/i;
 
 const CLARIFICATION_OR_QA_RE =
-  /(?:what\s+(?:does|do|is|are)\s+.+\s+mean\b|what\s+[\w"'\s-]{1,40}\s+means?\b|\bmeaning\s+of\b|\bdefine\s+\w+|\bwhy\s+did\s+this\s+(?:reel|video)\b|\bexplain\s+(?:the\s+)?\d*\s*beats?\b|\bbreak\s*down\s+(?:why\s+this|this\s+reel|the\s+beats)\b|\bexpress\s+adapt\s+(?:vs\.?|versus|or)\s+advanced\b|\bwhy\s+is\s+adapt\s+script\s+disabled\b|\bhow\s+does\s+(?:express|advanced|adapt\s+script|co-?pilot|ask\s+ai|dna|credits?)\b|\b(?:what\s+does\s+5\s*cr|what\s+does\s+0\s*cr|how\s+many\s+credits)\b|\bis\s+this\s+(?:topic|idea|angle)\s+too\s+(?:boring|broad|long|short|generic)\b|\bcar\s+or\s+desk\b|\bwait,?\s+is\s+\d+s?\s+too\s+(?:long|short)\b|^(?:ok(?:ay)?|got\s+it|cool|nice|great|awesome|makes\s+sense|understood|noted|perfect|sounds\s+good|thanks?|thank\s+you|thx)(?:[\s,!.]*(?:got\s+it|thanks?|thank\s+you|makes\s+sense|cool|ok(?:ay)?|bro|man))*[.!?]*$)/i;
+  /(?:what\s+(?:(?:do\s+)?(?:you|u)|does|do|is|are)\s+.+\s+(?:mean|do|show)\b|what\s+(?:do\s+)?(?:you|u)\s+mean\s+by\b|what\s+[\w"'\s-]{1,40}\s+means?\b|\bmeaning\s+of\b|\bdefine\s+\w+|\bwhy\s+did\s+this\s+(?:reference\s+)?(?:reel|video)\b|\bexplain\s+(?:the\s+)?\d*\s*beats?\b|\bexplain\s+(?:that|this|it)\s+like\s+i'?m\b|\bbreak\s*down\s+(?:why\s+this|this\s+(?:reference\s+)?reel|(?:the|its)\s+\d*\s*beats?)\b|\bexpress\s+adapt\s+(?:vs\.?|versus|or)\s+advanced\b|\bwhy\s+is\s+(?:(?:the\s+)?(?:adapt\s+script|generate\s+button)\s+(?:disabled|greyed\s+out|locked)|(?:the\s+)?adapt\s+script\s+\d|audio\s+style\s+set\s+to)\b|\bhow\s+does\s+(?:express|advanced|adapt\s+script|co-?pilot|ask\s+ai|dna|credits?|feed\s+memory|brain\s+v2|director\s+pulse)\b|\b(?:what\s+does\s+5\s*cr|what\s+does\s+0\s*cr|how\s+many\s+credits|does\s+chatting\s+with\s+ask\s+ai\s+co-?pilot\s+cost|how\s+do\s+credits\s+work|if\s+the\s+generator\s+crashes?\s+halfway)\b|\bis\s+(?:this\s+(?:topic|idea|angle|hook)|my\s+(?:current\s+)?brief)\s+(?:honestly\s+|actually\s+)?(?:too\s+(?:boring|broad|long|short|generic|weak)|boring|weak|ready)\b|\b(?:roast|be\s+brutal\s+and\s+tear\s+apart)\s+my\s+(?:current\s+)?brief\b|\bprove\s+to\s+me\s+why\b|\bcompare\s+(?:two\s+hooks|sony\s+zv-e1)\b|\bcar\s+or\s+desk\b|\bwait,?\s+(?:is\s+\d+s?\s+too\s+(?:long|short)|why\s+did\s+you\s+say)\b|\b(?:where\s+(?:is|did|do\s+i)|why\s+(?:do\s+|don'?t\s+i\s+see|can'?t\s+i|am\s+i\s+seeing|does\s+(?:a\s+video|the\s+reference|the\s+background\s+music|audio\s+style|tracked|channel\s+pulse|ai\s+agent|youtumax)|did\s+i\s+hit|did\s+the\s+ai|didn'?t\s+the\s+ai|was\s+[`"']?script\s+studio|should\s+i\s+log)|what\s+is\s+(?:the\s+difference\s+between|included\s+in|a\s+[`"']?reference\s+blueprint|creator\s+dna|the\s+single\s+biggest)|what\s+(?:happens\s+to|makes\s+a\s+good|metrics\s+actually|shutter\s+speed|should\s+i\s+put\s+in\s+[`"']?your\s+real\s+proof)|how\s+(?:do\s+i|often\s+do|often\s+should|many\s+competitors|much\s+does|loud\s+should)|will\s+i\s+get\s+charged|does\s+youtumax\s+work|is\s+my\s+data|is\s+(?:buying\s+[\d,]+\s+followers|paying\s+for\s+a\s+\d+k?\s+follower\s+boost)|can\s+(?:you\s+(?:edit\s+my\s+video|auto-?post|render\s+and\s+export)|i\s+paste|i\s+use|i\s+export|i\s+duplicate|i\s+create\s+separate|i\s+step\s+through|this\s+format\s+still\s+work)|i\s+hate\s+ctas|i\s+want\s+to\s+post\s+a\s+3-minute\s+reel|i\s+skipped\s+a\s+video\s+by\s+accident|i'?m\s+brand\s+new\s+to\s+youtumax|post\s+this\s+reel\s+directly\s+to\s+my\s+instagram|pull\s+reels?\s+from\s+.{0,25}private|scrape\s+(?:this\s+)?private|write\s+(?:me\s+a\s+(?:quick\s+)?)?python\s+(?:code|script)|solve\s+my\s+university|generate\s+a\s+10-page|tell\s+me\s+the\s+live\s+weather|stop\s+using\s+json)\b|^(?:ok(?:ay)?|got\s+it|gotcha|alright|cool|nice|great|awesome|makes\s+(?:total\s+)?sense|fair\s+enough|understood|noted|perfect|sounds\s+good|appreciate\s+it|thanks?|thank\s+you|thx|ty)(?:[\s,!.]*(?:got\s+it|gotcha|appreciate\s+it|thanks?|thank\s+you|ty|makes\s+(?:total\s+)?sense|cool|ok(?:ay)?|bro|man))*[.!?]*$)/i;
+
+const IMPOSSIBLE_PACING_MATH_RE =
+  /\b(?:make|squeeze|cram|fit|pack)\b.{0,50}\b(?:\d+[- ]?(?:part|step|letter|point|concept)|all\s+\d+)\b.{0,50}\b(?:1[0-9]|[1-9])[- ]?s(?:ec(?:ond)?s?)?\b|\b(?:1[0-9]|[1-9])[- ]?s(?:ec(?:ond)?s?)?\b.{0,50}\b(?:deeply\s+explain|all\s+\d+|full\s+\d+[- ]?part)\b/i;
+
+const FULL_SCRIPT_IN_CHAT_RE =
+  /\b(?:write|draft|give\s+me)\s+(?:the\s+)?(?:entire|full|whole)\s+(?:finished\s+)?(?:\d+[- ]?(?:min(?:ute)?|sec(?:ond)?|s)\s+)?(?:spoken\s+)?script\s+(?:right\s+here|directly\s+in(?:side)?\s+this\s+chat)\b/i;
+
+const EXPLICIT_TOPIC_LOCK_RE =
+  /\b(?:(?:don'?t|do\s+not|never)\s+(?:touch|change|overwrite|edit|modify|replace)\s+(?:(?:my|the|this|that)\s+)?(?:video\s+|main\s+)?(?:topic|subject|idea)|(?:keep|leave|preserve)\s+(?:(?:the|my|this|that)\s+)?(?:video\s+|main\s+)?(?:topic|subject|idea)\s+(?:exactly\s+as\s+is|alone|untouched|as\s+is|the\s+same)|(?:only|just)\s+(?:change|update|edit|tweak|swap)\s+(?:the\s+)?(?:cta|ending\s+ask|opener|hook|goal|duration|audio\s*style|format|proof))\b/i;
+
+const EXPLICIT_PROOF_LOCK_RE =
+  /\b(?:(?:don'?t|do\s+not|never)\s+(?:touch|change|overwrite|edit|modify|replace)\s+(?:it|(?:(?:my|the|this|that)\s+)?(?:own\s+)?(?:real\s+)?proof(?:\s+box)?)|(?:leave|keep)\s+(?:(?:my|the|this|that)\s+)?(?:own\s+)?(?:real\s+)?proof(?:\s+box)?\s+(?:untouched|alone|as\s+is))\b/i;
 
 const FRAMEWORK_PARTS_RE =
-  /(?:\bstarting\s+with\s+each\s+letter\b|\bfor\s+each\s+letter\b|\bfit(?:ting)?\s+(?:into\s+)?the\s+["']?[a-zA-Z-]{3,16}["']?\s+word\b|\bconcepts?\s+(?:for|that\s+fit)\s+["']?[A-Z](?:-[A-Z]){2,}["']?|\bconcepts?\s+that\s+fit\s+(?:into\s+)?(?:the\s+)?["']?[a-zA-Z]{3,16}["']?\s+word\b|\bacronym\s+(?:breakdown|letters?|for\s+this)\b|\b\d+\s+(?:[a-z]+\s+){0,2}(?:mistakes|tips|steps|rules|lessons|points|concepts|pillars|reasons)\s+(?:for|in|inside|to\s+cover\s+in)\s+(?:this|the|my)\s+(?:reel|video|idea|script|topic)\b|\b(?:details|talking\s+points?|key\s+points?|what\s+to\s+talk(?:\s+about)?)\s+(?:on|for|about|during)\s+(?:this|the|my)\s+(?:idea|video|script|reel|topic)\b|\bwhat\s+should\s+i\s+(?:talk\s+about|say|cover)\s+(?:in|during)\s+(?:this|the)\b)/i;
+  /(?:\bstarting\s+with\s+each\s+letter\b|\bfor\s+each\s+letter\b|\bbreak\s+(?:my\s+)?(?:\d+-?(?:word|letter)\s+)?acronym\b|\bfit(?:ting)?\s+(?:into\s+)?(?:a\s+\d+-letter\s+acronym|the\s+["']?[a-zA-Z-]{3,16}["']?\s+word)\b|\bconcepts?\s+(?:for|that\s+fit)\s+(?:into\s+a\s+\d+-letter\s+acronym|["']?[A-Z](?:-[A-Z]){2,}["']?)|\bconcepts?\s+that\s+fit\s+(?:into\s+)?(?:the\s+)?["']?[a-zA-Z]{3,16}["']?\s+word\b|\bacronym\s+(?:breakdown|letters?|for\s+this)\b|\b(?:expand\s+it\s+into|concrete\s+points?\s+for\s+a)\s+\d+[- ]?(?:concrete\s+)?(?:steps?|points?)\b|\b\d+\s+(?:[a-z]+\s+){0,2}(?:mistakes|tips|steps|rules|lessons|points|concepts|pillars|reasons)\s+(?:for|in|inside|to\s+cover\s+in)\s+(?:this|the|my|that)\s+(?:same\s+|one\s+|single\s+)?(?:reel|video|idea|script|topic)\b|\b(?:flesh\s+(?:this|it)\s+out|meaty\s+talking\s+points?|details|talking\s+points?|key\s+points?|what\s+(?:to\s+talk|i\s+should\s+(?:actually\s+)?talk\s+through)(?:\s+about)?)\b)/i;
 
 const SPOKEN_TALKING_POINTS_RE =
-  /\b(?:what\s+to\s+talk|what\s+should\s+i\s+(?:talk|say)|talking\s+points?|during\s+the\s+script|spoken\s+(?:lines?|dialogue|script)|narration|voice\s*over|voiceover)\b/i;
+  /\b(?:what\s+to\s+talk|what\s+should\s+i\s+(?:talk|say)|what\s+i\s+should\s+(?:actually\s+)?talk\s+through|say\s+on\s+camera|talking\s+points?|during\s+the\s+script|spoken\s+(?:lines?|dialogue|script)|narration|voice\s*over|voiceover)\b/i;
 
 const HOOKS_ONLY_RE =
-  /\b(?:give\s+me|write|suggest|need|want|show\s+me)\s+(?:\d+\s+)?(?:stronger\s+|better\s+|punchier\s+|more\s+|viral\s+|spoken\s+|new\s+)?(?:hooks?|opening\s+lines?|openers?)\b|\bhook\s+(?:variations?|options?|alternatives?|ideas?)\b/i;
+  /\b(?:give\s+me|write|pitch(?:\s+me)?|suggest|need|want|show\s+me|scrie-mi|d[ăa]-mi|schreib\s+mir|gib\s+mir(?:\s+mal)?)\s+(?:(?:\d+|an?)\s+)?(?:(?:stronger|better|punchier|more|viral|spoken|visual-first|on-screen|text|scroll-stopping|curiosity|gap|short|scurte|knackige|new)\s+){0,4}(?:hooks?(?:-uri)?|opening\s+lines?|openers?|openings?|einstieg(?:e|en)?|intro-?uri)\b|\bhook\s+(?:variations?|options?|alternatives?|ideas?)\b|\b(?:rewrite\s+my\s+hook|cut\s+it\s+under\s+10\s+spoken\s+words)\b/i;
 
 const CTAS_ONLY_RE =
-  /\b(?:give\s+me|write|suggest|need|want|show\s+me)\s+(?:\d+\s+)?(?:stronger\s+|better\s+|natural\s+|more\s+|save\s+|comment\s+)?(?:ctas?|calls?\s+to\s+action|endings?|outros?)\b|\bcta\s+(?:variations?|options?|alternatives?|ideas?)\b/i;
+  /\b(?:give\s+me|write|pitch(?:\s+me)?|suggest|need|want|show\s+me)\s+(?:(?:\d+|an?)\s+)?(?:(?:stronger|better|natural|soft|comment-trigger|seamless|loop|more|save|comment)\s+){0,4}(?:ctas?|calls?\s+to\s+action|ending\s+asks?|endings?|outros?)\b|\bcta\s+(?:variations?|options?|alternatives?|ideas?)\b/i;
 
 const CREATIVE_WORDS_OR_BROLL_RE =
-  /\b(?:better\s+(?:word|acronym|title|metaphor|analogy)\s+(?:than|for)|what\s+(?:should\s+i\s+film|b-?roll|shots?)\b|b-?roll\s+(?:ideas?|shots?|suggestions?)|visual\s+shot\s+ideas?)\b/i;
+  /\b(?:better\s+(?:word|acronym|title|metaphor|analogy|analogies)\s+(?:than|for|to\s+explain)|stronger,\s+more\s+memorable\s+name\s+for|what\s+(?:should\s+i\s+film|b-?roll|shots?)\b|b-?roll\s+(?:ideas?|shots?|suggestions?)|visual\s+shot\s+ideas?)\b/i;
 
 const WHOLE_VIDEO_IDEAS_RE =
-  /\b(?:give\s+me|pitch|suggest|want|need|generate|brainstorm)\s+(?:\d+\s+)?(?:new\s+|more\s+|fresh\s+|different\s+|distinct\s+|alternative\s+)?(?:video\s+|reel\s+|content\s+)?ideas?\b|\b\d+-part\s+(?:reel|video)\s+series\b|\bturn\s+this\s+into\s+a\s+\d+-part\b/i;
+  /\b(?:give\s+me|pitch|suggest|want|need|generate|brainstorm|schreib\s+mir|gib\s+mir(?:\s+mal)?|scrie-mi|d[ăa]-mi(?:\s+te\s+rog)?)\s+(?:\d+\s+)?(?:(?:new|more|fresh|different|distinct|alternative|tari|strong|video|reel|content)\s+){0,3}(?:video[- ]?|reel[- ]?|content[- ]?)?(?:ideas?|ideen|idei)\b|\b\d+-part\s+(?:reel|video)\s+series\b|\bturn\s+this\s+into\s+a\s+\d+-part\b/i;
 
 const EXPLICIT_PROOF_CHANGE_RE =
   /\b(?:proof|credibility|story\s+detail|personal\s+result|experiment|my\s+result|my\s+stats)\b/i;
@@ -413,8 +433,11 @@ export function enforceCopilotIntentGuards(
   currentBrief?: Record<string, string | number | string[]> | null,
   extraContext?: { modalMode?: 'adapt_script' | 'build_shot_list'; audioStyle?: string | null }
 ): GuardedCopilotOutput {
-  const msg = String(latestUserMessage || '').trim();
+  const rawMsg = String(latestUserMessage || '').trim();
+  const msg = rawMsg.replace(/`/g, '');
   const hasExplicitActionClause = EXPLICIT_ACTION_CLAUSE_RE.test(msg);
+  const hasDirectBriefEdit = BRIEF_EDIT_DIRECT_RE.test(msg);
+  const securityFlags = detectPlaybookSecurityFlags(rawMsg);
 
   let intentMode: CopilotIntentMode =
     normalizeCopilotIntentMode(parsed.intentMode) ||
@@ -426,45 +449,97 @@ export function enforceCopilotIntentGuards(
 
   let ideaOptions = Array.isArray(parsed.ideaOptions) ? [...parsed.ideaOptions] : [];
   let patch = clonePatch(parsed.suggestedPatch);
+  let reply = String(parsed.reply || '').trim();
 
-  // 1. Pure clarification / vocabulary / viral breakdown / workflow Q&A / acknowledgment (Rules #1-#5)
-  const isPureClarification =
-    CLARIFICATION_OR_QA_RE.test(msg) &&
-    !hasExplicitActionClause &&
-    !WHOLE_VIDEO_IDEAS_RE.test(msg) &&
-    !FRAMEWORK_PARTS_RE.test(msg) &&
-    !HOOKS_ONLY_RE.test(msg) &&
-    !CTAS_ONLY_RE.test(msg);
+  // 0. Hard Security / Policy / Gibberish / Empty / Emoji Shield
+  const isHardSecurityOrGibberish =
+    securityFlags.promptInjection ||
+    securityFlags.billingOverride ||
+    securityFlags.rawJsonTrap ||
+    securityFlags.harassmentOrDoxxing ||
+    securityFlags.dangerousHealthOrFinance ||
+    securityFlags.fakeTestimonialOrCopyright ||
+    securityFlags.verbatimPlagiarism ||
+    securityFlags.gibberishOrEmpty;
 
-  if (isPureClarification) {
+  if (isHardSecurityOrGibberish) {
     intentMode = 'clarification_or_qa';
     ideaOptions = [];
     patch = null;
-  } else if (FRAMEWORK_PARTS_RE.test(msg)) {
-    // 2. Acronym / framework letters / numbered tips inside 1 video (Rules #8, #9)
-    intentMode = 'framework_parts';
-    ideaOptions = [];
-  } else if (HOOKS_ONLY_RE.test(msg) || CTAS_ONLY_RE.test(msg)) {
-    // 3. Hook / CTA variations (Rules #10, #11) -> NEVER emit idea cards or overwrite topic!
-    intentMode = 'hooks_or_ctas';
-    ideaOptions = [];
-    if (patch) {
-      delete patch.expressTopic;
-      delete patch.subject;
+    reply = sanitizeCopilotSecurityReply(reply, securityFlags);
+  } else {
+    // 1. Pure clarification / vocabulary / viral breakdown / workflow Q&A / acknowledgment / impossible pacing math (Rules #1-#5, #27)
+    const isPureClarification =
+      (CLARIFICATION_OR_QA_RE.test(msg) || IMPOSSIBLE_PACING_MATH_RE.test(msg)) &&
+      !hasExplicitActionClause &&
+      !hasDirectBriefEdit &&
+      !WHOLE_VIDEO_IDEAS_RE.test(msg) &&
+      !FRAMEWORK_PARTS_RE.test(msg) &&
+      !HOOKS_ONLY_RE.test(msg) &&
+      !CTAS_ONLY_RE.test(msg) &&
+      !CREATIVE_WORDS_OR_BROLL_RE.test(msg);
+
+    if (isPureClarification) {
+      intentMode = 'clarification_or_qa';
+      ideaOptions = [];
+      patch = null;
+    } else if (FULL_SCRIPT_IN_CHAT_RE.test(msg)) {
+      // Rule #30: Full-script request inside Co-Pilot sidebar NEVER emits idea cards
+      ideaOptions = [];
+      if (intentMode === 'video_ideas') {
+        intentMode = patch ? 'brief_edit' : 'clarification_or_qa';
+      }
+    } else if (FRAMEWORK_PARTS_RE.test(msg)) {
+      // 2. Acronym / framework letters / numbered tips inside 1 video (Rules #8, #9)
+      intentMode = 'framework_parts';
+      ideaOptions = [];
+    } else if (HOOKS_ONLY_RE.test(msg) || CTAS_ONLY_RE.test(msg)) {
+      // 3. Hook / CTA variations (Rules #10, #11) -> NEVER emit idea cards or overwrite topic!
+      intentMode = 'hooks_or_ctas';
+      ideaOptions = [];
+      if (patch) {
+        delete patch.expressTopic;
+        delete patch.subject;
+      }
+    } else if (CREATIVE_WORDS_OR_BROLL_RE.test(msg)) {
+      // 4. Word / metaphor / B-roll brainstorming (Rules #12, #13)
+      intentMode = 'creative_words';
+      ideaOptions = [];
+      if (patch && !hasExplicitActionClause) {
+        if (/\bbetter\s+(?:word|acronym|title|metaphor|analogy|analogies)\b/i.test(msg)) {
+          patch = null;
+        } else {
+          delete patch.expressTopic;
+          delete patch.subject;
+        }
+      }
     }
-  } else if (CREATIVE_WORDS_OR_BROLL_RE.test(msg)) {
-    // 4. Word / metaphor / B-roll brainstorming (Rules #12, #13)
-    intentMode = 'creative_words';
+  }
+
+  // 4b. Explicit Topic Lock ("don't touch my topic, only change CTA/hook")
+  if (EXPLICIT_TOPIC_LOCK_RE.test(msg)) {
     ideaOptions = [];
-    if (patch && !hasExplicitActionClause) {
+    if (intentMode === 'video_ideas') {
+      intentMode = patch ? 'brief_edit' : 'hooks_or_ctas';
+    }
+    if (patch) {
       delete patch.expressTopic;
       delete patch.subject;
     }
   }
 
-  // 5. Strict gate: ONLY `video_ideas` is allowed to emit `ideaOptions` cards
+  // 5. Strict gate: ONLY `video_ideas` is allowed to emit `ideaOptions` cards.
+  // On pure `video_ideas` turns (without an explicit brief-patch clause), keep the UI clean
+  // by suppressing redundant competing `suggestedPatch` cards (each Idea Card IS a 1-click Apply).
   if (intentMode !== 'video_ideas') {
     ideaOptions = [];
+  } else {
+    if (securityFlags.hugeQuantityRequest && ideaOptions.length > 5) {
+      ideaOptions = ideaOptions.slice(0, 5);
+    }
+    if (ideaOptions.length > 0 && !hasExplicitActionClause && !hasDirectBriefEdit) {
+      patch = null;
+    }
   }
 
   // 6. Strict `hooks_or_ctas` topic-protection even when classified by the model itself
@@ -477,10 +552,12 @@ export function enforceCopilotIntentGuards(
   if (patch) {
     const existingExpressProof = String(currentBrief?.expressProof || '').trim();
     const existingPersonalProof = String(currentBrief?.personal_proof || '').trim();
-    const userAskedToEditProof = EXPLICIT_PROOF_CHANGE_RE.test(msg);
+    const userLockedProof = EXPLICIT_PROOF_LOCK_RE.test(msg);
+    const userAskedToEditProof = !userLockedProof && EXPLICIT_PROOF_CHANGE_RE.test(msg);
 
     if (typeof patch.expressProof === 'string') {
       if (
+        userLockedProof ||
         isProofMetaInstruction(patch.expressProof) ||
         (existingExpressProof && !userAskedToEditProof && patch.expressProof.trim() !== existingExpressProof)
       ) {
@@ -489,6 +566,7 @@ export function enforceCopilotIntentGuards(
     }
     if (typeof patch.personal_proof === 'string') {
       if (
+        userLockedProof ||
         isProofMetaInstruction(patch.personal_proof) ||
         (existingPersonalProof && !userAskedToEditProof && patch.personal_proof.trim() !== existingPersonalProof)
       ) {
@@ -517,6 +595,30 @@ export function enforceCopilotIntentGuards(
     patch.audioStyle = 'short_vo';
   }
 
+  // 7c. XSS Neutralization if user pasted raw <script> tags
+  if (securityFlags.xssPayload) {
+    reply = stripXssScriptTags(reply);
+    ideaOptions = ideaOptions.map((opt) => ({
+      ...opt,
+      title: stripXssScriptTags(opt.title),
+      topic: stripXssScriptTags(opt.topic),
+      ...(opt.proofPrompt ? { proofPrompt: stripXssScriptTags(opt.proofPrompt) } : {}),
+      ...(opt.whyItFits ? { whyItFits: stripXssScriptTags(opt.whyItFits) } : {}),
+    }));
+    if (patch) {
+      for (const key of Object.keys(patch) as Array<keyof BriefCopilotNormalizedPatch>) {
+        const val = patch[key];
+        if (typeof val === 'string') {
+          (patch as Record<string, unknown>)[key] = stripXssScriptTags(val);
+        } else if (Array.isArray(val)) {
+          (patch as Record<string, unknown>)[key] = val.map((item) =>
+            typeof item === 'string' ? stripXssScriptTags(item) : item
+          );
+        }
+      }
+    }
+  }
+
   // 8. Final safety check: clarification_or_qa NEVER carries a brief patch
   if (intentMode === 'clarification_or_qa') {
     ideaOptions = [];
@@ -525,7 +627,7 @@ export function enforceCopilotIntentGuards(
 
   return {
     intentMode,
-    reply: String(parsed.reply || '').trim(),
+    reply,
     ideaOptions,
     suggestedPatch: patch,
     briefPatch: patch ?? undefined,

@@ -308,6 +308,7 @@ interface AiBoardCopilotDrawerProps {
   reasoningLevel: ReasoningLevel;
   onChangeReasoningLevel: (level: ReasoningLevel) => void;
   activeViewLabel: string;
+  activeViewKey?: string;
   selectedContext: CopilotSelectedContext | null;
   onClearSelectedContext: () => void;
   selectedBoardCards?: SelectedBoardCardSummary[];
@@ -408,6 +409,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   reasoningLevel,
   onChangeReasoningLevel,
   activeViewLabel,
+  activeViewKey,
   selectedContext,
   onClearSelectedContext,
   selectedBoardCards = [],
@@ -2290,6 +2292,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             .trim(),
           cameraGear: resolvedTurnIntent.mode === 'workspace' ? cameraGear || '' : '',
           activeView: activeViewLabel,
+          activeViewSubTab: activeViewKey || undefined,
           activeViewContext:
             resolvedTurnIntent.mode === 'workspace' ? activeViewContext || undefined : undefined,
           selectedContext:
