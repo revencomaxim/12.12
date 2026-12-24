@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   AlertTriangle,
   Archive,
@@ -95,6 +96,8 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
   lightMode = false,
   testIdPrefix = 'matched-sfx',
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [expanded, setExpanded] = useState(true);
   const [showAlternates, setShowAlternates] = useState(false);
   const [loadingMatch, setLoadingMatch] = useState(false);
@@ -602,14 +605,14 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-2 shrink-0">
             <Volume2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-            <span className="text-xs font-semibold whitespace-nowrap">Matched SFX Pack</span>
+            <span className="text-xs font-semibold whitespace-nowrap">{t('studio:sfxPackBar.matchedSfxPack')}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasAnalyzableInput && (
               <button
                 type="button"
                 onClick={() => void runMatch(true)}
-                title="Re-scan cues"
+                title={t('studio:sfxPackBar.reScanCues')}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   lightMode
                     ? 'text-[#334155] hover:bg-[#E2E8F0]'
@@ -617,7 +620,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 }`}
               >
                 <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                <span>Rescan</span>
+                <span>{t('studio:sfxPackBar.rescan')}</span>
               </button>
             )}
             {onOpenVault && (
@@ -627,14 +630,14 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 onClick={onOpenVault}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/20 text-[#38bdf8] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
-                <span>Browse SFX Vault</span>
+                <span>{t('studio:sfxPackBar.browseSfxVault')}</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
         <p className={`mt-1.5 text-[11px] leading-snug ${mutedTextCls}`}>
-          No explicit SFX cues detected yet — add cues like [whoosh] or [shutter], or browse SFX Vault.
+          {t('studio:sfxPackBar.noExplicitSfxCuesDetectedYet')}
         </p>
       </div>
     );
@@ -642,7 +645,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
 
   return (
     <section
-      aria-label="Matched SFX Pack"
+      aria-label={t('studio:sfxPackBar.matchedSfxPack')}
       data-testid={`${testIdPrefix}-bar`}
       className={`${containerCls} overflow-hidden`}
     >
@@ -659,7 +662,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
               <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
             <span className="text-xs font-semibold tracking-tight whitespace-nowrap">
-              Matched SFX Pack
+              {t('studio:sfxPackBar.matchedSfxPack')}
             </span>
             {expanded ? (
               <ChevronUp className={`w-3.5 h-3.5 ${mutedTextCls}`} aria-hidden="true" />
@@ -671,20 +674,20 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
           {loadingMatch ? (
             <span className={`inline-flex items-center gap-1.5 text-[11px] ${mutedTextCls}`}>
               <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" aria-hidden="true" />
-              Matching audio cues…
+              {t('studio:sfxPackBar.matchingAudioCues')}
             </span>
           ) : (
             <span
               data-testid={`${testIdPrefix}-count-badge`}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-mono font-semibold whitespace-nowrap shrink-0"
             >
-              {matchedCount} {matchedCount === 1 ? 'sound' : 'sounds'} matched
+              {t('studio:plurals.soundsMatched', { count: matchedCount })}
             </span>
           )}
 
           {!loadingMatch && matchData && matchData.cuesDetected.length > 0 && (
             <span className={`text-[11px] truncate max-w-full ${mutedTextCls}`}>
-              Cues: {matchData.cuesDetected.slice(0, 4).join(', ')}
+              {t('studio:sfxPackBar.cues')}{' '}{matchData.cuesDetected.slice(0, 4).join(', ')}
               {matchData.cuesDetected.length > 4 ? ` +${matchData.cuesDetected.length - 4}` : ''}
             </span>
           )}
@@ -708,7 +711,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
               }`}
             >
               <Layers className="w-3 h-3" aria-hidden="true" />
-              <span>Alternates ({totalAlternatesCount})</span>
+              <span>{t('studio:sfxPackBar.alternates')}{totalAlternatesCount})</span>
             </button>
           )}
 
@@ -717,7 +720,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
             data-testid={`${testIdPrefix}-refresh-btn`}
             onClick={() => void runMatch(true)}
             disabled={loadingMatch}
-            title="Refresh matched SFX"
+            title={t('studio:sfxPackBar.refreshMatchedSfx')}
             className={`inline-flex items-center justify-center w-7 h-7 rounded-md border cursor-pointer transition-colors disabled:opacity-50 ${
               lightMode
                 ? 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#E2E8F0]'
@@ -741,7 +744,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                   : 'border-white/[0.1] bg-white/[0.03] text-[#D1D5DB] hover:text-white hover:bg-white/[0.08]'
               }`}
             >
-              <span>SFX Vault</span>
+              <span>{t('studio:sfxPackBar.sfxVault')}</span>
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
             </button>
           )}
@@ -783,7 +786,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 setMatchError(null);
               }}
               className="text-red-300 hover:text-white cursor-pointer shrink-0"
-              aria-label="Dismiss error"
+              aria-label={t('studio:sfxPackBar.dismissError')}
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -914,14 +917,14 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
             >
               <div className="flex items-center justify-between">
                 <span className={`text-[11px] font-semibold uppercase tracking-wider ${mutedTextCls}`}>
-                  Alternate Matches per Cue (check to include in .zip)
+                  {t('studio:sfxPackBar.alternateMatchesPerCueCheckTo')}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowAlternates(false)}
                   className={`text-[11px] cursor-pointer ${mutedTextCls} hover:text-[#38bdf8]`}
                 >
-                  Hide
+                  {t('studio:sfxPackBar.hide')}
                 </button>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
@@ -935,7 +938,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                       }`}
                     >
                       <div className="text-[11px] font-mono text-[#38bdf8] truncate">
-                        Cue: {group.cue}
+                        {t('studio:sfxPackBar.cue')}{' '}{group.cue}
                       </div>
                       {alts.map((alt) => {
                         const isAltSelected = selectedIds.has(alt.id);

@@ -8,6 +8,7 @@ import {
   extractWebSpeechTranscript,
   SpeechResultLike,
 } from '../utils/dictationUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SpeechRecognitionEventLike {
   results: ArrayLike<SpeechResultLike>;
@@ -53,7 +54,7 @@ interface VoiceDictationButtonProps {
 export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
   onTranscript,
   onStatusChange,
-  label = 'Dictate',
+  label,
   compact = false,
   iconOnly = false,
   subtle = false,
@@ -61,6 +62,9 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
   hideInlineError = false,
   className = '',
 }) => {
+  useRequireNamespace('studio');
+  const { t, locale } = useLanguage();
+  const resolvedLabel = label ?? t('studio:dictation.defaultLabel');
   const [status, setStatus] = useState<DictationStatus>('idle');
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +134,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
         const base64 = result.includes(',') ? result.split(',')[1] : result;
         resolve(base64);
       };
-      reader.onerror = () => reject(new Error('Could not read recorded audio.'));
+      reader.onerror = () => reject(new Error(t('studio:dictation.errorReadAudio')));
       reader.readAsDataURL(blob);
     });
 
@@ -150,10 +154,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
     const speechWin = window as unknown as WindowWithSpeech;
     const SpeechCtor = speechWin.SpeechRecognition || speechWin.webkitSpeechRecognition;
     if (!SpeechCtor) {
-      updateStatus(
-        'error',
-        'Voice dictation is not supported in this browser. Try Chrome, Safari, or Edge.'
-      );
+      updateStatus('error', t('studio:dictation.errorBrowserUnsupported'));
       return;
     }
 
@@ -161,7 +162,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
       const recognition = new SpeechCtor();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = navigator.language || 'en-US';
+      recognition.lang = locale || navigator.language || 'en-US';
       speechTranscriptRef.current = '';
 
       let hadError = false;
@@ -194,7 +195,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
         const finalSpoken = speechTranscriptRef.current.trim();
         cleanupResources();
         if (!finalSpoken) {
-          updateStatus('error', 'No speech was detected. Speak clearly and try again.');
+          updateStatus('error', t('studio:dictation.errorNoSpeechDetected'));
           return;
         }
         updateStatus('transcribing');
@@ -267,7 +268,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
 
       recorder.onerror = () => {
         cleanupResources();
-        updateStatus('error', 'Audio recording was interrupted. Please try dictating again.');
+        updateStatus('error', t('studio:dictation.errorInterrupted'));
       };
 
       recorder.onstop = async () => {
@@ -276,10 +277,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
         cleanupResources();
 
         if (blob.size < 200) {
-          updateStatus(
-            'error',
-            'Recording was too short. Hold and speak for at least 1 second before stopping.'
-          );
+          updateStatus('error', t('studio:dictation.errorTooShort'));
           return;
         }
 
@@ -287,7 +285,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
         try {
           const audioBase64 = await blobToBase64(blob);
           if (!audioBase64 || audioBase64.length < 20) {
-            updateStatus('error', 'Could not read microphone audio. Please try again.');
+            updateStatus('error', t('studio:dictation.errorReadMicAudio'));
             return;
           }
 
@@ -298,17 +296,14 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
           });
           const data = await parseJsonResponse<{ transcript?: string; error?: string }>(res);
           if (!res.ok) {
-            throw new Error(data.error || 'Audio transcription failed.');
+            throw new Error(data.error || t('studio:dictation.errorTranscriptionFailed'));
           }
           const cleanTranscript = typeof data.transcript === 'string' ? data.transcript.trim() : '';
           if (cleanTranscript) {
             onTranscriptRef.current(cleanTranscript);
             updateStatus('idle');
           } else {
-            updateStatus(
-              'error',
-              'No speech was detected in that recording. Speak closer to the mic and try again.'
-            );
+            updateStatus('error', t('studio:dictation.errorNoSpeechInRecording'));
           }
         } catch (err) {
           const classified = classifyMicrophoneError(err);
@@ -387,29 +382,29 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
         data-dictation-status={status}
         title={
           isListening
-            ? 'Listening — click to stop and transcribe (1 cr)'
+            ? t('studio:dictation.listeningTitle')
             : isTranscribing
-              ? 'Transcribing recorded speech...'
-              : `${label} (1 cr)`
+              ? t('studio:dictation.transcribingTitle')
+              : t('studio:dictation.startTitle', { label: resolvedLabel })
         }
         aria-label={
           isListening
-            ? 'Listening, stop recording and transcribe'
+            ? t('studio:dictation.listeningAria')
             : isTranscribing
-              ? 'Transcribing audio'
-              : `${label} (1 cr)`
+              ? t('studio:dictation.transcribingAria')
+              : t('studio:dictation.startTitle', { label: resolvedLabel })
         }
         className={`inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors cursor-pointer disabled:opacity-70 whitespace-nowrap ${sizeClass} ${toneClass}`}
       >
         {isRequesting ? (
           <>
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" />
-            {!iconOnly && <span>Allow Mic...</span>}
+            {!iconOnly && <span>{t('studio:dictation.allowMic')}</span>}
           </>
         ) : isTranscribing ? (
           <>
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" />
-            <span>Transcribing...</span>
+            <span>{t('studio:dictation.transcribing')}</span>
           </>
         ) : isListening ? (
           <>
@@ -417,14 +412,14 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
               aria-hidden="true"
               className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse shrink-0"
             />
-            <span>Listening...</span>
+            <span>{t('studio:dictation.listening')}</span>
             <span className="font-mono tabular-nums text-[11px] opacity-90">{formattedTime}</span>
             <Square className="w-2.5 h-2.5 fill-current ml-0.5" />
           </>
         ) : (
           <>
             <Mic className={`w-3.5 h-3.5 ${subtle ? '' : 'text-[#2BB3C0]'}`} />
-            {!iconOnly && <span>{label}</span>}
+            {!iconOnly && <span>{resolvedLabel}</span>}
           </>
         )}
       </button>
@@ -438,7 +433,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
           <span className="flex-1">{error}</span>
           <button
             type="button"
-            aria-label="Dismiss microphone error"
+            aria-label={t('studio:dictation.dismissErrorAria')}
             onClick={() => {
               setError(null);
               updateStatus('idle');

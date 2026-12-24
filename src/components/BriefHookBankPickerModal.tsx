@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   Bookmark,
   Check,
@@ -70,6 +71,8 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
   onSelectHook,
   onUseReferenceHook,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<VaultHookCategory | 'ALL'>('ALL');
   const [activeTab, setActiveTab] = useState<'saved' | 'all'>('all');
@@ -349,15 +352,15 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
                 <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Smart Hook Bank</span>
+                <span>{t('studio:hookBankPicker.smartHookBank')}</span>
                 <span className="text-[#5B707B]">·</span>
-                <span className="text-[#8CA0AB]">{allHooks.length} Hooks</span>
+                <span className="text-[#8CA0AB]">{allHooks.length}{' '}{t('studio:hookBankPicker.hooks')}</span>
               </div>
               <h3
                 id="brief-hook-bank-title"
                 className="text-sm sm:text-base font-bold text-[#F1F5F6]"
               >
-                Pick a Hook Without Leaving Your Brief
+                {t('studio:hookBankPicker.pickAHookWithoutLeavingYour')}
               </h3>
             </div>
 
@@ -377,13 +380,13 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                   }`}
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  <span>Use Reference Video Hook</span>
+                  <span>{t('studio:hookBankPicker.useReferenceVideoHook')}</span>
                 </button>
               )}
 
               <button
                 type="button"
-                aria-label="Close Hook Bank picker"
+                aria-label={t('studio:hookBankPicker.closeHookBankPicker')}
                 data-testid="brief-hook-bank-close-btn"
                 onClick={onClose}
                 className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-[#1E2C35] bg-[#0F171D] text-[#8CA0AB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/60 transition-colors cursor-pointer shrink-0"
@@ -397,7 +400,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
           <div className="flex-1 min-h-0 overflow-y-auto">
             {/* Top Section: Recommended for Your Topic & DNA */}
             <section
-              aria-label="Recommended hooks for your topic and DNA"
+              aria-label={t('studio:hookBankPicker.recommendedHooksForYourTopicAnd')}
               data-testid="brief-hook-bank-recommended-section"
               className="p-4 border-b border-[#18242C] bg-[#0D1419] space-y-3"
             >
@@ -405,11 +408,11 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                 <div className="flex items-center gap-2 min-w-0">
                   <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
                   <h4 className="text-xs sm:text-[13px] font-bold text-[#F1F5F6]">
-                    Recommended for Your Topic &amp; DNA
+                    {t('studio:hookBankPicker.recommendedForYourTopicDna')}
                   </h4>
                   {!isRanking && recommendedHooks.length > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-[#18252E] border border-[#263945] text-[10px] font-mono text-[#9FC0CE]">
-                      Top {recommendedHooks.length} of {allHooks.length}
+                      {t('studio:hookBankPicker.top')}{' '}{recommendedHooks.length}{' '}{t('studio:hookBankPicker.of')}{' '}{allHooks.length}
                     </span>
                   )}
                 </div>
@@ -443,8 +446,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                 >
                   <Info className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
-                    Ranked from your reference video &amp; Creator DNA — fill in Q1 (Subject) to
-                    sharpen matches even further.
+                    {t('studio:hookBankPicker.rankedFromYourReferenceVideoCreator')}
                   </span>
                 </div>
               )}
@@ -469,8 +471,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                   <div className="flex items-center gap-2 text-[11px] text-[#7DE3ED]">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" aria-hidden="true" />
                     <span>
-                      Scanning all {allHooks.length} hooks against your Q1–Q3 answers, reference
-                      format &amp; Creator DNA...
+                      {t('studio:hookBankPicker.scanningAll')}{' '}{allHooks.length}{' '}{t('studio:hookBankPicker.hooksAgainstYourQ1Q3Answers')}
                     </span>
                   </div>
                   {[1, 2, 3].map((row) => (
@@ -542,10 +543,10 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                             {isSelected ? (
                               <>
                                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Selected</span>
+                                <span>{t('studio:hookBankPicker.selected')}</span>
                               </>
                             ) : (
-                              <span>Use This Hook</span>
+                              <span>{t('studio:hookBankPicker.useThisHook')}</span>
                             )}
                           </button>
                         </div>
@@ -560,11 +561,11 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
             <div className="px-4 py-3 border-b border-[#18242C] bg-[#0B1116] space-y-2.5 sticky top-0 z-10">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                  Browse All Hook Bank Patterns ({filteredHooks.length})
+                  {t('studio:hookBankPicker.browseAllHookBankPatterns')}{filteredHooks.length})
                 </span>
                 {usedFallback && !isRanking && (
                   <span className="text-[10px] text-[#7D939E]">
-                    All {allHooks.length} hooks available below
+                    {t('studio:hookBankPicker.all')}{' '}{allHooks.length}{' '}{t('studio:hookBankPicker.hooksAvailableBelow')}
                   </span>
                 )}
               </div>
@@ -579,7 +580,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search hook patterns, psychology, or keywords..."
+                    placeholder={t('studio:hookBankPicker.searchHookPatternsPsychologyOrKeywords')}
                     data-testid="brief-hook-bank-search"
                     className="w-full pl-8 pr-3 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
@@ -595,7 +596,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                         : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                     }`}
                   >
-                    All ({allHooks.length})
+                    {t('studio:hookBankPicker.all2')}{allHooks.length})
                   </button>
                   <button
                     type="button"
@@ -606,7 +607,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                         : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                     }`}
                   >
-                    Saved &amp; Custom ({savedAndCustomCount})
+                    {t('studio:hookBankPicker.savedCustom')}{savedAndCustomCount})
                   </button>
                 </div>
               </div>
@@ -621,7 +622,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                       : 'bg-[#090E12] border-[#22323C] text-[#9FB1BA] hover:text-[#F1F5F6]'
                   }`}
                 >
-                  All Categories
+                  {t('studio:hookBankPicker.allCategories')}
                 </button>
                 {VAULT_HOOK_CATEGORIES.map((cat) => (
                   <button
@@ -655,7 +656,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                       onClick={() => setActiveTab('all')}
                       className="text-xs text-[#2BB3C0] hover:underline cursor-pointer"
                     >
-                      Browse all {allHooks.length} hooks
+                      {t('studio:hookBankPicker.browseAll')}{' '}{allHooks.length}{' '}{t('studio:hookBankPicker.hooks2')}
                     </button>
                   )}
                 </div>
@@ -682,7 +683,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                         {isSelected && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2BB3C0]/20 text-[#7DE3ED] text-[10px] font-semibold shrink-0">
                             <Check className="w-3 h-3" />
-                            Selected
+                            {t('studio:hookBankPicker.selected')}
                           </span>
                         )}
                       </div>
@@ -713,7 +714,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
           <footer className="px-4 py-2.5 border-t border-[#18242C] bg-[#090D11] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7D939E] shrink-0">
             <span>
               {customHooks.length > 0
-                ? `${customHooks.length} custom hook${customHooks.length === 1 ? '' : 's'} loaded · Q1–Q3 answers stay preserved`
+                ? t('studio:plurals.customHooksLoaded', { count: customHooks.length })
                 : 'Select any hook to apply into Q4, or close to keep your current hook choice'}
             </span>
             <button
@@ -721,7 +722,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
               onClick={onClose}
               className="px-3 py-1 rounded border border-[#22323C] bg-[#10181E] text-[#C6D4DB] hover:text-[#F1F5F6] cursor-pointer"
             >
-              Done
+              {t('studio:hookBankPicker.done')}
             </button>
           </footer>
         </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   Camera,
   FileText,
@@ -76,6 +77,8 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
   onSelectFormat,
   onSelectQuickPath,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const quickChips = React.useMemo(() => buildFormatQuickPickChips(), []);
 
   if (!open) return null;
@@ -144,7 +147,7 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
       {/* Fast AI & Template starting paths preserved from Sprint B */}
       <div className="pt-3 border-t border-white/[0.08] space-y-2">
         <div className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-[#7D939E]">
-          Or start with AI / Templates
+          {t('studio:newProjectPicker.orStartWithAiTemplates')}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
@@ -154,7 +157,7 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
             className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] text-left rounded-lg bg-[#090F13] border border-white/[0.08] hover:border-[#38bdf8]/55 hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
-            <span className="text-xs font-semibold text-[#F1F5F6] truncate">Guided AI Brief</span>
+            <span className="text-xs font-semibold text-[#F1F5F6] truncate">{t('studio:newProjectPicker.guidedAiBrief')}</span>
           </button>
           <button
             type="button"
@@ -163,7 +166,7 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
             className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] text-left rounded-lg bg-[#090F13] border border-white/[0.08] hover:border-[#2BB3C0]/55 hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <LayoutTemplate className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-            <span className="text-xs font-semibold text-[#F1F5F6] truncate">10 Proven Blueprints</span>
+            <span className="text-xs font-semibold text-[#F1F5F6] truncate">{t('studio:newProjectPicker.n10ProvenBlueprints')}</span>
           </button>
           <button
             type="button"
@@ -172,7 +175,7 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
             className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] text-left rounded-lg bg-[#090F13] border border-white/[0.08] hover:border-emerald-400/55 hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <Mic className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
-            <span className="text-xs font-semibold text-[#F1F5F6] truncate">Voice Brainstorm</span>
+            <span className="text-xs font-semibold text-[#F1F5F6] truncate">{t('studio:newProjectPicker.voiceBrainstorm')}</span>
           </button>
         </div>
       </div>
@@ -184,7 +187,7 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
       <MobileSheet
         open={open}
         onClose={onClose}
-        title="New Project"
+        title={t('studio:newProjectPicker.newProject')}
         subtitle="Pick a shelf or any of the 11 video formats"
         overlayId="mobile-new-script-sheet"
         testId="mobile-new-script-sheet"
@@ -220,15 +223,15 @@ export const StudioNewProjectPicker: React.FC<StudioNewProjectPickerProps> = ({
                 id="studio-new-project-title"
                 className="font-display text-lg font-bold text-[#F1F5F6]"
               >
-                New Production Project
+                {t('studio:newProjectPicker.newProductionProject')}
               </h2>
               <p className="text-xs text-[#8CA0AB] mt-0.5">
-                Choose a studio shelf or jump straight into any of the 11 video formats — pre-seeded with authentic beats.
+                {t('studio:newProjectPicker.chooseAStudioShelfOrJump')}
               </p>
             </div>
             <button
               type="button"
-              aria-label="Close new project picker"
+              aria-label={t('studio:newProjectPicker.closeNewProjectPicker')}
               data-testid="studio-new-project-close-btn"
               onClick={onClose}
               className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"

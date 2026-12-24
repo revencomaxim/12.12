@@ -480,7 +480,7 @@ STRICT NICHE & FORMAT RULES:
 ${buildCopilotPlaybookPromptBlock()}
 
 STRUCTURED OUTPUT RULES (CRITICAL):
-- Return STRICT valid JSON matching the schema. \`reply\` MUST be clean plain prose matching the user's requested language (default English; NEVER nested JSON or markdown code fences).
+- Return STRICT valid JSON matching the schema. \`reply\` MUST be clean plain prose following the active [LANG=...] directive (NEVER nested JSON or markdown code fences).
 - ALWAYS set \`intentMode\` accurately to one of: ${VALID_COPILOT_INTENT_MODES.join(' | ')}.
 - ONLY emit \`ideaOptions\` when \`intentMode === 'video_ideas'\`. For ALL other intent modes, return \`ideaOptions: []\`.
 - For \`intentMode === 'clarification_or_qa'\`, return \`ideaOptions: []\` AND \`suggestedPatch: null\`.

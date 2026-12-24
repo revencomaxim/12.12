@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   ArrowRight,
   Check,
@@ -78,6 +79,8 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
   onScriptGenerated,
   onCustomizeFullBrief,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const starterPresets = useMemo(
     () => buildStarterViralReelsForNiche(creatorDna.primaryNiche || creatorDna.brandName),
     [creatorDna.primaryNiche, creatorDna.brandName]
@@ -277,7 +280,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 id="express-reel-script-title"
                 className="text-[16px] sm:text-[18px] font-semibold text-[#F8FAFC] tracking-tight mt-0.5 leading-snug"
               >
-                Turn this viral structure into your shoot-ready script
+                {t('studio:expressModal.turnThisViralStructureIntoYour')}
               </h2>
             </div>
 
@@ -286,7 +289,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               data-testid="express-modal-close-btn"
               disabled={isGenerating}
               onClick={onClose}
-              aria-label="Close Reel to Script Express"
+              aria-label={t('studio:expressModal.closeReelToScriptExpress')}
               className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-xl text-[#8D99A6] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 disabled:opacity-40"
             >
               <X className="w-4 h-4" />
@@ -304,7 +307,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-400">
-                    Live Performance Loop Active · Auto-Applied to Next Script
+                    {t('studio:expressModal.livePerformanceLoopActiveAutoApplied')}
                   </div>
                   <p className="mt-0.5 text-[12px] text-[#E2E8F0] leading-snug">
                     {winningPerformanceHints[0]}
@@ -317,7 +320,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
             {!sourceReel && (
               <div className="space-y-2">
                 <div className="text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
-                  1. Pick a proven viral structure for your niche
+                  {t('studio:expressModal.n1PickAProvenViralStructure')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {starterPresets.map((preset) => {
@@ -373,12 +376,12 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               </div>
 
               <div className="text-[12.5px] text-[#E2E8F0] leading-snug">
-                <span className="text-[#8D99A6] font-medium">Original hook: </span>
-                &ldquo;{sourceSummary.originalHook}&rdquo;
+                <span className="text-[#8D99A6] font-medium">{t('studio:expressModal.originalHook')}{' '}</span>
+                {t('studio:expressModal.ldquo')}{sourceSummary.originalHook}{t('studio:expressModal.rdquo')}
               </div>
 
               <p className="text-[11.5px] text-[#94A3B8] leading-snug">
-                <span className="text-[#38bdf8] font-medium">Why it held viewers: </span>
+                <span className="text-[#38bdf8] font-medium">{t('studio:expressModal.whyItHeldViewers')}{' '}</span>
                 {sourceSummary.whyItWorked}
               </p>
             </div>
@@ -389,10 +392,10 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 <span className="text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
                   {sourceReel ? '1. Pick your opening viral hook angle' : '2. Pick your opening viral hook angle'}
                 </span>
-                <span className="text-[11px] text-[#8D99A6]">Swappable anytime in Studio</span>
+                <span className="text-[11px] text-[#8D99A6]">{t('studio:expressModal.swappableAnytimeInStudio')}</span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Viral hook angles">
+              <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label={t('studio:expressModal.viralHookAngles')}>
                 {hookCandidates.map((candidate) => {
                   const isSelected = candidate.angleId === selectedAngleId;
                   return (
@@ -428,7 +431,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                         </span>
                       </div>
                       <p className="text-[13px] font-medium text-[#F8FAFC] mt-1 leading-snug">
-                        &ldquo;{candidate.spokenHook}&rdquo;
+                        {t('studio:expressModal.ldquo')}{candidate.spokenHook}{t('studio:expressModal.rdquo')}
                       </p>
                       <p className="text-[11px] text-[#8D99A6] mt-1 leading-snug">
                         {candidate.whyItWorks}
@@ -445,7 +448,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 htmlFor="express-topic-twist"
                 className="block text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]"
               >
-                Your topic twist <span className="text-[#64748B] normal-case">(auto-filled — edit if you want)</span>
+                {t('studio:expressModal.yourTopicTwist')}{' '}<span className="text-[#64748B] normal-case">{t('studio:expressModal.autoFilledEditIfYouWant')}</span>
               </label>
               <input
                 id="express-topic-twist"
@@ -453,7 +456,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 type="text"
                 value={subjectTwist}
                 onChange={(e) => setSubjectTwist(e.target.value)}
-                placeholder="What specific tip or lesson are you filming?"
+                placeholder={t('studio:expressModal.whatSpecificTipOrLessonAre')}
                 className="w-full min-h-[44px] rounded-xl bg-[#0B0D10] border border-white/[0.12] focus:border-[#38bdf8]/70 focus:outline-none px-3.5 text-[13px] text-[#F8FAFC] placeholder:text-[#64748B]"
               />
             </div>
@@ -463,7 +466,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
                   <Video className="w-3 h-3" aria-hidden="true" />
-                  <span>Shoot Format</span>
+                  <span>{t('studio:expressModal.shootFormat')}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {SHOOT_STYLE_OPTIONS.map((opt) => {
@@ -489,7 +492,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
                   <Clock className="w-3 h-3" aria-hidden="true" />
-                  <span>Length</span>
+                  <span>{t('studio:expressModal.length')}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {DURATION_OPTIONS.map((sec) => {
@@ -521,7 +524,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               >
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#7dd3fc]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                  <span>Auto-generating your ready-to-film script...</span>
+                  <span>{t('studio:expressModal.autoGeneratingYourReadyToFilm')}</span>
                 </div>
                 <div className="space-y-1">
                   {GENERATION_STEPS.map((step, idx) => (
@@ -559,7 +562,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                   onClick={() => handleBuildInstantDraft(false)}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7dd3fc] hover:underline cursor-pointer"
                 >
-                  <span>Open editable starter draft in Studio instead</span>
+                  <span>{t('studio:expressModal.openEditableStarterDraftInStudio')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -579,7 +582,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
               className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-white/[0.22] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#8D99A6]" aria-hidden="true" />
-              <span>Full Brief</span>
+              <span>{t('studio:expressModal.fullBrief')}</span>
             </button>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -591,7 +594,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 hover:bg-[#38bdf8]/20 text-[#7dd3fc] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Script → Video Editor</span>
+                <span>{t('studio:expressModal.scriptVideoEditor')}</span>
               </button>
 
               <button
@@ -604,7 +607,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                 {isGenerating ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                    <span>Building Script...</span>
+                    <span>{t('studio:expressModal.buildingScript')}</span>
                   </>
                 ) : (
                   <>

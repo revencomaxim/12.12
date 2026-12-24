@@ -159,10 +159,12 @@ export function buildCreativeBriefSummaryItems(
   return items;
 }
 
+const UNICODE_WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+
 export function computeBeatWordCount(beat: TimelineBeat): number {
   const text = (beat.spokenScript || beat.voiceover || '').trim();
   if (!text) return 0;
-  return text.split(/\s+/).filter(Boolean).length;
+  return (text.match(UNICODE_WORD_TOKEN_RE) || []).length;
 }
 
 export function formatReferenceBlueprintBadge(
@@ -316,8 +318,8 @@ export interface ParsedDialogueTurn {
   text: string;
 }
 
-const DIALOGUE_LINE_SPEAKER_RE = /^\s*([A-Z][A-Z0-9 _-]{1,18})\s*:\s*(.*)$/;
-const DIALOGUE_INLINE_SPLIT_RE = /(?=\b[A-Z][A-Z0-9_-]{1,14}(?:\s+[A-Z0-9]{1,4})?\s*:)/g;
+const DIALOGUE_LINE_SPEAKER_RE = /^\s*(\p{Lu}[\p{Lu}\p{N} _-]{1,18})\s*:\s*(.*)$/u;
+const DIALOGUE_INLINE_SPLIT_RE = /(?=(?<![\p{L}\p{N}])\p{Lu}[\p{Lu}\p{N}_-]{1,14}(?:\s+[\p{Lu}\p{N}]{1,4})?\s*:)/gu;
 
 const NON_SPEAKER_PREFIXES = new Set([
   'LEFT',
@@ -725,7 +727,7 @@ export function getScriptCanonicalFormatId(
   return 'talking_head';
 }
 
-const STRICT_SPEAKER_TAG_RE = /^([A-Z][A-Z0-9 _]{1,18}):/;
+const STRICT_SPEAKER_TAG_RE = /^(\p{Lu}[\p{Lu}\p{N} _]{1,18}):/u;
 
 /**
  * Cleanly parses distinct uppercase speaker role tags (`^[A-Z][A-Z0-9 _]{1,18}:`)

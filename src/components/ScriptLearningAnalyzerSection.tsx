@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatShortDate } from '../i18n/formatters';
 import {
   Brain,
   CheckCircle2,
@@ -95,6 +97,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
   onToggleLearningActive,
   onDeleteLearning,
 }) => {
+  useRequireNamespace('studio');
+  const { t, language } = useLanguage();
   const initialScript = scripts[0] || null;
   const initialHasMetrics = hasVerifiedPerformanceMetrics(initialScript?.performanceLog);
 
@@ -303,27 +307,27 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
             <Brain className="w-4 h-4" aria-hidden="true" />
-            AI Script Performance Analyzer · Self-Learning Database
+            {t('studio:learningAnalyzer.aiScriptPerformanceAnalyzerSelfLearning')}
           </div>
           <h2 className="text-lg font-bold text-[#F1F5F6] tracking-tight">
-            Feed Winners &amp; Flops Into Your AI Memory
+            {t('studio:learningAnalyzer.feedWinnersFlopsIntoYourAi')}
           </h2>
         </div>
 
         <div className="flex items-center gap-3 shrink-0 bg-[#0D1418] border border-[#24353F] rounded-md px-4 py-3">
           <div>
-            <div className="text-[11px] font-mono uppercase text-[#7C919C]">Active AI Memory</div>
+            <div className="text-[11px] font-mono uppercase text-[#7C919C]">{t('studio:learningAnalyzer.activeAiMemory')}</div>
             <div className="text-lg font-mono font-bold tabular-nums text-[#34D399]">
               {activeLearningsCount}{' '}
               <span className="text-xs font-normal text-[#8CA0AB]">
-                / {learnings.length} analyzed
+                / {learnings.length}{' '}{t('studio:learningAnalyzer.analyzed')}
               </span>
             </div>
           </div>
           <div className="h-8 w-px bg-[#1E2E37]" />
           <div className="text-[11px] font-mono text-[#A2B3BC]">
-            <div>6-Beat Blueprint</div>
-            <div className="text-[#2BB3C0]">Structure Locked</div>
+            <div>{t('studio:learningAnalyzer.n6BeatBlueprint')}</div>
+            <div className="text-[#2BB3C0]">{t('studio:learningAnalyzer.structureLocked')}</div>
           </div>
         </div>
       </div>
@@ -338,22 +342,22 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#34D399]">
-                Personal Viral Formula · {viralFormula.analyzedPostsCount} Reels
+                {t('studio:learningAnalyzer.personalViralFormula')}{' '}{viralFormula.analyzedPostsCount}{' '}{t('studio:learningAnalyzer.reels')}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[#C6D4DB]">
               {viralFormula.avgViews > 0 && (
-                <span>{formatCompactMetric(viralFormula.avgViews)} avg views</span>
+                <span>{formatCompactMetric(viralFormula.avgViews)}{' '}{t('studio:learningAnalyzer.avgViews')}</span>
               )}
               {viralFormula.avgSaveRatePct > 0 && (
-                <span className="text-[#2BB3C0]">{viralFormula.avgSaveRatePct}% save rate</span>
+                <span className="text-[#2BB3C0]">{viralFormula.avgSaveRatePct}{t('studio:learningAnalyzer.saveRate')}</span>
               )}
               {viralFormula.avgRetentionPct > 0 && (
-                <span>{viralFormula.avgRetentionPct}% ret.</span>
+                <span>{viralFormula.avgRetentionPct}{t('studio:learningAnalyzer.ret')}</span>
               )}
               {viralFormula.totalFollowersGained > 0 && (
                 <span className="text-[#34D399] font-semibold">
-                  +{formatCompactMetric(viralFormula.totalFollowersGained)} followers
+                  +{formatCompactMetric(viralFormula.totalFollowersGained)}{' '}{t('studio:learningAnalyzer.followers')}
                 </span>
               )}
             </div>
@@ -384,7 +388,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
 
           {viralFormula.avoidPatterns.length > 0 && (
             <div className="text-[11px] text-[#FCA5A5] bg-[#1D1114] border border-[#EF4444]/30 rounded px-3 py-2">
-              <span className="font-mono uppercase mr-2">Avoid:</span>
+              <span className="font-mono uppercase mr-2">{t('studio:learningAnalyzer.avoid')}</span>
               {viralFormula.avoidPatterns.join(' · ')}
             </div>
           )}
@@ -408,7 +412,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
               }`}
             >
-              Pick From My Scripts ({scripts.length})
+              {t('studio:learningAnalyzer.pickFromMyScripts')}{scripts.length})
             </button>
             <button
               type="button"
@@ -420,19 +424,19 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
               }`}
             >
-              Paste Any Winning / Flopped Script
+              {t('studio:learningAnalyzer.pasteAnyWinningFloppedScript')}
             </button>
           </div>
 
           <span className="text-[11px] font-mono text-[#7C919C]">
-            YouTuMax Learning Engine
+            {t('studio:learningAnalyzer.youtumaxLearningEngine')}
           </span>
         </div>
 
         {inputMode === 'saved' ? (
           <div className="space-y-2">
             <label htmlFor="learning-script-select" className="block text-xs font-medium text-[#A2B3BC]">
-              Select Script Blueprint to Dissect
+              {t('studio:learningAnalyzer.selectScriptBlueprintToDissect')}
             </label>
             {scripts.length > 0 ? (
               <ObsidianSelect
@@ -456,7 +460,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               />
             ) : (
               <p className="text-xs text-[#8CA0AB] bg-[#090F13] border border-[#1E2E37] rounded-md p-3">
-                No saved scripts yet — switch to "Paste Any Winning / Flopped Script" to train the AI right away.
+                {t('studio:learningAnalyzer.noSavedScriptsYetSwitchTo')}
               </p>
             )}
           </div>
@@ -464,7 +468,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
           <div className="space-y-3">
             <div className="space-y-1.5">
               <label htmlFor="learning-paste-title" className="block text-xs font-medium text-[#A2B3BC]">
-                Script Title / Video Topic
+                {t('studio:learningAnalyzer.scriptTitleVideoTopic')}
               </label>
               <input
                 id="learning-paste-title"
@@ -472,20 +476,20 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                 maxLength={180}
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder="e.g. Why 90% of Beginners Waste Their First Month (140K Views)"
+                placeholder={t('studio:learningAnalyzer.eGWhy90OfBeginners')}
                 className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="learning-paste-body" className="block text-xs font-medium text-[#A2B3BC]">
-                Paste Full Script, Hook, Visual Cues &amp; Caption
+                {t('studio:learningAnalyzer.pasteFullScriptHookVisualCues')}
               </label>
               <textarea
                 id="learning-paste-body"
                 rows={5}
                 value={pastedScript}
                 onChange={(e) => setPastedScript(e.target.value)}
-                placeholder="Paste the spoken lines, on-screen text hooks, visual B-roll cues, or timeline beats..."
+                placeholder={t('studio:learningAnalyzer.pasteTheSpokenLinesOnScreen')}
                 className="w-full px-3 py-2.5 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] leading-relaxed"
               />
             </div>
@@ -497,10 +501,10 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="block text-xs font-medium text-[#A2B3BC]">Performance Outcome</span>
+                <span className="block text-xs font-medium text-[#A2B3BC]">{t('studio:learningAnalyzer.performanceOutcome')}</span>
                 {!hasNumericMetrics && (
                   <span className="text-[10px] font-mono text-[#2BB3C0]">
-                    Enter metrics &gt; 0 to unlock Banger/Winner
+                    {t('studio:learningAnalyzer.enterMetrics0ToUnlockBanger')}
                   </span>
                 )}
               </div>
@@ -516,7 +520,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                       : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
                   }`}
                 >
-                  Untested / Unpublished
+                  {t('studio:learningAnalyzer.untestedUnpublished')}
                 </button>
                 <button
                   type="button"
@@ -538,7 +542,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-                  Banger
+                  {t('studio:learningAnalyzer.banger')}
                 </button>
                 <button
                   type="button"
@@ -560,7 +564,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   }`}
                 >
                   <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-                  Solid
+                  {t('studio:learningAnalyzer.solid')}
                 </button>
                 <button
                   type="button"
@@ -582,7 +586,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   }`}
                 >
                   <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
-                  Flop
+                  {t('studio:learningAnalyzer.flop')}
                 </button>
               </div>
             </div>
@@ -594,7 +598,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   effectiveOutcome === 'banger' ? 'text-[#34D399]' : 'text-[#A2B3BC]'
                 }`}
               >
-                + Followers (#1)
+                {t('studio:learningAnalyzer.followers1')}
               </label>
               <input
                 id="learning-followers"
@@ -604,7 +608,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                 inputMode="numeric"
                 value={followersInput}
                 onChange={(e) => setFollowersInput(e.target.value)}
-                placeholder="e.g. 1850"
+                placeholder={t('studio:learningAnalyzer.eG1850')}
                 className={`w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border rounded-md focus:outline-none ${
                   effectiveOutcome === 'banger'
                     ? 'border-[#34D399]/60 focus:border-[#34D399]'
@@ -616,7 +620,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
             <div className="md:col-span-5 grid grid-cols-5 gap-2">
               <div className="space-y-1.5">
                 <label htmlFor="learning-views" className="block text-xs font-medium text-[#A2B3BC]">
-                  Views
+                  {t('studio:learningAnalyzer.views')}
                 </label>
                 <input
                   id="learning-views"
@@ -633,7 +637,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
 
               <div className="space-y-1.5">
                 <label htmlFor="learning-likes" className="block text-xs font-medium text-[#A2B3BC]">
-                  Likes
+                  {t('studio:learningAnalyzer.likes')}
                 </label>
                 <input
                   id="learning-likes"
@@ -650,7 +654,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
 
               <div className="space-y-1.5">
                 <label htmlFor="learning-saves" className="block text-xs font-medium text-[#A2B3BC]">
-                  Saves
+                  {t('studio:learningAnalyzer.saves')}
                 </label>
                 <input
                   id="learning-saves"
@@ -667,7 +671,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
 
               <div className="space-y-1.5">
                 <label htmlFor="learning-shares" className="block text-xs font-medium text-[#A2B3BC]">
-                  Shares
+                  {t('studio:learningAnalyzer.shares')}
                 </label>
                 <input
                   id="learning-shares"
@@ -684,7 +688,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
 
               <div className="space-y-1.5">
                 <label htmlFor="learning-retention" className="block text-xs font-medium text-[#A2B3BC]">
-                  Ret. %
+                  {t('studio:learningAnalyzer.ret2')}
                 </label>
                 <input
                   id="learning-retention"
@@ -707,8 +711,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               className="rounded-md border border-[#2BB3C0]/40 bg-[#0A1820] px-3 py-2 text-xs text-[#9CF2FA] flex flex-wrap items-center justify-between gap-2"
             >
               <span>
-                <strong>Untested / Unpublished Draft:</strong> Performance metrics are blank, so winning AI Memory writes are locked. Run a{' '}
-                <strong>Pre-Publish Hypothesis Check</strong> to critique hook &amp; pacing before filming without contaminating Active Winning AI Memory.
+                <strong>{t('studio:learningAnalyzer.untestedUnpublishedDraft')}</strong>{' '}{t('studio:learningAnalyzer.performanceMetricsAreBlankSoWinning')}{' '}
+                <strong>{t('studio:learningAnalyzer.prePublishHypothesisCheck')}</strong>{' '}{t('studio:learningAnalyzer.toCritiqueHookPacingBeforeFilming')}
               </span>
             </div>
           )}
@@ -718,7 +722,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
         <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
           <div className="flex-1 space-y-1.5">
             <label htmlFor="learning-notes" className="block text-xs font-medium text-[#A2B3BC]">
-              Optional Notes (What happened in comments, watch graph, or retention?)
+              {t('studio:learningAnalyzer.optionalNotesWhatHappenedInComments')}
             </label>
             <input
               id="learning-notes"
@@ -726,7 +730,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               maxLength={600}
               value={creatorNotes}
               onChange={(e) => setCreatorNotes(e.target.value)}
-              placeholder="e.g. Viewers rewatched the opening reveal and asked for the exact steps"
+              placeholder={t('studio:learningAnalyzer.eGViewersRewatchedTheOpening')}
               className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </div>
@@ -750,12 +754,12 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               ) : isHypothesisMode ? (
                 <>
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  Pre-Publish Hypothesis Check
+                  {t('studio:learningAnalyzer.prePublishHypothesisCheck')}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  Analyze Script &amp; Save to AI Memory
+                  {t('studio:learningAnalyzer.analyzeScriptSaveToAiMemory')}
                 </>
               )}
             </button>
@@ -764,13 +768,13 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                 type="button"
                 data-testid="learning-rerun-fresh-btn"
                 disabled={isAnalyzing}
-                title="Re-run fresh analysis (bypass cached breakdown)"
-                aria-label="Re-run fresh script analysis"
+                title={t('studio:learningAnalyzer.reRunFreshAnalysisBypassCached')}
+                aria-label={t('studio:learningAnalyzer.reRunFreshScriptAnalysis')}
                 onClick={() => void runAnalyze(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium text-[#D7E2E7] hover:text-white bg-[#090F13] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                <span>Re-run fresh</span>
+                <span>{t('studio:learningAnalyzer.reRunFresh')}</span>
               </button>
             )}
           </div>
@@ -790,19 +794,19 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-[#F1F5F6] tracking-tight">
-            AI Learning Memory Bank ({learnings.length})
+            {t('studio:learningAnalyzer.aiLearningMemoryBank')}{learnings.length})
           </h3>
           <span className="text-[11px] font-mono text-[#7C919C]">
-            Active verified learnings automatically guide Brainstorm, Script Studio, Hooks &amp; Director
+            {t('studio:learningAnalyzer.activeVerifiedLearningsAutomaticallyGuideB')}
           </span>
         </div>
 
         {learnings.length === 0 ? (
           <div className="bg-[#090F13] border border-dashed border-[#24353F] rounded-lg p-8 text-center space-y-2">
             <Brain className="w-7 h-7 text-[#2BB3C0]/60 mx-auto" aria-hidden="true" />
-            <p className="text-sm font-medium text-[#D6E1E7]">No analyzed scripts in AI Memory yet</p>
+            <p className="text-sm font-medium text-[#D6E1E7]">{t('studio:learningAnalyzer.noAnalyzedScriptsInAiMemory')}</p>
             <p className="text-xs text-[#7C919C] max-w-md mx-auto">
-              Run a Pre-Publish Hypothesis Check on an unpublished draft, or enter real post-publish metrics above to extract proven winning rules into your database.
+              {t('studio:learningAnalyzer.runAPrePublishHypothesisCheck')}
             </p>
           </div>
         ) : (
@@ -845,7 +849,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                         </span>
                         {isTopFollowerDriver && (
                           <span className="px-2 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#070B0E] bg-[#34D399] rounded">
-                            #1 Follower Driver
+                            {t('studio:learningAnalyzer.n1FollowerDriver')}
                           </span>
                         )}
                         <h4 className="text-sm font-bold text-[#F1F5F6]">{item.title}</h4>
@@ -853,18 +857,20 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                       <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[#8CA0AB]">
                         {item.followersGained ? (
                           <span className="text-[#34D399] font-semibold">
-                            +{formatCompactMetric(item.followersGained)} followers
+                            +{formatCompactMetric(item.followersGained)}{' '}{t('studio:learningAnalyzer.followers')}
                           </span>
                         ) : null}
-                        {item.views ? <span>{formatCompactMetric(item.views)} views</span> : null}
-                        {item.likes ? <span>{formatCompactMetric(item.likes)} likes</span> : null}
-                        {item.saves ? <span>{formatCompactMetric(item.saves)} saves</span> : null}
-                        {item.shares ? <span>{formatCompactMetric(item.shares)} shares</span> : null}
+                        {item.views ? <span>{formatCompactMetric(item.views)}{' '}{t('studio:learningAnalyzer.views2')}</span> : null}
+                        {item.likes ? <span>{formatCompactMetric(item.likes)}{' '}{t('studio:learningAnalyzer.likes2')}</span> : null}
+                        {item.saves ? <span>{formatCompactMetric(item.saves)}{' '}{t('studio:learningAnalyzer.saves2')}</span> : null}
+                        {item.shares ? <span>{formatCompactMetric(item.shares)}{' '}{t('studio:learningAnalyzer.shares2')}</span> : null}
                         {item.retentionRatePercent ? (
-                          <span>{item.retentionRatePercent}% retention</span>
+                          <span>{item.retentionRatePercent}{t('studio:learningAnalyzer.retention')}</span>
                         ) : null}
                         <span className="text-[#5F7480]">
-                          Analyzed {new Date(item.analyzedAt).toLocaleDateString()}
+                          {t('studio:common.analyzedDate', {
+                            date: formatShortDate(item.analyzedAt, language),
+                          })}
                         </span>
                       </div>
                     </div>
@@ -874,10 +880,10 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                         <span
                           data-testid={`learning-hypothesis-locked-${item.id}`}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono text-[#7DE3ED] bg-[#09151B] border border-[#2BB3C0]/30 rounded-md"
-                          title="Pre-publish hypotheses are never injected into Active Winning AI Memory"
+                          title={t('studio:learningAnalyzer.prePublishHypothesesAreNeverInjected')}
                         >
                           <PauseCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                          Hypothesis Only (Not in AI Memory)
+                          {t('studio:learningAnalyzer.hypothesisOnlyNotInAiMemory')}
                         </span>
                       ) : (
                         <button
@@ -897,12 +903,12 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                           {isActive ? (
                             <>
                               <PlayCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                              Active in AI
+                              {t('studio:learningAnalyzer.activeInAi')}
                             </>
                           ) : (
                             <>
                               <PauseCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                              Paused
+                              {t('studio:learningAnalyzer.paused')}
                             </>
                           )}
                         </button>
@@ -964,15 +970,15 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   {/* Extracted Mechanics */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
                     <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-3 space-y-1">
-                      <div className="text-[10px] font-mono uppercase text-[#38bdf8]">Hook Formula</div>
+                      <div className="text-[10px] font-mono uppercase text-[#38bdf8]">{t('studio:learningAnalyzer.hookFormula')}</div>
                       <p className="text-[#D6E1E7] leading-relaxed">{item.hookFormulaLearned}</p>
                     </div>
                     <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-3 space-y-1">
-                      <div className="text-[10px] font-mono uppercase text-[#2BB3C0]">Pacing Pattern</div>
+                      <div className="text-[10px] font-mono uppercase text-[#2BB3C0]">{t('studio:learningAnalyzer.pacingPattern')}</div>
                       <p className="text-[#D6E1E7] leading-relaxed">{item.pacingPatternLearned}</p>
                     </div>
                     <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-3 space-y-1">
-                      <div className="text-[10px] font-mono uppercase text-[#34D399]">Save / Share Trigger</div>
+                      <div className="text-[10px] font-mono uppercase text-[#34D399]">{t('studio:learningAnalyzer.saveShareTrigger')}</div>
                       <p className="text-[#D6E1E7] leading-relaxed">{item.ctaAndSaveTrigger}</p>
                     </div>
                   </div>

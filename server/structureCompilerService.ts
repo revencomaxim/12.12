@@ -23,6 +23,8 @@ import {
 } from '../src/utils/provenStructureContract.ts';
 import { buildBrainContext, type CreatorBrainContext } from './creatorBrain.ts';
 import { FAST_STRUCTURED_LITE_MODEL, safeStructuredCall } from '../src/services/aiRouter.ts';
+import { buildAiLanguageDirective } from './requestLanguage.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 const STRUCTURE_CACHE_MAX = 200;
 const STRUCTURE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -79,6 +81,7 @@ export interface CompileStructureContractInput {
   customStructureText?: string;
   creatorDna?: Record<string, unknown> | null;
   targetDurationSec?: number;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface CompileStructureContractDeps {
@@ -102,8 +105,9 @@ export interface CompileStructureContractResult {
 }
 
 function computeCompileSourceKey(input: CompileStructureContractInput): string {
+  const uiLang = normalizeUiLanguage(input.uiLanguage);
   if (input.sourceType === 'blueprint') {
-    return `bp:${cleanCompilerText(input.blueprintId || '', 80)}`;
+    return `bp:${cleanCompilerText(input.blueprintId || '', 80)}:${uiLang}`;
   }
   if (input.sourceType === 'vault_reel') {
     const reel = input.referenceReel;
@@ -130,7 +134,7 @@ function computeCompileSourceKey(input: CompileStructureContractInput): string {
       typeof input.targetDurationSec === 'number' && input.targetDurationSec > 0
         ? `d${Math.round(input.targetDurationSec)}`
         : 'd0';
-    return `vault:${reelKey}:${bpHash}:${hasDeep}:${bdVer}:${durTag}`;
+    return `vault:${reelKey}:${bpHash}:${hasDeep}:${bdVer}:${durTag}:${uiLang}`;
   }
   const digest = crypto
     .createHash('sha1')
@@ -141,7 +145,7 @@ function computeCompileSourceKey(input: CompileStructureContractInput): string {
     typeof input.targetDurationSec === 'number' && input.targetDurationSec > 0
       ? `:d${Math.round(input.targetDurationSec)}`
       : '';
-  return `custom:${digest}${durTag}`;
+  return `custom:${digest}${durTag}:${uiLang}`;
 }
 
 async function defaultCallCompilerAi(params: {
@@ -632,8 +636,11 @@ export async function compileStructureContract(
       ? buildVaultEvidenceBlock(input.referenceReel, input.referenceBlueprint)
       : `PASTED CUSTOM SCRIPT OR OUTLINE:\n${cleanCompilerText(input.customStructureText || '', 4500)}`;
 
-  const systemInstruction =
-    'You are a Principal Short-Form Narrative Architect. Compile ANY reference reel or custom script outline into a strict, non-redundant StructureContract JSON object. Never duplicate questions across slots. Never reference the original creator handle in placeholders.';
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: input.uiLanguage || 'en',
+    scope: 'all_fields',
+  });
+  const systemInstruction = `You are a Principal Short-Form Narrative Architect. Compile ANY reference reel or custom script outline into a strict, non-redundant StructureContract JSON object. Never duplicate questions across slots. Never reference the original creator handle in placeholders.\n${langDirective}`;
 
   const prompt = [
     `CREATOR NICHE CONTEXT: ${nicheHint}`,

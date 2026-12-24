@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   Bookmark,
   Check,
@@ -72,6 +73,8 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
   onClose,
   onSaved,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const existing = script?.performanceLog;
   const initialOutcome: Exclude<PerformanceOutcome, 'untested'> =
     existing?.outcome === 'banger' || existing?.outcome === 'solid' || existing?.outcome === 'flop'
@@ -254,7 +257,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Post-publish 10-second check-in"
+        aria-label={t('studio:postPublish.postPublish10SecondCheckIn')}
         data-testid="post-publish-checkin-modal"
         className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4`}
         onClick={(e) => {
@@ -266,7 +269,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-[#38bdf8]">
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>10-Second Post-Publish Check-In</span>
+                <span>{t('studio:postPublish.n10SecondPostPublishCheckIn')}</span>
               </div>
               <h2 className="text-base font-semibold text-[#F8FAFC] truncate mt-0.5">
                 {script.title || 'Untitled Script'}
@@ -275,7 +278,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t('studio:postPublish.close')}
               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] -mr-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
@@ -303,9 +306,9 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                 {hookContext.hookText && (
                   <p className="text-xs text-[#CBD5E1] leading-snug line-clamp-2">
                     <span className="text-[#64748B] font-mono uppercase text-[10px] mr-1.5">
-                      Beat 1:
+                      {t('studio:postPublish.beat1')}
                     </span>
-                    &ldquo;{hookContext.hookText}&rdquo;
+                    {t('studio:postPublish.ldquo')}{hookContext.hookText}{t('studio:postPublish.rdquo')}
                   </p>
                 )}
               </div>
@@ -314,7 +317,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
             {/* 1. One-tap Outcome */}
             <div className="space-y-2">
               <span className="block text-xs font-medium text-[#CBD5E1]">
-                How did this video perform?
+                {t('studio:postPublish.howDidThisVideoPerform')}
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {OUTCOME_OPTIONS.map((opt) => {
@@ -350,7 +353,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               <div className="space-y-1">
                 <label htmlFor="checkin-views" className="block text-xs font-medium text-[#CBD5E1]">
-                  Views <span className="text-[#64748B]">(optional)</span>
+                  {t('studio:postPublish.views')}{' '}<span className="text-[#64748B]">{t('studio:postPublish.optional')}</span>
                 </label>
                 <input
                   id="checkin-views"
@@ -359,7 +362,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   inputMode="numeric"
                   value={viewsInput}
                   onChange={(e) => setViewsInput(e.target.value)}
-                  placeholder="e.g. 42000"
+                  placeholder={t('studio:postPublish.eG42000')}
                   className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#38bdf8] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
                 />
               </div>
@@ -368,7 +371,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   htmlFor="checkin-followers"
                   className="block text-xs font-medium text-[#CBD5E1]"
                 >
-                  New Followers <span className="text-[#64748B]">(optional)</span>
+                  {t('studio:postPublish.newFollowers')}{' '}<span className="text-[#64748B]">{t('studio:postPublish.optional')}</span>
                 </label>
                 <input
                   id="checkin-followers"
@@ -377,7 +380,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   inputMode="numeric"
                   value={followersInput}
                   onChange={(e) => setFollowersInput(e.target.value)}
-                  placeholder="e.g. 180"
+                  placeholder={t('studio:postPublish.eG180')}
                   className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#38bdf8] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
                 />
               </div>
@@ -387,7 +390,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#CBD5E1]"
                 >
                   <Bookmark className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />
-                  <span>Saves</span>
+                  <span>{t('studio:postPublish.saves')}</span>
                 </label>
                 <input
                   id="checkin-saves"
@@ -396,7 +399,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   inputMode="numeric"
                   value={savesInput}
                   onChange={(e) => setSavesInput(e.target.value)}
-                  placeholder="e.g. 920"
+                  placeholder={t('studio:postPublish.eG920')}
                   className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#38bdf8] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
                 />
               </div>
@@ -406,7 +409,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#CBD5E1]"
                 >
                   <Share2 className="w-3 h-3 text-[#7DE3ED]" aria-hidden="true" />
-                  <span>Shares</span>
+                  <span>{t('studio:postPublish.shares')}</span>
                 </label>
                 <input
                   id="checkin-shares"
@@ -415,7 +418,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   inputMode="numeric"
                   value={sharesInput}
                   onChange={(e) => setSharesInput(e.target.value)}
-                  placeholder="e.g. 240"
+                  placeholder={t('studio:postPublish.eG240')}
                   className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#38bdf8] px-3 text-sm font-mono tabular-nums text-white placeholder-[#52606D] outline-none"
                 />
               </div>
@@ -424,7 +427,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
             {/* 3. One-Line Lesson + Outcome-Specific 1-Tap Quick Chips */}
             <div className="space-y-2">
               <label htmlFor="checkin-lesson" className="block text-xs font-medium text-[#CBD5E1]">
-                What worked or fell flat? <span className="text-[#64748B]">(trains AI Playbook)</span>
+                {t('studio:postPublish.whatWorkedOrFellFlat')}{' '}<span className="text-[#64748B]">{t('studio:postPublish.trainsAiPlaybook')}</span>
               </label>
               <input
                 id="checkin-lesson"
@@ -432,7 +435,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                 type="text"
                 value={lesson}
                 onChange={(e) => setLesson(e.target.value)}
-                placeholder="e.g. Direct 2-second contrarian hook doubled saves"
+                placeholder={t('studio:postPublish.eGDirect2SecondContrarian')}
                 className="w-full min-h-[42px] rounded-xl bg-[#0B0E11] border border-white/[0.1] focus:border-[#38bdf8] px-3 text-sm text-white placeholder-[#52606D] outline-none"
               />
               <div

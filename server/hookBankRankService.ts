@@ -3,6 +3,8 @@ import { buildBrainContext, type CreatorBrainContext } from './creatorBrain.ts';
 import { buildCompactBriefDnaBlock } from './scriptBriefService.ts';
 import { sanitizeTabooWordsDeterministic } from './aiPolicyGates.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import { buildAiLanguageDirective } from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 import type {
   CompactHookBankCandidate,
   HookBankReferenceSummary,
@@ -42,6 +44,7 @@ export interface RankHookBankParams {
   creatorDna?: Record<string, unknown> | null;
   hooks: CompactHookBankCandidate[];
   maxResults?: number;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface HookBankRankServiceDeps {
@@ -69,7 +72,7 @@ function cleanText(raw: unknown, maxLen = 240): string {
 function extractTokens(raw: string): string[] {
   return cleanText(raw, 2000)
     .toLowerCase()
-    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .split(/\s+/)
     .map((w) => w.trim())
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
@@ -565,7 +568,14 @@ export async function rankHookBankForBrief(
 
   const compactCatalog = formatCompactHookCatalogForPrompt(promptHooks);
 
+  const hookLangDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage || 'en',
+    contentLanguage: brainCtx?.dna?.contentOutputLanguage,
+    scope: 'chat_and_coaching',
+  });
+
   const prompt = `You are a sharp Short-Form Hook Strategist selecting the best-fitting opening hook templates from the user's Hook Bank.
+${hookLangDirective}
 
 ${dnaBlock}
 

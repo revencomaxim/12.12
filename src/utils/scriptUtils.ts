@@ -3,8 +3,10 @@ import type { ProductionFormat, ScriptBlueprint, TimelineBeat } from '../types/s
 export const DEFAULT_SHORTFORM_WPM = 150;
 export const HARD_MAX_SHORTFORM_WPM = 180;
 
+const UNICODE_SPOKEN_WORD_RE = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+
 /**
- * Counts spoken words across all timeline beats, ignoring empty whitespace and quotes.
+ * Counts spoken words across all timeline beats, ignoring empty whitespace and standalone punctuation.
  */
 export function countSpokenWords(beats: TimelineBeat[]): number {
   return beats.reduce((total, beat) => {
@@ -12,7 +14,7 @@ export function countSpokenWords(beats: TimelineBeat[]): number {
       .replace(/["""'']/g, '')
       .trim();
     if (!cleaned) return total;
-    const words = cleaned.split(/\s+/).filter(Boolean);
+    const words = cleaned.match(UNICODE_SPOKEN_WORD_RE) || [];
     return total + words.length;
   }, 0);
 }
@@ -280,7 +282,7 @@ export function parseBeatTimeRangeSeconds(timeSegment: string, fallbackSeconds =
 export function countLineWords(text: string): number {
   const cleaned = (text || '').replace(/["""'']/g, '').trim();
   if (!cleaned) return 0;
-  return cleaned.split(/\s+/).filter(Boolean).length;
+  return (cleaned.match(UNICODE_SPOKEN_WORD_RE) || []).length;
 }
 
 export interface DirectorPolishBeatUpdateInput {

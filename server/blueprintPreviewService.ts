@@ -16,6 +16,12 @@ import type {
   BlueprintDnaPreviewResponse,
 } from '../src/types/scriptBrief.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import { buildAiLanguageDirective } from './requestLanguage.ts';
+import {
+  getUiLanguageMeta,
+  normalizeUiLanguage,
+  type UiLanguage,
+} from '../src/i18n/supportedLanguages.ts';
 
 export const BLUEPRINT_DNA_PREVIEW_TIMEOUT_MS = 10_000;
 export const BLUEPRINT_DNA_PREVIEW_CACHE_MAX = 200;
@@ -150,6 +156,7 @@ export interface PreviewBlueprintInDnaParams {
   profileId: string;
   blueprintId: string;
   creatorDna?: Record<string, unknown> | null;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface BlueprintDnaPreviewDeps {
@@ -234,8 +241,9 @@ export async function previewBlueprintInCreatorDna(
         creatorDna: creatorDnaInput,
       });
 
+  const uiLang = normalizeUiLanguage(params.uiLanguage);
   const dnaHash = computeDnaDigest(brainCtx);
-  const cacheKey = `${userId}:${profileId}:${blueprint.id}:${dnaHash}`;
+  const cacheKey = `${userId}:${profileId}:${blueprint.id}:${dnaHash}:${uiLang}`;
   const cached = getCachedPreview(cacheKey);
   if (cached) {
     return {
@@ -244,8 +252,17 @@ export async function previewBlueprintInCreatorDna(
     };
   }
 
+  const resolvedScriptLang =
+    brainCtx.dna.contentOutputLanguage?.trim() || getUiLanguageMeta(uiLang).englishName;
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: uiLang,
+    contentLanguage: brainCtx.dna.contentOutputLanguage,
+    scope: 'script_and_content',
+  });
+
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx);
   const prompt = `You are a sharp Short-Form Script Director translating ONE proven viral script blueprint into a specific Creator's niche, voice, camera gear, and audience.
+${langDirective}
 
 ${compiledBrainBlock}
 
@@ -264,7 +281,7 @@ ${blueprint.beats
 TASK:
 1. Pick ONE vivid, concrete topic example tailored strictly to this Creator's primary niche, audience, and offer.
 2. Explain in 1 crisp sentence why this blueprint fits their Creator DNA and saved camera/format.
-3. Translate all ${blueprint.beats.length} beats into concrete spokenLine (in "${brainCtx.dna.contentOutputLanguage || 'English'}", zero clichés, zero "[insert]" brackets) and shootable visualShot using ONLY their gear ("${brainCtx.dna.gearFormat || 'their saved camera setup'}").
+3. Translate all ${blueprint.beats.length} beats into concrete spokenLine (in "${resolvedScriptLang}", zero clichés, zero "[insert]" brackets) and shootable visualShot using ONLY their gear ("${brainCtx.dna.gearFormat || 'their saved camera setup'}").
 4. Provide 3 snappy ideaSparks (specific video topics for this blueprint) and 3 scroll-stopping hookSparks for Beat 1.
 ${
   brainCtx.dna.tabooWords.length > 0

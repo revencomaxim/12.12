@@ -164,7 +164,7 @@ export function normalizeRhythmPhraseKey(phrase: string): string {
   return phrase
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
-    .replace(/[^a-z0-9'\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}'\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -172,7 +172,7 @@ export function normalizeRhythmPhraseKey(phrase: string): string {
 export function countRhythmWords(phrase: string): number {
   const cleaned = phrase.replace(/[’‘]/g, "'").trim();
   if (!cleaned) return 0;
-  return cleaned.split(/\s+/).filter((token) => /[a-z0-9]/i.test(token)).length;
+  return cleaned.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }
 
 export function resolveRhythmCategory(

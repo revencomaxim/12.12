@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { GripVertical } from 'lucide-react';
 import type { TimelineBeat } from '../types/script';
 import type { BeatPaceAnalysis } from '../utils/scriptUtils';
@@ -46,6 +47,8 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
   onReorderBeats,
   onResizeBeatDuration,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const segmentRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -249,7 +252,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
           resizingState ? 'cursor-col-resize' : draggingBeatId ? 'cursor-grabbing' : ''
         }`}
         role="group"
-        aria-label="Visual script pace timeline segments"
+        aria-label={t('studio:beatTimeline.visualScriptPaceTimelineSegments')}
       >
         {beats.map((b, idx) => {
           const isSelected = focusedBeatId === b.beatId;
@@ -346,7 +349,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
                 onPointerDown={(e) => handleResizePointerDown(e, b)}
                 onKeyDown={(e) => handleResizeKeyDown(e, b)}
                 onClick={(e) => e.stopPropagation()}
-                title="Drag right edge to adjust beat duration"
+                title={t('studio:beatTimeline.dragRightEdgeToAdjustBeat')}
                 className="absolute right-0 top-0 bottom-0 w-2.5 flex items-center justify-center cursor-col-resize touch-none group/handle z-20 rounded-r-[3px] hover:bg-black/25 focus-visible:outline-none focus-visible:bg-black/35"
               >
                 <span
@@ -368,7 +371,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
           data-testid="beat-resize-live-readout"
           className="text-[11px] font-mono tabular-nums text-[#38bdf8] flex items-center justify-end"
         >
-          Resizing target duration: {resizingState.seconds}s (Total ~{totalEstimatedSeconds}s /{' '}
+          {t('studio:beatTimeline.resizingTargetDuration')}{' '}{resizingState.seconds}{t('studio:beatTimeline.sTotal')}{totalEstimatedSeconds}s /{' '}
           {targetSeconds}s)
         </div>
       )}

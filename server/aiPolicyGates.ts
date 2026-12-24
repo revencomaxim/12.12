@@ -353,7 +353,7 @@ export function extractRequestedDurationSeconds(userPrompt: string): number | nu
   const clean = String(userPrompt || '');
   if (!clean) return null;
   const match = clean.match(
-    /\b(\d{1,3})\s*(?:-\s*)?(?:s\b|sec(?:ond)?s?\b|segundos?\b|sekunden?\b|secunde\b)/i
+    /(?<![\p{L}\p{N}])(\d{1,3})\s*(?:-\s*)?(?:s|sec(?:ond)?s?|segundos?|sekunden?|secunde|secondes?|secondi|с|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/iu
   );
   if (!match) return null;
   const secs = Number.parseInt(match[1], 10);

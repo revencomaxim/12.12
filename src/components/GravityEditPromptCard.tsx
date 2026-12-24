@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   AlertTriangle,
   Check,
@@ -77,6 +78,8 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   onUpdateScript,
   onUpdateProductionSettings,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const normalizedNle = (editingSoftware || '').trim().toLowerCase();
   const isDaVinciEditor =
     editingSoftware === undefined || normalizedNle === 'davinci resolve';
@@ -340,9 +343,9 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#8CA0AB] font-mono tabular-nums">
-              <span>Live-synced with timeline</span>
+              <span>{t('studio:gravityEdit.liveSyncedWithTimeline')}</span>
               <span aria-hidden="true">·</span>
-              <span>{script.timeline.length} beats</span>
+              <span>{script.timeline.length}{' '}{t('studio:gravityEdit.beats')}</span>
               <span aria-hidden="true">·</span>
               <span>~{effectiveTotalSeconds}s</span>
               {aiCutNotes?.markdown && (
@@ -370,7 +373,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38bdf8] whitespace-nowrap shrink-0"
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Out of sync — Regenerate
+              {t('studio:gravityEdit.outOfSyncRegenerate')}
             </span>
           )}
 
@@ -417,7 +420,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               }`}
             >
               <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Edit Master Prompt</span>
+              <span className="truncate">{t('studio:gravityEdit.editMasterPrompt')}</span>
             </button>
           </div>
 
@@ -432,12 +435,12 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-[#059669] shrink-0" aria-hidden="true" />
-                <span>Copied Gravity Prompt!</span>
+                <span>{t('studio:gravityEdit.copiedGravityPrompt')}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Copy Gravity Prompt</span>
+                <span>{t('studio:gravityEdit.copyGravityPrompt')}</span>
               </>
             )}
           </button>
@@ -469,7 +472,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 type="text"
                 value={session.footageFileName || ''}
                 onChange={(e) => updateSession({ footageFileName: e.target.value })}
-                placeholder="e.g. clip_01.mp4 or raw_take_1"
+                placeholder={t('studio:gravityEdit.eGClip01Mp4Or')}
                 className="w-full px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>
@@ -480,7 +483,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                   htmlFor="gravity-timeline-name"
                   className="block text-xs font-medium text-[#A2B3BC]"
                 >
-                  Timeline Name
+                  {t('studio:gravityEdit.timelineName')}
                 </label>
                 {session.timelineName !== undefined && session.timelineName !== defaultTimelineName && (
                   <button
@@ -488,7 +491,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                     onClick={() => updateSession({ timelineName: undefined })}
                     className="text-[11px] text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                   >
-                    Sync with video title
+                    {t('studio:gravityEdit.syncWithVideoTitle')}
                   </button>
                 )}
               </div>
@@ -506,16 +509,16 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             {/* Target Pacing Selector — 3 clean stacked radio cards */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#A2B3BC]">Target Pacing</span>
+                <span className="text-xs font-medium text-[#A2B3BC]">{t('studio:gravityEdit.targetPacing')}</span>
                 {!session.pacingPreset && (
                   <span className="text-[11px] font-mono text-[#6D828D]">
-                    Auto ({effectiveTotalSeconds < 90 ? '< 90s' : '90s+'})
+                    {t('studio:gravityEdit.auto')}{effectiveTotalSeconds < 90 ? '< 90s' : '90s+'})
                   </span>
                 )}
               </div>
               <div
                 role="radiogroup"
-                aria-label="Target Pacing"
+                aria-label={t('studio:gravityEdit.targetPacing')}
                 className="space-y-1.5"
               >
                 {GRAVITY_PACING_OPTIONS.map((opt) => {
@@ -557,7 +560,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             {/* Base Resolution / Framing — Two clean side-by-side 2-button segmented groups (zero overlap) */}
             <div className="space-y-1.5">
               <span className="block text-xs font-medium text-[#A2B3BC]">
-                Base Resolution / Framing
+                {t('studio:gravityEdit.baseResolutionFraming')}
               </span>
               {(() => {
                 const activeRes: '1080p' | '4K' = effectiveResolution.startsWith('4K')
@@ -573,11 +576,11 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                   >
                     <div className="space-y-1">
                       <span className="block text-[10px] font-mono uppercase tracking-[0.1em] text-[#6D828D]">
-                        Resolution
+                        {t('studio:gravityEdit.resolution')}
                       </span>
                       <div
                         role="group"
-                        aria-label="Resolution"
+                        aria-label={t('studio:gravityEdit.resolution')}
                         className="grid grid-cols-2 gap-1 p-1 bg-[#0D1418] border border-white/[0.08] rounded-lg"
                       >
                         {(['1080p', '4K'] as const).map((resVal) => {
@@ -609,11 +612,11 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
 
                     <div className="space-y-1">
                       <span className="block text-[10px] font-mono uppercase tracking-[0.1em] text-[#6D828D]">
-                        Framing
+                        {t('studio:gravityEdit.framing')}
                       </span>
                       <div
                         role="group"
-                        aria-label="Framing"
+                        aria-label={t('studio:gravityEdit.framing')}
                         className="grid grid-cols-2 gap-1 p-1 bg-[#0D1418] border border-white/[0.08] rounded-lg"
                       >
                         {(['9:16', '16:9'] as const).map((frameVal) => {
@@ -657,11 +660,10 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-semibold text-[#F1F5F6]">
-                    Master {activeEditorLabel} Prompt Template
+                    {t('studio:gravityEdit.master')}{' '}{activeEditorLabel}{' '}{t('studio:gravityEdit.promptTemplate')}
                   </h3>
                   <p className="text-[11px] text-[#8CA0AB]">
-                    Applies across all scripts. Session inputs and your ordered verbatim reference
-                    script are automatically merged below this template.
+                    {t('studio:gravityEdit.appliesAcrossAllScriptsSessionInputs')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -672,7 +674,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded-md cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                    Reset to Default
+                    {t('studio:gravityEdit.resetToDefault')}
                   </button>
                   <button
                     type="button"
@@ -682,7 +684,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                     }}
                     className="px-2.5 py-1 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                   >
-                    Cancel
+                    {t('studio:gravityEdit.cancel')}
                   </button>
                   <button
                     type="button"
@@ -690,13 +692,13 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                     onClick={handleSaveMasterPrompt}
                     className="px-3 py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3DC7D4] rounded-md cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    Save Master Template
+                    {t('studio:gravityEdit.saveMasterTemplate')}
                   </button>
                 </div>
               </div>
 
               <label htmlFor="gravity-master-template-textarea" className="sr-only">
-                Master {activeEditorLabel} prompt template
+                {t('studio:gravityEdit.master')}{' '}{activeEditorLabel}{' '}{t('studio:gravityEdit.promptTemplate2')}
               </label>
               <textarea
                 id="gravity-master-template-textarea"
@@ -711,7 +713,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
 
           {masterSavedNotice && (
             <div className="text-xs text-[#34D399] font-medium">
-              Master {activeEditorLabel} template saved.
+              {t('studio:gravityEdit.master')}{' '}{activeEditorLabel}{' '}{t('studio:gravityEdit.templateSaved')}
             </div>
           )}
 
@@ -732,7 +734,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                   {isDaVinciEditor ? 'Live Merged Edit Plan' : 'Live Editing Guide'}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{structuredSections.length} sections</span>
+                <span>{structuredSections.length}{' '}{t('studio:gravityEdit.sections')}</span>
               </div>
               <div className="flex items-center gap-2">
                 {aiCutNotes?.markdown && (
@@ -742,7 +744,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                     className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] hover:text-[#F87171] cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-3 h-3" aria-hidden="true" />
-                    <span>Clear Cuts</span>
+                    <span>{t('studio:gravityEdit.clearCuts')}</span>
                   </button>
                 )}
                 <button
@@ -754,12 +756,12 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                   {copied ? (
                     <>
                       <Check className="w-3 h-3 text-[#34D399]" aria-hidden="true" />
-                      <span>Copied</span>
+                      <span>{t('studio:gravityEdit.copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3 h-3" aria-hidden="true" />
-                      <span>Copy Guide</span>
+                      <span>{t('studio:gravityEdit.copyGuide')}</span>
                     </>
                   )}
                 </button>

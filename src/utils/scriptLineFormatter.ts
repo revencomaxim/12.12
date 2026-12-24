@@ -36,10 +36,12 @@ const PROTECTED_ELLIPSIS_RE = /\.{3,}/g;
 const INLINE_STEP_TRANSITION_RE =
   /(?<=[.!?])\s+(?=(?:[A-Z]\s+(?:is|stands\s+for)\b|[A-Z]\s*[—–:-]\s+[A-Z]|First,|Second,|Third,|Fourth,|Next,|Then,|Finally,|Lastly,))/g;
 
+const UNICODE_WORD_RE = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+
 function countWords(text: string): number {
   const clean = String(text || '').trim();
   if (!clean) return 0;
-  return clean.split(/\s+/).filter(Boolean).length;
+  return (clean.match(UNICODE_WORD_RE) || []).length;
 }
 
 /**

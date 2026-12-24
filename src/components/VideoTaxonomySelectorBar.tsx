@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
   DEFAULT_VIDEO_TAXONOMY_UI_STATE,
@@ -56,6 +57,8 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
   testIdPrefix = 'video-taxonomy',
   className = '',
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const formatOptions = useMemo<ObsidianSelectOption[]>(
     () => [
       {
@@ -137,7 +140,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
               lightMode ? 'text-[#475569]' : 'text-[#8CA0AB]'
             }`}
           >
-            Direction
+            {t('studio:taxonomyBar.direction')}
           </span>
         </div>
 
@@ -148,7 +151,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
                 lightMode ? 'text-[#475569]' : 'text-[#8CA0AB]'
               }`}
             >
-              Format
+              {t('studio:taxonomyBar.format')}
             </span>
             <ObsidianSelect
               size="sm"
@@ -169,7 +172,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
                 lightMode ? 'text-[#475569]' : 'text-[#8CA0AB]'
               }`}
             >
-              Style
+              {t('studio:taxonomyBar.style')}
             </span>
             <ObsidianSelect
               size="sm"
@@ -190,7 +193,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
                 lightMode ? 'text-[#475569]' : 'text-[#8CA0AB]'
               }`}
             >
-              Archetype
+              {t('studio:taxonomyBar.archetype')}
             </span>
             <ObsidianSelect
               size="sm"
@@ -219,10 +222,10 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
                 ? 'text-[#334155] border-[#CBD5E1] hover:bg-[#E2E8F0]'
                 : 'text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/60'
             }`}
-            title="Reset Format, Style, and Archetype back to Auto"
+            title={t('studio:taxonomyBar.resetFormatStyleAndArchetypeBack')}
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
-            <span>Auto</span>
+            <span>{t('studio:taxonomyBar.auto')}</span>
           </button>
         )}
       </div>
@@ -238,7 +241,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
         <div className="flex items-center gap-1.5 min-w-0">
           <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
           <span className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-            Format, Style &amp; Archetype
+            {t('studio:taxonomyBar.formatStyleArchetype')}
           </span>
         </div>
         {hasCustomSelection && (
@@ -247,17 +250,17 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
             data-testid={`${testIdPrefix}-reset`}
             onClick={handleReset}
             className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer transition-colors"
-            title="Reset back to Auto (Best from Playbook)"
+            title={t('studio:taxonomyBar.resetBackToAutoBestFrom')}
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
-            <span>Reset to Auto</span>
+            <span>{t('studio:taxonomyBar.resetToAuto')}</span>
           </button>
         )}
       </div>
 
       <div className={stacked ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-3 gap-2.5'}>
         <div className="min-w-0 space-y-1">
-          <label className="block text-[11px] font-medium text-[#8CA0AB]">Video Format</label>
+          <label className="block text-[11px] font-medium text-[#8CA0AB]">{t('studio:taxonomyBar.videoFormat')}</label>
           <ObsidianSelect
             size="sm"
             ariaLabel="Video Format"
@@ -271,7 +274,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
         </div>
 
         <div className="min-w-0 space-y-1">
-          <label className="block text-[11px] font-medium text-[#8CA0AB]">Editing Style</label>
+          <label className="block text-[11px] font-medium text-[#8CA0AB]">{t('studio:taxonomyBar.editingStyle')}</label>
           <ObsidianSelect
             size="sm"
             ariaLabel="Editing Style"
@@ -285,7 +288,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
         </div>
 
         <div className="min-w-0 space-y-1">
-          <label className="block text-[11px] font-medium text-[#8CA0AB]">Content Archetype</label>
+          <label className="block text-[11px] font-medium text-[#8CA0AB]">{t('studio:taxonomyBar.contentArchetype')}</label>
           <ObsidianSelect
             size="sm"
             ariaLabel="Content Archetype"

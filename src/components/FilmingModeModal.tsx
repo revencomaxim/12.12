@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   AlignLeft,
   Camera,
@@ -112,6 +113,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
   onClose,
   onMarkShot,
 }) => {
+  useRequireNamespace('studio');
+  const { t, locale } = useLanguage();
   const isBlueprintMode = !script && Boolean(visualBlueprint);
   const activeSessionKey = script
     ? script.id
@@ -686,7 +689,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     const rec = new SpeechRec();
     rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = 'en-US';
+    rec.lang = locale || 'en-US';
 
     rec.onresult = (event: any) => {
       let latestChunk = '';
@@ -859,7 +862,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
     if (tokens.length === 0) {
       return (
         <span className="text-[#8D99A6]">
-          (Visual shot — follow camera framing and action cues below.)
+          {t('studio:filmingMode.visualShotFollowCameraFramingAnd')}
         </span>
       );
     }
@@ -914,7 +917,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc]">
               <Eye className="w-3.5 h-3.5" />
-              Director&apos;s Eye Live Check
+              {t('studio:filmingMode.directorSEyeLiveCheck')}
             </span>
             <button
               type="button"
@@ -935,7 +938,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             />
             {!cameraReady && !cameraError && (
               <div className="absolute inset-0 flex items-center justify-center text-[11px] font-mono text-[#8D99A6]">
-                Starting camera...
+                {t('studio:filmingMode.startingCamera')}
               </div>
             )}
             {cameraError && (
@@ -965,12 +968,12 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             {isCheckingFrame ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Critiquing Framing &amp; Lighting...
+                {t('studio:filmingMode.critiquingFramingLighting')}
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5" />
-                Check My Frame &amp; Speak Feedback
+                {t('studio:filmingMode.checkMyFrameSpeakFeedback')}
               </>
             )}
           </button>
@@ -992,7 +995,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
       <div className="bg-[#0E1218] border border-white/[0.08] rounded-xl p-3.5 space-y-1.5">
         <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc]">
           <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-          Framing &amp; Lighting Setup
+          {t('studio:filmingMode.framingLightingSetup')}
         </div>
         <p className="text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed">
           {script?.studioSetup?.framingAndLighting ||
@@ -1016,7 +1019,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   data-testid="filming-retake-count-badge"
                   className="px-1.5 py-0.5 rounded bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[10px] font-mono font-semibold text-[#7dd3fc] shrink-0"
                 >
-                  {retakeCount} Retake
+                  {retakeCount}{' '}{t('studio:filmingMode.retake')}
                 </span>
               )}
             </div>
@@ -1026,14 +1029,14 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 onClick={() => setCheckedMap({})}
                 className="text-[11px] text-[#8D99A6] hover:text-[#F8FAFC] cursor-pointer shrink-0"
               >
-                Reset
+                {t('studio:filmingMode.reset')}
               </button>
             )}
           </div>
 
           {checklist.length === 0 ? (
             <p className="text-xs text-[#8D99A6]">
-              Add B-roll details or visual cues in the editor to build your shot list.
+              {t('studio:filmingMode.addBRollDetailsOrVisual')}
             </p>
           ) : (
             <ul className="space-y-2" data-testid="filming-shot-checklist">
@@ -1102,7 +1105,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         </div>
                         {item.voLine && (
                           <div className="mt-1 text-[11px] text-[#7dd3fc]">
-                            VO: “{item.voLine}”
+                            {t('studio:filmingMode.vo')}{item.voLine}”
                           </div>
                         )}
                       </div>
@@ -1153,16 +1156,16 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
         className={`fixed inset-0 h-[100dvh] ${LAYER_CLASS.MODAL_DIALOG} bg-[#06080B] text-[#F8FAFC] flex flex-col overflow-hidden`}
       >
         {/* 1. Ultra-Slim Lens-Friendly Top Header (Single Compact Row on Mobile Portrait) */}
-        <header className="border-b border-white/[0.08] bg-[#0B0E13] px-3 sm:px-5 pt-safe-header pb-2.5 flex items-center justify-between gap-2 shrink-0">
+        <header className="border-b border-white/[0.08] bg-[#0B0E13] px-3 sm:px-5 pt-safe-header pb-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 min-w-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={onClose}
-              aria-label="Exit Filming Mode"
+              aria-label={t('studio:filmingMode.exitFilmingMode')}
               className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium text-[#CBD5E1] bg-[#131820] hover:bg-[#1B222D] border border-white/[0.1] rounded-xl cursor-pointer whitespace-nowrap shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Exit</span>
+              <span className="hidden sm:inline">{t('studio:filmingMode.exit')}</span>
             </button>
 
             <div className="min-w-0 flex-1">
@@ -1178,17 +1181,17 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 {sessionReadiness.nailedBeats > 0 && (
                   <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[9.5px] text-emerald-300 shrink-0">
                     <Star className="w-2.5 h-2.5 fill-current" />
-                    {sessionReadiness.nailedBeats}/{sessionReadiness.totalBeats} nailed
+                    {sessionReadiness.nailedBeats}/{sessionReadiness.totalBeats}{' '}{t('studio:filmingMode.nailed')}
                   </span>
                 )}
                 {wakeLockActive && (
                   <span
                     data-testid="filming-wake-lock-badge"
-                    title="Screen Wake Lock active — display stays awake during filming"
+                    title={t('studio:filmingMode.screenWakeLockActiveDisplayStays')}
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/30 text-[9.5px] text-emerald-300 shrink-0"
                   >
                     <Sun className="w-2.5 h-2.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Awake</span>
+                    <span className="hidden sm:inline">{t('studio:filmingMode.awake')}</span>
                   </span>
                 )}
               </div>
@@ -1211,10 +1214,10 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   ? 'bg-[#38bdf8]/18 text-[#7dd3fc] border-[#38bdf8]/50'
                   : 'bg-[#131820] text-[#CBD5E1] border-white/[0.1] hover:border-[#38bdf8]/45'
               }`}
-              title="Teleprompter speed, font size, eye-line, countdown & mirror"
+              title={t('studio:filmingMode.teleprompterSpeedFontSizeEyeLine')}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline font-mono text-[11px]">{prefs.wpm} WPM</span>
+              <span className="hidden md:inline font-mono text-[11px]">{prefs.wpm}{' '}{t('studio:filmingMode.wpm')}</span>
             </button>
 
             {/* Voice Track (Desktop inline; also accessible in Controls drawer on mobile) */}
@@ -1243,7 +1246,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               data-testid="filming-director-eye-btn"
               aria-pressed={directorEyeOpen}
               onClick={() => setDirectorEyeOpen((prev) => !prev)}
-              title="Director Eye live framing check"
+              title={t('studio:filmingMode.directorEyeLiveFramingCheck')}
               className={`inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                 directorEyeOpen
                   ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8] font-semibold'
@@ -1251,7 +1254,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               }`}
             >
               <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Camera</span>
+              <span className="hidden lg:inline">{t('studio:filmingMode.camera')}</span>
             </button>
 
             {/* Shots Checklist Drawer Toggle */}
@@ -1281,7 +1284,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 className="inline-flex items-center gap-1 min-h-[38px] px-2.5 sm:px-3.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="sm:hidden">Done</span>
+                <span className="sm:hidden">{t('studio:filmingMode.done')}</span>
                 <span className="hidden sm:inline">
                   {alreadyShot ? 'Shot ✓' : 'Complete Filming'}
                 </span>
@@ -1289,7 +1292,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             ) : (
               <div
                 role="group"
-                aria-label="Blueprint shoot sequence"
+                aria-label={t('studio:filmingMode.blueprintShootSequence')}
                 className="hidden sm:inline-flex items-center bg-[#090B0E] border border-white/[0.1] rounded-xl p-0.5"
               >
                 <button
@@ -1305,7 +1308,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       : 'text-[#8D99A6] hover:text-white'
                   }`}
                 >
-                  Edit Order
+                  {t('studio:filmingMode.editOrder')}
                 </button>
                 <button
                   type="button"
@@ -1320,7 +1323,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       : 'text-[#8D99A6] hover:text-white'
                   }`}
                 >
-                  Group Setups
+                  {t('studio:filmingMode.groupSetups')}
                 </button>
               </div>
             )}
@@ -1336,7 +1339,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             <div className="max-w-5xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs">
               {/* Read Mode: Beat Cards vs Continuous Scroll */}
               <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Mode</span>
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">{t('studio:filmingMode.mode')}</span>
                 <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
                   <button
                     type="button"
@@ -1351,7 +1354,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
-                    Beat Cards
+                    {t('studio:filmingMode.beatCards')}
                   </button>
                   <button
                     type="button"
@@ -1367,14 +1370,14 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                     }`}
                   >
                     <AlignLeft className="w-3 h-3" />
-                    Auto-Scroll
+                    {t('studio:filmingMode.autoScroll')}
                   </button>
                 </div>
               </div>
 
               {/* WPM Speed */}
               <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Pace</span>
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">{t('studio:filmingMode.pace')}</span>
                 <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
                   {WPM_PRESETS.map((wpm) => (
                     <button
@@ -1396,11 +1399,11 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
 
               {/* Font Scale */}
               <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Text</span>
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">{t('studio:filmingMode.text')}</span>
                 <div
                   className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5"
                   role="group"
-                  aria-label="Teleprompter text size"
+                  aria-label={t('studio:filmingMode.teleprompterTextSize')}
                 >
                   {(['md', 'lg', 'xl'] as TeleprompterFontSize[]).map((sz) => (
                     <button
@@ -1423,7 +1426,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
 
               {/* Eye-Line Anchor */}
               <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">Eye-Line</span>
+                <span className="text-[10.5px] font-mono uppercase text-[#8D99A6]">{t('studio:filmingMode.eyeLine')}</span>
                 <div className="inline-flex rounded-lg bg-[#07090C] border border-white/[0.09] p-0.5">
                   <button
                     type="button"
@@ -1435,7 +1438,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
-                    Near Lens
+                    {t('studio:filmingMode.nearLens')}
                   </button>
                   <button
                     type="button"
@@ -1447,7 +1450,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         : 'text-[#8D99A6] hover:text-[#F8FAFC]'
                     }`}
                   >
-                    Center
+                    {t('studio:filmingMode.center')}
                   </button>
                 </div>
               </div>
@@ -1487,7 +1490,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 }`}
               >
                 <FlipHorizontal2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Mirror {prefs.mirrorHorizontal ? 'ON' : 'Off'}</span>
+                <span>{t('studio:filmingMode.mirror')}{' '}{prefs.mirrorHorizontal ? 'ON' : 'Off'}</span>
               </button>
 
               {/* Mobile Voice Track Toggle inside Controls */}
@@ -1518,10 +1521,9 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
             >
               <span className="text-xs text-[#7dd3fc]">
                 <strong className="text-[#7dd3fc]">
-                  {checklist.length - checkedCount} of {checklist.length} shots
+                  {checklist.length - checkedCount}{' '}{t('studio:filmingMode.of')}{' '}{checklist.length}{' '}{t('studio:filmingMode.shots')}
                 </strong>{' '}
-                are still unchecked ({checkedCount}/{checklist.length}). Mark all completed and move
-                script to <strong>Shot</strong>?
+                {t('studio:filmingMode.areStillUnchecked')}{checkedCount}/{checklist.length}{t('studio:filmingMode.markAllCompletedAndMoveScript')}{' '}<strong>{t('studio:filmingMode.shot')}</strong>?
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -1556,7 +1558,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#0B0D10] bg-emerald-400 hover:bg-emerald-300 rounded-lg cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  Check All &amp; Mark Shot
+                  {t('studio:filmingMode.checkAllMarkShot')}
                 </button>
                 <button
                   type="button"
@@ -1564,7 +1566,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   onClick={() => setConfirmingCompleteFilming(false)}
                   className="px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] bg-[#131820] hover:bg-[#1B222D] border border-white/[0.1] rounded-lg cursor-pointer"
                 >
-                  Keep Filming
+                  {t('studio:filmingMode.keepFilming')}
                 </button>
               </div>
             </div>
@@ -1581,11 +1583,11 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                 setCountdownRemaining(null);
                 setAutoPaceRunning(true);
               }}
-              aria-label="Skip countdown and start immediately"
+              aria-label={t('studio:filmingMode.skipCountdownAndStartImmediately')}
               className="absolute inset-0 z-30 bg-[#06080B]/92 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 cursor-pointer"
             >
               <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#7dd3fc]">
-                Eyes on Lens · Beat {safeIndex + 1} · Take #{currentTakeNum}
+                {t('studio:filmingMode.eyesOnLensBeat')}{' '}{safeIndex + 1}{' '}{t('studio:filmingMode.take')}{currentTakeNum}
               </span>
               <div
                 key={countdownRemaining}
@@ -1593,7 +1595,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               >
                 {countdownRemaining}
               </div>
-              <span className="text-xs text-[#8D99A6]">Tap anywhere to start right now</span>
+              <span className="text-xs text-[#8D99A6]">{t('studio:filmingMode.tapAnywhereToStartRightNow')}</span>
             </button>
           )}
 
@@ -1607,7 +1609,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7dd3fc]/90">
-                  Lens Eye-Line Zone
+                  {t('studio:filmingMode.lensEyeLineZone')}
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
               </div>
@@ -1738,7 +1740,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                       className="inline-flex items-center gap-1 text-emerald-300 hover:text-white cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      Reset Line
+                      {t('studio:filmingMode.resetLine')}
                     </button>
                   </div>
                 )}
@@ -1760,7 +1762,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         <span aria-hidden="true" className="shrink-0">·</span>
                         <span className="whitespace-nowrap shrink-0">
                           ~{currentBeatDuration}s
-                          <span className="hidden sm:inline"> @ {prefs.wpm} WPM</span>
+                          <span className="hidden sm:inline"> @ {prefs.wpm}{' '}{t('studio:filmingMode.wpm')}</span>
                         </span>
                       </div>
 
@@ -1775,7 +1777,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         >
                           {currentBeatNailed && <Star className="w-3 h-3 fill-current" />}
                           <span>
-                            Take #{currentTakeNum}
+                            {t('studio:filmingMode.take2')}{currentTakeNum}
                             {currentBeatNailed ? ' · Nailed' : ''}
                           </span>
                         </span>
@@ -1784,7 +1786,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
 
                     {currentBeat.onScreenText && (
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#38bdf8]/12 border border-[#38bdf8]/30 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider text-[#7dd3fc]">
-                        <span>TEXT:</span>
+                        <span>{t('studio:filmingMode.text2')}</span>
                         <span>{currentBeat.onScreenText}</span>
                       </div>
                     )}
@@ -1833,7 +1835,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                         className="rounded-xl border border-white/[0.06] bg-[#0B0E13]/80 px-3.5 py-2.5 flex items-start gap-2.5"
                       >
                         <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] shrink-0 pt-0.5">
-                          Up Next
+                          {t('studio:filmingMode.upNext')}
                         </span>
                         <p className="text-xs sm:text-[13px] text-[#94A3B8] line-clamp-2 leading-snug">
                           {nextBeat.spokenScript ||
@@ -1859,7 +1861,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                           />
                           <div className="space-y-1 text-xs">
                             <div className="font-mono text-[#7dd3fc] font-semibold">
-                              Reference Frame · Scene #{currentBlueprintScene.sceneNumber}
+                              {t('studio:filmingMode.referenceFrameScene')}{currentBlueprintScene.sceneNumber}
                             </div>
                             <div className="text-[#E2EBEE]">
                               {currentBlueprintScene.actionAndSubject}
@@ -1907,12 +1909,12 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                             <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
                               {currentBeat.cameraAndFraming && (
                                 <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[#E4E4E7]">
-                                  Camera: {currentBeat.cameraAndFraming}
+                                  {t('studio:filmingMode.camera2')}{' '}{currentBeat.cameraAndFraming}
                                 </span>
                               )}
                               {currentBeat.audioOrCutCue && (
                                 <span className="px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/30 text-[#7dd3fc]">
-                                  Cut: {currentBeat.audioOrCutCue}
+                                  {t('studio:filmingMode.cut')}{' '}{currentBeat.audioOrCutCue}
                                 </span>
                               )}
                             </div>
@@ -1928,7 +1930,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   </div>
                 ) : (
                   <p className="text-sm text-[#8D99A6] my-10 text-center">
-                    No timeline beats in this script yet.
+                    {t('studio:filmingMode.noTimelineBeatsInThisScript')}
                   </p>
                 )}
               </div>
@@ -1938,7 +1940,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
           {/* Desktop Right Rail (lg+) */}
           {(showShotList || directorEyeOpen) && (
             <aside
-              aria-label="Director Eye and shoot-day shot list"
+              aria-label={t('studio:filmingMode.directorEyeAndShootDayShot')}
               className="hidden lg:block w-[370px] xl:w-[410px] border-l border-white/[0.08] bg-[#0B0E13] p-5 overflow-y-auto shrink-0"
             >
               {renderRightRailContent()}
@@ -1968,7 +1970,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-lg bg-[#131820] border border-white/[0.12] text-xs font-semibold text-[#F8FAFC] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
-                  <span>Back to Script</span>
+                  <span>{t('studio:filmingMode.backToScript')}</span>
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-4">{renderRightRailContent()}</div>
@@ -1977,7 +1979,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
         </div>
 
         {/* 4. Zero-Dead-Time Pinned Thumb Action Dock */}
-        <footer className="shrink-0 border-t border-white/[0.08] bg-[#0B0E13] px-3 sm:px-5 py-2.5 pb-safe flex items-center justify-between gap-2">
+        <footer className="shrink-0 border-t border-white/[0.08] bg-[#0B0E13] px-3 sm:px-5 py-2.5 pb-safe flex flex-wrap items-center justify-between gap-2 min-w-0">
           {/* Prev Beat */}
           <button
             type="button"
@@ -1987,15 +1989,15 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               setAutoPaceRunning(false);
               setBeatIndex((prev) => Math.max(0, prev - 1));
             }}
-            aria-label="Previous Beat"
+            aria-label={t('studio:filmingMode.previousBeat')}
             className="inline-flex items-center justify-center gap-1 min-h-[46px] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#CBD5E1] bg-[#131820] hover:bg-[#1B222D] border border-white/[0.1] rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Prev</span>
+            <span className="hidden sm:inline">{t('studio:filmingMode.prev')}</span>
           </button>
 
           {/* Center Zero-Dead-Time Recording Controls: Play/Pause + 1-Tap Retake (3s) */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               data-testid="filming-play-pause-btn"
@@ -2009,7 +2011,7 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               {autoPaceRunning ? (
                 <>
                   <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Pause</span>
+                  <span>{t('studio:filmingMode.pause')}</span>
                 </>
               ) : (
                 <>
@@ -2029,11 +2031,11 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               type="button"
               data-testid="filming-retake-beat-btn"
               onClick={handleRetakeCurrentBeat}
-              title="Reset this beat and launch instant 3-2-1 countdown (Shortcut: R)"
+              title={t('studio:filmingMode.resetThisBeatAndLaunchInstant')}
               className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#7dd3fc] bg-[#38bdf8]/12 hover:bg-[#38bdf8]/22 border border-[#38bdf8]/40 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Retake</span>
+              <span>{t('studio:filmingMode.retake')}</span>
             </button>
           </div>
 
@@ -2070,8 +2072,8 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
               onClick={handleNailBeatAndNext}
               className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3.5 sm:px-5 text-xs sm:text-sm font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
-              <span className="sm:hidden">Next</span>
-              <span className="hidden sm:inline">Nail &amp; Next</span>
+              <span className="sm:hidden">{t('studio:filmingMode.next')}</span>
+              <span className="hidden sm:inline">{t('studio:filmingMode.nailNext')}</span>
               <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           )}

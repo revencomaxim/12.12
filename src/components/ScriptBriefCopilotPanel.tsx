@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   AlertCircle,
   ArrowRight,
@@ -100,6 +101,8 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   onCloseDesktop,
   isMobile = false,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -136,7 +139,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
 
   return (
     <section
-      aria-label="Ask AI Co-Pilot"
+      aria-label={t('studio:briefCopilot.askAiCoPilot')}
       data-testid="brief-copilot-panel"
       className={`flex flex-col min-h-0 overflow-hidden bg-[#08090a] ${
         isMobile ? 'h-full' : 'border-l border-white/[0.09] h-full'
@@ -152,7 +155,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-xs font-semibold text-[#f7f8f8] truncate">
-                  Ask AI Co-Pilot
+                  {t('studio:briefCopilot.askAiCoPilot')}
                 </span>
                 <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#22c55e] shrink-0 tabular-nums">
                   0 cr
@@ -175,13 +178,13 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                 className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[30px] px-2.5 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-[11px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Undo2 className="w-3 h-3 text-[#d0d6e0]" aria-hidden="true" />
-                <span>Undo</span>
+                <span>{t('studio:briefCopilot.undo')}</span>
               </button>
             )}
             {!isMobile && onCloseDesktop && (
               <button
                 type="button"
-                aria-label="Close Ask AI panel"
+                aria-label={t('studio:briefCopilot.closeAskAiPanel')}
                 data-testid="copilot-close-desktop-btn"
                 onClick={onCloseDesktop}
                 className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer"
@@ -226,17 +229,16 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
             <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8f8]">
                 <MessageSquare className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-                <span>Direct before you generate</span>
+                <span>{t('studio:briefCopilot.directBeforeYouGenerate')}</span>
               </div>
               <p className="text-xs text-[#8a8f98] leading-relaxed">
-                Brainstorm niche-specific ideas, break down why this Reel worked, and send winning
-                angles straight into your brief — free before spending script credits.
+                {t('studio:briefCopilot.brainstormNicheSpecificIdeasBreakDown')}
               </p>
             </div>
 
             <div className="space-y-2">
               <span className="block text-[11px] font-medium text-[#8a8f98] uppercase tracking-wider">
-                Quick starters
+                {t('studio:briefCopilot.quickStarters')}
               </span>
               <div className="flex flex-col gap-2">
                 {BRIEF_COPILOT_STARTER_PROMPTS.map((starter, idx) => (
@@ -330,7 +332,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                             {isSelected && (
                               <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#34d399] shrink-0">
                                 <Check className="w-3 h-3" aria-hidden="true" />
-                                <span>Used</span>
+                                <span>{t('studio:briefCopilot.used')}</span>
                               </span>
                             )}
                           </div>
@@ -344,7 +346,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                           {idea.proofPrompt && (
                             <div className="rounded-lg bg-[#08090a] border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#8a8f98] leading-snug break-words">
                               <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
-                                Proof cue
+                                {t('studio:briefCopilot.proofCue')}
                               </span>
                               <span className="text-[#d0d6e0]">{idea.proofPrompt}</span>
                             </div>
@@ -387,17 +389,17 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                           {patchSummaryTitle}
                         </div>
                         <div className="text-[10.5px] text-[#8a8f98]">
-                          {patchEntries.length} {patchEntries.length === 1 ? 'field' : 'fields'} ready
+                          {t('studio:plurals.fieldsReady', { count: patchEntries.length })}
                         </div>
                       </div>
                       {msg.applied && !msg.undone ? (
                         <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#34d399] shrink-0">
                           <Check className="w-3 h-3" aria-hidden="true" />
-                          <span>Applied</span>
+                          <span>{t('studio:briefCopilot.applied')}</span>
                         </span>
                       ) : msg.undone ? (
                         <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium bg-[#191a1f] border border-white/[0.12] text-[#8a8f98] shrink-0">
-                          Reverted
+                          {t('studio:briefCopilot.reverted')}
                         </span>
                       ) : null}
                     </div>
@@ -461,7 +463,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                           className="flex-1 min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.26] text-[#f7f8f8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Undo</span>
+                          <span>{t('studio:briefCopilot.undo')}</span>
                         </button>
                       )}
                     </div>
@@ -497,7 +499,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
             className="rounded-xl border border-white/[0.09] bg-[#111215] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#8a8f98]"
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8b5cf6] shrink-0" />
-            <span>Thinking like a director…</span>
+            <span>{t('studio:briefCopilot.thinkingLikeADirector')}</span>
           </div>
         )}
 
@@ -518,7 +520,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                 className="min-h-[44px] md:min-h-[30px] px-3 rounded-lg bg-[#f43f5e]/20 hover:bg-[#f43f5e]/30 border border-[#f43f5e]/40 text-xs font-semibold text-[#fda4af] inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Retry</span>
+                <span>{t('studio:briefCopilot.retry')}</span>
               </button>
             )}
           </div>
@@ -541,12 +543,12 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           value={inputValue}
           onChange={(e) => onChangeInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask for ideas, hooks, or brief edits..."
+          placeholder={t('studio:briefCopilot.askForIdeasHooksOrBrief')}
           className="flex-1 min-w-0 min-h-[44px] max-h-[104px] px-3 py-2.5 rounded-xl bg-[#191a1f] border border-white/[0.1] focus:border-[#8b5cf6] focus:outline-none text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] resize-none leading-snug disabled:opacity-60"
         />
         <button
           type="submit"
-          aria-label="Send message to Ask AI"
+          aria-label={t('studio:briefCopilot.sendMessageToAskAi')}
           data-testid="copilot-send-btn"
           disabled={isLoading || !inputValue.trim()}
           className="h-[44px] w-[44px] rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"

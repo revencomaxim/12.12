@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { Camera, Image as ImageIcon, Maximize2, Plus, X } from 'lucide-react';
 import { fetchImageNoteBlobUrl, fetchImageNotes } from '../utils/imageNotesClient';
 import type { ImageNoteTargetType, UserImageNoteRow } from '../types/imageNotes';
@@ -25,6 +26,8 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
   onAddImageNote,
   testIdPrefix = 'attached-visual-notes',
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [notes, setNotes] = useState<UserImageNoteRow[]>([]);
   const [blobUrls, setBlobUrls] = useState<Record<string, string>>({});
   const blobUrlsRef = useRef<Record<string, string>>({});
@@ -132,7 +135,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
         <div className="flex items-center gap-2 min-w-0">
           <Camera className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
           <span className="text-xs font-semibold tracking-tight">
-            Visual Notes ({notes.length})
+            {t('studio:visualNotes.visualNotes')}{notes.length})
           </span>
           {notes.length === 0 && (
             <span
@@ -140,7 +143,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
                 lightMode ? 'text-[#64748B]' : 'text-[#7E90A0]'
               }`}
             >
-              Attach framing, lighting, or B-roll screenshots to this{' '}
+              {t('studio:visualNotes.attachFramingLightingOrBRoll')}{' '}
               {targetType === 'script' ? 'script' : 'storyboard'}.
             </span>
           )}
@@ -157,7 +160,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
           }`}
         >
           <Plus className="w-3 h-3" />
-          <span>Add Image Note</span>
+          <span>{t('studio:visualNotes.addImageNote')}</span>
         </button>
       </div>
 
@@ -223,13 +226,13 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Visual note full preview"
+          aria-label={t('studio:visualNotes.visualNoteFullPreview')}
           className="fixed inset-0 z-[130] bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-8"
           onClick={() => setLightboxNote(null)}
         >
           <button
             type="button"
-            aria-label="Close full preview"
+            aria-label={t('studio:visualNotes.closeFullPreview')}
             onClick={() => setLightboxNote(null)}
             className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
           >

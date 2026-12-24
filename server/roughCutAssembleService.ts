@@ -6,6 +6,8 @@ import {
   type ExecuteRoutedGenerateContentOptions,
 } from '../src/services/aiRouter.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import { buildAiLanguageDirective } from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export const ROUGH_CUT_ASSEMBLE_TIMEOUT_MS = 35_000;
 export const MAX_ROUGH_CUT_ASSEMBLE_PAYLOAD_BYTES = 15 * 1024 * 1024;
@@ -31,6 +33,8 @@ export interface AssembleRoughCutParams {
   scriptTitle: string;
   beats: AssembleBeatInput[];
   clips: AssembleClipInput[];
+  uiLanguage?: UiLanguage | string;
+  contentLanguage?: string;
 }
 
 export interface AssembledSegmentOutput {
@@ -200,7 +204,15 @@ export async function assembleRoughCutClips(
     })
     .join('\n');
 
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage || 'en',
+    contentLanguage: params.contentLanguage,
+    scope: 'script_and_content',
+  });
+
   const prompt = `You are a precision short-form multi-clip editor assembling raw talking-head takes and B-roll clips into one beat-ordered sequence.
+${langDirective}
+Preserve the spoken language of the audio in segment text; write assemblySummary and reasons in the UI language.
 
 SCRIPT TITLE: ${scriptTitle}
 SCRIPT BEATS:

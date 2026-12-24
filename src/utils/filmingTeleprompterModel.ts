@@ -143,13 +143,15 @@ export function writeBeatTakeMap(
 /**
  * Counts actual speakable words (excluding bracketed delivery cues like [PAUSE]).
  */
+const TELEPROMPTER_WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+
 export function countSpeakableWords(spokenText: string): number {
   const cleaned = (spokenText || '')
     .replace(/\[[^\]]+\]/g, ' ')
     .replace(/\*\*/g, '')
     .trim();
   if (!cleaned) return 0;
-  return cleaned.split(/\s+/).filter(Boolean).length;
+  return (cleaned.match(TELEPROMPTER_WORD_TOKEN_RE) || []).length;
 }
 
 /**

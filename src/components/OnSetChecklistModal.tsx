@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { Check, MapPin, Sparkles, X } from 'lucide-react';
 import { SceneLocation, ScenePlan } from '../types/script';
 import { LAYER_CLASS } from '../utils/layerScale';
@@ -19,6 +20,8 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
   onLocateOnMap,
   onClose,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [remainingOnly, setRemainingOnly] = useState(false);
   const [floorFilter, setFloorFilter] = useState<'all' | 1 | 2>('all');
 
@@ -53,7 +56,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
       <div className="border-b border-zinc-800 bg-[#09090b] px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-400">
-            ON-SET SHOOT CHECKLIST · {location.name}
+            {t('studio:onSetChecklist.onSetShootChecklist')}{' '}{location.name}
           </div>
           <h2 className="text-lg sm:text-xl font-semibold text-white truncate mt-0.5">
             {plan.title}
@@ -63,7 +66,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
           type="button"
           onClick={onClose}
           className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-white hover:text-black transition-colors cursor-pointer"
-          aria-label="Close on-set checklist"
+          aria-label={t('studio:onSetChecklist.closeOnSetChecklist')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -73,7 +76,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
       <div className="border-b border-zinc-800 bg-[#0c0c0f] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-[220px] flex-1 max-w-md">
           <div className="text-sm font-mono font-semibold text-white tabular-nums shrink-0">
-            {filmedCount} / {plan.shots.length} FILMED
+            {filmedCount} / {plan.shots.length}{' '}{t('studio:onSetChecklist.filmed')}
           </div>
           <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
             <div
@@ -108,7 +111,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                 : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'
             }`}
           >
-            Remaining Only
+            {t('studio:onSetChecklist.remainingOnly')}
           </button>
         </div>
       </div>
@@ -118,9 +121,9 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
         <div className="max-w-3xl mx-auto space-y-3">
           {visibleShots.length === 0 ? (
             <div className="rounded-2xl border border-zinc-800 bg-[#0d0d10] p-10 text-center">
-              <p className="text-base font-semibold text-white">All visible shots captured.</p>
+              <p className="text-base font-semibold text-white">{t('studio:onSetChecklist.allVisibleShotsCaptured')}</p>
               <p className="text-sm text-zinc-400 mt-1">
-                Toggle &ldquo;Remaining Only&rdquo; off to review completed shots.
+                {t('studio:onSetChecklist.toggleLdquoRemainingOnlyRdquoOff')}
               </p>
             </div>
           ) : (
@@ -165,7 +168,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                           {shot.isImpossibleAngle && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider text-sky-300">
                               <Sparkles className="w-3 h-3" />
-                              Impossible
+                              {t('studio:onSetChecklist.impossible')}
                             </span>
                           )}
                         </div>
@@ -185,13 +188,13 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                       <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-zinc-300">
                           <span className="text-zinc-500 font-mono uppercase text-[10px] block">
-                            Lens & Settings
+                            {t('studio:onSetChecklist.lensSettings')}
                           </span>
                           {shot.lensAndSettings}
                         </div>
                         <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-zinc-300">
                           <span className="text-zinc-500 font-mono uppercase text-[10px] block">
-                            Solo Rig Tip
+                            {t('studio:onSetChecklist.soloRigTip')}
                           </span>
                           {shot.soloRigTip}
                         </div>
@@ -199,7 +202,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
 
                       <div className="mt-3 flex items-center justify-between gap-2">
                         <span className="text-xs text-zinc-400 truncate">
-                          Light: {shot.lightingDirection}
+                          {t('studio:onSetChecklist.light')}{' '}{shot.lightingDirection}
                         </span>
                         <button
                           type="button"
@@ -210,7 +213,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                           className="shrink-0 min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-xs font-medium text-white hover:bg-white hover:text-black transition-colors cursor-pointer"
                         >
                           <MapPin className="w-3.5 h-3.5" />
-                          Locate on 3D Map
+                          {t('studio:onSetChecklist.locateOn3dMap')}
                         </button>
                       </div>
                     </div>

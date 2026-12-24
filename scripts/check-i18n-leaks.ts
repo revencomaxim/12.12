@@ -44,9 +44,45 @@ export const SPRINT2_LOCALIZED_FILES: readonly string[] = [
   'src/components/StudioSettingsModal.tsx',
 ];
 
+export const SPRINT3_LOCALIZED_FILES: readonly string[] = [
+  'src/components/ScriptStudioView.tsx',
+  'src/components/ScriptStudioDesktopCanvas.tsx',
+  'src/components/ScriptStudioDesktopInspector.tsx',
+  'src/components/ScriptBriefInterviewModal.tsx',
+  'src/components/ScriptBriefCopilotPanel.tsx',
+  'src/components/BriefHookBankPickerModal.tsx',
+  'src/components/ScriptPreFlightDrawer.tsx',
+  'src/components/FilmingModeModal.tsx',
+  'src/components/OnSetChecklistModal.tsx',
+  'src/components/BeatTimelineBar.tsx',
+  'src/components/ScriptRoughCutEditor.tsx',
+  'src/components/VideoEditorWorkspaceView.tsx',
+  'src/components/ReelToScriptExpressModal.tsx',
+  'src/components/ScriptAiPlaybookModal.tsx',
+  'src/components/ScriptLearningAnalyzerSection.tsx',
+  'src/components/ScriptReviewShareModal.tsx',
+  'src/components/ViralHookAdaptationBar.tsx',
+  'src/components/GravityEditPromptCard.tsx',
+  'src/components/InstagramCaptionToolbar.tsx',
+  'src/components/DirectorPulseBar.tsx',
+  'src/components/GenerationStepProgress.tsx',
+  'src/components/VoiceDictationButton.tsx',
+  'src/components/PerformanceLogCard.tsx',
+  'src/components/PostPublishCheckinModal.tsx',
+  'src/components/CreateProjectLaunchpad.tsx',
+  'src/components/StudioNewProjectPicker.tsx',
+  'src/components/MatchedSfxPackBar.tsx',
+  'src/components/AttachedVisualNotesStrip.tsx',
+  'src/components/ClientReviewModeView.tsx',
+  'src/components/VideoTaxonomySelectorBar.tsx',
+  'src/components/ProvenBlueprintsGallery.tsx',
+  'src/components/LiveVoicePanel.tsx',
+];
+
 export const ALL_LOCALIZED_FILES: readonly string[] = [
   ...SPRINT1_LOCALIZED_FILES,
   ...SPRINT2_LOCALIZED_FILES,
+  ...SPRINT3_LOCALIZED_FILES,
 ];
 
 const TARGET_ATTRS = new Set(['placeholder', 'title', 'aria-label', 'alt']);

@@ -30,6 +30,7 @@ import {
   computePerformancePlaybookAnalytics,
   formatCompactMetric,
 } from '../utils/performancePlaybookModel';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type PlaybookTab = 'rules' | 'exemplars' | 'results';
 export type PlaybookRuleFilter = 'all' | 'voice' | 'structure' | 'results';
@@ -49,61 +50,89 @@ export interface ScriptAiPlaybookModalProps {
   onTogglePinExemplar?: (exemplar: GoldenExemplar) => Promise<void> | void;
 }
 
-function formatArchetypeLabel(slug: string): string {
-  if (!slug || slug === 'all') return 'All Scripts';
-  return slug
+const KNOWN_ARCHETYPE_SLUGS = new Set([
+  'all',
+  'talking_head',
+  'cinematic_visual_montage',
+  'numbered_steps_loop',
+  'paradox_manifesto',
+  'experiment_verdict',
+  'mistake_reframe',
+  'contrarian_tutorial',
+  'case_study_breakdown',
+  'general_short_form',
+  'story_arc',
+  'tutorial',
+]);
+
+function formatArchetypeLabel(
+  slug: string,
+  t: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): string {
+  const normalized = (slug || 'all').trim().toLowerCase();
+  if (!normalized || normalized === 'all') return t('studio:playbook.archetypes.all');
+  if (KNOWN_ARCHETYPE_SLUGS.has(normalized)) {
+    return t(`studio:playbook.archetypes.${normalized}`);
+  }
+  return normalized
     .split('_')
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
 }
 
-function formatRuleSourceBadge(source: ScriptPlaybookRule['source']): {
+function formatRuleSourceBadge(
+  source: ScriptPlaybookRule['source'],
+  t: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): {
   label: string;
   className: string;
 } {
   switch (source) {
     case 'banger_result':
       return {
-        label: 'Banger Result',
+        label: t('studio:playbook.ruleSource.banger_result'),
         className: 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/35',
       };
     case 'flop_guardrail':
       return {
-        label: 'Flop Guardrail',
+        label: t('studio:playbook.ruleSource.flop_guardrail'),
         className: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
       };
     case 'quick_rewrite':
       return {
-        label: 'Quick Rewrite',
+        label: t('studio:playbook.ruleSource.quick_rewrite'),
         className: 'bg-[#2BB3C0]/15 text-[#7DE3ED] border-[#2BB3C0]/35',
       };
     default:
       return {
-        label: 'Edit Learned',
+        label: t('studio:playbook.ruleSource.edit_learned'),
         className: 'bg-white/[0.06] text-[#C6D5DC] border-white/[0.12]',
       };
   }
 }
 
-function formatExemplarSourceBadge(source: GoldenExemplar['source']): {
+function formatExemplarSourceBadge(
+  source: GoldenExemplar['source'],
+  t: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): {
   label: string;
   className: string;
 } {
   switch (source) {
     case 'banger_result':
       return {
-        label: 'Banger Result',
+        label: t('studio:playbook.exemplarSource.banger_result'),
         className: 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/35',
       };
     case 'filmed_clean':
       return {
-        label: 'Clean Shoot',
+        label: t('studio:playbook.exemplarSource.filmed_clean'),
         className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
       };
     default:
       return {
-        label: 'Pinned',
+        label: t('studio:playbook.exemplarSource.pinned'),
         className: 'bg-[#38bdf8]/20 text-[#7dd3fc] border-[#38bdf8]/45',
       };
   }
@@ -123,6 +152,8 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
   onDeleteItem,
   onTogglePinExemplar,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<PlaybookTab>(initialTab);
   const resultsAnalytics = useMemo(
     () => computePerformancePlaybookAnalytics(scripts),
@@ -266,7 +297,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="AI Playbook"
+        aria-label={t('studio:playbook.aiPlaybook')}
         data-testid="ai-playbook-modal"
         className={`fixed inset-0 flex items-end md:items-center justify-center p-0 md:p-4 overflow-x-hidden ${LAYER_CLASS.MODAL_DIALOG}`}
       >
@@ -303,18 +334,17 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <h2 className="text-base font-semibold tracking-tight text-[#F4F8FA]">
-                  AI Playbook
+                  {t('studio:playbook.aiPlaybook')}
                 </h2>
               </div>
               <p className="mt-1 text-xs text-[#8CA0AB] leading-relaxed">
-                Craft rules and winning scripts learned from your real edits, pins, and verified
-                results — strictly private to this profile.
+                {t('studio:playbook.craftRulesAndWinningScriptsLearned')}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close AI Playbook"
+              aria-label={t('studio:playbook.closeAiPlaybook')}
               data-testid="ai-playbook-close-btn"
               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-lg text-[#8CA0AB] hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer"
             >
@@ -326,7 +356,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
           <div className="px-4 md:px-5 py-2.5 bg-[#090F13] border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div
               role="tablist"
-              aria-label="Playbook sections"
+              aria-label={t('studio:playbook.playbookSections')}
               className="inline-flex items-center p-0.5 rounded-lg bg-[#10191F] border border-white/[0.08]"
             >
               <button
@@ -341,7 +371,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
-                <span>Learned Rules</span>
+                <span>{t('studio:playbook.learnedRules')}</span>
                 <span
                   className={`text-[11px] px-1.5 py-0.2 rounded ${
                     activeTab === 'rules'
@@ -364,7 +394,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
-                <span>Top Examples</span>
+                <span>{t('studio:playbook.topExamples')}</span>
                 <span
                   className={`text-[11px] px-1.5 py-0.2 rounded ${
                     activeTab === 'exemplars'
@@ -387,7 +417,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                     : 'text-[#8CA0AB] hover:text-[#E9F0F3]'
                 }`}
               >
-                <span>Results</span>
+                <span>{t('studio:playbook.results')}</span>
                 <span
                   className={`text-[11px] px-1.5 py-0.2 rounded ${
                     activeTab === 'results'
@@ -401,7 +431,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
             </div>
 
             <div className="flex items-center gap-3 text-[11px] text-[#7F94A0] font-mono">
-              <span>{stats.rulesAppliedCount} applied</span>
+              <span>{stats.rulesAppliedCount}{' '}{t('studio:playbook.applied')}</span>
             </div>
           </div>
 
@@ -410,10 +440,10 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
             <div className="px-4 md:px-5 pt-2.5 pb-1 flex flex-wrap items-center gap-1.5 shrink-0">
               {(
                 [
-                  { id: 'all', label: 'All' },
-                  { id: 'voice', label: 'Voice' },
-                  { id: 'structure', label: 'Structure' },
-                  { id: 'results', label: 'Results' },
+                  { id: 'all', label: t('studio:playbook.filters.all') },
+                  { id: 'voice', label: t('studio:playbook.filters.voice') },
+                  { id: 'structure', label: t('studio:playbook.filters.structure') },
+                  { id: 'results', label: t('studio:playbook.filters.results') },
                 ] as const
               ).map((chip) => {
                 const selected = ruleFilter === chip.id;
@@ -444,7 +474,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
             {loading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-[#8CA0AB]">
                 <Loader2 className="w-5 h-5 animate-spin text-[#38bdf8]" />
-                <span className="text-xs">Loading your AI Playbook…</span>
+                <span className="text-xs">{t('studio:playbook.loadingYourAiPlaybook')}</span>
               </div>
             ) : activeTab === 'rules' ? (
               filteredRules.length === 0 ? (
@@ -466,7 +496,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 </div>
               ) : (
                 filteredRules.map((rule) => {
-                  const sourceBadge = formatRuleSourceBadge(rule.source);
+                  const sourceBadge = formatRuleSourceBadge(rule.source, t);
                   const utilityPct = Math.round(rule.utilityScore * 100);
                   const isEditing = editingRuleId === rule.id;
                   const isBusy = busyId === rule.id;
@@ -484,7 +514,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-white/[0.06] text-[#B7C8D1] border border-white/[0.08]">
-                            {formatArchetypeLabel(rule.structureArchetype)}
+                            {formatArchetypeLabel(rule.structureArchetype, t)}
                           </span>
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border ${sourceBadge.className}`}
@@ -493,7 +523,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           </span>
                           {rule.evidenceCount > 1 && (
                             <span className="text-[10px] font-mono text-[#7DE3ED]">
-                              ×{rule.evidenceCount} confirmed
+                              ×{rule.evidenceCount}{' '}{t('studio:playbook.confirmed')}
                             </span>
                           )}
                         </div>
@@ -526,8 +556,8 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           <button
                             type="button"
                             disabled={isBusy}
-                            aria-label="Edit rule"
-                            title="Edit rule wording"
+                            aria-label={t('studio:playbook.editRule')}
+                            title={t('studio:playbook.editRuleWording')}
                             data-testid={`playbook-edit-rule-${rule.id}`}
                             onClick={() => {
                               setEditingRuleId(rule.id);
@@ -541,8 +571,8 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           <button
                             type="button"
                             disabled={isBusy}
-                            aria-label="Delete rule"
-                            title="Delete rule permanently"
+                            aria-label={t('studio:playbook.deleteRule')}
+                            title={t('studio:playbook.deleteRulePermanently')}
                             data-testid={`playbook-delete-rule-${rule.id}`}
                             onClick={() => void handleDeleteClick(rule.id, 'rule')}
                             className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md bg-white/[0.03] border border-white/[0.08] text-[#8CA0AB] hover:text-rose-300 hover:border-rose-500/40 transition-colors cursor-pointer disabled:opacity-50"
@@ -570,7 +600,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                               }}
                               className="min-h-[44px] md:min-h-[28px] px-3 rounded-md text-xs text-[#9CB0BB] hover:text-white bg-white/[0.05] cursor-pointer"
                             >
-                              Cancel
+                              {t('studio:playbook.cancel')}
                             </button>
                             <button
                               type="button"
@@ -580,7 +610,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                               className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-3 rounded-md text-xs font-semibold bg-[#38bdf8] text-[#080C0F] hover:bg-[#38bdf8] disabled:opacity-50 cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
-                              <span>Save</span>
+                              <span>{t('studio:playbook.save')}</span>
                             </button>
                           </div>
                         </div>
@@ -591,7 +621,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           </p>
                           {rule.antiPattern && (
                             <p className="mt-1.5 text-[11px] text-[#8FA4B0] break-words">
-                              <span className="text-rose-300/90 font-medium">Avoid:</span>{' '}
+                              <span className="text-rose-300/90 font-medium">{t('studio:playbook.avoid')}</span>{' '}
                               {rule.antiPattern}
                             </p>
                           )}
@@ -615,7 +645,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           />
                         </div>
                         <span className="text-[10px] font-mono text-[#7F94A0] shrink-0">
-                          {utilityPct}% utility · {rule.timesRetrieved} uses
+                          {utilityPct}{t('studio:playbook.utility')}{' '}{rule.timesRetrieved}{' '}{t('studio:playbook.uses')}
                         </span>
                       </div>
                     </div>
@@ -630,19 +660,17 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 >
                   <BarChart3 className="w-6 h-6 mx-auto text-[#38bdf8]/80 mb-2" />
                   <p className="text-sm font-medium text-[#E9F0F3]">
-                    No post-publish results logged yet
+                    {t('studio:playbook.noPostPublishResultsLoggedYet')}
                   </p>
                   <p className="mt-1 text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">
-                    Open <strong className="text-[#E9F0F3]">Plan → Results &amp; Hooks</strong> to
-                    log a 10-second check-in after posting. Your top-performing hook styles will
-                    appear here automatically while you write.
+                    {t('studio:playbook.open')}{' '}<strong className="text-[#E9F0F3]">{t('studio:playbook.planResultsHooks')}</strong>{' '}{t('studio:playbook.toLogA10SecondCheck')}
                   </p>
                 </div>
               ) : (
                 <div data-testid="playbook-results-panel" className="space-y-3">
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
-                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Avg Views</div>
+                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">{t('studio:playbook.avgViews')}</div>
                       <div className="text-base font-semibold font-mono text-[#F4F8FA] mt-0.5">
                         {resultsAnalytics.avgViews > 0
                           ? formatCompactMetric(resultsAnalytics.avgViews)
@@ -650,13 +678,13 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                       </div>
                     </div>
                     <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
-                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Breakouts</div>
+                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">{t('studio:playbook.breakouts')}</div>
                       <div className="text-base font-semibold font-mono text-emerald-300 mt-0.5">
                         {resultsAnalytics.breakoutRatePct}% ({resultsAnalytics.breakoutCount})
                       </div>
                     </div>
                     <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3">
-                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">Followers</div>
+                      <div className="text-[10px] font-mono uppercase text-[#8CA0AB]">{t('studio:playbook.followers')}</div>
                       <div className="text-base font-semibold font-mono text-[#7dd3fc] mt-0.5">
                         +{formatCompactMetric(resultsAnalytics.totalFollowers)}
                       </div>
@@ -666,7 +694,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   {resultsAnalytics.hookLeaderboard.length > 0 && (
                     <div className="rounded-xl bg-[#0F181D] border border-white/[0.08] p-3.5 space-y-2">
                       <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                        Top-Performing Hook Styles
+                        {t('studio:playbook.topPerformingHookStyles')}
                       </div>
                       {resultsAnalytics.hookLeaderboard.slice(0, 4).map((entry) => (
                         <div
@@ -678,7 +706,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           </span>
                           <span className="font-mono text-[11px] text-[#9CB0BB] shrink-0">
                             {entry.avgViews > 0 ? `${formatCompactMetric(entry.avgViews)} avg · ` : ''}
-                            {entry.breakoutRatePct}% hit
+                            {entry.breakoutRatePct}{t('studio:playbook.hit')}
                           </span>
                         </div>
                       ))}
@@ -688,7 +716,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   {resultsAnalytics.synthesizedTakeaways.length > 0 && (
                     <div className="rounded-xl bg-[#151813] border border-[#38bdf8]/30 p-3.5 space-y-1.5">
                       <div className="text-[11px] font-mono uppercase tracking-wider text-[#7dd3fc]">
-                        Active Playbook Signals
+                        {t('studio:playbook.activePlaybookSignals')}
                       </div>
                       {resultsAnalytics.synthesizedTakeaways.map((item, idx) => (
                         <p key={idx} className="text-xs text-[#E2E8F0] leading-relaxed">
@@ -705,16 +733,15 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                 className="py-10 px-4 text-center rounded-xl border border-dashed border-white/[0.1] bg-[#0D161B]/60"
               >
                 <Bookmark className="w-6 h-6 mx-auto text-[#38bdf8]/80 mb-2" />
-                <p className="text-sm font-medium text-[#E9F0F3]">No Top Examples yet</p>
+                <p className="text-sm font-medium text-[#E9F0F3]">{t('studio:playbook.noTopExamplesYet')}</p>
                 <p className="mt-1 text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">
-                  Click <strong className="text-[#E9F0F3]">Pin as Top Example</strong> on any
-                  script you love — or log a standout <strong className="text-[#22c55e]">Banger</strong>{' '}
-                  in Results. Untested drafts are never auto-promoted.
+                  {t('studio:playbook.click')}{' '}<strong className="text-[#E9F0F3]">{t('studio:playbook.pinAsTopExample')}</strong>{' '}{t('studio:playbook.onAnyScriptYouLoveOr')}{' '}<strong className="text-[#22c55e]">{t('studio:playbook.banger')}</strong>{' '}
+                  {t('studio:playbook.inResultsUntestedDraftsAreNever')}
                 </p>
               </div>
             ) : (
               exemplars.map((ex) => {
-                const badge = formatExemplarSourceBadge(ex.source);
+                const badge = formatExemplarSourceBadge(ex.source, t);
                 const isBusy = busyId === ex.id;
                 return (
                   <div
@@ -730,7 +757,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5 mb-1">
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-white/[0.06] text-[#B7C8D1] border border-white/[0.08]">
-                            {formatArchetypeLabel(ex.structureArchetype)}
+                            {formatArchetypeLabel(ex.structureArchetype, t)}
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border ${badge.className}`}
@@ -775,7 +802,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                         <button
                           type="button"
                           disabled={isBusy}
-                          aria-label="Remove golden exemplar"
+                          aria-label={t('studio:playbook.removeGoldenExemplar')}
                           data-testid={`playbook-delete-exemplar-${ex.id}`}
                           onClick={() => void handleDeleteClick(ex.id, 'exemplar')}
                           className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md bg-white/[0.03] border border-white/[0.08] text-[#8CA0AB] hover:text-rose-300 hover:border-rose-500/40 transition-colors cursor-pointer disabled:opacity-50"

@@ -16,6 +16,7 @@ import { OverlayPortal } from './OverlayPortal';
 import { MobileSheet } from './layout/MobileSheet';
 import { LAYER_CLASS } from '../utils/layerScale';
 import type { SpokenCraftLintResult } from '../utils/spokenCraftLinter';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type PreFlightAxisKey =
   | 'hookScrollStop'
@@ -57,14 +58,14 @@ export interface PreFlightAuditResponse {
   latencyMs?: number;
 }
 
-const AXIS_DISPLAY_ROWS: ReadonlyArray<{ key: PreFlightAxisKey; label: string }> = [
-  { key: 'hookScrollStop', label: 'Hook Scroll-Stop' },
-  { key: 'bridgeHandshake3to7s', label: '3–7s Bridge' },
-  { key: 'causalSpineAndPacing', label: 'Causal & Pace' },
-  { key: 'psychLeverageAndFunnelFit', label: 'Psych & Funnel' },
-  { key: 'spokenCraftAndAntiSlop', label: 'Spoken Craft' },
-  { key: 'multimodalVisualSynergy', label: 'Visual Synergy' },
-  { key: 'payoffLoopAndCta', label: 'Payoff & CTA' },
+const AXIS_DISPLAY_ROWS: ReadonlyArray<{ key: PreFlightAxisKey; labelKey: string }> = [
+  { key: 'hookScrollStop', labelKey: 'studio:preflight.axes.hookScrollStop' },
+  { key: 'bridgeHandshake3to7s', labelKey: 'studio:preflight.axes.bridgeHandshake3to7s' },
+  { key: 'causalSpineAndPacing', labelKey: 'studio:preflight.axes.causalSpineAndPacing' },
+  { key: 'psychLeverageAndFunnelFit', labelKey: 'studio:preflight.axes.psychLeverageAndFunnelFit' },
+  { key: 'spokenCraftAndAntiSlop', labelKey: 'studio:preflight.axes.spokenCraftAndAntiSlop' },
+  { key: 'multimodalVisualSynergy', labelKey: 'studio:preflight.axes.multimodalVisualSynergy' },
+  { key: 'payoffLoopAndCta', labelKey: 'studio:preflight.axes.payoffLoopAndCta' },
 ];
 
 export interface ScriptPreFlightDrawerProps {
@@ -81,27 +82,30 @@ export interface ScriptPreFlightDrawerProps {
   onOpenTeleprompter: () => void;
 }
 
-function getStanceMeta(stance: PreFlightStance): {
+function getStanceMeta(
+  stance: PreFlightStance,
+  t: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): {
   label: string;
   badgeClass: string;
   scoreClass: string;
 } {
   if (stance === 'HARD_DISAGREE') {
     return {
-      label: 'Hard Pushback',
+      label: t('studio:preflight.stance.HARD_DISAGREE'),
       badgeClass: 'border-rose-400/30 bg-rose-500/10 text-rose-300',
       scoreClass: 'text-rose-300',
     };
   }
   if (stance === 'STRONG_AGREE_STOP_EDITING') {
     return {
-      label: 'Film-Ready · Stop Editing',
+      label: t('studio:preflight.stance.STRONG_AGREE_STOP_EDITING'),
       badgeClass: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300',
       scoreClass: 'text-emerald-300',
     };
   }
   return {
-    label: 'Targeted Sharpening',
+    label: t('studio:preflight.stance.TARGETED_SHARPENING'),
     badgeClass: 'border-sky-400/30 bg-sky-500/10 text-sky-300',
     scoreClass: 'text-sky-300',
   };
@@ -126,10 +130,13 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
   onDiscussWithAiAgent,
   onOpenTeleprompter,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
+
   if (!open) return null;
 
   const activeLint = verdict?.lintResult ?? liveLint;
-  const stanceMeta = verdict ? getStanceMeta(verdict.stance) : null;
+  const stanceMeta = verdict ? getStanceMeta(verdict.stance, t) : null;
 
   const content = (
     <div data-testid="preflight-drawer-body" className="space-y-4">
@@ -141,10 +148,10 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
           <Loader2 className="w-4 h-4 animate-spin text-sky-400 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#f7f8f8]">
-              Running Blind 7-Axis Pre-Flight Audit (0 cr)…
+              {t('studio:preflight.loadingTitle')}
             </p>
             <p className="text-[11px] text-[#8a8f98] mt-0.5">
-              Checking hook scroll-stop, 3–7s bridge handshake, pacing math, and AI-slop purity.
+              {t('studio:preflight.loadingSubtitle')}
             </p>
           </div>
         </div>
@@ -158,7 +165,9 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-rose-200">Pre-Flight Audit paused</p>
+              <p className="text-xs font-semibold text-rose-200">
+                {t('studio:preflight.errorTitle')}
+              </p>
               <p className="text-xs text-rose-200/80 mt-0.5">{errorMessage}</p>
             </div>
           </div>
@@ -168,7 +177,7 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            Retry Pre-Flight Check
+            {t('studio:preflight.retryCheck')}
           </button>
         </div>
       )}
@@ -180,8 +189,8 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
             data-testid="preflight-verdict-header"
             className="rounded-xl bg-[#111215] border border-white/[0.09] p-4 space-y-3.5"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <span
                   data-testid="preflight-stance-pill"
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${stanceMeta.badgeClass}`}
@@ -195,8 +204,8 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
                   )}
                   {stanceMeta.label}
                 </span>
-                <p className="text-[11px] text-[#8a8f98] truncate">
-                  {scriptTitle || 'Untitled Script'}
+                <p className="text-[11px] text-[#8a8f98] line-clamp-2">
+                  {scriptTitle || t('studio:common.untitledScript')}
                 </p>
               </div>
               <div className="text-right shrink-0">
@@ -209,7 +218,9 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
                 </div>
                 {verdict.rawWeightedScore !== verdict.finalScore && (
                   <p className="text-[10px] font-mono text-[#8a8f98] mt-1 tabular-nums">
-                    Raw {verdict.rawWeightedScore.toFixed(2)} (capped)
+                    {t('studio:preflight.rawScoreCapped', {
+                      score: verdict.rawWeightedScore.toFixed(2),
+                    })}
                   </p>
                 )}
               </div>
@@ -237,48 +248,62 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
                 data-testid="preflight-visual-montage-strip"
                 className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.08]"
               >
-                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2">
-                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">Mode</div>
+                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 min-w-0">
+                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                    {t('studio:preflight.modeLabel')}
+                  </div>
                   <div className="text-xs font-mono font-semibold text-sky-300 mt-0.5">
-                    Visual Montage
+                    {t('studio:preflight.modeVisualMontage')}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2">
-                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">Shots</div>
+                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 min-w-0">
+                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                    {t('studio:preflight.shotsLabel')}
+                  </div>
                   <div className="text-xs font-mono font-semibold text-[#f7f8f8] tabular-nums mt-0.5">
                     {verdict.shotCount ?? '—'}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2">
-                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">Audio</div>
+                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 min-w-0">
+                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                    {t('studio:preflight.audioLabel')}
+                  </div>
                   <div className="text-xs font-mono font-semibold text-emerald-300 mt-0.5">
-                    Music + SFX
+                    {t('studio:preflight.audioValue')}
                   </div>
                 </div>
               </div>
             ) : activeLint ? (
               <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.08]">
-                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2">
-                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">Word Budget</div>
+                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 min-w-0">
+                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                    {t('studio:preflight.wordBudgetLabel')}
+                  </div>
                   <div className="text-xs font-mono font-semibold text-[#f7f8f8] tabular-nums mt-0.5">
                     {activeLint.targetWordBudget !== null
                       ? `${activeLint.wordCount}/${activeLint.targetWordBudget}w`
                       : `${activeLint.wordCount}w`}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2">
-                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">Burstiness CV</div>
+                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 min-w-0">
+                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                    {t('studio:preflight.burstinessLabel')}
+                  </div>
                   <div
                     className={`text-xs font-mono font-semibold tabular-nums mt-0.5 ${
                       activeLint.metronomicCadence ? 'text-sky-300' : 'text-emerald-300'
                     }`}
                   >
                     {activeLint.burstinessCv.toFixed(2)}
-                    {activeLint.metronomicCadence ? ' · Flat' : ''}
+                    {activeLint.metronomicCadence
+                      ? t('studio:preflight.burstinessFlatSuffix')
+                      : ''}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2">
-                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">AI Slop</div>
+                <div className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2 min-w-0">
+                  <div className="text-[10px] font-mono uppercase text-[#8a8f98]">
+                    {t('studio:preflight.aiSlopLabel')}
+                  </div>
                   <div
                     className={`text-xs font-mono font-semibold tabular-nums mt-0.5 ${
                       activeLint.hasTier1Slop
@@ -297,21 +322,23 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
             {/* 7-Axis Compact Breakdown */}
             <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
               <div className="text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                7-Axis Retention Breakdown
+                {t('studio:preflight.breakdownTitle')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {AXIS_DISPLAY_ROWS.map(({ key, label }) => {
+                {AXIS_DISPLAY_ROWS.map(({ key, labelKey }) => {
                   const score = verdict.scores[key] ?? 5;
                   const displayLabel =
                     verdict.mode === 'visual_montage' && key === 'spokenCraftAndAntiSlop'
-                      ? 'Text & Visual Purity'
-                      : label;
+                      ? t('studio:preflight.axes.textAndVisualPurity')
+                      : t(labelKey);
                   return (
                     <div
                       key={key}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-[#08090a] border border-white/[0.07] px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[#08090a] border border-white/[0.07] px-2.5 py-1.5 min-w-0"
                     >
-                      <span className="text-[11px] text-[#d0d6e0] truncate">{displayLabel}</span>
+                      <span className="text-[11px] text-[#d0d6e0] line-clamp-2 min-w-0">
+                        {displayLabel}
+                      </span>
                       <span
                         className={`text-xs font-mono font-semibold tabular-nums shrink-0 ${getAxisScoreColor(score)}`}
                       >
@@ -332,12 +359,12 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" aria-hidden="true" />
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#f7f8f8]">
-                1. Exact Failure Risk Map
+                {t('studio:preflight.failureRiskTitle')}
               </h3>
             </div>
             {verdict.failureRiskMap.length === 0 ? (
               <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
-                No high-risk drop cliffs detected.
+                {t('studio:preflight.noFailureRisks')}
               </div>
             ) : (
               <ul className="space-y-2">
@@ -346,7 +373,7 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
                     key={`${risk.timestamp}-${idx}`}
                     className="rounded-lg bg-[#08090a] border border-white/[0.08] p-2.5 space-y-1"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-mono text-[#f7f8f8] tabular-nums">
                         {risk.timestamp}
                       </span>
@@ -357,7 +384,9 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
                             : 'border-sky-400/30 bg-sky-500/10 text-sky-300'
                         }`}
                       >
-                        {risk.severity}
+                        {risk.severity === 'critical'
+                          ? t('studio:preflight.severity.critical')
+                          : t('studio:preflight.severity.warning')}
                       </span>
                     </div>
                     <p className="text-xs text-[#d0d6e0] leading-relaxed">{risk.issue}</p>
@@ -375,12 +404,12 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#f7f8f8]">
-                2. Viral Upside Drivers
+                {t('studio:preflight.upsideDriversTitle')}
               </h3>
             </div>
             {verdict.viralUpsideDrivers.length === 0 ? (
               <p className="text-xs text-[#8a8f98]">
-                Lock the hook and 3–7s proof bridge first to unlock share and rewatch levers.
+                {t('studio:preflight.noUpsideDrivers')}
               </p>
             ) : (
               <ul className="space-y-1.5">
@@ -413,8 +442,8 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
               )}
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#f7f8f8]">
                 {verdict.stance === 'STRONG_AGREE_STOP_EDITING'
-                  ? '3. Film-Ready Callout'
-                  : '3. Minimum Viable Fix'}
+                  ? t('studio:preflight.filmReadyTitle')
+                  : t('studio:preflight.mvfTitle')}
               </h3>
             </div>
 
@@ -422,9 +451,9 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
               <div className="space-y-3">
                 <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 leading-relaxed">
                   <strong className="font-semibold text-emerald-300">
-                    Stop tweaking — this script is film-ready.
+                    {t('studio:preflight.filmReadyLead')}
                   </strong>{' '}
-                  Further rewrites risk sanding off the edge. Open Teleprompter and shoot your take now.
+                  {t('studio:preflight.filmReadyBody')}
                 </div>
                 <button
                   type="button"
@@ -433,35 +462,34 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <Clapperboard className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Open Teleprompter &amp; Shoot</span>
+                  <span>{t('studio:preflight.openTeleprompter')}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-[#f7f8f8] leading-relaxed rounded-lg bg-[#08090a] border border-white/[0.08] p-3">
-                  {verdict.minimumViableFix ||
-                    'Cut throat-clearing in the first 3 seconds and show visual proof by word 12.'}
+                  {verdict.minimumViableFix || t('studio:preflight.mvfFallback')}
                 </p>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
                   <button
                     type="button"
                     data-testid="preflight-discuss-ai-btn"
                     onClick={() => onDiscussWithAiAgent(verdict)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors text-center"
                   >
                     <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Discuss Fix with AI Agent</span>
+                    <span className="line-clamp-2">{t('studio:preflight.discussWithAi')}</span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     data-testid="preflight-rerun-btn"
                     onClick={onRerun}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.12] text-[#f7f8f8] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.12] text-[#f7f8f8] text-xs font-medium cursor-pointer transition-colors text-center"
                   >
                     <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Re-Run Check</span>
+                    <span>{t('studio:preflight.rerunCheck')}</span>
                   </button>
                 </div>
               </div>
@@ -477,12 +505,12 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
       <MobileSheet
         open={open}
         onClose={onClose}
-        title="Pre-Flight Audit (0 cr)"
-        subtitle="Blind 7-axis retention & spoken-craft check"
+        title={t('studio:preflight.mobileTitle')}
+        subtitle={t('studio:preflight.mobileSubtitle')}
         heightMode="tall"
         overlayId="script-preflight-sheet"
         testId="script-preflight-drawer"
-        ariaLabel="Pre-Flight Script Audit"
+        ariaLabel={t('studio:preflight.dialogAria')}
       >
         <div className="p-4 pb-6">{content}</div>
       </MobileSheet>
@@ -495,7 +523,7 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
         className={`fixed inset-0 flex justify-end bg-[#08090a]/75 ${LAYER_CLASS.MODAL_DIALOG}`}
         role="dialog"
         aria-modal="true"
-        aria-label="Pre-Flight Script Audit"
+        aria-label={t('studio:preflight.dialogAria')}
         data-testid="script-preflight-drawer"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
@@ -503,24 +531,24 @@ export const ScriptPreFlightDrawer: React.FC<ScriptPreFlightDrawerProps> = ({
       >
         <div className="w-full max-w-lg h-full bg-[#08090a] border-l border-white/[0.09] flex flex-col overflow-hidden">
           <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.09] bg-[#111215] shrink-0">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-[#f7f8f8] truncate">
-                  Pre-Flight Audit
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#f7f8f8] line-clamp-2">
+                  {t('studio:preflight.drawerTitle')}
                 </h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#191a1f] border border-white/[0.09] text-[10px] font-mono text-[#d0d6e0]">
-                  0 cr
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#191a1f] border border-white/[0.09] text-[10px] font-mono text-[#d0d6e0] shrink-0">
+                  {t('studio:preflight.zeroCreditsBadge')}
                 </span>
               </div>
-              <p className="text-[11px] text-[#8a8f98] mt-0.5 truncate">
-                Blind 7-axis retention rubric &amp; deterministic spoken-craft check
+              <p className="text-[11px] text-[#8a8f98] mt-0.5 line-clamp-2">
+                {t('studio:preflight.drawerSubtitle')}
               </p>
             </div>
             <button
               type="button"
               data-testid="preflight-close-btn"
               onClick={onClose}
-              aria-label="Close Pre-Flight Audit"
+              aria-label={t('studio:preflight.closeAria')}
               className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#191a1f] hover:bg-white/[0.1] border border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />

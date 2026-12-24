@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   BarChart3,
   Brain,
@@ -64,6 +65,8 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
   analyzeError = null,
   compactInspector = false,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const existing = script.performanceLog;
   const existingHasMetrics = hasVerifiedPerformanceMetrics(existing);
   const [outcome, setOutcome] = useState<PerformanceOutcome>(
@@ -389,7 +392,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
   return (
     <section
       id="script-performance-log"
-      aria-label="Post-publish performance log"
+      aria-label={t('studio:performanceLog.postPublishPerformanceLog')}
       data-testid="performance-log-card"
       className={compactInspector ? 'space-y-3' : 'pt-4 border-t border-[#1A2830] space-y-3'}
     >
@@ -404,7 +407,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
             </span>
           </div>
           <p className="text-xs text-[#8CA0AB] mt-1 leading-relaxed">
-            Paste your published Instagram Reel URL to pull live views, likes &amp; comments—or log results manually to unlock proven rules in AI Memory.
+            {t('studio:performanceLog.pasteYourPublishedInstagramReelUrl')}
           </p>
         </div>
 
@@ -415,7 +418,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono text-[#34D399] bg-[#0B221B] border border-[#34D399]/50 rounded"
             >
               <Flame className="w-3 h-3" aria-hidden="true" />
-              Auto-Vaulted Banger
+              {t('studio:performanceLog.autoVaultedBanger')}
             </span>
           )}
           {existingLearning && (
@@ -424,12 +427,12 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono text-[#34D399] bg-[#0B221B] border border-[#34D399]/40 rounded"
             >
               <Brain className="w-3 h-3" aria-hidden="true" />
-              In AI Learning DB ({existingLearning.reusableRulesForAI.length} rules)
+              {t('studio:performanceLog.inAiLearningDb')}{existingLearning.reusableRulesForAI.length}{' '}{t('studio:performanceLog.rules')}
             </span>
           )}
           {existing && (
             <div data-testid="performance-logged-summary" className="text-xs font-mono tabular-nums text-[#A2B3BC]">
-              Status:{' '}
+              {t('studio:performanceLog.status')}{' '}
               <span
                 className={
                   existing.outcome === 'banger'
@@ -450,7 +453,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               {existing.followersGained ? (
                 <span className="text-[#34D399] font-semibold">
                   {' '}
-                  · +{formatCompactMetric(existing.followersGained)} followers
+                  · +{formatCompactMetric(existing.followersGained)}{' '}{t('studio:performanceLog.followers')}
                 </span>
               ) : null}
             </div>
@@ -472,7 +475,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E2EBEE]"
             >
               <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-              <span>Published Reel URL</span>
+              <span>{t('studio:performanceLog.publishedReelUrl')}</span>
             </label>
             {existing?.publishedReelUrl && (
               <a
@@ -481,7 +484,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2BB3C0] hover:underline shrink-0"
               >
-                Open Reel <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                {t('studio:performanceLog.openReel')}{' '}<ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             )}
           </div>
@@ -516,12 +519,12 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               {isFetchingLive ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                  <span>Fetching Live Results...</span>
+                  <span>{t('studio:performanceLog.fetchingLiveResults')}</span>
                 </>
               ) : (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Fetch Live Results</span>
+                  <span>{t('studio:performanceLog.fetchLiveResults')}</span>
                 </>
               )}
             </button>
@@ -541,11 +544,11 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
 
         {/* Outcome Selector — Clean full-width 4-column segmented row (zero overlap) */}
         <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-[#A2B3BC]">How did it perform?</span>
+          <span className="block text-xs font-medium text-[#A2B3BC]">{t('studio:performanceLog.howDidItPerform')}</span>
           <div
             className="grid grid-cols-4 gap-1.5"
             role="group"
-            aria-label="Post outcome rating"
+            aria-label={t('studio:performanceLog.postOutcomeRating')}
             data-testid="perf-outcome-group"
           >
             <button
@@ -558,7 +561,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
                   : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.1] hover:text-[#F1F5F6]'
               }`}
             >
-              Untested
+              {t('studio:performanceLog.untested')}
             </button>
             <button
               type="button"
@@ -577,7 +580,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               }`}
             >
               <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Banger</span>
+              <span>{t('studio:performanceLog.banger')}</span>
             </button>
             <button
               type="button"
@@ -596,7 +599,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               }`}
             >
               <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Solid</span>
+              <span>{t('studio:performanceLog.solid')}</span>
             </button>
             <button
               type="button"
@@ -609,7 +612,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               }`}
             >
               <ThumbsDown className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Flop</span>
+              <span>{t('studio:performanceLog.flop')}</span>
             </button>
           </div>
         </div>
@@ -624,7 +627,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               htmlFor="perf-views"
               className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
             >
-              Views
+              {t('studio:performanceLog.views')}
             </label>
             <input
               id="perf-views"
@@ -644,7 +647,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               htmlFor="perf-likes"
               className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
             >
-              Likes
+              {t('studio:performanceLog.likes')}
             </label>
             <input
               id="perf-likes"
@@ -664,7 +667,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               htmlFor="perf-comments"
               className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
             >
-              Comments
+              {t('studio:performanceLog.comments')}
             </label>
             <input
               id="perf-comments"
@@ -684,7 +687,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               htmlFor="perf-saves"
               className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
             >
-              Saves
+              {t('studio:performanceLog.saves')}
             </label>
             <input
               id="perf-saves"
@@ -705,7 +708,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
                 outcome === 'banger' ? 'text-[#34D399]' : 'text-[#8CA0AB]'
               }`}
             >
-              + Followers
+              {t('studio:performanceLog.followers2')}
             </label>
             <input
               id="perf-followers"
@@ -727,7 +730,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
 
         {!draftHasVerifiedMetrics && (
           <p className="text-[11px] leading-relaxed text-[#8CA0AB]">
-            Unpublished drafts stay <strong className="text-[#7DE3ED]">Untested</strong> and cannot write winning rules to AI Memory until real numeric metrics are fetched or logged.
+            {t('studio:performanceLog.unpublishedDraftsStay')}{' '}<strong className="text-[#7DE3ED]">{t('studio:performanceLog.untested')}</strong>{' '}{t('studio:performanceLog.andCannotWriteWinningRulesTo')}
           </p>
         )}
 
@@ -735,8 +738,8 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
           <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-[#0B221B]/70 border border-[#34D399]/30 text-xs leading-relaxed text-[#A7F3D0]">
             <Flame className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Saving as <strong className="text-[#34D399]">Banger</strong> automatically vaults this script and ranks it by{' '}
-              <strong className="text-[#F1F5F6]">Followers Gained</strong>—feeding verified wins back into AI Memory.
+              {t('studio:performanceLog.savingAs')}{' '}<strong className="text-[#34D399]">{t('studio:performanceLog.banger')}</strong>{' '}{t('studio:performanceLog.automaticallyVaultsThisScriptAndRanks')}{' '}
+              <strong className="text-[#F1F5F6]">{t('studio:performanceLog.followersGained')}</strong>{t('studio:performanceLog.feedingVerifiedWinsBackIntoAi')}
             </span>
           </div>
         )}
@@ -744,7 +747,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
         {/* 1-Line Lesson (Top label + Full-width multi-line textarea) */}
         <div className="flex flex-col gap-1.5 w-full">
           <label htmlFor="perf-lesson" className="block text-xs font-medium text-[#A2B3BC]">
-            1-Line Lesson (What hooked viewers or lost them?)
+            {t('studio:performanceLog.n1LineLessonWhatHookedViewers')}
           </label>
           <textarea
             id="perf-lesson"
@@ -753,7 +756,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
             maxLength={400}
             value={lesson}
             onChange={(e) => setLesson(e.target.value)}
-            placeholder="e.g. Showing the finished proof in the first 2s drove high replays and comments"
+            placeholder={t('studio:performanceLog.eGShowingTheFinishedProof')}
             className="w-full px-3 py-2 text-xs leading-relaxed text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0] resize-y"
           />
         </div>
@@ -767,12 +770,12 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
             {savedFeedback ? (
               <>
                 <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                <span>Saved Log</span>
+                <span>{t('studio:performanceLog.savedLog')}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                <span>Save Log</span>
+                <span>{t('studio:performanceLog.saveLog')}</span>
               </>
             )}
           </button>
@@ -793,12 +796,12 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
               {isAnalyzingWithAI ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  <span>AI Analyzing...</span>
+                  <span>{t('studio:performanceLog.aiAnalyzing')}</span>
                 </>
               ) : (
                 <>
                   <Brain className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>AI Analyze &amp; Teach DB</span>
+                  <span>{t('studio:performanceLog.aiAnalyzeTeachDb')}</span>
                 </>
               )}
             </button>
@@ -822,12 +825,12 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>✦ Learned by Brain</span>
+                <span>{t('studio:performanceLog.learnedByBrain')}</span>
               </span>
               {isDistillingBrainRules && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8CA0AB]">
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  <span>Distilling...</span>
+                  <span>{t('studio:performanceLog.distilling')}</span>
                 </span>
               )}
             </div>
@@ -875,7 +878,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
         {existingLearning && (
           <div className="pt-2.5 border-t border-[#18252C] space-y-1.5">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-              Latest AI Learning Stored for This Script
+              {t('studio:performanceLog.latestAiLearningStoredForThis')}
             </div>
             <p className="text-xs text-[#D6E1E7] leading-relaxed">{existingLearning.verdictSummary}</p>
             {existingLearning.reusableRulesForAI.length > 0 && (

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   ArrowRight,
   Camera,
@@ -111,6 +112,8 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
   onContinueProject,
   onOpenLibraryProjects,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const quickChips = useMemo(() => buildFormatQuickPickChips(), []);
 
   const activeProjects = useMemo(
@@ -137,19 +140,19 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
       {/* Clean Launchpad Heading */}
       <header className="space-y-1.5">
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">
-          New Production Project
+          {t('studio:launchpad.newProductionProject')}
         </p>
         <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#f7f8f8]">
-          What do you want to create?
+          {t('studio:launchpad.whatDoYouWantToCreate')}
         </h1>
         <p className="text-xs sm:text-sm text-[#8a8f98] max-w-2xl">
-          Pick a project type to start — every project holds your scripts, dialogues, shot lists, storyboards, and edit notes together.
+          {t('studio:launchpad.pickAProjectTypeToStart')}
         </p>
       </header>
 
       {/* The 4 Core Project Creation Options Upfront */}
       <section
-        aria-label="New Production Project options"
+        aria-label={t('studio:launchpad.newProductionProjectOptions')}
         data-testid="create-launchpad-options-grid"
         className="grid grid-cols-1 md:grid-cols-2 gap-3.5"
       >
@@ -210,7 +213,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
       </section>
 
       {/* Fast AI & Template Starting Paths */}
-      <section aria-label="AI and template shortcuts" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <section aria-label={t('studio:launchpad.aiAndTemplateShortcuts')} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <button
           type="button"
           data-testid="create-launchpad-path-brief"
@@ -218,7 +221,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
           className="flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] text-left rounded-xl bg-[#111215] border border-white/[0.09] hover:border-[#8b5cf6]/50 transition-colors cursor-pointer"
         >
           <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[#f7f8f8] truncate">Guided AI Brief</span>
+          <span className="text-xs font-semibold text-[#f7f8f8] truncate">{t('studio:launchpad.guidedAiBrief')}</span>
         </button>
         <button
           type="button"
@@ -227,7 +230,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
           className="flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] text-left rounded-xl bg-[#111215] border border-white/[0.09] hover:border-[#38bdf8]/50 transition-colors cursor-pointer"
         >
           <LayoutTemplate className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[#f7f8f8] truncate">10 Proven Blueprints</span>
+          <span className="text-xs font-semibold text-[#f7f8f8] truncate">{t('studio:launchpad.n10ProvenBlueprints')}</span>
         </button>
         <button
           type="button"
@@ -236,12 +239,12 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
           className="flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] text-left rounded-xl bg-[#111215] border border-white/[0.09] hover:border-[#22c55e]/50 transition-colors cursor-pointer"
         >
           <Mic className="w-4 h-4 text-[#22c55e] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[#f7f8f8] truncate">Voice Brainstorm</span>
+          <span className="text-xs font-semibold text-[#f7f8f8] truncate">{t('studio:launchpad.voiceBrainstorm')}</span>
         </button>
       </section>
 
       {/* Bottom Quick-Resume & Library History Links */}
-      <section aria-label="Resume or browse project history" className="space-y-2.5 pt-2 border-t border-white/[0.09]">
+      <section aria-label={t('studio:launchpad.resumeOrBrowseProjectHistory')} className="space-y-2.5 pt-2 border-t border-white/[0.09]">
         {latestProject && (
           <div
             data-testid="create-continue-last-project"
@@ -253,7 +256,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                  Continue where you left off
+                  {t('studio:launchpad.continueWhereYouLeftOff')}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-[#f7f8f8]">
                   <span className="truncate max-w-[340px]">
@@ -276,7 +279,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
               onClick={() => onContinueProject(latestProject.id)}
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Continue</span>
+              <span>{t('studio:launchpad.continue')}</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -291,8 +294,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
           <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#d0d6e0]">
             <FolderOpen className="w-4 h-4 text-[#8a8f98] shrink-0" aria-hidden="true" />
             <span>
-              Open Project History in Library ({totalProjectsCount}{' '}
-              {totalProjectsCount === 1 ? 'Project' : 'Projects'})
+              {t('studio:plurals.projectHistoryButton', { count: totalProjectsCount })}
             </span>
           </span>
           <ArrowRight className="w-4 h-4 text-[#f7f8f8] shrink-0" aria-hidden="true" />

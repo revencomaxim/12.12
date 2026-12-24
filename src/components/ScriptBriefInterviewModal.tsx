@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatCompactNumber } from '../i18n/formatters';
 import {
   AlertCircle,
   ArrowLeft,
@@ -211,23 +213,24 @@ const DEFAULT_GOAL_PRESETS = [
   'Spark Discussion',
 ];
 
-function formatViewsLabel(views?: number, outlierMultiplier?: number): string {
+function formatViewsLabel(
+  views?: number,
+  outlierMultiplier?: number,
+  lang: string = 'en',
+  t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): string {
   const parts: string[] = [];
   if (typeof views === 'number' && Number.isFinite(views) && views > 0) {
-    if (views >= 1_000_000) {
-      parts.push(`${(views / 1_000_000).toFixed(1).replace(/\.0$/, '')}M views`);
-    } else if (views >= 1_000) {
-      parts.push(`${Math.round(views / 1_000)}K views`);
-    } else {
-      parts.push(`${views.toLocaleString()} views`);
-    }
+    const formatted = formatCompactNumber(views, lang);
+    parts.push(t ? t('studio:common.viewsCount', { count: formatted }) : `${formatted} views`);
   }
   if (
     typeof outlierMultiplier === 'number' &&
     Number.isFinite(outlierMultiplier) &&
     outlierMultiplier > 1
   ) {
-    parts.push(`${outlierMultiplier.toFixed(1).replace(/\.0$/, '')}x outlier`);
+    const mult = outlierMultiplier.toFixed(1).replace(/\.0$/, '');
+    parts.push(t ? t('studio:common.outlierBadge', { multiplier: mult }) : `${mult}x outlier`);
   }
   return parts.join(' · ');
 }
@@ -298,6 +301,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   onClose,
   onScriptGenerated,
 }) => {
+  useRequireNamespace('studio');
+  const { t, language } = useLanguage();
   const isMobileViewport = useIsMobileViewport();
   const [adaptViewMode, setAdaptViewMode] = useState<AdaptModalViewMode>(() =>
     resolveDefaultAdaptViewMode({ mode, referenceReel, initialBrief })
@@ -2449,8 +2454,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   );
 
   const refMetricsLabel = useMemo(
-    () => formatViewsLabel(referenceReel?.views, referenceReel?.outlierMultiplier),
-    [referenceReel?.views, referenceReel?.outlierMultiplier]
+    () => formatViewsLabel(referenceReel?.views, referenceReel?.outlierMultiplier, language, t),
+    [referenceReel?.views, referenceReel?.outlierMultiplier, language, t]
   );
 
   const questionsById = useMemo(() => {
@@ -3314,7 +3319,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           className="w-full min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-xl border border-dashed border-white/[0.14] bg-[#111215] hover:border-white/[0.24] text-left text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
         >
           <Plus className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-          <span>Add key points or details for the video</span>
+          <span>{t('studio:briefInterview.addKeyPointsOrDetailsFor')}</span>
         </button>
       ) : (
         <div
@@ -3323,14 +3328,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#f7f8f8]">
-              Video Core · Key Points &amp; Details
+              {t('studio:briefInterview.videoCoreKeyPointsDetails')}
             </span>
             {briefKeyPoints.length > 0 && (
               <span
                 data-testid="brief-key-points-count-badge"
                 className="inline-flex items-center rounded-md border border-[#22c55e]/30 bg-[#22c55e]/12 px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#34d399] tabular-nums"
               >
-                {briefKeyPoints.length} {briefKeyPoints.length === 1 ? 'key point' : 'key points'} locked into brief
+                {t('studio:plurals.keyPointsLocked', { count: briefKeyPoints.length })}
               </span>
             )}
           </div>
@@ -3385,7 +3390,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     handleAddManualKeyPoint();
                   }
                 }}
-                placeholder="Add a rule, story beat, or specific point to cover..."
+                placeholder={t('studio:briefInterview.addARuleStoryBeatOr')}
                 className="flex-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#08090a] border border-white/[0.09] focus:border-[#8b5cf6] focus:outline-none text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] disabled:opacity-60"
               />
               <button
@@ -3396,7 +3401,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[34px] px-3 rounded-lg bg-[#191a1f] hover:bg-[#23252c] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Add</span>
+                <span>{t('studio:briefInterview.add')}</span>
               </button>
             </div>
           )}
@@ -3460,7 +3465,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               className={`w-3 h-3 ${copilotOpen ? 'text-[#08090a]' : 'text-[#7c3aed]'}`}
               aria-hidden="true"
             />
-            <span>Ask AI</span>
+            <span>{t('studio:briefInterview.askAi')}</span>
             {copilotMessages.length > 0 && !copilotOpen && (
               <span
                 aria-hidden="true"
@@ -3482,7 +3487,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               }`}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] shrink-0" aria-hidden="true" />
-              <span>DNA Active</span>
+              <span>{t('studio:briefInterview.dnaActive')}</span>
               {showDnaPopover ? (
                 <ChevronUp className="w-3 h-3" aria-hidden="true" />
               ) : (
@@ -3493,7 +3498,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t('studio:briefInterview.close')}
             data-testid="script-brief-close-btn"
             onClick={handleRequestClose}
             className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer shrink-0"
@@ -3506,7 +3511,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       {showAdaptModeSwitcher && (
         <div
           role="tablist"
-          aria-label="Adapt workflow mode"
+          aria-label={t('studio:briefInterview.adaptWorkflowMode')}
           data-testid="adapt-mode-switcher"
           className="grid grid-cols-2 p-1 rounded-xl border border-white/[0.09] bg-[#08090a] gap-1"
         >
@@ -3524,7 +3529,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
-            <span>Express Adapt</span>
+            <span>{t('studio:briefInterview.expressAdapt')}</span>
           </button>
           <button
             type="button"
@@ -3540,7 +3545,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             }`}
           >
             <Layers className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
-            <span>Advanced Brief</span>
+            <span>{t('studio:briefInterview.advancedBrief')}</span>
           </button>
         </div>
       )}
@@ -3556,7 +3561,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     >
       {/* Compact Reference Formula Header */}
       <section
-        aria-label="Reference video formula"
+        aria-label={t('studio:briefInterview.referenceVideoFormula')}
         data-testid="express-reference-header"
         className="rounded-xl border border-white/[0.09] bg-[#191a1f]/60 p-2.5 md:p-3 space-y-2 md:space-y-2.5 overflow-hidden"
       >
@@ -3606,7 +3611,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   </span>
                 ) : (
                   <span className="font-mono text-xs font-semibold text-[#F1F5F6] truncate">
-                    Reference Video
+                    {t('studio:briefInterview.referenceVideo')}
                   </span>
                 )}
                 {refMetricsLabel && (
@@ -3645,7 +3650,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 data-testid="express-format-badge"
                 className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#191a1f] px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-[#d0d6e0]"
               >
-                <span>Format: {getAdaptFormatBadgeLabel(expressAdaptFormatId)}</span>
+                <span>{t('studio:briefInterview.format')}{' '}{getAdaptFormatBadgeLabel(expressAdaptFormatId)}</span>
               </span>
             </div>
 
@@ -3653,15 +3658,15 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               <div
                 data-testid="express-format-picker"
                 role="listbox"
-                aria-label="Choose adaptation format"
+                aria-label={t('studio:briefInterview.chooseAdaptationFormat')}
                 className="mt-2 rounded-lg border border-[#223440] bg-[#070B0E] p-2 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2 px-1">
                   <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#8CA0AB]">
-                    Select Format ({ALL_ADAPT_FORMAT_IDS.length})
+                    {t('studio:briefInterview.selectFormat')}{ALL_ADAPT_FORMAT_IDS.length})
                   </span>
                   <span className="text-[10px] text-[#6A7F8B]">
-                    Adapts intake & output structure
+                    {t('studio:briefInterview.adaptsIntakeOutputStructure')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-72 sm:max-h-none overflow-y-auto pr-0.5">
@@ -3715,7 +3720,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               <Layers className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
               <span className="truncate">
-                Preview Viral Formula
+                {t('studio:briefInterview.previewViralFormula')}
                 {expressRefSummary.formulaBeats.length > 0
                   ? ` (${expressRefSummary.formulaBeats.length} beats)`
                   : ''}
@@ -3735,7 +3740,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             >
               {expressRefSummary.hookFormula && (
                 <p className="text-[11px] text-[#7DE3ED] leading-snug pb-2 border-b border-white/[0.06] break-words">
-                  <span className="font-semibold text-[#7dd3fc]">Hook mechanic: </span>
+                  <span className="font-semibold text-[#7dd3fc]">{t('studio:briefInterview.hookMechanic')}{' '}</span>
                   {expressRefSummary.hookFormula}
                 </p>
               )}
@@ -3771,7 +3776,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 </div>
               ) : (
                 <p className="text-[11px] text-[#9AB0BC] leading-relaxed">
-                  Exact timestamped beats will be extracted automatically from the reference transcript when you tap Adapt Script — keeping the original pacing and hook structure while writing strictly in your voice.
+                  {t('studio:briefInterview.exactTimestampedBeatsWillBeExtracted')}
                 </p>
               )}
             </div>
@@ -3871,14 +3876,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         >
           {isExpressTalkingHead ? (
             <>
-              Your real proof or story detail{' '}
-              <span className="text-xs font-normal text-[#7D939E]">(optional)</span>
+              {t('studio:briefInterview.yourRealProofOrStoryDetail')}{' '}
+              <span className="text-xs font-normal text-[#7D939E]">{t('studio:briefInterview.optional')}</span>
             </>
           ) : (
             <>
               {expressAdaptProfile.secondaryField.label.replace(/\s*\(optional\)\s*$/i, '')}{' '}
               {expressAdaptProfile.secondaryField.optional && (
-                <span className="text-xs font-normal text-[#7D939E]">(optional)</span>
+                <span className="text-xs font-normal text-[#7D939E]">{t('studio:briefInterview.optional')}</span>
               )}
             </>
           )}
@@ -3910,7 +3915,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             className="text-[11px] text-[#8a8f98] leading-snug"
           >
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
-              Proof cue
+              {t('studio:briefInterview.proofCue')}
             </span>
             {copilotProofHint}
           </p>
@@ -4001,7 +4006,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             className="pt-2.5 border-t border-white/[0.06] space-y-3"
           >
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-semibold text-[#9EB1BC]">Length</span>
+              <span className="block text-[11px] font-semibold text-[#9EB1BC]">{t('studio:briefInterview.length')}</span>
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
@@ -4064,7 +4069,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-semibold text-[#9EB1BC]">Goal</span>
+              <span className="block text-[11px] font-semibold text-[#9EB1BC]">{t('studio:briefInterview.goal')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {EXPRESS_GOAL_PRESETS.map((goal) => (
                   <button
@@ -4109,7 +4114,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           }).join(' · ') || dnaSnapshot.primaryNiche}
         </div>
         <div className="font-mono text-[11px] text-[#8CA0AB]">
-          {dnaSnapshot.language} · {dnaSnapshot.activeRulesCount} rules
+          {dnaSnapshot.language} · {dnaSnapshot.activeRulesCount}{' '}{t('studio:briefInterview.rules')}
           {typeof dnaSnapshot.tabooWordsCount === 'number' && dnaSnapshot.tabooWordsCount > 0
             ? ` · ${dnaSnapshot.tabooWordsCount} taboo`
             : ''}
@@ -4117,13 +4122,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       </div>
       {dnaSnapshot.voiceSummary && (
         <p className="text-[11px] text-[#C6D4DB] leading-snug">
-          <span className="text-[#7D939E]">Voice: </span>
+          <span className="text-[#7D939E]">{t('studio:briefInterview.voice')}{' '}</span>
           {dnaSnapshot.voiceSummary}
         </p>
       )}
       {dnaSnapshot.gearSummary && (
         <p className="text-[11px] text-[#A8BAC4] leading-snug">
-          <span className="text-[#7D939E]">Setup: </span>
+          <span className="text-[#7D939E]">{t('studio:briefInterview.setup')}{' '}</span>
           {dnaSnapshot.gearSummary}
         </p>
       )}
@@ -4138,7 +4143,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       >
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs text-[#A8BAC4]">
-            Compare these 3 directions from your brief, pick your favorite, then develop the full beat-by-beat script.
+            {t('studio:briefInterview.compareThese3DirectionsFromYour')}
           </p>
           <span className="inline-block font-mono text-[11px] font-semibold text-[#38bdf8]">
             {targetDurationSec}s · {shootStyle} · {getDifficultyLevelOption(difficultyLevel).label}
@@ -4146,7 +4151,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         </div>
         <div
           role="group"
-          aria-label="Output complexity level"
+          aria-label={t('studio:briefInterview.outputComplexityLevel')}
           data-testid="brief-concepts-difficulty-switcher"
           className="inline-flex items-center rounded-lg border border-[#1E2E38] bg-[#080D11] p-0.5 shrink-0"
         >
@@ -4174,14 +4179,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       </div>
     ) : (
       <nav
-        aria-label="Brief steps"
+        aria-label={t('studio:briefInterview.briefSteps')}
         className="grid grid-cols-3 border-b border-[#18242C] bg-[#090D11] shrink-0"
       >
         <button
           type="button"
           data-testid="brief-tab-idea"
           onClick={() => setActiveTab('idea')}
-          className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+          className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer text-center leading-tight min-w-0 ${
             activeTab === 'idea'
               ? 'text-[#F1F5F6] bg-[#0E151B]'
               : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
@@ -4195,16 +4200,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 aria-hidden="true"
               />
               <span className="text-[#34D399] truncate">
-                <span className="sm:hidden">1. Idea</span>
-                <span className="hidden sm:inline">1. Idea &amp; Setup</span>
+                <span className="sm:hidden">{t('studio:briefInterview.n1Idea')}</span>
+                <span className="hidden sm:inline">{t('studio:briefInterview.n1IdeaSetup')}</span>
               </span>
             </>
           ) : (
             <>
               <span className="font-mono text-[11px] text-[#38bdf8] shrink-0">1.</span>
               <span className="truncate">
-                <span className="sm:hidden">Idea</span>
-                <span className="hidden sm:inline">Idea &amp; Setup</span>
+                <span className="sm:hidden">{t('studio:briefInterview.idea')}</span>
+                <span className="hidden sm:inline">{t('studio:briefInterview.ideaSetup')}</span>
               </span>
             </>
           )}
@@ -4234,7 +4239,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 aria-hidden="true"
               />
               <span className="text-[#34D399] truncate">
-                <span>2. Hook &amp; Proof</span>
+                <span>{t('studio:briefInterview.n2HookProof')}</span>
               </span>
               <span className="font-mono text-[10px] text-[#34D399] shrink-0">
                 ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
@@ -4242,14 +4247,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             </>
           ) : (
             <>
-              <span className="truncate">2. Hook &amp; Proof</span>
+              <span className="truncate">{t('studio:briefInterview.n2HookProof')}</span>
               {tabStatus.hookProofFilledCount > 0 ? (
                 <span className="font-mono text-[10px] text-[#7D939E] shrink-0">
                   ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
                 </span>
               ) : (
                 <span className="hidden sm:inline text-[10px] text-[#5B707B] shrink-0">
-                  Optional
+                  {t('studio:briefInterview.optional2')}
                 </span>
               )}
             </>
@@ -4273,8 +4278,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           }`}
         >
           <span className="truncate">
-            <span className="sm:hidden">3. Polish</span>
-            <span className="hidden sm:inline">3. Polish &amp; Beat Map</span>
+            <span className="sm:hidden">{t('studio:briefInterview.n3Polish')}</span>
+            <span className="hidden sm:inline">{t('studio:briefInterview.n3PolishBeatMap')}</span>
           </span>
           {tabStatus.polishFilledCount + tabStatus.beatDetailsFilledCount > 0 ? (
             <span className="font-mono text-[10px] text-[#7DE3ED] shrink-0">
@@ -4282,7 +4287,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             </span>
           ) : (
             <span className="hidden sm:inline text-[10px] text-[#5B707B] shrink-0">
-              Optional
+              {t('studio:briefInterview.optional2')}
             </span>
           )}
           {activeTab === 'beat_details' && (
@@ -4353,7 +4358,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       <AlertCircle className="w-4 h-4 text-[#F87171] shrink-0 mt-0.5" aria-hidden="true" />
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold text-[#FECACA]">Could not generate script ideas</p>
+                          <p className="font-semibold text-[#FECACA]">{t('studio:briefInterview.couldNotGenerateScriptIdeas')}</p>
                           {conceptsRefundNotice && (
                             <span
                               data-testid="brief-concepts-refund-pill"
@@ -4374,7 +4379,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Try Again</span>
+                        <span>{t('studio:briefInterview.tryAgain')}</span>
                       </button>
                       <button
                         type="button"
@@ -4385,7 +4390,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg border border-[#2C3F4D] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Back to Brief</span>
+                        <span>{t('studio:briefInterview.backToBrief')}</span>
                       </button>
                     </div>
                   </div>
@@ -4473,14 +4478,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             {/* Opening Hook Preview */}
                             <div className="mt-2 sm:mt-3 rounded-lg bg-[#070B0E] border border-[#1B2832] px-2.5 sm:px-3 py-2 sm:py-2.5 space-y-1">
                               <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                                Opening Hook Preview
+                                {t('studio:briefInterview.openingHookPreview')}
                               </div>
                               <p className="text-xs sm:text-[13px] font-medium text-[#F1F5F6] leading-snug">
-                                &ldquo;{concept.openingHook}&rdquo;
+                                {t('studio:briefInterview.ldquo')}{concept.openingHook}{t('studio:briefInterview.rdquo')}
                               </p>
                               {concept.visualHookIdea && (
                                 <p className="text-[11px] text-[#8CA0AB] leading-snug pt-0.5">
-                                  <span className="text-[#7DE3ED] font-medium">Opening Visual: </span>
+                                  <span className="text-[#7DE3ED] font-medium">{t('studio:briefInterview.openingVisual')}{' '}</span>
                                   {concept.visualHookIdea}
                                 </p>
                               )}
@@ -4490,7 +4495,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             {concept.beatOutline.length > 0 && (
                               <div className="mt-2 sm:mt-3 space-y-1 sm:space-y-1.5">
                                 <div className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                                  Script Beat Outline
+                                  {t('studio:briefInterview.scriptBeatOutline')}
                                 </div>
                                 <ol className="space-y-0.5 sm:space-y-1">
                                   {concept.beatOutline.map((beat, beatIdx) => (
@@ -4511,7 +4516,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             {/* Why It Fits Your DNA */}
                             {concept.whyItWorks && (
                               <p className="mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-[#18242D] text-[11px] text-[#92B0BC] leading-snug">
-                                <span className="text-[#7DE3ED] font-semibold">Why it fits: </span>
+                                <span className="text-[#7DE3ED] font-semibold">{t('studio:briefInterview.whyItFits')}{' '}</span>
                                 {concept.whyItWorks}
                               </p>
                             )}
@@ -4526,7 +4531,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         htmlFor="brief-concept-refinement-input"
                         className="block text-xs font-semibold text-[#D5DFE4]"
                       >
-                        Optional tweak before writing the full script
+                        {t('studio:briefInterview.optionalTweakBeforeWritingTheFull')}
                       </label>
                       <input
                         id="brief-concept-refinement-input"
@@ -4535,7 +4540,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         disabled={isGenerating}
                         value={conceptRefinementNote}
                         onChange={(e) => setConceptRefinementNote(e.target.value)}
-                        placeholder="e.g. Make the ending loop back"
+                        placeholder={t('studio:briefInterview.eGMakeTheEndingLoop')}
                         className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60"
                       />
                     </div>
@@ -4588,7 +4593,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       }`}
                       aria-hidden="true"
                     />
-                    <span>Retry</span>
+                    <span>{t('studio:briefInterview.retry')}</span>
                   </button>
                 </div>
               )}
@@ -4604,7 +4609,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     >
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8] shrink-0" />
                       <span>
-                        Finishing your Vault DNA analysis — pre-filling your brief automatically...
+                        {t('studio:briefInterview.finishingYourVaultDnaAnalysisPre')}
                       </span>
                     </div>
                   )}
@@ -4622,7 +4627,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         />
                         <p className="text-[#D8F3E5] leading-snug">
                           <span className="font-semibold text-[#6EE7B7]">
-                            Why this fits your DNA:{' '}
+                            {t('studio:briefInterview.whyThisFitsYourDna')}{' '}
                           </span>
                           {vaultWhyItFits}
                         </p>
@@ -4650,7 +4655,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {/* Proven Script Blueprint Pre-Hydration Banner */}
                   {activeBlueprintId && activeBlueprintStructure && (
                     <section
-                      aria-label="Selected Proven Viral Script Blueprint"
+                      aria-label={t('studio:briefInterview.selectedProvenViralScriptBlueprint')}
                       data-testid="brief-proven-blueprint-strip"
                       className="rounded-lg border border-[#38bdf8]/40 bg-[#15120B] overflow-hidden"
                     >
@@ -4658,7 +4663,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 text-xs">
                             <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] font-semibold">
-                              Proven Blueprint
+                              {t('studio:briefInterview.provenBlueprint')}
                             </span>
                             <span className="text-[#64748B]" aria-hidden="true">
                               ·
@@ -4667,7 +4672,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               {activeBlueprintName || activeBlueprintStructure.name}
                             </span>
                             <span className="font-mono text-[11px] text-[#94A3B8]">
-                              ({activeBlueprintStructure.beats.length} beats)
+                              ({activeBlueprintStructure.beats.length}{' '}{t('studio:briefInterview.beats')}
                             </span>
                           </div>
                           {blueprintDnaFitNote && (
@@ -4683,7 +4688,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#38bdf8]/35 bg-[#0B0E11] hover:border-[#38bdf8] text-[11px] font-medium text-[#7dd3fc] cursor-pointer shrink-0"
                         >
                           <Layers className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />
-                          <span>Arc</span>
+                          <span>{t('studio:briefInterview.arc')}</span>
                           {showProvenBlueprintBeats ? (
                             <ChevronUp className="w-3 h-3" aria-hidden="true" />
                           ) : (
@@ -4716,7 +4721,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {/* Collapsible Reference Blueprint Strip */}
                   {mode === 'adapt_reference' && (
                     <section
-                      aria-label="Reference Reel structural blueprint"
+                      aria-label={t('studio:briefInterview.referenceReelStructuralBlueprint')}
                       data-testid="brief-reference-blueprint-strip"
                       className="rounded-lg border border-[#1B2831] bg-[#0E1419]"
                     >
@@ -4734,12 +4739,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           {beatCount > 0 && (
                             <span className="font-mono tabular-nums text-[11px] text-[#7D939E]">
                               {refHandleClean || refMetricsLabel ? ' · ' : ''}
-                              {beatCount} beats
+                              {beatCount}{' '}{t('studio:briefInterview.beats2')}
                             </span>
                           )}
                           {!referenceBlueprint && isLoadingQuestions && (
                             <span className="ml-2 text-[11px] text-[#7DE3ED]">
-                              Extracting blueprint...
+                              {t('studio:briefInterview.extractingBlueprint')}
                             </span>
                           )}
                         </div>
@@ -4753,7 +4758,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#22323C] bg-[#0B1116] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer shrink-0"
                           >
                             <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                            <span>Blueprint</span>
+                            <span>{t('studio:briefInterview.blueprint')}</span>
                             {showBlueprintInspector ? (
                               <ChevronUp className="w-3 h-3" aria-hidden="true" />
                             ) : (
@@ -4762,7 +4767,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           </button>
                         ) : (
                           <span className="text-[11px] text-[#2BB3C0] shrink-0">
-                            Structure only
+                            {t('studio:briefInterview.structureOnly')}
                           </span>
                         )}
                       </div>
@@ -4779,7 +4784,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             >
                               {formatAnalysisDepthBadge(referenceBlueprint.analysisDepth)}
                             </span>
-                            <span className="text-[#2BB3C0]">Structure only — your voice</span>
+                            <span className="text-[#2BB3C0]">{t('studio:briefInterview.structureOnlyYourVoice')}</span>
                           </div>
 
                           {referenceBlueprint.whyItWorked && (
@@ -4806,7 +4811,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           <div className="pt-2.5 border-t border-[#18232C] grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
                             <div className="space-y-1">
                               <div className="font-mono uppercase tracking-wider text-[10px] text-[#38bdf8]">
-                                Opening Hook Mechanic
+                                {t('studio:briefInterview.openingHookMechanic')}
                               </div>
                               <p className="font-semibold text-[#F1F5F6]">
                                 {referenceBlueprint.hook?.mechanicType ||
@@ -4821,7 +4826,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                             <div className="space-y-1">
                               <div className="font-mono uppercase tracking-wider text-[10px] text-[#2BB3C0]">
-                                Visual Grammar &amp; Pacing
+                                {t('studio:briefInterview.visualGrammarPacing')}
                               </div>
                               <p className="text-[#C6D4DB] leading-snug">
                                 {referenceBlueprint.visualGrammar?.cutRhythm ||
@@ -4839,8 +4844,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             referenceBlueprint.beatSkeleton.length > 0 && (
                               <div className="pt-2.5 border-t border-[#18232C] space-y-1.5 text-[11px]">
                                 <div className="font-mono uppercase tracking-wider text-[10px] text-[#7DE3ED]">
-                                  Ordered Beat Skeleton ({referenceBlueprint.beatSkeleton.length}{' '}
-                                  Beats)
+                                  {t('studio:briefInterview.orderedBeatSkeleton')}{referenceBlueprint.beatSkeleton.length}{' '}
+                                  {t('studio:briefInterview.beats3')}
                                 </div>
                                 <div className="divide-y divide-[#152028]">
                                   {referenceBlueprint.beatSkeleton.map((b) => (
@@ -4871,7 +4876,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           {referenceBlueprint.cta?.type && (
                             <div className="pt-2 border-t border-[#18232C] text-[11px]">
                               <span className="font-mono uppercase tracking-wider text-[10px] text-[#38bdf8] mr-2">
-                                CTA Pattern:
+                                {t('studio:briefInterview.ctaPattern')}
                               </span>
                               <span className="text-[#E2EBEE] font-medium">
                                 {referenceBlueprint.cta.type}
@@ -4891,7 +4896,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {/* Custom Script / Reference Structure Compiler (optional in from_scratch mode) */}
                   {mode === 'from_scratch' && !activeBlueprintId && (
                     <section
-                      aria-label="Custom script or reference structure"
+                      aria-label={t('studio:briefInterview.customScriptOrReferenceStructure')}
                       data-testid="brief-custom-structure-section"
                       className="rounded-lg border border-[#1B2831] bg-[#0C1318] overflow-hidden"
                     >
@@ -4900,11 +4905,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           <Layers className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                           {structureContract?.sourceType === 'custom_reference' ? (
                             <span className="text-[#7dd3fc] font-medium truncate">
-                              Custom Contract: {structureContract.structureName} ({structureContract.beatPlan.length} beats)
+                              {t('studio:briefInterview.customContract')}{' '}{structureContract.structureName} ({structureContract.beatPlan.length}{' '}{t('studio:briefInterview.beats')}
                             </span>
                           ) : (
                             <span className="text-[#B8C7CF]">
-                              Have a winning script or outline to model?
+                              {t('studio:briefInterview.haveAWinningScriptOrOutline')}
                             </span>
                           )}
                         </div>
@@ -4927,7 +4932,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               }}
                               className="text-[11px] font-medium text-[#9EB1BC] hover:text-[#F1F5F6] cursor-pointer"
                             >
-                              Clear
+                              {t('studio:briefInterview.clear')}
                             </button>
                           )}
                           <button
@@ -4954,7 +4959,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             htmlFor="brief-custom-structure-input"
                             className="block text-[11px] text-[#9EB1BC]"
                           >
-                            Paste any sample script, transcript, or beat outline — AI will extract its exact opening rule, required slots, and pacing arc.
+                            {t('studio:briefInterview.pasteAnySampleScriptTranscriptOr')}
                           </label>
                           <textarea
                             id="brief-custom-structure-input"
@@ -4966,7 +4971,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               setCompileStructureError(null);
                               setCustomStructureInput(e.target.value);
                             }}
-                            placeholder="e.g., 1. Pattern-interrupt claim (0-3s) -> 2. Failed attempt & cost (3-15s) -> 3. Exact mechanism swap -> 4. Measured outcome"
+                            placeholder={t('studio:briefInterview.eG1PatternInterruptClaim')}
                             className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60 resize-y leading-snug"
                           />
                           {compileStructureError && (
@@ -4998,12 +5003,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               {isCompilingStructure ? (
                                 <>
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                                  <span>Compiling Structure...</span>
+                                  <span>{t('studio:briefInterview.compilingStructure')}</span>
                                 </>
                               ) : (
                                 <>
                                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Compile Structure →</span>
+                                  <span>{t('studio:briefInterview.compileStructure')}</span>
                                 </>
                               )}
                             </button>
@@ -5038,10 +5043,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         <div className="flex items-center justify-between gap-2">
                           <div className="inline-flex items-center gap-1.5">
                             <span className="text-sm font-semibold text-[#F1F5F6]">
-                              Idea Sparks
+                              {t('studio:briefInterview.ideaSparks')}
                             </span>
                             <span className="text-[11px] font-medium text-[#fb7185]">
-                              · Required
+                              {t('studio:briefInterview.required')}
                             </span>
                           </div>
 
@@ -5091,7 +5096,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]"
                                 aria-hidden="true"
                               />
-                              <span>Tailoring Idea Sparks to your Creator DNA...</span>
+                              <span>{t('studio:briefInterview.tailoringIdeaSparksToYourCreator')}</span>
                             </div>
                             {[1, 2].map((row) => (
                               <div
@@ -5143,7 +5148,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 >
                                   {progressive.isExpanded
                                     ? 'Show fewer ideas'
-                                    : `+ Show ${progressive.hiddenCount} more ${progressive.hiddenCount === 1 ? 'idea' : 'ideas'}`}
+                                    : t('studio:plurals.showMoreIdeas', { count: progressive.hiddenCount })}
                                 </button>
                               )}
                             </div>
@@ -5156,9 +5161,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               htmlFor="brief-input-subject"
                               className="block text-xs font-medium text-[#C6D4DB]"
                             >
-                              Your Video Idea{' '}
+                              {t('studio:briefInterview.yourVideoIdea')}{' '}
                               <span className="text-[#7D939E] font-normal">
-                                — pick a spark above or write your own
+                                {t('studio:briefInterview.pickASparkAboveOrWrite')}
                               </span>
                             </label>
                             <VoiceDictationButton
@@ -5197,7 +5202,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                   {/* Quick Setup Strip */}
                   <section
-                    aria-label="Quick setup options"
+                    aria-label={t('studio:briefInterview.quickSetupOptions')}
                     className="pt-4 border-t border-[#1A2630] space-y-4"
                   >
                     {/* Target Length */}
@@ -5205,11 +5210,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       <div className="flex items-center justify-between gap-2">
                         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
                           <Clock className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                          <span>Target Length</span>
-                          <span className="text-[11px] font-medium text-[#fb7185]">· Required</span>
+                          <span>{t('studio:briefInterview.targetLength')}</span>
+                          <span className="text-[11px] font-medium text-[#fb7185]">{t('studio:briefInterview.required')}</span>
                         </div>
                         <span className="font-mono tabular-nums text-[11px] text-[#8CA0AB]">
-                          ~{Math.round(targetDurationSec * 2.4)} words
+                          ~{Math.round(targetDurationSec * 2.4)}{' '}{t('studio:briefInterview.words')}
                         </span>
                       </div>
 
@@ -5248,8 +5253,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
-                          <span>Delivery Format</span>
-                          <span className="text-[11px] font-medium text-[#fb7185]">· Required</span>
+                          <span>{t('studio:briefInterview.deliveryFormat')}</span>
+                          <span className="text-[11px] font-medium text-[#fb7185]">{t('studio:briefInterview.required')}</span>
                         </span>
                         <button
                           type="button"
@@ -5309,7 +5314,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           onChange={(e) =>
                             handleTextAnswerChange('shoot_style', e.target.value)
                           }
-                          placeholder="Type a custom delivery format..."
+                          placeholder={t('studio:briefInterview.typeACustomDeliveryFormat')}
                           className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60"
                         />
                       )}
@@ -5322,8 +5327,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
-                          <span>Video Goal</span>
-                          <span className="text-[11px] font-medium text-[#fb7185]">· Required</span>
+                          <span>{t('studio:briefInterview.videoGoal')}</span>
+                          <span className="text-[11px] font-medium text-[#fb7185]">{t('studio:briefInterview.required')}</span>
                         </span>
                         <button
                           type="button"
@@ -5383,7 +5388,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           onChange={(e) =>
                             handleTextAnswerChange('video_goal', e.target.value)
                           }
-                          placeholder="Type a custom video goal..."
+                          placeholder={t('studio:briefInterview.typeACustomVideoGoal')}
                           className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60"
                         />
                       )}
@@ -5397,7 +5402,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
                           <Layers className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                          <span>Difficulty Level</span>
+                          <span>{t('studio:briefInterview.difficultyLevel')}</span>
                         </span>
                         <span className="text-[11px] text-[#8CA0AB]">
                           {getDifficultyLevelOption(difficultyLevel).tagline}
@@ -5406,7 +5411,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                       <div
                         role="group"
-                        aria-label="Difficulty level"
+                        aria-label={t('studio:briefInterview.difficultyLevel2')}
                         className="grid grid-cols-1 sm:grid-cols-3 gap-2"
                       >
                         {DIFFICULTY_LEVEL_OPTIONS.map((opt) => {
@@ -5472,7 +5477,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           <span className="font-semibold text-[#38bdf8]">
                             {structureContract.structureName}
                           </span>{' '}
-                          — optional story ingredients (AI auto-fills any blank slots).
+                          {t('studio:briefInterview.optionalStoryIngredientsAiAutoFills')}
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {subjectTextForSparks && (
@@ -5481,7 +5486,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0E1E24] border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] max-w-full truncate"
                             >
                               <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                              <span className="truncate">Locked to your Tab 1 idea</span>
+                              <span className="truncate">{t('studio:briefInterview.lockedToYourTab1Idea')}</span>
                             </span>
                           )}
                           {subjectTextForSparks && (
@@ -5513,7 +5518,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 }`}
                                 aria-hidden="true"
                               />
-                              <span>Refresh Slots</span>
+                              <span>{t('studio:briefInterview.refreshSlots')}</span>
                             </button>
                           )}
                         </div>
@@ -5525,14 +5530,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           className="rounded-lg border border-[#38bdf8]/35 bg-[#19130B] px-3 py-2 text-xs text-[#7dd3fc] flex items-center justify-between gap-2"
                         >
                           <span>
-                            Add your Video Idea in Step 1 to generate tailored suggestions for each slot.
+                            {t('studio:briefInterview.addYourVideoIdeaInStep')}
                           </span>
                           <button
                             type="button"
                             onClick={() => setActiveTab('idea')}
                             className="text-[11px] font-semibold text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer shrink-0"
                           >
-                            Go to Step 1
+                            {t('studio:briefInterview.goToStep1')}
                           </button>
                         </div>
                       )}
@@ -5565,7 +5570,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#38bdf8]/50 bg-[#2A1E0E] hover:bg-[#3A2912] text-[11px] font-semibold text-[#7dd3fc] cursor-pointer shrink-0"
                             >
                               <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                              <span>Retry</span>
+                              <span>{t('studio:briefInterview.retry')}</span>
                             </button>
                           )}
                         </div>
@@ -5605,7 +5610,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                     {powersLabel}
                                   </span>
                                   <span className="text-[11px] font-medium text-[#7D939E]">
-                                    · Optional
+                                    {t('studio:briefInterview.optional3')}
                                   </span>
                                 </div>
 
@@ -5629,7 +5634,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#10272E] border border-[#2BB3C0]/45 text-[10px] font-semibold text-[#7DE3ED]"
                                     >
                                       <Bookmark className="w-2.5 h-2.5" aria-hidden="true" />
-                                      Hook Bank
+                                      {t('studio:briefInterview.hookBank')}
                                     </span>
                                   )}
 
@@ -5644,7 +5649,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                         className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0B1217] hover:border-[#38bdf8]/60 text-[11px] text-[#B8C7CF] hover:text-[#7dd3fc] transition-colors cursor-pointer disabled:opacity-50"
                                       >
                                         <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                                        <span>Reset Hook</span>
+                                        <span>{t('studio:briefInterview.resetHook')}</span>
                                       </button>
                                     )}
 
@@ -5657,7 +5662,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-md border border-[#2BB3C0]/55 bg-[#0E2329] hover:bg-[#13313A] text-[11px] font-semibold text-[#8CE9F2] transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                       <Bookmark className="w-3 h-3" aria-hidden="true" />
-                                      <span>Open Hook Bank</span>
+                                      <span>{t('studio:briefInterview.openHookBank')}</span>
                                     </button>
                                   )}
                                 </div>
@@ -5679,7 +5684,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       aria-hidden="true"
                                     />
                                     <span>
-                                      Reference hook rule: {structureContract.beat1HookRule}
+                                      {t('studio:briefInterview.referenceHookRule')}{' '}{structureContract.beat1HookRule}
                                     </span>
                                   </div>
                                 )}
@@ -5755,8 +5760,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           data-testid="brief-hook-proof-subheader"
                           className="text-xs text-[#C6D4DB]"
                         >
-                          <span className="font-semibold text-[#7DE3ED]">Optional</span> — pick or
-                          write your opening hook and story angle, or jump straight to 3 ideas.
+                          <span className="font-semibold text-[#7DE3ED]">{t('studio:briefInterview.optional2')}</span>{' '}{t('studio:briefInterview.pickOrWriteYourOpeningHook')}
                         </p>
                         {subjectTextForSparks && (
                           <span
@@ -5764,7 +5768,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0E1E24] border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] max-w-full truncate"
                           >
                             <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">Locked to your Tab 1 idea</span>
+                            <span className="truncate">{t('studio:briefInterview.lockedToYourTab1Idea')}</span>
                           </span>
                         )}
                       </div>
@@ -5775,15 +5779,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           className="rounded-lg border border-[#38bdf8]/35 bg-[#19130B] px-3 py-2 text-xs text-[#7dd3fc] flex items-center justify-between gap-2"
                         >
                           <span>
-                            Add your Video Idea in Step 1 to generate idea-matched hooks &amp;
-                            angles.
+                            {t('studio:briefInterview.addYourVideoIdeaInStep2')}
                           </span>
                           <button
                             type="button"
                             onClick={() => setActiveTab('idea')}
                             className="text-[11px] font-semibold text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer shrink-0"
                           >
-                            Go to Step 1
+                            {t('studio:briefInterview.goToStep1')}
                           </button>
                         </div>
                       )}
@@ -5814,7 +5817,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#38bdf8]/50 bg-[#2A1E0E] hover:bg-[#3A2912] text-[11px] font-semibold text-[#7dd3fc] cursor-pointer shrink-0"
                             >
                               <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                              <span>Retry</span>
+                              <span>{t('studio:briefInterview.retry')}</span>
                             </button>
                           )}
                         </div>
@@ -5849,9 +5852,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 htmlFor="brief-input-hook_angle"
                                 className="text-sm font-semibold text-[#F1F5F6] inline-flex items-center gap-1.5"
                               >
-                                <span>Opening Hook</span>
+                                <span>{t('studio:briefInterview.openingHook')}</span>
                                 <span className="text-[11px] font-medium text-[#7D939E]">
-                                  · Optional
+                                  {t('studio:briefInterview.optional3')}
                                 </span>
                               </label>
 
@@ -5875,7 +5878,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#10272E] border border-[#2BB3C0]/45 text-[10px] font-semibold text-[#7DE3ED]"
                                   >
                                     <Bookmark className="w-2.5 h-2.5" aria-hidden="true" />
-                                    Hook Bank
+                                    {t('studio:briefInterview.hookBank')}
                                   </span>
                                 )}
 
@@ -5889,7 +5892,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0B1217] hover:border-[#38bdf8]/60 text-[11px] text-[#B8C7CF] hover:text-[#7dd3fc] transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                                      <span>Reset Hook</span>
+                                      <span>{t('studio:briefInterview.resetHook')}</span>
                                     </button>
                                   )}
 
@@ -5920,7 +5923,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       }`}
                                       aria-hidden="true"
                                     />
-                                    <span>Refresh</span>
+                                    <span>{t('studio:briefInterview.refresh')}</span>
                                   </button>
                                 )}
 
@@ -5932,13 +5935,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#2BB3C0]/55 bg-[#0E2329] hover:bg-[#13313A] text-[11px] font-semibold text-[#8CE9F2] transition-colors cursor-pointer disabled:opacity-50"
                                 >
                                   <Bookmark className="w-3 h-3" aria-hidden="true" />
-                                  <span>Open Hook Bank</span>
+                                  <span>{t('studio:briefInterview.openHookBank')}</span>
                                 </button>
                               </div>
                             </div>
 
                             <p className="text-xs text-[#9EB1BC] leading-relaxed">
-                              How should the first 3 seconds stop the scroll on this exact idea?
+                              {t('studio:briefInterview.howShouldTheFirst3Seconds')}
                             </p>
 
                             {mode === 'adapt_reference' &&
@@ -5952,7 +5955,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                     aria-hidden="true"
                                   />
                                   <span>
-                                    Reference hook structure
+                                    {t('studio:briefInterview.referenceHookStructure')}
                                     {referenceBlueprint?.hook?.mechanicType
                                       ? ` (${referenceBlueprint.hook.mechanicType})`
                                       : ''}
@@ -6017,7 +6020,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               value={currentHook}
                               onKeyDown={preventEnterSubmit}
                               onChange={(e) => handleTextAnswerChange('hook_angle', e.target.value)}
-                              placeholder="Pick a hook above or write yours..."
+                              placeholder={t('studio:briefInterview.pickAHookAboveOrWrite')}
                               className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60 ${getCopilotFieldHighlightClass('hook_angle')}`}
                             />
                           </section>
@@ -6045,7 +6048,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               >
                                 <span>{activeAngleMeta.label}</span>
                                 <span className="text-[11px] font-medium text-[#7D939E]">
-                                  · Optional
+                                  {t('studio:briefInterview.optional3')}
                                 </span>
                               </label>
 
@@ -6075,7 +6078,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   }`}
                                 >
                                   <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
-                                  <span>Swap Question</span>
+                                  <span>{t('studio:briefInterview.swapQuestion')}</span>
                                 </button>
 
                                 {subjectTextForSparks && (
@@ -6105,7 +6108,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       }`}
                                       aria-hidden="true"
                                     />
-                                    <span>Refresh</span>
+                                    <span>{t('studio:briefInterview.refresh')}</span>
                                   </button>
                                 )}
                               </div>
@@ -6137,7 +6140,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                           <span>{opt.label}</span>
                                           {hasDraft && !isCurrent && (
                                             <span className="text-[10px] font-normal text-[#7DE3ED]">
-                                              · draft saved
+                                              {t('studio:briefInterview.draftSaved')}
                                             </span>
                                           )}
                                         </div>
@@ -6304,17 +6307,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {/* Pre-Flight Beat Map Preview (shown whenever active StructureContract governs the brief) */}
                   {hasActiveStructureContract && structureContract && (
                     <section
-                      aria-label="Pre-Flight Beat Map Preview"
+                      aria-label={t('studio:briefInterview.preFlightBeatMapPreview')}
                       data-testid="brief-preflight-beat-map"
                       className="rounded-lg border border-[#38bdf8]/30 bg-[#12100B] p-3.5 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-[#7dd3fc]">
                           <Layers className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                          <span>Pre-Flight Beat Map</span>
+                          <span>{t('studio:briefInterview.preFlightBeatMap')}</span>
                         </div>
                         <span className="font-mono text-[10px] text-[#9EB1BC]">
-                          {structureContract.beatPlan.length} beats · {targetDurationSec}s (~
+                          {structureContract.beatPlan.length}{' '}{t('studio:briefInterview.beats4')}{' '}{targetDurationSec}s (~
                           {Math.round(targetDurationSec * 2.4)}w)
                         </span>
                       </div>
@@ -6348,10 +6351,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               </p>
                               <div className="text-[11px] text-[#7DE3ED] leading-snug truncate">
                                 {mappedAnswer ? (
-                                  <span>Your input: {mappedAnswer}</span>
+                                  <span>{t('studio:briefInterview.yourInput')}{' '}{mappedAnswer}</span>
                                 ) : (
                                   <span className="text-[#6E828D]">
-                                    AI drafts cleanly from your Idea &amp; Contract
+                                    {t('studio:briefInterview.aiDraftsCleanlyFromYourIdea')}
                                   </span>
                                 )}
                               </div>
@@ -6365,16 +6368,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {/* Legacy Blueprint Beat-Specific Questions (strictly hidden whenever StructureContract is active!) */}
                   {shouldShowLegacyReferenceBeatContext(structureContract, dynamicQuestions) && (
                     <section
-                      aria-label="Reference beat context"
+                      aria-label={t('studio:briefInterview.referenceBeatContext')}
                       data-testid="brief-dynamic-questions-section"
                       className="space-y-3 pb-4 border-b border-[#1A2630]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#7dd3fc]">
-                          Reference Beat Context
+                          {t('studio:briefInterview.referenceBeatContext2')}
                         </span>
                         <span className="text-[11px] text-[#8CA0AB]">
-                          Optional — AI auto-fills if skipped
+                          {t('studio:briefInterview.optionalAiAutoFillsIfSkipped')}
                         </span>
                       </div>
 
@@ -6399,7 +6402,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8]">
-                                    Beat {dq.targetBeatIndex}: {dq.targetBeatLabel}
+                                    {t('studio:briefInterview.beat')}{' '}{dq.targetBeatIndex}: {dq.targetBeatLabel}
                                   </span>
                                   <label
                                     htmlFor={dynInputId}
@@ -6423,7 +6426,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                     className="inline-flex items-center gap-1 text-[11px] text-[#9AB0BC] hover:text-[#7dd3fc] transition-colors cursor-pointer shrink-0"
                                   >
                                     <Info className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />
-                                    <span>Why this matters</span>
+                                    <span>{t('studio:briefInterview.whyThisMatters')}</span>
                                     {whyExpanded ? (
                                       <ChevronUp className="w-3 h-3" aria-hidden="true" />
                                     ) : (
@@ -6493,7 +6496,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                     >
                                       {progressive.isExpanded
                                         ? 'Show fewer ideas'
-                                        : `+ Show ${progressive.hiddenCount} more ${progressive.hiddenCount === 1 ? 'idea' : 'ideas'}`}
+                                        : t('studio:plurals.showMoreIdeas', { count: progressive.hiddenCount })}
                                     </button>
                                   )}
                                 </div>
@@ -6522,16 +6525,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                   {/* Always-Active Optional Polish & Footage Controls (Never an empty dead screen) */}
                   <section
-                    aria-label="Polish and footage controls"
+                    aria-label={t('studio:briefInterview.polishAndFootageControls')}
                     data-testid="brief-polish-footage-section"
                     className="space-y-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#F1F5F6]">
-                        Polish &amp; Footage Controls
+                        {t('studio:briefInterview.polishFootageControls')}
                       </span>
                       <span className="text-[11px] text-[#8CA0AB]">
-                        All optional — tap what matters, skip the rest
+                        {t('studio:briefInterview.allOptionalTapWhatMattersSkip')}
                       </span>
                     </div>
 
@@ -6542,9 +6545,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#E2EBEE]">
-                          Ending / CTA Style
+                          {t('studio:briefInterview.endingCtaStyle')}
                         </span>
-                        <span className="text-[11px] text-[#7D939E]">Optional</span>
+                        <span className="text-[11px] text-[#7D939E]">{t('studio:briefInterview.optional2')}</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {ENDING_STYLE_OPTIONS.map((opt) => {
@@ -6577,7 +6580,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               <span>{opt.label}</span>
                               {isSuggested && (
                                 <span className="text-[10px] font-medium text-[#7DE3ED]">
-                                  · Suggested
+                                  {t('studio:briefInterview.suggested')}
                                 </span>
                               )}
                             </button>
@@ -6593,9 +6596,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#E2EBEE]">
-                          Delivery Tone
+                          {t('studio:briefInterview.deliveryTone')}
                         </span>
-                        <span className="text-[11px] text-[#7D939E]">Optional</span>
+                        <span className="text-[11px] text-[#7D939E]">{t('studio:briefInterview.optional2')}</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {DELIVERY_TONE_OPTIONS.map((opt) => {
@@ -6636,9 +6639,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#E2EBEE]">
-                          Footage Reality
+                          {t('studio:briefInterview.footageReality')}
                         </span>
-                        <span className="text-[11px] text-[#7D939E]">Optional</span>
+                        <span className="text-[11px] text-[#7D939E]">{t('studio:briefInterview.optional2')}</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {FOOTAGE_REALITY_OPTIONS.map((opt) => {
@@ -6684,8 +6687,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           htmlFor="brief-input-must-include"
                           className="block text-xs font-semibold text-[#E2EBEE]"
                         >
-                          Must-Include Line or Detail{' '}
-                          <span className="text-[#7D939E] font-normal">(Optional)</span>
+                          {t('studio:briefInterview.mustIncludeLineOrDetail')}{' '}
+                          <span className="text-[#7D939E] font-normal">{t('studio:briefInterview.optional4')}</span>
                         </label>
                         <VoiceDictationButton
                           compact
@@ -6704,7 +6707,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         value={mustIncludeLine}
                         onKeyDown={preventEnterSubmit}
                         onChange={(e) => setMustIncludeLine(e.target.value)}
-                        placeholder="Must-include line or detail (optional)"
+                        placeholder={t('studio:briefInterview.mustIncludeLineOrDetailOptional')}
                         className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60 ${getCopilotFieldHighlightClass('mustIncludeLine')}`}
                       />
                     </div>
@@ -6769,7 +6772,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           onClick={handleRequestClose}
           className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          Cancel
+          {t('studio:briefInterview.cancel')}
         </button>
 
         <div className="flex-1 sm:flex-none flex flex-col items-stretch sm:items-end gap-0.5 min-w-0">
@@ -6834,7 +6837,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               data-testid="express-breakdown-credited-hint"
               className="text-[10.5px] font-medium text-[#22c55e] text-center sm:text-right leading-tight"
             >
-              2 cr breakdown credited
+              {t('studio:briefInterview.n2CrBreakdownCredited')}
             </span>
           )}
         </div>
@@ -6855,7 +6858,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Edit Brief</span>
+          <span>{t('studio:briefInterview.editBrief')}</span>
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -6870,8 +6873,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               className={`w-3.5 h-3.5 ${isGeneratingConcepts ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">3 New Ideas</span>
-            <span className="sm:hidden">Refresh</span>
+            <span className="hidden sm:inline">{t('studio:briefInterview.n3NewIdeas')}</span>
+            <span className="sm:hidden">{t('studio:briefInterview.refresh')}</span>
             {!isGeneratingConcepts && (
               <span className="rounded px-1 py-0.5 font-mono text-[10px] bg-white/[0.08] text-[#8a8f98] tabular-nums">
                 1 cr
@@ -6893,11 +6896,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             {isGenerating ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                <span>Writing Script...</span>
+                <span>{t('studio:briefInterview.writingScript')}</span>
               </>
             ) : (
               <>
-                <span>Develop Full Script</span>
+                <span>{t('studio:briefInterview.developFullScript')}</span>
                 <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#d0d6e0] tabular-nums">
                   5 cr
                 </span>
@@ -6916,7 +6919,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             onClick={handleRequestClose}
             className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer whitespace-nowrap"
           >
-            Cancel
+            {t('studio:briefInterview.cancel')}
           </button>
         ) : (
           <button
@@ -6926,7 +6929,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Back</span>
+            <span>{t('studio:briefInterview.back')}</span>
           </button>
         )}
 
@@ -6939,7 +6942,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               onClick={handleTabStepNext}
               className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
-              <span>Next</span>
+              <span>{t('studio:briefInterview.next')}</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
@@ -6956,11 +6959,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             {isGeneratingConcepts ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                <span>Pitching Ideas...</span>
+                <span>{t('studio:briefInterview.pitchingIdeas')}</span>
               </>
             ) : (
               <>
-                <span>Generate 3 Script Ideas</span>
+                <span>{t('studio:briefInterview.generate3ScriptIdeas')}</span>
                 <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#d0d6e0] tabular-nums">
                   1 cr
                 </span>
@@ -6988,7 +6991,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               {/* Mobile segmented top tabs: Brief | Ask AI (>= 44px touch targets) */}
               <div
                 role="tablist"
-                aria-label="Brief and Ask AI tabs"
+                aria-label={t('studio:briefInterview.briefAndAskAiTabs')}
                 data-testid="mobile-brief-copilot-tabs"
                 className="grid grid-cols-2 p-1 mt-2.5 rounded-xl border border-white/[0.09] bg-[#08090a] gap-1"
               >
@@ -7004,7 +7007,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
                 >
-                  <span>Brief</span>
+                  <span>{t('studio:briefInterview.brief')}</span>
                 </button>
                 <button
                   type="button"
@@ -7019,7 +7022,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
-                  <span>Ask AI</span>
+                  <span>{t('studio:briefInterview.askAi')}</span>
                   <span className="rounded px-1 py-0.5 font-mono text-[9.5px] bg-[#22c55e]/15 text-[#22c55e] tabular-nums">
                     0 cr
                   </span>
@@ -7041,7 +7044,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     className="inline-flex items-center gap-1 min-h-[44px] -my-1.5 px-2.5 text-xs font-semibold text-[#f7f8f8] hover:text-white cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Undo</span>
+                    <span>{t('studio:briefInterview.undo')}</span>
                   </button>
                 </div>
               )}
@@ -7120,7 +7123,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {errorOrHintBannerNode}
                 </div>
               )}
-              <footer className="px-4 sm:px-5 py-3 border-t border-white/[0.09] bg-[#08090a]/95 flex items-center justify-between gap-2 shrink-0">
+              <footer className="px-4 sm:px-5 py-3 border-t border-white/[0.09] bg-[#08090a]/95 flex flex-wrap items-center justify-between gap-2 shrink-0 min-w-0">
                 {modalFooterInnerNode}
               </footer>
             </motion.div>

@@ -5036,6 +5036,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         structureContract,
         refreshSparksOnly,
         creatorDna,
+        uiLanguage: getRequestUiLanguage(req),
       });
 
       return res.json(result);
@@ -5104,6 +5105,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         angleKey,
         excludeSuggestions,
         creatorDna,
+        uiLanguage: getRequestUiLanguage(req),
       });
 
       console.info(
@@ -5189,6 +5191,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         creatorDna,
         hooks: rawHooks,
         maxResults: typeof body.maxResults === 'number' ? body.maxResults : undefined,
+        uiLanguage: getRequestUiLanguage(req),
       });
 
       return res.json(result);
@@ -5369,6 +5372,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         mustIncludeLine,
         avoidConceptTitles,
         creatorDna,
+        uiLanguage: getRequestUiLanguage(req),
       });
 
       return res.json({
@@ -5474,6 +5478,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         customStructureText:
           typeof body.customStructureText === 'string' ? body.customStructureText : undefined,
         creatorDna,
+        uiLanguage: getRequestUiLanguage(req),
       });
 
       return res.json(result);
@@ -5539,6 +5544,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
             ? (body.excludeBySlot as Record<string, string[]>)
             : undefined,
         creatorDna,
+        uiLanguage: getRequestUiLanguage(req),
       });
 
       return res.json(result);
@@ -5585,6 +5591,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         profileId: resolvedProfileId,
         blueprintId,
         creatorDna,
+        uiLanguage: getRequestUiLanguage(req),
       });
       return res.json(result);
     } catch (err) {
@@ -5611,6 +5618,11 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         scriptTitle: typeof body.scriptTitle === 'string' ? body.scriptTitle : 'Untitled Script',
         beats: Array.isArray(body.beats) ? body.beats : [],
         existingSilences: Array.isArray(body.existingSilences) ? body.existingSilences : [],
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof body.contentOutputLanguage === 'string' && body.contentOutputLanguage.trim()
+            ? body.contentOutputLanguage.trim()
+            : undefined,
       });
       return res.json(result);
     } catch (err) {
@@ -5641,6 +5653,11 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         scriptTitle: typeof body.scriptTitle === 'string' ? body.scriptTitle : 'Untitled Script',
         beats: Array.isArray(body.beats) ? body.beats : [],
         clips: Array.isArray(body.clips) ? body.clips : [],
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof body.contentOutputLanguage === 'string' && body.contentOutputLanguage.trim()
+            ? body.contentOutputLanguage.trim()
+            : undefined,
       });
       return res.json(result);
     } catch (err) {
@@ -5749,7 +5766,13 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         ? `CAMERA GEAR CONSTRAINT (STRICT): ONLY reference the creator's saved Camera Gear: "${effectiveFromChatGear}". NEVER invent unowned cameras (such as Sony A7 IV, Canon R5, RED, or FX3) unless explicitly written in the source draft.`
         : 'CAMERA GEAR CONSTRAINT: Keep camera framing & lighting practical and solo-shootable without inventing specific unowned camera models.';
 
+      const fromChatLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage: fromChatBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `You are YouTuMax's Senior Script Producer. A creator just sent content from chat and wants you to INTELLIGENTLY ANALYZE what was written and convert it into a clean, shoot-ready Production Studio Blueprint for ${activeCreator.summary}.
+${fromChatLangDirective}
 
 ${fromChatBrainBlock}
 
@@ -5986,7 +6009,13 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
               : `PRODUCTION FORMAT: "${existingFormat}".`;
 
       const activeCreator = getActiveCreatorLabel();
+      const reviseLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage: reviseBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `You are revising and redoing an existing short-form production blueprint for ${activeCreator.summary} based on the creator's exact adjustment requests.
+${reviseLangDirective}
 
 ${reviseBrainBlock}
 
@@ -6082,7 +6111,13 @@ STRICT OUTPUT REQUIREMENTS:
       const hooksBrainBlock = compileBrainPromptBlock(hooksBrainCtx);
 
       const activeCreator = getActiveCreatorLabel();
+      const textHooksLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage: hooksBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `You are a viral short-form video hook specialist for ${activeCreator.summary}.
+${textHooksLangDirective}
 
 ${hooksBrainBlock}
 
@@ -6178,7 +6213,13 @@ RULES:
       });
       const beatBrainBlock = compileBrainPromptBlock(beatBrainCtx);
 
+      const beatLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage: beatBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `Rewrite ONLY the target beat of this short-form production blueprint (FORMAT: ${effectiveFormat}) while maintaining seamless flow with the rest of the timeline and matching the creator's craft (${styleDNA?.voiceTone || beatBrainCtx.dna.toneOfVoice || 'contrarian, direct, zero-fluff'}).
+${beatLangDirective}
 
 ${beatBrainBlock}
 
@@ -6333,7 +6374,16 @@ CREATOR REWRITE INSTRUCTION:
         )
         .join('\n\n');
 
+      const gravityLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string' && req.body.contentOutputLanguage.trim()
+            ? req.body.contentOutputLanguage.trim()
+            : undefined,
+        scope: 'chat_and_coaching',
+      });
       const prompt = `You are a senior YouTube and short-form talking-head video editor directing a DaVinci Resolve + Gravity A-roll assembly pass.
+${gravityLangDirective}
 Analyze the ordered script beats below and return a precise beat-by-beat Cut & Punch-In Plan.
 
 VIDEO TITLE: "${cleanTitle}"
@@ -6493,7 +6543,15 @@ ${beatContextLines}`;
           .json({ error: 'Add spoken script lines before running Add Rhythm & Liveness.' });
       }
 
-      const systemInstruction = buildRhythmPassSystemInstruction();
+      const rhythmLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string' && req.body.contentOutputLanguage.trim()
+            ? req.body.contentOutputLanguage.trim()
+            : undefined,
+        scope: 'script_and_content',
+      });
+      const systemInstruction = `${buildRhythmPassSystemInstruction()}\n\n${rhythmLangDirective}`;
       const userPrompt = buildRhythmPassUserPrompt({
         title: typeof title === 'string' ? title.trim().slice(0, 200) : 'Untitled Script',
         targetDurationSeconds:
@@ -6664,11 +6722,17 @@ ${beatContextLines}`;
           : '';
 
       const activeCreator = getActiveCreatorLabel();
+      const perfUiLang = getRequestUiLanguage(req);
+      const perfLangDirective = buildAiLanguageDirective({
+        uiLanguage: perfUiLang,
+        scope: 'all_fields',
+      });
       const prompt = `You are a veteran short-form content strategist, retention analyst, and growth coach ${
         safeOutcome === 'untested'
           ? `conducting a PRE-PUBLISH HYPOTHESIS CHECK on an UNTESTED, UNPUBLISHED draft script for ${activeCreator.summary}`
           : `auditing a published script for ${activeCreator.summary}`
       }.
+${perfLangDirective}
 
 STRICT METRIC CITATION & ANTI-HALLUCINATION RULE (MANDATORY):
 - Supplied Metrics: ${suppliedMetrics.length > 0 ? suppliedMetrics.join(' | ') : 'NONE (Untested draft)'}
@@ -6719,6 +6783,7 @@ RETURN STRICT JSON WITH:
           outcome: safeOutcome,
           metricSummaryLine,
           notesBlock,
+          uiLanguage: perfUiLang,
         },
         promptVersion: 'v2',
         voiceDnaVersion,
@@ -7501,7 +7566,16 @@ Output exact, immediately usable settings:
       }
 
       const activeCreator = getActiveCreatorLabel();
+      const shotListLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string' && req.body.contentOutputLanguage.trim()
+            ? req.body.contentOutputLanguage.trim()
+            : undefined,
+        scope: 'script_and_content',
+      });
       const prompt = `You are a veteran Short-Form Production Director turning a Reel script into a frictionless batch-filming shot list for ${activeCreator.summary} filming solo (zero wasted resets).
+${shotListLangDirective}
 
 SCRIPT / CONCEPT:
 ${sourceText}
@@ -7574,7 +7648,16 @@ For each setupGroup include: setupName, cameraPlacement, lightingNote, and shots
           : '';
 
       const activeCreator = getActiveCreatorLabel();
+      const autopsyLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string' && req.body.contentOutputLanguage.trim()
+            ? req.body.contentOutputLanguage.trim()
+            : undefined,
+        scope: 'script_and_content',
+      });
       const prompt = `You are a ruthless, practical Instagram Reels & TikTok Retention Strategist auditing a creator's opening hook and script for ${activeCreator.summary}.
+${autopsyLangDirective}
 
 DRAFT / HOOK / SCRIPT TO AUDIT:
 ${hookOrScript.trim().slice(0, 3500)}
@@ -10273,7 +10356,16 @@ ${structureRules}
           visualDirection: String(s.visualDirection || ''),
         }));
 
+        const polishCarouselLangDirective = buildAiLanguageDirective({
+          uiLanguage: getRequestUiLanguage(req),
+          contentLanguage:
+            typeof req.body?.contentOutputLanguage === 'string' && req.body.contentOutputLanguage.trim()
+              ? req.body.contentOutputLanguage.trim()
+              : undefined,
+          scope: 'script_and_content',
+        });
         const polishCarouselPrompt = `You are the Executive Creative Director running a ruthless 2nd-pass "Director Polish" on a finished Instagram Carousel deck for ${activeCreator.summary}.
+${polishCarouselLangDirective}
 
 CREATOR CAMERA GEAR & SETUP: ${cleanGear}
 ${voiceDna ? `MEASURED SPOKEN PACE & VOICE DNA: ~${voiceDna.measuredWpm || 140} WPM · ${voiceDna.toneAndEnergy || ''}` : ''}
@@ -10381,7 +10473,16 @@ ${JSON.stringify(slidesInput, null, 2)}`;
                 ? `PRODUCTION FORMAT: "custom_plan". Sharpen visualCue (focus & execution) and notesOrDeliverable.`
                 : `PRODUCTION FORMAT: "talking_head". Sharpen Beat 1 hook, strip spoken flab, and tighten visualCue.`;
 
+      const polishScriptLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof req.body?.contentOutputLanguage === 'string' && req.body.contentOutputLanguage.trim()
+            ? req.body.contentOutputLanguage.trim()
+            : undefined,
+        scope: 'script_and_content',
+      });
       const polishScriptPrompt = `You are the Executive Creative Director running a ruthless 2nd-pass "Director Polish" on a finished short-form Production Blueprint for ${activeCreator.summary}.
+${polishScriptLangDirective}
 
 ${formatPolishRules}
 CREATOR CAMERA GEAR & SETUP (STRICT — ONLY reference this gear; NEVER invent unowned cameras): ${cleanGear}
@@ -12251,9 +12352,13 @@ Return valid 6-digit hex colors (#RRGGBB), compositionType (wide, close-up, low-
         .join('\n');
 
       const activeCreator = getActiveCreatorLabel();
+      const voiceTurnLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        scope: 'chat_and_coaching',
+      });
       const systemInstruction = `${buildDirectorRoleInstruction(
         typeof rolePreset === 'string' ? rolePreset : 'script-director'
-      )}\n${studioContextLines}\n\nYou are the hands-free Creative Director for ${activeCreator.summary} inside MR Studio. Keep spoken replies concise (2-4 sharp sentences), energetic, and natural.\nIMPORTANT — STUDIO COMMAND TOOLS:\n- Use create_idea_note whenever the creator asks to save a note, jot down an idea, or set a reminder.\n- Use update_active_script whenever the creator asks to change the title, goal, Beat 1 on-screen hook, spoken hook, or caption of their open script.\n- Use navigate_studio_tab whenever the creator asks to open or switch tabs.\n- Use send_to_brainstorm whenever the creator asks to send a pitched idea into Brainstorm.\n- Use toggle_ultra_eco_mode whenever the creator asks to toggle fast/low vs deep/high reasoning mode.`;
+      )}\n${voiceTurnLangDirective}\n${studioContextLines}\n\nYou are the hands-free Creative Director for ${activeCreator.summary} inside MR Studio. Keep spoken replies concise (2-4 sharp sentences), energetic, and natural.\nIMPORTANT — STUDIO COMMAND TOOLS:\n- Use create_idea_note whenever the creator asks to save a note, jot down an idea, or set a reminder.\n- Use update_active_script whenever the creator asks to change the title, goal, Beat 1 on-screen hook, spoken hook, or caption of their open script.\n- Use navigate_studio_tab whenever the creator asks to open or switch tabs.\n- Use send_to_brainstorm whenever the creator asks to send a pitched idea into Brainstorm.\n- Use toggle_ultra_eco_mode whenever the creator asks to toggle fast/low vs deep/high reasoning mode.`;
 
       const ai = getGenAIClient();
       let userTranscript = hasText ? String(text).trim().slice(0, 2000) : '';
@@ -12389,6 +12494,7 @@ Return valid 6-digit hex colors (#RRGGBB), compositionType (wide, close-up, low-
             { inlineData: { mimeType: safeMime, data: cleanData } },
             {
               text: `You are a cinematic DP (Director of Photography) inspecting a live solo-creator camera frame (${aspectRatio || '9:16 Instagram Reel'}).
+${buildAiLanguageDirective({ uiLanguage: getRequestUiLanguage(req), scope: 'all_fields' })}
 Active shot / beat: ${typeof beatContext === 'string' ? beatContext.slice(0, 400) : 'A-roll talking head / solo cinematic frame'}.
 Evaluate headroom, eye-line, key-light contrast, background clutter, and whether the subject clears Instagram Reels right-side buttons and bottom caption safe zone.
 Return JSON with:
@@ -14323,7 +14429,16 @@ ${transcriptBlock}`;
       });
       const hookBrainBlock = compileBrainPromptBlock(hookBrainContext);
 
+      const adaptHooksLangDirective = buildAiLanguageDirective({
+        uiLanguage: getRequestUiLanguage(req),
+        contentLanguage:
+          typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
+            ? contentOutputLanguage.trim()
+            : hookBrainContext.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const adaptPrompt = `${hookBrainBlock}
+${adaptHooksLangDirective}
 
 You are the YouTuMax Subject & Voice DNA Hook Adaptation Engine.
 Rewrite each structural hook template below for the target subject: "${cleanSubject}".

@@ -9,29 +9,46 @@ export interface TeleprompterMatchResult {
 export function normalizeTeleprompterWords(text: string): string[] {
   return String(text || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s']/g, ' ')
+    .replace(/[’‘]/g, "'")
+    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
     .split(/\s+/)
     .map((w) => w.trim())
     .filter((w) => w.length > 0);
 }
 
 /**
- * Detects hands-free voice director commands spoken during Filming Mode.
+ * Detects hands-free voice director commands spoken during Filming Mode (8 launch languages).
  */
 export function detectFilmingVoiceCommand(
   transcript: string
 ): TeleprompterMatchResult['voiceCommand'] {
   const lower = String(transcript || '').toLowerCase();
-  if (/\b(check my frame|check frame|check framing|director check)\b/.test(lower)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:check my frame|check frame|check framing|director check|проверь кадр|кадр проверь|bild prüfen|verifică cadrul|revisa el encuadre|vérifie mon cadre|controlla l'inquadratura|verifica o enquadramento)(?![\p{L}\p{N}])/u.test(
+      lower
+    )
+  ) {
     return 'check_frame';
   }
-  if (/\b(next beat|next line|skip beat)\b/.test(lower)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:next beat|next line|skip beat|следующий бит|следующая строка|дальше|nächster beat|nächste zeile|următorul beat|siguiente beat|beat suivant|beat successivo|próximo beat)(?![\p{L}\p{N}])/u.test(
+      lower
+    )
+  ) {
     return 'next_beat';
   }
-  if (/\b(previous beat|go back|last beat)\b/.test(lower)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:previous beat|go back|last beat|предыдущий бит|назад|vorheriger beat|zurück|beat anterior|beat précédent|beat precedente|voltar)(?![\p{L}\p{N}])/u.test(
+      lower
+    )
+  ) {
     return 'prev_beat';
   }
-  if (/\b(take two|restart beat|reset line|from the top)\b/.test(lower)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:take two|restart beat|reset line|from the top|дубль два|сначала|заново|nochmal|von vorn|de la capăt|otra toma|depuis le début|da capo|recomeçar)(?![\p{L}\p{N}])/u.test(
+      lower
+    )
+  ) {
     return 'restart_beat';
   }
   return null;

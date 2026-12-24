@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { ArrowRight, Clock, Film, Search, Sparkles, X } from 'lucide-react';
 import {
   BLUEPRINT_FORMAT_FILTERS,
@@ -50,6 +51,8 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
   activeCreatorNiche,
   compactHeader = false,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [goalFilter, setGoalFilter] = useState<'All' | BlueprintGoalCategory>('All');
   const [formatFilter, setFormatFilter] = useState<'All Formats' | BlueprintFormatCategory>(
     'All Formats'
@@ -73,7 +76,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
   return (
     <section
       data-testid="proven-blueprints-gallery"
-      aria-label="10 Proven Viral Script Blueprints Studio"
+      aria-label={t('studio:provenBlueprints.n10ProvenViralScriptBlueprintsStudio')}
       className="space-y-4 sm:space-y-5 min-w-0 max-w-full overflow-x-hidden"
     >
       {/* Hero Craft Header */}
@@ -82,24 +85,23 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
           <div className="space-y-1.5 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Interactive Script Craft Lab · 10 Proven Architectures</span>
+              <span>{t('studio:provenBlueprints.interactiveScriptCraftLab10Proven')}</span>
             </div>
             <h2
               className={`font-display font-bold text-[#F8FAFC] tracking-tight ${
                 compactHeader ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-[26px]'
               }`}
             >
-              10 Proven Viral Script Blueprints
+              {t('studio:provenBlueprints.n10ProvenViralScriptBlueprints')}
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8] max-w-2xl leading-relaxed">
-              Scrub beat-by-beat pacing ratios, camera cues, and retention psychology—preview any
-              architecture in your own Creator DNA before hydrating a shoot-ready Script Brief in one tap.
+              {t('studio:provenBlueprints.scrubBeatByBeatPacingRatios')}
             </p>
           </div>
 
           {activeCreatorNiche && (
             <div className="text-xs text-[#94A3B8] font-mono shrink-0">
-              <span className="text-[#64748B]">Active DNA · </span>
+              <span className="text-[#64748B]">{t('studio:provenBlueprints.activeDna')}{' '}</span>
               <span className="text-[#E2E8F0]">{activeCreatorNiche}</span>
             </div>
           )}
@@ -119,14 +121,14 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                 data-testid="blueprints-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search hooks, tension, formats..."
-                aria-label="Search proven script blueprints"
+                placeholder={t('studio:provenBlueprints.searchHooksTensionFormats')}
+                aria-label={t('studio:provenBlueprints.searchProvenScriptBlueprints')}
                 className="w-full min-h-[44px] md:min-h-[38px] pl-9 pr-9 py-2 rounded-lg bg-[#0B0E11] border border-white/[0.10] text-base md:text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#38bdf8]"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  aria-label="Clear blueprint search"
+                  aria-label={t('studio:provenBlueprints.clearBlueprintSearch')}
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-[#94A3B8] hover:text-white cursor-pointer"
                 >
@@ -139,7 +141,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
-              aria-label="Filter blueprints by goal"
+              aria-label={t('studio:provenBlueprints.filterBlueprintsByGoal')}
             >
               {BLUEPRINT_GOAL_FILTERS.map((goal) => {
                 const active = goalFilter === goal;
@@ -168,7 +170,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
-              aria-label="Filter blueprints by shooting format"
+              aria-label={t('studio:provenBlueprints.filterBlueprintsByShootingFormat')}
             >
               {BLUEPRINT_FORMAT_FILTERS.map((fmt) => {
                 const active = formatFilter === fmt;
@@ -192,7 +194,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
             </div>
 
             <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
-              Showing {visibleBlueprints.length} of {PROVEN_SCRIPT_BLUEPRINTS.length} architectures
+              {t('studio:provenBlueprints.showing')}{' '}{visibleBlueprints.length}{' '}{t('studio:provenBlueprints.of')}{' '}{PROVEN_SCRIPT_BLUEPRINTS.length}{' '}{t('studio:provenBlueprints.architectures')}
             </div>
           </div>
         </div>
@@ -205,10 +207,10 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
           className="rounded-xl bg-[#10141A] border border-white/[0.08] p-8 text-center space-y-3"
         >
           <p className="text-sm font-semibold text-[#F8FAFC]">
-            No script blueprints match that combination
+            {t('studio:provenBlueprints.noScriptBlueprintsMatchThatCombination')}
           </p>
           <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
-            Try clearing your search or switching back to All goals and formats.
+            {t('studio:provenBlueprints.tryClearingYourSearchOrSwitching')}
           </p>
           {hasActiveFilters && (
             <button
@@ -220,7 +222,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
               }}
               className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-4 py-2 rounded-lg text-xs font-semibold bg-[#38bdf8] text-[#0B0E11] hover:bg-[#38bdf8] cursor-pointer"
             >
-              Reset Filters
+              {t('studio:provenBlueprints.resetFilters')}
             </button>
           )}
         </div>
@@ -276,7 +278,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                   <div className="rounded-lg bg-[#0B0E11] border border-white/[0.06] p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-mono uppercase tracking-wider text-[#64748B]">
-                        Beat Pacing ({bp.beats.length} beats)
+                        {t('studio:provenBlueprints.beatPacing')}{bp.beats.length}{' '}{t('studio:provenBlueprints.beats')}
                       </span>
                       <span className={`font-medium truncate ${inspectedColor.text}`}>
                         B{inspectedBeat.index}: {inspectedBeat.label} · {inspectedBeat.timeRange}
@@ -340,7 +342,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                     onClick={() => onSelectBlueprint(bp)}
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 py-2 rounded-lg text-xs font-semibold bg-[#18202A] hover:bg-[#ffffff] text-[#7dd3fc] hover:text-[#0B0E11] border border-[#38bdf8]/35 hover:border-[#38bdf8] transition-colors cursor-pointer shrink-0"
                   >
-                    <span>Inspect &amp; Adapt</span>
+                    <span>{t('studio:provenBlueprints.inspectAdapt')}</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>

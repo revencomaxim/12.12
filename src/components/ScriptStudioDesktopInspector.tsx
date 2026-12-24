@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { motion } from 'motion/react';
 import { GenerationStepProgress } from './GenerationStepProgress';
 import {
@@ -166,6 +167,8 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
   onCloseDrawer,
   embeddedInSheet = false,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [paceExpanded, setPaceExpanded] = useState(false);
 
   const brief = script.creativeBrief;
@@ -175,7 +178,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
   return (
     <aside
       data-testid="desktop-script-inspector"
-      aria-label="Script Studio inspector"
+      aria-label={t('studio:desktopInspector.scriptStudioInspector')}
       className={
         embeddedInSheet
           ? 'flex flex-col bg-transparent min-w-0 max-w-full overflow-x-clip'
@@ -188,13 +191,13 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
       {onCloseDrawer && !embeddedInSheet && (
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#0B1217] shrink-0">
           <span className="text-xs font-mono uppercase tracking-[0.12em] text-[#A2B3BC]">
-            Script Inspector
+            {t('studio:desktopInspector.scriptInspector')}
           </span>
           <button
             type="button"
             data-testid="inspector-drawer-close-btn"
             onClick={onCloseDrawer}
-            aria-label="Close inspector"
+            aria-label={t('studio:desktopInspector.closeInspector')}
             className="p-1.5 rounded-lg text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-white/[0.06] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -205,7 +208,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
       {/* 5 Crisp Single-Row Segmented Tabs (>= 44px touch target on mobile, zero horizontal overflow) */}
       <div
         role="tablist"
-        aria-label="Inspector sections"
+        aria-label={t('studio:desktopInspector.inspectorSections')}
         className={
           embeddedInSheet
             ? 'sticky top-0 z-10 mx-0 px-1 py-1 mb-3 grid grid-cols-5 rounded-xl border border-white/[0.08] bg-[#11151B]/95 backdrop-blur-md gap-1 shrink-0'
@@ -255,7 +258,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
               <section className="space-y-3 pb-4 border-b border-white/[0.06]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-                    Creative Brief
+                    {t('studio:desktopInspector.creativeBrief')}
                   </div>
                   <button
                     type="button"
@@ -264,7 +267,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] hover:bg-[#153139] border border-[#2BB3C0]/40 rounded-md cursor-pointer transition-colors"
                   >
                     <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                    <span>Edit Brief &amp; Regenerate</span>
+                    <span>{t('studio:desktopInspector.editBriefRegenerate')}</span>
                   </button>
                 </div>
 
@@ -308,10 +311,10 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
             ) : (
               <section className="rounded-lg bg-[#0D1418] border border-white/[0.07] p-3.5 space-y-2">
                 <div className="text-xs font-semibold text-[#F1F5F6]">
-                  No Creative Brief Linked
+                  {t('studio:desktopInspector.noCreativeBriefLinked')}
                 </div>
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
-                  Launch a 5-question guided brief to rewrite this episode around your Creator DNA.
+                  {t('studio:desktopInspector.launchA5QuestionGuidedBrief')}
                 </p>
                 <button
                   type="button"
@@ -319,7 +322,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Open Guided Brief</span>
+                  <span>{t('studio:desktopInspector.openGuidedBrief')}</span>
                 </button>
               </section>
             )}
@@ -327,7 +330,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
             {/* Compact Script Settings */}
             <section className="space-y-3.5">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                Script Settings
+                {t('studio:desktopInspector.scriptSettings')}
               </div>
 
               <div>
@@ -335,14 +338,14 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   htmlFor="inspector-script-goal"
                   className="block text-xs font-medium text-[#A2B3BC] mb-1"
                 >
-                  Episode Goal
+                  {t('studio:desktopInspector.episodeGoal')}
                 </label>
                 <AutoResizeTextarea
                   id="inspector-script-goal"
                   rows={2}
                   value={script.goal}
                   onChange={(e) => onFieldChange('goal', e.target.value)}
-                  placeholder="What single outcome should this episode drive?"
+                  placeholder={t('studio:desktopInspector.whatSingleOutcomeShouldThisEpisode')}
                   className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#4B606B] bg-[#0D1418] border border-white/[0.08] rounded-lg leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
@@ -352,7 +355,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   htmlFor="inspector-target-length"
                   className="block text-xs font-medium text-[#A2B3BC] mb-1"
                 >
-                  Target Length
+                  {t('studio:desktopInspector.targetLength')}
                 </label>
                 <input
                   id="inspector-target-length"
@@ -382,7 +385,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
               <div className="grid grid-cols-1 gap-3">
                 <div>
                   <span className="block text-xs font-medium text-[#A2B3BC] mb-1">
-                    Production Format
+                    {t('studio:desktopInspector.productionFormat')}
                   </span>
                   <ObsidianSelect
                     ariaLabel="Production Format"
@@ -403,7 +406,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                 {availableStyleProfiles.length > 0 && (
                   <div>
                     <span className="block text-xs font-medium text-[#A2B3BC] mb-1">
-                      Script Style
+                      {t('studio:desktopInspector.scriptStyle')}
                     </span>
                     <ObsidianSelect
                       ariaLabel="Script Style"
@@ -520,21 +523,21 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
             {/* Framing, Lighting & B-Roll Checklist */}
             <section className="space-y-3">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                Framing, Lighting &amp; B-Roll
+                {t('studio:desktopInspector.framingLightingBRoll')}
               </div>
               <div>
                 <label
                   htmlFor="inspector-studio-framing"
                   className="block text-xs font-medium text-[#A2B3BC] mb-1"
                 >
-                  Framing &amp; Lighting
+                  {t('studio:desktopInspector.framingLighting')}
                 </label>
                 <AutoResizeTextarea
                   id="inspector-studio-framing"
                   rows={2}
                   value={script.studioSetup.framingAndLighting}
                   onChange={(e) => onStudioSetupChange('framingAndLighting', e.target.value)}
-                  placeholder="Camera placement, lens, and key light setup..."
+                  placeholder={t('studio:desktopInspector.cameraPlacementLensAndKeyLight')}
                   className="w-full px-3 py-2 text-xs text-[#E2EBEE] placeholder:text-[#4B606B] bg-[#0D1418] border border-white/[0.08] rounded-lg leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
@@ -543,14 +546,14 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   htmlFor="inspector-studio-broll"
                   className="block text-xs font-medium text-[#A2B3BC] mb-1"
                 >
-                  B-Roll Checklist
+                  {t('studio:desktopInspector.bRollChecklist')}
                 </label>
                 <AutoResizeTextarea
                   id="inspector-studio-broll"
                   rows={2}
                   value={script.studioSetup.bRollNeeded}
                   onChange={(e) => onStudioSetupChange('bRollNeeded', e.target.value)}
-                  placeholder="Cutaways or props to grab before filming..."
+                  placeholder={t('studio:desktopInspector.cutawaysOrPropsToGrabBefore')}
                   className="w-full px-3 py-2 text-xs text-[#E2EBEE] placeholder:text-[#4B606B] bg-[#0D1418] border border-white/[0.08] rounded-lg leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
@@ -561,7 +564,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
               <section data-testid="text-hooks-picker" className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                    On-Screen Hook Options
+                    {t('studio:desktopInspector.onScreenHookOptions')}
                   </div>
                   <button
                     type="button"
@@ -637,7 +640,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                             </span>
                             <button
                               type="button"
-                              aria-label="Copy hook"
+                              aria-label={t('studio:desktopInspector.copyHook')}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 void onCopyTextHook(hook);
@@ -660,7 +663,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   </div>
                 ) : (
                   <p className="text-xs text-[#7D939E]">
-                    Active Beat 01 text:{' '}
+                    {t('studio:desktopInspector.activeBeat01Text')}{' '}
                     <span className="font-mono text-[#E2EBEE]">
                       {script.timeline[0]?.onScreenText || 'Not set'}
                     </span>
@@ -703,7 +706,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#F1F5F6]">
-                    Social Caption
+                    {t('studio:desktopInspector.socialCaption')}
                   </h3>
                   <span
                     data-testid="inspector-caption-char-count"
@@ -728,12 +731,12 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   {copiedCaption ? (
                     <>
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Copied for IG</span>
+                      <span>{t('studio:desktopInspector.copiedForIg')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Copy for IG</span>
+                      <span>{t('studio:desktopInspector.copyForIg')}</span>
                     </>
                   )}
                 </button>
@@ -741,7 +744,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
 
               {/* Spacious Auto-Sizing Caption Textarea */}
               <label htmlFor="inspector-script-caption" className="sr-only">
-                Social caption
+                {t('studio:desktopInspector.socialCaption2')}
               </label>
               <AutoResizeTextarea
                 id="inspector-script-caption"
@@ -749,7 +752,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                 rows={7}
                 value={script.caption}
                 onChange={(e) => onFieldChange('caption', e.target.value)}
-                placeholder="Paste-ready caption, bullets, CTA, and hashtags..."
+                placeholder={t('studio:desktopInspector.pasteReadyCaptionBulletsCtaAnd')}
                 className="w-full px-3.5 py-3 text-[13px] text-[#E6EEF2] placeholder:text-[#526570] leading-relaxed bg-[#0D1418] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#2BB3C0]"
               />
 

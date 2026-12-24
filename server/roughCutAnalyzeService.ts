@@ -6,6 +6,8 @@ import {
   type ExecuteRoutedGenerateContentOptions,
 } from '../src/services/aiRouter.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import { buildAiLanguageDirective } from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 
 export const ROUGH_CUT_ALIGN_TIMEOUT_MS = 35_000;
 /** Base64 ceiling matching <= 15 MB HTTP payload budget for extracted 16kHz/12kHz mono WAV */
@@ -40,6 +42,8 @@ export interface AnalyzeRoughCutParams {
   scriptTitle: string;
   beats: RoughCutBeatInput[];
   existingSilences?: RoughCutExistingSilence[];
+  uiLanguage?: UiLanguage | string;
+  contentLanguage?: string;
 }
 
 export interface RoughCutCaptionWord {
@@ -174,7 +178,15 @@ export async function analyzeRoughCutAudio(
           .join('\n')}`
       : '';
 
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage || 'en',
+    contentLanguage: params.contentLanguage,
+    scope: 'script_and_content',
+  });
+
   const prompt = `You are a precision short-form video rough-cut editor aligning a creator's recorded voice track (total duration ${durationSec.toFixed(2)}s) against their written script.
+${langDirective}
+Preserve the exact spoken language of the audio in transcriptions and captionCues; write bestTakeSummary and segment reasons in the UI language.
 
 SCRIPT TITLE: ${scriptTitle}
 SCRIPT BEATS:

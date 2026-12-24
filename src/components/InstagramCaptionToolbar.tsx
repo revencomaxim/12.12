@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   ArrowDownUp,
   Check,
@@ -51,6 +52,8 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
   testIdPrefix = 'ig-caption',
   compactInspector = false,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const displayHandle = (() => {
     const clean = String(creatorHandle || '').trim();
     if (!clean) return '@yourhandle';
@@ -165,7 +168,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
             compactInspector ? 'w-full' : 'inline-grid'
           }`}
           role="group"
-          aria-label="Instagram list style"
+          aria-label={t('studio:captionToolbar.instagramListStyle')}
         >
           {STYLE_OPTIONS.map((opt) => (
             <button
@@ -201,12 +204,12 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                Copied for IG
+                {t('studio:captionToolbar.copiedForIg')}
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                Copy for IG
+                {t('studio:captionToolbar.copyForIg')}
               </>
             )}
           </button>
@@ -220,10 +223,10 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           data-testid={`${testIdPrefix}-format-btn`}
           onClick={() => handleFormat()}
           className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-semibold text-[#F1F5F6] bg-[#132028] hover:bg-[#192A34] border border-[#38bdf8]/45 hover:border-[#38bdf8] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-          title="Format caption top-to-bottom as an Instagram-ready vertical emoji list"
+          title={t('studio:captionToolbar.formatCaptionTopToBottomAs')}
         >
           <Wand2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-          <span>Format IG List</span>
+          <span>{t('studio:captionToolbar.formatIgList')}</span>
         </button>
 
         {onBuildFromSource && (
@@ -232,7 +235,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
             data-testid={`${testIdPrefix}-build-source-btn`}
             onClick={handleBuildFromSource}
             className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium text-[#7DE3ED] bg-[#0A191F] hover:bg-[#102730] border border-[#2BB3C0]/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            title="Instantly build an Instagram-ready vertical emoji list from your timeline/slides (0 AI tokens)"
+            title={t('studio:captionToolbar.instantlyBuildAnInstagramReadyVertical')}
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{sourceBuildLabel || 'Build from Beats'}</span>
@@ -244,10 +247,10 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           data-testid={`${testIdPrefix}-flip-btn`}
           onClick={handleFlipOrder}
           className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium text-[#D6E1E7] bg-[#0D1418] hover:bg-[#152128] border border-white/[0.1] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-          title="Reverse the vertical list order while keeping hook, CTA & hashtags pinned"
+          title={t('studio:captionToolbar.reverseTheVerticalListOrderWhile')}
         >
           <ArrowDownUp className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-          <span>Flip Order</span>
+          <span>{t('studio:captionToolbar.flipOrder')}</span>
         </button>
 
         <button
@@ -266,7 +269,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           ) : (
             <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           )}
-          <span>IG Preview</span>
+          <span>{t('studio:captionToolbar.igPreview')}</span>
         </button>
 
         <button
@@ -281,7 +284,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           }`}
         >
           <Smile className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Emojis</span>
+          <span>{t('studio:captionToolbar.emojis')}</span>
         </button>
       </div>
 
@@ -293,12 +296,12 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
             {statusNote ? (
               <span className="text-[#34D399]">{statusNote}</span>
             ) : (
-              <span>Paste-ready vertical IG format (hook → list → CTA → hashtags)</span>
+              <span>{t('studio:captionToolbar.pasteReadyVerticalIgFormatHook')}</span>
             )}
           </span>
           {!compactInspector && (
             <span className={`tabular-nums ${charCount > 2200 ? 'text-[#FCA5A5]' : 'text-[#7C919C]'}`}>
-              {charCount} / 2200 chars
+              {charCount}{' '}{t('studio:captionToolbar.n2200Chars')}
             </span>
           )}
         </div>
@@ -311,7 +314,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#18252C]"
         >
           <span className="text-[10px] font-mono uppercase tracking-wider text-[#7C919C]">
-            Saved CTAs:
+            {t('studio:captionToolbar.savedCtas')}
           </span>
           {savedCtas.slice(0, 6).map((cta) => (
             <button
@@ -337,7 +340,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
         <div
           data-testid={`${testIdPrefix}-emoji-tray`}
           className="pt-2 border-t border-[#18252C] flex flex-wrap gap-1"
-          aria-label="Quick insert caption emojis"
+          aria-label={t('studio:captionToolbar.quickInsertCaptionEmojis')}
         >
           {CAPTION_QUICK_EMOJIS.map((item) => (
             <button
@@ -362,7 +365,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
           <div className="max-w-md bg-[#05080A] border border-[#24353F] rounded-lg p-3.5 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono text-[#7C919C] border-b border-[#141F26] pb-2">
               <span className="text-[#F1F5F6] font-semibold font-sans text-xs">{displayHandle}</span>
-              <span>Instagram Mobile Caption Preview</span>
+              <span>{t('studio:captionToolbar.instagramMobileCaptionPreview')}</span>
             </div>
             {value.trim() ? (
               <div className="text-[13px] leading-relaxed text-[#E6EEF2] whitespace-pre-wrap break-words font-sans">
@@ -370,7 +373,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
                 <span>{firstLine}</span>
                 {restLines && (
                   <>
-                    <span className="text-[#7C919C] text-[11px] font-mono ml-1.5">[...more fold]</span>
+                    <span className="text-[#7C919C] text-[11px] font-mono ml-1.5">{t('studio:captionToolbar.moreFold')}</span>
                     <div className="mt-2 pt-2 border-t border-dashed border-[#1B2B34]">
                       {restLines}
                     </div>
@@ -379,7 +382,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
               </div>
             ) : (
               <p className="text-xs text-[#6B7F8A] italic">
-                Write or click "Build from Beats" / "Format IG List" to preview how your caption reads on Instagram.
+                {t('studio:captionToolbar.writeOrClickBuildFromBeats')}
               </p>
             )}
           </div>

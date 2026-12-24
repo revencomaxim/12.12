@@ -48,7 +48,7 @@ function getBeatPrimaryText(beat: DiffableBeat | undefined): string {
 function tokenizeWords(text: string): string[] {
   return (text || '')
     .toLowerCase()
-    .replace(/[^a-z0-9']+/g, ' ')
+    .replace(/[^\p{L}\p{N}']+/gu, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean);

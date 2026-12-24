@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, Loader2, Sparkles } from 'lucide-react';
 import {
@@ -31,6 +32,8 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
   badgeText,
   className = '',
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const prefersReducedMotion = useReducedMotion();
   const [elapsedMs, setElapsedMs] = useState(0);
 
@@ -96,7 +99,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                 </div>
               </div>
               <span className="font-mono text-[10px] text-[#94A8B4] tabular-nums shrink-0">
-                Step {activeStepIndex + 1}/{config.steps.length} · {formatGenerationElapsed(elapsedMs)}
+                {t('studio:generationProgress.step')}{' '}{activeStepIndex + 1}/{config.steps.length} · {formatGenerationElapsed(elapsedMs)}
               </span>
             </div>
 
@@ -190,7 +193,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
                 </div>
                 {subtitle && (
                   <p className="text-xs text-[#9AB0BC] truncate">
-                    Developing: <span className="text-[#E2EBEE] font-medium">{subtitle}</span>
+                    {t('studio:generationProgress.developing')}{' '}<span className="text-[#E2EBEE] font-medium">{subtitle}</span>
                   </p>
                 )}
               </div>
@@ -198,7 +201,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
 
             <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums shrink-0">
               <span className={isTeal ? 'text-[#7DE3ED] font-semibold' : 'text-[#7dd3fc] font-semibold'}>
-                Step {activeStepIndex + 1} of {config.steps.length}
+                {t('studio:generationProgress.step')}{' '}{activeStepIndex + 1}{' '}{t('studio:generationProgress.of')}{' '}{config.steps.length}
               </span>
               <span className="text-[#5F7480]">·</span>
               <span className="text-[#94A8B4]">{progressPct}%</span>

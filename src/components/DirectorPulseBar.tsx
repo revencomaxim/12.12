@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import {
   dismissDirectorNudge,
@@ -43,6 +44,8 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
   surface,
   onRunNudge,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [rawNudges, setRawNudges] = useState<ProactiveNudgeChip[]>(
     () => getCachedProactiveNudges(userId, profileId) ?? []
   );
@@ -100,7 +103,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
 
   return (
     <section
-      aria-label="Director Pulse"
+      aria-label={t('studio:directorPulse.directorPulse')}
       data-testid={`director-pulse-bar-${surface}`}
       className="rounded-xl border border-white/[0.09] bg-[#111215] px-3.5 py-2.5 sm:px-4 transition-colors"
     >
@@ -112,7 +115,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono text-[#8a8f98]">
-              <span className="text-[#a78bfa] font-medium">Director Pulse</span>
+              <span className="text-[#a78bfa] font-medium">{t('studio:directorPulse.directorPulse')}</span>
               <span aria-hidden="true">·</span>
               <span>{categoryLabel}</span>
               {visibleNudges.length > 1 && (
@@ -140,7 +143,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
             <div className="flex items-center gap-1 mr-0.5">
               <button
                 type="button"
-                aria-label="Previous suggestion"
+                aria-label={t('studio:directorPulse.previousSuggestion')}
                 data-testid={`director-pulse-prev-${surface}`}
                 onClick={() =>
                   setActiveIndex((prev) =>
@@ -153,7 +156,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Next suggestion"
+                aria-label={t('studio:directorPulse.nextSuggestion')}
                 data-testid={`director-pulse-next-${surface}`}
                 onClick={() =>
                   setActiveIndex((prev) => (prev + 1) % visibleNudges.length)

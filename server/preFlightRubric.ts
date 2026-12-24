@@ -449,7 +449,8 @@ export async function evaluateScriptPreFlight(
       : BLIND_CRITIC_SYSTEM_INSTRUCTION;
   const systemInstruction = `${baseSystemInstruction}\n\n${buildAiLanguageDirective({
     uiLanguage: uiLang,
-    scope: 'all_fields',
+    contentLanguage: input.scriptLanguage,
+    scope: input.scriptLanguage ? 'chat_and_coaching' : 'all_fields',
   })}`;
   const rawJson = await caller(prompt, systemInstruction);
   const parsed = parseCriticJsonSafe(rawJson);

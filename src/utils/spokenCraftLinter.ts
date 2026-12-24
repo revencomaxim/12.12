@@ -224,8 +224,12 @@ function normalizeTextForLint(raw: string): string {
     .replace(/\[[^\]\n]{1,120}\]/g, ' ')
     // Strip markdown heading markers / blockquotes / bold markers
     .replace(/^\s*#{1,6}\s+.*$/gm, (line) => {
-      // Drop pure structural section headers like "### HOOK (0:00-0:03)"
-      if (/^#{1,6}\s+(?:hook|beat|intro|cta|outro|shot|scene|section|bridge|payoff)\b/i.test(line.trim())) {
+      // Drop pure structural section headers like "### HOOK (0:00-0:03)" across 8 languages
+      if (
+        /^#{1,6}\s+(?:hook|beat|intro|cta|outro|shot|scene|section|bridge|payoff|хук|бит|вступление|крючок|финал|сцена|кадр|einstieg|übergang|cârlig|gancho|accroche)(?![\p{L}\p{N}])/iu.test(
+          line.trim()
+        )
+      ) {
         return '';
       }
       return line.replace(/^\s*#{1,6}\s+/, '');
@@ -234,11 +238,15 @@ function normalizeTextForLint(raw: string): string {
     .replace(/[*_`~]/g, '');
 }
 
-const WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:['-][\p{L}\p{N}]+)*/gu;
+const WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
 const CYRILLIC_CHAR_RE = /[\u0400-\u04FF]/;
+const ROMANIAN_DIACRITIC_RE = /[ăâîșțĂÂÎȘȚ]/;
+const GERMAN_DIACRITIC_RE = /[ßäöüÄÖÜ]/;
 
 function detectInlineLanguage(text: string): UiLanguage {
   if (CYRILLIC_CHAR_RE.test(text)) return 'ru';
+  if (ROMANIAN_DIACRITIC_RE.test(text)) return 'ro';
+  if (GERMAN_DIACRITIC_RE.test(text)) return 'de';
   return 'en';
 }
 
@@ -292,7 +300,7 @@ export function splitSpokenSentences(cleanedText: string): string[] {
 const TIER_1_REGEXES: ReadonlyArray<{ term: string; re: RegExp }> = TIER_1_KILL_ON_SIGHT.map(
   (term) => ({
     term,
-    re: new RegExp(`\\b${escapeRegExp(term)}\\b`, 'gi'),
+    re: new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, 'giu'),
   })
 );
 
@@ -300,19 +308,28 @@ const TIER_1_REGEXES: ReadonlyArray<{ term: string; re: RegExp }> = TIER_1_KILL_
 const TIER_2_SORTED = [...TIER_2_PROMO_CLUSTER].sort((a, b) => b.length - a.length);
 const TIER_2_REGEXES: ReadonlyArray<{ term: string; re: RegExp }> = TIER_2_SORTED.map((term) => ({
   term,
-  re: new RegExp(`\\b${escapeRegExp(term).replace(/\\ /g, '\\s+')}\\b`, 'gi'),
+  re: new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(term).replace(/\\ /g, '\\s+')}(?![\\p{L}\\p{N}])`,
+    'giu'
+  ),
 }));
 
 const TIER_3B_REGEXES: ReadonlyArray<{ term: string; re: RegExp }> =
   TIER_3B_THROAT_CLEARING_OPENERS.map((term) => ({
     term,
-    re: new RegExp(`\\b${escapeRegExp(term).replace(/\\ /g, '\\s+')}\\b`, 'i'),
+    re: new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(term).replace(/\\ /g, '\\s+')}(?![\\p{L}\\p{N}])`,
+      'iu'
+    ),
   }));
 
 const TIER_3D_REGEXES: ReadonlyArray<{ term: string; re: RegExp }> =
   TIER_3D_PREMATURE_WRAP_UPS.map((term) => ({
     term,
-    re: new RegExp(`\\b${escapeRegExp(term).replace(/\\ /g, '\\s+')}\\b`, 'i'),
+    re: new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(term).replace(/\\ /g, '\\s+')}(?![\\p{L}\\p{N}])`,
+      'iu'
+    ),
   }));
 
 const TIER_3C_PATTERNS: ReadonlyArray<{
@@ -355,6 +372,22 @@ const NON_ENGLISH_THROAT_OPENERS: Readonly<Record<Exclude<UiLanguage, 'en'>, rea
     pt: ['no mundo de hoje', 'olá pessoal', 'bem-vindos de volta'],
     ru: ['в современном мире', 'привет ребята', 'добро пожаловать на мой канал', 'сегодня я хочу рассказать'],
   });
+
+const NON_ENGLISH_WRAP_UPS: Readonly<Record<Exclude<UiLanguage, 'en'>, readonly string[]>> =
+  Object.freeze({
+    de: ['zusammenfassend', 'danke fürs zuschauen', 'ich hoffe das hat geholfen'],
+    ro: ['în concluzie', 'mulțumesc pentru vizionare', 'sper că te-a ajutat'],
+    es: ['en conclusión', 'gracias por ver', 'espero que te haya servido'],
+    fr: ['en conclusion', 'merci davoir regardé', "merci d'avoir regardé", "j'espère que ça vous a aidé"],
+    it: ['in conclusione', 'grazie per aver guardato', 'spero che ti sia stato utile'],
+    pt: ['em conclusão', 'obrigado por assistir', 'espero que tenha ajudado'],
+    ru: ['в заключение', 'подводя итог', 'спасибо за просмотр', 'надеюсь это было полезно'],
+  });
+
+const CHRONOLOGY_CONNECTOR_RE =
+  /(?<![\p{L}\p{N}])(?:and\s+then|und\s+dann|și\s+apoi|y\s+luego|et\s+puis|e\s+poi|e\s+depois|а\s+потом|и\s+потом)(?![\p{L}\p{N}])/giu;
+const CAUSAL_PIVOT_RE =
+  /(?<![\p{L}\p{N}])(?:but|so|because|therefore|aber|deshalb|weil|dar|deci|pentru\s+că|pero|porque|así\s+que|mais|donc|parce\s+que|ma|quindi|perché|mas|então|но|потому\s+что|поэтому|зато)(?![\p{L}\p{N}])/giu;
 
 export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintResult {
   const pace: DeliveryPace =
@@ -472,13 +505,21 @@ export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintR
     }
   }
 
-  // Tier 3D: Premature wrap-ups (final 2 sentences only; English patterns gated to English)
+  // Tier 3D: Premature wrap-ups (final 2 sentences only; language-aware)
   const closingWindow = sentences.slice(-2).join(' ');
+  const closingWindowLower = closingWindow.toLowerCase();
   const tier3dWrapUps: string[] = [];
   if (isEnglish) {
     for (const { term, re } of TIER_3D_REGEXES) {
       if (re.test(closingWindow)) {
         tier3dWrapUps.push(term);
+      }
+    }
+  } else {
+    const localWraps = NON_ENGLISH_WRAP_UPS[resolvedLang] || [];
+    for (const phrase of localWraps) {
+      if (closingWindowLower.includes(phrase)) {
+        tier3dWrapUps.push(phrase);
       }
     }
   }
@@ -511,9 +552,9 @@ export function lintSpokenScript(input: LintSpokenScriptInput): SpokenCraftLintR
     }
   }
 
-  // Causal vs chronology spine hint
-  const chronologyCount = (cleaned.match(/\band\s+then\b/gi) || []).length;
-  const causalPivotCount = (cleaned.match(/\b(?:but|so|because|therefore)\b/gi) || []).length;
+  // Causal vs chronology spine hint (Unicode-safe across all 8 languages)
+  const chronologyCount = (cleaned.match(CHRONOLOGY_CONNECTOR_RE) || []).length;
+  const causalPivotCount = (cleaned.match(CAUSAL_PIVOT_RE) || []).length;
   const causalRatio = Number(
     (causalPivotCount / Math.max(1, causalPivotCount + chronologyCount)).toFixed(2)
   );

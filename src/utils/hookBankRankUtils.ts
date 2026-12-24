@@ -131,7 +131,7 @@ const CLIENT_STOPWORDS = new Set([
 function clientTokens(raw: string): string[] {
   return String(raw || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !CLIENT_STOPWORDS.has(w));
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore';
 import { syncCreditsFromResponse } from '../utils/billingEvents';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
@@ -458,6 +460,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onUpdateSkillMastery,
   readyToFilmUnshotCount = 0,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
     isOpen: boolean;
@@ -501,7 +505,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch('/api/scripts/storyboard-frame/config', { credentials: 'include' });
+        const res = await fetch('/api/scripts/storyboard-frame/config', {
+          credentials: 'include',
+          headers: { 'X-UI-Language': getActiveUiLanguage() },
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           creditCost?: unknown;
@@ -814,11 +821,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       }
       if (newRulesCount > 0) {
         showPlaybookToast(
-          `✦ AI Playbook learned ${newRulesCount} new preference${newRulesCount === 1 ? '' : 's'} from your edit`,
+          t('studio:plurals.playbookLearnedPrefs', { count: newRulesCount }),
           'rules'
         );
       } else if (promotedExemplar) {
-        showPlaybookToast('✦ AI Playbook saved this clean script as a Golden Exemplar', 'exemplars');
+        showPlaybookToast(t('studio:plurals.playbookSavedExemplar'), 'exemplars');
       }
     } catch {
       // strictly non-blocking fail-open
@@ -2671,7 +2678,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-left">
             <h2 className="font-display text-lg font-semibold tracking-tight text-[#f7f8f8]">
-              Your Script Library
+              {t('studio:scriptStudio.yourScriptLibrary')}
             </h2>
             <span className="font-mono text-xs tabular-nums text-[#8a8f98]">
               (
@@ -2701,7 +2708,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] md:min-h-0 px-3 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Guided Script</span>
+          <span>{t('studio:scriptStudio.guidedScript')}</span>
         </button>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -2714,7 +2721,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            Blank
+            {t('studio:scriptStudio.blank')}
           </button>
           <button
             type="button"
@@ -2722,7 +2729,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Wand2 className="w-3.5 h-3.5" />
-            Quick Draft
+            {t('studio:scriptStudio.quickDraft')}
           </button>
         </div>
       </div>
@@ -2738,27 +2745,27 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         >
           <div>
             <label htmlFor={`quick-topic-${inMobileSheet ? 'm' : 'd'}`} className="block text-xs font-medium text-[#A2B3BC] mb-1">
-              Episode Topic
+              {t('studio:scriptStudio.episodeTopic')}
             </label>
             <input
               id={`quick-topic-${inMobileSheet ? 'm' : 'd'}`}
               type="text"
               value={quickTopic}
               onChange={(e) => setQuickTopic(e.target.value)}
-              placeholder="e.g., 3 mistakes killing retention in the first 3 seconds"
+              placeholder={t('studio:scriptStudio.eG3MistakesKillingRetention')}
               className="w-full px-2.5 py-1.5 min-h-[44px] md:min-h-0 text-base md:text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </div>
           <div>
             <label htmlFor={`quick-notes-${inMobileSheet ? 'm' : 'd'}`} className="block text-xs font-medium text-[#A2B3BC] mb-1">
-              Your Specific Angle / Settings
+              {t('studio:scriptStudio.yourSpecificAngleSettings')}
             </label>
             <textarea
               id={`quick-notes-${inMobileSheet ? 'm' : 'd'}`}
               rows={2}
               value={quickNotes}
               onChange={(e) => setQuickNotes(e.target.value)}
-              placeholder="e.g., Your core topic, setup, or step-by-step angle..."
+              placeholder={t('studio:scriptStudio.eGYourCoreTopicSetup')}
               className="w-full px-2.5 py-1.5 text-base md:text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </div>
@@ -2766,7 +2773,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             {seriesModeEnabled && (
               <div>
                 <label htmlFor={`quick-day-${inMobileSheet ? 'm' : 'd'}`} className="block text-xs font-medium text-[#A2B3BC] mb-1">
-                  Day Number
+                  {t('studio:scriptStudio.dayNumber')}
                 </label>
                 <input
                   id={`quick-day-${inMobileSheet ? 'm' : 'd'}`}
@@ -2781,7 +2788,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             )}
             <div>
               <label htmlFor={`quick-length-${inMobileSheet ? 'm' : 'd'}`} className="block text-xs font-medium text-[#A2B3BC] mb-1">
-                Target Length
+                {t('studio:scriptStudio.targetLength')}
               </label>
               <ObsidianSelect
                 id={`quick-length-${inMobileSheet ? 'm' : 'd'}`}
@@ -2800,7 +2807,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           {availableStyleProfiles.length > 0 && (
             <div>
               <label htmlFor={`quick-style-${inMobileSheet ? 'm' : 'd'}`} className="block text-xs font-medium text-[#A2B3BC] mb-1">
-                Script Style
+                {t('studio:scriptStudio.scriptStyle')}
               </label>
               <ObsidianSelect
                 id={`quick-style-${inMobileSheet ? 'm' : 'd'}`}
@@ -2844,7 +2851,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <div className="space-y-2 pt-2 border-t border-white/[0.08]">
         <div
           role="tablist"
-          aria-label="Script library view"
+          aria-label={t('studio:scriptStudio.scriptLibraryView')}
           className="grid grid-cols-[1.25fr_1fr_1fr] gap-1 bg-[#08090a] border border-white/[0.09] rounded-lg p-1"
         >
           <button
@@ -2859,7 +2866,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 : 'text-[#8a8f98] hover:text-[#f7f8f8]'
             }`}
           >
-            Active ({activeScripts.length})
+            {t('studio:scriptStudio.active')}{activeScripts.length})
           </button>
           <button
             type="button"
@@ -2877,7 +2884,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               className={`w-3 h-3 shrink-0 ${libraryView === 'favorites' ? 'fill-[#08090a]' : 'text-[#8a8f98]'}`}
               aria-hidden="true"
             />
-            Fav ({favoriteScripts.length})
+            {t('studio:scriptStudio.fav')}{favoriteScripts.length})
           </button>
           <button
             type="button"
@@ -2892,7 +2899,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }`}
           >
             <Archive className="w-3 h-3 shrink-0" aria-hidden="true" />
-            Arch ({archivedScripts.length})
+            {t('studio:scriptStudio.arch')}{archivedScripts.length})
           </button>
         </div>
 
@@ -2903,7 +2910,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           />
           <input
             type="text"
-            aria-label="Search scripts in library"
+            aria-label={t('studio:scriptStudio.searchScriptsInLibrary')}
             value={librarySearch}
             onChange={(e) => setLibrarySearch(e.target.value)}
             placeholder={
@@ -2922,7 +2929,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <div
         className="flex flex-wrap gap-1"
         role="group"
-        aria-label="Filter scripts by production stage"
+        aria-label={t('studio:scriptStudio.filterScriptsByProductionStage')}
       >
         <button
           type="button"
@@ -2933,7 +2940,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               : 'bg-[#08090a] text-[#8a8f98] border-white/[0.09] hover:text-[#f7f8f8]'
           }`}
         >
-          All
+          {t('studio:scriptStudio.all')}
         </button>
         {PRODUCTION_STAGES.map((st) => (
           <button
@@ -3127,8 +3134,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6]">Guided AI Brief</div>
-          <div className="text-[11px] text-[#7D939E]">Smart structure-aware interview</div>
+          <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.guidedAiBrief')}</div>
+          <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.smartStructureAwareInterview')}</div>
         </div>
       </button>
       <button
@@ -3142,8 +3149,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <LayoutTemplate className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6]">10 Proven Blueprints</div>
-          <div className="text-[11px] text-[#7D939E]">Pick a battle-tested viral format</div>
+          <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.n10ProvenBlueprints')}</div>
+          <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.pickABattleTestedViralFormat')}</div>
         </div>
       </button>
       <button
@@ -3157,8 +3164,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <Mic className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6]">Voice Brainstorm</div>
-          <div className="text-[11px] text-[#7D939E]">Speak a rough idea into an instant draft</div>
+          <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.voiceBrainstorm')}</div>
+          <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.speakARoughIdeaIntoAn')}</div>
         </div>
       </button>
       <button
@@ -3172,8 +3179,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <FileText className="w-4 h-4 text-[#C6D4DB]" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6]">Blank Script</div>
-          <div className="text-[11px] text-[#7D939E]">Write directly from scratch</div>
+          <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.blankScript')}</div>
+          <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.writeDirectlyFromScratch')}</div>
         </div>
       </button>
     </div>
@@ -3211,8 +3218,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           >
             <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#F1F5F6]">Edit Brief</div>
-              <div className="text-[11px] text-[#7D939E]">Tune angle, duration &amp; structure</div>
+              <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.editBrief')}</div>
+              <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.tuneAngleDurationStructure')}</div>
             </div>
           </button>
         ) : (
@@ -3232,8 +3239,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           >
             <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#F1F5F6]">Edit Brief</div>
-              <div className="text-[11px] text-[#7D939E]">Tune angle, duration &amp; structure</div>
+              <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.editBrief')}</div>
+              <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.tuneAngleDurationStructure')}</div>
             </div>
           </button>
         )}
@@ -3250,8 +3257,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         >
           <LayoutTemplate className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F1F5F6]">10 Proven Blueprints</div>
-            <div className="text-[11px] text-[#7D939E]">Start a script from a viral template</div>
+            <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.n10ProvenBlueprints')}</div>
+            <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.startAScriptFromAViral')}</div>
           </div>
         </button>
 
@@ -3270,9 +3277,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-[#7dd3fc]">
-              AI Playbook ({playbookBadgeCount})
+              {t('studio:scriptStudio.aiPlaybook')}{playbookBadgeCount})
             </div>
-            <div className="text-[11px] text-[#7D939E]">Learned preferences &amp; golden examples</div>
+            <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.learnedPreferencesGoldenExamples')}</div>
           </div>
         </button>
 
@@ -3298,7 +3305,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <div className="text-xs font-semibold text-[#F1F5F6]">
               {isActiveScriptGolden ? 'Pinned as Golden Example' : 'Pin as Golden Example'}
             </div>
-            <div className="text-[11px] text-[#7D939E]">Teach AI to match this script&apos;s cadence</div>
+            <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.teachAiToMatchThisScript')}</div>
           </div>
         </button>
 
@@ -3324,7 +3331,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 1 cr
               </span>
             </div>
-            <div className="text-[11px] text-[#7D939E]">2nd-pass hook &amp; cadence quality gate</div>
+            <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.n2ndPassHookCadenceQualityGate')}</div>
           </div>
         </button>
 
@@ -3348,7 +3355,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 1 cr
               </span>
             </div>
-            <div className="text-[11px] text-[#7D939E]">Natural spoken cadence &amp; punch-in sync</div>
+            <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.naturalSpokenCadencePunchInSync')}</div>
           </div>
         </button>
 
@@ -3363,7 +3370,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className={itemCls}
           >
             <Undo2 className="w-4 h-4 text-[#7dd3fc] shrink-0" aria-hidden="true" />
-            <div className="text-xs font-semibold text-[#7dd3fc]">Undo Rhythm Pass</div>
+            <div className="text-xs font-semibold text-[#7dd3fc]">{t('studio:scriptStudio.undoRhythmPass')}</div>
           </button>
         )}
 
@@ -3379,8 +3386,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           >
             <RefreshCw className="w-4 h-4 text-[#A2B3BC] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#F1F5F6]">Redo / Adjust</div>
-              <div className="text-[11px] text-[#7D939E]">Change angle, length, or script style</div>
+              <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.redoAdjust')}</div>
+              <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.changeAngleLengthOrScriptStyle')}</div>
             </div>
           </button>
         )}
@@ -3404,7 +3411,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 {isRepurposingToCarousel ? 'Building Carousel...' : 'Turn Into Carousel'}
               </div>
               <div className="text-[11px] text-[#7D939E]">
-                Open {defaultCarouselSlideCount}-slide deck in Carousels
+                {t('studio:scriptStudio.open')}{' '}{defaultCarouselSlideCount}{t('studio:scriptStudio.slideDeckInCarousels')}
               </div>
             </div>
           </button>
@@ -3422,8 +3429,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           >
             <Layers className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#F1F5F6]">Draft 3 Launch Stories</div>
-              <div className="text-[11px] text-[#7D939E]">Teaser Story frames + sticker prompts</div>
+              <div className="text-xs font-semibold text-[#F1F5F6]">{t('studio:scriptStudio.draft3LaunchStories')}</div>
+              <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.teaserStoryFramesStickerPrompts')}</div>
             </div>
           </button>
         )}
@@ -3443,7 +3450,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <div className="text-xs font-semibold text-[#F1F5F6]">
               {isMultiplyingCampaign ? 'Multiplying...' : 'Multiply Campaign'}
             </div>
-            <div className="text-[11px] text-[#7D939E]">Trial hooks + carousel + story pack</div>
+            <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.trialHooksCarouselStoryPack')}</div>
           </div>
         </button>
       </div>
@@ -3478,7 +3485,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className={`${itemCls} text-[#7dd3fc] bg-[#38bdf8]/10 border border-[#38bdf8]/30 hover:bg-[#38bdf8]/20`}
           >
             <Scissors className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-            <span className="flex-1 font-semibold">Edit Footage in Video Editor</span>
+            <span className="flex-1 font-semibold">{t('studio:scriptStudio.editFootageInVideoEditor')}</span>
             <ArrowRight className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
           </button>
         )}
@@ -3495,7 +3502,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className={itemCls}
           >
             <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-            <span>Storyboard</span>
+            <span>{t('studio:scriptStudio.storyboard')}</span>
           </button>
         )}
 
@@ -3511,7 +3518,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className={itemCls}
           >
             <PanelRight className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-            <span>Inspector / Settings</span>
+            <span>{t('studio:scriptStudio.inspectorSettings')}</span>
           </button>
         ) : (
           <button
@@ -3544,7 +3551,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           <Columns3 className="w-4 h-4 text-[#A2B3BC] shrink-0" aria-hidden="true" />
-          <span className="flex-1">View in Pipeline</span>
+          <span className="flex-1">{t('studio:scriptStudio.viewInPipeline')}</span>
           <ArrowRight className="w-3.5 h-3.5 text-[#6D828D] shrink-0" aria-hidden="true" />
         </button>
 
@@ -3560,7 +3567,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className={`${itemCls} text-[#7DE3ED]`}
           >
             <Video className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-            <span>Filming Mode</span>
+            <span>{t('studio:scriptStudio.filmingMode')}</span>
           </button>
         )}
 
@@ -3621,7 +3628,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
         <div className="my-1.5 border-t border-white/[0.08]" />
         <div className="px-2.5 pt-0.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
-          Export &amp; Sync
+          {t('studio:scriptStudio.exportSync')}
         </div>
 
         <button
@@ -3671,7 +3678,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               }}
               className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
             >
-              .fcpxml
+              {t('studio:scriptStudio.fcpxml')}
             </button>
           )}
           <button
@@ -3683,7 +3690,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
           >
-            .edl
+            {t('studio:scriptStudio.edl')}
           </button>
           <button
             type="button"
@@ -3694,7 +3701,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
           >
-            .srt
+            {t('studio:scriptStudio.srt')}
           </button>
         </div>
 
@@ -3712,7 +3719,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               className={itemCls}
             >
               <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-              <span>Sync Google Doc Now</span>
+              <span>{t('studio:scriptStudio.syncGoogleDocNow')}</span>
             </button>
           )}
 
@@ -3742,7 +3749,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           <Link2 className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-          <span>Client Review Link &amp; Feedback</span>
+          <span>{t('studio:scriptStudio.clientReviewLinkFeedback')}</span>
         </button>
 
         <div className="px-1 py-1">
@@ -3816,7 +3823,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={`${itemCls} text-[#FCA5A5] hover:bg-[#2A1414]/60`}
         >
           <Trash2 className="w-4 h-4 text-[#F87171] shrink-0" aria-hidden="true" />
-          <span>Delete Script</span>
+          <span>{t('studio:scriptStudio.deleteScript')}</span>
         </button>
       </div>
     );
@@ -3876,7 +3883,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             </div>
             <button
               type="button"
-              aria-label="Dismiss notification"
+              aria-label={t('studio:scriptStudio.dismissNotification')}
               onClick={() => {
                 if (postAdaptToast) onDismissPostAdaptToast?.();
                 setLocalShelfToast(null);
@@ -3894,7 +3901,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         <div className="space-y-2 min-w-0">
           <div
             role="tablist"
-            aria-label="Production Studio shelves"
+            aria-label={t('studio:scriptStudio.productionStudioShelves')}
             data-testid="studio-shelf-filter-bar"
             className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 max-w-full"
           >
@@ -3910,7 +3917,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   : 'bg-[#0D1418] text-[#9EB1BC] border-white/[0.1] hover:text-[#F1F5F6] hover:border-white/[0.22]'
               }`}
             >
-              <span>All</span>
+              <span>{t('studio:scriptStudio.all')}</span>
               <span className="font-mono text-[11px] tabular-nums opacity-80">
                 ({shelfCounts.all})
               </span>
@@ -3965,7 +3972,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     : 'bg-[#090F13] text-[#7D939E] border-white/[0.08] hover:text-[#CBD5E1]'
                 }`}
               >
-                All Formats
+                {t('studio:scriptStudio.allFormats')}
               </button>
               {getShelfFormats(activeShelfFilter).map((fmtId) => {
                 const isFmtActive = activeFormatFilter === fmtId;
@@ -4014,7 +4021,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] border border-white/[0.12] hover:border-[#38bdf8]/60 rounded-lg cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-              <span>Back to Projects</span>
+              <span>{t('studio:scriptStudio.backToProjects')}</span>
             </button>
           </div>
           <PipelineBoardSection
@@ -4064,7 +4071,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <div className="flex flex-col md:flex-row gap-5 items-start min-w-0 max-w-full overflow-x-clip">
         {/* Left Library Rail on Desktop (hidden on < md; mobile uses MobileSheet) */}
         <aside
-          aria-label="Saved scripts library"
+          aria-label={t('studio:scriptStudio.savedScriptsLibrary')}
           data-testid="script-library-sidebar"
           className={
             isEditorFullscreen || isLibraryCollapsed
@@ -4099,7 +4106,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.18] rounded-xl cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Library</span>
+                  <span className="hidden sm:inline">{t('studio:scriptStudio.library')}</span>
                 </button>
               )}
               <button
@@ -4143,7 +4150,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-                <span>New</span>
+                <span>{t('studio:scriptStudio.new')}</span>
               </button>
             </div>
           </div>
@@ -4155,13 +4162,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-mono text-[10px] uppercase tracking-wider text-[#c4b5fd] shrink-0">
-                  Focus Script
+                  {t('studio:scriptStudio.focusScript')}
                 </span>
                 <span className="text-xs sm:text-sm font-semibold text-[#f7f8f8] truncate">
                   {activeScript.title || 'Untitled Script'}
                 </span>
                 <span className="hidden sm:inline font-mono text-[11px] text-[#8a8f98] tabular-nums shrink-0">
-                  · {wordCount} words · ~{estSeconds}s
+                  · {wordCount}{' '}{t('studio:scriptStudio.words')}{estSeconds}s
                 </span>
               </div>
               <button
@@ -4171,7 +4178,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer shrink-0"
               >
                 <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Exit Fullscreen</span>
+                <span>{t('studio:scriptStudio.exitFullscreen')}</span>
               </button>
             </div>
           )}
@@ -4182,13 +4189,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             >
               <div className="space-y-2">
                 <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8f98]">
-                  Production Studio
+                  {t('studio:scriptStudio.productionStudio')}
                 </p>
                 <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#f7f8f8]">
-                  Start from a proven viral outlier or build from scratch
+                  {t('studio:scriptStudio.startFromAProvenViralOutlier')}
                 </h1>
                 <p className="text-sm text-[#8a8f98] max-w-md mx-auto leading-relaxed">
-                  Adapt any breakout Reel into a shoot-ready Script, Shot List, Storyboard, or Skit in 3 clicks — or pick a format to write from scratch.
+                  {t('studio:scriptStudio.adaptAnyBreakoutReelIntoA')}
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
@@ -4200,7 +4207,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" aria-hidden="true" />
-                    <span>Find a Viral Reel to Adapt</span>
+                    <span>{t('studio:scriptStudio.findAViralReelToAdapt')}</span>
                   </button>
                 ) : (
                   <button
@@ -4216,7 +4223,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-xl transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" aria-hidden="true" />
-                    <span>Find a Viral Reel to Adapt</span>
+                    <span>{t('studio:scriptStudio.findAViralReelToAdapt')}</span>
                   </button>
                 )}
                 <button
@@ -4229,7 +4236,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] rounded-xl transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>New From Scratch</span>
+                  <span>{t('studio:scriptStudio.newFromScratch')}</span>
                 </button>
               </div>
             </div>
@@ -4247,7 +4254,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex-1 min-w-0 space-y-1">
                     <label htmlFor="desktop-script-title" className="sr-only">
-                      Episode Title
+                      {t('studio:scriptStudio.episodeTitle')}
                     </label>
                     <AutoResizeTextarea
                       id="desktop-script-title"
@@ -4255,22 +4262,22 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       rows={1}
                       value={activeScript.title}
                       onChange={(e) => handleFieldChange('title', e.target.value)}
-                      placeholder="Episode Title"
+                      placeholder={t('studio:scriptStudio.episodeTitle')}
                       className="w-full font-display text-lg sm:text-xl xl:text-2xl font-bold leading-tight text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#2BB3C0] focus:outline-none pb-0.5"
                     />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-mono tabular-nums text-[#8CA0AB]">
                       {seriesModeEnabled && (
                         <>
                           <span className="text-[#C6D4DB]">
-                            Day {activeScript.dayNumber}/{activeScript.seriesTotal}
+                            {t('studio:scriptStudio.day')}{' '}{activeScript.dayNumber}/{activeScript.seriesTotal}
                           </span>
                           <span aria-hidden="true" className="text-[#2C404C]">·</span>
                         </>
                       )}
                       <label className="inline-flex items-center gap-1">
-                        <span className="sr-only">Production stage</span>
+                        <span className="sr-only">{t('studio:scriptStudio.productionStage')}</span>
                         <select
-                          aria-label="Production stage"
+                          aria-label={t('studio:scriptStudio.productionStage')}
                           data-testid="desktop-stage-select"
                           value={getScriptStage(activeScript)}
                           onChange={(e) =>
@@ -4296,9 +4303,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <span aria-hidden="true" className="text-[#2C404C]">·</span>
                           <span>
-                            {activeScript.timeline.length}{' '}
-                            {activeScript.timeline.length === 1 ? 'shot' : 'shots'} · ~
-                            {scriptTargetSeconds}s
+                            {t('studio:plurals.shotDuration', {
+                              count: activeScript.timeline.length,
+                              seconds: scriptTargetSeconds,
+                            })}
                             {wordCount > 0 ? ` · ${wordCount}w VO` : ''}
                           </span>
                         </>
@@ -4377,12 +4385,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           <button
                             type="button"
                             data-testid="live-craft-lint-pill"
-                            title="Visual Montage mode (Music + SFX Only) — click to run Visual Pre-Flight Check (0 cr)"
+                            title={t('studio:scriptStudio.visualMontageModeMusicSfxOnly')}
                             onClick={() => void handleRunPreFlightCheck()}
                             className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 text-[10.5px] font-mono tabular-nums rounded-md border border-sky-400/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/15 transition-colors whitespace-nowrap cursor-pointer"
                           >
-                            Visual Montage · {activeScript.timeline.length}{' '}
-                            {activeScript.timeline.length === 1 ? 'shot' : 'shots'} · {scriptTargetSeconds}s
+                            {t('studio:plurals.visualMontagePill', {
+                              count: activeScript.timeline.length,
+                              seconds: scriptTargetSeconds,
+                            })}
                           </button>
                         </>
                       ) : liveCraftLint && liveCraftLint.wordCount > 0 && (() => {
@@ -4436,7 +4446,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             <button
                               type="button"
                               data-testid="live-craft-lint-pill"
-                              title="Zero-cost live spoken-craft check — click to run full 7-axis Pre-Flight Audit (0 cr)"
+                              title={t('studio:scriptStudio.zeroCostLiveSpokenCraftCheck')}
                               onClick={() => void handleRunPreFlightCheck()}
                               className={`inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 text-[10.5px] font-mono tabular-nums rounded-md border transition-colors whitespace-nowrap cursor-pointer ${pillClass}`}
                             >
@@ -4457,7 +4467,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             }
                             className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded border border-[#34D399]/35 bg-[#0C1F19] text-[#6EE7B7] whitespace-nowrap"
                           >
-                            Critic {activeScript.qualityAudit.finalScore}/100
+                            {t('studio:scriptStudio.critic')}{' '}{activeScript.qualityAudit.finalScore}/100
                           </span>
                         </>
                       )}
@@ -4486,12 +4496,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 </div>
 
                 {/* Row 2: Strictly ONE Horizontal Row — 3 Short Mode Tabs (Write | Shoot | Teleprompter) + 2 Compact Menus (✦ AI, ···) */}
-                <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-white/[0.06] min-w-0">
+                <div className="flex flex-col sm:flex-row flex-wrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-white/[0.06] min-w-0">
                   <div
                     role="tablist"
-                    aria-label="Script canvas view"
+                    aria-label={t('studio:scriptStudio.scriptCanvasView')}
                     data-testid="studio-mode-tablist"
-                    className="flex flex-nowrap items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5 gap-0.5 min-w-0 w-full sm:w-auto sm:flex-none overflow-hidden"
+                    className="flex flex-wrap items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5 gap-0.5 min-w-0 w-full sm:w-auto sm:flex-none"
                   >
                     {activeCanvasTabs.map((modeOption) => {
                       const isActive = desktopCanvasMode === modeOption.id;
@@ -4523,7 +4533,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <button
                       type="button"
                       data-testid="studio-preflight-check-btn"
-                      title="Run blind 7-axis Pre-Flight retention & spoken-craft check (0 credits)"
+                      title={t('studio:scriptStudio.runBlind7AxisPreFlight')}
                       disabled={preFlightLoading}
                       onClick={() => void handleRunPreFlightCheck()}
                       className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[32px] px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
@@ -4539,7 +4549,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       ) : (
                         <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
                       )}
-                      <span>Pre-Flight</span>
+                      <span>{t('studio:scriptStudio.preFlight')}</span>
                       <span className="hidden sm:inline font-mono text-[10px] text-[#8a8f98]">
                         0 cr
                       </span>
@@ -4549,7 +4559,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <button
                       type="button"
                       data-testid="studio-client-review-btn"
-                      title="Shareable client review link & script feedback"
+                      title={t('studio:scriptStudio.shareableClientReviewLinkScriptFeedback')}
                       onClick={() => {
                         setAiEnhanceMenuOpen(false);
                         setMoreMenuOpen(false);
@@ -4589,7 +4599,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         data-testid="studio-export-btn"
                         aria-haspopup="menu"
                         aria-expanded={desktopExportMenuOpen || mobileExportSheetOpen}
-                        title="Export script as Markdown, Plain Text, PDF, Word, JSON, or NLE"
+                        title={t('studio:scriptStudio.exportScriptAsMarkdownPlainText')}
                         onClick={() => {
                           setAiEnhanceMenuOpen(false);
                           setMoreMenuOpen(false);
@@ -4619,7 +4629,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           <motion.div
                             role="menu"
                             data-testid="studio-export-menu"
-                            aria-label="Export script formats"
+                            aria-label={t('studio:scriptStudio.exportScriptFormats')}
                             initial={{ opacity: 0, y: -6, scale: 0.98 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -4, scale: 0.98 }}
@@ -4628,10 +4638,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           >
                             <div className="px-2 pt-1 pb-0.5 flex items-center justify-between gap-2">
                               <span className="text-[10px] font-mono uppercase tracking-wider text-[#7A919D]">
-                                Download Script
+                                {t('studio:scriptStudio.downloadScript')}
                               </span>
                               <span className="text-[10px] font-mono text-[#5B707B]">
-                                {activeScript.timeline?.length || 0} beats
+                                {activeScript.timeline?.length || 0}{' '}{t('studio:scriptStudio.beats')}
                               </span>
                             </div>
 
@@ -4710,7 +4720,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
                             <div className="border-t border-white/[0.08] pt-2 space-y-1.5">
                               <div className="px-2 text-[10px] font-mono uppercase tracking-wider text-[#7A919D]">
-                                Copy to Clipboard
+                                {t('studio:scriptStudio.copyToClipboard')}
                               </div>
                               <div className="grid grid-cols-2 gap-1.5 px-0.5">
                                 <button
@@ -4746,7 +4756,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
                             <div className="border-t border-white/[0.08] pt-2 space-y-1.5">
                               <div className="px-2 text-[10px] font-mono uppercase tracking-wider text-[#7A919D]">
-                                Editing Timeline &amp; Cloud
+                                {t('studio:scriptStudio.editingTimelineCloud')}
                               </div>
                               <div
                                 className={
@@ -4762,7 +4772,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                     onClick={() => void handleDownloadExport('fcpxml')}
                                     className="min-h-[32px] px-2 py-1 text-center text-[11px] font-mono font-medium text-[#D7E2E7] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
                                   >
-                                    .fcpxml
+                                    {t('studio:scriptStudio.fcpxml')}
                                   </button>
                                 )}
                                 <button
@@ -4771,7 +4781,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                   onClick={() => void handleDownloadExport('edl')}
                                   className="min-h-[32px] px-2 py-1 text-center text-[11px] font-mono font-medium text-[#D7E2E7] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
                                 >
-                                  .edl
+                                  {t('studio:scriptStudio.edl')}
                                 </button>
                                 <button
                                   type="button"
@@ -4779,7 +4789,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                   onClick={() => void handleDownloadExport('srt')}
                                   className="min-h-[32px] px-2 py-1 text-center text-[11px] font-mono font-medium text-[#D7E2E7] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
                                 >
-                                  .srt
+                                  {t('studio:scriptStudio.srt')}
                                 </button>
                               </div>
                               <button
@@ -4834,14 +4844,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
                         )}
-                        <span>AI</span>
+                        <span>{t('studio:scriptStudio.ai')}</span>
                       </button>
 
                       {aiEnhanceMenuOpen && (
                         <div
                           role="menu"
                           data-testid="studio-ai-enhance-menu"
-                          aria-label="AI script actions"
+                          aria-label={t('studio:scriptStudio.aiScriptActions')}
                           className={`hidden md:block absolute right-0 mt-2 w-72 max-h-[75vh] overflow-y-auto bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
                         >
                           {renderAiActionsContent(false)}
@@ -4856,8 +4866,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         data-testid="studio-more-menu-btn"
                         aria-haspopup="menu"
                         aria-expanded={moreMenuOpen || mobileMoreSheetOpen}
-                        aria-label="More script actions"
-                        title="More actions"
+                        aria-label={t('studio:scriptStudio.moreScriptActions')}
+                        title={t('studio:scriptStudio.moreActions')}
                         onClick={() => {
                           setDesktopExportMenuOpen(false);
                           setAiEnhanceMenuOpen(false);
@@ -4877,7 +4887,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         <div
                           role="menu"
                           data-testid="studio-more-menu"
-                          aria-label="More script actions"
+                          aria-label={t('studio:scriptStudio.moreScriptActions')}
                           className={`hidden md:block absolute right-0 mt-2 w-64 max-h-[75vh] overflow-y-auto bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
                         >
                           {renderMoreActionsContent(false)}
@@ -4913,11 +4923,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
                     >
                       <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      Undo
+                      {t('studio:scriptStudio.undo')}
                     </button>
                     <button
                       type="button"
-                      aria-label="Dismiss archive notice"
+                      aria-label={t('studio:scriptStudio.dismissArchiveNotice')}
                       onClick={() => setArchiveNotice(null)}
                       className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                     >
@@ -4934,7 +4944,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 >
                   <span className="inline-flex items-center gap-2">
                     <Archive className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                    This script is in your Archive Library.
+                    {t('studio:scriptStudio.thisScriptIsInYourArchive')}
                   </span>
                   <button
                     type="button"
@@ -4942,7 +4952,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md cursor-pointer"
                   >
                     <ArchiveRestore className="w-3.5 h-3.5" aria-hidden="true" />
-                    Restore to Active
+                    {t('studio:scriptStudio.restoreToActive')}
                   </button>
                 </div>
               )}
@@ -4961,7 +4971,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                    Retry cleanly
+                    {t('studio:scriptStudio.retryCleanly')}
                   </button>
                 </div>
               )}
@@ -4969,7 +4979,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               {polishReviewReport && polishReviewReport.scriptId === activeScript.id && (
                 <section
                   data-testid="director-polish-review-panel"
-                  aria-label="Director Polish review"
+                  aria-label={t('studio:scriptStudio.directorPolishReview')}
                   className="bg-[#091318] border border-[#2BB3C0]/50 rounded-lg p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -4977,7 +4987,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       <div className="flex items-center gap-2">
                         <Wand2 className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
                         <span className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                          Director Quality Gate · 2nd-Pass Polish Applied
+                          {t('studio:scriptStudio.directorQualityGate2ndPassPolish')}
                         </span>
                       </div>
                       <p className="text-xs text-[#D7E2E7]">{polishReviewReport.summary}</p>
@@ -4991,7 +5001,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded-md cursor-pointer"
                         >
                           <Undo2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                          Undo
+                          {t('studio:scriptStudio.undo')}
                         </button>
                       )}
                       <button
@@ -5001,7 +5011,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#6EE7B7] rounded-md cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                        Accept All
+                        {t('studio:scriptStudio.acceptAll')}
                       </button>
                     </div>
                   </div>
@@ -5019,7 +5029,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     type="button"
                     onClick={() => setRhythmError(null)}
                     className="text-[#FCA5A5] hover:text-white cursor-pointer"
-                    aria-label="Dismiss rhythm pass error"
+                    aria-label={t('studio:scriptStudio.dismissRhythmPassError')}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -5029,7 +5039,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               {rhythmReviewReport && rhythmReviewReport.scriptId === activeScript.id && (
                 <section
                   data-testid="rhythm-liveness-review-panel"
-                  aria-label="Rhythm & Liveness pass summary"
+                  aria-label={t('studio:scriptStudio.rhythmLivenessPassSummary')}
                   className={`bg-[#15120B] border rounded-lg p-3.5 space-y-2 ${
                     rhythmReviewReport.isFlashActive
                       ? 'border-[#38bdf8] ring-1 ring-[#38bdf8]/45'
@@ -5039,7 +5049,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5 min-w-0">
                       <div className="text-xs font-semibold text-[#F1F5F6]">
-                        Rhythm &amp; Liveness Applied ({rhythmReviewReport.totalInjected} beats)
+                        {t('studio:scriptStudio.rhythmLivenessApplied')}{rhythmReviewReport.totalInjected}{' '}{t('studio:scriptStudio.beats2')}
                       </div>
                       <p className="text-xs text-[#D7E2E7]">{rhythmReviewReport.summary}</p>
                     </div>
@@ -5052,7 +5062,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7dd3fc] bg-[#1C160C] border border-[#38bdf8]/50 rounded-md cursor-pointer"
                         >
                           <Undo2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                          Undo Rhythm Pass
+                          {t('studio:scriptStudio.undoRhythmPass')}
                         </button>
                       )}
                       <button
@@ -5062,7 +5072,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] rounded-md cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                        Keep
+                        {t('studio:scriptStudio.keep')}
                       </button>
                     </div>
                   </div>
@@ -5074,7 +5084,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   role="status"
                   className="bg-[#0B1F1B] border border-[#34D399]/40 rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#D7E2E7]"
                 >
-                  <span>Script revised with your adjustments.</span>
+                  <span>{t('studio:scriptStudio.scriptRevisedWithYourAdjustments')}</span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -5088,12 +5098,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded cursor-pointer"
                     >
                       <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      Undo Redo
+                      {t('studio:scriptStudio.undoRedo')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setUndoRedoSnapshot(null)}
-                      aria-label="Dismiss undo notice"
+                      aria-label={t('studio:scriptStudio.dismissUndoNotice')}
                       className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -5104,23 +5114,23 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
               {showRedoPanel && onReviseScript && (
                 <section
-                  aria-label="Redo and adjust script"
+                  aria-label={t('studio:scriptStudio.redoAndAdjustScript')}
                   data-testid="redo-script-panel"
                   className="bg-[#090F13] border border-[#38bdf8]/45 rounded-xl p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                        Redo / Adjust Script
+                        {t('studio:scriptStudio.redoAdjustScript')}
                       </div>
                       <p className="text-xs text-[#8CA0AB] mt-0.5">
-                        Tell AI what to change or pick a new length—we&apos;ll rebuild the beats, hooks, and caption.
+                        {t('studio:scriptStudio.tellAiWhatToChangeOr')}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowRedoPanel(false)}
-                      aria-label="Close redo script panel"
+                      aria-label={t('studio:scriptStudio.closeRedoScriptPanel')}
                       className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
@@ -5146,7 +5156,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     rows={2}
                     value={redoInstruction}
                     onChange={(e) => setRedoInstruction(e.target.value)}
-                    placeholder="What should change?"
+                    placeholder={t('studio:scriptStudio.whatShouldChange')}
                     className="w-full px-3 py-2 text-xs text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
                   />
                   {redoError && (
@@ -5174,7 +5184,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       onClick={() => void handleRunScriptRedo('copy')}
                       className="px-3 py-1.5 text-xs font-medium text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/45 rounded-md cursor-pointer disabled:opacity-50"
                     >
-                      Save as New Copy
+                      {t('studio:scriptStudio.saveAsNewCopy')}
                     </button>
                   </div>
                 </section>
@@ -5186,18 +5196,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   {showStarterCanvas ? (
                     <section
                       data-testid="script-empty-starter-canvas"
-                      aria-label="Start writing your script"
+                      aria-label={t('studio:scriptStudio.startWritingYourScript')}
                       className="rounded-2xl border border-white/[0.08] bg-[#0D1418] p-5 sm:p-8 space-y-5"
                     >
                       <div className="space-y-1.5 max-w-xl">
                         <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#38bdf8]">
-                          Ready to Write
+                          {t('studio:scriptStudio.readyToWrite')}
                         </div>
                         <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F6]">
-                          Write your first video script
+                          {t('studio:scriptStudio.writeYourFirstVideoScript')}
                         </h2>
                         <p className="text-xs sm:text-sm text-[#8CA0AB] leading-relaxed">
-                          Pick how you want to start—you can switch between Write, Shoot, and Teleprompter anytime.
+                          {t('studio:scriptStudio.pickHowYouWantToStart')}
                         </p>
                       </div>
 
@@ -5213,10 +5223,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#7dd3fc] transition-colors">
-                              Write with AI Guide
+                              {t('studio:scriptStudio.writeWithAiGuide')}
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Answer 3 quick questions to get a complete script in your voice.
+                              {t('studio:scriptStudio.answer3QuickQuestionsToGet')}
                             </p>
                           </div>
                         </button>
@@ -5232,10 +5242,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#7DE3ED] transition-colors">
-                              Use a Proven Template
+                              {t('studio:scriptStudio.useAProvenTemplate')}
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Pick from 10 viral short-form structures with built-in pacing.
+                              {t('studio:scriptStudio.pickFrom10ViralShortForm')}
                             </p>
                           </div>
                         </button>
@@ -5251,10 +5261,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#6EE7B7] transition-colors">
-                              Speak Your Idea
+                              {t('studio:scriptStudio.speakYourIdea')}
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Talk out your rough idea and turn it into a clean spoken script draft.
+                              {t('studio:scriptStudio.talkOutYourRoughIdeaAnd')}
                             </p>
                           </div>
                         </button>
@@ -5270,10 +5280,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6]">
-                              Blank Script
+                              {t('studio:scriptStudio.blankScript')}
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Start typing right away on a clean page.
+                              {t('studio:scriptStudio.startTypingRightAwayOnA')}
                             </p>
                           </div>
                         </button>
@@ -5437,7 +5447,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       <div
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Script Inspector"
+                        aria-label={t('studio:scriptStudio.scriptInspector')}
                         data-testid="desktop-inspector-drawer"
                         className="w-full max-w-[420px] h-full bg-[#090F13] border-l border-white/[0.1] p-4 overflow-y-auto shadow-2xl"
                       >
@@ -5510,7 +5520,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <MobileSheet
         open={mobileLibrarySheetOpen}
         onClose={() => setMobileLibrarySheetOpen(false)}
-        title="Script Library"
+        title={t('studio:scriptStudio.scriptLibrary')}
         subtitle={`${activeScripts.length} active · ${archivedScripts.length} archived`}
         overlayId="mobile-script-library-sheet"
         testId="mobile-script-library-sheet"
@@ -5523,7 +5533,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <MobileSheet
         open={mobileInspectorSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileInspectorSheetOpen(false)}
-        title="Script Inspector"
+        title={t('studio:scriptStudio.scriptInspector')}
         subtitle={activeScript?.title || 'Brief, Shoot, Caption, Edit & Results'}
         overlayId="mobile-script-inspector-sheet"
         testId="mobile-script-inspector-sheet"
@@ -5637,7 +5647,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Campaign Multiplier"
+          aria-label={t('studio:scriptStudio.campaignMultiplier')}
           data-testid="campaign-multiplier-modal"
           className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080B]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6`}
         >
@@ -5645,7 +5655,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <div className="px-4 sm:px-6 py-4 border-b border-[#1A2830] flex items-center justify-between gap-3">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                  One-Shoot Campaign Multiplier
+                  {t('studio:scriptStudio.oneShootCampaignMultiplier')}
                 </span>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-[#F1F5F6]">
                   {activeScript?.title || 'Reel Campaign'}
@@ -5653,7 +5663,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               </div>
               <button
                 type="button"
-                aria-label="Close campaign multiplier"
+                aria-label={t('studio:scriptStudio.closeCampaignMultiplier')}
                 onClick={() => setShowMultiplierModal(false)}
                 className="p-2 text-[#8CA0AB] hover:text-[#F1F5F6] rounded-md border border-[#1E2E37] cursor-pointer"
               >
@@ -5666,7 +5676,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-[#2BB3C0]">
                   <Loader2 className="w-7 h-7 animate-spin" />
                   <span className="text-xs font-mono">
-                    Generating 7-Slide Carousel + 3 Trial Hooks + 3 Story Teasers...
+                    {t('studio:scriptStudio.generating7SlideCarousel3Trial')}
                   </span>
                 </div>
               ) : multiplierError ? (
@@ -5677,7 +5687,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     onClick={() => void handleMultiplyCampaign()}
                     className="px-3 py-1.5 bg-[#38bdf8] text-[#070B0E] font-semibold rounded cursor-pointer"
                   >
-                    Retry
+                    {t('studio:scriptStudio.retry')}
                   </button>
                 </div>
               ) : multiplierResult ? (
@@ -5685,7 +5695,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   {/* 3 Trial Reel A/B Hooks */}
                   <section className="space-y-2.5">
                     <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
-                      3 Trial Reel A/B Hooks
+                      {t('studio:scriptStudio.n3TrialReelABHooks')}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {multiplierResult.trialHooks.map((hook, idx) => (
@@ -5698,9 +5708,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                               {hook.angle}
                             </span>
                             <p className="text-xs font-semibold text-[#F1F5F6] leading-snug">
-                              &ldquo;{hook.spokenHook}&rdquo;
+                              {t('studio:scriptStudio.ldquo')}{hook.spokenHook}{t('studio:scriptStudio.rdquo')}
                             </p>
-                            <p className="text-[11px] text-[#2BB3C0]">Visual: {hook.visualOpener}</p>
+                            <p className="text-[11px] text-[#2BB3C0]">{t('studio:scriptStudio.visual')}{' '}{hook.visualOpener}</p>
                             <p className="text-[11px] text-[#8CA0AB]">{hook.whyItWorks}</p>
                           </div>
                           <button
@@ -5716,12 +5726,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             {copiedMultKey === `hook-${idx}` ? (
                               <>
                                 <Check className="w-3 h-3 text-[#34D399]" />
-                                Copied
+                                {t('studio:scriptStudio.copied')}
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3 h-3" />
-                                Copy Hook
+                                {t('studio:scriptStudio.copyHook')}
                               </>
                             )}
                           </button>
@@ -5734,7 +5744,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   <section className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                        3 Instagram Story Teasers
+                        {t('studio:scriptStudio.n3InstagramStoryTeasers')}
                       </h3>
                       {onOpenVisualStudio && multiplierResult.storyTeasers.length > 0 && (
                         <button
@@ -5757,7 +5767,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1A2430] hover:bg-[#233142] border border-[#38bdf8]/50 text-[11px] font-semibold text-[#7dd3fc] cursor-pointer"
                         >
                           <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
-                          <span>Design Visual</span>
+                          <span>{t('studio:scriptStudio.designVisual')}</span>
                         </button>
                       )}
                     </div>
@@ -5775,7 +5785,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                               {story.overlayCopy}
                             </p>
                             <p className="text-[11px] text-[#34D399]">
-                              Sticker: {story.interactiveSticker}
+                              {t('studio:scriptStudio.sticker')}{' '}{story.interactiveSticker}
                             </p>
                           </div>
                           <button
@@ -5791,12 +5801,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             {copiedMultKey === `story-${idx}` ? (
                               <>
                                 <Check className="w-3 h-3 text-[#34D399]" />
-                                Copied
+                                {t('studio:scriptStudio.copied')}
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3 h-3" />
-                                Copy Story
+                                {t('studio:scriptStudio.copyStory')}
                               </>
                             )}
                           </button>
@@ -5810,7 +5820,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-mono uppercase text-[#34D399]">
-                          7-Slide Companion Carousel
+                          {t('studio:scriptStudio.n7SlideCompanionCarousel')}
                         </span>
                         <h3 className="text-sm font-bold text-[#F1F5F6]">
                           {multiplierResult.carouselTitle}
@@ -5831,7 +5841,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md cursor-pointer"
                         >
                           <Layers className="w-3.5 h-3.5" />
-                          <span>Load 7-Slide Carousel in Photo Designer</span>
+                          <span>{t('studio:scriptStudio.load7SlideCarouselInPhoto')}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -5865,7 +5875,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       {/* Confirmation Dialog for Deleting a Local Script */}
       <ConfirmDialog
         open={pendingDeleteScript !== null}
-        title="Delete Script Draft?"
+        title={t('studio:scriptStudio.deleteScriptDraft')}
         description={
           pendingDeleteScript
             ? `Are you sure you want to permanently remove "${
@@ -5905,7 +5915,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <MobileSheet
         open={mobileAiSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileAiSheetOpen(false)}
-        title="AI Studio Tools"
+        title={t('studio:scriptStudio.aiStudioTools')}
         subtitle={activeScript?.title || 'Brief, Blueprints, Playbook & Polish'}
         overlayId="mobile-ai-actions-sheet"
         testId="mobile-ai-actions-sheet"
@@ -5918,7 +5928,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <MobileSheet
         open={mobileExportSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileExportSheetOpen(false)}
-        title="Export Script"
+        title={t('studio:scriptStudio.exportScript')}
         subtitle={activeScript?.title || 'Markdown, Plain Text, PDF, Word & JSON'}
         overlayId="mobile-export-script-sheet"
         testId="mobile-export-sheet"
@@ -5928,7 +5938,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#7A919D]">
-                Download Script
+                {t('studio:scriptStudio.downloadScript')}
               </div>
               <div className="space-y-1.5">
                 {(
@@ -5962,7 +5972,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
             <div className="space-y-2">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#7A919D]">
-                Copy to Clipboard
+                {t('studio:scriptStudio.copyToClipboard')}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -5975,7 +5985,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#111B21] text-sm font-semibold text-[#F1F5F6] cursor-pointer"
                 >
                   <Copy className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>Markdown</span>
+                  <span>{t('studio:scriptStudio.markdown')}</span>
                 </button>
                 <button
                   type="button"
@@ -5987,14 +5997,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#111B21] text-sm font-semibold text-[#F1F5F6] cursor-pointer"
                 >
                   <FileText className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
-                  <span>Plain Text</span>
+                  <span>{t('studio:scriptStudio.plainText')}</span>
                 </button>
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#7A919D]">
-                Editing Timeline &amp; Cloud
+                {t('studio:scriptStudio.editingTimelineCloud')}
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {supportsFcpxmlExport(editingSoftware) && (
@@ -6003,7 +6013,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     onClick={() => void handleDownloadExport('fcpxml')}
                     className="min-h-[44px] rounded-xl border border-white/[0.1] bg-[#0D1418] font-mono text-xs font-semibold text-[#E2EBEE] cursor-pointer"
                   >
-                    .fcpxml
+                    {t('studio:scriptStudio.fcpxml')}
                   </button>
                 )}
                 <button
@@ -6011,14 +6021,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   onClick={() => void handleDownloadExport('edl')}
                   className="min-h-[44px] rounded-xl border border-white/[0.1] bg-[#0D1418] font-mono text-xs font-semibold text-[#E2EBEE] cursor-pointer"
                 >
-                  .edl
+                  {t('studio:scriptStudio.edl')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDownloadExport('srt')}
                   className="min-h-[44px] rounded-xl border border-white/[0.1] bg-[#0D1418] font-mono text-xs font-semibold text-[#E2EBEE] cursor-pointer"
                 >
-                  .srt
+                  {t('studio:scriptStudio.srt')}
                 </button>
               </div>
               <button
@@ -6043,7 +6053,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <MobileSheet
         open={mobileMoreSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileMoreSheetOpen(false)}
-        title="More Actions"
+        title={t('studio:scriptStudio.moreActions2')}
         subtitle={activeScript?.title || 'Video Editor, Storyboard, Inspector & Export'}
         overlayId="mobile-more-actions-sheet"
         testId="mobile-more-actions-sheet"
@@ -6063,7 +6073,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="10 Proven Script Blueprints"
+            aria-label={t('studio:scriptStudio.n10ProvenScriptBlueprints')}
             data-testid="studio-blueprints-modal"
             className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080B]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6`}
             onClick={(e) => {
@@ -6074,15 +6084,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#38bdf8]">
-                    10 Proven Blueprints
+                    {t('studio:scriptStudio.n10ProvenBlueprints')}
                   </div>
                   <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6]">
-                    Choose a Viral Script Format
+                    {t('studio:scriptStudio.chooseAViralScriptFormat')}
                   </h2>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close blueprints gallery"
+                  aria-label={t('studio:scriptStudio.closeBlueprintsGallery')}
                   onClick={() => setBlueprintsModalOpen(false)}
                   className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-[#8CA0AB] hover:text-white rounded-lg border border-white/[0.1] cursor-pointer"
                 >
@@ -6111,7 +6121,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Voice Brainstorm"
+            aria-label={t('studio:scriptStudio.voiceBrainstorm')}
             data-testid="studio-voice-brainstorm-modal"
             className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080B]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6`}
             onClick={(e) => {
@@ -6122,18 +6132,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#34D399]">
-                    Voice Brainstorm
+                    {t('studio:scriptStudio.voiceBrainstorm')}
                   </div>
                   <h2 className="font-display text-lg font-bold text-[#F1F5F6]">
-                    Speak your rough idea
+                    {t('studio:scriptStudio.speakYourRoughIdea')}
                   </h2>
                   <p className="text-xs text-[#8CA0AB] mt-0.5">
-                    Tap the mic, talk it out naturally, and we&apos;ll turn it into a ready-to-film script draft.
+                    {t('studio:scriptStudio.tapTheMicTalkItOut')}
                   </p>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close voice brainstorm"
+                  aria-label={t('studio:scriptStudio.closeVoiceBrainstorm')}
                   onClick={() => setVoiceBrainstormOpen(false)}
                   className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-[#8CA0AB] hover:text-white rounded-lg border border-white/[0.1] cursor-pointer"
                 >
@@ -6152,7 +6162,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   }}
                 />
                 <span className="text-xs text-[#8CA0AB]">
-                  Tap to dictate — transcript appends below.
+                  {t('studio:scriptStudio.tapToDictateTranscriptAppendsBelow')}
                 </span>
               </div>
 
@@ -6164,7 +6174,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   setVoiceBrainstormError(null);
                   setVoiceBrainstormText(e.target.value);
                 }}
-                placeholder="Example: Tell founders why editing 4K reels takes too long and show a 3-step shortcut..."
+                placeholder={t('studio:scriptStudio.exampleTellFoundersWhyEditing4k')}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] bg-[#090F13] border border-white/[0.1] focus:border-[#34D399] rounded-xl focus:outline-none placeholder-[#556974]"
               />
 
@@ -6180,7 +6190,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   onClick={() => setVoiceBrainstormOpen(false)}
                   className="min-h-[44px] px-4 py-2 text-xs font-medium text-[#A2B3BC] hover:text-white rounded-xl border border-white/[0.1] cursor-pointer"
                 >
-                  Cancel
+                  {t('studio:scriptStudio.cancel')}
                 </button>
                 <button
                   type="button"
@@ -6362,11 +6372,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               }}
               className="min-h-[36px] md:min-h-[26px] px-2.5 rounded-md font-semibold bg-[#38bdf8] text-[#080C0F] hover:bg-[#38bdf8] cursor-pointer"
             >
-              View
+              {t('studio:scriptStudio.view')}
             </button>
             <button
               type="button"
-              aria-label="Dismiss notification"
+              aria-label={t('studio:scriptStudio.dismissNotification')}
               onClick={() => setLearningToast(null)}
               className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] md:min-h-[26px] md:min-w-[26px] rounded-md text-[#8CA0AB] hover:text-white cursor-pointer"
             >

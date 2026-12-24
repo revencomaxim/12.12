@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { aiFetch, getAiAuthToken, getStoredByokGeminiKey } from '../utils/aiClientUtils';
 import {
   CheckCircle2,
@@ -83,6 +84,8 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
   onLiveStatusChange,
   endLiveSignal = 0,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [isRecording, setIsRecording] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(true);
@@ -570,10 +573,10 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1A2830] pb-4">
         <div>
           <p className="text-xs font-mono text-[#2BB3C0]">
-            Real-Time Voice · Spoken Studio Commands
+            {t('studio:liveVoice.realTimeVoiceSpokenStudioCommands')}
           </p>
           <h2 className="font-display text-2xl font-bold text-[#F1F5F6] mt-0.5">
-            Voice Director &amp; Live Co-Director Call
+            {t('studio:liveVoice.voiceDirectorLiveCoDirectorCall')}
           </h2>
         </div>
 
@@ -634,17 +637,17 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
           {liveCallStatus === 'connecting' ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              Connecting Live Call...
+              {t('studio:liveVoice.connectingLiveCall')}
             </>
           ) : liveCallStatus === 'live' ? (
             <>
               <PhoneOff className="w-4 h-4" />
-              End Hands-Free Call
+              {t('studio:liveVoice.endHandsFreeCall')}
             </>
           ) : (
             <>
               <PhoneCall className="w-4 h-4" />
-              Start Live Call
+              {t('studio:liveVoice.startLiveCall')}
             </>
           )}
         </button>
@@ -663,17 +666,17 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
           {isSending ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              Processing Take...
+              {t('studio:liveVoice.processingTake')}
             </>
           ) : isRecording ? (
             <>
               <Square className="w-4 h-4" />
-              Stop &amp; Send
+              {t('studio:liveVoice.stopSend')}
             </>
           ) : (
             <>
               <Mic className="w-4 h-4" />
-              Push-to-Talk
+              {t('studio:liveVoice.pushToTalk')}
             </>
           )}
         </button>
@@ -682,15 +685,15 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
           {liveCallStatus === 'live' ? (
             <span className="inline-flex items-center gap-1.5 text-[#2BB3C0] font-medium">
               <Radio className="w-3.5 h-3.5 animate-pulse" />
-              Full-duplex streaming active — speak naturally or interrupt anytime.
+              {t('studio:liveVoice.fullDuplexStreamingActiveSpeakNaturally')}
             </span>
           ) : isRecording ? (
             <span className="text-[#38bdf8] font-medium">
-              Recording microphone audio... click &ldquo;Stop &amp; Send&rdquo; when finished.
+              {t('studio:liveVoice.recordingMicrophoneAudioClickLdquoStop')}
             </span>
           ) : (
             <span>
-              Hands-free calls save Idea Notes, edit scripts, or navigate tabs mid-shoot.
+              {t('studio:liveVoice.handsFreeCallsSaveIdeaNotes')}
             </span>
           )}
         </div>
@@ -707,9 +710,9 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
         {turns.length === 0 ? (
           <div className="py-8 text-center space-y-2">
             <Wand2 className="w-6 h-6 text-[#2BB3C0] mx-auto opacity-80" />
-            <p className="text-sm text-[#D7E2E7]">Hands-Free Director Ready</p>
+            <p className="text-sm text-[#D7E2E7]">{t('studio:liveVoice.handsFreeDirectorReady')}</p>
             <p className="text-xs text-[#7D939E] max-w-md mx-auto">
-              Start a real-time conversational call with your Co-Director or send a quick voice take with natural Gemini voice playback.
+              {t('studio:liveVoice.startARealTimeConversationalCall')}
             </p>
           </div>
         ) : (
@@ -750,17 +753,17 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
           value={textInput}
           onChange={(e) => setTextInput(e.target.value)}
           disabled={isSending}
-          placeholder="Or type a studio command (e.g., Save a hook note about shadows)..."
+          placeholder={t('studio:liveVoice.orTypeAStudioCommandE')}
           className="flex-1 px-3.5 py-2.5 bg-[#070B0E] border border-[#24353F] rounded-md text-sm text-[#F1F5F6] placeholder-[#5A707C] focus:outline-none focus:border-[#2BB3C0]"
         />
         <button
           type="submit"
           disabled={!textInput.trim() || isSending}
-          aria-label="Send director command"
+          aria-label={t('studio:liveVoice.sendDirectorCommand')}
           className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
         >
           <Send className="w-3.5 h-3.5" />
-          Send
+          {t('studio:liveVoice.send')}
         </button>
       </form>
     </div>

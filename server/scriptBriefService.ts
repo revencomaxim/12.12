@@ -17,6 +17,15 @@ import {
   scanTextForTabooWords,
 } from './aiPolicyGates.ts';
 import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+} from './requestLanguage.ts';
+import {
+  getUiLanguageMeta,
+  normalizeUiLanguage,
+  type UiLanguage,
+} from '../src/i18n/supportedLanguages.ts';
+import {
   estimateDurationSecFromTranscript,
   formatBreakdownBeatLine,
   isValidCachedReelAiBreakdown,
@@ -431,6 +440,7 @@ export interface GenerateBriefQuestionsParams {
   structureContract?: StructureContract | null;
   refreshSparksOnly?: boolean;
   creatorDna?: Record<string, unknown> | null;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface GenerateScriptFromBriefParams {
@@ -467,6 +477,7 @@ export interface GenerateScriptFromBriefParams {
   referenceCtaDirective?: string;
   adaptFormatId?: VideoRadarFormatId;
   formatInputs?: ExpressFormatInputs;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface GenerateBriefConceptsParams extends GenerateScriptFromBriefParams {
@@ -488,6 +499,7 @@ export interface GenerateIdeaLockedBriefSparksParams {
   excludeSuggestions?: string[];
   creatorDna?: Record<string, unknown> | null;
   structureContract?: StructureContract | null;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface ResolvedHookSelection {
@@ -712,8 +724,8 @@ function extractShortcodeFromReference(ref?: BriefReferenceReelInput | null): st
 function extractContentTokens(raw: string): string[] {
   const normalized = cleanText(raw, 4000)
     .toLowerCase()
-    .replace(/#[a-z0-9_]+/gi, (m) => m.slice(1))
-    .replace(/[^a-z0-9\s]+/g, ' ');
+    .replace(/#[\p{L}\p{N}_]+/giu, (m) => m.slice(1))
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ');
   return normalized
     .split(/\s+/)
     .map((w) => w.trim())
@@ -1537,7 +1549,7 @@ function buildDnaSnapshot(brainCtx: CreatorBrainContext): BriefDnaSnapshot {
 function normalizeAngleFingerprint(angle: string): string {
   return String(angle || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -2417,7 +2429,17 @@ export async function generateBriefQuestions(
       ].join('\n')
     : '';
 
+  const questionsUiLang = normalizeUiLanguage(params.uiLanguage);
+  const questionsLangDirective = buildAiLanguageDirective({
+    uiLanguage: questionsUiLang,
+    contentLanguage: brainCtx.dna.contentOutputLanguage,
+    scope: 'script_and_content',
+  });
+  const questionsContentLangName =
+    brainCtx.dna.contentOutputLanguage?.trim() || getUiLanguageMeta(questionsUiLang).englishName;
+
   const prompt = `You are a sharp Creative Director generating a fast, DNA-tailored Creative Brief in JSON.
+${questionsLangDirective}
 
 ${compactDnaBlock}
 
@@ -2436,7 +2458,7 @@ ${avoidBlock}${playbookPromptSuffix}
 
 CRITICAL RULES:
 1. NEVER ask for niche, tone, gear, or language (already in ACTIVE CREATOR DNA).
-2. Write EVERY field strictly in "${brainCtx.dna.contentOutputLanguage}" deeply rooted in this creator's actual Niche (${brainCtx.dna.primaryNiche || 'their field'}), Tone (${brainCtx.dna.toneOfVoice || 'direct'}), Offers (${brainCtx.dna.coreOffers || 'their work'}), and Filming Style (${brainCtx.dna.gearFormat || 'their setup'}).
+2. Write interview question prompts/labels/helperText in the UI language and write idea/hook quickOptions in "${questionsContentLangName}", deeply rooted in this creator's actual Niche (${brainCtx.dna.primaryNiche || 'their field'}), Tone (${brainCtx.dna.toneOfVoice || 'direct'}), Offers (${brainCtx.dna.coreOffers || 'their work'}), and Filming Style (${brainCtx.dna.gearFormat || 'their setup'}).
 3. Q1 ("subject") quickOptions (4–5 Idea Sparks) and Q4 ("hook_angle") quickOptions (4–5 hook angles) MUST fuse the creator's exact Creator DNA with the reference video's structural mechanic — concrete, niche-native, personal angles (story/turning point, contrarian take, behind-the-scenes moment, practical workflow fix).${
     activeStructureContract
       ? ` EVERY Q1 subject Idea Spark MUST satisfy this Premise Rule: ${activeStructureContract.premiseRule}`
@@ -3225,10 +3247,12 @@ ${
   }`;
 }
 
+const BRIEF_UNICODE_WORD_RE = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+
 export function countSpokenWords(text: string | null | undefined): number {
   const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return 0;
-  return cleaned.split(/\s+/).filter(Boolean).length;
+  return (cleaned.match(BRIEF_UNICODE_WORD_RE) || []).length;
 }
 
 /**
@@ -3324,7 +3348,7 @@ export function reallocateProportionalBeatTimestamps(
 function normalizePhraseForMatch(raw: string): string {
   return String(raw || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -3334,11 +3358,11 @@ function pickSalientAnchorPhrase(spokenText: string): string {
     .replace(/[\r\n]+/g, ' ')
     .trim()
     .split(/\s+/)
-    .map((w) => w.replace(/^[^A-Za-z0-9$]+|[^A-Za-z0-9%]+$/g, ''))
+    .map((w) => w.replace(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu, ''))
     .filter(Boolean);
   if (words.length === 0) return '';
   for (let i = 0; i < words.length; i += 1) {
-    const clean = words[i].toLowerCase().replace(/[^a-z0-9]/g, '');
+    const clean = words[i].toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
     if (clean.length >= 4 && !STOPWORDS.has(clean)) {
       const slice = words.slice(i, Math.min(words.length, i + 2)).join(' ');
       return slice.slice(0, 36);
@@ -4332,10 +4356,17 @@ export async function generateScriptFromBrief(
     : [perfRulesBlock, learningCtx?.promptBlock].filter(
         (s): s is string => typeof s === 'string' && s.trim().length > 0
       );
-  const basePrompt =
+  const scriptUiLang = normalizeUiLanguage(params.uiLanguage);
+  const scriptLangDirective = buildAiLanguageDirective({
+    uiLanguage: scriptUiLang,
+    contentLanguage: brainCtx.dna.contentOutputLanguage,
+    scope: 'script_and_content',
+  });
+  const basePromptBody =
     dynamicSuffixes.length > 0
       ? `${staticBasePrompt}\n\n${dynamicSuffixes.join('\n\n')}`
       : staticBasePrompt;
+  const basePrompt = `${scriptLangDirective}\n\n${basePromptBody}`;
 
   const responseSchema: Record<string, unknown> = isDeepVisual
     ? CINEMATIC_SHOT_LIST_RESPONSE_SCHEMA
@@ -4905,7 +4936,12 @@ export async function generateScriptConceptsFromBrief(
     (params.blueprintId ? compileProvenBlueprintByIdContract(params.blueprintId) : null) ||
     null;
 
-  const basePrompt = buildScriptConceptsPrompt({
+  const conceptsLangDirective = buildAiLanguageDirective({
+    uiLanguage: normalizeUiLanguage(params.uiLanguage),
+    contentLanguage: brainCtx.dna.contentOutputLanguage,
+    scope: 'script_and_content',
+  });
+  const basePrompt = `${conceptsLangDirective}\n\n${buildScriptConceptsPrompt({
     brainCtx,
     mode: params.mode,
     referenceReel: params.referenceReel,
@@ -4929,7 +4965,7 @@ export async function generateScriptConceptsFromBrief(
     difficultyLevel: resolvedDifficultyLevel,
     mustIncludeLine: resolvedMustIncludeLine,
     avoidConceptTitles: params.avoidConceptTitles,
-  });
+  })}`;
 
   const responseSchema: Record<string, unknown> = {
     type: Type.OBJECT,
@@ -5242,7 +5278,17 @@ export async function generateIdeaLockedBriefSparks(
   const sparksPlaybookSuffix =
     sparksDynamicParts.length > 0 ? `\n\n${sparksDynamicParts.join('\n\n')}` : '';
 
+  const sparksUiLang = normalizeUiLanguage(params.uiLanguage);
+  const sparksLangDirective = buildAiLanguageDirective({
+    uiLanguage: sparksUiLang,
+    contentLanguage: brainCtx.dna.contentOutputLanguage,
+    scope: 'script_and_content',
+  });
+  const sparksOutputLangName =
+    brainCtx.dna.contentOutputLanguage?.trim() || getUiLanguageMeta(sparksUiLang).englishName;
+
   const prompt = `You are a sharp short-form story producer generating ultra-fast, IDEA-LOCKED suggestions for Tab 2 of a video brief.
+${sparksLangDirective}
 
 ${compactDnaBlock}
 
@@ -5267,7 +5313,7 @@ Return ONLY valid JSON with this exact shape:
 
 STRICT RULES:
 1. EVERY SINGLE hook and angleSuggestion MUST explicitly connect to "${idea}". NEVER drift into unrelated niches, gym/fitness clichés, or generic advice.
-2. Match the creator's Tone of Voice and write strictly in "${brainCtx.dna.contentOutputLanguage || 'English'}".
+2. Match the creator's Tone of Voice and write hooks strictly in "${sparksOutputLangName}".
 3. Zero placeholders like "[insert ...]", zero generic labels like "Contrarian myth-bust" or "Side-by-side comparison"—write real usable lines/beats.
 ${tabooWords.length > 0 ? `4. NEVER use these taboo words: ${tabooWords.join(', ')}.` : ''}${sparksPlaybookSuffix}`;
 
@@ -5401,7 +5447,11 @@ function buildDeterministicSlotFallbackSuggestions(params: {
 }
 
 export async function generateDynamicSlotSuggestions(
-  params: SlotSuggestionsRequest & { userId: string; profileId: string },
+  params: SlotSuggestionsRequest & {
+    userId: string;
+    profileId: string;
+    uiLanguage?: UiLanguage | string;
+  },
   deps: ScriptBriefServiceDeps = {}
 ): Promise<SlotSuggestionsResponse> {
   const startedAt = Date.now();
@@ -5497,7 +5547,14 @@ export async function generateDynamicSlotSuggestions(
     .map(([slotId, arr]) => `  * ${slotId}: ${arr.slice(0, 8).join(' | ')}`)
     .join('\n');
 
+  const slotLangDirective = buildAiLanguageDirective({
+    uiLanguage: normalizeUiLanguage(params.uiLanguage),
+    contentLanguage: brainCtx.dna.contentOutputLanguage,
+    scope: 'script_and_content',
+  });
+
   const prompt = `You are a sharp short-form Script Producer filling structure-locked Tab 2 creator slots in JSON.
+${slotLangDirective}
 
 ${compactDnaBlock}
 
@@ -5604,6 +5661,7 @@ export interface GenerateExpressAdaptedScriptParams {
   creatorDna?: Record<string, unknown> | null;
   adaptFormatId?: VideoRadarFormatId;
   formatInputs?: ExpressFormatInputs;
+  uiLanguage?: UiLanguage | string;
 }
 
 export interface GenerateExpressAdaptedScriptResult extends GenerateScriptFromBriefResult {
@@ -5980,6 +6038,7 @@ export async function generateExpressAdaptedScript(
       referenceReel: mergedReferenceReel,
       creatorDna: params.creatorDna,
       targetDurationSec: effectiveDurationSec,
+      uiLanguage: params.uiLanguage,
     });
     compiledContract = compiledResult.structureContract;
 
@@ -6109,6 +6168,7 @@ export async function generateExpressAdaptedScript(
       creatorDna: params.creatorDna,
       adaptFormatId: resolvedAdaptFormatId,
       formatInputs: resolvedFormatInputs,
+      uiLanguage: params.uiLanguage,
     },
     deps
   );
@@ -6175,6 +6235,7 @@ export function createGenerateFromBriefRouteHandler(
       const rawProfileId =
         typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
       const creatorDna = options.buildBrainDnaInputFromRequest(req);
+      const requestUiLanguage = getRequestUiLanguage(req);
 
       if (rawMode === 'express') {
         const answersRec =
@@ -6287,6 +6348,7 @@ export function createGenerateFromBriefRouteHandler(
             deliveryFormat,
             videoGoal,
             creatorDna,
+            uiLanguage: requestUiLanguage,
             ...(adaptFormatId ? { adaptFormatId } : {}),
             ...(formatInputs ? { formatInputs } : {}),
           },
@@ -6472,6 +6534,7 @@ export function createGenerateFromBriefRouteHandler(
           selectedConcept,
           conceptRefinementNote,
           creatorDna,
+          uiLanguage: requestUiLanguage,
         },
         options.serviceDeps
       );

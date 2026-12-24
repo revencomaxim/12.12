@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -59,6 +60,8 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
   onExitPreview,
   onFeedbackChange,
 }) => {
+  useRequireNamespace('studio');
+  const { t } = useLanguage();
   const [reviewState, setReviewState] = useState<ScriptReviewState>(() => {
     const local = loadClientReviewFeedback(snapshot.scriptId);
     const base =
@@ -148,7 +151,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                 className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] whitespace-nowrap cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Back to Studio</span>
+                <span>{t('studio:clientReview.backToStudio')}</span>
               </button>
             )}
             <div className="flex items-center gap-2 min-w-0">
@@ -157,7 +160,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#38bdf8] truncate">
-                  YouTuMax · Client Script Review
+                  {t('studio:clientReview.youtumaxClientScriptReview')}
                   {snapshot.config.clientLabel ? ` · ${snapshot.config.clientLabel}` : ''}
                 </div>
                 <div className="text-xs sm:text-sm font-semibold text-[#F8FAFC] truncate">
@@ -202,9 +205,9 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#94A3B8]">
-                <span className="text-[#38bdf8] uppercase tracking-wider">Script Blueprint</span>
+                <span className="text-[#38bdf8] uppercase tracking-wider">{t('studio:clientReview.scriptBlueprint')}</span>
                 <span className="tabular-nums">{snapshot.targetLength}</span>
-                <span className="tabular-nums">{snapshot.beats.length} beats</span>
+                <span className="tabular-nums">{snapshot.beats.length}{' '}{t('studio:clientReview.beats')}</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
                 {snapshot.title}
@@ -214,7 +217,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
               )}
               {snapshot.goal && (
                 <p className="text-xs text-[#CBD5E1] pt-1">
-                  <span className="text-[#8CA0AB] font-medium">Goal: </span>
+                  <span className="text-[#8CA0AB] font-medium">{t('studio:clientReview.goal')}{' '}</span>
                   {snapshot.goal}
                 </p>
               )}
@@ -233,7 +236,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   }`}
                 >
                   <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Request Changes</span>
+                  <span>{t('studio:clientReview.requestChanges')}</span>
                 </button>
                 <button
                   type="button"
@@ -259,11 +262,11 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
           <div className="lg:col-span-7 space-y-3 min-w-0">
             <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-[#94A3B8]">
-                Beat-by-Beat Script ({snapshot.beats.length})
+                {t('studio:clientReview.beatByBeatScript')}{snapshot.beats.length})
               </h2>
               {snapshot.config.allowComments && (
                 <span className="text-[11px] text-[#64748B]">
-                  Tap any beat to leave time-stamped notes
+                  {t('studio:clientReview.tapAnyBeatToLeaveTime')}
                 </span>
               )}
             </div>
@@ -300,7 +303,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                         <MessageSquarePlus className="w-3 h-3" aria-hidden="true" />
                         <span>
                           {beatComments.length > 0
-                            ? `${beatComments.length} note${beatComments.length === 1 ? '' : 's'}`
+                            ? t('studio:plurals.noteCount', { count: beatComments.length })
                             : 'Comment'}
                         </span>
                       </button>
@@ -309,14 +312,14 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
 
                   {beat.spokenScript && (
                     <p className="text-sm sm:text-[15px] text-[#F1F5F9] leading-relaxed whitespace-pre-wrap">
-                      &ldquo;{beat.spokenScript}&rdquo;
+                      {t('studio:clientReview.ldquo')}{beat.spokenScript}{t('studio:clientReview.rdquo')}
                     </p>
                   )}
 
                   {beat.onScreenText && (
                     <div className="rounded-lg bg-[#090D12] border border-white/[0.07] px-3 py-2">
                       <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8] block mb-0.5">
-                        On-Screen Text
+                        {t('studio:clientReview.onScreenText')}
                       </span>
                       <span className="text-xs font-medium text-[#E2E8F0]">
                         {beat.onScreenText}
@@ -327,7 +330,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   {snapshot.config.showVisualCues && beat.visualCue && (
                     <div className="text-xs text-[#94A3B8] leading-relaxed">
                       <span className="text-[#64748B] font-mono uppercase text-[10px] mr-1.5">
-                        Visual:
+                        {t('studio:clientReview.visual')}
                       </span>
                       {beat.visualCue}
                     </div>
@@ -366,7 +369,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
             {snapshot.caption && (
               <section className="rounded-2xl bg-[#10151C] border border-white/[0.08] p-4 space-y-1.5">
                 <h3 className="text-[11px] font-mono uppercase tracking-[0.09em] text-[#94A3B8]">
-                  Caption Draft
+                  {t('studio:clientReview.captionDraft')}
                 </h3>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed whitespace-pre-wrap">
                   {snapshot.caption}
@@ -386,38 +389,38 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-                    <h2 className="text-sm font-semibold text-[#F8FAFC]">Leave Script Feedback</h2>
+                    <h2 className="text-sm font-semibold text-[#F8FAFC]">{t('studio:clientReview.leaveScriptFeedback')}</h2>
                   </div>
                   <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
-                    {reviewState.comments.length} total
+                    {reviewState.comments.length}{' '}{t('studio:clientReview.total')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label className="block space-y-1">
-                    <span className="text-[11px] text-[#94A3B8] font-medium">Your Name</span>
+                    <span className="text-[11px] text-[#94A3B8] font-medium">{t('studio:clientReview.yourName')}</span>
                     <input
                       type="text"
                       data-testid="client-review-name-input"
                       value={reviewerName}
                       onChange={(e) => setReviewerName(e.target.value)}
-                      placeholder="e.g. Alex (Brand Lead)"
+                      placeholder={t('studio:clientReview.eGAlexBrandLead')}
                       className="w-full min-h-[38px] px-3 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs text-[#F8FAFC] placeholder:text-[#475569]"
                     />
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="text-[11px] text-[#94A3B8] font-medium">Target Beat</span>
+                    <span className="text-[11px] text-[#94A3B8] font-medium">{t('studio:clientReview.targetBeat')}</span>
                     <select
                       data-testid="client-review-beat-select"
                       value={selectedBeatId}
                       onChange={(e) => setSelectedBeatId(e.target.value)}
                       className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs text-[#F8FAFC]"
                     >
-                      <option value="__general__">Overall Script</option>
+                      <option value="__general__">{t('studio:clientReview.overallScript')}</option>
                       {snapshot.beats.map((b, i) => (
                         <option key={b.id} value={b.id}>
-                          Beat {i + 1}: {b.timeSegment} · {b.section}
+                          {t('studio:clientReview.beat')}{' '}{i + 1}: {b.timeSegment} · {b.section}
                         </option>
                       ))}
                     </select>
@@ -466,7 +469,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] disabled:opacity-45 disabled:cursor-not-allowed text-[#080B0E] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Post Feedback</span>
+                  <span>{t('studio:clientReview.postFeedback')}</span>
                 </button>
               </form>
             )}
@@ -474,11 +477,11 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
             {/* Activity Feed */}
             <div className="rounded-2xl bg-[#10151C] border border-white/[0.08] p-4 space-y-2.5">
               <h3 className="text-xs font-mono uppercase tracking-[0.09em] text-[#94A3B8]">
-                Feedback Activity ({reviewState.comments.length})
+                {t('studio:clientReview.feedbackActivity')}{reviewState.comments.length})
               </h3>
               {reviewState.comments.length === 0 ? (
                 <p className="text-xs text-[#64748B] leading-relaxed">
-                  No comments yet. Select any beat on the left or leave an overall script note above.
+                  {t('studio:clientReview.noCommentsYetSelectAnyBeat')}
                 </p>
               ) : (
                 <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">

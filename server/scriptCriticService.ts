@@ -166,7 +166,7 @@ export function detectAdjacentBeatPhraseRepetitions(
   const normalizeWords = (text: string): string[] =>
     String(text || '')
       .toLowerCase()
-      .replace(/[^a-z0-9\s]+/g, ' ')
+      .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
       .split(/\s+/)
       .filter(Boolean);
 
@@ -426,7 +426,7 @@ export function detectDeadAiIdioms(
           code: 'voice_cliche',
           severity: 'high',
           issue: `Beat ${i + 1} uses dead AI cliché "${pattern.label}" instead of grounded human creator phrasing.`,
-          concreteFix: `Replace "${pattern.label}" in Beat ${i + 1} with a concrete, specific creator observation in plain spoken English.`,
+          concreteFix: `Replace "${pattern.label}" in Beat ${i + 1} with a concrete, specific creator observation in natural spoken phrasing matching the script language.`,
         });
       }
     }
