@@ -6,6 +6,8 @@ import {
   computeSafeAggregateEngagementRate,
 } from './channelPulseViewMath.ts';
 import { buildProfileStorageKey, getActiveStorageScope } from './scopedStorage.ts';
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 export type InstagramViewSource =
   | 'scrapecreators_api'
@@ -237,8 +239,9 @@ export function formatPulseWindowDateRange(
   if (timestamps.length === 0) return '';
   const minTs = Math.min(...timestamps);
   const maxTs = Math.max(...timestamps);
+  const bcp47 = getIntlLocale(getActiveUiLanguage());
   const fmtShort = (sec: number, includeYear: boolean) =>
-    new Date(sec * 1000).toLocaleDateString('en-US', {
+    new Date(sec * 1000).toLocaleDateString(bcp47, {
       month: 'short',
       day: 'numeric',
       ...(includeYear ? { year: 'numeric' } : {}),
@@ -798,10 +801,10 @@ export interface ImportedViewEntry {
 function tokenizeHeadline(text: string): string[] {
   const raw = (text || '').toLowerCase();
   const baseWords = raw
-    .replace(/[^a-z0-9ăâîșț]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !['the', 'and', 'for', 'your', 'with', 'all', 'this', 'that', 'you', 'are', 'out', 'day'].includes(w));
-  const compactHyph = (raw.match(/[a-z0-9]+-[a-z0-9]+/g) || []).map((m) => m.replace(/-/g, ''));
+  const compactHyph = (raw.match(/[\p{L}\p{N}]+-[\p{L}\p{N}]+/gu) || []).map((m) => m.replace(/-/g, ''));
   return Array.from(new Set([...baseWords, ...compactHyph]));
 }
 

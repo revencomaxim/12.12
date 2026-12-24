@@ -132,25 +132,53 @@ export function inferStructureArchetype(input: {
     .toLowerCase()
     .trim();
 
-  if (/\b(experiment|tested|i tried|challenge|verdict|days? of|hours? of)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:experiment|tested|i\s+tried|challenge|verdict|days?\s+of|hours?\s+of|getestet|am\s+testat|probé|j'ai\s+testé|ho\s+testato|testei|эксперимент|челлендж|протестировал\p{L}*|\d+\s+(?:дн\p{L}*|tage|zile|días|jours|giorni|dias))(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'experiment_verdict';
   }
-  if (/\b(myth|lie|wrong|stop doing|contrarian|unpopular|mistake|truth about)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:myth|lie|wrong|stop\s+doing|contrarian|unpopular|mistake|truth\s+about|mythos|fehler|hör\s+auf|greșeală|mit|error|mito|deja\s+de|erreur|mythe|errore|erro|ошибк\p{L}*|миф|ложь|правда\s+о|перестань\s+делать)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'contrarian_myth_bust';
   }
-  if (/\b(breakdown|case study|teardown|how .* went viral|deconstruct|analyzed)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:breakdown|case\s+study|teardown|how\s+.*\s+went\s+viral|deconstruct|analyzed|fallstudie|analyse|studiu\s+de\s+caz|analiză|desglose|caso\s+de\s+estudio|étude\s+de\s+cas|caso\s+studio|estudo\s+de\s+caso|разбор|кейс|почему\s+.*\s+вирусн\p{L}*)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'case_study_breakdown';
   }
-  if (/\b(step by step|tutorial|how to|framework|playbook|blueprint|guide|checklist)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:step\s+by\s+step|tutorial|how\s+to|framework|playbook|blueprint|guide|checklist|anleitung|schritt\s+für\s+schritt|ghid|pas\s+cu\s+pas|paso\s+a\s+paso|tutoriel|guida|passo\s+a\s+passo|пошагов\p{L}*|туториал|гайд|чек[- ]?лист|как\s+сделать)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'step_by_step_tutorial';
   }
-  if (/\b(story|storytime|journey|behind the scenes|bts|day in the life|confession)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:story|storytime|journey|behind\s+the\s+scenes|bts|day\s+in\s+the\s+life|confession|geschichte|poveste|historia|histoire|storia|história|истори\p{L}*|закулисье|признани\p{L}*)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'story_arc';
   }
-  if (/\b(vs\.?|versus|compare|comparison|cheap vs|before and after|before\/after)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:vs\.?|versus|compare|comparison|cheap\s+vs|before\s+and\s+after|before\/after|vergleich|vorher[\s-]?nachher|comparație|comparación|comparaison|confronto|comparação|сравнени\p{L}*|против|до\s+и\s+после)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'comparison_versus';
   }
-  if (/\b(top \d+|\d+ ways|\d+ tips|\d+ tools|\d+ rules|listicle|ranked)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:top\s+\d+|\d+\s+(?:ways|tips|tools|rules|tipps|regeln|wege|sfaturi|reguli|consejos|reglas|conseils|règles|consigli|regole|dicas|regras|совет\p{L}*|способ\p{L}*|правил\p{L}*|инструмент\p{L}*)|listicle|ranked|топ[- ]?\d+)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'rapid_listicle';
   }
 

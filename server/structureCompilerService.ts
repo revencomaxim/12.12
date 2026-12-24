@@ -236,36 +236,66 @@ export function inferCanonicalStructureArchetype(
   if (
     detectedFormat === 'cinematic_broll' ||
     detectedFormat === 'text_overlay_loop' ||
-    /\b(cinematic|b-roll montage|visual montage|aesthetic sequence|silent visual)\b/.test(combined)
+    /(?<![\p{L}\p{N}])(?:cinematic|b-roll\s+montage|visual\s+montage|aesthetic\s+sequence|silent\s+visual|kinematisch|montaj\s+vizual|montaje\s+visual|montage\s+visuel|montaggio\s+visivo|montagem\s+visual|кинематографич\p{L}*|визуальн\p{L}*\s+монтаж|без\s+слов)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
   ) {
     return 'cinematic_visual_montage';
   }
   if (
-    /\b(\d+\s*[- ]?step|countdown|numbered|listicle|\d+\s+ways|\d+\s+rules|\d+\s+signs|\d+\s+things|escalating\s+list)\b/.test(
+    /(?<![\p{L}\p{N}])(?:\d+\s*[- ]?(?:step|schritt|pas|paso|étape|passo|шаг)|countdown|numbered|listicle|\d+\s+(?:ways|rules|signs|things|wege|regeln|tipps|pași|reguli|greșeli|formas|reglas|errores|consejos|façons|règles|erreurs|modi|regole|errori|maneiras|regras|dicas|способ\p{L}*|правил\p{L}*|ошиб\p{L}*|совет\p{L}*|причин\p{L}*)|escalating\s+list)(?![\p{L}\p{N}])/iu.test(
       combined
     )
   ) {
     return 'numbered_steps_loop';
   }
-  if (/\b(paradox|manifesto|counterintuitive truth|philosophy|belief shift|identity reframe)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:paradox|manifesto|counterintuitive\s+truth|philosophy|belief\s+shift|identity\s+reframe|manifest|paradoxon|paradoja|paradoxe|paradosso|парадокс|манифест|философ\p{L}*)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'paradox_manifesto';
   }
-  if (/\b(experiment|tested|i tried|challenge|verdict|\d+\s+days?)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:experiment|tested|i\s+tried|challenge|verdict|\d+\s+(?:days?|tage|zile|días|jours|giorni|dias|дн\p{L}*)|getestet|am\s+testat|probé|j'ai\s+testé|ho\s+testato|testei|эксперимент|челлендж|я\s+протестировал\p{L}*|испытани\p{L}*)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'experiment_verdict';
   }
-  if (/\b(mistake|stop doing|costing you|killing your|wrong way|myth|lie|reframe)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:mistake|stop\s+doing|costing\s+you|killing\s+your|wrong\s+way|myth|lie|reframe|fehler|hör\s+auf|mythos|greșeală|nu\s+mai\s+face|mit|error|deja\s+de|mito|erreur|arrête\s+de|mythe|errore|smetti\s+di|erro|pare\s+de|ошибк\p{L}*|перестань\s+делать|миф|ложь)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'mistake_reframe';
   }
-  if (/\b(contrarian|unpopular|nobody tells you|tutorial|how to|step by step|walkthrough|framework|playbook|method)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:contrarian|unpopular|nobody\s+tells\s+you|tutorial|how\s+to|step\s+by\s+step|walkthrough|framework|playbook|method|anleitung|schritt\s+für\s+schritt|ghid|pas\s+cu\s+pas|paso\s+a\s+paso|cómo|tutoriel|étape\s+par\s+étape|guida|passo\s+dopo\s+passo|passo\s+a\s+passo|как\s+сделать|пошагов\p{L}*|туториал|фреймворк|метод|непопулярн\p{L}*\s+мнение)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'contrarian_tutorial';
   }
-  if (/\b(case study|breakdown|teardown|deconstruct|analyzed)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:case\s+study|breakdown|teardown|deconstruct|analyzed|fallstudie|analyse|studiu\s+de\s+caz|analiză|caso\s+de\s+estudio|desglose|étude\s+de\s+cas|caso\s+studio|estudo\s+de\s+caso|разбор\s+кейс\p{L}*|кейс|деконструкц\p{L}*)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'case_study_breakdown';
   }
-  if (/\b(vs\.?|versus|compare|comparison|before and after|before\/after)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:vs\.?|versus|compare|comparison|before\s+and\s+after|before\/after|vergleich|vorher[\s-]?nachher|comparație|înainte\s+și\s+după|comparación|antes\s+y\s+después|comparaison|avant[\s/-]?après|confronto|prima\s+e\s+dopo|comparação|antes\s+e\s+depois|сравнени\p{L}*|против|до\s+и\s+после)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'comparison_versus';
   }
-  if (/\b(story|confession|lesson|journey|turning point|personal|behind the scenes)\b/.test(combined)) {
+  if (
+    /(?<![\p{L}\p{N}])(?:story|confession|lesson|journey|turning\s+point|personal|behind\s+the\s+scenes|geschichte|geständnis|poveste|confesiune|historia|confesión|histoire|storia|história|истори\p{L}*|признани\p{L}*|урок|закулисье)(?![\p{L}\p{N}])/iu.test(
+      combined
+    )
+  ) {
     return 'story_lesson';
   }
   return 'contrarian_tutorial';

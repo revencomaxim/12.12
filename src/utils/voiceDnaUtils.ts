@@ -302,19 +302,20 @@ export function detectInstagramStoryRequest(rawMessage: string): boolean {
 
   // Explicitly exclude Reel-only storytelling requests unless they also say "instagram story / ig story / story frames"
   const explicitIgStory =
-    /\b(ig|instagram)\s+stor(y|ies)\b/i.test(lower) ||
-    /\bstor(y|ies)\s+(ideas?|sequences?|frames?|slides?|prompts?|polls?|stickers?|bts)\b/i.test(lower) ||
-    /\b(give|write|make|create|suggest|draft|turn\s+(this|it)\s+into)\b[^.?!]{0,45}\bstor(y|ies)\b/i.test(lower) ||
-    /\b(daily|raw|casual|today'?s)\s+stor(y|ies)\b/i.test(lower);
+    /(?<![\p{L}\p{N}])(ig|instagram)\s+(?:stor(?:y|ies)|storie|historias?|сторис|истори\p{L}*)(?![\p{L}\p{N}])/iu.test(lower) ||
+    /(?<![\p{L}\p{N}])(?:historias?|storie|stories|сторис|истори\p{L}*)\s+(?:de|di|pour|pentru|für|в|для)\s+(?:ig|instagram|инстаграм\p{L}*)(?![\p{L}\p{N}])/iu.test(lower) ||
+    /(?<![\p{L}\p{N}])(?:stor(?:y|ies)|storie|сторис)(?:-|\s+)(?:ideas?|ideen|idei|sequences?|sequenz\p{L}*|secvenț\p{L}*|séquence\p{L}*|sequenza|sequência|frames?|slides?|prompts?|polls?|stickers?|bts|launch|сери\p{L}*|иде\p{L}*|кадр\p{L}*)(?![\p{L}\p{N}])/iu.test(lower) ||
+    /(?<![\p{L}\p{N}])(give|write|make|create|suggest|draft|turn\s+(this|it)\s+into|entwirf|schreib|mach|schițează|creează|redacta|escribe|haz|rédige|crée|bozza|scrivi|crea|crie|escreva|сделай|напиши|создай\p{L}*)(?![\p{L}\p{N}])[^.?!]{0,55}(?<![\p{L}\p{N}])(stor(?:y|ies)|storie|сторис)(?![\p{L}\p{N}])/iu.test(lower) ||
+    /(?<![\p{L}\p{N}])(daily|raw|casual|today'?s|tägliche|zilnice|diarias|quotidiennes|giornaliere|diárias|ежедневн\p{L}*)\s+(?:stor(?:y|ies)|storie|historias?|сторис)(?![\p{L}\p{N}])/iu.test(lower);
 
   if (explicitIgStory) return true;
 
   // Avoid false-positives on "storytelling Reel" or "backstory"
-  if (/\b(storytelling|backstory|story\s+arc|story\s+driven\s+reel)\b/i.test(lower)) {
+  if (/(?<![\p{L}\p{N}])(storytelling|backstory|story\s+arc|story\s+driven\s+reel|сторителлинг\p{L}*)(?![\p{L}\p{N}])/iu.test(lower)) {
     return false;
   }
 
-  return /\bstory\s+idea/i.test(lower);
+  return /(?<![\p{L}\p{N}])(story\s+idea|story-ideen|idei\s+de\s+stor(?:y|ies)|ideas?\s+de\s+historias?|idées?\s+de\s+stor(?:y|ies)|idee\s+per\s+storie|ideias?\s+de\s+stories|иде\p{L}*\s+для\s+сторис)(?![\p{L}\p{N}])/iu.test(lower);
 }
 
 /**

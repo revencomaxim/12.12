@@ -218,7 +218,7 @@ export function classifyAgentTurnReasoning(params: {
 
   // Explicit command to skip brainstorming and write immediately
   const wantsImmediateScript =
-    /\b(just write|write the script now|write it now|skip questions|no questions|draft (?:me )?(?:a|the) (?:\d+s? )?(?:talking head|voiceover|hybrid|cinematic|reel|short|youtube)? ?script|give me the full script|generate the script now)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:just\s+write|write\s+the\s+script\s+now|write\s+it\s+now|skip\s+questions|no\s+questions|draft\s+(?:me\s+)?(?:a|the)\s+(?:\d+s?\s+)?(?:talking\s+head|voiceover|hybrid|cinematic|reel|short|youtube)?\s*script|give\s+me\s+the\s+full\s+script|generate\s+the\s+script\s+now|schreib\s+(?:mir\s+)?(?:sofort\s+|einfach\s+)?das\s+skript|keine\s+fragen|scrie\s+(?:direct\s+)?scriptul|fără\s+întrebări|escribe\s+(?:el\s+guion\s+ahora|directamente\s+el\s+guion)|sin\s+preguntas|[ée]cris\s+(?:le\s+script\s+maintenant|directement\s+le\s+script)|sans\s+questions|scrivi\s+(?:subito\s+)?lo\s+script|senza\s+domande|escreva\s+(?:o\s+roteiro\s+agora|direto\s+o\s+roteiro)|sem\s+perguntas|просто\s+напиши\s+сценарий|напиши\s+(?:полный\s+)?сценарий\s+(?:прямо\s+)?сейчас|без\s+вопросов|пропусти\s+вопросы)(?![\p{L}\p{N}])/iu.test(
       lower
     );
   if (wantsImmediateScript) {
@@ -232,7 +232,7 @@ export function classifyAgentTurnReasoning(params: {
 
   // Explicit brainstorm or raw/partial exploratory idea
   const asksToBrainstorm =
-    /\b(brainstorm|help me flesh out|help me shape|i have a rough idea|raw idea|partial idea|thinking about making a video|idea about|explore an angle|what angle should i take)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:brainstorm|help\s+me\s+flesh\s+out|help\s+me\s+shape|i\s+have\s+a\s+rough\s+idea|raw\s+idea|partial\s+idea|thinking\s+about\s+making\s+a\s+video|idea\s+about|explore\s+an\s+angle|what\s+angle\s+should\s+i\s+take|brainstorme|grobe\s+idee|hilf\s+mir.*auszuarbeiten|am\s+o\s+idee\s+brută|ajută-mă\s+să\s+dezvolt|lluvia\s+de\s+ideas|tengo\s+una\s+idea\s+inicial|remue-méninges|j'ai\s+une\s+idée\s+brute|ho\s+un'idea\s+grezza|tenho\s+uma\s+ideia\s+inicial|мозговой\s+штурм|поштурм\p{L}*|есть\s+сырая\s+идея|думаю\s+снять\s+видео\s+о|помоги\s+продумать\s+идею)(?![\p{L}\p{N}])/iu.test(
       lower
     );
   if (asksToBrainstorm && !params.hasApprovedBrief) {
@@ -241,12 +241,14 @@ export function classifyAgentTurnReasoning(params: {
 
   // Strategic / analytical question that does NOT ask for a script
   const asksScriptOutput =
-    /\b(script|rewrite|talking head|monologue|voiceover|shot list|hook lines?|write a reel|draft a reel)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:script|rewrite|talking\s+head|monologue|voiceover|shot\s+list|hook\s+lines?|write\s+a\s+reel|draft\s+a\s+reel|skript|umschreiben|shot[- ]?liste|rescrie|guion|reescribe|r[ée][ée]cris|riscrivi|roteiro|reescreva|сценарий|скрипт|перепиши|говорящ\p{L}*\s+голов\p{L}*|монолог|озвучк\p{L}*|шот[- ]?лист)(?![\p{L}\p{N}])/iu.test(
       lower
     );
   const looksLikeQuestion =
     /\?$/.test(msg) ||
-    /^(why|how|what|when|should|which|compare|audit|review|analyze|explain|tell me)\b/i.test(lower);
+    /^(?:why|how|what|when|should|which|compare|audit|review|analyze|explain|tell\s+me|warum|wie|was|wann|soll|welche|vergleich|analysiere|erkläre|de\s+ce|cum|ce|când|compară|analizează|explică|por\s+qué|cómo|qué|cuándo|compara|analiza|explica|pourquoi|comment|quoi|quand|compare|analyse|explique|perché|come|cosa|quando|confronta|analizza|spiega|por\s+que|como|qual|quando|analise|explique|почему|как|что|когда|стоит\s+ли|какой|сравни|проанализируй|разбери|объясни|расскажи)(?![\p{L}\p{N}])/iu.test(
+      lower
+    );
 
   if (looksLikeQuestion && !asksScriptOutput) {
     return 'strategic_answer';
@@ -260,7 +262,9 @@ export function classifyAgentTurnReasoning(params: {
     !looksLikeQuestion &&
     wordCount >= 3 &&
     wordCount <= 14 &&
-    /\b(video|reel|post|topic|story|idea|about)\b/i.test(lower)
+    /(?<![\p{L}\p{N}])(?:video|reel|post|topic|story|idea|about|thema|idee|subiect|tema|sujet|id[ée]e|argomento|ideia|видео|рилс|ролик|пост|тема|история|идея|про)(?![\p{L}\p{N}])/iu.test(
+      lower
+    )
   ) {
     return 'brainstorm_questions';
   }
@@ -296,21 +300,21 @@ export function detectStrictAgentScriptFormat(params: {
 
   // Check explicit silent / visual-only shot list request FIRST only in the user's own prompt
   const explicitSilentShotList =
-    /\b(silent|no dialogue|zero dialogue|wordless|visual[- ]only|no talking|without speaking|no voiceover|cinematic shot list|silent montage|purely visual)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:silent|no\s+dialogue|zero\s+dialogue|wordless|visual[- ]only|no\s+talking|without\s+speaking|no\s+voiceover|cinematic\s+shot\s+list|silent\s+montage|purely\s+visual|ohne\s+(?:text|dialog|sprache)|stumm|rein\s+visuell|fără\s+(?:dialog|voce)|doar\s+vizual|sin\s+(?:diálogo|voz)|solo\s+visual|sans\s+(?:dialogue|voix)|purement\s+visuel|senza\s+(?:dialogo|voce)|solo\s+visivo|sem\s+(?:diálogo|voz)|puramente\s+visual|без\s+(?:слов|диалога|озвучки|речи)|чисто\s+визуальн\p{L}*|немой\s+монтаж|кинематографич\p{L}*\s+шот[- ]?лист)(?![\p{L}\p{N}])/iu.test(
       promptLower
     );
 
   // Explicit talking head request in user prompt ALWAYS beats generic words like "cinematic"
   const explicitTalkingHead =
-    /\b(talking[- ]head|to[- ]camera|direct[- ]to[- ]camera|monologue|rant|speak to camera|spoken script|storytime)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:talking[- ]head|to[- ]camera|direct[- ]to[- ]camera|monologue|rant|speak\s+to\s+camera|spoken\s+script|storytime|vor\s+der\s+kamera|monolog|la\s+cameră|a\s+cámara|monólogo|face\s+caméra|in\s+camera|monologo|na\s+câmera|говорящ\p{L}*\s+голов\p{L}*|в\s+камеру|монолог|разговорн\p{L}*\s+сценарий)(?![\p{L}\p{N}])/iu.test(
       promptLower
     );
   const explicitHybrid =
-    /\b(hybrid|talking head \+ b-?roll|on[- ]camera \+ b-?roll|a-?roll and b-?roll|switch between talking head and b-?roll)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:hybrid|talking\s+head\s*\+\s*b-?roll|on[- ]camera\s*\+\s*b-?roll|a-?roll\s+and\s+b-?roll|switch\s+between\s+talking\s+head\s+and\s+b-?roll|гибрид\p{L}*|hibrid|híbrido|hybride|ibrido)(?![\p{L}\p{N}])/iu.test(
       promptLower
     );
   const explicitVoiceover =
-    /\b(voiceover|voice[- ]over|\bvo\b\s*\+?\s*b-?roll|narrated b-?roll|off[- ]camera narration)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:voiceover|voice[- ]over|vo\s*\+?\s*b-?roll|narrated\s+b-?roll|off[- ]camera\s+narration|off[- ]?stimme|voce\s+pe\s+fundal|voz\s+en\s+off|voix\s+off|voce\s+fuori\s+campo|narração|locução|locucao|озвучк\p{L}*|закадров\p{L}*\s+голос\p{L}*)(?![\p{L}\p{N}])/iu.test(
       promptLower
     );
 
@@ -321,22 +325,26 @@ export function detectStrictAgentScriptFormat(params: {
 
   // Inspect generated draft structure: if it contains substantial spoken lines/quotes, NEVER mark as silent shot list
   const hasSpokenLinesInDraft =
-    />\s*["“][^"”]{8,}/.test(draft) ||
-    /\b(spoken|dialogue|say:|hook:|beat \d+:)\b/i.test(draft) ||
-    /["""][^"""]{20,}["""]/.test(draft);
+    />\s*["“«][^"”»]{8,}/.test(draft) ||
+    /(?<![\p{L}\p{N}])(?:spoken|dialogue|say:|hook:|beat\s+\d+:|хук:|бит\s+\d+:|речь:|текст:)(?![\p{L}\p{N}])/iu.test(
+      draft
+    ) ||
+    /["“«][^"”»]{20,}["”»]/.test(draft);
 
-  if (/\b(hybrid|a-?roll \+ b-?roll)\b/i.test(draft)) {
+  if (/(?<![\p{L}\p{N}])(?:hybrid|a-?roll\s*\+\s*b-?roll|гибрид)(?![\p{L}\p{N}])/iu.test(draft)) {
     return 'hybrid';
   }
   if (
-    /\b(voiceover|vo:)\b/i.test(draft) &&
-    !/\b(talking[- ]head|to[- ]camera)\b/i.test(draft)
+    /(?<![\p{L}\p{N}])(?:voiceover|vo:|voz\s+en\s+off|voix\s+off|озвучка:)(?![\p{L}\p{N}])/iu.test(draft) &&
+    !/(?<![\p{L}\p{N}])(?:talking[- ]head|to[- ]camera|говорящ\p{L}*\s+голов)(?![\p{L}\p{N}])/iu.test(draft)
   ) {
     return 'voiceover_broll';
   }
   if (
     !hasSpokenLinesInDraft &&
-    /\b(shot list|shot \d+|camera & framing|silent montage|visual-only)\b/i.test(draft)
+    /(?<![\p{L}\p{N}])(?:shot\s+list|shot\s+\d+|camera\s*&\s*framing|silent\s+montage|visual-only|шот[- ]?лист|кадр\s+\d+)(?![\p{L}\p{N}])/iu.test(
+      draft
+    )
   ) {
     return 'cinematic_shot_list';
   }
@@ -847,11 +855,14 @@ export function isLikelyScriptDraftReply(text: string): boolean {
   const raw = String(text || '').trim();
   if (raw.length < 90) return false;
   const hasBeatStructure =
-    /(?:^|\n)(?:#{1,4}\s*|\*\*)?(?:hook|beat\s*1|opening|cta|outro|shot\s*1|scene\s*1)\b/i.test(
+    /(?:^|\n)(?:#{1,4}\s*|\*\*)?(?:hook|beat\s*1|opening|cta|outro|shot\s*1|scene\s*1|einstieg|szene\s*1|gancho|escena\s*1|accroche|scène\s*1|scena\s*1|cena\s*1|хук|бит\s*1|кадр\s*1|сцена\s*1)(?![\p{L}\p{N}])/iu.test(
       raw
     );
   const hasSpokenBlock =
-    />\s*["“][^"”]{12,}/.test(raw) || /\b(spoken|voiceover|talking head|monologue|script)\b/i.test(raw);
+    />\s*["“«][^"”»]{12,}/.test(raw) ||
+    /(?<![\p{L}\p{N}])(?:spoken|voiceover|talking\s+head|monologue|script|skript|guion|roteiro|сценарий|озвучка|монолог)(?![\p{L}\p{N}])/iu.test(
+      raw
+    );
   const hasTimecodes = /\b0:\d{2}\b/.test(raw);
   return hasBeatStructure || (hasSpokenBlock && (hasTimecodes || raw.length >= 180));
 }

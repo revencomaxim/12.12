@@ -3469,6 +3469,7 @@ export function createReelsFeedRouter(routerOpts?: {
             shortcode: result.reel.shortcode,
             isGuest,
             creatorDna,
+            uiLanguage: getRequestUiLanguage(req),
           });
           analysisStatus = queued.status;
         }
@@ -3705,6 +3706,7 @@ export function createReelsFeedRouter(routerOpts?: {
             shortcode: result.reel.shortcode,
             isGuest,
             creatorDna,
+            uiLanguage: getRequestUiLanguage(req),
           });
           analysisStatus = queued.status;
         }
@@ -4385,6 +4387,7 @@ export function createReelsFeedRouter(routerOpts?: {
               shortcode,
               isGuest,
               creatorDna,
+              uiLanguage: getRequestUiLanguage(req),
             });
             analysisStatus = queued.status;
           }

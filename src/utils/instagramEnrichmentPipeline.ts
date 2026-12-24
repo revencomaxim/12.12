@@ -16,6 +16,9 @@
  *    NEVER overwrite an existing valid view count with 0 or null if a later job fails.
  */
 
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
+
 export const DEFAULT_IG_METRICS_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const DEFAULT_IG_UNAVAILABLE_RETRY_TTL_MS = 24 * 60 * 60 * 1000; // 24-hour credit-protection cooldown
 
@@ -544,14 +547,20 @@ function formatDurationSeconds(sec: number | null): string {
   return `${mins}:${rem.toString().padStart(2, '0')}`;
 }
 
-export function formatTakenAtLabel(takenAt: number | null | undefined): string {
+export function formatTakenAtLabel(
+  takenAt: number | null | undefined,
+  uiLanguage?: string
+): string {
   if (!takenAt || takenAt <= 0) return '';
   try {
-    return new Date(takenAt * 1000).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
+    return new Date(takenAt * 1000).toLocaleDateString(
+      getIntlLocale(uiLanguage || getActiveUiLanguage()),
+      {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }
+    );
   } catch {
     return '';
   }

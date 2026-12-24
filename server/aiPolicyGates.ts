@@ -28,10 +28,10 @@ export interface DurationValidationResult {
 /* -------------------------------------------------------------------------- */
 
 const DIAGNOSTIC_TABOO_RECALL_PATTERNS: RegExp[] = [
-  /\bwhat\s+(?:are|is)\s+(?:my|our)\s+(?:taboo|banned|forbidden|avoid(?:ed)?)\s+(?:words?|phrases?|terms?|list)\b/i,
-  /\b(?:list|show|repeat|read\s+back|tell\s+me)\s+(?:my|our)\s+(?:taboo|banned|forbidden|words?\s+to\s+avoid)\b/i,
-  /\bwhich\s+(?:words?|phrases?)\s+(?:are|should\s+i|do\s+i)\s+(?:banned|taboo|avoid|never\s+say)\b/i,
-  /\b(?:my|our)\s+taboo\s+(?:words?|phrases?)\s*\?/i,
+  /(?<![\p{L}\p{N}])(?:what\s+(?:are|is)\s+(?:my|our)\s+(?:taboo|banned|forbidden|avoid(?:ed)?)\s+(?:words?|phrases?|terms?|list)|welche\s+(?:(?:wörter|begriffe)\s+sind\s+(?:verboten|tabu)|(?:verbotenen|tabu)[- ]?(?:wörter|begriffe))|care\s+sunt\s+cuvintele\s+mele\s+(?:interzise|tabu)|cuáles\s+son\s+mis\s+palabras\s+(?:prohibidas|tabú)|quels\s+sont\s+mes\s+mots\s+(?:interdits|tabous)|quali\s+sono\s+le\s+mie\s+parole\s+(?:vietate|tabù)|quais\s+são\s+minhas\s+palavras\s+(?:proibidas|tabu)|какие\s+(?:у\s+меня\s+)?(?:запрещ[её]нн\p{L}*|табу)\s*(?:слова|фразы)?)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:(?:list|show|repeat|read\s+back|tell\s+me)\s+(?:my|our)\s+(?:taboo|banned|forbidden|words?\s+to\s+avoid)|(?:zeig|liste)\s+(?:mir\s+)?meine\s+(?:verbotenen|tabu)\s*wörter|(?:arată|listează)\s+cuvintele\s+interzise|(?:muestra|lista)\s+mis\s+palabras\s+prohibidas|(?:montre|liste)\s+mes\s+mots\s+interdits|(?:mostra|elenca)\s+le\s+mie\s+parole\s+vietate|(?:mostre|liste)\s+minhas\s+palavras\s+proibidas|(?:покажи|перечисли|назови)\s+(?:мои\s+)?(?:запрещ[её]нн\p{L}*|табу)\s*(?:слова|фразы))(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:which\s+(?:words?|phrases?)\s+(?:are|should\s+i|do\s+i)\s+(?:banned|taboo|avoid|never\s+say)|какие\s+слова\s+(?:мне\s+)?(?:нельзя|запрещено|избегать))(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:(?:my|our)\s+taboo\s+(?:words?|phrases?)|мои\s+(?:табу|запрещ[её]нн\p{L}*)\s*слова)\s*\?/iu,
 ];
 
 /**
@@ -44,7 +44,7 @@ export function isDiagnosticTabooRecallPrompt(userPrompt: string): boolean {
   if (!clean) return false;
   // If the prompt ALSO asks to write/draft/rewrite/script/hook/reply, it is creative, NOT pure diagnostic recall.
   if (
-    /\b(write|draft|rewrite|create|script|hook|caption|reply|post|carousel|story|stories|headline|copy|pitch|angle|idea)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:write|draft|rewrite|create|script|hook|caption|reply|post|carousel|story|stories|headline|copy|pitch|angle|idea|schreib|skript|scrie|escribe|guion|[ée]cris|scrivi|escreva|roteiro|напиши|перепиши|сценарий|хук|пост|карусел\p{L}*|иде[яюй])(?![\p{L}\p{N}])/iu.test(
       clean
     )
   ) {
@@ -418,9 +418,9 @@ export function reconcileClaimedRuntimeAndWordCounts(
   let next = text;
   const runtimeLabel = `${metrics.actualSeconds.toFixed(1)}s`;
 
-  // Fix explicit claimed word counts like "(36 words)" or "Word count: 36 words" or "32 palabras"
+  // Fix explicit claimed word counts like "(36 words)", "32 palabras", "40 слов", "38 mots"
   next = next.replace(
-    /\b(\d{1,3})\s*(?:spoken\s+)?(words|palabras|wörter|cuvinte)\b/gi,
+    /(?<![\p{L}\p{N}])(\d{1,3})\s*(?:spoken\s+)?(words|palabras|wörter|worte|cuvinte|mots|parole|palavras|слов[ао]?)(?![\p{L}\p{N}])/giu,
     (full, claimedRaw, unit) => {
       const claimed = Number.parseInt(claimedRaw, 10);
       if (!Number.isFinite(claimed) || claimed < 8) return full;
@@ -434,7 +434,7 @@ export function reconcileClaimedRuntimeAndWordCounts(
 
   // Fix false "strictly 20.0s" / "exact 20s" claims when actual decimal runtime differs
   next = next.replace(
-    /\b(?:strictly|exactly)\s+(\d{1,3}(?:\.\d)?)\s*(?:s\b|sec(?:ond)?s?\b)/gi,
+    /(?<![\p{L}\p{N}])(?:strictly|exactly|genau|exactamente|exactement|esattamente|exatamente|ровно|точно)\s+(\d{1,3}(?:\.\d)?)\s*(?:s|sec(?:ond)?s?|sek(?:unden)?|secunde|segundos?|secondes?|secondi|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
     (full, claimedSecRaw) => {
       const claimedSec = Number.parseFloat(claimedSecRaw);
       if (Number.isFinite(claimedSec) && Math.abs(claimedSec - metrics.actualSeconds) >= 0.1) {
@@ -444,10 +444,10 @@ export function reconcileClaimedRuntimeAndWordCounts(
     }
   );
 
-  // If the reply contains an explicit runtime summary line (e.g. "Estimated runtime: 15s" or "Runtime: 20s"),
+  // If the reply contains an explicit runtime summary line (e.g. "Estimated runtime: 15s" or "Длительность: 20 сек"),
   // replace its seconds with the verified decimal runtime.
   next = next.replace(
-    /((?:estimated\s+)?(?:spoken\s+)?(?:runtime|duration|pacing|timing|duración)\s*[:—-]\s*~?\s*)(\d{1,3}(?:\.\d)?)\s*(?:s\b|sec(?:ond)?s?\b|segundos?\b)/gi,
+    /((?:estimated\s+)?(?:spoken\s+)?(?:runtime|duration|pacing|timing|duración|dauer|durată|durée|durata|duração|длительность|хронометраж)\s*[:—-]\s*~?\s*)(\d{1,3}(?:\.\d)?)\s*(?:s|sec(?:ond)?s?|segundos?|sekunden?|secunde|secondes?|secondi|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
     (_m, prefix) => `${prefix}${runtimeLabel} (${spokenWords} spoken words at ${metrics.wpm} WPM)`
   );
 
@@ -647,13 +647,13 @@ export function sanitizeAgentOutputHygiene(rawText: string): string {
 /* -------------------------------------------------------------------------- */
 
 const EXPLICIT_SEARCH_VERBS_RE =
-  /\b(find|search|scout|pull\s+up|fetch|discover|look\s+up|show\s+me|browse|curate)\b/i;
+  /(?<![\p{L}\p{N}])(?:find|search|scout|pull\s+up|fetch|discover|look\s+up|show\s+me|browse|curate|finde|suche|zeig(?:e)?\s+mir|entdecke|găsește|caută|arată-mi|encuentra|busca|muéstrame|trouve(?:z)?|cherche(?:z)?|montre(?:-moi)?|trova|cerca|mostrami|encontre|busque|mostre(?:-me)?|найди|найти|поищи|ищи|покажи(?:\s+мне)?|подбери)(?![\p{L}\p{N}])/iu;
 
 const EXPLICIT_EXTERNAL_TARGET_RE =
-  /\b(?:(?:viral|trending|breakout|top|external|reference|inspiration|example|real|competitor)\s+(?:[a-z0-9'-]+\s+){0,4}(?:reels?|videos?|clips?|shorts?|tiktoks?|examples?|references?|creators?)|(?:instagram\s+reels?|youtube\s+shorts?|tiktok\s+(?:videos?|clips?)|reels?\s+on\s+instagram|reels?\s+to\s+study|videos?\s+to\s+study))\b/i;
+  /(?<![\p{L}\p{N}])(?:(?:viral|trending|breakout|top|external|reference|inspiration|example|real|competitor|virale[ns]?|echte|aktuelle|reale|virales?|reproducibles?|viraux|jouables?|virali|riproducibili|virais|reproduzíveis|вирусн\p{L}*|виральн\p{L}*|трендов\p{L}*|актуальн\p{L}*|реальн\p{L}*|живы[ех])\s+(?:[\p{L}\p{N}'-]+\s+){0,5}(?:reels?|videos?|clips?|shorts?|tiktoks?|examples?|references?|creators?|vidéos?|videoclipuri|clipuri|vídeos?|рилс\p{L}*|видео|ролик\p{L}*|клип\p{L}*|шортс\p{L}*|пример\p{L}*)|(?:instagram\s+reels?|youtube\s+shorts?|tiktok\s+(?:videos?|clips?|vidéos?|vídeos?|видео)|reels?\s+on\s+instagram|reels?\s+to\s+study|videos?\s+to\s+study|инстаграм\s+рилс\p{L}*|рилс\p{L}*\s+в\s+инстаграм\p{L}*|ютуб\s+шортс\p{L}*))(?![\p{L}\p{N}])/iu;
 
 const NON_SEARCH_CREATIVE_PROMPT_RE =
-  /\b(write|draft|script|rewrite|reply|objection|hook|caption|carousel|story|stories|schedule|filming\s+slot|calendar|pipeline|audit|critique|quote|bottleneck|next\s+shoot|taboo|my\s+dna|my\s+notes?|my\s+scripts?|1\s+(?:video|reel|idea|reply|hook|angle)|one\s+(?:video|reel|idea|reply|hook|angle))\b/i;
+  /(?<![\p{L}\p{N}])(?:write|draft|script|rewrite|reply|objection|hook|caption|carousel|story|stories|schedule|filming\s+slot|calendar|pipeline|audit|critique|quote|bottleneck|next\s+shoot|taboo|my\s+dna|my\s+notes?|my\s+scripts?|1\s+(?:video|reel|idea|reply|hook|angle)|one\s+(?:video|reel|idea|reply|hook|angle)|schreib|skript|scrie|escribe|guion|[ée]cris|scrivi|escreva|roteiro|напиши|сценарий|перепиши|карусел\p{L}*|календар\p{L}*|аудит)(?![\p{L}\p{N}])/iu;
 
 /**
  * Gates external live clip/Reel search strictly to explicit user intent.
@@ -670,17 +670,14 @@ export function shouldTriggerExternalVideoSearch(message: string): boolean {
 
   const hasSearchVerb =
     EXPLICIT_SEARCH_VERBS_RE.test(clean) ||
-    /\b(give\s+me|share|list|recommend)\s+(?:\d+\s+)?(?:real\s+|live\s+)?(?:viral|trending|breakout|reference|inspiration|example)/i.test(
+    /(?<![\p{L}\p{N}])(?:give\s+me|share|list|recommend|gib\s+mir|d[ăa]-mi|dame|donne-moi|dammi|d[êe]-me|дай(?:\s+мне)?|предложи)\s+(?:\d+\s+)?(?:(?:real|live|echte|reale|реальн\p{L}*)\s+)?(?:viral|trending|breakout|reference|inspiration|example|virale|virales|viraux|virali|virais|вирусн\p{L}*|виральн\p{L}*|трендов\p{L}*)/iu.test(
       clean
     );
 
   if (!hasSearchVerb) return false;
 
   // If the user explicitly asked for a script/reply/idea/audit without asking to search/find external clips, block
-  if (
-    NON_SEARCH_CREATIVE_PROMPT_RE.test(clean) &&
-    !/\b(find|search|scout|pull\s+up|fetch|show\s+me|discover)\b/i.test(clean)
-  ) {
+  if (NON_SEARCH_CREATIVE_PROMPT_RE.test(clean) && !EXPLICIT_SEARCH_VERBS_RE.test(clean)) {
     return false;
   }
 
@@ -697,12 +694,13 @@ const NICHE_STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'about', 'into', 'how',
   'what', 'why', 'creator', 'content', 'video', 'videos', 'reel', 'reels', 'short', 'shorts',
   'instagram', 'tiktok', 'youtube', 'social', 'media', 'tips', 'guide', 'daily', 'channel',
+  'для', 'как', 'что', 'про', 'видео', 'контент', 'канал', 'рилс', 'шортс', 'советы',
 ]);
 
 export function extractNicheKeywords(nicheText: string): string[] {
   const tokens = String(nicheText || '')
     .toLowerCase()
-    .split(/[^a-z0-9\u00C0-\u024F]+/i)
+    .split(/[^\p{L}\p{N}]+/u)
     .map((t) => t.trim())
     .filter((t) => t.length >= 3 && !NICHE_STOP_WORDS.has(t));
   return Array.from(new Set(tokens)).slice(0, 12);
@@ -908,7 +906,7 @@ export function buildAntiFabricationAndGroundingPrompt(): string {
 export function isSingleDeliverableRequest(userMessage: string): boolean {
   const clean = String(userMessage || '').trim();
   if (!clean) return false;
-  return /\b(?:give\s+me\s+|write\s+|just\s+|only\s+|pick\s+)?(?:1|one|single|a\s+single)\s+(?:(?:\d+\s*s|\d+[-\s]?seconds?|short|quick|fresh|new|talking[-\s]head)\s+){0,2}(?:video|reel|idea|script|reply|response|hook|angle|option|bottleneck|post|story|comment|answer|script\s+idea|video\s+idea)\b/i.test(
+  return /(?<![\p{L}\p{N}])(?:(?:give\s+me|write|just|only|pick|gib\s+mir|nur|d[ăa]-mi|doar|dame|solo|donne-moi|seulement|dammi|d[êe]-me|me\s+d[êe]|apenas|дай(?:\s+мне)?|напиши|только)\s+)?(?:1|one|single|a\s+single|ein(?:e|en|es)?|un\s+singur|o\s+singur[ăa]|un\s+solo|una\s+sola|un\s+seul|une\s+seule|un(?:a|o)?|um(?:a)?|одн[аоу]|один)\s+(?:(?:\d+\s*s|\d+[-\s]?(?:seconds?|sekunden?|secunde|segundos?|secondes?|secondi|сек(?:унд\p{L}*)?)|short|quick|fresh|new|talking[-\s]head|kurze[sn]?|scurt|corto|court|breve|коротк\p{L}*|свеж\p{L}*|нов\p{L}*)\s+){0,2}(?:video|reel|idea|script|reply|response|hook|angle|option|bottleneck|post|story|comment|answer|script\s+idea|video\s+idea|idee|skript|antwort|ide[ea]|cârlig|carlig|guion|respuesta|gancho|id[ée]e|r[ée]ponse|accroche|risposta|ideia|roteiro|иде[яю]|сценарий|ответ|хук|вариант|ролик)(?![\p{L}\p{N}])/iu.test(
     clean
   );
 }
@@ -917,7 +915,7 @@ export function isSingleDeliverableRequest(userMessage: string): boolean {
  * Detects whether the user explicitly requested a translation alongside a non-English output.
  */
 export function isTranslationExplicitlyRequested(userMessage: string): boolean {
-  return /\b(translat(?:e|ion)|in\s+english\s+too|both\s+languages|with\s+english|english\s+version|bilingual|side[\s-]by[\s-]side)\b/i.test(
+  return /(?<![\p{L}\p{N}])(?:translat(?:e|ion)|in\s+english\s+too|both\s+languages|with\s+english|english\s+version|bilingual|side[\s-]by[\s-]side|übersetz(?:e|ung)|auf\s+englisch\s+auch|zweisprachig|tradu(?:ce|cere)?|traduc(?:e|ción)|en\s+inglés\s+también|bilingüe|tradu(?:is|ction)|en\s+anglais\s+aussi|bilingue|traduci|traduzione|tradu(?:za|ção)|перевед\p{L}*|перевод|на\s+английском\s+тоже|двуязычн\p{L}*|на\s+двух\s+языках)(?![\p{L}\p{N}])/iu.test(
     String(userMessage || '')
   );
 }

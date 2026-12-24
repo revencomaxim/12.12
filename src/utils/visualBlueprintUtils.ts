@@ -83,6 +83,7 @@ export interface VisualBlueprintCacheKeyParams {
   targetSeconds?: number;
   brandNotes?: string;
   creatorKey?: string;
+  uiLanguage?: string;
 }
 
 /**
@@ -109,6 +110,9 @@ export function buildVisualBlueprintCacheKeyInput(
     targetSeconds: Number(params.targetSeconds || 45),
     brandNotes: String(params.brandNotes || '').trim(),
     creatorKey: String(params.creatorKey || 'default').trim(),
+    ...(params.uiLanguage && params.uiLanguage !== 'en'
+      ? { uiLanguage: String(params.uiLanguage).trim().toLowerCase() }
+      : {}),
   };
 }
 

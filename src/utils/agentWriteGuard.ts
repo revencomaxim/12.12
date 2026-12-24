@@ -9,22 +9,22 @@ export interface ScriptWriteIntentClassification {
 }
 
 const EXPLICIT_NO_WRITE_RE =
-  /\b(?:do\s+not|don'?t|never|without|no|stop)\s+(?:create|save|write|modify|edit|update|overwrite|touch|mutate|add|store|persist)\b|\b(?:in\s+chat\s+only|chat\s+only|reply\s+only|read[- ]?only|just\s+in\s+chat|keep\s+it\s+in\s+chat)\b/i;
+  /(?<![\p{L}\p{N}])(?:(?:do\s+not|don'?t|never|without|no|stop)\s+(?:create|save|write|modify|edit|update|overwrite|touch|mutate|add|store|persist)|(?:in\s+chat\s+only|chat\s+only|reply\s+only|read[- ]?only|just\s+in\s+chat|keep\s+it\s+in\s+chat)|(?:nicht\s+(?:speichern|erstellen|überschreiben|ändern)|nur\s+im\s+chat)|(?:nu\s+(?:salva|crea|modifica|suprascrie)|doar\s+în\s+chat)|(?:no\s+(?:guardes|crees|modifiques|sobrescribas)|solo\s+en\s+el\s+chat)|(?:ne\s+(?:sauvegarde|crée|modifie)\s+pas|uniquement\s+dans\s+le\s+chat)|(?:non\s+(?:salvare|creare|modificare)|solo\s+in\s+chat)|(?:não\s+(?:salve|crie|modifique)|apenas\s+no\s+chat)|(?:не\s+(?:сохраняй|создавай|меняй|перезаписывай|редактируй)|только\s+в\s+чате))(?![\p{L}\p{N}])/iu;
 
 const EXPLICIT_EDIT_VERB_RE =
-  /\b(?:update|edit|modify|rewrite|revise|change|replace|shorten|tighten|polish|tweak|fix|overwrite|append\s+to|swap)\b/i;
+  /(?<![\p{L}\p{N}])(?:update|edit|modify|rewrite|revise|change|replace|shorten|tighten|polish|tweak|fix|overwrite|append\s+to|swap|aktualisiere|bearbeite|ändere|schreib\s+um|kürze|actualizează|editează|rescrie|scurtează|actualiza|edita|reescribe|acorta|mets\s+à\s+jour|modifie|réécris|raccourcis|aggiorna|modifica|riscrivi|accorcia|atualize|edite|reescreva|encurte|обнови|отредактируй|измени|перепиши|сократи|доработай|исправь)(?![\p{L}\p{N}])/iu;
 
 const EXPLICIT_CREATE_SCRIPT_RE =
-  /\b(?:create|save|add|make|generate|build|put|store|turn\s+(?:this|that|it|my(?:\s+\S+){1,6}?)\s+into)\s+(?:a\s+|an\s+|me\s+a\s+|this\s+as\s+a\s+|it\s+as\s+a\s+)?(?:new\s+|fresh\s+|full\s+|complete\s+|(?:\d+s\s+))?(?:script|draft|episode)(?:\s+in\s+(?:script\s+)?studio|\s+to\s+(?:script\s+)?studio|\s+draft)?\b|\b(?:script\s+studio|save\s+(?:this|it|that)\s+(?:to|in)\s+(?:my\s+)?scripts?|new\s+script\s+draft|create_script)\b/i;
+  /(?<![\p{L}\p{N}])(?:(?:create|save|add|make|generate|build|put|store|turn\s+(?:this|that|it|my(?:\s+\S+){1,6}?)\s+into)\s+(?:a\s+|an\s+|me\s+a\s+|this\s+as\s+a\s+|it\s+as\s+a\s+)?(?:new\s+|fresh\s+|full\s+|complete\s+|(?:\d+s\s+))?(?:script|draft|episode)(?:\s+in\s+(?:script\s+)?studio|\s+to\s+(?:script\s+)?studio|\s+draft)?|script\s+studio|save\s+(?:this|it|that)\s+(?:to|in)\s+(?:my\s+)?scripts?|new\s+script\s+draft|create_script|(?:erstelle|speichere|schreib(?:e)?)\s+(?:ein(?:en)?\s+)?(?:neues?\s+|fertiges?\s+)?(?:skript|entwurf)|(?:creează|salvează)\s+(?:un\s+)?(?:script|draft)\s*(?:nou)?|(?:crea|guarda)\s+(?:un\s+)?(?:guion|borrador)\s*(?:nuevo)?|(?:crée|enregistre)\s+(?:un\s+)?(?:nouveau\s+)?(?:script|brouillon)|(?:crea|salva)\s+(?:un\s+)?(?:nuovo\s+)?(?:script|bozza)|(?:crie|salve)\s+(?:um\s+)?(?:novo\s+)?(?:roteiro|rascunho)|(?:создай|сохрани|добавь|сделай|напиши)\s+(?:новый\s+|отдельный\s+)?(?:сценарий|черновик|скрипт)(?:\s+в\s+(?:студи\p{L}*|проект\p{L}*))?)(?![\p{L}\p{N}])/iu;
 
 const CONVERSATIONAL_DRAFT_RE =
-  /\b(?:hook|hooks|cta|ctas|opener|openers|angle|angles|idea|ideas|brainstorm|outline|caption|captions|options|variants|pitch|concept|concepts|line|lines)\b/i;
+  /(?<![\p{L}\p{N}])(?:hook|hooks|cta|ctas|opener|openers|angle|angles|idea|ideas|brainstorm|outline|caption|captions|options|variants|pitch|concept|concepts|line|lines|ideen|einstiege|idei|cârlige|ganchos|accroches|idées|idee|ideias|хук\p{L}*|иде\p{L}*|вариант\p{L}*|заголовк\p{L}*)(?![\p{L}\p{N}])/iu;
 
 function normalizeTextForMatch(raw: string): string {
   return String(raw || '')
     .toLowerCase()
-    .replace(/["'`“”‘’]/g, ' ')
-    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/["'`“”‘’«»„]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -95,9 +95,10 @@ export function classifyScriptWriteIntent(
   // 3. Explicit create_new request (must ask to create/save/add a script/draft, not merely brainstorm hooks/CTAs).
   if (EXPLICIT_CREATE_SCRIPT_RE.test(text)) {
     // Guard against casual "create a hook + CTA" or "make 3 hook ideas" phrasing.
-    const mentionsScriptOrStudio = /\b(?:script|episode|script\s+studio|new\s+draft|save\s+(?:this|it|that)\s+as\s+a\s+(?:new\s+)?draft)\b/i.test(
-      text
-    );
+    const mentionsScriptOrStudio =
+      /(?<![\p{L}\p{N}])(?:script|episode|script\s+studio|new\s+draft|save\s+(?:this|it|that)\s+as\s+a\s+(?:new\s+)?draft|skript|skriptentwurf|guion|borrador|brouillon|roteiro|rascunho|сценарий|скрипт|черновик|студи\p{L}*|проект\p{L}*)(?![\p{L}\p{N}])/iu.test(
+        text
+      );
     if (mentionsScriptOrStudio) {
       return {
         mode: 'create_new',
@@ -290,7 +291,7 @@ export function extractDraftableScriptFromReply(
   const clean = String(replyText || '').trim();
   if (clean.length < 40) return null;
   const looksLikeScriptOrHook =
-    /\b(?:hook|cta|beat\s*\d|0-\d+s|spoken|voiceover|on-screen|opening\s+line|script)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:hook|cta|beat\s*\d|0-\d+s|spoken|voiceover|on-screen|opening\s+line|script|skript|einstieg|guion|gancho|accroche|roteiro|хук|бит\s*\d|сценарий|озвучк\p{L}*|текст\s+на\s+экране|речь)(?![\p{L}\p{N}])/iu.test(
       clean
     );
   if (!looksLikeScriptOrHook) return null;
@@ -300,7 +301,7 @@ export function extractDraftableScriptFromReply(
     .find((line) => line.length >= 6);
   const title = (firstLine || 'AI Agent Script Draft')
     .replace(/\*+/g, '')
-    .replace(/^(?:hook|title|script|draft)\s*:\s*/i, '')
+    .replace(/^(?:hook|title|script|draft|titel|titlu|título|titre|titolo|хук|заголовок|сценарий|черновик)\s*:\s*/iu, '')
     .trim()
     .slice(0, 72);
   return {

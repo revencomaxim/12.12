@@ -77,8 +77,13 @@ export function isMetaConfirmationMessage(text: string): boolean {
     return true;
   }
 
-  // Very short confirmation bubbles with no real script content
-  if (clean.length < 48 && /^(done|ok|okay|sure|saved|created|updated|sent)\b/.test(clean)) {
+  // Very short confirmation bubbles with no real script content (8 languages)
+  if (
+    clean.length < 48 &&
+    /^(?:done|ok|okay|sure|saved|created|updated|sent|fertig|gespeichert|gata|salvat|listo|guardado|terminé|enregistré|fatto|salvato|pronto|salvo|готово|сохранено|отправлено)(?![\p{L}\p{N}])/iu.test(
+      clean
+    )
+  ) {
     return true;
   }
 
@@ -129,17 +134,67 @@ export function detectDoneToScriptCommand(raw: string): {
     'save this to script',
     'send to script studio',
     'take to script studio',
+    // German
+    'fertig',
+    'ich bin fertig',
+    'wir sind fertig',
+    'ans skript senden',
+    'ins skript senden',
+    // Romanian
+    'gata',
+    'sunt gata',
+    'am terminat',
+    'trimite în script',
+    'trimite la script',
+    // Spanish
+    'listo',
+    'lista',
+    'estoy listo',
+    'estoy lista',
+    'terminé',
+    'he terminado',
+    'enviar al guion',
+    'enviar a guion',
+    // French
+    'terminé',
+    "j'ai fini",
+    "j'ai terminé",
+    "c'est bon",
+    'envoyer vers le script',
+    // Italian
+    'fatto',
+    'ho finito',
+    'invia allo script',
+    // Portuguese
+    'pronto',
+    'pronta',
+    'estou pronto',
+    'estou pronta',
+    'terminei',
+    'enviar para o roteiro',
+    // Russian
+    'готово',
+    'я закончил',
+    'я закончила',
+    'мы закончили',
+    'отправить в сценарий',
+    'отправь в сценарий',
+    'перенести в сценарий',
   ]);
 
   if (exactDonePhrases.has(normalized)) {
     return { isDone: true, customNote: '' };
   }
 
-  // Catch natural phrasings like "I'm done, take that to script" or "I'm done - make it a script"
+  // Catch natural phrasings across all 8 languages ("I'm done, take that to script", "Готово, отправь в сценарий", "Fertig, ins Skript")
   if (
-    /^(i[' ]?m done|i am done|we[' ]?re done|we are done|done)\b/.test(normalized) &&
-    normalized.length <= 72 &&
-    /\b(script|ready post|studio|done|finish|finalize|save|send|take)\b/.test(normalized)
+    /^(?:i[' ]?m done|i am done|we[' ]?re done|we are done|done|fertig|ich bin fertig|gata|sunt gata|am terminat|listo|estoy list[oa]|terminé|j'ai fini|j'ai terminé|fatto|ho finito|pronto|estou pront[oa]|terminei|готово|я закончил[а]?)(?![\p{L}\p{N}])/iu.test(
+      normalized
+    ) &&
+    normalized.length <= 80 &&
+    /(?<![\p{L}\p{N}])(?:script|ready\s+post|studio|done|finish|finalize|save|send|take|skript|speichern|senden|salvează|trimite|guion|guardar|enviar|enregistrer|envoyer|salva|invia|roteiro|salve|сценарий|скрипт|готово|сохрани|отправь|перенеси)(?![\p{L}\p{N}])/iu.test(
+      normalized
+    )
   ) {
     return { isDone: true, customNote: '' };
   }
@@ -286,7 +341,10 @@ export function parseStructuredScriptFromMarkdown(params: {
   let framingAndLighting = '';
   let bRollNeeded = '';
   let targetLength = '';
-  const hasExplicitZeroCta = /\b(zero cta|no cta|no prompt|pure value[,—\s-]*no)\b/i.test(raw);
+  const hasExplicitZeroCta =
+    /(?<![\p{L}\p{N}])(?:zero\s+cta|no\s+cta|no\s+prompt|pure\s+value[,—\s-]*no|kein\s+cta|ohne\s+cta|fără\s+cta|sin\s+cta|sans\s+cta|senza\s+cta|sem\s+cta|без\s+cta|без\s+призыва\s+к\s+действию)(?![\p{L}\p{N}])/iu.test(
+      raw
+    );
 
   const runtimeMatch = raw.match(/\*{0,2}Runtime\s*(?:&|and)?\s*Framing:?\*{0,2}\s*([^\n]+)/i);
   if (runtimeMatch?.[1]) {

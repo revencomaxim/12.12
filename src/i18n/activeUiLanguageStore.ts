@@ -108,7 +108,7 @@ export function installGlobalApiLanguageFetchInterceptor(): void {
   }
   fetchInterceptorInstalled = true;
   const nativeFetch = window.fetch.bind(window);
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const wrappedFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     try {
       const rawUrl =
         typeof input === 'string'
@@ -133,6 +133,21 @@ export function installGlobalApiLanguageFetchInterceptor(): void {
     }
     return nativeFetch(input, init);
   };
+
+  try {
+    window.fetch = wrappedFetch;
+  } catch {
+    // Some browsers/sandboxes expose window.fetch as a getter-only or non-writable property.
+    try {
+      Object.defineProperty(window, 'fetch', {
+        value: wrappedFetch,
+        configurable: true,
+        writable: true,
+      });
+    } catch {
+      // Non-configurable window.fetch in locked-down environments: skip global patch cleanly.
+    }
+  }
 }
 
 export type ActiveTranslatorFn = (

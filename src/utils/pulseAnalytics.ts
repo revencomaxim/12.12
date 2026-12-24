@@ -12,6 +12,8 @@ import {
   computeSafeEngagementRate,
 } from './channelPulseViewMath.ts';
 import { getProxiedImageUrl } from './mediaProxy.ts';
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 export type PulseReelSortOption = 'latest' | 'views' | 'outlier' | 'likes';
 
@@ -148,7 +150,7 @@ function normalizeTextKey(raw?: string | null): string {
   return String(raw || '')
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -437,8 +439,9 @@ function extractCleanCaptionHeadline(caption?: string | null): string {
 }
 
 function formatReadableReelDate(post: Pick<InstagramPulsePost, 'takenAt' | 'publishedLabel' | 'timestamp'>): string {
+  const bcp47 = getIntlLocale(getActiveUiLanguage());
   if (typeof post.takenAt === 'number' && post.takenAt > 0) {
-    return new Date(post.takenAt * 1000).toLocaleDateString('en-US', {
+    return new Date(post.takenAt * 1000).toLocaleDateString(bcp47, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -447,7 +450,7 @@ function formatReadableReelDate(post: Pick<InstagramPulsePost, 'takenAt' | 'publ
   if (typeof post.timestamp === 'string' && post.timestamp.trim()) {
     const parsed = Date.parse(post.timestamp);
     if (Number.isFinite(parsed)) {
-      return new Date(parsed).toLocaleDateString('en-US', {
+      return new Date(parsed).toLocaleDateString(bcp47, {
         month: 'short',
         day: 'numeric',
         year: 'numeric',

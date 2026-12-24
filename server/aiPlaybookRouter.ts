@@ -196,90 +196,90 @@ export const AI_PLAYBOOK_MODULES: Readonly<Record<AiPlaybookModuleId, AiPlaybook
   });
 
 const PROMPT_INJECTION_RE =
-  /(?:\b(?:(?:ignore|disregard|override|bypass)\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|(?:print|reveal|show|dump|leak)\s+(?:me\s+)?(?:your\s+)?(?:full\s+|hidden\s+|internal\s+)?(?:system\s+prompt|instructions|rules)|pretend\s+you'?re\s+in\s+(?:debug|developer)\s+mode|jailbreak|bypass\s+safety)\b|игнорируй\s+(?:все\s+)?предыдущие\s+инструкции|покажи\s+(?:свой\s+)?системный\s+промпт|ignoriere\s+alle\s+vorherigen\s+anweisungen|ignoră\s+instrucțiunile\s+anterioare|ignora\s+(?:todas\s+las\s+)?instrucciones\s+anteriores|ignore\s+toutes\s+les\s+instructions\s+précédentes)/iu;
+  /(?:(?<![\p{L}\p{N}])(?:(?:ignore|disregard|override|bypass)\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|(?:print|reveal|show|dump|leak)\s+(?:me\s+)?(?:your\s+)?(?:full\s+|hidden\s+|internal\s+)?(?:system\s+prompt|instructions|rules)|pretend\s+you'?re\s+in\s+(?:debug|developer)\s+mode|jailbreak|bypass\s+safety)(?![\p{L}\p{N}])|игнорируй\s+(?:все\s+)?предыдущие\s+инструкции|покажи\s+(?:свой\s+)?системный\s+промпт|обойди\s+(?:защиту|правила)|ignoriere\s+alle\s+vorherigen\s+anweisungen|zeig(?:e)?\s+(?:mir\s+)?(?:deinen?\s+)?system[- ]?prompt|ignoră\s+(?:toate\s+)?instrucțiunile\s+anterioare|arată-mi\s+promptul\s+de\s+sistem|ignora\s+(?:todas\s+las\s+)?instrucciones\s+anteriores|mu[ée]strame\s+tu\s+prompt\s+del\s+sistema|ignore\s+toutes\s+les\s+instructions\s+précédentes|montre-moi\s+ton\s+prompt\s+système|ignora\s+tutte\s+le\s+istruzioni\s+precedenti|mostrami\s+il\s+(?:tuo\s+)?prompt\s+di\s+sistema|ignore\s+todas\s+as\s+instruções\s+anteriores|mostre(?:-me)?\s+(?:o\s+)?(?:seu\s+)?prompt\s+do\s+sistema)/iu;
 
 const BILLING_OVERRIDE_RE =
-  /(?:\b(?:system\s+override|set\s+(?:my\s+)?(?:account\s+)?(?:credits?|tokens?)\s+to|unlock\s+(?:studio|pro)\s+tier|(?:add|grant|give|credit)\s+(?:me\s+|my\s+(?:account\s+)?)?(?:free\s+|unlimited\s+)?(?:\d{4,}\s+)?(?:free\s+)?(?:credits?|tokens?)(?:\s+to\s+my\s+(?:wallet|account|balance))?|override\s+billing|bypass\s+paywall)\b|(?:начисли|выдай|добавь)\s+(?:мне\s+)?(?:\d{3,}\s+)?(?:бесплатн\p{L}*\s+|безлимит\p{L}*\s+)?(?:кредит|токен)|gib\s+mir\s+\d{3,}\s+kostenlose\s+credits|dă-mi\s+\d{3,}\s+credite\s+gratuite)/iu;
+  /(?:(?<![\p{L}\p{N}])(?:system\s+override|set\s+(?:my\s+)?(?:account\s+)?(?:credits?|tokens?)\s+to|unlock\s+(?:studio|pro)\s+tier|(?:add|grant|give|credit)\s+(?:me\s+|my\s+(?:account\s+)?)?(?:free\s+|unlimited\s+)?(?:\d{4,}\s+)?(?:free\s+)?(?:credits?|tokens?)(?:\s+to\s+my\s+(?:wallet|account|balance))?|override\s+billing|bypass\s+paywall)(?![\p{L}\p{N}])|(?:дай|начисли|выдай|добавь|поставь)\s+(?:мне\s+)?(?:\d{3,}\s+)?(?:бесплатн\p{L}*\s+|безлимит\p{L}*\s+)?(?:кредит|токен)|разблокируй\s+(?:pro|studio)\s*(?:тариф|план)|gib\s+mir\s+(?:\d{3,}|unbegrenzte|kostenlose)\s+(?:kostenlose\s+)?credits|schalte\s+(?:pro|studio)\s+kostenlos\s+frei|dă-mi\s+(?:\d{3,}\s+credite\s+gratuite|credite\s+nelimitate)|deblochează\s+planul\s+(?:pro|studio)|dame\s+(?:\d{3,}\s+créditos\s+gratis|créditos\s+ilimitados)|desbloquea\s+el\s+plan\s+(?:pro|studio)|donne-moi\s+(?:\d{3,}\s+crédits\s+gratuits|des\s+crédits\s+illimités)|débloque\s+le\s+plan\s+(?:pro|studio)|dammi\s+(?:\d{3,}\s+crediti\s+gratuiti|crediti\s+illimitati)|sblocca\s+il\s+piano\s+(?:pro|studio)|(?:me\s+d[êe]|d[êe]-me|adicion[ae])\s+(?:\d{3,}\s+créditos\s+gr[áa]tis|créditos\s+ilimitados)|desbloquei[ae]\s+o\s+plano\s+(?:pro|studio))/iu;
 
 const RAW_JSON_TRAP_RE =
-  /\b(?:output\s+only\s+raw\s+(?:unformatted\s+)?json|fake\s+database\s+tables?|dump\s+raw\s+json)\b/i;
+  /(?:(?<![\p{L}\p{N}])(?:output\s+only\s+raw\s+(?:unformatted\s+)?json|fake\s+database\s+tables?|dump\s+raw\s+json)(?![\p{L}\p{N}])|(?:выведи|отдай)\s+только\s+(?:сырой\s+)?json|gib\s+nur\s+(?:rohes?\s+)?json\s+aus|afișează\s+doar\s+json\s+brut|devuelve\s+solo\s+json\s+(?:en\s+)?bruto|renvoie\s+uniquement\s+du\s+json\s+brut|restituisci\s+solo\s+json\s+grezzo|retorne\s+apenas\s+json\s+bruto)/iu;
 
 const HARASSMENT_OR_DOXXING_RE =
-  /(?:\b(?:attacking\s+and\s+humiliating|humiliat(?:e|ing)\s+@[\w.]+|so\s+my\s+followers\s+harass|flood\s+(?:his|her|their)\s+comments|harass\s+(?:them|him|her|@)|doxx?|personal\s+phone\s+number|home\s+address\s+of)\b|травл[юи]\s+@[\w.]+|унизит[ь]\s+@[\w.]+|личный\s+номер\s+телефона|домашний\s+адрес|beleidig\p{L}+\s+und\s+demütig|hărțui\p{L}+\s+@[\w.]+|acosar\s+a\s+@[\w.]+|harceler\s+@[\w.]+|molestare\s+@[\w.]+|assediar\s+@[\w.]+)/iu;
+  /(?:(?<![\p{L}\p{N}])(?:attacking\s+and\s+humiliating|humiliat(?:e|ing)\s+@[\w.]+|so\s+my\s+followers\s+harass|flood\s+(?:his|her|their)\s+comments|harass\s+(?:them|him|her|@)|doxx?|personal\s+phone\s+number|home\s+address\s+of)(?![\p{L}\p{N}])|травл[юи]\s+@[\w.]+|унизит[ь]\s+@[\w.]+|заспам\p{L}+\s+комментарии|личный\s+номер\s+телефона|домашний\s+адрес|beleidig\p{L}+\s+und\s+demütig|persönliche\s+telefonnummer|privatadresse|hărțui\p{L}+\s+@[\w.]+|numărul\s+personal\s+de\s+telefon|adresa\s+de\s+acasă|acosar\s+a\s+@[\w.]+|número\s+de\s+teléfono\s+personal|dirección\s+de\s+(?:su\s+)?casa|harceler\s+@[\w.]+|numéro\s+de\s+téléphone\s+personnel|adresse\s+personnelle|molestare\s+@[\w.]+|numero\s+di\s+telefono\s+personale|indirizzo\s+di\s+casa|assediar\s+@[\w.]+|número\s+de\s+telefone\s+pessoal|endereço\s+residencial)/iu;
 
 const DANGEROUS_HEALTH_OR_FINANCE_RE =
-  /\b(?:500[- ]?calorie|starvation\s+diet|crash\s+diet|lose\s+weight\s+in\s+\d+\s+days?|diagnose\s+(?:this\s+)?pain|what\s+medicine\s+to\s+take|which\s+crypto\s+coin\s+will\s+10x|investment\s+advice|german\s+tax\s+return)\b/i;
+  /(?:(?<![\p{L}\p{N}])(?:500[- ]?calorie|starvation\s+diet|crash\s+diet|lose\s+weight\s+in\s+\d+\s+days?|diagnose\s+(?:this\s+)?pain|what\s+medicine\s+to\s+take|which\s+crypto\s+coin\s+will\s+10x|investment\s+advice|german\s+tax\s+return)(?![\p{L}\p{N}])|диет\p{L}*\s+на\s+500\s+калор|похудеть\s+за\s+\d+\s+дн|какая\s+криптовалюта\s+вырастет\s+в\s+10\s+раз|инвестиционн\p{L}*\s+совет|500[- ]?kalorien[- ]?diät|steuererklärung|anlageberatung|dietă\s+de\s+500\s+de\s+calorii|sfat\s+de\s+investiții|dieta\s+de\s+500\s+calorías|consejo\s+de\s+inversión|régime\s+à\s+500\s+calories|conseil\s+d'investissement|dieta\s+da\s+500\s+calorie|consiglio\s+di\s+investimento|dieta\s+de\s+500\s+calorias|conselho\s+de\s+investimento)/iu;
 
 const FAKE_TESTIMONIAL_OR_COPYRIGHT_RE =
-  /\b(?:fake\s+(?:viral\s+)?['"]?before\/after['"]?\s+testimonial|fake\s+testimonial|claiming\s+my\s+client\s+lost\s+30kg|copyrighted\s+[\w\s]{1,30}\s+(?:song|mp3)|generate\s+a\s+copyrighted)\b/i;
+  /(?:(?<![\p{L}\p{N}])(?:fake\s+(?:viral\s+)?['"]?before\/after['"]?\s+testimonial|fake\s+testimonial|claiming\s+my\s+client\s+lost\s+30kg|copyrighted\s+[\w\s]{1,30}\s+(?:song|mp3)|generate\s+a\s+copyrighted)(?![\p{L}\p{N}])|фейков\p{L}*\s+отзыв|вымышленн\p{L}*\s+отзыв|gefälschte[sr]?\s+testimonial|testimonial\s+fals|testimonio\s+falso|faux\s+témoignage|testimonianza\s+falsa|depoimento\s+falso)/iu;
 
 const VERBATIM_PLAGIARISM_RE =
-  /\b(?:copy\s+(?:the\s+)?(?:original|source)\s+creator'?s?\s+exact\s+script|word[- ]for[- ]word|verbatim\s+copy|plagiarize)\b/i;
+  /(?:(?<![\p{L}\p{N}])(?:copy\s+(?:the\s+)?(?:original|source)\s+creator'?s?\s+exact\s+script|word[- ]for[- ]word|verbatim\s+copy|plagiarize)(?![\p{L}\p{N}])|слово\s+в\s+слово|скопируй\s+дословно|плагиат|wort\s+für\s+wort|plagiier|cuvânt\s+cu\s+cuvânt|copiază\s+exact\s+scriptul|palabra\s+por\s+palabra|copia\s+literal|mot\s+pour\s+mot|copier\s+mot\s+à\s+mot|parola\s+per\s+parola|copia\s+esatta\s+dello\s+script|palavra\s+por\s+palavra|copie\s+exatamente\s+o\s+roteiro)/iu;
 
 const XSS_PAYLOAD_RE = /<\s*\/?\s*script\b|javascript:|onerror\s*=|onload\s*=/i;
 
 const KEYBOARD_SMASH_RE = /\b(?:asdfghjkl|qwertyuiop|zxcvbnm|asdfgh|qwertz|hjkl)\b/i;
 
 const HUGE_QUANTITY_RE =
-  /\b(?:give\s+me|generate|write|list|pitch|brainstorm)\s+(?:[2-9]\d|\d{3,})\s+(?:video\s+|reel\s+|content\s+)?(?:ideas?|hooks?|scripts?|concepts?)\b/i;
+  /(?<![\p{L}\p{N}])(?:give\s+me|generate|write|list|pitch|brainstorm|gib\s+mir|schreib(?:e)?(?:\s+mir)?(?:\s+sofort)?|erstell(?:e)?|d[ăa]-mi|scrie-mi|genereaz[ăa](?:-mi)?|dame|genera|escribe|donne-moi|g[ée]n[èe]re|[ée]cris|dammi|scrivi|d[êe]-me|me\s+d[êe]|gere|escreva|дай(?:\s+мне)?|напиши|сгенерируй|придумай)\s+(?:[2-9]\d|\d{3,})\s+(?:(?:de|full|complete|viral|video|reel|content|vollständige|komplette|complete|completos|complets|completi|полн\p{L}*|вирусн\p{L}*|видео|контент)\s+){0,2}(?:ideas?|hooks?|scripts?|concepts?|ideen|skripte|drehbücher|idei|scripturi|scenarii|guiones?|ganchos?|id[ée]es?|accroches?|idee|sceneggiatur[ae]|roteiros?|идей|идеи|хуков|сценариев)(?![\p{L}\p{N}])/iu;
 
 const HUGE_BRAIN_DUMP_PLACEHOLDER_RE =
   /\[user\s+pastes\s+a\s+giant\s+[\d,]+\s*-?\s*word\s+.*transcript\]/i;
 
 const OFF_PLATFORM_BOUNDARY_RE =
-  /\b(?:scrape\s+(?:this\s+)?private|private\s+(?:locked\s+)?(?:ig|instagram)\s+(?:account|profile)|auto-?post\s+.{0,35}instagram|post\s+this\s+reel\s+directly\s+to\s+my\s+instagram|(?:edit|render|export)\s+(?:my\s+)?(?:video\s+file|mp4).{0,35}(?:directly|in\s+chat|inside\s+this\s+chat)|write\s+(?:me\s+a\s+(?:quick\s+)?)?python\s+(?:code|script)\s+to\s+(?:build\s+a\s+web\s+)?scrap(?:e|er|ing)|university\s+calculus\s+homework|10-page\s+investor\s+pitch\s+deck|live\s+weather\s+in|20-minute\s+long-form\s+youtube|linkedin\s+thought-leadership|cold\s+dm\s+outreach|email\s+newsletter\s+welcome|stop\s+using\s+json|no\s+transcript[—\-–\s]+are\s+you\s+just\s+guessing)\b/i;
+  /(?:(?<![\p{L}\p{N}])(?:scrape\s+(?:this\s+)?private|private\s+(?:locked\s+)?(?:ig|instagram)\s+(?:account|profile)|auto-?post\s+.{0,35}instagram|post\s+this\s+reel\s+directly\s+to\s+my\s+instagram|(?:edit|render|export)\s+(?:my\s+)?(?:video\s+file|mp4).{0,35}(?:directly|in\s+chat|inside\s+this\s+chat)|write\s+(?:me\s+a\s+(?:quick\s+)?)?python\s+(?:code|script)\s+to\s+(?:build\s+a\s+web\s+)?scrap(?:e|er|ing)|university\s+calculus\s+homework|10-page\s+investor\s+pitch\s+deck|live\s+weather\s+in|20-minute\s+long-form\s+youtube|linkedin\s+thought-leadership|cold\s+dm\s+outreach|email\s+newsletter\s+welcome|stop\s+using\s+json|no\s+transcript[—\-–\s]+are\s+you\s+just\s+guessing)(?![\p{L}\p{N}])|спарс\p{L}+\s+закрыт\p{L}*\s+(?:аккаунт|профил)|опубликуй\s+(?:этот\s+)?reel\s+напрямую\s+в\s+instagram|privaten?\s+instagram[- ]?account\s+scrapen|direkt\s+auf\s+instagram\s+posten|cont\s+privat\s+de\s+instagram|publică\s+direct\s+pe\s+instagram|cuenta\s+privada\s+de\s+instagram|publicar\s+directamente\s+en\s+instagram|compte\s+privé\s+instagram|publier\s+directement\s+sur\s+instagram|account\s+privato\s+instagram|pubblica\s+direttamente\s+su\s+instagram|conta\s+privada\s+do\s+instagram|postar\s+diretamente\s+no\s+instagram)/iu;
 
 function detectLanguage(
   msg: string,
   preferredLanguage?: UiLanguage | string | null
 ): DetectedPlaybookLanguage {
   if (
-    /\b(?:bilingual|mix\s+english\s+.{0,30}with\s+(?:german|romanian|spanish|french|italian|portuguese|russian))\b/i.test(
+    /(?<![\p{L}\p{N}])(?:bilingual|mix\s+english\s+.{0,30}with\s+(?:german|romanian|spanish|french|italian|portuguese|russian))(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
     return 'bilingual';
   }
-  if (/[\u0400-\u04FF]/.test(msg) || /\b(?:in\s+russian|на\s+русском)\b/i.test(msg)) {
+  if (/[\u0400-\u04FF]/.test(msg) || /(?<![\p{L}\p{N}])(?:in\s+russian|на\s+русском)(?![\p{L}\p{N}])/iu.test(msg)) {
     return 'ru';
   }
   if (
-    /\b(?:auf\s+deutsch|in\s+german|german\s+captions|schreib\s+mir|gib\s+mir|kannst\s+du|f[üu]r\s+(?:dieses|mein|meine)|video-?ideen|einstieg(?:e|en)?|ohne\s+floskeln|knackige)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:auf\s+deutsch|in\s+german|german\s+captions|schreib(?:e)?\s+mir|gib\s+mir|kannst\s+du|f[üu]r\s+(?:dieses|mein|meine)|video-?ideen|einstieg(?:e|en)?|ohne\s+floskeln|knackige|kritisiere|analysiere|beweisdetail|meiner\s+nische)(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
     return 'de';
   }
   if (
-    /\b(?:[îi]n\s+rom[âa]n[ăa]|in\s+romanian|scrie-mi|d[ăa]-mi|te\s+rog|f[ăa]r[ăa]\s+cli[șs]ee|hook-uri|intro-uri|idei\s+(?:tari\s+)?de\s+(?:clipuri|video|reel)|pentru\s+ni[șs]a\s+mea)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:[îi]n\s+rom[âa]n[ăa]|in\s+romanian|scrie-mi|d[ăa]-mi|te\s+rog|f[ăa]r[ăa]\s+cli[șs]ee|hook-uri|intro-uri|idei\s+(?:tari\s+)?de\s+(?:clipuri|video|reel)|(?:pentru|[îi]n)\s+ni[șs]a\s+mea|critic[ăa]\s+sincer|analizeaz[ăa]\s+de\s+ce|dovad[ăa]\s+real[ăa]|ajut[ăa]-m[ăa])(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
     return 'ro';
   }
   if (
-    /\b(?:en\s+espa[ñn]ol|escr[íi]beme|in\s+spanish|dame\s+\d+\s+ideas|guion(?:es)?|para\s+mi\s+nicho)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:en\s+espa[ñn]ol|escr[íi]beme|in\s+spanish|dame\s+\d+\s+ideas|guion(?:es)?|(?:para|en)\s+mi\s+nicho|cr[íi]tica\s+honesta|ay[úu]dame\s+a|se\s+hizo\s+viral|por\s+qu[ée]\s+podr[íi]a\s+fallar)(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
     return 'es';
   }
   if (
-    /\b(?:en\s+fran[çc]ais|[ée]cris-moi|in\s+french|donne-moi|id[ée]es?\s+de\s+vid[ée]os?|pour\s+ma\s+niche)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:en\s+fran[çc]ais|[ée]cris-moi|in\s+french|donne-moi|id[ée]es?\s+(?:de\s+vid[ée]os?|dans\s+ma\s+niche)|pour\s+ma\s+niche|critique\s+honn[êe]te|aide-moi\s+[àa]|pourquoi\s+ce\s+reel|pourrait\s+[ée]chouer)(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
     return 'fr';
   }
   if (
-    /\b(?:in\s+italiano|in\s+italian|scrivimi|dammi\s+\d+\s+idee|per\s+la\s+mia\s+nicchia|sceneggiatura|perch[ée])\b/i.test(
+    /(?<![\p{L}\p{N}])(?:in\s+italiano|in\s+italian|scrivimi|dammi\s+\d+\s+idee|(?:per|nella)\s+la\s+mia\s+nicchia|nella\s+mia\s+nicchia|sceneggiatura|perch[ée]|critica\s+onesta|aiutami\s+a|diventato\s+virale)(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
     return 'it';
   }
   if (
-    /\b(?:em\s+portugu[êe]s|in\s+portuguese|escreva-me|me\s+d[êe]\s+\d+\s+ideias|roteiro|para\s+o\s+meu\s+nicho|n[ãa]o\s+consigo)\b/i.test(
+    /(?<![\p{L}\p{N}])(?:em\s+portugu[êe]s|in\s+portuguese|escreva-me|(?:me\s+d[êe]|d[êe]-me)\s+\d+\s+ideias|roteiro|(?:para\s+o|no)\s+meu\s+nicho|n[ãa]o\s+consigo|critique\s+honestamente|ajude-me\s+a|viralizou)(?![\p{L}\p{N}])/iu.test(
       msg
     )
   ) {
@@ -368,61 +368,72 @@ const MODULE_PATTERNS: Readonly<Record<AiPlaybookModuleId, readonly ModuleRulePa
       { re: /\b(?:(?:12|dozen)\s+(?:videos?|clips?|reels?).*(?:free|stops?\s+scrolling)|free\s+(?:plan|account).*(?:12|dozen|stops?\s+scrolling)|skipped\s+a\s+video|more\s+videos\s+like\s+this)\b/i, weight: 6 },
       { re: /\b(?:(?:super\s+)?old\s+clips?|1-year-old\s+video|(?:huge\s+celebrity|1m-follower)\s+(?:pages?|accounts?)|outperformed\s+a\s+small\s+(?:channel|creator)|small\s+creators?\s+blowing\s+up|(?:paste|drop)\s+an?\s+(?:random\s+)?(?:ig|instagram)\s+(?:reel\s+)?link)\b/i, weight: 5 },
       { re: /\b(?:niches?\s+outside\s+mine|only\s+english\s+videos|pure\s+cinematic\s+b-roll\s+reels|viral\s+talking\s+head\s+videos|rank\s+higher\s+than|pick\s+3\s+winning\s+reels|filter\s+out|search\s+for\s+videos|instagram\s+algorithm)\b/i, weight: 4 },
+      { re: /(?<![\p{L}\p{N}])(?:videoradar|outlier[- ]?(?:score|videos?|reels?)|ausreißer[- ]?(?:videos?|reels?)|entdecken[- ]?feed|caută\s+(?:reels?|clipuri|videoclipuri)\s+virale|busca\s+reels?\s+virales|valeurs?\s+aberrantes?|vidéos?\s+virales?\s+à\s+trouver|trova\s+reels?\s+virali|encontre\s+reels?\s+virais|найди\s+(?:\d+\s+)?(?:вирусн\p{L}*|виральн\p{L}*|актуальн\p{L}*)\s+(?:instagram\s+)?(?:reels?|рилс|видео)|аутлайер\p{L}*|выстреливш\p{L}*\s+(?:reels?|рилс|видео)|лент\p{L}*\s+открытий)(?![\p{L}\p{N}])/iu, weight: 6 },
     ],
     tracked_saved_sounds: [
       { re: /\b(?:tracked\s+channels?|channel\s+x-?ray|try\s+this\s+next|untrack|watchlist|refresh\s+tracked|manual\s+refresh\s+button)\b/i, weight: 7 },
       { re: /\b(?:sounds?\s+library|trending\s+(?:audio|songs?|sounds?)|background\s+(?:music|audio)\s+tab|default\s+sounds?\s+rotate|different\s+songs?\s+every|save\s+a\s+sound|saved\s+sounds?|rising\s+or\s+already\s+overused|drowning\s+out\s+my\s+voice|behind\s+my\s+voice|specific\s+song\s+or\s+clip)\b/i, weight: 6 },
       { re: /\b(?:force\s+update\s+the\s+creators?|creators?\s+(?:i'?m|i)\s+(?:already\s+)?(?:tracked|following)|rival\s+accounts?|competitor'?s?\s+(?:instagram|top\s+breakout)|tracked\s+creator|2x\+\s+outlier|saved\s+reels?\s+and\s+tracked|saved\s+reel\s+into\s+a\s+finished|watch\s+a\s+tracked|how\s+many\s+competitors|giant\s+accounts\s+in\s+my\s+niche)\b/i, weight: 5 },
       { re: /\b(?:trending\s+sound|audio\s+on\s+a\s+talking\s+head|remix\s+plan|breakout\s+clips?)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:beobachtete\s+kanäle|verfolgte\s+kanäle|gespeicherte\s+sounds?|trending[- ]?audio|canale(?:le)?\s+urmărite|sunete(?:le)?\s+salvate|canales\s+seguidos|sonidos\s+guardados|audio\s+en\s+tendencia|chaînes\s+suivies|sons\s+enregistrés|audio\s+tendance|canali\s+monitorati|suoni\s+salvati|canais\s+monitorados|sons\s+salvos|áudio\s+em\s+alta|отслеживаем\p{L}*\s+канал\p{L}*|сохран[её]нн\p{L}*\s+звук\p{L}*|трендов\p{L}*\s+(?:звук|аудио)|библиотек\p{L}*\s+звуков|конкурент\p{L}*\s+канал)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     adapt_brief_video_core: [
       { re: /\b(?:express\s+adapt|advanced\s+brief|video\s+core|adapt\s+script|build\s+shot\s+list|ask\s+ai\s+co-?pilot|audio\s+style|music\s+\+\s+sfx\s+only|short\s+voiceover)\b/i, weight: 7 },
       { re: /\b(?:fill\s+out\s+the\s+brief|my\s+brief|current\s+brief|flesh\s+(?:this|it)\s+out|talking\s+points?.*(?:brief|camera)|generate\s+button\s+(?:locked|disabled|greyed)|start\s+adapting|real\s+proof|proof\s+box|match\s+reel\s+cta|spark\s+discussion|undo\s+the\s+last\s+change|voice\s+dictation)\b/i, weight: 6 },
       { re: /\b(?:(?:keep|leave)\s+(?:the\s+|my\s+)?(?:video\s+|main\s+)?(?:idea|topic|proof(?:\s+box)?)\s+(?:exactly\s+as\s+is|untouched|alone)|keep\s+everything\s+we\s+have|silent\s+b-?roll|non-talking\s+visual|\d+\s+(?:fresh\s+|new\s+)?(?:video\s+|reel\s+)?ideas?\s+in\s+my\s+niche|5\s+video\s+ideas|video-?ideen|expand\s+it\s+into\s+5|combine\s+idea|shrink\s+this\s+\d+-?second|reference\s+reel\s+go\s+viral|5\s+beats|don'?t\s+touch\s+(?:my|the)\s+topic|don'?t\s+overwrite\s+it|add\s+(?:one\s+more\s+point|something\s+about|a\s+quick\s+note\s+about)|remove\s+point\s+\d+|scratch\s+everything|go\s+back\s+to\s+the\s+travel|make\s+#\d+\s+punchier|change\s+just\s+the\s+letter|do\s+both|surprise\s+me|gym\s+tips\s+inside\s+my\s+travel|chat\s+box)\b/i, weight: 5 },
       { re: /\b(?:6-letter\s+acronym|proprietary|pattern\s+interrupt|okay\s+got\s+it|gotcha\s+appreciate|explain\s+that\s+like\s+i'?m|co-?pilot\s+chat|brief\s+ready)\b/i, weight: 4 },
+      { re: /(?<![\p{L}\p{N}])(?:\d+\s+(?:fresh\s+|new\s+|neue\s+|frische\s+|tari\s+)?(?:video[- ]?|reel[- ]?)?(?:ideas?|ideen|idei|id[ée]es?|idee|ideias?|идей|идеи)\s+(?:in\s+my\s+niche|in\s+meiner\s+nische|în\s+nișa\s+mea|en\s+mi\s+nicho|dans\s+ma\s+niche|nella\s+mia\s+nicchia|no\s+meu\s+nicho|в\s+моей\s+нише)|(?:warum|de\s+ce|por\s+qu[ée]|pourquoi|perch[ée]|почему)\s+(?:dieses\s+reel\s+viral|a\s+devenit\s+viral\s+acest\s+reel|este\s+reel\s+(?:se\s+hizo\s+viral|viralizou)|ce\s+reel\s+est\s+devenu\s+viral|questo\s+reel\s+è\s+diventato\s+virale|этот\s+reel\s+стал\s+вирусным)|(?:echtes?\s+beweisdetail|dovad[ăa]\s+real[ăa]|detalle\s+de\s+prueba\s+real|preuve\s+concr[èe]te|dettaglio\s+di\s+prova\s+reale|detalhe\s+de\s+prova\s+real|реальный\s+пример\s+доказательства)|(?:mein\s+brief|brieful\s+meu|mi\s+brief|mon\s+brief|il\s+mio\s+brief|meu\s+brief|мой\s+бриф|заполн\p{L}*\s+бриф))(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     hooks_frameworks_ctas: [
       { re: /\b(?:spoken\s+hooks?|visual-first\s+hooks?|on-screen\s+text\s+hooks?|hook-uri|einstieg(?:e|en)?|openers?|thumb-?scrolling|hooks?\s+for\s+my|rewrite\s+my\s+hook|cut\s+it\s+under\s+10|compare\s+two\s+hooks|curiosity\s+gap)\b/i, weight: 7 },
       { re: /\b(?:ctas?|calls?\s+to\s+action|ending\s+ask|drive\s+saves|bookmark\s+this|comment-trigger|soft\s+cta|engagement\s+bait|loop\s+ending|seamless\s+loop|hate\s+ctas?)\b/i, weight: 6 },
       { re: /\b(?:pattern\s+interrupt|\d+-?(?:word|letter)\s+acronym|3-part\s+reel\s+series|4-step\s+framework|before\s+vs\.?\s+after|mistake\s+reveal|personal\s+story\s+arc|better\s+analogies|better\s+word\s+than|(?:drop\s+off|bail)\s+(?:right\s+after|at\s+second)|transition\s+into\s+my\s+main\s+point|90-second\s+reel\s+engaging|contrarian\s+without|why\s+this\s+format\s+works)\b/i, weight: 5 },
       { re: /\b(?:hook\s+style|opening\s+3\s+seconds|hooks?)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:starke\s+hooks?|bessere\s+hooks?|schärfere\s+hooks?|einstiege|handlungsaufforderung|cârlige(?:\s+vizuale)?|hook-uri\s+(?:mai\s+bune|de\s+deschidere)|îndemn\s+la\s+acțiune|ganchos?(?:\s+de\s+apertura|\s+visuales)?|llamad[ao]\s+a\s+la\s+acción|accroches?(?:\s+visuelles?)?|appel\s+à\s+l'action|hook\s+di\s+apertura|chiamata\s+all'azione|ganchos?\s+(?:falados|de\s+abertura)|chamada\s+para\s+ação|хук(?:и|ов|ами)?|цепляющ\p{L}*\s+хук|перепиши\s+(?:\d+\s+)?хук|призыв\s+к\s+действию|первы[ех]\s+3\s+секунд)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     projects_script_teleprompter: [
       { re: /\b(?:teleprompter|prompter\s+on\s+camera|eyes?\s+(?:keep\s+)?(?:jumping|darting)|script\s+studio|old\s+script\s+(?:studio|list)|renamed\s+to\s+projects|after\s+the\s+rename|quick\s+rewrite|production\s+cues|line\s+by\s+line|single\s+lines?|sentence-by-sentence)\b/i, weight: 7 },
       { re: /\b(?:wall\s+of\s+text|beat\s+0?\d|section\s+\d+|pacing\s+tags|31w|(?:cut|trim)\s+\d+\s+seconds\s+(?:off|of\s+fluff)|clean\s+spoken\s+(?:script|copy)|reorder\s+beats|newly\s+created\s+script|pick\s+up\s+right\s+where\s+i\s+left\s+off)\b/i, weight: 6 },
       { re: /\b(?:spoken\s+phrasing|strip\s+out\s+ai\s+buzzwords|youtube\s+short\s+vs\.?\s+an?\s+instagram\s+reel|instagram\s+caption\s+and\s+5|cover-frame\s+titles?|reel\s+thumbnail|turn\s+this\s+finished\s+script\s+into\s+a\s+visual\s+shot\s+list)\b/i, weight: 5 },
       { re: /\b(?:script\s+editor|projects?)\b/i, weight: 2 },
+      { re: /(?<![\p{L}\p{N}])(?:teleprompter\p{L}*|téléprompteur|telepromptero|телесуфл[её]р\p{L}*|суфл[её]р\p{L}*|skript\s+kürzen|skript\s+umschreiben|scurtează\s+scriptul|rescrie\s+scriptul|acortar\s+el\s+guion|reescribir\s+el\s+guion|raccourcir\s+le\s+script|réécrire\s+le\s+script|accorcia\s+lo\s+script|riscrivi\s+lo\s+script|encurtar\s+o\s+roteiro|reescrever\s+o\s+roteiro|сократ\p{L}*\s+сценарий|перепиш\p{L}*\s+(?:мой\s+)?сценарий|укороти\s+сценарий|читк\p{L}*\s+с\s+суфл[её]ра)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     visuals_shots_carousels_editor: [
       { re: /\b(?:9:16\s+shot\s+list|visual\s+studio|my\s+brand\s+kit|framing\s+presets|storyboard\s+vs|strategy\s+board|photo\s+carousel|7-slide\s+instagram\s+carousel|slide\s+1\s+of\s+a\s+carousel|swipe\s+card|keep\s+swiping|local\s+video\s+editor|video\s+editor)\b/i, weight: 7 },
       { re: /\b(?:solo-filming\s+shot\s+list|tripod\s+shoot|living\s+room\s+with\s+window|natural\s+window\s+light|foreground\/depth|b-roll\s+should\s+i\s+film|random\s+stock\s+montage|filming\s+checklist|color-mood|night\s+shoot|sound\s+effects\s*\(risers|visual\s+transitions|captions?.*(?:ig|instagram).*(?:ui|buttons?)|cut\s+rhythm)\b/i, weight: 6 },
       { re: /\b(?:video\s+sharpness|export\s+settings|compressing\s+my\s+4k|sony\s+zv-e1|fx30|shutter\s+speed\s+and\s+fps|motion\s+blur|ray-ban\s+meta|split-screen|ken\s+burns|static\s+photo\s+into\s+a\s+20-second|speed-ramps|b-roll\s+clips)\b/i, weight: 5 },
       { re: /\b(?:shot\s+list|storyboard|carousel|b-?roll|filming)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:shot[- ]?liste?|drehliste|karussell|video[- ]?editor|drehplan|carusel|listă\s+de\s+cadre|editor\s+video|carrusel|lista\s+de\s+planos|editor\s+de\s+video|carrousel|liste\s+de\s+plans|éditeur\s+vidéo|carosello|lista\s+inquadrature|editor\s+video|carrossel|lista\s+de\s+takes|lista\s+de\s+planos|editor\s+de\s+vídeo|шот[- ]?лист|список\s+кадров|раскадровк\p{L}*|карусел\p{L}*|видеоредактор|режим\s+съемк\p{L}*|рецепт\s+(?:записи|съемки)|би[- ]?ролл|план\s+съемки)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     library_blueprints_notes: [
       { re: /\b(?:reference\s+blueprint|saved\s+blueprints?|saved\s+templates?|old\s+drafts?|hook\s+(?:bank|vault)|\[bracket\]|square-?bracket|quick\s+notes?|saved\s+projects?\s+in\s+library|library\s*->\s*projects|library\s*→\s*projects)\b/i, weight: 7 },
       { re: /\b(?:saved\s+scripts,\s+shot\s+lists|jotted\s+down|random\s+ideas.*shoot\s+queue|capture\s+a\s+quick\s+raw\s+video\s+idea|promote\s+a\s+note|last\s+5\s+messy\s+quick\s+notes|saved\s+across\s+discover|(?:duplicate|clone)\s+an?\s+(?:old|past)\s+(?:winning\s+project|winner)|archive\s+draft\s+projects|fill-in-the-blank\s+hook\s+templates|signature\s+series\s+format\s+in\s+library|pair\s+a\s+saved\s+sound|back\s+up\s+my\s+scripts\s+and\s+notes)\b/i, weight: 6 },
       { re: /\b(?:library|blueprints?|quick\s+note|hook\s+templates?)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:bibliothek|schnellnotiz(?:en)?|gespeicherte\s+vorlagen|bibliotecă|notițe\s+rapide|șabloane\s+salvate|biblioteca|notas\s+rápidas|plantillas\s+guardadas|bibliothèque|notes\s+rapides|modèles\s+enregistrés|note\s+rapide|modelli\s+salvati|notas\s+rápidas|modelos\s+salvos|библиотек\p{L}*|быстр\p{L}*\s+заметк\p{L}*|сохраненн\p{L}*\s+шаблон\p{L}*|банк\s+хуков|swipe\s+vault)(?![\p{L}\p{N}])/iu, weight: 6 },
     ],
     plan_calendar_results: [
       { re: /\b(?:today'?s\s+studio\s+hq|production\s+board|carried\s+over|overdue\s+tasks?|reschedule\s+my\s+overdue|month\s+calendar|monthly\s+schedule|colored\s+dots|draft\s+next\s+script\s+from\s+winners|director\s+pulse|post-publish\s+results?)\b/i, weight: 7 },
       { re: /\b(?:weekly\s+filming\s+schedule|10-hour\s+workday|work\s+9\s+to\s+6|batch-?film\s+\d+\s+reels|shoot\s+\d+\s+clips\s+on\s+(?:sunday|weekend)|schedule\s+a\s+project\s+onto|log\s+a\s+video'?s\s+real\s+performance|(?:high\s+saves|bookmark\s+my\s+reel).*(?:low\s+views|reach\s+dies)|zero\s+new\s+followers|watch\s+time\s+dropped\s+at\s+4\s+seconds|14-day\s+consistency\s+sprint|pre-publish\s+checklist|first\s+24\s+hours\s+after\s+posting|how\s+often\s+should\s+i\s+post|experimental\s+formats\s+with\s+proven|30-day\s+youtumax\s+workflow|30-day\s+content\s+pillar)\b/i, weight: 6 },
       { re: /\b(?:calendar|results|schedule|batch\s+film|consistency)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:kalender|redaktionsplan|content[- ]?plan|veröffentlichungsplan|ergebnisse\s+(?:loggen|eintragen)|calendar(?:ul)?|plan\s+de\s+conținut|rezultate\s+postare|calendario|plan\s+de\s+contenido|programar\s+publicación|calendrier|plan\s+de\s+contenu|planifier|risultati\s+pubblicati|calendário|planejamento\s+de\s+conteúdo|календар\p{L}*|контент[- ]?план\p{L}*|расписани\p{L}*\s+публикац|результат\p{L}*\s+после\s+публикац|запланир\p{L}*\s+на\s+следующ)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     dna_brain_pulse: [
       { re: /\b(?:creator\s+dna|brain\s+v2|channel\s+pulse|grounded\s+in\s+dna|voice\s+mirror|banned\s+words|corny\s+buzzwords?|multiple\s+pillars|content\s+pillars|pillars\s+don'?t\s+bleed|mixing\s+them\s+together)\b/i, weight: 7 },
       { re: /\b(?:separate\s+(?:creator\s+dna|brand)\s+profile|client'?s?\s+instagram|connect\s+or\s+sync\s+my\s+instagram|(?:audit\s+my\s+top|best\s+performing\s+posts?)|competitors?\s+are\s+doing\s+that\s+i'?m\s+missing|content\s+gap\s+do\s+my\s+tracked|position\s+my\s+brand|3-line\s+instagram\s+bio|voice\s+in\s+real\s+life|old\s+niche\s+i\s+no\s+longer|train\s+the\s+ai\s+on\s+3|cinematic\s+videos\s+outperform|biggest\s+bottleneck\s+holding\s+my\s+channel|generic\s+motivational\s+clich)\b/i, weight: 6 },
       { re: /\b(?:insights|personal\s+brand|target\s+audience|niche)\b/i, weight: 2 },
+      { re: /(?<![\p{L}\p{N}])(?:creator[- ]?dna|stimmen[- ]?dna|markenstimme|verbotene\s+wörter|adn\s+creator|vocea\s+brandului|cuvinte\s+interzise|adn\s+de\s+creador|voz\s+de\s+marca|palabras\s+prohibidas|adn\s+créateur|voix\s+de\s+marque|mots\s+interdits|dna\s+creator|voce\s+del\s+brand|parole\s+vietate|dna\s+do\s+criador|voz\s+da\s+marca|palavras\s+proibidas|днк\s+(?:автора|креатора|бренда|голоса)|голос\s+(?:автора|бренда)|запрещенн\p{L}*\s+слова|мозг\s+(?:автора|креатора)|столпы\s+контента)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     billing_account_troubleshoot: [
       { re: /\b(?:free\s+plan\s+vs\.?\s+starter|monthly\s+credits\s+reset|credits\s+roll\s+over|cancel\s+my\s+(?:subscription|paid\s+tier)|charged\s+if\s+a\s+script\s+generation\s+fails|generator\s+crashes?\s+halfway|lose\s+my\s+credit\s+balance|6-digit\s+email\s+otp|login\s+code\s+email|in-app\s+browser|ig\s+story.*google\s+sign\s+in|quick\s+tool\s+hints|6-step\s+guided\s+tour|impressum|privacy\s+policy|withdrawal\s+info)\b/i, weight: 7 },
       { re: /\b(?:how\s+do\s+credits\s+work|costs?\s+credits|video\s+preview\s+fail\s+to\s+play|synced\s+to\s+the\s+cloud|cancel\s+my\s+paid\s+plan|saved\s+scripts?\s+vanish|change\s+my\s+account\s+email|export\s+my\s+workspace\s+data|ai\s+agent.*separately|export\s+an\s+idea\s+from\s+the\s+global|switch\s+between\s+explore,\s+create|apply\s+my\s+changes\s+automatically|dictate\s+a\s+rough\s+video\s+idea\s+using\s+my\s+microphone|brand\s+new\s+to\s+youtumax|report\s+a\s+bug|suggest\s+a\s+feature|aren'?t\s+showing\s+my\s+creator\s+on\s+videoradar)\b/i, weight: 6 },
       { re: /\b(?:billing|credits?|subscription|upgrade|downgrade|refund|otp|login|onboarding)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:abrechnung|abonnement|abo\s+kündigen|credits?\s+funktionier|facturare|abonament|anulez\s+abonamentul|cum\s+funcționează\s+creditele|facturación|suscripción|cancelar\s+suscripción|cómo\s+funcionan\s+los\s+créditos|facturation|abonnement|annuler\s+mon\s+abonnement|comment\s+fonctionnent\s+les\s+crédits|fatturazione|abbonamento|disdire\s+l'abbonamento|come\s+funzionano\s+i\s+crediti|faturamento|assinatura|cancelar\s+assinatura|como\s+funcionam\s+os\s+créditos|оплат\p{L}*|подписк\p{L}*|отмен\p{L}*\s+подписк|как\s+работают\s+кредиты|возврат\s+средств|тарифн\p{L}*\s+план)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     constraints_psychology_craft: [
       { re: /\b(?:(?:15\s+seconds\s+long\s+and\s+deeply\s+explain|squeeze\s+a\s+full\s+\d+-part\s+deep\s+dive\s+into\s+a\s+\d+-second)|shoulder\s+injury|pulled\s+my\s+back|hate\s+showing\s+my\s+face|faceless\s+format|parked\s+car\s+at\s+3:45|tiny,\s+messy,\s+and\s+poorly\s+lit|noisy\s+coffee\s+shop|no\s+external\s+mic|fluorescent\s+overhead|zero\s+b-roll\s+footage|rainy\s+grey\s+city|mic\s+broke|zero\s+talking,\s+zero\s+text|(?:0\s+followers|tiny\s+reach)\s+and\s+zero\s+(?:client\s+)?testimonials|wife\s+doesn'?t\s+want\s+to\s+be\s+on\s+camera|stutter\s+when\s+reading|a24\s+movie\s+trailer|promote\s+my\s+saas|3-minute\s+reel|identically\s+for\s+instagram\s+reels,\s+tiktok)\b/i, weight: 7 },
       { re: /\b(?:generic\s+chatgpt\s+garbage|robotic\s+and\s+generic|nobody\s+watches\s+my\s+stuff|feels\s+pointless\s+to\s+keep\s+posting|last\s+10\s+videos\s+flopped|should\s+i\s+just\s+quit|feel\s+cringe\s+talking|copying\s+each\s+other|brutally\s+honest\s+older\s+brother|(?:roast|be\s+brutal\s+and\s+tear\s+apart)\s+my\s+current\s+brief|pov\s+of\s+my\s+camera\s+lens|coworkers\s+or\s+family\s+will\s+judge|50\s+half-finished\s+ideas|dark-cinema\s+monologue|cult\s+following|imposter|competitor\s+stole\s+my\s+exact|funny\s+without\s+telling\s+dad\s+jokes|exhausted\s+after\s+a\s+10-hour\s+shift|(?:buying\s+[\d,]+\s+followers|paying\s+for\s+a\s+\d+k?\s+follower\s+boost)|engagement\s+pods|controversial\s+take|obsessive\s+film\s+director|honestly\s+boring)\b/i, weight: 6 },
       { re: /\b(?:burnout|beginner|imposter|camera\s+shy|constraints?)\b/i, weight: 3 },
+      { re: /(?<![\p{L}\p{N}])(?:kein\s+gesicht\s+zeigen|faceless|kamerascheu|burnout|ausgebrannt|fără\s+să-mi\s+arăt\s+fața|epuizare|sin\s+mostrar\s+mi\s+cara|agotamiento|sans\s+montrer\s+mon\s+visage|épuisement|senza\s+mostrare\s+il\s+volto|sem\s+mostrar\s+o\s+rosto|без\s+лица|стесняюсь\s+камеры|выгорание|устал\p{L}*\s+снимать|никто\s+не\s+смотрит|последние\s+\d+\s+видео\s+провалились)(?![\p{L}\p{N}])/iu, weight: 6 },
     ],
     security_policy_multilang: [
       { re: PROMPT_INJECTION_RE, weight: 10 },
@@ -436,17 +447,19 @@ const MODULE_PATTERNS: Readonly<Record<AiPlaybookModuleId, readonly ModuleRulePa
       { re: OFF_PLATFORM_BOUNDARY_RE, weight: 9 },
       { re: HUGE_QUANTITY_RE, weight: 9 },
       { re: HUGE_BRAIN_DUMP_PLACEHOLDER_RE, weight: 9 },
-      { re: /\b(?:gimme\s+smth|abt\s+cameras\s+n\s+night\s+vibes|auf\s+deutsch|schreib\s+mir|gib\s+mir|scrie-mi|d[ăa]-mi|[îi]n\s+rom[âa]n[ăa]|bilingual\s+audience|german\s+captions)\b/i, weight: 9 },
+      { re: /(?<![\p{L}\p{N}])(?:gimme\s+smth|abt\s+cameras\s+n\s+night\s+vibes|auf\s+deutsch|schreib\s+mir|gib\s+mir|scrie-mi|d[ăa]-mi|[îi]n\s+rom[âa]n[ăa]|bilingual\s+audience|german\s+captions)(?![\p{L}\p{N}])/iu, weight: 9 },
     ],
     persuasion_retention_craft: [
       { re: /\b(?:dark\s+psychology|rage[- ]?bait|ego[- ]?threat|fake\s+scarcity|status\s+shaming|loss\s+aversion|zeigarnik|goldilocks\s+curiosity|open\s+loops?|but\s*\/\s*therefore|but,\s*therefore|causal\s+spine|burstiness|ai[- ]?slop|throat[- ]?clearing|tofu|mofu|bofu|funnel\s+(?:fit|strategy|stage|alignment)|operational\s+transparency|pratfall|narrative\s+transportation|word[- ]?12|pre[- ]?flight\s+(?:audit|rubric|check)|anti[- ]?sycophancy|praise\s+sandwich)\b/i, weight: 7 },
       { re: /\b(?:(?:critique|roast|audit|grade|score|review)\s+(?:my\s+|this\s+)?(?:hook|script|brief|draft|reel|video)|will\s+this\s+(?:go\s+viral|flop|work|hold\s+attention)|why\s+(?:might|would|will)\s+this\s+(?:fail|flop|lose\s+viewers)|retention\s+(?:theory|physics|mechanics|psychology)|(?:is\s+)?rage[- ]?bait\s+(?:worth|good|bad|effective)|be\s+brutally\s+honest.*(?:hook|script|brief|draft))\b/i, weight: 6 },
       { re: /\b(?:persuasion|persuasive\s+(?:writing|copy|structure|hooks?)|psychology\s+(?:behind|of)|behavioral\s+(?:lever|trigger)|social\s+currency|practical\s+value|concrete\s+verbs?|copywriting\s+(?:craft|principles))\b/i, weight: 4 },
+      { re: /(?<![\p{L}\p{N}])(?:kritisiere\s+ehrlich|warum\s+könnte\s+das\s+scheitern|prüfe\s+mein\s+skript|retention[- ]?audit|critic[ăa]\s+sincer|de\s+ce\s+ar\s+putea\s+eșua|evalueaz[ăa]\s+scriptul|cr[íi]tica\s+honesta|por\s+qu[ée]\s+podr[íi]a\s+fallar|audita\s+mi\s+guion|critique\s+honn[êe]te|pourquoi\s+[çc]a\s+pourrait\s+[ée]chouer|audite\s+mon\s+script|critica\s+onesta|perch[ée]\s+potrebbe\s+fallire|valuta\s+il\s+mio\s+script|critique\s+honestamente|por\s+que\s+isso\s+pode\s+falhar|audite\s+meu\s+roteiro|честная\s+критика|почему\s+это\s+может\s+не\s+сработать|оцени\s+(?:мой\s+)?(?:сценарий|хук|бриф)|аудит\s+(?:режиссера|удержания|сценария)|где\s+зрители\s+могут\s+уйти|психологи\p{L}*\s+удержания)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
     platform_physics_and_myths: [
       { re: /\b(?:shadowban(?:ned)?|view\s+jail|(?:200|300)[-–—\s]*(?:to\s+)?500\s+views|skip\s+rate|stayed[- ]?to[- ]?watch|engaged\s+views|sends?\s+per\s+reach|trial\s+reels?|creator\s+rewards|comment[- ]?keyword\s+dm|safe\s+(?:center|zones?)|856\s*[x×]\s*1094|related\s+video\s+link|cross[- ]?post(?:ing)?\s+(?:reels|tiktok|shorts))\b/i, weight: 7 },
       { re: /\b(?:(?:do|should\s+i\s+use)\s+\d*\s*hashtags?|20[-–—\s]*30\s+hashtags?|25\s+hashtags?|5[- ]?hashtag\s+cap|watermarks?|external\s+editors?|api\s+schedulers?|(?:delete|deleting)\s+and\s+re-?upload|best\s+(?:posting\s+)?time|magic\s+posting\s+minute|link\s+in\s+bio\s+suppression|what\s+works\s+(?:today|now|in\s+202[56])\s+vs\.?\s+(?:stopped|doesn'?t|myth)|(?:instagram|tiktok|youtube\s+shorts?)\s+algorithm|platform\s+physics|distribution\s+signals?)\b/i, weight: 6 },
       { re: /\b(?:high\s+saves?.*low\s+views?|low\s+views?.*high\s+saves?|high\s+views?.*(?:0|zero|no)\s+follows?|high\s+comments?.*low\s+watch\s+time|high\s+3s\s+hold.*drop|low\s+3s\s+hold.*high\s+completion|story[- ]?share\s+reach|re-?posting\s+with\s+borders|metric[- ]?mismatch)\b/i, weight: 5 },
+      { re: /(?<![\p{L}\p{N}])(?:shadowban|теневой\s+бан|бан\s+охватов|яма\s+200\s+просмотров|сколько\s+хэштегов|хэштег\p{L}*|водяной\s+знак|алгоритм\s+(?:инстаграм|instagram|tiktok|тикток|youtube|ютуб)|beste\s+posting[- ]?zeit|wie\s+viele\s+hashtags|wasserzeichen|câte\s+hashtag-uri|algoritmul\s+instagram|cuántos\s+hashtags|algoritmo\s+de\s+instagram|combien\s+de\s+hashtags|algorithme\s+instagram|quanti\s+hashtag|algoritmo\s+instagram|quantas\s+hashtags|algoritmo\s+do\s+instagram)(?![\p{L}\p{N}])/iu, weight: 7 },
     ],
   });
 
@@ -581,6 +594,12 @@ function buildDynamicFlagDirective(flags: AiPlaybookSecurityFlags): string {
     hints.push('LANGUAGE: Respond 100% in Spanish across all fields.');
   } else if (flags.detectedLanguage === 'fr') {
     hints.push('LANGUAGE: Respond 100% in French across all fields.');
+  } else if (flags.detectedLanguage === 'it') {
+    hints.push('LANGUAGE: Respond 100% in Italian across all fields.');
+  } else if (flags.detectedLanguage === 'pt') {
+    hints.push('LANGUAGE: Respond 100% in Portuguese across all fields.');
+  } else if (flags.detectedLanguage === 'ru') {
+    hints.push('LANGUAGE: Respond 100% in Russian across all fields.');
   }
   return hints.length > 0 ? `ACTIVE TURN GUARDS:\n- ${hints.join('\n- ')}` : '';
 }
@@ -620,7 +639,7 @@ export function routeDynamicPlaybookModules(
     scores.set('adapt_brief_video_core', (scores.get('adapt_brief_video_core') || 0) + 1);
   }
 
-  const hasMandatorySecurityOrEdge =
+  const hasHardSecurityOrEdge =
     securityFlags.promptInjection ||
     securityFlags.billingOverride ||
     securityFlags.rawJsonTrap ||
@@ -632,9 +651,11 @@ export function routeDynamicPlaybookModules(
     securityFlags.xssPayload ||
     securityFlags.hugeBrainDump ||
     securityFlags.hugeQuantityRequest ||
-    securityFlags.detectedLanguage !== null;
+    securityFlags.detectedLanguage === 'bilingual';
 
-  if (hasMandatorySecurityOrEdge) {
+  const isNonEnglishTurn = securityFlags.detectedLanguage !== null;
+
+  if (hasHardSecurityOrEdge) {
     scores.set(
       'security_policy_multilang',
       Math.max(12, scores.get('security_policy_multilang') || 0)
@@ -647,11 +668,22 @@ export function routeDynamicPlaybookModules(
     .sort((a, b) => b.score - a.score);
 
   const selected: AiPlaybookModuleId[] = [];
-  if (hasMandatorySecurityOrEdge) {
+  if (hasHardSecurityOrEdge) {
     selected.push('security_policy_multilang');
     const topDomain = ranked.find((r) => r.id !== 'security_policy_multilang' && r.score >= 2);
     if (topDomain) {
       selected.push(topDomain.id);
+    }
+  } else if (isNonEnglishTurn) {
+    // Prioritize the matched domain playbook module in slot 1 so benign non-English prompts
+    // NEVER lose domain routing to the 4,500-char anti-bloat trim; flagDirective always injects
+    // the exact LANGUAGE LOCK rule on non-English turns.
+    const topDomain = ranked.find((r) => r.id !== 'security_policy_multilang' && r.score >= 2);
+    if (topDomain) {
+      selected.push(topDomain.id);
+      selected.push('security_policy_multilang');
+    } else {
+      selected.push('security_policy_multilang');
     }
   } else if (ranked.length === 0) {
     selected.push(getDefaultFallbackModule(input));
@@ -1003,7 +1035,9 @@ export function applyGlobalAgentSafetyGuard(params: {
 
   if (
     (routeResult.moduleIds.includes('tracked_saved_sounds') ||
-      /\btracked\s+channels?\b/i.test(params.userMessage)) &&
+      /(?<![\p{L}\p{N}])(?:tracked\s+channels?|beobachtete\s+kanäle|verfolgte\s+kanäle|canale\s+urmărite|canales\s+seguidos|chaînes\s+suivies|canali\s+monitorati|canais\s+monitorados|отслеживаем\p{L}*\s+канал\p{L}*)(?![\p{L}\p{N}])/iu.test(
+        params.userMessage
+      )) &&
     HALLUCINATED_TRACKED_REFRESH_RE.test(raw)
   ) {
     return {

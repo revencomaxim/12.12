@@ -28,19 +28,19 @@ export interface InstagramDmLightingBreakdown {
 }
 
 const HOOK_PREFIX_REGEX =
-  /^\s*(?:\/?(?:hooks?|extract\s+hooks?)\b\s*[:\-–—|·]?\s*)/i;
+  /^\s*(?:\/?(?:hooks?|extract\s+hooks?|einstieg|cârlig\p{L}*|carlig\p{L}*|ganchos?|accroches?|хук\p{L}*|зацепк\p{L}*)(?![\p{L}\p{N}])\s*[:\-–—|·]?\s*)/iu;
 const HOOK_INTENT_REGEX =
-  /^\s*(?:give\s+me\s+(?:\d+\s+)?hooks?|only\s+(?:the\s+)?hooks?|hook\s+breakdown|dissect\s+(?:the\s+)?hook)\b\s*[:\-–—|·]?\s*/i;
+  /^\s*(?:give\s+me\s+(?:\d+\s+)?hooks?|only\s+(?:the\s+)?hooks?|hook\s+breakdown|dissect\s+(?:the\s+)?hook|gib\s+mir\s+(?:\d+\s+)?hooks?|nur\s+(?:die\s+)?hooks?|dă-mi\s+(?:\d+\s+)?(?:hooks?|cârlige)|doar\s+(?:hooks?|cârlige\p{L}*)|dame\s+(?:\d+\s+)?(?:hooks?|ganchos?)|solo\s+(?:los\s+)?(?:hooks?|ganchos?)|donne-moi\s+(?:\d+\s+)?(?:hooks?|accroches?)|seulement\s+(?:les\s+)?(?:hooks?|accroches?)|dammi\s+(?:\d+\s+)?hooks?|solo\s+(?:gli\s+)?hooks?|me\s+dê\s+(?:\d+\s+)?(?:hooks?|ganchos?)|só\s+(?:os\s+)?(?:hooks?|ganchos?)|дай\s+(?:\d+\s+)?хук\p{L}*|только\s+хук\p{L}*|разбор\s+хук\p{L}*)(?![\p{L}\p{N}])\s*[:\-–—|·]?\s*/iu;
 
 const LIGHTING_PREFIX_REGEX =
-  /^\s*(?:\/?(?:lighting|look|grade|color\s*grade)\b\s*[:\-–—|·]?\s*)/i;
+  /^\s*(?:\/?(?:lighting|look|grade|color\s*grade|licht|beleuchtung|lumin[ăa]|iluminare|iluminaci[óo]n|luz|lumi[èe]re|[ée]clairage|luce|illuminazione|ilumina[çc][ãa]o|свет|освещени\p{L}*|цветокор\p{L}*)(?![\p{L}\p{N}])\s*[:\-–—|·]?\s*)/iu;
 const LIGHTING_INTENT_REGEX =
-  /^\s*(?:break\s*down\s+(?:the\s+)?(?:lighting|look|grade)|only\s+(?:the\s+)?(?:lighting|look|grade))\b\s*[:\-–—|·]?\s*/i;
+  /^\s*(?:break\s*down\s+(?:the\s+)?(?:lighting|look|grade)|only\s+(?:the\s+)?(?:lighting|look|grade)|analysiere\s+(?:das\s+)?(?:licht|lighting)|analizează\s+lumina|analiza\s+la\s+(?:luz|iluminación)|analyse\s+la\s+lumière|analizza\s+la\s+luce|analise\s+a\s+(?:luz|iluminação)|разбери\s+(?:свет|освещение)|только\s+свет)(?![\p{L}\p{N}])\s*[:\-–—|·]?\s*/iu;
 
 const BOARD_PREFIX_REGEX =
-  /^\s*(?:\/?(?:board|auto[\s-]*board|strategy\s+board)\b\s*[:\-–—|·]?\s*)/i;
+  /^\s*(?:\/?(?:board|auto[\s-]*board|strategy\s+board|strategie-?board|tablou|tablă|tablero|tableau|lavagna|quadro|доск\p{L}*|борд)(?![\p{L}\p{N}])\s*[:\-–—|·]?\s*)/iu;
 const BOARD_INTENT_REGEX =
-  /^\s*(?:create\s+(?:a\s+)?(?:strategy\s+)?board|send\s+to\s+board|build\s+(?:a\s+)?board)\b\s*[:\-–—|·]?\s*/i;
+  /^\s*(?:create\s+(?:a\s+)?(?:strategy\s+)?board|send\s+to\s+board|build\s+(?:a\s+)?board|erstelle\s+(?:ein\s+)?board|auf\s+das\s+board|creează\s+(?:un\s+)?board|trimite\s+pe\s+board|crea\s+(?:un\s+)?(?:board|tablero)|envía\s+al\s+(?:board|tablero)|crée\s+(?:un\s+)?(?:board|tableau)|envoie\s+au\s+board|crea\s+(?:una\s+)?(?:board|lavagna)|crie\s+(?:um\s+)?(?:board|quadro)|создай\s+доску|на\s+доску|отправь\s+на\s+доску)(?![\p{L}\p{N}])\s*[:\-–—|·]?\s*/iu;
 
 export function getInstagramDmCommandBadgeLabel(
   mode: InstagramDmCommandMode

@@ -14,6 +14,9 @@
  * 4. Safe engagement rate calculation with double-multiplication prevention and anomaly guards.
  */
 
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { formatRelativeTime, getIntlLocale } from '../i18n/formatters.ts';
+
 export const PUBLIC_IG_PLAYS_NOTE =
   'Public Instagram plays (excludes cross-posted Facebook views)';
 
@@ -620,12 +623,22 @@ function formatDurationClock(secRaw: unknown): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function formatRelativePublishedLabel(takenAtSec: number): string {
+function formatRelativePublishedLabel(takenAtSec: number, uiLanguage?: string): string {
   if (!takenAtSec || takenAtSec <= 0) return '';
+  const lang = uiLanguage || getActiveUiLanguage();
   const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - takenAtSec);
+  const days = Math.round(diffSec / 86400);
+  if (lang !== 'en') {
+    if (days < 30) {
+      return formatRelativeTime(takenAtSec * 1000, lang);
+    }
+    return new Date(takenAtSec * 1000).toLocaleDateString(getIntlLocale(lang), {
+      month: 'short',
+      day: 'numeric',
+    });
+  }
   if (diffSec < 3600) return `${Math.max(1, Math.round(diffSec / 60))}m ago`;
   if (diffSec < 86400) return `${Math.round(diffSec / 3600)}h ago`;
-  const days = Math.round(diffSec / 86400);
   if (days < 30) return `${days}d ago`;
   return new Date(takenAtSec * 1000).toLocaleDateString('en-US', {
     month: 'short',

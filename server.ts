@@ -13657,11 +13657,11 @@ Return JSON:
           });
 
           const extractedQuery = String(queryExtract?.searchQuery || message.trim().slice(0, 80)).trim();
-          const wantsInstagram = /instagram|reel/i.test(lowerMsg);
-          const wantsTikTok = /tiktok/i.test(lowerMsg);
-          const wantsYouTubeShorts = /youtube\s*short|yt\s*short|\bshorts\b/i.test(lowerMsg);
+          const wantsInstagram = /instagram|reel|инстаграм|рилс/iu.test(lowerMsg);
+          const wantsTikTok = /tiktok|тикток|тик\s*ток/iu.test(lowerMsg);
+          const wantsYouTubeShorts = /youtube\s*short|yt\s*short|(?<![\p{L}\p{N}])shorts(?![\p{L}\p{N}])|ютуб\s*шортс|шортс/iu.test(lowerMsg);
           const wantVertical =
-            wantsInstagram || wantsTikTok || wantsYouTubeShorts || /short|vertical|9:16/i.test(lowerMsg) || Boolean(queryExtract?.wantVertical);
+            wantsInstagram || wantsTikTok || wantsYouTubeShorts || /short|vertical|vertikal|вертикальн|9:16/iu.test(lowerMsg) || Boolean(queryExtract?.wantVertical);
           const platformHint = wantsTikTok
             ? 'TikTok (9:16 Vertical)'
             : wantsInstagram
@@ -13808,7 +13808,9 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
       const wantsBoardVaultHooks =
         safeTool === 'hook-pack' ||
         safeTool === 'hooks' ||
-        /\b(10\s*hooks|hooks?|opening\s*lines?|pattern\s*interrupts?|remix)\b/i.test(message);
+        /(?<![\p{L}\p{N}])(10\s*hooks|hooks?|opening\s*lines?|pattern\s*interrupts?|remix|einstieg\p{L}*|cârlig\p{L}*|carlig\p{L}*|ganchos?|accroches?|хук\p{L}*|зацепк\p{L}*|ремикс)(?![\p{L}\p{N}])/iu.test(
+          message
+        );
       const matchedBoardVaultHooks = wantsBoardVaultHooks
         ? searchVaultHooks({
             query: `${message} ${safeContext.slice(0, 400)}`,
@@ -14040,7 +14042,11 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
           }
         }
         replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, boardRequestedDurationSec).text;
-      } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(replyText)) {
+      } else if (
+        /(?<![\p{L}\p{N}])\d+\s*(?:words?|wörter|worte|cuvinte|palabras?|mots?|parole|palavras?|слов[ао]?|seconds?|secs?|sekunden|secunde|segundos?|secondes?|secondi|секунд\p{L}*|wpm)(?![\p{L}\p{N}])/iu.test(
+          replyText
+        )
+      ) {
         replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, null).text;
       }
       replyText = applyBrainPolicy(replyText, boardBrainCtx, {
@@ -14129,7 +14135,13 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         }))
         .filter((m) => {
           if (!m.content) return false;
-          if (m.role === 'user' && /^\/done\b|^i(?:'|’)?m\s+done$/i.test(m.content)) return false;
+          if (
+            m.role === 'user' &&
+            /^(?:\/done(?![\p{L}\p{N}])|i(?:'|’)?m\s+done$|ich\s+bin\s+fertig$|fertig$|sunt\s+gata$|gata$|estoy\s+list[oa]$|list[oa]$|c(?:'|’)est\s+bon$|j(?:'|’)ai\s+terminé$|terminé$|fatto$|ho\s+finito$|pronto$|terminei$|готово$|я\s+готов[ао]?$)/iu.test(
+              m.content
+            )
+          )
+            return false;
           // Ignore UI error/typo/status chatter
           if (/^(?:No finalized draft in this thread yet|Saved Ready Post|Ready Post Created)/i.test(m.content)) {
             return false;
@@ -15229,7 +15241,10 @@ ${normalizedSourceHooks
       if (
         turnReasoning === 'brainstorm_questions' &&
         !wantsInstagramStories &&
-        !/\b(find|search|pull|discover|show)\s+.*(reels?|videos?|clips?)\b/i.test(cleanMessage)
+        !shouldTriggerExternalVideoSearch(cleanMessage) &&
+        !/(?<![\p{L}\p{N}])(find|search|pull|discover|show|finde|suche|zeig|găsește|gaseste|caută|cauta|arată|arata|encuentra|busca|muestra|trouve\p{L}*|cherche\p{L}*|montre|trova|cerca|mostra|encontre|procure|busque|найди|поищи|ищи|покажи)\s+.*(reels?|videos?|clips?|рилс\p{L}*|видео|ролик\p{L}*|клип\p{L}*)(?![\p{L}\p{N}])/iu.test(
+          cleanMessage
+        )
       ) {
         const brandDnaObj =
           brandDnaProfile && typeof brandDnaProfile === 'object'
@@ -15518,11 +15533,11 @@ Return JSON:
           const wantVertical =
             typeof queryExtract?.wantVertical === 'boolean'
               ? queryExtract.wantVertical
-              : /reel|instagram|tiktok|short|vertical|9:16/i.test(cleanMessage) ||
-                !/youtube long|long-form/i.test(cleanMessage);
-          const wantsTikTok = /tiktok/i.test(cleanMessage);
-          const wantsInstagram = /instagram|reel/i.test(cleanMessage);
-          const wantsYouTubeShorts = /youtube\s*short|yt\s*short|\bshorts\b/i.test(cleanMessage);
+              : /reel|instagram|tiktok|short|vertical|vertikal|рилс|инстаграм|тикток|шортс|вертикальн|9:16/iu.test(cleanMessage) ||
+                !/youtube\s*long|long-form/i.test(cleanMessage);
+          const wantsTikTok = /tiktok|тикток|тик\s*ток/iu.test(cleanMessage);
+          const wantsInstagram = /instagram|reel|инстаграм|рилс/iu.test(cleanMessage);
+          const wantsYouTubeShorts = /youtube\s*short|yt\s*short|(?<![\p{L}\p{N}])shorts(?![\p{L}\p{N}])|ютуб\s*шортс|шортс/iu.test(cleanMessage);
           const resolvedPlatformHint = wantsTikTok
             ? 'TikTok (9:16 Vertical)'
             : wantsInstagram
@@ -15824,7 +15839,9 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
         ? formatActiveViewContextPromptBlock(safeActiveViewContext)
         : '';
       const wantsCopilotVaultHooks =
-        /\b(hooks?|opening\s*lines?|pattern\s*interrupts?|scroll[- ]?stop|remix)\b/i.test(cleanMessage);
+        /(?<![\p{L}\p{N}])(hooks?|opening\s*lines?|pattern\s*interrupts?|scroll[- ]?stop|remix|einstieg\p{L}*|cârlig\p{L}*|carlig\p{L}*|ganchos?|accroches?|хук\p{L}*|зацепк\p{L}*|ремикс)(?![\p{L}\p{N}])/iu.test(
+          cleanMessage
+        );
       const matchedCopilotVaultHooks = wantsCopilotVaultHooks
         ? searchVaultHooks({
             query: `${cleanMessage} ${effectiveCreatorNiche}`,
@@ -16046,7 +16063,9 @@ MANDATORY RESPONSE RULES:
 
       const isDirectorAuditRequest =
         !isDiscoveryMode &&
-        /\b(director\s*audit|audit\s+my\s+(?:currently\s+open\s+)?script|retention\s+audit)\b/i.test(cleanMessage);
+        /(?<![\p{L}\p{N}])(director\s*audit|audit\s+my\s+(?:currently\s+open\s+)?script|retention\s+audit|analysiere\s+mein\s+(?:aktuell\s+)?geöffnetes\s+skript|evaluează\s+scenariul\s+meu\s+deschis|audita\s+mi\s+guion\s+abierto|auditez\s+mon\s+script\s+(?:actuellement\s+)?ouvert|analizza\s+il\s+mio\s+script\s+(?:attualmente\s+)?aperto|audite\s+meu\s+(?:script|roteiro)\s+aberto|проанализируй\s+мой\s+открытый\s+сценарий|аудит\s+(?:удержания|моего\s+сценария))(?![\p{L}\p{N}])/iu.test(
+          cleanMessage
+        );
       const copilotTask: AiRouterTask = isDirectorAuditRequest
         ? 'director-audit'
         : wantsInstagramStories
@@ -16245,7 +16264,11 @@ MANDATORY RESPONSE RULES:
           activeWpm,
           requestedDurationSec
         ).text;
-      } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
+      } else if (
+        /(?<![\p{L}\p{N}])\d+\s*(?:words?|wörter|worte|cuvinte|palabras?|mots?|parole|palavras?|слов[ао]?|seconds?|secs?|sekunden|secunde|segundos?|secondes?|secondi|секунд\p{L}*|wpm)(?![\p{L}\p{N}])/iu.test(
+          gatedReplyText
+        )
+      ) {
         gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
       }
 

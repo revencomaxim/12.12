@@ -775,7 +775,9 @@ export async function executeCrossAppCopilotTurn(
     !isDiscoveryMode &&
     activeView?.activeVisualBlueprint &&
     activeView.activeVisualBlueprint.sceneCount > 0 &&
-    /\b(blueprint|cuts?|scenes?|shots?|filming\s+mode|remix|match)\b/i.test(lastUserTurnText)
+    /(?<![\p{L}\p{N}])(blueprint|cuts?|scenes?|shots?|filming\s+mode|remix|match|szenen?|aufnahmen?|drehmodus|scene|cadre|modul\s+de\s+filmare|escenas?|tomas?|planos?|modo\s+de\s+grabación|scènes?|plans?|mode\s+tournage|inquadrature|modalità\s+riprese|cenas?|modo\s+de\s+gravação|блюпринт|сцен\p{L}*|кадр\p{L}*|план\p{L}*|режим\s+съемк\p{L}*|режим\s+съёмк\p{L}*|ремикс)(?![\p{L}\p{N}])/iu.test(
+      lastUserTurnText
+    )
   ) {
     const step0: CopilotAgentStepRecord = {
       id: 'step-0-active-view-blueprint',
@@ -796,7 +798,7 @@ export async function executeCrossAppCopilotTurn(
     !isDiscoveryMode &&
     activeView?.activeScript &&
     activeView.activeScript.beatCount > 0 &&
-    /\b(this\s+script|open\s+script|beat|carousel|stories|polish|filming\s+mode|tighten)\b/i.test(
+    /(?<![\p{L}\p{N}])(this\s+script|open\s+script|beat|carousel|stories|polish|filming\s+mode|tighten|dieses\s+skript|offenes\s+skript|karussell|polier\p{L}*|kürz\p{L}*|acest\s+scenariu|scenariul\s+meu\s+deschis|carusel|este\s+guion|guion\s+abierto|carrusel|historias?|ce\s+script|script\s+ouvert|carrousel|questo\s+script|script\s+aperto|carosello|storie|este\s+roteiro|roteiro\s+aberto|carrossel|этот\s+сценарий|открыт\p{L}*\s+сценари\p{L}*|карусел\p{L}*|сторис|отполируй|сократи)(?![\p{L}\p{N}])/iu.test(
       lastUserTurnText
     )
   ) {

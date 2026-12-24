@@ -851,7 +851,7 @@ export function shouldEscalateToHydrogenSynthesis(params: {
   }
   const prompt = String(params.userPromptText || '').toLowerCase();
   const heavyCreativeRegex =
-    /\b(write\s+(?:a\s+|me\s+a\s+)?(?:(?:full|complete|60s|45s|30s|multi[- ]?beat|viral|shot[- ]?by[- ]?shot)\s+)*script|full\s+(?:\d+s\s+)?(?:viral\s+)?script|multi[- ]?format\s+campaign|content\s+campaign|week\s+of\s+content|7[- ]?day\s+plan|deep\s+(?:viral\s+)?(?:dissection|breakdown|autopsy|audit)|remix\s+(?:this|that)\s+(?:reel|video)\s+into\s+a\s+full|shot[- ]?by[- ]?shot\s+script|carousel\s+and\s+stories|turn\s+.*\s+into\s+a\s+(?:\d+s\s+)?script)\b/i;
+    /(?<![\p{L}\p{N}])(write\s+(?:a\s+|me\s+a\s+)?(?:(?:full|complete|60s|45s|30s|multi[- ]?beat|viral|shot[- ]?by[- ]?shot)\s+)*script|full\s+(?:\d+s\s+)?(?:viral\s+)?script|multi[- ]?format\s+campaign|content\s+campaign|week\s+of\s+content|7[- ]?day\s+plan|deep\s+(?:viral\s+)?(?:dissection|breakdown|autopsy|audit)|remix\s+(?:this|that)\s+(?:reel|video)\s+into\s+a\s+full|shot[- ]?by[- ]?shot\s+script|carousel\s+and\s+stories|turn\s+.*\s+into\s+a\s+(?:\d+s\s+)?script|schreib\p{L}*\s+(?:mir\s+)?(?:ein\s+)?(?:vollständiges|komplettes|\d+s)?\s*(?:skript|drehbuch)|7-tage-plan|woche\s+content|tiefenanalyse|scrie(?:-mi)?\s+(?:un\s+)?scenariu\s+(?:complet|viral|\d+s)|plan\s+(?:pe\s+)?7\s+zile|analiză\s+profundă|escribe\s+(?:un\s+)?guion\s+(?:completo|viral|\d+s)|plan\s+de\s+7\s+días|semana\s+de\s+contenido|disección\s+viral|écris\s+(?:un\s+)?script\s+(?:complet|viral|\d+s)|plan\s+sur\s+7\s+jours|semaine\s+de\s+contenu|analyse\s+approfondie|scrivi\s+(?:uno\s+)?script\s+(?:completo|virale|\d+s)|piano\s+di\s+7\s+giorni|settimana\s+di\s+contenuti|escreva\s+(?:um\s+)?roteiro\s+(?:completo|viral|\d+s)|plano\s+de\s+7\s+dias|semana\s+de\s+conteúdo|напиши\s+(?:полный\s+|виральный\s+|готовый\s+|\d+[\s-]*секундн\p{L}*\s+)?сценарий|план\s+на\s+неделю|план\s+на\s+7\s+дней|глубок\p{L}*\s+(?:разбор|аудит|анализ)|переделай\s+.*\s+в\s+сценарий|карусель\s+и\s+сторис)(?![\p{L}\p{N}])/iu;
 
   if (heavyCreativeRegex.test(prompt)) {
     return { escalate: true, thinkingLevel: 'medium', reason: 'heavy_creative_synthesis' };
@@ -860,12 +860,17 @@ export function shouldEscalateToHydrogenSynthesis(params: {
   const tools = new Set(params.executedTools);
   const isVisualStoryOnly =
     tools.has('studio_multiformat_draft') &&
-    /\b(visual\s*story|teaser\s*(?:deck|slides?)|slide\s*deck)\b/i.test(prompt) &&
-    !/\b(script|carousel|stories|story\s*sequence)\b/i.test(prompt);
+    /(?<![\p{L}\p{N}])(visual\s*story|teaser\s*(?:deck|slides?)|slide\s*deck)(?![\p{L}\p{N}])/iu.test(prompt) &&
+    !/(?<![\p{L}\p{N}])(script|skript|scenariu|guion|roteiro|сценари\p{L}*|carousel|karussell|carusel|carrusel|carrousel|carosello|carrossel|карусел\p{L}*|stories|storie|historias?|сторис|story\s*sequence)(?![\p{L}\p{N}])/iu.test(
+      prompt
+    );
 
   if (
     (tools.has('studio_multiformat_draft') && !isVisualStoryOnly) ||
-    (tools.has('reel_deep_inspect') && /\b(breakdown|dissect|analyze|why did this go viral|remix)\b/i.test(prompt))
+    (tools.has('reel_deep_inspect') &&
+      /(?<![\p{L}\p{N}])(break\s*down|dissect|analyze|why\s+did\s+this\s+go\s+viral|remix|analysier\p{L}*|warum\s+.*viral|analizează|de\s+ce\s+a\s+devenit\s+viral|analiza|por\s+qué\s+.*viral|analyse|pourquoi\s+.*viral|analizza|perché\s+.*virale|analise|por\s+que\s+.*viralizou|разбер\p{L}*|разбор|проанализируй|почему\s+.*вирусн\p{L}*|ремикс)(?![\p{L}\p{N}])/iu.test(
+        prompt
+      ))
   ) {
     return { escalate: true, thinkingLevel: 'medium', reason: 'tool_driven_creative_synthesis' };
   }

@@ -5,8 +5,8 @@ import {
   SceneZone,
   ScriptBlueprint,
 } from '../types/script';
-import { analyzeScriptPacing, countLineWords } from './scriptUtils';
-import { isBangerScript } from './vaultUtils';
+import { analyzeScriptPacing, countLineWords } from './scriptUtils.ts';
+import { isBangerScript } from './vaultUtils.ts';
 
 export type BrainstormToolTab =
   | 'interview'
@@ -948,7 +948,7 @@ export function scoreHookAgainstWinners(
   const hookTokens = new Set(
     `${candidate.spokenHook} ${candidate.visualFirst3Seconds}`
       .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
       .split(/\s+/)
       .filter((w) => w.length >= 4)
   );

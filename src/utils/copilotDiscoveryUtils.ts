@@ -23,19 +23,19 @@ export interface IntentClassificationResult {
 
 const WORKSPACE_EXPLICIT_PATTERNS: RegExp[] = [
   /@\[[^\]]+\]/i,
-  /(^|\s)@(?:script|blueprint|board|card|video|note|vault|hook|scene|shot|studio|radar|calendar|analytics|profile|voice)\b/i,
-  /\b(?:this|that|these|those|the\s+current|my\s+current|the\s+open|the\s+active)\s+(?:video|clip|reel|short|script|draft|blueprint|breakdown|analysis|board|card|node|scene|scenes|shot|shots|cut|cuts|hook|hooks|note|notes|vault|item|carousel|calendar|post|analytics|metrics|channel|profile|voice\s*dna|workflow)\b/i,
-  /\b(?:my|our)\s+(?:script|scripts|draft|drafts|blueprint|blueprints|video|videos|footage|clip|clips|board|boards|card|cards|vault|note|notes|calendar|schedule|analytics|metrics|stats|channel|account|profile|voice\s*dna|voice|tone|gear|camera|setup|studio|workflow|niche|brand|audience|content\s+pillars?|filming|shoot|retakes?|ideas?|pipeline|tasks?|deadlines?|stories|carousels?|offer|offers|series|ctas?|taboo\s+words?|banned\s+words?|posting\s+(?:goal|schedule|frequency|rhythm))\b/i,
-  /\b(?:tighten|rewrite|polish|fix|audit|review|critique|shorten|expand|punch\s+up|update|edit|delete|remove|pin|drop|send|move|schedule|save)\s+(?:scene|shot|cut|hook|line|intro|outro|beat|section|this|that|it|the\s+script|the\s+blueprint|the\s+board|to\s+filming|to\s+studio|to\s+board|to\s+calendar|to\s+vault|to\s+notes)\b/i,
-  /\b(?:in|on|from)\s+(?:my|this|the)\s+(?:workspace|board|agent\s+board|script\s+studio|filming\s+mode|video\s+analyzer|blueprint|vault|calendar|notes|pipeline|quick\s+ig\s+stories|creator\s+dna|brand\s+dna)\b/i,
-  /\b(?:send\s+to\s+filming|filming\s+mode|voice\s+dna|creator\s+dna|brand\s+dna|creator\s+memory|what(?:'s| is)\s+on\s+my\s+(?:screen|board|calendar)|adapt\s+(?:these|this|them|it)\s+to\s+my\s+(?:workflow|voice|channel|gear|style))\b/i,
-  /\b(?:filming\s+slots?|filming\s+schedule|filming\s+days?|next\s+shoot|taboo\s+words?|banned\s+words?|words?\s+to\s+avoid|what\s+did\s+i\s+save|how\s+many\s+(?:notes?|scripts?|tasks?|items?|cards?|carousels?|stories)(?:\s*(?:and|or|,)\s*(?:notes?|scripts?|tasks?|items?|cards?|carousels?|stories))*\s+(?:do\s+i\s+have|are\s+(?:in|saved))|quote\s+(?:the\s+)?(?:opening|beat\s*0|first\s+line|hook\s+from|hook\s+of))\b/i,
+  /(^|\s)@(?:script|blueprint|board|card|video|note|vault|hook|scene|shot|studio|radar|calendar|analytics|profile|voice)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:this|that|these|those|the\s+current|my\s+current|the\s+open|the\s+active|dieses|diesen|dieser|mein\s+aktuelle[sr]?|mein\s+offene[sr]?|acest|această|scriptul\s+meu\s+activ|este|esta|mi\s+guion\s+activo|ce|cette|mon\s+script\s+actif|questo|questa|il\s+mio\s+script\s+attivo|meu\s+roteiro\s+ativo|этот|эта|это|мой\s+открытый|мой\s+текущий|мой\s+активный)\s+(?:video|clip|reel|short|script|draft|blueprint|breakdown|analysis|board|card|node|scene|scenes|shot|shots|cut|cuts|hook|hooks|note|notes|vault|item|carousel|calendar|post|analytics|metrics|channel|profile|voice\s*dna|workflow|skript|entwurf|kalender|notiz|karussell|scriptul|carusel|guion|borrador|calendario|carrusel|brouillon|calendrier|carrousel|bozza|carosello|roteiro|rascunho|carrossel|сценарий|черновик|хук|бит|кадр|карусель|календарь|заметк\p{L}*|доск\p{L}*|профиль|днк)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:(?:my|our|mein(?:e|en|em|er|es)?|unser(?:e|en)?|meu|mea|mei|mele|mi|mis|mon|ma|mes|il\s+mio|la\s+mia|i\s+miei|meu|minha|meus|мой|моя|мо[её]|мои|моих|моем|моего|наш\p{L}*)\s+(?:(?:saved|tracked|open|current|latest|active|existing|gespeicherten?|beobachteten?|offenen?|aktuellen?|salvate|urmărite|guardados?|seguidos?|enregistrés?|suivies?|salvati|monitorati|salvos?|monitorados?|сохран[её]нн\p{L}*|отслеживаем\p{L}*|открыт\p{L}*|текущ\p{L}*)\s+)?(?:script|scripts|draft|drafts|blueprint|blueprints|video|videos|footage|clip|clips|board|boards|card|cards|vault|note|notes|calendar|schedule|analytics|metrics|stats|channel|channels|account|profile|voice\s*dna|voice|tone|gear|camera|setup|studio|workflow|niche|brand|audience|content\s+pillars?|filming|shoot|retakes?|ideas?|pipeline|tasks?|deadlines?|stories|carousels?|offer|offers|series|ctas?|taboo\s+words?|banned\s+words?|posting\s+(?:goal|schedule|frequency|rhythm)|skript(?:e)?|kanäle|kanal|notiz(?:en)?|kalender|profil|stimme|nische|marke|dna|verbotene\s+wörter|brief|scripturi|scenari(?:u|ile)|canale(?:le)?|notițe|nișă|brand|adn|guion(?:es)?|canales|notas?|calendario|nicho|marca|voz|brouillon|chaînes|notes|calendrier|voix|niche|marque|bozza|canali|nicchia|roteiro(?:s)?|canais|сценари\p{L}*|черновик\p{L}*|заметк\p{L}*|календар\p{L}*|канал\p{L}*|профил\p{L}*|голос\p{L}*|ниш\p{L}*|бренд\p{L}*|аудитори\p{L}*|днк|запрещ[её]нн\p{L}*\s+слов\p{L}*|карточк\p{L}*|доск\p{L}*|последн\p{L}*\s+(?:сценарий|концепци\p{L}*))|(?:scriptul|scripturile|scenariul|scenariile|canalele|notițele|calendarul|seiful|profilul|contul)\s+(?:meu|mea|mei|mele|nostru|noastră))(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:tighten|rewrite|polish|fix|audit|review|critique|shorten|expand|punch\s+up|update|edit|delete|remove|pin|drop|send|move|schedule|save|überarbeite|schreib\s+um|kürze|prüfe|verschiebe|speichere|rescrie|scurtează|evaluează|mută|salvează|reescribe|acorta|audita|mueve|guarda|réécris|raccourcis|audite|déplace|enregistre|riscrivi|accorcia|valuta|sposta|salva|reescreva|encurte|audite|mova|salve|перепиши|сократи|проанализируй|отредактируй|улучши|перенеси|отправь|сохрани|преврати(?:те)?)\s+(?:(?:scene|shot|cut|hook|line|intro|outro|beat|section|this|that|it|the\s+script|the\s+blueprint|the\s+board|to\s+filming|to\s+studio|to\s+board|to\s+calendar|to\s+vault|to\s+notes)|(?:den\s+hook|das\s+skript|mein\s+skript|beat\s+\d+|in\s+den\s+kalender|in\s+den\s+swipe\s+vault)|(?:hook-ul|scriptul|în\s+calendar|în\s+swipe\s+vault)|(?:el\s+guion|mi\s+guion|el\s+gancho|en\s+mi\s+calendario)|(?:le\s+script|mon\s+script|l'accroche|dans\s+mon\s+calendrier)|(?:lo\s+script|il\s+mio\s+script|nel\s+mio\s+calendario)|(?:o\s+roteiro|meu\s+roteiro|no\s+meu\s+calendário)|(?:мой\s+(?:открытый\s+|текущий\s+)?сценарий|этот\s+сценарий|хук|бит\s+\d+|кадры|в\s+режим\s+съемки|в\s+календарь|в\s+swipe\s+vault))(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:in|on|from|im|in\s+meinem|în|en|dans|nel|no|в|на|из)\s+(?:my|this|the|meinem|acest|mi|mon|mio|meu|мо[её]м|этом|моей)\s+(?:workspace|board|agent\s+board|script\s+studio|filming\s+mode|video\s+analyzer|blueprint|vault|calendar|notes|pipeline|quick\s+ig\s+stories|creator\s+dna|brand\s+dna|projekte|proiecte|proyectos|projets|progetti|projetos|проекты|студии|режим\s+съемки|календаре|заметках|swipe\s+vault)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:send\s+to\s+filming|filming\s+mode|voice\s+dna|creator\s+dna|brand\s+dna|creator\s+memory|what(?:'s| is)\s+on\s+my\s+(?:screen|board|calendar)|adapt\s+(?:these|this|them|it)\s+to\s+my\s+(?:workflow|voice|channel|gear|style)|drehmodus|modul\s+de\s+filmare|modo\s+de\s+grabación|mode\s+tournage|modalità\s+riprese|modo\s+de\s+gravação|режим\s+съемки|voice\s+днк|днк\s+голоса|мой\s+голос\s+автора)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:filming\s+slots?|filming\s+schedule|filming\s+days?|next\s+shoot|taboo\s+words?|banned\s+words?|words?\s+to\s+avoid|what\s+did\s+i\s+save|how\s+many\s+(?:notes?|scripts?|tasks?|items?|cards?|carousels?|stories)(?:\s*(?:and|or|,)\s*(?:notes?|scripts?|tasks?|items?|cards?|carousels?|stories))*\s+(?:do\s+i\s+have|are\s+(?:in|saved))|quote\s+(?:the\s+)?(?:opening|beat\s*0|first\s+line|hook\s+from|hook\s+of)|verbotene\s+wörter|cuvinte\s+interzise|palabras\s+prohibidas|mots\s+interdits|parole\s+vietate|palavras\s+proibidas|запрещ[её]нн\p{L}*\s+слова|табу\s+слова)(?![\p{L}\p{N}])/iu,
 ];
 
 const DISCOVERY_OPEN_ENDED_PATTERNS: RegExp[] = [
-  /\b(?:trending|viral|popular|top|best|breakout|emerging|new|fresh|latest|hot)\b/i,
-  /\b(?:find|discover|explore|research|scout|search|show\s+me|give\s+me|what(?:'s|\s+is|\s+are))\b/i,
-  /\b(?:formats?|styles?|hooks?|examples?|creators?|niches?|ideas?|trends?|angles?|editing\s+styles?|motion\s+graphics|reels?|shorts?|tiktoks?|youtube)\b/i,
+  /(?<![\p{L}\p{N}])(?:trending|viral|popular|top|best|breakout|emerging|new|fresh|latest|hot|virale[ns]?|beliebt|trendend|virales?|populares?|tendance|viraux|virali|popolari|virais|em\s+alta|вирусн\p{L}*|виральн\p{L}*|трендов\p{L}*|популярн\p{L}*|лучш\p{L}*|свеж\p{L}*)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:find|discover|explore|research|scout|search|show\s+me|give\s+me|what(?:'s|\s+is|\s+are)|finde|entdecke|suche|zeig\s+mir|găsește|caută|encuentra|busca|trouve(?:z)?|cherche(?:z)?|trova|cerca|encontre|busque|найди|поищи|покажи|какие\s+сейчас)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:formats?|styles?|hooks?|examples?|creators?|niches?|ideas?|trends?|angles?|editing\s+styles?|motion\s+graphics|reels?|shorts?|tiktoks?|youtube|formate|ideen|stile|formate|idei|formatos|estilos|ganchos|accroches|idées|formati|idee|формат\p{L}*|стил\p{L}*|хук\p{L}*|пример\p{L}*|иде\p{L}*|тренд\p{L}*|рилс\p{L}*|шортс\p{L}*|тикток|ютуб)(?![\p{L}\p{N}])/iu,
 ];
 
 /**
@@ -64,6 +64,15 @@ export function classifyCopilotIntent(
 
   if (input.hasSelectedContextExplicit) {
     return { mode: 'workspace', reason: 'explicit_selected_context' };
+  }
+
+  // Explicit request to ignore/exclude the user's vault or workspace takes precedence over mentioning "my vault"
+  if (
+    /(?<![\p{L}\p{N}])(?:unrelated\s+to\s+my|outside\s+(?:of\s+)?my\s+(?:vault|workspace|saved)|ignore\s+my\s+(?:vault|workspace|saved)|unabhängig\s+von\s+meinem|în\s+afara\s+seifului|fuera\s+de\s+mi\s+bóveda|hors\s+de\s+mon\s+coffre|fuori\s+dal\s+mio\s+vault|fora\s+do\s+meu\s+cofre|не\s+связанн\p{L}*\s+с\s+моим|без\s+опоры\s+на\s+мо[ий])(?![\p{L}\p{N}])/iu.test(
+      msg
+    )
+  ) {
+    return { mode: 'discovery', reason: 'explicit_workspace_exclusion' };
   }
 
   for (const pattern of WORKSPACE_EXPLICIT_PATTERNS) {
@@ -753,12 +762,12 @@ function sanitizeVideoPromptText(
   }
 
   for (const term of blockTerms) {
-    const re = new RegExp(`\\b${escapeRegExpForSanitize(term)}\\b`, 'gi');
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExpForSanitize(term)}(?![\\p{L}\\p{N}])`, 'giu');
     txt = txt.replace(re, ' ');
   }
 
   // Strip natural-language counts ("4", "10+") and filler command prefixes
-  txt = txt.replace(/\b\d+\s*\+?\b/g, ' ');
+  txt = txt.replace(/(?<![\p{L}\p{N}])\d+\s*\+?(?![\p{L}\p{N}])/gu, ' ');
   txt = txt.replace(/[^\p{L}\p{N}\s-]/gu, ' ');
 
   const tokens = txt
@@ -785,10 +794,10 @@ export function sanitizeAndDecomposeVideoSearchQueries(
   const brands = input.brandNames || [];
 
   const combinedMeta = `${input.message || ''} ${input.platformHint || ''}`.toLowerCase();
-  const isTikTok = /\btiktok\b/.test(combinedMeta);
-  const isInstagram = /\binstagram\b|\breels?\b/.test(combinedMeta);
-  const isYtShorts = /youtube\s*shorts?|\byt\s*shorts?\b|\bshorts\b/.test(combinedMeta);
-  const isYouTube = /\byoutube\b/.test(combinedMeta);
+  const isTikTok = /(?<![\p{L}\p{N}])(?:tiktok|тик[- ]?ток\p{L}*)(?![\p{L}\p{N}])/iu.test(combinedMeta);
+  const isInstagram = /(?<![\p{L}\p{N}])(?:instagram|reels?|инстаграм\p{L}*|рилс\p{L}*)(?![\p{L}\p{N}])/iu.test(combinedMeta);
+  const isYtShorts = /(?<![\p{L}\p{N}])(?:youtube\s*shorts?|yt\s*shorts?|shorts|ютуб\s*шортс\p{L}*|шортс\p{L}*)(?![\p{L}\p{N}])/iu.test(combinedMeta);
+  const isYouTube = /(?<![\p{L}\p{N}])(?:youtube|ютуб\p{L}*)(?![\p{L}\p{N}])/iu.test(combinedMeta);
 
   const platformLabel = isTikTok
     ? 'TikTok'
